@@ -466,6 +466,35 @@ Related fix (Func.flags_live_in): capstone lists no eflags write for `test [mem]
 starting with one looked as if it read its predecessor's flags; cmp and test now always kill them
 (they always write the flags), which only removes flag comparisons that could not matter.
 
+Read-only literals by content (2026-12-06)
+-----------------------------------------------
+Rule L (Prover.same_literal, next to rule S for strings): a differing constant pair (a in the original, b in
+ours) learned by Prover.learn is accepted when the two are NUMBERS the code only reads:
+  * both addresses lie in .rdata (never written by the program, the assumption already made for the float
+    constants and the strings);
+  * in each function, over every decoded instruction (literal_uses), every use of the number as an address
+    or as a value is a DIRECT memory operand `[c]` (no base, no index, no segment) of a reading instruction
+    (the second operand of mov/movzx/movsx/add/sub/and/or/xor/adc/sbb/imul, either operand of cmp/test,
+    push [c], the x87 load and arithmetic forms with a memory operand, the scalar and packed SSE reads),
+    and there is at least one;
+  * the widths of those operands are ONE width w on each side and the same on both (a dword read beside a
+    word read of the same address, or a qword on one side, is refused);
+  * the w bytes at a and at b are equal.
+Why sound: gamma renames every occurrence of the constant in the function's expressions. When the only
+occurrences are such operands, the address itself is never computed on, stored, passed or compared, so the
+only thing the program can observe is the w bytes read, which are equal; the loads are pure (a load of a
+constant of .rdata has no aliasing store that matters, and the versions are compared as for any load).
+Counted: "read-only numbers by content" in the summary. Not accepted: an immediate equal to the number
+(`push offset`, `mov r, imm`, `cmp r, imm` as a pointer), a displacement with a base or index (a table read,
+`[eax*4 + c]`), a store or `add [c], r`, an import (`call [c]`, its mnemonic is not a reader), .data, .text,
+and a number the code never uses by an instruction operand. ASSUMED: no code builds the address as a computed
+integer (a constant folded from other immediates is not an operand and is not seen); float constants of
+fld/fadd/.. and movss/.. of .rdata already pair by VALUE (Exec.load) and need no pair.
+Checked on the third-party examples of the 85% scan: 0x5c723c and 0x5c7220 (BinkPlayerUpdate,
+SoundVoiceManagerPC::UpdateVoices) are import-table cells (`call dword ptr [0x5c723c]`: a function pointer filled
+by the loader, not a literal), and 0x5c63a6 (DynoScene::LoadFromDynoBlock2) is an EH handler stub in .text
+(pushed as the registration record's handler): none is a number the code reads, none is paired by this rule.
+
 Known gaps (UNPROVEN, not wrong): SSE outside the list above (doubles, integer lanes, movd/movq);
 xmm registers renamed; a C++ catch (try blocks) and any EH funclet that differs in code; jump tables in
 the forms listed above as not recognised; aligned frames that
@@ -484,6 +513,7 @@ import copy
 import csv
 import json
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -696,6 +726,16 @@ def canon_cond(cc, f):
             continue
         break
     return cc, f
+
+
+# instructions whose memory operand [c] is only READ (Prover.literal_uses): second operand of a
+# two-operand integer / SSE instruction, the only operand of an x87 load or arithmetic instruction;
+# cmp and test read either operand
+LIT_READERS_2 = {"mov", "movzx", "movsx", "add", "sub", "and", "or", "xor", "adc", "sbb", "imul"}
+LIT_READERS_1 = {"push", "fld", "fild", "fadd", "fiadd", "fmul", "fimul", "fsub", "fisub", "fsubr", "fisubr",
+                 "fdiv", "fidiv", "fdivr", "fidivr", "fcom", "fcomp", "ficom", "ficomp"}
+LIT_READERS_SSE = {"movss", "addss", "subss", "mulss", "divss", "minss", "maxss", "comiss", "ucomiss",
+                   "cvtsi2ss", "movaps", "movups", "addps", "subps", "mulps", "divps"}
 
 
 def cc_of(mnemonic, prefix):
@@ -3119,6 +3159,30 @@ def may_alias(a1, w1, a2, w2, escape, imgrule=False):
 
 
 # ---------------------------------------------------------------- the prover
+def literal_uses(f, c):
+    """How the function's code uses the number c: the set of widths of its direct, read-only
+    memory operands `[c]` (no base, index or segment), and whether it is used any other way
+    (an immediate, a displacement with a base or index, a segment, a store or a read-modify-write
+    operand, an instruction not on the list of readers). Over every decoded instruction."""
+    X = f.cs.x86
+    widths, other = set(), False
+    for ins in f.insns:
+        m = ins.mnemonic
+        for k, op in enumerate(ins.operands):
+            if op.type == X.X86_OP_IMM:
+                if op.imm & M == c:
+                    other = True
+            elif op.type == X.X86_OP_MEM and op.mem.disp & M == c:
+                reader = (m in ("cmp", "test") or (k == 1 and m in LIT_READERS_2)
+                          or (len(ins.operands) == 1 and m in LIT_READERS_1)
+                          or (k == 1 and m in LIT_READERS_SSE))
+                if op.mem.base or op.mem.index or op.mem.segment or not reader:
+                    other = True
+                else:
+                    widths.add(op.size)
+    return widths, other
+
+
 class Prover:
     def __init__(self, orig, ours, callees, fo, fr):
         self.o, self.s = orig, ours
@@ -3134,6 +3198,7 @@ class Prover:
         ESCAPE_ARGS[0] = orig.escape_args or ours.escape_args
         self.note = []
         self.strings = 0
+        self.literals = 0
         self.frozen = False
         self.aligned = bool(orig.align or ours.align)
         self.leaks = set()
@@ -3345,7 +3410,7 @@ class Prover:
             why = self.callees.field_ok(vo, vr, self.fo, self.fr)
             if why is not None and why.endswith("]"):
                 why = None  # stricter than offsetmatch: no negative / past-the-end anchors (tagged for review there)
-            if why is None and not self.same_string(vo, vr):
+            if why is None and not self.same_string(vo, vr) and not self.same_literal(vo, vr):
                 return False
             self.gamma[vr] = vo
             self.memo.clear()
@@ -3429,6 +3494,29 @@ class Prover:
         if not all(32 <= c < 127 or c in (9, 10, 13) for c in a[:ea]):
             return False
         self.strings += 1
+        return True
+
+    def same_literal(self, vo, vr):
+        """Rule L (not in offsetmatch; "Read-only literals" in the module docstring): two addresses
+        in .rdata that the code only READS through direct memory operands of one width w on both sides
+        (literal_uses), the same w bytes in the two images. Counted and reported."""
+        try:
+            for img, v in ((self.o.image, vo), (self.s.image, vr)):
+                sec = img.section(v)
+                if sec is None or sec[0] != ".rdata":
+                    return False
+            uo, ro = literal_uses(self.o, vo)
+            us, rs = literal_uses(self.s, vr)
+            if ro or rs or len(uo) != 1 or uo != us:
+                return False
+            (w,) = uo
+            if w not in (1, 2, 4, 8) or vo + w > self.o.image.section(vo)[2] or vr + w > self.s.image.section(vr)[2]:
+                return False
+            if bytes(self.o.image.read(vo, w)) != bytes(self.s.image.read(vr, w)):
+                return False
+        except Exception:
+            return False
+        self.literals += 1
         return True
 
     def unify(self, eo, es):
@@ -4140,7 +4228,7 @@ def _check_once(ctx, addr, verbose=False, patch=None):
         ctx.pairing[addr] = (o, s)
     info = (f"{len(o.blocks)} blocks, {p.stats['insns']} insns, {p.stats['effects']} effects; "
             f"stack cells moved {len([1 for a, b in p.sigma.items() if a != b])}, "
-            f"constants paired {len(p.gamma)} ({p.strings} string literals by content), register renames {dict(regmaps) or 'none'}")
+            f"constants paired {len(p.gamma)} ({p.strings} string literals by content, {p.literals} read-only numbers by content), register renames {dict(regmaps) or 'none'}")
     if hasattr(o, "pairs"):
         info += (f"; by the product graph ({len(o.real.blocks)} / {len(s.real.blocks)} blocks in {len(o.pairs)} states"
                  f", {sum(o.inverted)} inverted branches)")
@@ -5037,6 +5125,48 @@ NORM_CASES = [
 ]
 
 
+def literal_cases(ctx, addr, keep):
+    """Rule L on exact function `addr`: pairs of .rdata (and one .data) addresses A (original) and B (ours)
+    holding the same dword or different ones, unused by either function, read by synthetic code
+    inserted at the entry. [(name, expected, ins_o, ins_s)] or None when no unused pair exists."""
+    ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+    o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], ctx.our_size(ra)) + 0x20, "o", jtab=True)
+    s = Func(ctx.ours_img, ra, ctx.our_size(ra), "s", jtab=True)
+
+    def find(img, section, value, f):
+        for sec in img.sections:
+            if sec[0] != section:
+                continue
+            data = bytes(img.read(sec[1], sec[2] - sec[1]))
+            for i in range(0, len(data) - 3, 4):
+                if struct.unpack_from("<I", data, i)[0] == value and literal_uses(f, sec[1] + i) == (set(), False):
+                    return sec[1] + i
+        return None
+    A, B = find(ctx.orig_img, ".rdata", 0x3F800000, o), find(ctx.ours_img, ".rdata", 0x3F800000, s)
+    A2, B2 = find(ctx.orig_img, ".rdata", 0x40000000, o), find(ctx.ours_img, ".rdata", 0x40000000, s)
+    D, E = find(ctx.orig_img, ".data", 0, o), find(ctx.ours_img, ".data", 0, s)
+    if None in (A, B, A2, B2, D, E):
+        return None
+    w = lambda v: struct.pack("<I", v)
+    ld = lambda v: b"\xA1" + w(v) + b"\x89\x41\x34"  # mov eax, [v] ; mov [ecx+0x34], eax
+    ldw = lambda v: b"\x0F\xB7\x15" + w(v)  # movzx edx, word ptr [v]
+    st = b"\x89\x51\x30"  # mov [ecx+0x30], edx
+    push = lambda v: b"\x68" + w(v) + b"\x83\xC4\x04"  # push v ; add esp, 4
+    cmpm = lambda v: b"\x81\x3D" + w(v) + w(0)  # cmp dword ptr [v], 0
+    return [
+        ("literal: the same dword at another address", True, [ld(A)], [ld(B)]),
+        ("literal: read by a cmp [c], imm on both sides", True, [cmpm(A), JZ1], [cmpm(B), JZ1]),
+        ("literal: cmp [c], imm against a different dword", False, [cmpm(A), JZ1], [cmpm(B2), JZ1]),
+        ("literal: a different dword", False, [ld(A)], [ld(B2)]),
+        ("literal: the same dword, but both push the address", False, [ld(A), push(A)], [ld(B), push(B)]),
+        ("literal: also read as a word (another width)", False,
+         [ld(A), ldw(A), st], [ld(B), ldw(B), st]),
+        ("literal: read as a word on both sides, bytes equal", True, [ldw(A + 2), st], [ldw(B + 2), st]),
+        ("literal: the word differs (the high half of another dword)", False, [ldw(A + 2), st], [ldw(B2 + 2), st]),
+        ("literal: .data, not .rdata", False, [ld(D)], [ld(E)]),
+    ]
+
+
 def selftest_new(ctx, count, seed):
     """Mutants for the constructs added on 2026-12-04, on `count` exact, proven functions each.
     SSE: no exact function of the build uses movaps/movups as a plain copy (each is followed
@@ -5076,6 +5206,22 @@ def selftest_new(ctx, count, seed):
             if ok != expect:
                 odd.append(("norm", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
     print(f"{ndone} exact functions with an inserted normalisation case")
+    ldone = 0
+    for addr in exact:
+        if ldone >= count:
+            break
+        if not check_index(ctx, addr)[0] or not splice_index(ctx, keep, addr):
+            continue
+        cases = literal_cases(ctx, addr, keep)
+        if not cases:
+            continue
+        ldone += 1
+        for name, expect, co, cs_ in cases:
+            ok = splice_check(ctx, keep, addr, [(0, x) for x in co], [(0, x) for x in cs_])
+            stats[("norm", name, "PROVEN" if ok else "UNPROVEN")] += 1
+            if ok != expect:
+                odd.append(("norm", name, f"{addr:#x}", "PROVEN" if ok else "UNPROVEN"))
+    print(f"{ldone} exact functions with inserted read-only literal cases")
     jdone = selftest_jtab(ctx, count, rng, exact, stats, odd)
     print(f"{jdone} exact functions with a jump table mutated")
     adone, saved = selftest_args(ctx, count, exact, stats, odd, keep)
