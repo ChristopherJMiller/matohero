@@ -714,6 +714,9 @@ portable platform layer for Linux.
   r3-callcount: done, one behaviour fix (LegoPickupScreen::Process: the facing test sends NaN to the pickup arm,
   as the original), GUIImage::Load 81.4% to 87.6% (the update call in both arms), PickupManager::Process 91.25%
   (one shared destroy call); nothing counted. Half the scan's hits were folding names or extent artefacts.
+  Its open question, the unrotated call loop of xRefScript/xDeriveFromScript, was answered by r3-loopshape:
+  the PS2's `while (!finished && NuFParGetWord(fp))`; both 100% (exact 5818 -> 5820). A scan of the other 18
+  partials with a `while (call)` loop found no more of the pattern.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
