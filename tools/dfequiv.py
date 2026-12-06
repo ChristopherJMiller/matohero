@@ -17,7 +17,7 @@ tools/progress.py are untouched and do not import this); a reviewer audits it fi
   tools/dfequiv.py --selftest-lincross     LIN_CROSS: synthetic sums and mutants of the five functions it proves
   tools/dfequiv.py --selftest-new N        mutants for the 2026-12-04 constructs (see below)
   tools/dfequiv.py --selftest-bisim N      layout mutants for the product-graph proof (see below)
-  options: -v (print the bijections of every proven function), --same-code (tag proven
+  options: --id-orders N (try N id orders, see "Verdicts independent of the check order"), -v (print the bijections of every proven function), --same-code (tag proven
   functions with same_code, same_code_paired and same_code_layout), --per/--seed (selftests), --no-bisim (the
   index pairing only), --bisim-only (the product graph only)
 
@@ -340,6 +340,60 @@ all other terms already equal). The rule is exercised by --selftest-lincross: sy
 (an EQUAL only with the rule, and mutants that must stay unequal in both modes) and mutants of
 the five functions that became PROVEN through it.
 
+Verdicts independent of the check order (2026-12-06, r3-dforder)
+----------------------------------------------------------------
+Found by the 2026-12-06 audit of LIN_CROSS: a verdict depended on which functions had been checked
+before in the same process (0x596a30 was PROVEN in tools/progress.py's one-process scan and UNPROVEN
+alone; 0x45e160 and 0x45e290 likewise before). Cause: node ids were a counter over the process-global
+table, and everything that sorts by id (the operands of a commutative node, the terms of a lin, canon,
+the order proposals are tried in) therefore depended on the history. Only PROPOSALS depend on ids:
+equality of two expressions is canonical (a commutative node and a lin are built from sorted
+operands, whichever order the operands came in), so which pair diff() proposes to learn(), and in
+what order the unmatched effects are tried, decided whether a wrong slot or constant pair was
+learned first (greedy, never undone), not whether a proof exists.
+Changes (all in proposals; learn(), the frozen second pass and the whole-map checks are untouched):
+  1. An id is a hash of the node's content (op, params, kids' ids) and the id order's salt, not a
+     count (_node_id; ESP0 = 0, FSB = 1 as before). The same expressions have the same ids in any
+     process whatever was checked before, so every id-driven choice is a function of the two
+     functions alone. The callee-analysis caches (_INPUTS, _ARGBYTES, _STACKPOP, _ANALYSED) are
+     kept per salt, because they are filled by symbolic runs on nodes.
+  2. cmp_effects() tries the unmatched effects in PROGRAM order of each side (the position in
+     the block's effect list), not in canon's id order: the first difference in the code is the
+     first pair proposed. This made 0x458b20 and 0x523790 independent of the order.
+  3. VER_CROSS (--no-ver-cross): a memory version is its base and the stores since, sorted by id, and
+     diff() compared two versions position by position, so one unrenamed store of ours sat against
+     an unrelated store of the original and a frame-slot pair that was not the difference was
+     proposed (0x596a30, the /GS cookie store). diff() now pairs the stores the two sides do not
+     share, smallest expression first (expr_size: a structural order), and proposes the first
+     constant pair that learn() would accept. The same for a lin with several terms left on each
+     side (the LIN_CROSS rule only handled one), and for a commutative node whose two operands
+     both differ (the COMM_CROSS rule needs one operand equal crosswise). "Would accept" is
+     Prover.learnable(): learn() itself run on a snapshot of the maps and put back (PROBE,
+     --no-probe), so the checks are learn()'s own and the proposal is then made, and learned,
+     through learn() as always. A proposal learn() would refuse can no longer end a unify() that
+     another candidate would have finished, which is what made the verdict depend on the id order.
+  4. check() tries the id orders in SALTS in turn (default [0]; --id-orders N tries 0..N-1): each is
+     the whole proof with all its checks (the argument windows, the 64-byte windows and the
+     constant-address rule, as before) and the first PROOF stands; the reason of the first order
+     otherwise. A salt only permutes ids, hence only which pair is proposed first. A further order
+     is tried only when the attempt chose among unequal expressions (ORDER_USED: unify() met a
+     difference, or cmp_effects() had unmatched effects): a failure before that (shape, counts,
+     sizes, unsupported constructs) is the same under any order. Measured 2026-12-06 over the 723
+     partial functions: the verdicts under id orders 0, 1 and 2 are the same 110 PROVEN, one
+     process or each function alone or in reverse order alike; so SALTS stays [0] and costs nothing
+     extra (--id-orders N tries more, one more run per failing function that reached a proposal).
+Soundness: a proof under any one id order is a complete proof, because the checks are not made by
+the order. A proposal has an effect only through learn(), whose data-pair checks (field_ok,
+same_string, the vtable and table rules, same_target / equal for code pointers, injectivity of
+gamma, frame cells that are neither arguments nor already mapped) do not depend on which
+expression proposed the pair; the frozen second pass re-runs every comparison with the learned maps
+and requires equality, and the slot map and constant map are validated as a whole. So accepting the
+first of several proofs is accepting a valid proof. Changes 2 and 3 only reorder or add proposals,
+as COMM_CROSS and LIN_CROSS do: a wrong pair proposed is refused by learn() or leaves the second
+pass unequal. learnable() leaves no trace (gamma, sigma and the string count are restored, the
+memo cleared; eh_cache only holds pure answers about two stubs). Hash ids cannot merge two nodes
+(a collision probes on to a free id).
+
 Incoming-argument cells: the 2026-12-04 rules and their audit
 ----------------------------------------------------------------
 Rules (each with a switch): the /GS cookie idiom is no escape of the argument cells
@@ -451,6 +505,7 @@ import bisect
 import collections
 import copy
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -465,6 +520,8 @@ PRE_ARGS = [True]  # False: an argument-address instruction anywhere reaches eve
 ARG_STORES = [True]  # False: any store may alias an unreachable argument cell (--no-arg-stores)
 LIBRARY_START = 0x5B4A34  # the statically linked CRT starts here (tools/progress.py)
 COMM_CROSS = [True]  # False: --no-comm-cross
+PROBE = [True]  # False: --no-probe (no choice among proposals by what learn() would accept)
+VER_CROSS = [True]  # False: no pairing of the unshared stores of two memory versions
 LIN_CROSS = [True]  # False: --no-lin-cross (linear forms whose terms sort differently)
 MISSED_SIZES = [True]  # False: no size for the functions Ghidra missed (--no-missed-sizes)
 COOKIE = [True]  # False: every `xor r, esp` is an escape (--no-cookie; the rule before 2026-12-04)
@@ -480,10 +537,24 @@ class Unproven(Exception):
 
 
 # ---------------------------------------------------------------- expression table
-NODES = {}
-INFO = []
+NODES = {}  # key -> id
+INFO = {}  # id -> key (op, params, kids)
+ORDER_USED = [False]  # set when a proposal was chosen among unequal expressions (the only place ids matter)
+SALT = [0]  # which id order is in force (see "Verdicts independent of the check order")
 COMM = {"and", "or", "xor", "mul", "add", "fadd", "fmul", "mullo", "mulhi"}
 FL_COMM = {"add", "and", "or", "xor", "test", "imul", "adc"}
+
+
+def _node_id(key):
+    """The id of a new node: a hash of its content (op, params, kids' ids) and the salt, never a
+    count of the nodes made before it. Every place that sorts by id (commutative operands, the
+    terms of a linear form, canon, ...) so sees an order that is a function of the expressions
+    alone. 0 and 1 are the two roots below."""
+    h = hashlib.blake2b(repr(key).encode(), digest_size=8, salt=SALT[0].to_bytes(8, "little")).digest()
+    i = max(int.from_bytes(h, "little") >> 2, 2)
+    while i in INFO:  # (a collision of 62 bits: probe on, never merge two keys)
+        i += 1
+    return i
 
 
 def mk(op, params=(), kids=()):
@@ -494,8 +565,8 @@ def mk(op, params=(), kids=()):
     key = (op, params, tuple(kids))
     i = NODES.get(key)
     if i is None:
-        i = NODES[key] = len(INFO)
-        INFO.append(key)
+        i = NODES[key] = _node_id(key)
+        INFO[i] = key
     return i
 
 
@@ -511,8 +582,10 @@ def cval(e):
     return INFO[e][1][0]
 
 
-ESP0 = mk("esp0")
-FSB = mk("fsbase")  # the base of the fs: segment (an address space of its own)
+ESP0, FSB = 0, 1  # esp0; fsbase, the base of the fs: segment (an address space of its own)
+for _i, _k in enumerate((("esp0", (), ()), ("fsbase", (), ()))):
+    NODES[_k] = _i
+    INFO[_i] = _k
 ALIGN_MASKS = (-8, -16, -32, -64)
 
 
@@ -535,6 +608,17 @@ def pure(a):
         if v == 1 and is_fb(k):
             return k, sx(c, 32)
     return None
+
+
+_SIZE = {}
+
+
+def expr_size(e):
+    """The number of nodes in an expression tree (a structural measure; memoised per id order)."""
+    n = _SIZE.get(e)
+    if n is None:
+        n = _SIZE[e] = 1 + sum(expr_size(k) for k in INFO[e][2])
+    return n
 
 
 def lin(terms, c):
@@ -3212,6 +3296,35 @@ class Prover:
                 d = self.diff(ra[0], rb[0])
                 if d is not None and d[0] != "x":
                     return d
+            elif PROBE[0] and 1 < len(ra) == len(rb) <= 3:
+                # several terms left on each side (two data addresses of ours unrenamed): which
+                # one pairs with which is not given by the ids. Propose the first pair (equal
+                # coefficients) that learn() would accept.
+                for x in sorted(ra, key=expr_size):
+                    for y in sorted(rb, key=expr_size):
+                        if ca[x] == cb[y] and INFO[x][0] == INFO[y][0]:
+                            d = self.diff(x, y)
+                            if d is not None and d[0] != "x" and self.learnable(d):
+                                return d
+        if oa == "ver" and VER_CROSS[0] and ka != kb and len(ka) == len(kb) and pa == pb:
+            # A memory version is its base and the stores since, sorted by node id: stores of ours
+            # holding an unrenamed constant sit at other positions than the original's, so the
+            # positional compare below met two unrelated stores (the cookie store of one side
+            # against another store of the other) and proposed a slot pair that was not the
+            # difference. Pair the stores the two sides do not share, the smallest first (a
+            # structural order: the size of the expression, not its id), and propose the first
+            # constant pair found. Only which pair is proposed changes.
+            ra = sorted((collections.Counter(ka[1:]) - collections.Counter(kb[1:])).elements(), key=expr_size)[:4]
+            rb = sorted((collections.Counter(kb[1:]) - collections.Counter(ka[1:])).elements(), key=expr_size)[:4]
+            cands = []
+            for x, y in ([(ka[0], kb[0])] if ka[0] != kb[0] else []) + [(x, y) for x in ra for y in rb if INFO[x][0] == INFO[y][0]]:
+                d = self.diff(x, y)
+                if d is not None and d[0] != "x":
+                    if not PROBE[0] or self.learnable(d):
+                        return d
+                    cands.append(d)
+            if cands:
+                return cands[0]
         if len(ka) != len(kb) or pa != pb:
             return ("x", a, b)
         orders = [(ka, kb)]
@@ -3227,6 +3340,20 @@ class Prover:
                 if d is not None and d[0] != "x":
                     return d
             orders.append((ka, (kb[1], kb[0])))
+        if PROBE[0] and len(orders) == 2:
+            # a commutative node with both operands differing (two constants of ours unrenamed):
+            # the operand pairing is not given by the ids. Propose the first constant pair, over both
+            # pairings, that learn() would accept.
+            cands = []
+            for xs, ys in orders:
+                for x, y in zip(xs, ys):
+                    d = self.diff(x, y)
+                    if d is not None and d[0] != "x" and d not in cands:
+                        cands.append(d)
+            if len(cands) > 1:
+                for d in cands:
+                    if self.learnable(d):
+                        return d
         first = None
         for xs, ys in orders:
             for x, y in zip(xs, ys):
@@ -3237,6 +3364,19 @@ class Prover:
                     first = first or d
                     break
         return first or ("x", a, b)
+
+    def learnable(self, d):
+        """Whether learn(d) would succeed now, leaving no trace: learn() run on a snapshot of the
+        maps and put back. Used only to choose among several proposals (diff's *_CROSS branches);
+        the proposal that is finally made still goes through learn() itself."""
+        if self.frozen:
+            return False
+        gamma, sigma, strings = dict(self.gamma), dict(self.sigma), self.strings
+        try:
+            return self.learn(d)
+        finally:
+            self.gamma, self.sigma, self.strings = gamma, sigma, strings
+            self.memo.clear()
 
     def learn(self, d):
         if self.frozen:
@@ -3362,6 +3502,7 @@ class Prover:
             d = self.diff(eo, r)
             if d is None:
                 return True
+            ORDER_USED[0] = True
             if not self.learn(d):
                 return False
         return False
@@ -3416,8 +3557,16 @@ class Prover:
             cs = self.canon([self.ren(x) for x in es])
             if co == cs:
                 return
-            um_o = list((collections.Counter(co) - collections.Counter(cs)).elements())
-            um_s = list((collections.Counter(cs) - collections.Counter(co)).elements())
+            # the unmatched effects, in PROGRAM order of each side (the order proposals are tried in,
+            # and so which slot or constant pair is learned first, must not follow node ids)
+            ORDER_USED[0] = True
+            pos_o, pos_s = {}, {}
+            for i, x in enumerate(eo):
+                pos_o.setdefault(x, i)
+            for i, x in enumerate(es):
+                pos_s.setdefault(self.ren(x), i)
+            um_o = sorted((collections.Counter(co) - collections.Counter(cs)).elements(), key=lambda x: pos_o[x])
+            um_s = sorted((collections.Counter(cs) - collections.Counter(co)).elements(), key=lambda x: pos_s[x])
             learned = False
             for strict in (True, False):
                 for x in um_o:
@@ -3989,8 +4138,48 @@ class Ctx:
 _INPUTS_WIDE = {}  # observable_inputs under the 64-byte windows (check's fallback), kept apart
 
 
+_PERSALT = ("NODES", "INFO", "_INPUTS", "_INPUTS_WIDE", "_ARGBYTES", "_STACKPOP", "_ANALYSED", "_SIZE")
+_SALT_STATE = {}
+SALTS = [0]  # the id orders check() tries, in this order; the first proof stands (--id-orders N: 0..N-1)
+
+
+def set_salt(n):
+    """Switch to the id order `n`: its own node table and its own analysis caches (the callee
+    analyses run on nodes too, so a cache filled under one order is never read under another)."""
+    if n == SALT[0]:
+        return
+    g = globals()
+    _SALT_STATE[SALT[0]] = {k: g[k] for k in _PERSALT}
+    st = _SALT_STATE.get(n)
+    if st is None:
+        roots = {("esp0", (), ()): 0, ("fsbase", (), ()): 1}
+        st = {"NODES": dict(roots), "INFO": {v: k for k, v in roots.items()}, "_INPUTS": {}, "_INPUTS_WIDE": {},
+              "_ARGBYTES": {}, "_STACKPOP": {}, "_ANALYSED": set(), "_SIZE": {}}
+    g.update(st)
+    SALT[0] = n
+
+
 def check(ctx, addr, verbose=False, patch=None):
-    """(True, summary) when proven, (False, reason) otherwise.
+    """(True, summary) when proven, (False, reason) otherwise: the first proof over SALTS (each
+    is a complete proof on its own id order), else the first order's reason."""
+    first = None
+    try:
+        for n, salt in enumerate(SALTS):
+            set_salt(salt)
+            ORDER_USED[0] = False
+            ok, info = _check_salt(ctx, addr, verbose, patch)
+            if ok:
+                return ok, info + (f" (id order {salt})" if n else "")
+            first = first or (ok, info)
+            if not ORDER_USED[0]:
+                break  # no proposal was ever chosen: another id order cannot change this verdict
+        return first
+    finally:
+        set_salt(SALTS[0])
+
+
+def _check_salt(ctx, addr, verbose=False, patch=None):
+    """check() under the id order in force.
 
     Tried with the known argument windows first, then, if that fails, with the 64-byte
     minimum windows everywhere (--old-arg-windows). Each mode is a sound proof on its own
@@ -4885,7 +5074,9 @@ LINCROSS_FUNCS = (0x411cf0, 0x414990, 0x415e80, 0x4788b0, 0x4e9250)
 #  0x4e9250: the loads at 0x519c5e and 0x519c64 (0x609f20 / 0x609f1c) feed one add: exchanging them
 #    gives the same sum.
 LINCROSS_EQUIV_SITES = {0x4788b0: {0x486323, 0x4864a0}}
-LINCROSS_EQUIV_SWAPS = {0x4e9250: {frozenset((0x519c5e, 0x519c64))}}
+# (our addresses; the second pair is the same two loads after our build moved by 0x100: `mov ecx, [A] ;
+# mov edx, [B] ; add edx, ecx ; shl edx, 1`, a commutative sum, so exchanging A and B is equivalent)
+LINCROSS_EQUIV_SWAPS = {0x4e9250: {frozenset((0x519c5e, 0x519c64)), frozenset((0x519d5e, 0x519d64))}}
 
 
 def selftest_lincross(ctx):
@@ -4964,8 +5155,8 @@ def selftest_lincross(ctx):
         run("X + ld(4*X + CD) against X + ld(4*X + SD)", lambda L, X, V, mk: (s({X: 1, mk("ld", (4,), (s({X: 4}, CDo), V)): 1}), s({X: 1, mk("ld", (4,), (s({X: 4}, SDs), V)): 1})), False, False)
         run("X + ld(4*X + CD) against X + ld(8*X + CD)", lambda L, X, V, mk: (s({X: 1, mk("ld", (4,), (s({X: 4}, CDo), V)): 1}), s({X: 1, mk("ld", (4,), (s({X: 8}, CDs), V)): 1})), False, False)
         run("X + ld(CD + 4) against X + ld(CD + 8) (a constant inside)", lambda L, X, V, mk: (s({X: 1, L(CDo + 4): 1}), s({X: 1, L(CDs + 8): 1})), False, False)
-        # known limit: two terms left on each side are not paired (a possible extension, not needed so far)
-        run("X + CD + CB, both right (two terms left: not proposed)", lambda L, X, V, mk: (s({X: 1, L(CDo): 1, L(CBo): 1}), s({X: 1, L(CBs): 1, L(CDs): 1})), False, False)
+        # two terms left on each side: paired (r3-dforder) by what learn() accepts, so EQUAL with the rule
+        run("X + CD + CB, both right (two terms left: paired)", lambda L, X, V, mk: (s({X: 1, L(CDo): 1, L(CBo): 1}), s({X: 1, L(CBs): 1, L(CDs): 1})), True, False)
         only_rule = sum(1 for _, g, _w in rows if g[0] and not g[1])
         print(f"lincross synthetic: {len(rows)} cases, {len(bad)} unexpected, {only_rule} EQUAL only with LIN_CROSS")
         # (2) mutants of the five functions, rule on
@@ -5996,6 +6187,12 @@ def main():
                     help="audit comparisons: a store through a pointer may alias an argument cell no pointer reaches")
     ap.add_argument("--no-comm-cross", action="store_true",
                     help="audit comparisons: no crosswise pairing of a commutative node's operands when learning a constant pair")
+    ap.add_argument("--no-ver-cross", action="store_true",
+                    help="VER_CROSS off: the unshared stores of two memory versions are compared by position")
+    ap.add_argument("--no-probe", action="store_true",
+                    help="PROBE off: the *_CROSS branches of diff() take their first proposal, learnable or not")
+    ap.add_argument("--id-orders", type=int, default=1,
+                    help="try this many id orders (salts 0..N-1), the first proof stands (default 1: salt 0 only)")
     ap.add_argument("--no-lin-cross", action="store_true",
                     help="audit comparisons: no pairing of a linear form's equal terms when learning a constant pair")
     ap.add_argument("--no-missed-sizes", action="store_true",
@@ -6015,6 +6212,9 @@ def main():
     PRE_ARGS[0] = not a.no_pre_args
     ARG_STORES[0] = not a.no_arg_stores
     COMM_CROSS[0] = not a.no_comm_cross
+    VER_CROSS[0] = not a.no_ver_cross
+    PROBE[0] = not a.no_probe
+    SALTS[:] = list(range(max(a.id_orders, 1)))
     LIN_CROSS[0] = not a.no_lin_cross
     MISSED_SIZES[0] = not a.no_missed_sizes
     BISIM[0] = False if a.no_bisim else "only" if a.bisim_only else True
