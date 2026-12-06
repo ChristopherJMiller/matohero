@@ -6,7 +6,7 @@
 
 /* x clamped to 0..1. */
 // FUNCTION: BIONICLE 0x5a4100
-float Clamp01(float x) {
+inline float Clamp01(float x) {
     if (x > 1.0f) {
         return 1.0f;
     }
