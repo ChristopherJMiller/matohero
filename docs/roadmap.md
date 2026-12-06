@@ -496,6 +496,15 @@ portable platform layer for Linux.
   PASS (628 s, coverage 2777). `rtlGetFogSet` keeps a rounding difference the source cannot set: MSVC unrolls its
   32-iteration loop 8 times and picks each copy's sum grouping (the original's copy 1 is z,x,y, the rest x,y,z).
   The other 15 are scheduling, register or slot residue; the two levers are now in the task template.
+- Set C and D (notes.near4/5.md): `GlobalCharacterRender` 95.6% to 98.5%, `EvaluateCondition` 91.6% to 93.4%,
+  `GetManifoldBoxSphere` 92.1% to 93.3% with a behaviour fix (ours copied `D.w` into `s`; the original never
+  writes `s.w`). **Rejected:** `ConvexMesh::EllipseCast` and `MeshGeom::EllipseCast` reached reccmp effective
+  (91.4% to 99.3%) only through a pointer local re-pointed from `HitPoint` to `HitNormal` to share a register.
+  The PS2 has no such local (its `Hit` is a bool), and the change without it scores 91.4%. Lead: a vector
+  helper taking the destination by pointer (the PS2's inlined `_VUVEC *pv1`) may give the same register.
+- Permuter, second apply: seven gains (`KdTerrain::RayCast` 77.7% to 79.4%); fgroup unchanged on every applied
+  function, three held variants rejected. permbatch re-applies gains rejected by hand (`charbaseUpdateInst`,
+  `FireBullet`): restore them after each apply until it has an exclusion list.
 - Running: the permuter batch (r3-perm, the rest of the 452).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
