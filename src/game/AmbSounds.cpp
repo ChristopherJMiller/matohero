@@ -152,22 +152,20 @@ void AmbSfxMgr::CheckSplines() {
     if (DAT_00652cbc != NULL) {
         insideNumOutSplines = 0;
         if (NULL != LEV->AmbArea[0].Name) {
-            LEV->AmbArea[0].Transition = 1.0f;
             LEV->AmbArea[0].Active = 1;
+            LEV->AmbArea[0].Transition = 1.0f;
         }
-        LEV->AmbArea[4].Transition = 0.0f;
         LEV->AmbArea[1].Transition = 0.0f;
         LEV->AmbArea[2].Transition = 0.0f;
         LEV->AmbArea[3].Transition = 0.0f;
-        LEV->AmbArea[6].Transition = 0.0f;
+        LEV->AmbArea[4].Transition = 0.0f;
         LEV->AmbArea[5].Transition = 0.0f;
+        LEV->AmbArea[6].Transition = 0.0f;
         i = 1;
         VuVec OutSplinePos;
         if (i < 7) {
             do {
-                Vec.w = DAT_00652cbc->Pos.w;
-                Vec.x = DAT_00652cbc->Pos.x;
-                Vec.z = DAT_00652cbc->Pos.z;
+                Vec = DAT_00652cbc->Pos;
                 Vec.y = 0.0f;
                 if (LEV->AmbArea[i].InSpline != NULL && NULL != LEV->AmbArea[i].OutSpline) {
                     if (InsideSpline(LEV->AmbArea[i].InSpline, &Vec) != 0) {

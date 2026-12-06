@@ -2312,13 +2312,15 @@ static __forceinline VuVec VecSub(VuVec &a, VuVec &b) {
 void DayNightStuff::CheckSplines() {
     VuVec Vec;
     int i;
-    VuVec InSplinePos;
-    VuVec OutSplinePos;
-    VuVec DistApart;
-    VuVec DistFromInPoint;
     float KOut;
     float KIn;
     float fMag;
+    float MagApart;
+    float MagFromIn;
+    VuVec InSplinePos;
+    VuVec DistFromInPoint;
+    VuVec DistApart;
+    VuVec OutSplinePos;
 
     if (DAT_0063a2cc == NULL) {
         return;
@@ -2366,10 +2368,10 @@ void DayNightStuff::CheckSplines() {
                 DistApart = VecSub(InSplinePos, OutSplinePos);
                 DistFromInPoint = VecSub(Vec, InSplinePos);
                 LEV->TintSplines[i].Active = 1;
-                VU_MAGNITUDE(DistApart, KOut)
-                VU_MAGNITUDE(DistFromInPoint, KIn)
-                if (KIn != 0.0f && KOut != 0.0f) {
-                    fMag = KIn / KOut;
+                VU_MAGNITUDE(DistApart, MagApart)
+                VU_MAGNITUDE(DistFromInPoint, MagFromIn)
+                if (MagFromIn != 0.0f && MagApart != 0.0f) {
+                    fMag = MagFromIn / MagApart;
                 } else {
                     fMag = 0.0f;
                 }

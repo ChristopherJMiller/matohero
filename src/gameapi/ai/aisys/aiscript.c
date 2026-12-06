@@ -2842,16 +2842,15 @@ ACT(SetLocator) {
     char *c;
     signed char id;
     char buf[64];
+    int personal = 0;
     int indexed = 0;
-    int personal;
     int random = 0;
     char *name = NULL;
-    int i = 0;
-    personal = 0;
+    int i;
 
     if (ai != NULL && ai->apiobj != NULL && ai->apiobj->objptr != NULL && ai->pathinfo.path != NULL &&
         ai->pathinfo.cnx != NULL && init && (ai->locator = NULL, nparams > 0)) {
-        do {
+        for (i = 0; i < nparams; i++) {
             if ((c = NuStrIStr(params[i], "name")) != NULL) {
                 name = c + 5;
             // STRING: BIONICLE 0x5cc298
@@ -2864,8 +2863,7 @@ ACT(SetLocator) {
             } else if ((c = NuStrIStr(params[i], "random")) != NULL) {
                 random = (int)AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c + 7);
             }
-            i++;
-        } while (i < nparams);
+        }
         if (name != NULL) {
             if (indexed == 0 || (id = ai->apiobj->player_id) == -1) {
                 if (personal == 0 || ai->apiobj->name == NULL) {

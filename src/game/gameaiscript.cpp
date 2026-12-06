@@ -3253,7 +3253,8 @@ GAMEACT(JumpToGoalPos) {
         tonode = &ai->pathinfo.path->nodes[toix];
         /* The original builds the direction to the node and normalises it inline (SSE
          * length), then never uses it. */
-        VuVec np = VuVec(&tonode->p.x);
+        VuVec np;
+        *(NUVEC *)&np = tonode->p;
         v = np - TC_ROW(TERRCHAR(cr), 3);
         mag = VuVecLength(&v);
         if (mag > AIFloat_6009e8) {
@@ -3266,22 +3267,23 @@ GAMEACT(JumpToGoalPos) {
         target_pos = tonode->p;
         cr->JumpToPos = &target_pos;
         pre_jump = 1;
-    } else if (pre_jump == 0) {
+    }
+    if (pre_jump != 0) {
         if (cr->ContextMove == 0) {
-            finished = 1;
+            cr->CPad.aijump = 1;
+            cr->LastTouched = NULL;
+        } else {
+            pre_jump = 0;
         }
-        goto draw;
+    } else if (cr->ContextMove == 0) {
+        finished = 1;
     }
-    if (cr->ContextMove != 0) {
-        pre_jump = 0;
-    } else {
-        cr->CPad.aijump = 1;
-        cr->LastTouched = NULL;
-    }
-draw:
     if (Game.GenFlags[12] != 0) {
-        v = VuVec(target_pos.x, target_pos.y, target_pos.z);
-        DrawDebugSphere3(&v, 1.0f, NuRandInt(), 0, 2, 2500.0f);
+        VuVec pos;
+        int col;
+        *(NUVEC *)&pos = target_pos;
+        col = NuRandInt();
+        DrawDebugSphere3(&pos, 1.0f, col, 0, 2, 2500.0f);
     }
     return finished;
 }
