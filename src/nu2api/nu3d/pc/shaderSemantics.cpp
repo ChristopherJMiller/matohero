@@ -32,27 +32,24 @@ static __inline int HasUVSets(const NUSHADERDESCBITS &b, int n) {
 
 /* True for the plain pass of a description with one of the flags in bits 6 and 7. */
 // FUNCTION: BIONICLE 0x58cd20
-int PC_SHADER_MATERIAL_FILTER_VIEW::HasNoVariantAndFlag(void) {
+bool PC_SHADER_MATERIAL_FILTER_VIEW::HasNoVariantAndFlag(void) {
     if (stage != 0) {
-        return 0;
+        return false;
     }
     if (desc->bits.group_b) {
-        return 1;
+        return true;
     }
-    return 0;
+    return false;
 }
 
 /* True if the vertex format has skin weights (bits 16 and 17) and the alternative skin
  * (bit 22). */
 // FUNCTION: BIONICLE 0x58dc30
-int PC_SHADER_MATERIAL_FILTER_VIEW::HasVertexSkinAlt(void) {
+bool PC_SHADER_MATERIAL_FILTER_VIEW::HasVertexSkinAlt(void) {
     NUSHADERDESCBITS f;
 
     f = desc->bits;
-    if ((f.skin0 || f.skin1) && f.skin_alt) {
-        return 1;
-    }
-    return 0;
+    return (f.skin0 || f.skin1) && f.skin_alt;
 }
 
 /* Takes a description, its material, flags (bits 0-1: the stage; 4 and 5: which of the

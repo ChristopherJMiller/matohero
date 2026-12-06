@@ -205,8 +205,8 @@ struct PC_SHADER_MATERIAL_FILTER_VIEW {
     int unknown_18;
     int parameter; /* the number of diffuse values a layer is compared with */
 
-    int HasNoVariantAndFlag(void);
-    int HasVertexSkinAlt(void);
+    bool HasNoVariantAndFlag(void);
+    bool HasVertexSkinAlt(void);
     void Initialize(struct nushadermtldesc_s *d, int material, unsigned int f, int param);
     bool HasLayer(int which);
     bool HasDiffuse(int which);
