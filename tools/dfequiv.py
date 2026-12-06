@@ -14,6 +14,7 @@ tools/progress.py are untouched and do not import this); a reviewer audits it fi
   tools/dfequiv.py --selftest N            mutation tests on N exact functions
   tools/dfequiv.py --selftest-aligned N    mutation tests on N exact aligned-frame functions
   tools/dfequiv.py --selftest-splice N     inserted-instruction mutants (esp moved around a call)
+  tools/dfequiv.py --selftest-lincross     LIN_CROSS: synthetic sums and mutants of the five functions it proves
   tools/dfequiv.py --selftest-new N        mutants for the 2026-12-04 constructs (see below)
   tools/dfequiv.py --selftest-bisim N      layout mutants for the product-graph proof (see below)
   options: -v (print the bijections of every proven function), --same-code (tag proven
@@ -321,6 +322,24 @@ succeeds. --no-bisim gives the former behaviour.
     also put their mutants through the product graph (prove_pair), as check() does for
     --selftest and --selftest-aligned.
 
+Linear forms whose terms sort differently (2026-12-06, LIN_CROSS, --no-lin-cross)
+----------------------------------------------------------------
+The terms of a `lin` are sorted by node id, so a term of ours holding an unrenamed data address can
+sit at another position than the original's. diff() now pairs the terms present on both sides and,
+when exactly one term is left on each side (equal coefficients, equal constants), proposes that
+pair to learn().
+Audit: diff() only proposes; a proposal has an effect only through learn(). learn()'s data-pair
+checks (field_ok, same_string, the vtable and table rules, same_target / equal for code pointers,
+injectivity of gamma) do not depend on the expression that proposed the pair, so a pair is learned
+exactly when it would have been learned if some other expression had proposed it. Slot pairs
+(sigma) are validated afterwards by the frozen pass and the whole-map check (bijection on the
+cells in use). The frozen pass alone would NOT exclude a consistent wrong renaming: `A - B`
+against `B' - A'` is equal under A->B', B->A'. What excludes that is learn() refusing the wrong
+pair (and diff() proposing, for two lin nodes, only a pair of terms with equal coefficients, with
+all other terms already equal). The rule is exercised by --selftest-lincross: synthetic sums
+(an EQUAL only with the rule, and mutants that must stay unequal in both modes) and mutants of
+the five functions that became PROVEN through it.
+
 Incoming-argument cells: the 2026-12-04 rules and their audit
 ----------------------------------------------------------------
 Rules (each with a switch): the /GS cookie idiom is no escape of the argument cells
@@ -446,6 +465,7 @@ PRE_ARGS = [True]  # False: an argument-address instruction anywhere reaches eve
 ARG_STORES = [True]  # False: any store may alias an unreachable argument cell (--no-arg-stores)
 LIBRARY_START = 0x5B4A34  # the statically linked CRT starts here (tools/progress.py)
 COMM_CROSS = [True]  # False: --no-comm-cross
+LIN_CROSS = [True]  # False: --no-lin-cross (linear forms whose terms sort differently)
 MISSED_SIZES = [True]  # False: no size for the functions Ghidra missed (--no-missed-sizes)
 COOKIE = [True]  # False: every `xor r, esp` is an escape (--no-cookie; the rule before 2026-12-04)
 IMGRULE = [False]  # the constant-address rule of may_alias for every function (check's third attempt)
@@ -3175,6 +3195,23 @@ class Prover:
                 if has_fb(ka) and not self.renamable(ka):
                     return ("x", a, b)  # an entry-region cell of an aligned frame never moves
                 return ("const", pa[0], pb[0], has_fb(ka)) if pa[1] == pb[1] else ("x", a, b)
+        if oa == "lin" and LIN_CROSS[0] and ka != kb and len(ka) == len(kb) and pa[0] == pb[0]:
+            # The same for a linear form. Terms are sorted by node id, and a term of ours still
+            # holding an unrenamed data address can sort to another position than the original's
+            # (FPSPlayer::PickupCounter: `ld(4*ld(..) + 0x605a54) + ld(esi+0x1398)` against
+            # `ld(esi+0x1398) + ld(4*ld(..) + 0x60767c)`), so the positional compare met two
+            # unrelated terms and learned nothing. Pair the terms present on both sides (with
+            # equal coefficients); when exactly one term is left on each side, with equal
+            # coefficients, diff that pair. Only which pair is proposed to learn() changes; its
+            # checks and the frozen second pass, which requires equality, are untouched.
+            # 2026-12-06, LIN_CROSS.
+            ca, cb = dict(zip(ka, pa[1])), dict(zip(kb, pb[1]))
+            ra = [k for k in ka if cb.get(k) != ca[k]]
+            rb = [k for k in kb if ca.get(k) != cb[k]]
+            if len(ra) == 1 and len(rb) == 1 and ca[ra[0]] == cb[rb[0]]:
+                d = self.diff(ra[0], rb[0])
+                if d is not None and d[0] != "x":
+                    return d
         if len(ka) != len(kb) or pa != pb:
             return ("x", a, b)
         orders = [(ka, kb)]
@@ -4841,6 +4878,203 @@ SSE_CASES = [
 ]
 
 
+LINCROSS_FUNCS = (0x411cf0, 0x414990, 0x415e80, 0x4788b0, 0x4e9250)
+# Known equivalent mutants of those functions, excluded by site:
+#  0x4788b0: `mov ecx, [0x841ee0]` at 0x486323 and 0x4864a0 loads `this` for LevelManager::SetLights
+#    (orig 0x46faa0), which overwrites ecx in its second instruction and never reads `this`: a dead load.
+#  0x4e9250: the loads at 0x519c5e and 0x519c64 (0x609f20 / 0x609f1c) feed one add: exchanging them
+#    gives the same sum.
+LINCROSS_EQUIV_SITES = {0x4788b0: {0x486323, 0x4864a0}}
+LINCROSS_EQUIV_SWAPS = {0x4e9250: {frozenset((0x519c5e, 0x519c64))}}
+
+
+def selftest_lincross(ctx):
+    """LIN_CROSS: (1) hand-built sums through Prover.unify and the frozen compare (the globals of
+    Nidhiki_ProcessConstraction, proven first): the original's terms and ours sort differently;
+    each case's EQUAL / not equal is expected for LIN_CROSS on and off, and at least one case is
+    EQUAL only with the rule; (2) mutants of the five functions that became PROVEN through the
+    rule (another address at one site, two addresses exchanged, two sites changed, add/sub and
+    inc/dec swapped, a scale, an immediate): all must be UNPROVEN, minus the known equivalent
+    sites above. Prints one summary line per part."""
+    import itertools
+    import struct
+    cls = Prover
+    keep = {}
+    oprove = cls.prove
+
+    def prove(self):
+        oprove(self)
+        keep["p"] = self
+    cls.prove = prove
+    saved = LIN_CROSS[0]
+    try:
+        LIN_CROSS[0] = True
+        assert check(ctx, 0x411cf0)[0], "0x411cf0 must be PROVEN first"
+        pr = keep["p"]
+        CDo, SDo, TMo, CBo = 0x5f9b90, 0x5f9b94, 0x5f9bb0, 0x63fd18
+        CDs, SDs, TMs, CBs = 0x604e08, 0x604e0c, 0x604e24, 0x626c74
+        tag = [100]
+        s = lambda t, c=0: lin(t, c)
+        bad = []
+        rows = []
+
+        def run(name, build, expect_new, expect_old):
+            # node ids: OUR loads first, then the common term, then the ORIGINAL's loads, so the
+            # two linear forms sort their terms differently
+            tag[0] += 1
+            V = mk("ver0", (tag[0],))
+            L = lambda x: mk("ld", (4,), (const(x), V))
+            for x in (CDs, SDs, TMs, CBs):
+                L(x)
+            X = mk("ld", (4,), (lin({mk("ld", (4,), (const(0x1234), V)): 1}, 0x20), V))
+            for x in (CDo, SDo, TMo, CBo):
+                L(x)
+            eo, es = build(L, X, V, mk)
+            got = []
+            for mode in (True, False):
+                LIN_CROSS[0] = mode
+                pr.gamma = {}
+                pr.sigma = {}
+                pr.memo.clear()
+                pr.frozen = False
+                first = pr.unify(eo, es)
+                pr.frozen = True
+                pr.memo.clear()
+                got.append(bool(first and pr.same(eo, es)))
+            LIN_CROSS[0] = True
+            pr.frozen = False
+            want = (expect_new, expect_old)
+            rows.append((name, tuple(got), want))
+            if tuple(got) != want:
+                bad.append((name, tuple(got), want))
+                print(f"  CHECK synthetic {name}: got (rule, no rule) = {tuple(got)}, expected {want}")
+
+        run("X + CD, right global", lambda L, X, V, mk: (s({L(CDo): 1, X: 1}), s({L(CDs): 1, X: 1})), True, False)
+        run("X + CD, X + ld(4*X + CD) both right", lambda L, X, V, mk: (s({X: 1, mk("ld", (4,), (s({X: 4}, CDo), V)): 1}), s({X: 1, mk("ld", (4,), (s({X: 4}, CDs), V)): 1})), True, True)
+        run("X + CD against X + SD (another global)", lambda L, X, V, mk: (s({L(CDo): 1, X: 1}), s({L(SDs): 1, X: 1})), False, False)
+        run("X + CD against X + Timer (another global)", lambda L, X, V, mk: (s({L(CDo): 1, X: 1}), s({L(TMs): 1, X: 1})), False, False)
+        run("X - CD against CD - X (swapped roles)", lambda L, X, V, mk: (s({X: 1, L(CDo): -1}), s({X: -1, L(CDs): 1})), False, False)
+        run("CD - SD against SD - CD (swapped roles)", lambda L, X, V, mk: (s({L(CDo): 1, L(SDo): -1}), s({L(SDs): 1, L(CDs): -1})), False, False)
+        run("X + CD - SD against X + SD - CD (two terms differ)", lambda L, X, V, mk: (s({X: 1, L(CDo): 1, L(SDo): -1}), s({X: 1, L(SDs): 1, L(CDs): -1})), False, False)
+        run("X + CD - CB against X + CB - CD (two terms differ)", lambda L, X, V, mk: (s({X: 1, L(CDo): 1, L(CBo): -1}), s({X: 1, L(CBs): 1, L(CDs): -1})), False, False)
+        run("X + 4*CD against X + 2*CD (a coefficient)", lambda L, X, V, mk: (s({X: 1, L(CDo): 4}), s({X: 1, L(CDs): 2})), False, False)
+        run("2*X + CD against X + CD (a coefficient)", lambda L, X, V, mk: (s({X: 2, L(CDo): 1}), s({X: 1, L(CDs): 1})), False, False)
+        run("4*X + CD against X + 4*CD (coefficients exchanged)", lambda L, X, V, mk: (s({X: 4, L(CDo): 1}), s({X: 1, L(CDs): 4})), False, False)
+        run("X + CD + 4 against X + CD + 8 (a constant)", lambda L, X, V, mk: (s({X: 1, L(CDo): 1}, 4), s({X: 1, L(CDs): 1}, 8)), False, False)
+        run("X + ld(4*X + CD) against X + ld(4*X + SD)", lambda L, X, V, mk: (s({X: 1, mk("ld", (4,), (s({X: 4}, CDo), V)): 1}), s({X: 1, mk("ld", (4,), (s({X: 4}, SDs), V)): 1})), False, False)
+        run("X + ld(4*X + CD) against X + ld(8*X + CD)", lambda L, X, V, mk: (s({X: 1, mk("ld", (4,), (s({X: 4}, CDo), V)): 1}), s({X: 1, mk("ld", (4,), (s({X: 8}, CDs), V)): 1})), False, False)
+        run("X + ld(CD + 4) against X + ld(CD + 8) (a constant inside)", lambda L, X, V, mk: (s({X: 1, L(CDo + 4): 1}), s({X: 1, L(CDs + 8): 1})), False, False)
+        # known limit: two terms left on each side are not paired (a possible extension, not needed so far)
+        run("X + CD + CB, both right (two terms left: not proposed)", lambda L, X, V, mk: (s({X: 1, L(CDo): 1, L(CBo): 1}), s({X: 1, L(CBs): 1, L(CDs): 1})), False, False)
+        only_rule = sum(1 for _, g, _w in rows if g[0] and not g[1])
+        print(f"lincross synthetic: {len(rows)} cases, {len(bad)} unexpected, {only_rule} EQUAL only with LIN_CROSS")
+        # (2) mutants of the five functions, rule on
+        LIN_CROSS[0] = True
+        P4 = lambda v: struct.pack("<I", v & 0xffffffff)
+        total = proven = excluded = 0
+        for a in LINCROSS_FUNCS:
+            keep.clear()
+            ok, _ = check(ctx, a)
+            if not ok:
+                print(f"  CHECK {a:#x}: not PROVEN with the rule")
+                bad.append((a, "baseline"))
+                continue
+            gamma = dict(keep["p"].gamma)
+            img = keep["p"].s.image
+            data = sorted(vr for vr in gamma if img.section(vr) and img.section(vr)[0] != ".text")
+            e = ctx.report[f"{a:#x}"]
+            ra = int(e["recomp"], 16)
+            f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+            sites = []
+            for ins in f.insns:
+                raw = bytes(ins.bytes)
+                if ins.mnemonic == "call" or ins.mnemonic.startswith("j"):
+                    continue
+                for t in data:
+                    i = raw.find(P4(t))
+                    if i >= 0:
+                        sites.append((ins, i, t))
+            muts = []
+
+            def put(p, at, bs):
+                for k, b in enumerate(bs):
+                    p[at + k] = b
+            for ins, i, t in sites:
+                alts = sorted((x for x in data if x != t), key=lambda x: abs(x - t))[:5] + [t + 4, t - 4, t + 8, t - 8]
+                for x in dict.fromkeys(alts):
+                    p = {}
+                    put(p, ins.address + i, P4(x))
+                    muts.append(("other", {ins.address}, p))
+            for x, y in itertools.combinations(data, 2):
+                p = {}
+                for ins, i, t in sites:
+                    if t == x:
+                        put(p, ins.address + i, P4(y))
+                    if t == y:
+                        put(p, ins.address + i, P4(x))
+                if p:
+                    muts.append(("swap-all", set(), p))
+            for (i1, b1, t1), (i2, b2, t2) in itertools.combinations(sites, 2):
+                if i1.address == i2.address or abs(f.insns.index(i1) - f.insns.index(i2)) > 12:
+                    continue
+                p = {}
+                put(p, i1.address + b1, P4(t1 + 4))
+                put(p, i2.address + b2, P4(t2 + 4))
+                muts.append(("two+4", {i1.address, i2.address}, p))
+                if t1 != t2:
+                    p = {}
+                    put(p, i1.address + b1, P4(t2))
+                    put(p, i2.address + b2, P4(t1))
+                    muts.append(("two-swap", {i1.address, i2.address}, p))
+            for ins in f.insns:
+                raw = bytes(ins.bytes)
+                k = 0
+                while raw[k] in (0x66, 0x67, 0xf2, 0xf3, 0x2e, 0x36, 0x3e, 0x26, 0x64, 0x65):
+                    k += 1
+                op = raw[k]
+                if ins.mnemonic in ("sub", "add"):
+                    sub = ins.mnemonic == "sub"
+                    if op in (0x29, 0x2b, 0x2d, 0x01, 0x03, 0x05) and (op >= 0x28) == sub:
+                        muts.append(("sub/add", {ins.address}, {ins.address + k: op - 0x28 if sub else op + 0x28}))
+                    elif op in (0x81, 0x83) and ((raw[k + 1] >> 3) & 7) == (5 if sub else 0) and "esp" not in ins.op_str:
+                        muts.append(("sub/add", {ins.address}, {ins.address + k + 1: raw[k + 1] ^ 0x28}))
+                if ins.mnemonic in ("add", "sub", "lea") and ins.imm_offset and ins.imm_size and "esp" not in ins.op_str:
+                    muts.append(("constant", {ins.address}, {ins.address + ins.imm_offset: raw[ins.imm_offset] ^ 4}))
+                if ins.mnemonic == "lea" and ins.disp_offset and ins.disp_size and "esp" not in ins.op_str:
+                    muts.append(("constant", {ins.address}, {ins.address + ins.disp_offset: raw[ins.disp_offset] ^ 4}))
+                if ins.mnemonic in ("inc", "dec") and 0x40 <= op <= 0x4f:
+                    muts.append(("inc/dec", {ins.address}, {ins.address + k: op ^ 8}))
+                mo = ins.modrm_offset
+                if mo and (raw[mo] >> 6) != 3 and (raw[mo] & 7) == 4 and ((raw[mo + 1] >> 3) & 7) != 4:
+                    sib = raw[mo + 1]
+                    for ns in range(4):
+                        if ns != sib >> 6:
+                            muts.append(("scale", {ins.address}, {ins.address + mo + 1: (sib & 0x3f) | (ns << 6)}))
+            n = pv = ex = 0
+            for kind, at, p in muts:
+                if kind in ("other", "two+4") and at & LINCROSS_EQUIV_SITES.get(a, set()):
+                    ex += 1
+                    continue
+                if kind == "two-swap" and frozenset(at) in LINCROSS_EQUIV_SWAPS.get(a, set()):
+                    ex += 1
+                    continue
+                n += 1
+                okm, _why = check(ctx, a, patch=p)
+                if okm:
+                    pv += 1
+                    bad.append((a, kind, sorted(at)))
+                    print(f"  CHECK {a:#x} PROVEN mutant [{kind}] at {sorted(hex(x) for x in at)}")
+            print(f"lincross mutants {a:#x}: {n} mutants, {pv} PROVEN, {ex} known-equivalent sites excluded")
+            total += n
+            proven += pv
+            excluded += ex
+        print(f"lincross selftest: synthetic {len(rows)} cases ({only_rule} only with the rule), mutants {total} on "
+              f"{len(LINCROSS_FUNCS)} functions, {proven} PROVEN, {excluded} excluded; {'OK' if not bad else 'FAILED: ' + str(len(bad))}")
+    finally:
+        cls.prove = oprove
+        LIN_CROSS[0] = saved
+
+
 def selftest_new(ctx, count, seed):
     """Mutants for the constructs added on 2026-12-04, on `count` exact, proven functions each.
     SSE: no exact function of the build uses movaps/movups as a plain copy (each is followed
@@ -5746,6 +5980,8 @@ def main():
                     help="inserted-instruction mutants (esp moved around a call) on N aligned + N plain exact functions")
     ap.add_argument("--selftest-new", type=int, default=0,
                     help="mutants for the 2026-12-04 constructs (16-byte SSE moves, jump tables, argument windows)")
+    ap.add_argument("--selftest-lincross", action="store_true",
+                    help="LIN_CROSS: synthetic sums, and mutants of the five functions proven through the rule")
     ap.add_argument("--selftest-bisim", type=int, default=0,
                     help="layout mutants for the product-graph proof (tails duplicated, branches redirected)")
     ap.add_argument("--old-arg-windows", action="store_true",
@@ -5760,6 +5996,8 @@ def main():
                     help="audit comparisons: a store through a pointer may alias an argument cell no pointer reaches")
     ap.add_argument("--no-comm-cross", action="store_true",
                     help="audit comparisons: no crosswise pairing of a commutative node's operands when learning a constant pair")
+    ap.add_argument("--no-lin-cross", action="store_true",
+                    help="audit comparisons: no pairing of a linear form's equal terms when learning a constant pair")
     ap.add_argument("--no-missed-sizes", action="store_true",
                     help="audit comparisons: no size for the functions Ghidra missed (they are 'no size for one side', "
                          "and as callees unanalysed)")
@@ -5777,6 +6015,7 @@ def main():
     PRE_ARGS[0] = not a.no_pre_args
     ARG_STORES[0] = not a.no_arg_stores
     COMM_CROSS[0] = not a.no_comm_cross
+    LIN_CROSS[0] = not a.no_lin_cross
     MISSED_SIZES[0] = not a.no_missed_sizes
     BISIM[0] = False if a.no_bisim else "only" if a.bisim_only else True
     ctx = Ctx()
@@ -5788,6 +6027,9 @@ def main():
         return
     if a.selftest_splice:
         selftest_splice(ctx, a.selftest_splice, a.seed)
+        return
+    if a.selftest_lincross:
+        selftest_lincross(ctx)
         return
     if a.selftest_new:
         selftest_new(ctx, a.selftest_new, a.seed)
