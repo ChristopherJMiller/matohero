@@ -182,45 +182,47 @@ float BoxGeom::SqrDistance(VuVec &Point, VuVec &ClosestPoint, float MaxSqrDist) 
 
 // FUNCTION: BIONICLE 0x59f830
 bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
-    VuVec O;
     float tmax = R.Length;
     VuMtx *T = Transform;
-    O.x = R.Origin.x - T->m[3][0];
-    O.y = R.Origin.y - T->m[3][1];
-    O.z = R.Origin.z - T->m[3][2];
-    VuVec D = O;
     int axis = 0;
     float tmin = -3.4028235e38f;
-    NuVecInvMtxRotate((NUVEC *)&O, (NUVEC *)&O, (NUMTX *)T);
-    NuVecInvMtxRotate((NUVEC *)&D, (NUVEC *)&R.Normal, (NUMTX *)Transform);
-    float *o = &O.x;
-    float *d = &D.x;
-    float *e = &Extents.x;
-    for (int i = 0; i < 3; i++) {
-        if (AbsF(d[i]) < 0.001f) {
-            if (o[i] < -e[i]) {
-                return false;
-            }
-            if (!(o[i] <= e[i])) {
-                return false;
-            }
-        } else {
-            float t1 = (-e[i] - o[i]) * (1.0f / d[i]);
-            float tn = t1;
-            float t2 = (e[i] - o[i]) * (1.0f / d[i]);
-            if (t1 > t2) {
-                tn = t2;
-                t2 = t1;
-            }
-            if (t2 < tmax) {
-                tmax = t2;
-            }
-            if (tn > tmin) {
-                axis = i;
-                tmin = tn;
-            }
-            if (tmin > tmax) {
-                return false;
+    VuVec *N;
+    {
+        VuVec O = R.Origin - *(VuVec *)T->m[3];
+        VuVec D;
+        NuVecInvMtxRotate((NUVEC *)&O, (NUVEC *)&O, (NUMTX *)T);
+        N = &R.Normal;
+        NuVecInvMtxRotate((NUVEC *)&D, (NUVEC *)N, (NUMTX *)Transform);
+        float *o = &O.x;
+        float *d = &D.x;
+        float *e = &Extents.x;
+        for (int i = 0; i < 3; i++, e++) {
+            if (AbsF(d[i]) < 0.001f) {
+                if (o[i] < -*e) {
+                    return false;
+                }
+                if (o[i] > *e) {
+                    return false;
+                }
+            } else {
+                float invDir = 1.0f / d[i];
+                float t0 = (-*e - o[i]) * invDir;
+                float t1 = (*e - o[i]) * invDir;
+                if (t0 > t1) {
+                    float t = t0;
+                    t0 = t1;
+                    t1 = t;
+                }
+                if (t1 < tmax) {
+                    tmax = t1;
+                }
+                if (t0 > tmin) {
+                    axis = i;
+                    tmin = t0;
+                }
+                if (tmin > tmax) {
+                    return false;
+                }
             }
         }
     }
@@ -235,14 +237,12 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     if (Flags != 0) {
         VuVec *Row = (VuVec *)((char *)Transform + axis * 16);
         Result.HitNormal = *Row;
-        if (Result.HitNormal.x * R.Normal.x + Result.HitNormal.y * R.Normal.y + Result.HitNormal.z * R.Normal.z >
-            0.0f) {
+        if (Result.HitNormal.Dot(*N) > 0.0f) {
             Result.HitNormal.x = Result.HitNormal.x * -1.0f;
             Result.HitNormal.y = Result.HitNormal.y * -1.0f;
             Result.HitNormal.z = Result.HitNormal.z * -1.0f;
         }
-        Result.HitPoint = (R.Normal * tmin).AddFwd(R.Origin);
-        Result.HitPoint.w = D.w;
+        Result.HitPoint = (*N * tmin).AddFwd(R.Origin);
     }
     Result.Tofi = tmin;
     return true;

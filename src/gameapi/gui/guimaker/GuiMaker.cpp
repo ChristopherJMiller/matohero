@@ -3490,12 +3490,14 @@ void GUIWindow::Draw() {
 
             a1 = (int)(a * icon_blend);
             a2 = (int)((1.0f - icon_blend) * a);
-            colprev = stylecol;
+            col &= 0xffffff;
             if (icon == NULL || !icon->solid) {
-                colprev = (a2 << 24) | (col & 0xffffff);
+                colprev = (a2 << 24) | col;
+            } else {
+                colprev = stylecol;
             }
+            col = col | (a1 << 24);
             icon_prev->Draw(0.0f, 0.0f, w, h, angle, pivx, pivy, colprev);
-            col = (col & 0xffffff) | (a1 << 24);
         }
         if (icon != NULL) {
             if (!(flags & FLAG_ANIMPIV)) {

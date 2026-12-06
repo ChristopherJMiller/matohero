@@ -571,6 +571,7 @@ LevelEditor::LevelEditor() {
 
 // FUNCTION: BIONICLE 0x4ff400
 int LevelEditor::Load(char *filename, VARIPTR *mem, VARIPTR *end) {
+    MemoryBuffer EdMem;
     MemoryBuffer TempMem;
     char *ptr;
     int ok;
@@ -578,7 +579,6 @@ int LevelEditor::Load(char *filename, VARIPTR *mem, VARIPTR *end) {
     int bytes;
 
     theEdSystem.Reset(*mem, *end);
-    MemoryBuffer EdMem;
     EdMem.Initialise(mem, end);
     if (EditMode == 0) {
         FileBufferEnd = *end;
@@ -598,9 +598,10 @@ int LevelEditor::Load(char *filename, VARIPTR *mem, VARIPTR *end) {
     NuStrCat(Streamname, ".job");
     ok = ReadStream(Streamname, &EdMem, &TempMem);
     if (!ok) {
-        bytes = NuFileLoadBuffer(Filename, FileBufferPtr.voidptr, FileBufferEnd.s8 - FileBufferPtr.s8);
+        void *buff_ptr = FileBufferPtr.voidptr;
+        bytes = NuFileLoadBuffer(Filename, buff_ptr, FileBufferEnd.s8 - (char *)buff_ptr);
         if (bytes > 0) {
-            data_ptr.voidptr = FileBufferStart.voidptr;
+            data_ptr.voidptr = buff_ptr;
             FileBufferPtr.s8 += bytes;
             ReadData(&data_ptr);
             return 1;

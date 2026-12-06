@@ -29,7 +29,10 @@ struct MemoryBuffer {
         Allocated = 0;
     }
     /* The PS2 prototype also has a default constructor and Initialise(). */
-    MemoryBuffer() {}
+    MemoryBuffer() {
+        Allocated = 0;
+        Remaining = 0;
+    }
     void Initialise(VARIPTR *Ptr, VARIPTR *End) {
         MemPtr = Ptr;
         MemEnd = End;
