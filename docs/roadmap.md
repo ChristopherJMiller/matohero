@@ -697,6 +697,15 @@ portable platform layer for Linux.
   time, a third proven-forms pass. For Chris, optional: six proven functions differ only in tail merging
   (7,575 B, `AISysGetPathPos` 5,271 B); the 2026-12-04 choice not to count them stands unless you want them on
   their own line.
+- dfequiv LIN_CROSS (r3-lincross): the prover pairs a linear form's common terms before proposing a constant
+  pair, as COMM_CROSS does for binary operators. Scan of 1131 partials: 323 to 328 PROVEN, none lost; one new
+  count (`Sidorak_AttackOpponent`, 6156 on the worker's tally). Fable audit: merge with changes (sound; every
+  learned pair in the five proofs confirmed as the same variable; 2500+ targeted mutants, the 13 PROVEN ones
+  equivalent); the docstring argument and a standing `--selftest-lincross` being added before the merge.
+  Found on the way (not caused by it): verdicts depend on check order (`NODES` is process-global, operands sort
+  by node id), so a scan diff holds for one order only; `RadarMap::BGLoadMapSegment` (0x596a30) counts through
+  a proof found in progress.py's order and is UNPROVEN alone (incomplete, not unsound). Follow-up tool task: a
+  fresh node table per function, then a rescan and an audit.
 - Call-count scan (build/scratch/r3/callcount/scan.py; the register-role research's follow-up): 32 partials at
   80%+ call some paired callee a different number of times than the original; 16 uncounted. 14 given to
   r3-callcount (missing or extra calls first, then one call per arm, out-of-line against inlined helpers).
