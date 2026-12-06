@@ -6516,9 +6516,12 @@ int DAT_00604b14 = 1;
 
 /* Counts of the shootables registered, of amended ones and of ones with an amend (debug
  * counters, names ours). */
-extern int DAT_006517ec;
-extern int DAT_006517f0;
-extern int DAT_006517f4;
+// GLOBAL: BIONICLE 0x6517ec
+static int DAT_006517ec;
+// GLOBAL: BIONICLE 0x6517f0
+static int DAT_006517f0;
+// GLOBAL: BIONICLE 0x6517f4
+static int DAT_006517f4;
 
 /* Sets up one shootable in Data from its init: the objects it replaces and the ones that
  * replace them (the level's specials by name, or the rigids of a cutscene), its target, its
