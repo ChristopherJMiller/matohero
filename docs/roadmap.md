@@ -697,6 +697,9 @@ portable platform layer for Linux.
   time, a third proven-forms pass. For Chris, optional: six proven functions differ only in tail merging
   (7,575 B, `AISysGetPathPos` 5,271 B); the 2026-12-04 choice not to count them stands unless you want them on
   their own line.
+- Call-count scan (build/scratch/r3/callcount/scan.py; the register-role research's follow-up): 32 partials at
+  80%+ call some paired callee a different number of times than the original; 16 uncounted. 14 given to
+  r3-callcount (missing or extra calls first, then one call per arm, out-of-line against inlined helpers).
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
