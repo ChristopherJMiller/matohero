@@ -579,6 +579,11 @@ portable platform layer for Linux.
   inline); the TargetManager pair is the header-static `NuMtxCopy` (not tried: it touches every caller). Smoke
   PASS (636 s, coverage 2780; GetTrisInAABB 61466, SetCurrentProgressPos and operator!= 9096, NuBuildGammaTable
   837 calls); 6122 to 6124 counted (the four past 0x5b4a34 are outside progress's range).
+- Low set 2 (notes.low2.md, sixteen 31-61% functions and set 1's follow-ups): five exact (`DynoScene::AddJoint`,
+  `ToyResidentManager::RemapAnim`, `NuErrorPrint`, `NuWarningPrint`, with their two box helpers
+  `NuErrorBox`/`NuWarningBox` new); no behaviour difference. Levers: an int local chosen by a flat else-if chain
+  and added once; a flat chain over a pointer pair for the original's block order. Untouched: CheckFeetInWater,
+  EdDrawSphere, UpdatePermCreature, NuVecMtxTransformArrayPC, VuVecSplinePoint.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
