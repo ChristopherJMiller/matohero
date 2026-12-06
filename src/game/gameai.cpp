@@ -1343,7 +1343,6 @@ void GlobalCharacterRender(NUVEC *p, short roty, int id, int highlight, EDCREATU
     VuVec a;
     VuVec p0;
     VuVec p1;
-    VuVec v1;
     VuVec v2;
     VuVec v3;
     float t;
@@ -1372,7 +1371,7 @@ void GlobalCharacterRender(NUVEC *p, short roty, int id, int highlight, EDCREATU
                 t = (float)i * dt;
                 a = MakeVuVec(0.0f, -9.8f, 0.0f);
                 u = a * t;
-                v1 = u * t;
+                VuVec v1 = u * t;
                 v2 = s * t;
                 v3 = v2 + v1;
                 p1 = pos + v3;
