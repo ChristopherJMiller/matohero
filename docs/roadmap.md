@@ -601,6 +601,9 @@ portable platform layer for Linux.
 - High set 1 (notes.high1.md, twenty 80-87% functions): `ToyResidentManager::RootMotion` exact (a declared
   bitfield), `NuGHGCreateTextures` 80% to 98%, three more raised; no behaviour difference. The common blocker in
   this band is eax/ecx/edx role swaps with otherwise identical code.
+- Raw-offset set: the raw `*(T *)((char *)p + 0x..)` field accesses in nineteen uncounted functions now use the
+  declared fields (PS2 names; .text byte-identical, no score change). Left: DAT_0064dc44's front end offsets and
+  Creature's unnamed 0xcc-0x158 pad.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
