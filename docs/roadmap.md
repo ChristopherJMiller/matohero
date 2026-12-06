@@ -515,8 +515,11 @@ portable platform layer for Linux.
   float range; NaN takes the same branch); the original's form scores lower, so it is noted, not changed. The
   other 19 are the same test in another form, store order, or data addresses the prover cannot pair. A scan of
   every call site (boolscan.py, boolscan-rev.py) finds no other `bool`/`int` return mismatch either way.
+  Smoke PASS (630 s, coverage 2779): `Configure` 82 calls, `HasVertexSkinAlt` 44, `HasNoVariantAndFlag` 24.
+- Set E (notes.near6.md): no gains; all seven stall on scheduling, slot or tool-limit residue, no behaviour
+  difference. Set F (r3-near7: nine 90-95% functions of 900 B or more) is running.
 - Running: the permuter batch (r3-perm, resumed after a session restart with the first 137 results skipped),
-  near-miss set E (r3-near6: seven uncounted 95%+ functions with no round 3 notes).
+  near-miss set F (r3-near7).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
