@@ -3790,7 +3790,7 @@ void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data)
     Indx = (int)Data;
     Joint = &NewWeaponJoint[CurrentWeaponAimType][Indx];
     UseSeekSpeedRatio = (1.0f - WeaponAimQuickSeekVal) * Joint->SeekSpeedRatio + WeaponAimQuickSeekVal;
-    if (UseSeekSpeedRatio < Joint->SeekSpeedRatio) {
+    if (Joint->SeekSpeedRatio > UseSeekSpeedRatio) {
         UseSeekSpeedRatio = Joint->SeekSpeedRatio;
     }
     s = WeaponAimScale;

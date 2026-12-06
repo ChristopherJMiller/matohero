@@ -122,23 +122,22 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
     int NumColliders;
     Collider *TouchList[512];
     ColliderList List(NUSET_NOINIT);
+    float *Origin = &R.Origin.x;
     float Time[3];
-    int Index[3];
-    float *Origin;
-    Origin = &R.Origin.x;
     float *Ext;
     Ext = &Extents.x;
 
     List.Data = (Collider **)((Memory_MemPool->addr + 0xf) & ~0xf);
     VuVec DeltaVec = R.Normal * R.Length;
     float *Delta = &DeltaVec.x;
-    NumTouched = 0;
     NumColliders = 0;
     List.NumItems = 0;
     List.MaxItems = 0x200;
+    NumTouched = 0;
+    int Index[3];
     if (Extents.z * Extents.z + Extents.y * Extents.y + Extents.x * Extents.x == 0.0f) {
-        EndPoint PointX;
         EndPoint PointZ;
+        EndPoint PointX;
         PointX.Pos = R.Origin.x;
         PointX.Owner = 0;
         PointX.Type = 0;
@@ -150,7 +149,6 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         Index[0] = PointList[0].Stab(PointX, List);
         Index[2] = PointList[2].Stab(PointZ, List);
     } else {
-        EndPoint MinPointX;
         int MaxIndex[3];
         EndPoint MaxPointZ;
         EndPoint MaxPointX;
@@ -158,11 +156,12 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         EndPoint MinPointZ;
         MaxPointX.Type = 1;
         MaxPointZ.Type = 1;
+        EndPoint MinPointX;
         MinPointX.Pos = R.Origin.x - Extents.x;
         MinPointZ.Pos = R.Origin.z - Extents.z;
         MaxPointX.Pos = R.Origin.x + Extents.x;
-        MaxPointZ.Pos = R.Origin.z + Extents.z;
         MinPointX.Owner = 0;
+        MaxPointZ.Pos = R.Origin.z + Extents.z;
         MinPointX.Type = 0;
         MinPointX.StabCounter = 0;
         MaxPointX.Owner = 0;
@@ -181,8 +180,7 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         }
     }
     for (int j = 0; j < List.NumItems; j++) {
-        Collider *C;
-        C = List.Data[j];
+        Collider *C = List.Data[j];
         if (C->Counter == 2) {
             CList[NumColliders++] = C;
         }
@@ -196,33 +194,39 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         Axis = 0;
     }
     float *TP = &Time[Axis];
-    while (*TP < 1.0f) {
-        int *IP = &Index[Axis];
-        int PointIndex = *IP;
-        int Negative;
-        if (Delta[Axis] < 0.0f) {
-            Negative = 1;
-        } else {
-            Negative = 0;
-            PointIndex--;
-        }
-        EndPoint &P = PointList[Axis].Points[PointIndex];
-        Collider *C;
-        C = P.Owner;
-        if (P.Type == Negative) {
-            C->Counter++;
-            if (C->Counter == 2) {
-                C->Counter = 0;
-                CList[NumColliders++] = C;
+    if (*TP < 1.0f) {
+        do {
+            int *IP = &Index[Axis];
+            int PointIndex = *IP;
+            int Negative;
+            if (Delta[Axis] < 0.0f) {
+                Negative = 1;
             } else {
-                TouchList[NumTouched++] = C;
+                Negative = 0;
+                PointIndex--;
             }
-        } else {
-            C->Counter = 0;
-        }
-        *TP = PointList[Axis].DistanceToInterval(*IP, Origin[Axis], Ext[Axis], Delta[Axis]);
-        Axis = Time[2] < Time[0] ? 2 : 0;
-        TP = &Time[Axis];
+            EndPoint &P = PointList[Axis].Points[PointIndex];
+            Collider *C;
+            C = P.Owner;
+            if (P.Type == Negative) {
+                C->Counter++;
+                if (C->Counter == 2) {
+                    C->Counter = 0;
+                    CList[NumColliders++] = C;
+                } else {
+                    TouchList[NumTouched++] = C;
+                }
+            } else {
+                C->Counter = 0;
+            }
+            *TP = PointList[Axis].DistanceToInterval(*IP, Origin[Axis], Ext[Axis], Delta[Axis]);
+            if (Time[2] < Time[0]) {
+                Axis = 2;
+            } else {
+                Axis = 0;
+            }
+            TP = &Time[Axis];
+        } while (*TP < 1.0f);
     }
     int NumItems = List.NumItems;
     for (int k = 0; k < NumItems; k++) {

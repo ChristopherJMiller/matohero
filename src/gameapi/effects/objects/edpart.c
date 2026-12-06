@@ -1661,13 +1661,13 @@ void edpartThingsInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
                        edpart_filter ? "Things Scene (Filtered)" :
                        // STRING: BIONICLE 0x5dc37c
                        "Things Scene");
-    if (edpart_thingsinstance_menu != NULL && edbits_things_scene != NULL && edpart_nearest_type != NULL) {
+    if (edpart_thingsinstance_menu != NULL && edbits_things_scene != NULL && NULL != edpart_nearest_type) {
         mxgroup = 1;
         n = NuGScnNumSpecials(edbits_things_scene);
         for (i = 0; i < n; i++) {
-            name = NULL;
             used = 0;
             hl = 0;
+            name = NULL;
             spec.scene = NULL;
             spec.special = NULL;
             NuGScnGetSpecial(&spec, edbits_things_scene, i);
@@ -1680,15 +1680,16 @@ void edpartThingsInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
                     hl = 1;
                 }
             }
-            if (edpart_filter == 0 || NuStrNCmp(edpart_filter_string, name, NuStrLen(edpart_filter_string)) == 0 ||
-                hl != 0) {
-                eduiMenuAddItem(edpart_thingsinstance_menu,
-                                eduiItemToggleCreate(i, &edblack, used, mxgroup, edpartSetInstanceType, name));
-                mxgroup++;
-                if (used != 0 && curr_set == 0) {
-                    curr_set = 1;
-                    edpart_thingsinstance_menu->curr = edui_last_item;
-                }
+            if (!(edpart_filter == 0 || NuStrNCmp(edpart_filter_string, name, NuStrLen(edpart_filter_string)) == 0 ||
+                hl != 0)) {
+                continue;
+            }
+            eduiMenuAddItem(edpart_thingsinstance_menu,
+                            eduiItemToggleCreate(i, &edblack, used, mxgroup, edpartSetInstanceType, name));
+            mxgroup++;
+            if (used != 0 && curr_set == 0) {
+                curr_set = 1;
+                edpart_thingsinstance_menu->curr = edui_last_item;
             }
         }
         if (mxgroup == 1) {

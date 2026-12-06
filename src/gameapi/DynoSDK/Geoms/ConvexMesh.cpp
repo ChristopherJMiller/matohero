@@ -190,8 +190,8 @@ void ConvexMesh::ComputeNormals() {
 // FUNCTION: BIONICLE 0x5ac1a0
 void ConvexMesh::Render() {
     for (int p = 0; p < NumPolys; p++) {
-        int first = Polys[p].IndeciesIndex;
         int n = Polys[p].NumPoints;
+        int first = Polys[p].IndeciesIndex;
         VuVec Mid;
         Mid.x = 0.0f;
         Mid.y = 0.0f;
@@ -206,7 +206,7 @@ void ConvexMesh::Render() {
             VuMtx *T = Transform;
             N.y = (Normals[p].x * T->m[0][1] + T->m[2][1] * Normals[p].z) + T->m[1][1] * Normals[p].y;
             N.x = T->m[0][0] * Normals[p].x + T->m[1][0] * Normals[p].y + T->m[2][0] * Normals[p].z;
-            N.z = (Normals[p].x * T->m[0][2] + T->m[2][2] * Normals[p].z) + T->m[1][2] * Normals[p].y;
+            N.z = (T->m[2][2] * Normals[p].z + Normals[p].x * T->m[0][2]) + T->m[1][2] * Normals[p].y;
             A += ScaleBack(N, GetRadius());
             B += ScaleBack(N, GetRadius());
             RenderLine(A, B, -1);

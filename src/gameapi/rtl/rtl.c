@@ -3543,8 +3543,8 @@ static int edrtlProcFog(float frametime, NUPAD *ctlpad) {
                 } else {
                     if (curr_fog != NULL) {
                         if (ctl[ctl_ix][2] & ctlpad->paddata_db) {
-                            dragstart = pcpos;
                             dragging = 1;
+                            dragstart = pcpos;
                             drag_fog = curr_fog;
                         } else {
                             if ((ctl[ctl_ix][1] & ctlpad->paddata_db) != 0) {
@@ -3788,44 +3788,45 @@ void edrtlLeave(void) {
  * source, easing the current values toward them. */
 // FUNCTION: BIONICLE 0x4f2120
 void edrtlCalculateBurnout(BURNSET *set, float *threshold, float *intensity, float *flare, NUVEC *pos, float frametime) {
-    float dist;
+    float target_intensity;
     float target_flare;
-    int nearest;
+    float dist;
     int i;
+    int nearest;
     float ndist;
     float target_threshold;
     float change;
     float new_target;
-    float target_intensity;
 
     ndist = -1.0f;
     nearest = -1;
     if (set == NULL) {
         set = edrtl_edit_burnset;
-        if (set == NULL) {
+        if (NULL == set) {
             *threshold = 0.0f;
             *intensity = 0.0f;
             *flare = 0.0f;
             return;
         }
     }
-    for (i = 0; i < 32; i++) {
-        if (set->burn[i].active) {
-            dist = NuVecDist(pos, &set->burn[i].pos, NULL);
-            if (!(dist < set->burn[i].radius + set->burn[i].falloff && (ndist < 0.0f || dist < ndist))) {
-                continue;
-            }
-            nearest = i;
-            ndist = dist;
+    for (i = 0; 32 > i; i++) {
+        if (!set->burn[i].active) {
+            continue;
         }
+        dist = NuVecDist(pos, &set->burn[i].pos, NULL);
+        if (!(dist < set->burn[i].radius + set->burn[i].falloff && (ndist < 0.0f || dist < ndist))) {
+            continue;
+        }
+        nearest = i;
+        ndist = dist;
     }
     if (nearest != -1) {
         if (ndist > set->burn[nearest].radius) {
             ndist = (ndist - set->burn[nearest].radius) / set->burn[nearest].falloff;
             change = 1.0f - ndist;
-            target_threshold = change * set->burn[nearest].threshold + ndist * set->DefaultThreshold;
+            target_threshold = set->burn[nearest].threshold * change + ndist * set->DefaultThreshold;
             target_intensity = change * set->burn[nearest].intensity + ndist * set->DefaultIntensity;
-            target_flare = set->DefaultFlare * ndist + change * set->burn[nearest].flare;
+            target_flare = ndist * set->DefaultFlare + change * set->burn[nearest].flare;
         } else {
             target_threshold = set->burn[nearest].threshold;
             target_intensity = set->burn[nearest].intensity;
@@ -3897,7 +3898,7 @@ void edrtlCalculateBurnout(BURNSET *set, float *threshold, float *intensity, flo
     }
     if (target_intensity > set->CurrentIntensity) {
         new_target = change + set->CurrentIntensity;
-        set->CurrentIntensity = target_intensity < new_target ? target_intensity : new_target;
+        set->CurrentIntensity = !(target_intensity < new_target) ? new_target : target_intensity;
     } else if (target_intensity < set->CurrentIntensity) {
         new_target = set->CurrentIntensity - change;
         set->CurrentIntensity = target_intensity > new_target ? target_intensity : new_target;

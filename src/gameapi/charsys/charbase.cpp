@@ -2770,7 +2770,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 cycle = cas[0]->cycle_time;
                 cycle = cycle * cas[0]->vel_sin_scale;
                 cycle = cycle + cas[0]->vel_sin_offset;
-                cycle = cycle * 16384.0f;
+                cycle = 16384.0f * cycle;
                 sinval = NU_SIN_LUT((int)cycle);
                 if (cas[0]->vel_sin_apply & 1) {
                     vel[0].x = sinval * vel[0].x;
@@ -2829,11 +2829,13 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 } else {
                     if (cas[1]->realtime > endframe) {
                         if (cae[1]->loop_at_end) {
-                            while (cas[1]->realtime > endframe) {
-                                cas[1]->realtime -= endframe - 1.0f;
-                                cas[1]->loopcnt++;
-                                cas[1]->sem_db = 0;
-                                cas[1]->poi_db = 0;
+                            if (cas[1]->realtime > endframe) {
+                                do {
+                                    cas[1]->realtime -= endframe - 1.0f;
+                                    cas[1]->loopcnt++;
+                                    cas[1]->sem_db = 0;
+                                    cas[1]->poi_db = 0;
+                                } while (cas[1]->realtime > endframe);
                             }
                         } else if (cae[1]->hold_at_end) {
                             cas[1]->realtime = endframe;
@@ -2871,7 +2873,7 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 cycle = cas[1]->cycle_time;
                 cycle = cycle * cas[1]->vel_sin_scale;
                 cycle = cycle + cas[1]->vel_sin_offset;
-                cycle = cycle * 16384.0f;
+                cycle *= 16384.0f;
                 sinval = NU_SIN_LUT((int)cycle);
                 if (cas[1]->vel_sin_apply & 1) {
                     vel[1].x = sinval * vel[1].x;

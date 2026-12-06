@@ -1933,14 +1933,14 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
         v *= v;
         u = 1.0f - v;
         result = lv.x * v;
-        if (lv.x * md._00 + lv.y * md._10 + lv.z * md._20 >= 0.0f) {
-            md._00 = u * md._00 + result;
-            md._10 = u * md._10 + lv.y * v;
-            md._20 = u * md._20 + lv.z * v;
-        } else {
+        if (!(lv.x * md._00 + lv.y * md._10 + lv.z * md._20 >= 0.0f)) {
             md._00 = u * md._00 - result;
             md._10 = u * md._10 - lv.y * v;
             md._20 = u * md._20 - lv.z * v;
+        } else {
+            md._00 = u * md._00 + result;
+            md._10 = u * md._10 + lv.y * v;
+            md._20 = u * md._20 + lv.z * v;
         }
         hv.x = lv.y * v;
         v = lv.z * v;

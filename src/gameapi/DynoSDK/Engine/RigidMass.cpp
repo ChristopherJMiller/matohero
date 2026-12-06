@@ -407,39 +407,39 @@ void RigidMass::ApplyImpulseForce(VuVec &Force, VuVec &WorldPoint) {
 void RigidMass::ApplyContactImpulse(VuVec &WorldPoint, VuVec &Normal, VuVec &Velocity, float PMass, float Restitution) {
     VuVec rn;
     float vn;
-    if (Mass == 0.0f) {
-        return;
+    if (Mass != 0.0f) {
+        float InvPMass = PMass == 0.0f ? 0.0f : 1.0f / PMass;
+        vn = -(Normal.x * Velocity.x + (Velocity.y * Normal.y + Velocity.z * Normal.z));
+        if (vn > 0.0f) {
+            return;
+        }
+        VuMtx WI;
+        VuVec r = WorldPoint - WorldCom;
+        CalculateWorldInertia(WI);
+        NuVecCross((NUVEC *)&rn, (NUVEC *)&r, (NUVEC *)&Normal);
+        VuVec t;
+        t.z = (rn.y * WI.m[1][2] + rn.z * WI.m[2][2]) + rn.x * WI.m[0][2];
+        t.x = WI.m[0][0] * rn.x + (rn.y * WI.m[1][0] + WI.m[2][0] * rn.z);
+        t.y = WI.m[0][1] * rn.x + (WI.m[1][1] * rn.y + WI.m[2][1] * rn.z);
+        VuVec c;
+        NuVecCross((NUVEC *)&c, (NUVEC *)&t, (NUVEC *)&r);
+        float k;
+        k = (-1.0f - Restitution) * vn;
+        VuVec Impulse =
+            Normal * (k * (1.0f / ((((Normal.z * c.z + c.y * Normal.y) + c.x * Normal.x) + InvPMass) + InverseMass)));
+        float im = InverseMass;
+        VuVec dv = ScaleBack(Impulse, im);
+        LinearVelocity.x = dv.x + LinearVelocity.x;
+        LinearVelocity.y = dv.y + LinearVelocity.y;
+        LinearVelocity.z = dv.z + LinearVelocity.z;
+        VuVec e;
+        NuVecCross((NUVEC *)&e, (NUVEC *)&Impulse, (NUVEC *)&r);
+        VuVec a;
+        a.z = (e.z * WI.m[2][2] + e.y * WI.m[1][2]) + e.x * WI.m[0][2];
+        a.x = (e.z * WI.m[2][0] + e.y * WI.m[1][0]) + e.x * WI.m[0][0];
+        a.y = (e.z * WI.m[2][1] + e.y * WI.m[1][1]) + e.x * WI.m[0][1];
+        Add3(AngularVelocity, a);
     }
-    float InvPMass = PMass == 0.0f ? 0.0f : 1.0f / PMass;
-    vn = -(Normal.x * Velocity.x + (Velocity.y * Normal.y + Velocity.z * Normal.z));
-    if (vn > 0.0f) {
-        return;
-    }
-    VuVec r = WorldPoint - WorldCom;
-    VuMtx WI;
-    CalculateWorldInertia(WI);
-    NuVecCross((NUVEC *)&rn, (NUVEC *)&r, (NUVEC *)&Normal);
-    VuVec t;
-    t.z = (rn.z * WI.m[2][2] + rn.y * WI.m[1][2]) + rn.x * WI.m[0][2];
-    t.x = WI.m[0][0] * rn.x + (rn.y * WI.m[1][0] + WI.m[2][0] * rn.z);
-    t.y = WI.m[0][1] * rn.x + (WI.m[1][1] * rn.y + WI.m[2][1] * rn.z);
-    VuVec c;
-    NuVecCross((NUVEC *)&c, (NUVEC *)&t, (NUVEC *)&r);
-    float k = (-1.0f - Restitution) * vn;
-    VuVec Impulse =
-        Normal * (k * (1.0f / ((((Normal.z * c.z + c.y * Normal.y) + c.x * Normal.x) + InvPMass) + InverseMass)));
-    float im = InverseMass;
-    VuVec dv = ScaleBack(Impulse, im);
-    LinearVelocity.x = dv.x + LinearVelocity.x;
-    LinearVelocity.y = dv.y + LinearVelocity.y;
-    LinearVelocity.z = dv.z + LinearVelocity.z;
-    VuVec e;
-    NuVecCross((NUVEC *)&e, (NUVEC *)&Impulse, (NUVEC *)&r);
-    VuVec a;
-    a.z = (e.z * WI.m[2][2] + e.y * WI.m[1][2]) + e.x * WI.m[0][2];
-    a.x = (e.z * WI.m[2][0] + e.y * WI.m[1][0]) + e.x * WI.m[0][0];
-    a.y = (e.z * WI.m[2][1] + e.y * WI.m[1][1]) + e.x * WI.m[0][1];
-    Add3(AngularVelocity, a);
 }
 
 // FUNCTION: BIONICLE 0x5a18b0

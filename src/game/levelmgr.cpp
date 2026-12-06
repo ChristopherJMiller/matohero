@@ -1586,9 +1586,9 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
     case 1:
         cut = (char *)theCutSceneManager->Field0ac;
         if ((cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0) && theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == 0) {
-            dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
             dot1 = (Rel.z * DAT_00652cbc->UseCamMtx.m[0][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[0][0];
-            dot2 = (Rel.z * DAT_00652cbc->UseCamMtx.m[1][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
+            dot2 = (Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2]) + Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
+            dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
             Temp = NuAtan2D(dot2 + dot1, dot0);
         } else if ((cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0)) {
             dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
