@@ -675,11 +675,17 @@ portable platform layer for Linux.
   checked (r3-permapply): 16 merged (+0.4 to +12.9 points; `DynoScene::AddAgent` 77.4% to 90.3%,
   `RigidMass::ApplyContactImpulse` 89.6% to 93.4%); `AddAgent` counts (reccmp effective; 6150), smoke PASS; `WeaponManager::FireBullet` rejected (its
   gain regrouped a float sum away from the original's grouping).
-- Big sets C and D running (r3-bigc: GetManifoldBoxBox, ClipQuadToBoxFace, GjkSimplex::ComputeDeterminants,
-  RenderCapsule, NuShaderObjectKeyGenerate3, PCShaderSetMaterialParameters, NuAnimBuffEvaluate_3, PCRndrBloom;
-  r3-bigd: RadarMap::cropToCircle2, FindBestSplineKVal, charbaseInit, VFX_Render, NuPartDrawBatch,
-  EffectsEdProcessTimeline, AIFollowPathAwayFromDestination, eduicbProcessSlider, Text3DEx): the biggest
-  unmatched byte counts among functions with few notes (build/scratch/r3/bigleft.txt).
+- Big sets C and D (r3-bigc, r3-bigd; 17 big functions with few notes, build/scratch/r3/bigleft.txt): four small
+  gains, none counting: `ClipQuadToBoxFace` 26.1% to 32.4%, `charbaseInit` 44.9% to 46.4% (the token loop
+  bottom-tested), `PCShaderSetMaterialParameters` 70.1% to 70.9%, `GetManifoldBoxBox` 50.3% to 50.8%. Low yield
+  for about 5 worker-hours: big low-scoring functions here are mostly allocation and unrolling, not structure.
+  Leads kept: `PCShaderSetMaterialParameters` passes its sampler bias -1.5f through a stack temp (with it the
+  frame is exact and the first ~100 instructions match; the switch tails' registers are left, 56% so not kept);
+  `eduicbProcessSlider` 77.9% needs a form that stops the `dynascale*granularity` CSE without rounding the
+  intermediate (the two-statement split does; build/scratch/r3/bigd/slider_split_77.93.patch, not merged);
+  not reached: `VFX_Render`, `NuPartDrawBatch` (frames 0x10 short), `EffectsEdProcessTimeline` (the key read
+  as a word: a `short`?). Unsolved shapes: `NuShaderObjectKeyGenerate3`'s unrolled loop keeps dead stores
+  (compiler-unrolled; hand unrolling is dead-store-eliminated), `FindBestSplineKVal`'s last loop unrolled 4x.
 - Hidden structure behind the removed volatile stand-ins (r3-hidden): `ProcessTarget`'s reload of
   CurrentTargetId follows a store through an inlined helper's reference (98.8% with an `int &` helper), but
   the PS2 shows that helper's locals as `Creature *Cre; int TargetId;` with no reference, so the `int &` form
