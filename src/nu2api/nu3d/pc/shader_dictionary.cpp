@@ -423,11 +423,7 @@ other:
     // STRING: BIONICLE 0x5f0774
     if (strcmp(node->text, "&&") == 0) {
         if (EvaluateCondition(node->left, &a) && EvaluateCondition(node->right, &b)) {
-            if (a != 0 && b != 0) {
-                *result = 1;
-                return true;
-            }
-            *result = 0;
+            *result = a != 0 && b != 0;
             return true;
         }
         return false;
