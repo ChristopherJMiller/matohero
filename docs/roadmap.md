@@ -595,6 +595,9 @@ portable platform layer for Linux.
   `ProcessCreatureLOS` 69% to 73%; no behaviour difference. Leads for a later pass: PCShaderSetMaterialParameters
   (the LOD bias float local plus the colour-unpack register), GetShieldMtx (a hidden struct temp before the shared
   tail), fnParseBegin (jump table arm order).
+- High set 2 (notes.high2.md, twenty 87-95% functions): `GUIMaker::DrawBox` (colour) an effective match, `clipPortal`
+  93% to 94%; no behaviour difference. Lead: the four `*_TauntOpponent` (the original's store order is known; one
+  register load blocks it).
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
