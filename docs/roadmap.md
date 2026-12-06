@@ -708,7 +708,9 @@ portable platform layer for Linux.
   fresh node table per function, then a rescan and an audit.
 - Call-count scan (build/scratch/r3/callcount/scan.py; the register-role research's follow-up): 32 partials at
   80%+ call some paired callee a different number of times than the original; 16 uncounted. 14 given to
-  r3-callcount (missing or extra calls first, then one call per arm, out-of-line against inlined helpers).
+  r3-callcount: done, one behaviour fix (LegoPickupScreen::Process: the facing test sends NaN to the pickup arm,
+  as the original), GUIImage::Load 81.4% to 87.6% (the update call in both arms), PickupManager::Process 91.25%
+  (one shared destroy call); nothing counted. Half the scan's hits were folding names or extent artefacts.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
