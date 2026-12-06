@@ -543,6 +543,13 @@ portable platform layer for Linux.
   type, fgroup over the 64 functions with sum moves shows only the two known artefacts, and a clean build's
   C4700 warnings are the three hand-written originals plus `pts`. The fixes lower all three scores (no
   honest variant recovers them: build/scratch/r3/reorder/fixperm.log), so they wait under Needs from Chris.
+- Small set 2 (notes.small2.md, twenty 62-71% functions): `PickupManager::RenderStaticLegoBlock` exact (NUVEC4
+  struct copies), `VuMtxAt::SetIdentityAt` 70.8% to 87.0% and dfequiv same_code (`VuVec::Set` on row 3),
+  `ToyResidentManager::InitialiseOnce` 68.8% to 97.7% (the PS2's `Slot` loop), `AddLocatorGroup` 69.7% to 70.7%; one
+  behaviour bug (Initialize, Needs from Chris). MSVC picks a commutative product's operand order itself (MtxMul3:
+  swapped sources compile byte-identical).
+- The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
+  in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
   the old moves are kept as permute-results.unsafe-moves.txt and are not applied).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
@@ -5188,6 +5195,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   78.6%. The fix is commit 4942897c on branch worker/r3-reorderfix (diff:
   build/scratch/r3/reorder/behaviour-fixes.diff). Recommended: allow it, since the higher scores were never
   honest; the same question as the entry below.
+- **Another behaviour fix that lowers a score (2026-12-05):** `PC_SHADER_MATERIAL_FILTER_VIEW::Initialize`
+  computes its first flag from `stage != 0` where the original tests `f & 0x10` (0x58dc70 `and esi,0x10`, the
+  `je` at 0x58dc7c). Present since the hand decompilation. The fix scores 68.6% to 40.9% (the f and stage
+  registers swap); diff build/scratch/r3/small2-FilterViewInitialize-extra.diff.
 - Whether to send reccmp's maintainers the function-local static fix (publishing): the draft is
   build/scratch/r3/lstatic/reccmp-pr-draft.md; until then tools/reccmp_fixes.py applies it locally.
 
