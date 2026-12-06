@@ -685,15 +685,12 @@ static void xDeriveFromScript(NUFPAR *fp) {
         load_aiscript->derived_from_level_script = 0;
         finished = 0;
         while (!finished && NuFParGetLine(fp)) {
-            while (NuFParGetWord(fp)) {
+            while (!finished && NuFParGetWord(fp)) {
                 // STRING: BIONICLE 0x5dabe0
                 if (NuStrICmp(fp->wbuff, "}") == 0) {
                     finished = 1;
-                    break;
-                }
                 // STRING: BIONICLE 0x5dac38
-                c = NuStrIStr(fp->wbuff, "Script");
-                if (c != NULL) {
+                } else if ((c = NuStrIStr(fp->wbuff, "Script")) != NULL) {
                     c += 7;
                     load_aiscript->derived_from = AIScriptStrDup(load_buff, load_endbuff, c);
                 // STRING: BIONICLE 0x5dac30
@@ -3789,7 +3786,7 @@ static void xRefScript(NUFPAR *fp) {
                 memset(refscript, 0, sizeof(AIREFSCRIPT));
                 finished = 0;
                 while (!finished && NuFParGetLine(fp)) {
-                    while (NuFParGetWord(fp)) {
+                    while (!finished && NuFParGetWord(fp)) {
                         if (NuStrICmp(fp->wbuff, "}") == 0) {
                             finished = 1;
                             break;

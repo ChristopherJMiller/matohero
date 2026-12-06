@@ -3228,6 +3228,17 @@ exact; `tools/permute.py` automates some of them.
     suspect the harness. Bisect with `tools/smoke.py --no-retry --skip "std::,0x..."`, and compare the
     hooked sets of a passing and a failing trace first. Briefs must
     say "poll a result file": workers wrote `pgrep -f` wait loops that match themselves and never end.
+  - **An unrotated call loop is a two-part condition (r3-loopshape).** Where the original calls a
+    loop's condition function once at the top and every arm jumps back to it, while ours calls it
+    twice (rotated), look for a flag test before the call: the PS2 disassembly (`llvm-objdump -d` of
+    `orig/ps2proto/BION~213.ELF`) shows the real condition. xRefScript and xDeriveFromScript were
+    `while (!finished && NuFParGetWord(fp))`, the PS2 loading `finished` before every call;
+    `while (call)` rotates whatever the body, as do `for(;;)`/`do`/goto forms. With the right header
+    the remaining difference was registers (fp in edi instead of esi), which the "}" arm's `break`
+    settled in xRefScript; xDeriveFromScript matches in the PS2's exact else-if form. A worker's first
+    match, an always-true `while (!finished) { if (!call) break; ...}`, was replaced by the PS2 form:
+    check a steering shape against the PS2 before keeping it. `tools/msvctest.py` lists calls only; for
+    its assembly run `llvm-objdump -dr` on the `.obj` it leaves in `build/msvctest/`.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
