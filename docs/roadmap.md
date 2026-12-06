@@ -587,6 +587,10 @@ portable platform layer for Linux.
 - Low set 3 (notes.low3.md, nineteen 32-66% functions): `AddFiniteShotDebrisEffect2` exact, `FogPalCalc` 52% to
   84%, `NuMtxMulR` 63% to 69%; no behaviour difference. The low band's yield is falling (1 exact of 19, after 6 and
   5); what is left there is register and frame residue.
+- Mid set 1 (notes.mid1.md, sixteen 67-79% functions, most 0.8-1.3 KB): `Action_JumpToGoalPos` and the second
+  `Action_SetLocator` exact, `DayNightStuff::CheckSplines` 75% to 79%; no behaviour difference. Both CheckSplines
+  are blocked on a frame layout declaration order does not move. Untried: ProcessCreatureLOS, ShootableDamage,
+  WeaponJointFunc, NuRndrSetSpecularLight, edrtlDrawLight, and 21 more of the 38 untouched 66-80% functions.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
