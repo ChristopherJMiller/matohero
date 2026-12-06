@@ -673,7 +673,7 @@ portable platform layer for Linux.
 - Permuter batch (r3-perm, 449 functions, 3 minutes each) finished: 21 raised (+0.06 to +12.9 points), none to
   exact (results: build/scratch/r3/perm/). Being applied by hand to the current source with each move's meaning
   checked (r3-permapply): 16 merged (+0.4 to +12.9 points; `DynoScene::AddAgent` 77.4% to 90.3%,
-  `RigidMass::ApplyContactImpulse` 89.6% to 93.4%), none counting; `WeaponManager::FireBullet` rejected (its
+  `RigidMass::ApplyContactImpulse` 89.6% to 93.4%); `AddAgent` counts (reccmp effective; 6150), smoke PASS; `WeaponManager::FireBullet` rejected (its
   gain regrouped a float sum away from the original's grouping).
 - Big sets C and D running (r3-bigc: GetManifoldBoxBox, ClipQuadToBoxFace, GjkSimplex::ComputeDeterminants,
   RenderCapsule, NuShaderObjectKeyGenerate3, PCShaderSetMaterialParameters, NuAnimBuffEvaluate_3, PCRndrBloom;
