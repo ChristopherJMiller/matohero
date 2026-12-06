@@ -81,11 +81,27 @@ def top_level(m, s, ch_set):
     return out
 
 
+SCALAR_CAST = re.compile(r"\(\s*(?:(?:const|unsigned|signed|struct)\s+)*(?:" + "|".join(sorted(SCALARS)) + r")\s*\**\s*\)")
+INDIRECT_CALL = re.compile(r"[)\]]\s*\(|\b\w+\s*<[\w\s,*:]*>\s*\(|\b(?:new|delete)\b")
+# ++ / -- or an assignment operator: the text changes something
+ASSIGN_OP = re.compile(r"(?<![=!<>])(?:<<|>>|[-+*/%&|^])?=(?!=)")
+INCDEC = re.compile(r"\+\+|--")
+NOT_MEMBER = r"(?<![\w.])(?<!->)"  # a name that is not a member (after . or ->)
+
+
+def has_side_effect(mtext):
+    """`++`, `--` or an assignment operator anywhere in the masked text."""
+    return bool(ASSIGN_OP.search(mtext) or INCDEC.search(mtext))
+
+
 def has_unsafe_call(s):
-    """A call that may have side effects (anything but a cast or a known pure function)."""
+    """A call that may have side effects (anything but a cast or a known pure function).
+    Calls through a pointer or table, template calls, new and delete count too."""
     for m in CALL.finditer(s):
         if m.group(1) in PURE_CALLS or m.group(1) in KEYWORDS or m.group(1) in SCALARS:
             continue
+        return True
+    if INDIRECT_CALL.search(SCALAR_CAST.sub(" ", s)):
         return True
     return bool(MACRO.search(s))
 
@@ -104,14 +120,18 @@ def _operand_context_ok(m, start, end, left_ok, right_ok):
     return True
 
 
-PRODUCT = re.compile(rf"(?<![\w.>\]])({TERM}) \* ({TERM})(?![\w(.\[]|->)")
+PRODUCT = re.compile(rf"(?<![\w.>\]])({TERM}) \* ({TERM})(?![\w(.\[]|->|\s*(?:\+\+|--))")
+NUMBER = re.compile(r"\d+(?:\.\d+)?f?")
 COMPARE = re.compile(rf"(?<![\w.>\]])({TERM}) (<=|>=|==|!=|<|>) ({TERM})(?![\w(.\[]|->)")
 FLIP = {"<": ">", ">": "<", "<=": ">=", ">=": "<=", "==": "==", "!=": "!="}
 
 
-def flip_products(body):
+def flip_products(body, is_c=True, signature=""):
+    """`a * b` -> `b * a`. In C++ both operands must be literals or declared scalar names (an
+    overloaded operator* such as VuMtx * VuVec is not commutative)."""
     m = mask(body)
     out = []
+    scalars = _scalar_names(body) | _scalar_names(signature)
     for mt in PRODUCT.finditer(m):
         line_start = m.rfind("\n", 0, mt.start()) + 1
         line_end = m.find("\n", mt.end())
@@ -121,9 +141,11 @@ def flip_products(body):
         before = m[:mt.start()].rstrip()
         # inside a chain (x * a * b), after a division, or a cast / unary operator:
         # association or type would change
-        if before.endswith(("*", "/", "%", ")", "&", "!", "~")):
+        if before.endswith(("*", "/", "%", ")", "&", "!", "~", "++", "--")) or re.search(r"\bsizeof$", before):
             continue
         a, b = mt.group(1), mt.group(2)
+        if not is_c and not all(NUMBER.fullmatch(x) or x in scalars for x in (a, b)):
+            continue
         out.append(body[:mt.start()] + f"{b} * {a}" + body[mt.end():])
     return out
 
@@ -194,9 +216,9 @@ def _ifs(body, m):
 def negate(cond):
     c = cond.strip()
     mc = mask(c)
-    if re.fullmatch(r"!\s*[\w.>\-\[\]]+", mc):
+    if re.fullmatch(r"!\s*(?:\w+|->|\.|\[\w*\])+", mc):
         return c[1:].strip()
-    if re.fullmatch(r"[\w.>\-\[\]]+", mc):
+    if re.fullmatch(r"(?:\w+|->|\.|\[\w*\])+", mc):
         return "!" + c
     if mc.startswith("!(") and match_close(mc, 1) == len(mc) - 1:
         return c[2:-1].strip()
@@ -224,13 +246,58 @@ def swap_if_arms(body):
     return out
 
 
+def _decl_types(text):
+    """name -> declared type text ('unsigned int', 'struct S *') from declarations and parameters
+    in text; a name declared twice with different types maps to None."""
+    types = {}
+    for mt in re.finditer(r"\b([A-Za-z_]\w*(?: [A-Za-z_]\w*)*)( \**)(\w+)\s*(?=[,;=)\[])", mask(text)):
+        words = mt.group(1).split()
+        if words[0] in KEYWORDS - {"struct", "union", "enum", "static", "register", "class"}:
+            continue
+        ty = " ".join(words) + mt.group(2).rstrip()
+        name = mt.group(3)
+        types[name] = ty if types.get(name, ty) == ty else None
+    return types
+
+
+def _scalar_type(ty):
+    """The declared type is a scalar, or a pointer."""
+    if not ty:
+        return False
+    if ty.endswith("*"):
+        return True
+    return all(w in SCALARS or w in ("const", "unsigned", "signed") for w in ty.split())
+
+
+def _literal_kind(e):
+    """'int' / 'float' for a plain numeric literal, else None."""
+    if re.fullmatch(r"-?\d+", e):
+        return "int"
+    if re.fullmatch(r"-?\d+\.\d*f|-?\d+f", e):
+        return "float"
+    return None
+
+
+def _same_form(ea, eb, types):
+    """Both arms are literals of one kind or names of one declared scalar type (so the
+    conditional's common type is the arms' own type)."""
+    ka, kb = _literal_kind(ea), _literal_kind(eb)
+    if ka or kb:
+        return ka is not None and ka == kb
+    if not (re.fullmatch(r"[A-Za-z_]\w*", ea) and re.fullmatch(r"[A-Za-z_]\w*", eb)):
+        return False
+    ta, tb = types.get(ea), types.get(eb)
+    return bool(ta) and ta == tb and _scalar_type(ta)
+
+
 LV = r"[A-Za-z_][\w]*(?:(?:->|\.)\w+|\[\w+\])*"
 ASSIGN = re.compile(rf"^\s*\{{?\s*({LV}) = ([^;]+);\s*\}}?\s*$", re.S)
 
 
-def if_to_ternary(body):
+def if_to_ternary(body, signature=""):
     m = mask(body)
     out = []
+    types = _decl_types(body + "\n" + signature)
     for start, (c0, c1), s1, s2 in _ifs(body, m):
         if s2 is None:
             continue
@@ -245,14 +312,17 @@ def if_to_ternary(body):
         # a block with more than one statement doesn't match ASSIGN (the [^;]+ stops at the first ';')
         cond = body[c0:c1].strip()
         ea, eb = ta.group(2).strip(), tb.group(2).strip()
-        if has_unsafe_call(mask(cond)) and False:
+        mcond = mask(cond)
+        if has_unsafe_call(mcond) or has_side_effect(mcond):
             continue
-        if top_level(mask(cond), mask(cond), ",") or re.search(r"(?<![=!<>])=(?!=)", mask(cond)):
+        if top_level(mcond, mcond, ",") or top_level(mcond, mcond, "?"):
             cond = f"({cond})"
-        if "?" in mask(ea) or re.search(r"(?<![=!<>])=(?!=)", mask(ea)):
+        if top_level(mask(ea), mask(ea), ",") or top_level(mask(eb), mask(eb), ","):
+            continue
+        if not _same_form(ea, eb, types):
+            continue  # the conditional converts both arms to a common type; two stores do not
+        if "?" in mask(ea):
             ea = f"({ea})"
-        if re.search(r"(?<![=!<>])=(?!=)", mask(eb)):
-            eb = f"({eb})"
         stmt = f"{ta.group(1)} = {cond} ? {ea} : {eb};"
         out.append(body[:start] + stmt + body[s2[1]:])
     return out
@@ -261,8 +331,9 @@ def if_to_ternary(body):
 TERNARY = re.compile(rf"^(\s*)({LV}) = (.+);$")
 
 
-def ternary_to_if(body):
+def ternary_to_if(body, signature=""):
     out = []
+    types = _decl_types(body + "\n" + signature)
     lines = body.split("\n")
     ml = mask(body).split("\n")
     for i, (line, mline) in enumerate(zip(lines, ml)):
@@ -280,6 +351,12 @@ def ternary_to_if(body):
         a = rhs[qs[0] + 1:cs[0]].strip()
         b = rhs[cs[0] + 1:].strip()
         cm = mask(cond)
+        if has_side_effect(cm) or top_level(rhs_m, rhs_m, ",") or has_side_effect(mask(a)) or has_side_effect(mask(b)):
+            continue
+        if (has_unsafe_call(cm) or has_side_effect(cm)) and not re.fullmatch(r"[A-Za-z_]\w*", mt.group(2)):
+            continue
+        if not _same_form(a, b, types):
+            continue
         if cm.startswith("(") and match_close(cm, 0) == len(cm) - 1:
             cond = cond[1:-1].strip()
         ind = mt.group(1)
@@ -318,7 +395,7 @@ def _decls(body):
 
 
 def uses(name, text):
-    return re.search(rf"(?<![\w.>]){re.escape(name)}\b", text) is not None
+    return re.search(rf"{NOT_MEMBER}{re.escape(name)}\b", text) is not None
 
 
 def indent_of(line):
@@ -343,8 +420,10 @@ def split_declarations(body, is_c):
             while j < len(lines) and ds[j] and indent_of(lines[j]) == indent_of(lines[i]):
                 j += 1
             run = lines[i + 1:j]
-            if any(uses(d["name"], dd["init"] or "") for dd in ds[i + 1:j] if dd) is True:
-                pass
+            # the assignment moves past the whole run: no later declaration may have an
+            # initialiser (it could read the name, or share a side effect with this one)
+            if any(dd["init"] is not None for dd in ds[i + 1:j] if dd):
+                continue
             out.append("\n".join(lines[:i] + [decl] + run + [assign] + lines[j:]))
     return out
 
@@ -392,7 +471,8 @@ def move_declarations(body, is_c):
                 top = k
             k -= 1
         if top < i and ds[top - 1 if top else 0] is not None or top < i:
-            if top < i:
+            # a use of the name between the block top and here is of an outer variable
+            if top < i and not any(uses(d["name"], mask(l)) for l in lines[top:i]):
                 out.append("\n".join(lines[:top] + [lines[i]] + lines[top:i] + lines[i + 1:]))
         if is_c:
             continue
@@ -434,7 +514,7 @@ def _accesses(root, text):
     """How text uses root, one entry per use: the first member after it ('x' for root->x or
     root.x), '[' for root[...], or '' for a bare use (a copy, a call argument, *root)."""
     out = []
-    for m in re.finditer(rf"(?<![\w.>]){re.escape(root)}\b(\s*(?:\.|->)\s*(\w+)|\s*\[)?", text):
+    for m in re.finditer(rf"{NOT_MEMBER}{re.escape(root)}\b(\s*(?:\.|->)\s*(\w+)|\s*\[)?", text):
         out.append("" if m.group(1) is None else (m.group(2) or "["))
     return out
 
@@ -466,14 +546,111 @@ def _store_conflicts(lv, other):
     return False
 
 
-def _independent(a, b, line_a, line_b):
+def _prev_line_ok(ml, i):
+    """The nearest non-blank line above line i ends a statement or opens/closes a block (or is
+    a case label): line i is not the body of a brace-less if/else/for/while above it."""
+    k = i - 1
+    while k >= 0 and not ml[k].strip():
+        k -= 1
+    if k < 0:
+        return True
+    t = ml[k].rstrip()
+    return t[-1] in ";{}" or re.match(r"\s*(?:case\b.*|default\s*):$", t) is not None
+
+
+STRUCT_OK = re.compile(r"\bstruct\b")
+
+
+def _locals_of(body, signature):
+    """Names declared in the body or the signature, and the names whose address is taken."""
+    mb = mask(body)
+    names = set(_decl_types(body + "\n" + signature))
+    addr = set(re.findall(r"(?<!&)&\s*([A-Za-z_]\w*)", mb))
+    return names, addr
+
+
+def _mem_accesses(text, locs, addr):
+    """(root, first) for each way the masked text reads memory that a store through a pointer
+    could change: root->first, root[...] ('['), *anything or an unparsed -> ('?'), and a bare
+    name that is not a plain local ('?'). Plain locals (address not taken) are not memory."""
+    out = []
+    arrows = 0
+    for mt in re.finditer(rf"{NOT_MEMBER}(\w+)\s*->\s*(\w+)", text):
+        out.append((mt.group(1), mt.group(2)))
+    arrows = len(re.findall(r"->", text))
+    if arrows > len(out):
+        out.append(("?", None))
+    for mt in re.finditer(rf"{NOT_MEMBER}([A-Za-z_]\w*)\s*\[", text):
+        out.append((mt.group(1), "["))
+    if re.search(r"(?:^|[=(,+\-*/%<>&|!?:^~\[)])\s*\*", text):
+        out.append(("?", None))
+    for mt in re.finditer(rf"{NOT_MEMBER}([A-Za-z_]\w*)\b(?!\s*(?:->|\[|\())", text):
+        n = mt.group(1)
+        if n in KEYWORDS or n in SCALARS or n in ("this", "NULL"):
+            continue
+        if n not in locs or n in addr:
+            out.append(("?", None))
+    return out
+
+
+def _stmt_memory(st, line, locs, addr):
+    """(write, reads): write is (root, first) when the statement stores through memory or to a
+    name that is not a plain local, else None; reads lists what the right-hand side (and any
+    index in the left-hand side) reads."""
+    lv = st["lv"]
+    root = _root(lv)
+    write = None
+    if "->" in lv or "[" in lv:
+        first = re.match(rf"\w+\s*(?:->|\.)\s*(\w+)", lv)
+        write = (root, first.group(1) if first and "->" in lv.split(".")[0] else ("[" if "[" in lv else None))
+        if "->" not in lv.split("[")[0]:
+            write = (root, "[")
+    elif root not in locs or root in addr:
+        write = (root, None)
+    reads = _mem_accesses(mask(line.split("=", 1)[1]) if "=" in line else "", locs, addr)
+    for ix in re.findall(r"\[([^\]]*)\]", lv):
+        reads += _mem_accesses(ix, locs, addr)
+    return write, reads
+
+
+def _same_struct_root(wa, ra, wb, rb, types):
+    """Both statements touch memory only through one pointer to a struct, and the members one
+    writes are not touched by the other."""
+    entries = [e for e in ([wa] if wa else []) + ra + ([wb] if wb else []) + rb]
+    roots = {r for r, _ in entries}
+    if len(roots) != 1 or any(f in (None, "[") for _, f in entries):
+        return False
+    root = roots.pop()
+    if root != "this" and not (types.get(root) and STRUCT_OK.search(types[root]) and types[root].endswith("*")):
+        return False
+    fa = {f for _, f in ([wa] if wa else []) + ra}
+    fb = {f for _, f in ([wb] if wb else []) + rb}
+    if wa and wa[1] in fb or wb and wb[1] in fa:
+        return False
+    return True
+
+
+def _independent(a, b, line_a, line_b, locs=None, addr=None, types=None):
     la, lb = a["lv"], b["lv"]
     if la == lb or la.startswith(lb) or lb.startswith(la):
         return False
-    if uses(la, mask(line_b)) or uses(lb, mask(line_a)):
+    ma, mb = mask(line_a), mask(line_b)
+    # ++ / -- / assignment inside a right-hand side: an extra store (or a changed index)
+    if has_side_effect(mask(a["rhs"])) or has_side_effect(mask(b["rhs"])):
         return False
+    if uses(la, mb) or uses(lb, ma):
+        return False
+    if locs is not None:
+        wa, ra = _stmt_memory(a, line_a, locs, addr)
+        wb, rb = _stmt_memory(b, line_b, locs, addr)
+        # a store through memory (or to a name that may be a global/member) never moves
+        # across another memory access, except through one struct pointer to different members
+        both_bare = bool(wa and wb and wa[1] is None and wb[1] is None)
+        if (wa and (rb or (wb and not both_bare))) or (wb and (ra or (wa and not both_bare))):
+            if not _same_struct_root(wa, ra, wb, rb, types):
+                return False
     # a store must not touch anything the other statement reads or writes (unions, pointers)
-    if _store_conflicts(la, mask(line_b)) or _store_conflicts(lb, mask(line_a)):
+    if _store_conflicts(la, mb) or _store_conflicts(lb, ma):
         return False
     if has_unsafe_call(mask(a["rhs"])) or has_unsafe_call(mask(b["rhs"])):
         return False
@@ -482,17 +659,18 @@ def _independent(a, b, line_a, line_b):
         if "[" in lv and not re.search(r"\[\d+\]", lv):
             return False
     if ("->" in la or "[" in la or "." in la) and ("->" in lb or "[" in lb or "." in lb):
-        ma = re.sub(r"\[\w+\]$", "", la).split(">")[-1].split(".")[-1]
-        mb = re.sub(r"\[\w+\]$", "", lb).split(">")[-1].split(".")[-1]
-        if ma == mb and _root(la) != _root(lb):
+        mla = re.sub(r"\[\w+\]$", "", la).split(">")[-1].split(".")[-1]
+        mlb = re.sub(r"\[\w+\]$", "", lb).split(">")[-1].split(".")[-1]
+        if mla == mlb and _root(la) != _root(lb):
             return False
-    # a store through a pointer/member vs a plain local that the other reads is checked by uses()
     return True
 
 
-def swap_statements(body):
+def swap_statements(body, signature=""):
     lines, ds = _decls(body)
     ml = mask(body).split("\n")
+    locs, addr = _locals_of(body, signature)
+    types = _decl_types(body + "\n" + signature)
     out = []
     for i in range(len(lines) - 1):
         if indent_of(lines[i]) != indent_of(lines[i + 1]):
@@ -502,10 +680,12 @@ def swap_statements(body):
         if da and db and "static" not in lines[i] + lines[i + 1] and da["name"] != db["name"]:
             ia, ib = da["init"] or "", db["init"] or ""
             ok = (not uses(da["name"], ib) and not uses(db["name"], ia)
-                  and not has_unsafe_call(mask(ia)) and not has_unsafe_call(mask(ib)))
+                  and not has_unsafe_call(mask(ia)) and not has_unsafe_call(mask(ib))
+                  and not has_side_effect(mask(ia)) and not has_side_effect(mask(ib)))
         elif not da and not db:
             a, b = _stmt(lines[i], ml[i]), _stmt(lines[i + 1], ml[i + 1])
-            ok = bool(a and b and _independent(a, b, lines[i], lines[i + 1]))
+            ok = bool(a and b and _prev_line_ok(ml, i)
+                      and _independent(a, b, lines[i], lines[i + 1], locs, addr, types))
         if ok:
             out.append("\n".join(lines[:i] + [lines[i + 1], lines[i]] + lines[i + 2:]))
     return out
@@ -593,10 +773,11 @@ def reorder_sums(body):
         line_end = m.find("\n", e)
         if MACRO.search(m[line_start:line_end if line_end >= 0 else None]):
             continue
-        for k in range(len(terms) - 1):
-            t = list(terms)
-            t[k], t[k + 1] = t[k + 1], t[k]
-            out.append(body[:s] + " + ".join(t) + body[e:])
+        # only the first two terms: (a + b) + c == (b + a) + c exactly; any other exchange
+        # changes the association, and float rounding with it
+        t = list(terms)
+        t[0], t[1] = t[1], t[0]
+        out.append(body[:s] + " + ".join(t) + body[e:])
     return out
 
 
@@ -620,6 +801,8 @@ def early_return(body, signature=""):
     for start, (c0, c1), s1, s2 in _ifs(body, m):
         if s2 is not None or body[s1[0]] != "{" or m[s1[1]:].strip():
             continue
+        if not _stmt_prev_ok(m, start):
+            continue  # the `if` is the body of a brace-less if/else/loop above it
         ls = body.rfind("\n", 0, start) + 1
         if body[ls:start].strip() or len(body[ls:start]) != 4:
             continue
@@ -631,6 +814,8 @@ def early_return(body, signature=""):
         out.append(body[:start] + f"if ({cond}) {{\n        return;\n    }}\n" + dedented + "\n")
     # backward: `if (c) return;` / `if (c) { return; }` at the top level, the rest follows
     for i, line in enumerate(lines):
+        if not _stmt_prev_ok(m, sum(len(x) + 1 for x in lines[:i])):
+            continue
         mt = re.match(r"^    if \((.*)\) (?:\{\s*return;\s*\}|return;)\s*$", line)
         if mt:
             rest = lines[i + 1:]
@@ -656,7 +841,6 @@ def early_return(body, signature=""):
 
 # ---------------------------------------------------------------- shared helpers (moves below)
 
-ASSIGN_OP = re.compile(r"(?<![=!<>])(?:<<|>>|[-+*/%&|^])?=(?!=)")
 LOOP_OR_LABEL = re.compile(r"\b(?:for|while|do|goto)\b|^\s*(?:case\b|default\s*:|\w+\s*:(?!:))")
 BARE = re.compile(r"(?:[A-Za-z_]\w*\s+)*[A-Za-z_]\w*")
 READ_EXPR = re.compile(r"[A-Za-z_]\w*(?:(?:->|\.)\w+|\[\w+\])+")
@@ -665,23 +849,37 @@ CACHE_TYPES = {"int", "float", "double", "unsigned", "signed", "long", "u32", "s
                "uint", "UINT", "DWORD", "size_t", "float32", "u64", "s64"}
 
 
-def stores_memory(mtext):
+def stores_memory(mtext, locals_=None):
     """True when the masked text may store to anything but a bare local name (a member,
-    an element, a dereference, ++/-- on one of those)."""
+    an element, a dereference, ++/-- on one of those). With locals_ (the declared names), a
+    bare name that is not declared there is a store too (a global or member may alias)."""
     for mt in ASSIGN_OP.finditer(mtext):
         lhs = re.split(r"[;{}(,]", mtext[:mt.start()])[-1].strip()
-        if not BARE.fullmatch(lhs):
+        if not BARE.fullmatch(lhs) or (locals_ is not None and lhs not in locals_):
             return True
-    if re.search(r"(?:->\w+|\.\w+|\])\s*(?:\+\+|--)|(?:\+\+|--)\s*\*?\s*\w+\s*(?:->|\.|\[)|"
-                 r"(?:\+\+|--)\s*\*|\*\s*\w+\s*(?:\+\+|--)", mtext):
-        return True
+    for mt in INCDEC.finditer(mtext):
+        pre = mtext[:mt.start()].rstrip()
+        post = mtext[mt.end():].lstrip()
+        if pre and (pre[-1].isalnum() or pre[-1] in "_)]"):  # postfix: the operand is before
+            mp = re.search(r"([A-Za-z_]\w*)$", pre)
+            if not mp:
+                return True  # (*q)++, a[i]++
+            before = pre[:mp.start()].rstrip()
+            name = mp.group(1)
+        else:  # prefix: the operand follows
+            mp = re.match(r"([A-Za-z_]\w*)(?!\s*(?:\.|->|\[|\())", post)
+            if not mp:
+                return True  # ++*p, ++(*q), ++p->x
+            before, name = "", mp.group(1)
+        if before.endswith(("*", ".", ">")) or (locals_ is not None and name not in locals_):
+            return True
     return False
 
 
 def assigns_to(mtext, names):
     for n in names:
-        if re.search(rf"(?<![\w.>]){re.escape(n)}\s*(?:<<|>>|[-+*/%&|^])?=(?!=)|"
-                     rf"(?:\+\+|--)\s*{re.escape(n)}\b|(?<![\w.>]){re.escape(n)}\s*(?:\+\+|--)|"
+        if re.search(rf"{NOT_MEMBER}{re.escape(n)}\s*(?:<<|>>|[-+*/%&|^])?=(?!=)|"
+                     rf"(?:\+\+|--)\s*{re.escape(n)}\b|{NOT_MEMBER}{re.escape(n)}\s*(?:\+\+|--)|"
                      rf"&\s*{re.escape(n)}\b", mtext):
             return True
     return False
@@ -718,13 +916,14 @@ def _is_atomic(e):
 
 # ---------------------------------------------------------------- cached read <-> re-read
 
-def cache_reads(body):
+def cache_reads(body, signature=""):
     """`T v = p->a->b;` (or `v = p->a;`) then later reads of the same `p->a->b` in the same
     straight-line run use `v` instead (all of them, or one). Nothing between may store to
     memory, call, assign v or a name in the expression, or loop/jump back."""
     lines, ds = _decls(body)
     ml = mask(body).split("\n")
     names_declared = {d["name"]: d for d in ds if d}
+    locs = set(_decl_types(body + "\n" + signature))
     out = []
     for i, line in enumerate(lines):
         d = ds[i]
@@ -747,11 +946,12 @@ def cache_reads(body):
             if LOOP_OR_LABEL.search(m) or has_unsafe_call(m) or assigns_to(m, names):
                 break
             for mt in pat.finditer(m):
-                nxt = m[mt.end():].lstrip()
-                if re.match(r"(?:<<|>>|[-+*/%&|^])?=(?!=)|\+\+|--", nxt) or m[:mt.start()].rstrip().endswith(("++", "--", "sizeof")):
+                nxt = re.sub(r"^[\s)]+", "", m[mt.end():])  # past closing parentheses
+                pre = re.sub(r"[\s(]+$", "", m[:mt.start()])  # past opening parentheses
+                if re.match(r"(?:<<|>>|[-+*/%&|^])?=(?!=)|\+\+|--", nxt) or pre.endswith(("++", "--", "sizeof", "&")):
                     continue
                 occ.append((k, mt.start(), mt.end()))
-            if stores_memory(m):
+            if stores_memory(m, locs):
                 break
         if not occ:
             continue
@@ -771,12 +971,13 @@ def cache_reads(body):
     return out
 
 
-def inline_locals(body):
+def inline_locals(body, signature=""):
     """The reverse: `T v = <read>;` used later in the same straight-line run -> the read
     itself in place of v (the declaration dropped when all uses are replaced)."""
     lines, ds = _decls(body)
     ml = mask(body).split("\n")
     mbody = "\n".join(ml)
+    locs = set(_decl_types(body + "\n" + signature))
     out = []
     for i, d in enumerate(ds):
         if not d or d["init"] is None or not _cache_type_ok(d) or not _is_atomic(d["init"]):
@@ -784,7 +985,7 @@ def inline_locals(body):
         v, expr = d["name"], d["init"].strip()
         if sum(1 for dd in ds if dd and dd["name"] == v) != 1 or assigns_to("\n".join(x for k, x in enumerate(ml) if k != i), {v}):
             continue
-        if has_unsafe_call(mask(expr)) or "=" in mask(expr):
+        if has_unsafe_call(mask(expr)) or has_side_effect(mask(expr)):
             continue
         names = _idents(expr)
         end = _region_end(lines, i)
@@ -794,7 +995,7 @@ def inline_locals(body):
         ok = True
         for k in range(i + 1, max(uses_at) + 1):
             m = ml[k]
-            if LOOP_OR_LABEL.search(m) or has_unsafe_call(m) or assigns_to(m, names) or (stores_memory(m) and k != max(uses_at)):
+            if LOOP_OR_LABEL.search(m) or has_unsafe_call(m) or assigns_to(m, names) or (stores_memory(m, locs) and k != max(uses_at)):
                 ok = False
                 break
         if not ok or stores_memory(ml[max(uses_at)]) and False:
@@ -865,7 +1066,7 @@ def continue_nesting(body):
         for start, (c0, c1), s1, s2 in _ifs(body, m):
             if s2 is not None or body[s1[0]] != "{" or not (bo < start and s1[1] <= bc):
                 continue
-            if m[s1[1]:bc].strip() or _depth_between(m, bo + 1, start) != 0:
+            if m[s1[1]:bc].strip() or _depth_between(m, bo + 1, start) != 0 or not _stmt_prev_ok(m, start):
                 continue
             ls = body.rfind("\n", 0, start) + 1
             if body[ls:start].strip():
@@ -887,6 +1088,8 @@ def continue_nesting(body):
         base = body.count("\n", 0, bo + 1)
         ml = m[bo + 1:bc].split("\n")
         for i, line in enumerate(lines):
+            if not _stmt_prev_ok(m, bo + 1 + sum(len(x) + 1 for x in lines[:i])):
+                continue
             mt = re.match(r"^(\s+)if \((.*)\) (?:\{\s*continue;\s*\}|continue;)\s*$", line)
             if mt:
                 rest = lines[i + 1:]
@@ -929,7 +1132,7 @@ def early_return_value(body, signature=""):
     lines = body.split("\n")
     # forward: the tail is `if (c) { A }` + `return X;`
     for start, (c0, c1), s1, s2 in _ifs(body, m):
-        if s2 is not None or body[s1[0]] != "{":
+        if s2 is not None or body[s1[0]] != "{" or not _stmt_prev_ok(m, start):
             continue
         mt = re.fullmatch(r"\s*return\s+([^;]+);\s*", m[s1[1]:])
         if not mt or not _simple_value(body[s1[1] + mt.start(1):s1[1] + mt.end(1)]):
@@ -950,6 +1153,8 @@ def early_return_value(body, signature=""):
     # backward: `if (c) return X;` at the top level, the rest ends with the same `return X;`
     ml = m.split("\n")
     for i, line in enumerate(lines):
+        if not _stmt_prev_ok(m, sum(len(x) + 1 for x in lines[:i])):
+            continue
         mt = re.match(r"^    if \((.*)\) (?:\{\s*return ([^;]+);\s*\}|return ([^;]+);)\s*$", line)
         if mt:
             x = (mt.group(2) or mt.group(3)).strip()
@@ -1096,9 +1301,11 @@ def chain_assign(body, signature=""):
         if ds[i]:
             continue
         mt = re.fullmatch(rf"(\s+)({LV}) = ([A-Za-z_]\w*) = ([^;]+);\s*", ml[i])
-        if mt and not mt.group(2).startswith(("return", "else")) and mt.group(2) != mt.group(3):
+        if mt and not mt.group(2).startswith(("return", "else")) and mt.group(2) != mt.group(3) \
+                and _prev_line_ok(ml, i) and not uses(mt.group(3), mt.group(2)):
             e = line[mt.start(4):mt.end(4)].strip()
-            if not top_level(mask(e), mask(e), ","):
+            if not top_level(mask(e), mask(e), ",") and not (
+                    not re.fullmatch(r"[A-Za-z_]\w*", mt.group(2)) and (has_unsafe_call(mask(e)) or has_side_effect(mask(e)))):
                 ind = mt.group(1)
                 out.append("\n".join(lines[:i] + [f"{ind}{mt.group(3)} = {e};", f"{ind}{mt.group(2)} = {mt.group(3)};"] + lines[i + 1:]))
         if i + 1 < len(lines) and not ds[i + 1]:
@@ -1106,7 +1313,9 @@ def chain_assign(body, signature=""):
             b = re.fullmatch(rf"(\s+)({LV}) = ([A-Za-z_]\w*);\s*", ml[i + 1])
             if a and b and a.group(1) == b.group(1) and a.group(2) == b.group(3) and a.group(2) != b.group(2) \
                     and a.group(2) not in ("return", "else") and not top_level(ml[i][a.start(3):a.end(3)], ml[i][a.start(3):a.end(3)], ",") \
-                    and not uses(a.group(2), b.group(2)):
+                    and not uses(a.group(2), b.group(2)) and _prev_line_ok(ml, i) \
+                    and not (not re.fullmatch(r"[A-Za-z_]\w*", b.group(2)) and (
+                        has_unsafe_call(ml[i][a.start(3):a.end(3)]) or has_side_effect(ml[i][a.start(3):a.end(3)]))):
                 e = lines[i][a.start(3):a.end(3)].strip()
                 out.append("\n".join(lines[:i] + [f"{a.group(1)}{b.group(2)} = {a.group(2)} = {e};"] + lines[i + 2:]))
     return out
@@ -1147,7 +1356,11 @@ def _terminated(seg):
     """The segment's last top-level statement leaves the switch or the function."""
     t = seg.rstrip()
     mt = re.search(r"(?:^|[;{}:\n])\s*(break|continue|return\b[^;]*|goto\s+\w+)\s*;$", t)
-    return bool(mt) and _depth_between(t, 0, mt.start(1)) == 0
+    if not mt or _depth_between(t, 0, mt.start(1)) != 0:
+        return False
+    # the terminator must start a statement, not be the body of a brace-less `if (y)` above it
+    before = t[:mt.start(1)].rstrip()
+    return before == "" or before[-1] in ";{}:"
 
 
 def switch_order(body):
@@ -1225,25 +1438,29 @@ def bracket_sums(body):
 
 def generators(is_c, signature=""):
     return [
-        ("flip-product", flip_products),
+        ("flip-product", lambda b: flip_products(b, is_c, signature)),
         ("flip-compare", flip_compares),
-        ("swap-statements", swap_statements),
+        ("swap-statements", lambda b: swap_statements(b, signature)),
         ("swap-if-arms", swap_if_arms),
-        ("if-to-ternary", if_to_ternary),
-        ("ternary-to-if", ternary_to_if),
+        ("if-to-ternary", lambda b: if_to_ternary(b, signature)),
+        ("ternary-to-if", lambda b: ternary_to_if(b, signature)),
         ("split-decl", lambda b: split_declarations(b, is_c)),
         ("join-decl", lambda b: join_declarations(b, is_c)),
         ("move-decl", lambda b: move_declarations(b, is_c)),
         ("compound-assign", lambda b: compound_assign(b, signature)),
         ("reorder-sum", reorder_sums),
         ("early-return", lambda b: early_return(b, signature)),
-        ("cache-read", cache_reads),
-        ("inline-local", inline_locals),
+        # OFF (audit A6): the local's type may differ from the expression's (int local for a
+        # float field, unsigned for signed, a literal's type); the text cannot tell.
+        # ("cache-read", cache_reads),
+        # ("inline-local", inline_locals),
         ("continue-nesting", continue_nesting),
         ("early-return-value", lambda b: early_return_value(b, signature)),
         ("for-while", for_while),
         ("while-do", while_do),
         ("chain-assign", lambda b: chain_assign(b, signature)),
         ("switch-order", switch_order),
-        ("bracket-sum", bracket_sums),
+        # OFF (audit A9): every re-bracketing changes float association, and the operand types
+        # are not in the text; no case is exact by construction.
+        # ("bracket-sum", bracket_sums),
     ]
