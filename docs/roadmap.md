@@ -685,7 +685,9 @@ portable platform layer for Linux.
   basic_string::_Copy cut short by the map's `$L` catch labels in progress.py's sizing), +14 to +17: done
   (r3-unlisted), +18 (6171/6820 on the worker's count; exact 5796 to 5817; ClassEditor's constructor written,
   so theClassEditor is now built at start-up as in the original; `_Xlen` 95.7%, its throw info typed
-  differently on the two sides; smoke pending); (2) locals the PS2 does not list: 110 uncounted functions declare more locals than the PS2's list,
+  differently on the two sides). Its smoke failed (433 hooked calls, 8 of 82 shaders): the hook DLL's trace
+  buffer (char line[160]) overflowed on the new std:: names at the first write; fixed (241f965f), smoke r3set60
+  PASS, 6175 (90.54%); (2) locals the PS2 does not list: 110 uncounted functions declare more locals than the PS2's list,
   30 at 93%+ (extralocals_more.out), +2 to +5 (group 1, the 11 at 97%+: done, r3-xlocals1, see below; group 2,
   the 18 at 93-97%: done, r3-xlocals2, AddColourPick exact, RoodakaMove 97.8%, edrtlDrawRTLInfo 94.8%, the rest
   the same score with the PS2's locals; +1, so the 26 below 93% are not worth a third group); (3) prover-guided: of 127 partials
