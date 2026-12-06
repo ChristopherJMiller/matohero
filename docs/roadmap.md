@@ -489,10 +489,14 @@ portable platform layer for Linux.
   matrix pool at pool-0x40 in `NuRndrGScnObjClipFlag`, `BitCountTable[36]` in `NuTexCreate`, timeGetTime's IAT
   slot in `UpdateVoices`), so an alias-pairing extension is not worth a unit yet. The largest buckets are still
   control-flow shape (25), a register at a block edge (13) and effect counts (11).
-- Running: the permuter batch (r3-perm, the rest of the 452); near-miss passes on the uncounted 95%+ functions
-  of 1 KB or more (25 functions, 53 KB): set A (r3-near2: `GenDebIndexBounceXZ`, `CollideWithContextMovement`,
-  `SplashDamage`, `rtlGetFogSet`, `NuDatOpenEx`, `ProcessLinkUpWindow`) and set B (r3-near3: the two
-  `RadarMap::drawSegment`s, `ProcessTarget`, `edgraCalculatePage`, `BezierLinePos`, `NuRainProcess`).
+- Near misses of 1 KB or more at 95%+ (notes.near2/3/4.md), 19 functions in three sets: three exact,
+  `TargetManager::SplashDamage` (a local declared in its block, so the other takes its slot) and
+  `RadarMap::drawSegment`/`drawSegment3D` (the offset coordinates written inline, so the temporaries take the
+  original's slots): 6116 to 6119 functions, **65.21% of bytes**. `GlobalCharacterRender` 95.6% to 98.5%. Smoke
+  PASS (628 s, coverage 2777). `rtlGetFogSet` keeps a rounding difference the source cannot set: MSVC unrolls its
+  32-iteration loop 8 times and picks each copy's sum grouping (the original's copy 1 is z,x,y, the rest x,y,z).
+  The other 15 are scheduling, register or slot residue; the two levers are now in the task template.
+- Running: the permuter batch (r3-perm, the rest of the 452).
 - Round 3, change of course: the 50-80% functions rose without adding to the count (6080 since the
   fourth set), and six big ones are bound by frame layout. 28 uncounted functions at 95%+ had no
   hand pass; two batches of them (game code; engine and editor) are running.
