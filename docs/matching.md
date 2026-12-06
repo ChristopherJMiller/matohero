@@ -4128,6 +4128,55 @@ exact; `tools/permute.py` automates some of them.
     the parent is a global C function (the parent's decorated symbol is never a substring of the
     PDB's undecorated `var___Func` name); tools/reccmp_fixes.py pairs them exactly, and any new tool
     that builds a reccmp Compare must call `reccmp_fixes.install()` first.
+  - **Structural and near-miss passes, later sets (2026-12-05).** 52 unstudied, second-look and
+    near-miss functions: five exact, four reccmp effective, five logic or rounding fixes.
+    - *Sums:* an explicitly left-nested sum `((((a+b)+c)+d)+e)+f` sets MSVC's x87 load order where a
+      flat chain does not (SolveConstraints' RelVel); a two-term pair's order and a product's factor
+      order are the compiler's. tools/msvctest.py with llvm-objdump tests a variant in about 2 s. A
+      score gain that regroups a sum is a behaviour change: run `tools/fgroup.py --fresh` before
+      keeping it (ApplyContactImpulse's 90.1% form grouped a.z otherwise; the original's grouping
+      scores 89.6% and is the one reccmp calls effective). The same holds for permuter gains that
+      are not held: a `reorder-sum` move turned two SAME sums DIFFERENT (FireBullet). A sum that loses
+      its fgroup pair can be a tail-merged store (UpdatePartEmits: read the asm) or operands carried
+      in registers across a loop.
+    - *Rounding steps:* a by-value vector helper (`SubFwd`, `ScaleBack`, `AddFwd`) stores each step's
+      result, so each product is rounded to float before the add, as the original's `fstp`/reload
+      (ClipQuadToBoxFace); componentwise expressions keep the product on the FPU stack. It also
+      copies the temporary whole, w word included (EdDrawCircle exact).
+    - *Copies:* a getter's `NUVEC *` copied into a VuVec through a cast copies 16 bytes and writes the
+      next word into the padding; `*(NUVEC *)&dst = *getter()` copies 12, as the original
+      (FindPointsOfInterest). A debug position copied as three words needs `*(NUVEC *)&v = src`;
+      `VuVec(x, y, z)` goes through the FPU, which is not bit-exact for NaN payloads. A returned VuVec
+      that the original never copies (the destination pushed for the call) is the elided
+      constructor `pos.VuVec::VuVec(f())`. A hex immediate such as 0x40000000 may be a float (2.0f:
+      CollideTerrSegmentCache's debug timer was stored as the int 2).
+    - *Shape:* a straight run of N similar ifs with the constant hoisted is a hand-unrolled loop
+      (GUI_StatusMaskIcon +20 points); a value the original computes before a branch is written
+      above the `if`; loop-invariant loads after the first loop test come from
+      `if (c) { p = ...; while (c) ... }` (FindBestSplineIndxForwards +11, effective); a forward `jne`
+      to the first arm's code means the source's first arm is the `!cond` arm; a 16-bit `cmp`
+      against a byte field means the compare reads the field, not an int copy; a restore guarded
+      like the save means the save sits in the guarded branch (PlaySfxByIdEx).
+    - *Registers:* a whole-function register rotation often has one early cause: a call result
+      passed straight into another call (NuASin into NuVecRotateZ gives `movsx ecx`; through an int
+      local, the original's `movsx eax`: GenDebIndexSpheroid 83% to effective; RenderASTName into
+      AddDefinition: the zero pushes follow the call only through a local). MSVC picks which globals
+      to keep in registers across a loop by use counts (charbaseInit).
+    - *Slots:* when one slot swap is the whole diff, declare the other local in the block that uses
+      it (SplashDamage exact); when two float temporaries swap slots and tools/slots.py shows the same
+      tables, write the subtraction inline instead of through named locals (RadarMap::drawSegment
+      and drawSegment3D exact); a block-scoped `VuVec v1 = ...` moved v1 and v2 together
+      (GlobalCharacterRender 95.6% to 98.5%). Declaration order of function-level locals never moved
+      a slot in the cases tried; scope did.
+    - *Stores:* for a small group of independent stores, try every order with a script (GUI_DrawHitZone
+      +4.7, an order the asm reading missed); for a long group (24 stores) the original's order can
+      score far lower than the near order (UpdateMenu 84% against 96%).
+    - *What does not count:* a dfequiv PROVEN function counts only as same_code
+      (`dfequiv.py --same-code`); 23 of the uncounted 85%+ functions are PROVEN but not same_code.
+      Refusals on addresses the two builds name differently (an array end, a pool base minus a
+      constant, an import slot) are tool limits: read the reccmp diff. An unrolled loop's per-copy
+      sum grouping is MSVC's choice and cannot be set from one source expression (rtlGetFogSet).
+      reccmp can score a closer-looking diff lower (the Rahkshi taunts): trust the number.
 - **Last signal pass (hand-g33, 2026-12-03):**
   - An element address the original keeps in a callee-saved register across the first of two
     similar calls was computed before that call. Write the second call's pointer as a local
