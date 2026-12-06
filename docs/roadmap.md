@@ -675,6 +675,23 @@ portable platform layer for Linux.
   checked (r3-permapply): 16 merged (+0.4 to +12.9 points; `DynoScene::AddAgent` 77.4% to 90.3%,
   `RigidMass::ApplyContactImpulse` 89.6% to 93.4%); `AddAgent` counts (reccmp effective; 6150), smoke PASS; `WeaponManager::FireBullet` rejected (its
   gain regrouped a float sum away from the original's grouping).
+- **Strategy audit 2 (Fable, read-only, 2026-12-06; data and scripts in build/scratch/r3/audit2/; its report
+  file was not written, the harness refused it).** What paid since the first audit: functions nobody had looked
+  at, and specific causes backed by the PS2 dump (register roles 6/13, proven-forms E 3/16, epilogues 3/16,
+  untouched A/B 3/17). What did not: sets chosen by score or size (big sets 0/24, near-miss retries 0/35, PS2
+  pointer locals 0/32, permuter 1/449, the sweeps). Ranked next: (1) 18 functions no report-based list shows (16
+  without a reccmp entry, 2 bound wrongly; 15 identical in our exe: STL string/logic_error instantiations,
+  Thing::~Thing, a sized operator delete, the GUIInteraction copy constructor, three pieces of
+  basic_string::_Copy cut short by the map's `$L` catch labels in progress.py's sizing), +14 to +17 (r3-unlisted
+  running); (2) locals the PS2 does not list: 110 uncounted functions declare more locals than the PS2's list,
+  30 at 93%+ (extralocals_more.out), +2 to +5 (group 1, the 11 at 97%+: r3-xlocals1 running; stop after a
+  group if nothing moves); (3) prover-guided: of 127 partials with the original's instruction multiset, 8 refuse
+  on a load moved across stores or calls (possibly behaviour) and 8 on commuted operands, +1 to +3 (r3-loadord
+  running). Tool coverage nearly exhausted (no unsupported feature blocks more than a handful; renaming slots of
+  address-taken locals is unsound). Stop: big low-scoring functions, generic near-miss retries, more permuter
+  time, a third proven-forms pass. For Chris, optional: six proven functions differ only in tail merging
+  (7,575 B, `AISysGetPathPos` 5,271 B); the 2026-12-04 choice not to count them stands unless you want them on
+  their own line.
 - Proven-forms set F (r3-pformsf, 15 engine/gameapi functions): none turned (float load order, zero
   registers, shared float-return tails, `test byte [m]` folds; notes in build/scratch/r3/pformsf/). Set E
   (r3-pformse, 16 game functions): 3 turned to dfequiv same_code (`MakeLayerList`, `DebugSupport::Process`
