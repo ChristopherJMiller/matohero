@@ -625,6 +625,12 @@ portable platform layer for Linux.
 - Big set 8 (notes.big8.md, five untouched 1.5-3.8 KB functions): `ShaderCompilerDictionary::EmitAttribute` 86% to
   reccmp effective, `GetManifoldBoxEllipse` 83% to 98.5% with a behaviour fix (the original links the new contact
   in even when the pool allocation returns NULL), `Action_MoveToLocator` 84% to 93%.
+- Register-role research (notes.regrole.md): six exact (the four `*_TauntOpponent`, `SetLocatorInFov`,
+  `LevelEditor::WriteStream`) from three causes: one call per arm (cross-jumped, shared argument load hoisted), a PS2
+  pointer local, and the PS2's inline accessors over private fields (an accessor's `this` dies at the load).
+  WriteStream also gained the original's `stream.Close()` (fh = 0; a behaviour difference). Seven not moved.
+  Follow-up: scan for other ternary/local call arguments the original cross-jumps, and for plain field reads of
+  classes whose PS2 declaration makes the field private behind an accessor.
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
