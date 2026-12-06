@@ -608,6 +608,8 @@ portable platform layer for Linux.
   95%, `PCRndrDrawItemMorph` 93% to 96% (a call-times-load product's operand order); no behaviour difference. The
   TauntOpponent four are down to one register load before a call. CalculateRightIntersection's dead store of `t`
   looks like an old stand-in: review.
+- Operand-swap set: 106 call-and-load operand swaps in 36 uncounted functions moved nothing; the lever needs a
+  loaded base pointer live across a real call (build/scratch/r3/opswap-sweep1.txt).
 - The restarted batch hung for 35 minutes on its first function: the move fix's new `negate` pattern nested `\w+`
   in a repeat (exponential on a long name that fails to match). Linear again with a timing test (69ecd9af).
 - Running: the permuter batch r3-perm, restarted from the start with the safe moves (the 306 results from
