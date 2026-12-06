@@ -157,38 +157,38 @@ static void drawPortal(NUPORTAL *p, NUROOM *room) {
 static void drawSquare(NUVEC *min, NUVEC *max, unsigned int colour) {
     NUVTX_TLTC1 v[8];
 
-    v[0].pnt.x = (min->x + 1.0f) * 0.5f;
     v[0].pnt.z = 1.0f;
+    v[0].pnt.x = (min->x + 1.0f) * 0.5f;
     v[1].pnt.x = (min->x + 1.0f) * 0.5f;
-    v[0].pnt.y = 0.5f - min->y * 0.5f;
     v[0].diffuse = colour;
+    v[0].pnt.y = 0.5f - min->y * 0.5f;
+    v[2].pnt.x = (min->x + 1.0f) * 0.5f;
     v[1].pnt.y = 0.5f - max->y * 0.5f;
+    v[2].pnt.y = 0.5f - 0.5f * max->y;
     v[1].pnt.z = 1.0f;
     v[1].diffuse = colour;
-    v[2].pnt.x = (min->x + 1.0f) * 0.5f;
-    v[2].pnt.y = 0.5f - 0.5f * max->y;
     v[2].pnt.z = 1.0f;
+    v[3].pnt.z = 1.0f;
     v[2].diffuse = colour;
+    v[3].diffuse = colour;
     v[3].pnt.x = (max->x + 1.0f) * 0.5f;
     v[3].pnt.y = 0.5f - max->y * 0.5f;
-    v[3].pnt.z = 1.0f;
-    v[3].diffuse = colour;
     v[4].pnt.x = (max->x + 1.0f) * 0.5f;
     v[4].pnt.y = 0.5f - max->y * 0.5f;
-    v[4].diffuse = colour;
     v[4].pnt.z = 1.0f;
+    v[4].diffuse = colour;
     v[5].pnt.x = (max->x + 1.0f) * 0.5f;
     v[5].pnt.y = 0.5f - min->y * 0.5f;
-    v[5].diffuse = colour;
     v[5].pnt.z = 1.0f;
     v[6].pnt.x = (max->x + 1.0f) * 0.5f;
     v[6].pnt.y = 0.5f - min->y * 0.5f;
     v[6].pnt.z = 1.0f;
+    v[7].pnt.z = 1.0f;
     v[6].diffuse = colour;
+    v[5].diffuse = colour;
+    v[7].diffuse = colour;
     v[7].pnt.x = (min->x + 1.0f) * 0.5f;
     v[7].pnt.y = 0.5f - min->y * 0.5f;
-    v[7].diffuse = colour;
-    v[7].pnt.z = 1.0f;
     NuRndrLineStrip2d(v, NULL, 8);
 }
 

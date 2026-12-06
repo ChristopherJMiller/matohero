@@ -392,7 +392,7 @@ extern "C" void PCRndrDrawItem(NURNDRITEM *item) {
     i = 0;
     if (item->unknown_20->vb[0] != 0) {
         d3dSetStreamSource(0, (void *)item->unknown_20->vb[0],
-                           NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)) * item->unknown_20->prim->vtxcount,
+                           item->unknown_20->prim->vtxcount * NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)),
                            NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)));
     }
     if (item->unknown_20->ib != 0) {
@@ -451,7 +451,7 @@ extern "C" void PCRndrDrawItemSimple(NURNDRITEM *item) {
         }
         if (item->unknown_20->vb[0] != 0) {
             d3dSetStreamSource(0, (void *)item->unknown_20->vb[0],
-                               NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)) * item->unknown_20->prim->vtxcount,
+                               item->unknown_20->prim->vtxcount * NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)),
                                NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)));
         }
         effect = pc_effects[item->effect].effect;
@@ -501,7 +501,7 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
     if (PCEffectBegin(item, NULL, NULL) != 2) {
         if (item->unknown_20->vb[0] != 0) {
             d3dSetStreamSource(0, (void *)item->unknown_20->vb[0],
-                               NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)) * item->unknown_20->prim->vtxcount,
+                               item->unknown_20->prim->vtxcount * NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)),
                                NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)));
         }
         if (item->unknown_20->ib != 0) {
@@ -569,7 +569,7 @@ extern "C" void PCRndrDrawItemMorph(NURNDRITEM *item) {
     n = MORPH(item)->n;
     if (item->unknown_20->vbset->vb_24 != 0) {
         d3dSetStreamSource(0, (void *)item->unknown_20->vbset->vb_24,
-                           NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)) * item->unknown_20->prim->vtxcount,
+                           item->unknown_20->prim->vtxcount * NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)),
                            NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)));
     }
     g = item->unknown_20;
