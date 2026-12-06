@@ -3680,11 +3680,8 @@ GAMEACT(MoveToRandomNode) {
                 for (i = 0; i < mypath->nnodes; i++) {
                     if (ai->insidenodeix != i) {
                         if (dodistcheck) {
-                            if (use_player_range) {
-                                dist = NuVecXZDistSqr(&aisys->player->pos, &mypath->nodes[i].p, &dp);
-                            } else {
-                                dist = NuVecXZDistSqr(&ai->aipos, &mypath->nodes[i].p, &dp);
-                            }
+                            node = &mypath->nodes[i];
+                            dist = NuVecXZDistSqr(use_player_range ? &aisys->player->pos : &ai->aipos, &node->p, &dp);
                             if (dist < minrange || dist > maxrange) {
                                 continue;
                             }
@@ -3706,9 +3703,10 @@ GAMEACT(MoveToRandomNode) {
                     if (node == NULL || node->ncnx == 0) {
                         return 0;
                     }
-                    processor->action_pathinfo.cnx = node->cnxs[0];
+                    j = node - ai->pathinfo.path->nodes;
                     processor->action_pathinfo.path = ai->pathinfo.path;
-                    if (processor->action_pathinfo.cnx->ix[0] == node - ai->pathinfo.path->nodes) {
+                    processor->action_pathinfo.cnx = node->cnxs[0];
+                    if (processor->action_pathinfo.cnx->ix[0] == j) {
                         processor->action_pathinfo.dist = 0.0f;
                     } else {
                         processor->action_pathinfo.dist = 1.0f;

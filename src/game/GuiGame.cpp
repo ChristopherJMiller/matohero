@@ -5678,7 +5678,9 @@ void GUI_GetKeyName(GUIWindow *caller, void *destination, int param) {
             (key == 8 || key == 14 || key == 13 || key == 21 || key == 22 || key == 11 || key == 12 || key == 15)) {
             caller->parent->SetState(DISABLED);
         } else {
-            if (caller->parent->state == DSELECTED || (PcInput_PortIsKeyboard(0) == 0 && caller->parent->state == DISABLED)) {
+            if (caller->parent->state == DSELECTED) {
+                caller->parent->SetState(ENABLED);
+            } else if (PcInput_PortIsKeyboard(0) == 0 && caller->parent->state == DISABLED) {
                 caller->parent->SetState(ENABLED);
             }
         }
@@ -5963,31 +5965,34 @@ void GUI_PressStartCB(GUIWindow *caller, void *destination, int param) {
 /* The AI script's print text (index 1-4: fixed texts, 2 with the dead creature count, 5 the timer). */
 // FUNCTION: BIONICLE 0x461cc0
 void GUI_AI_PRINT(GUIWindow *caller, void *destination, int param) {
-    NUWCHAR wtext[8];
-    char text[132];
+    NUWCHAR wtext[10];
+    char text[128];
+    NUWCHAR **ptxt = (NUWCHAR **)destination;
 
-    *(NUWCHAR **)destination = TempText(theGuiMaker);
+    NUWCHAR *buf = TempText(theGuiMaker);
+    *ptxt = buf;
     switch (AI_PRINT_INDEX) {
     case 1:
         // STRING: BIONICLE 0x5d1290
-        *(NUWCHAR **)destination = NuStringTableGetByName("AI_PRINT1");
+        *ptxt = NuStringTableGetByName("AI_PRINT1");
         break;
     case 2:
         text[0] = 0;
+        *ptxt = buf;
         // STRING: BIONICLE 0x5d1284
-        NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("AI_PRINT2"));
+        NuStrCpyW(*ptxt, NuStringTableGetByName("AI_PRINT2"));
         // STRING: BIONICLE 0x5d1244
         sprintf(text, " %i", LastDeadCount);
         NuAsciiToUnicode(wtext, text);
-        NuStrCatW(*(NUWCHAR **)destination, wtext);
+        NuStrCatW(*ptxt, wtext);
         break;
     case 3:
         // STRING: BIONICLE 0x5d1278
-        *(NUWCHAR **)destination = NuStringTableGetByName("AI_PRINT3");
+        *ptxt = NuStringTableGetByName("AI_PRINT3");
         break;
     case 4:
         // STRING: BIONICLE 0x5d126c
-        *(NUWCHAR **)destination = NuStringTableGetByName("AI_PRINT4");
+        *ptxt = NuStringTableGetByName("AI_PRINT4");
         break;
     case 5:
         if (AI_PRINT_TIMER > 0.0f) {
@@ -5996,7 +6001,7 @@ void GUI_AI_PRINT(GUIWindow *caller, void *destination, int param) {
         } else {
             sprintf(text, "0.0");
         }
-        NuAsciiToUnicode(*(NUWCHAR **)destination, text);
+        NuAsciiToUnicode(*ptxt, text);
         break;
     }
 }

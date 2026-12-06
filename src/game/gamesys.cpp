@@ -1125,11 +1125,12 @@ static void LevelSetSelected(EDUIMENU *menu, EDUIITEM *item, unsigned int button
 
 // FUNCTION: BIONICLE 0x44d790
 static void cbEdGameChangeLevel(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    int i;
-    int next;
-    int sel;
-    EDUIITEM *it;
-    LEVELSET *Sets;
+    int Indx;
+    int From;
+    int To;
+    int Highlight;
+    EDUIITEM *Item;
+    LEVELSET *Set;
 
     if (Game.LevelsAvailable != NULL) {
         theGuiMaker->CloseAllWindowsImmediately(NULL);
@@ -1144,17 +1145,22 @@ static void cbEdGameChangeLevel(EDUIMENU *menu, EDUIITEM *item, unsigned int but
             SelectLevelSetMenu = eduiMenuCreate(70, 70, 180, 250, DAT_006524ec, cbEdMenuDestroy, "Select Level Set");
             edui_last_item->text_alignment = 2;
             if (SelectLevelSetMenu != NULL) {
-                Sets = Game.LevelsAvailable->LevelSet;
-                for (i = 0; Sets[i].Name != NULL; i++) {
-                    if (i + 1 < 30 && Game.LevelsAvailable->LevelSet[i + 1].Name != NULL) {
-                        next = Game.LevelsAvailable->LevelSet[i + 1].Indx;
+                Set = Game.LevelsAvailable->LevelSet;
+                for (Indx = 0; Set[Indx].Name != NULL; Indx++) {
+                    From = Game.LevelsAvailable->LevelSet[Indx].Indx;
+                    if (Indx + 1 < 30 && Game.LevelsAvailable->LevelSet[Indx + 1].Name != NULL) {
+                        To = Game.LevelsAvailable->LevelSet[Indx + 1].Indx;
                     } else {
-                        next = Game.LevelsAvailable->NumLevelsAvail;
+                        To = Game.LevelsAvailable->NumLevelsAvail;
                     }
-                    sel = (Game.LevelsAvailable->CurrentLevelSlot >= Game.LevelsAvailable->LevelSet[i].Indx && Game.LevelsAvailable->CurrentLevelSlot < next) ? 1 : 0;
-                    it = eduiMenuAddItem(SelectLevelSetMenu, eduiItemSelCreate(i, &DAT_006052ec, sel, 1, LevelSetSelected, Sets[i].Name));
-                    if (it != NULL && sel != 0) {
-                        SelectLevelSetMenu->curr = it;
+                    if (Game.LevelsAvailable->CurrentLevelSlot >= From && Game.LevelsAvailable->CurrentLevelSlot < To) {
+                        Highlight = 1;
+                    } else {
+                        Highlight = 0;
+                    }
+                    Item = eduiMenuAddItem(SelectLevelSetMenu, eduiItemSelCreate(Indx, &DAT_006052ec, Highlight, 1, LevelSetSelected, Set[Indx].Name));
+                    if (Item != NULL && Highlight != 0) {
+                        SelectLevelSetMenu->curr = Item;
                     }
                 }
             }

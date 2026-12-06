@@ -3230,7 +3230,6 @@ void FaceResidentManager::DrawLaser() {
     VuMtx eye2Draw;
     float targetAlpha;
     float fMag;
-    VuVec v;
     VuMtx *e1;
     VuMtx *e2;
 
@@ -3243,15 +3242,15 @@ void FaceResidentManager::DrawLaser() {
     if (targetAlpha == 0.0f && alpha <= 0.01f) {
         alpha = 0.0f;
     }
+    eye1.w = facePos.w;
+    eye2.w = facePos.w;
     eye1.x = eyeOffsetX;
     eye1.y = eyeOffsetY;
     eye1.z = eyeOffsetZ;
-    eye1.w = facePos.w;
     eye2.x = -eyeOffsetX;
     eye2.y = eyeOffsetY;
     eye2.z = eyeOffsetZ;
-    eye2.w = facePos.w;
-    v = SubFwd(deltaTargetPos, facePos);
+    VuVec v = SubFwd(deltaTargetPos, facePos);
     fMag = VuVecMag(&v);
     e1 = &eye1Mtx;
     NuMtxCopy((NUMTX *)e1, &numtx_identity);
@@ -3267,8 +3266,10 @@ void FaceResidentManager::DrawLaser() {
     e2->m[3][3] = 1.0f;
     NuMtxRotateZ((NUMTX *)e1, 0x4000);
     NuMtxRotateZ((NUMTX *)e2, 0x4000);
-    SetTransInl(&eye1Mtx, eye1);
-    SetTransInl(&eye2Mtx, eye2);
+    *(VuVec *)&e1->m[3][0] = eye1;
+    e1->m[3][3] = 1.0f;
+    *(VuVec *)&e2->m[3][0] = eye2;
+    e2->m[3][3] = 1.0f;
     NuMtxMul((NUMTX *)&eye1Draw, (NUMTX *)e1, (NUMTX *)&DrawMtx);
     NuMtxMul((NUMTX *)&eye2Draw, (NUMTX *)e2, (NUMTX *)&DrawMtx);
     NuMtxLookAtZ((NUMTX *)&eye1Draw, (NUVEC *)&deltaTargetPos);
