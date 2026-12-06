@@ -338,7 +338,7 @@ void TerrainCharacter::Reset(int FullReset) {
     FPSPlayer *KeepPlayer = ParentPlayer;
 
     if (Body != NULL) {
-        Body->MyRigidMass->LinearVelocity.Set(0.0f, 0.0f, 0.0f);
+        Body->MyRigidMass->GetLinearVelocity().Set(0.0f, 0.0f, 0.0f);
     }
     Active = 0;
     Upwards = V010;

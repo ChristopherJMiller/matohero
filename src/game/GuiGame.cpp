@@ -3983,7 +3983,7 @@ void GUI_QuitLevel(GUIWindow *caller, GUINamed *param) {
     if (Game.LastLevelCompleted != 0 && GetAIMessage(AIMESSAGES, "GoToCredits", NULL) == 2.0f) {
         // STRING: BIONICLE 0x5d0a88
         ChangeLevel("Outro", 0);
-        TheProfile.EverPlayedOutro = 1;
+        TheProfile.SetEverPlayedOutro(1);
         return;
     }
     if (Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] != 0) {
@@ -6725,7 +6725,7 @@ void GUI_GetLevelInfo(GUIWindow *caller, void *destination, int param) {
     zone = UseCurZone;
     switch (param) {
     case 1:
-        switch (TheProfile.LevelsCompleted[Game.LevelsAvailable->CompletionId[indx]]) {
+        switch (TheProfile.GetLevelCompleted(Game.LevelsAvailable->CompletionId[indx])) {
         case 1:
             *(NUWCHAR **)destination = NuStringTableGetByName("Status_Standard");
             break;
@@ -6780,16 +6780,16 @@ void GUI_GetLevelInfo(GUIWindow *caller, void *destination, int param) {
     case 4:
         i = Game.LevelsAvailable->LevelSet[zone + 2].Indx;
         got = 0;
-        if (TheProfile.LevelsCompleted[Game.LevelsAvailable->CompletionId[i]] != 0) {
+        if (TheProfile.GetLevelCompleted(Game.LevelsAvailable->CompletionId[i]) != 0) {
             got = 1;
         }
-        if (TheProfile.LevelsCompleted[Game.LevelsAvailable->CompletionId[i + 1]] != 0) {
+        if (TheProfile.GetLevelCompleted(Game.LevelsAvailable->CompletionId[i + 1]) != 0) {
             got++;
         }
-        if (TheProfile.LevelsCompleted[Game.LevelsAvailable->CompletionId[i + 2]] != 0) {
+        if (TheProfile.GetLevelCompleted(Game.LevelsAvailable->CompletionId[i + 2]) != 0) {
             got++;
         }
-        if (TheProfile.LevelsCompleted[Game.LevelsAvailable->CompletionId[i + 3]] != 0) {
+        if (TheProfile.GetLevelCompleted(Game.LevelsAvailable->CompletionId[i + 3]) != 0) {
             got++;
         }
         sprintf(buffer, "%i/%i", got, 4);

@@ -701,8 +701,8 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
         } else {
             if (ZoneCutTriggerSpline != NULL && InsideSpline(ZoneCutTriggerSpline, &DAT_00652cbc->Pos) != 0) {
                 for (i = 0; i < 8; i++) {
-                    if (TheProfile.PlayedZoneUnlockCutscene[i] == 0 && TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i))) != 0) {
-                        TheProfile.PlayedZoneUnlockCutscene[i] = 1;
+                    if (TheProfile.GetPlayedZoneUnlockCutscene(i) == 0 && TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i))) != 0) {
+                        TheProfile.SetPlayedZoneUnlockCutscene(i, 1);
                         theCutSceneManager->Play((CUTSCENE *)ZoneUnlockCuts[i], 0, 1, 0, 0, 0, "Hub_head_key_unlock", -1, 0, 0);
                         break;
                     }
@@ -715,8 +715,8 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                 ChosenZone = i;
                 if (Cut == 0) {
                     for (j = 0; j < 4; j++) {
-                        if (LevelUnlockCuts[i][j] != NULL && TheProfile.PlayedLevelUnlockCutscene[i][j] == 0 && TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i)) + j) != 0) {
-                            TheProfile.PlayedLevelUnlockCutscene[i][j] = 1;
+                        if (LevelUnlockCuts[i][j] != NULL && TheProfile.GetPlayedLevelUnlockCutscene(i, j) == 0 && TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i)) + j) != 0) {
+                            TheProfile.SetPlayedLevelUnlockCutscene(i, j, 1);
                             theCutSceneManager->Play((CUTSCENE *)LevelUnlockCuts[i][j], 0, 1, 0, 0, 0, "Hub_head_key_unlock", -1, 0, 0);
                             Cut = 1;
                             break;
@@ -731,7 +731,7 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                     ChosenZone = i;
                     Id = COMPID(Id);
                     Unlocked = TheProfile.GetLevelUnlocked(Id);
-                    if ((Unlocked != 0 && LevelSelectPuzzles[i][j] == 0) || TheProfile.LevelsCompleted[Id] != 0 ||
+                    if ((Unlocked != 0 && LevelSelectPuzzles[i][j] == 0) || TheProfile.GetLevelCompleted(Id) != 0 ||
                         (LevelSelectPuzzles[i][j] != NULL && TheProfile.GetLevelUnlocked(Id) != 0 && DAT_006517c0->IsPuzzleCompleted(LevelSelectPuzzles[i][j]) != 0)) {
                         if (NewDoors == NULL || NuSpecialExistsFn(&NewDoors[ChosenZone][j]) == 0) {
                             Facing = -1;
@@ -797,15 +797,15 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
         if (LevelInfoWindowSpec != NULL && LevelInfoWindowBonus != NULL && LevelInfoWindow != NULL) {
             i = ChosenLevelIndx;
             if (Game.LevelsAvailable->BonusStage[i] != 0) {
-                LevelInfoWindowBonus->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[COMPID(i)] != 0 ? 1 : 0);
+                LevelInfoWindowBonus->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.GetLevelCompleted(COMPID(i)) != 0 ? 1 : 0);
             } else {
                 Id = COMPID(i);
                 if (Id > 0 && Id <= 0x18 && Id % 4 == 0) {
-                    LevelInfoWindowSpec->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0 ? 1 : 0);
+                    LevelInfoWindowSpec->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.GetLevelCompleted(Id) != 0 ? 1 : 0);
                 } else if (Game.LevelsAvailable->LevelSetSlot[i] == 8) {
-                    LevelInfoWindowSpec->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0 ? 1 : 0);
+                    LevelInfoWindowSpec->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.GetLevelCompleted(Id) != 0 ? 1 : 0);
                 } else {
-                    LevelInfoWindow->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.LevelsCompleted[Id] != 0 ? 1 : 0);
+                    LevelInfoWindow->Activate(!NewZoneSelectWindow->active && i != -1 && TheProfile.GetLevelCompleted(Id) != 0 ? 1 : 0);
                 }
             }
         }
@@ -833,7 +833,7 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                     i = ChosenLevelIndx;
                     j = LEVINDX(ChosenZone);
                     k = i - j;
-                    if ((TheProfile.GetLevelUnlocked(Id) != 0 || TheProfile.LevelsCompleted[Id] != 0 ||
+                    if ((TheProfile.GetLevelUnlocked(Id) != 0 || TheProfile.GetLevelCompleted(Id) != 0 ||
                          LevelSelectPuzzles[ChosenZone][k] == NULL || DAT_006517c0->IsPuzzleCompleted(LevelSelectPuzzles[ChosenZone][k]) != 0) &&
                         !NewLevelSelectWindowB->active && Facing != 0) {
                         NewLevelSelectWindowB->Activate(1);
@@ -897,7 +897,7 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                 Unlocked = TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i)) + j);
                 NuSpecialSetVisibility(&LevelVortex[i][j], Unlocked != 0);
                 Id = COMPID(LEVINDX(i)) + j;
-                if (TheProfile.LevelsCompleted[Id] != 0) {
+                if (TheProfile.GetLevelCompleted(Id) != 0) {
                     NuSpecialSetDrawMtx(&LevelVortex[i][j], NuSpecialGetMtx(&LevelVortex[i][j]));
                 } else {
                     if (TheProfile.GetLevelUnlocked(Id) == 0) {
@@ -907,7 +907,7 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
             }
             if (NuSpecialExistsFn(&NewDoors[i][j]) != 0) {
                 Id = COMPID(LEVINDX(i));
-                if (TheProfile.LevelsCompleted[j + Id] != 0) {
+                if (TheProfile.GetLevelCompleted(j + Id) != 0) {
                     NuSpecialSetDrawMtx(&NewDoors[i][j], NuSpecialGetMtx(&NewDoors[i][j]));
                 } else if (TheProfile.GetLevelUnlocked(Id + j) == 0) {
                     NuSpecialSetDrawMtx(&NewDoors[i][j], (NUMTX *)&BaseDoorDrawMtx[i][j]);
@@ -2543,7 +2543,7 @@ void CShopRoom::Buy(bool yesno) {
         mult = 0.5f;
     }
     if (curRow == 2) {
-        TheProfile.TotalLegoSpent += GetAttribPrice(UpgradeAttrib);
+        TheProfile.SpendLego(GetAttribPrice(UpgradeAttrib));
         UpgradeToa(UpgradeAttrib);
         return;
     }
@@ -2551,7 +2551,7 @@ void CShopRoom::Buy(bool yesno) {
         if (TheProfile.GoodieLocks[curRow][PendingSelection[curRow]] == 0) {
             // STRING: BIONICLE 0x5cb0d8
             SetAIMessage(AIMESSAGES, "BuyMe", 1.0f, NULL);
-            TheProfile.TotalLegoSpent += (int)((float)BoxText[PendingSelection[curRow]].Lego * mult);
+            TheProfile.SpendLego((int)((float)BoxText[PendingSelection[curRow]].Lego * mult));
             TheProfile.GoodieLocks[curRow][PendingSelection[curRow]] = 1;
             return;
         }
@@ -2561,7 +2561,7 @@ void CShopRoom::Buy(bool yesno) {
         }
         if (TheProfile.GoodieLocks[curRow][PendingSelection[curRow]] == 0) {
             SetAIMessage(AIMESSAGES, "BuyMe", 1.0f, NULL);
-            TheProfile.TotalLegoSpent += (int)((float)CheatText[PendingSelection[curRow]].Lego * mult);
+            TheProfile.SpendLego((int)((float)CheatText[PendingSelection[curRow]].Lego * mult));
             TheProfile.GoodieLocks[curRow][PendingSelection[curRow]] = 1;
             return;
         }

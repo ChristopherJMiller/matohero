@@ -709,8 +709,7 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
         if (DAT_006518d8 >= 2 || DAT_0065183c != 0) {
             if (RequestedAutoSave == 0 && DAT_00651918 == 1) {
                 RequestedAutoSave = 1;
-                TheProfile.PleaseAutoSaveGame = 1;
-                TheProfile.SaveLoadInProgress = 1;
+                TheProfile.RequestAutoSaveGame();
             }
             AlmostFinished = 1;
         }
@@ -2617,8 +2616,8 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     Game.LoadLoadingScreen1("gui\\gfx\\Unlock\\status_back.pnt", (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x289800);
     Game.LoadLoadingMasks((int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0);
     BonusIndx = Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed];
-    if (BonusIndx != 0 && Game.LastLevelCompleted != 0 && LastDeadCount > TheProfile.BonusKills[BonusIndx - 1]) {
-        TheProfile.BonusKills[BonusIndx - 1] = LastDeadCount;
+    if (BonusIndx != 0 && Game.LastLevelCompleted != 0 && LastDeadCount > TheProfile.GetBonusKills(BonusIndx - 1)) {
+        TheProfile.SetBonusKills(BonusIndx - 1, LastDeadCount);
     }
     // STRING: BIONICLE 0x5d4640
     NewStatWindow[0] = theGuiMaker->FindWindow("NewStatusTitle", 1);
@@ -2848,8 +2847,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     Draw:
         if (Game.InOptionsMenu != 0 && RequestedAutoSave == 0) {
             RequestedAutoSave = 1;
-            TheProfile.PleaseAutoSaveGame = 1;
-            TheProfile.SaveLoadInProgress = 1;
+            TheProfile.RequestAutoSaveGame();
         }
         if (DAT_006518d8 > 1 && Finished != 0) {
             DoneCounter--;
@@ -3311,8 +3309,8 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         TheProfile.GetNextPending(-1);
         ItemTimer = 1.0f;
         i = Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed];
-        if (i != 0 && Game.LastLevelCompleted != 0 && LastDeadCount > TheProfile.BonusKills[i - 1]) {
-            TheProfile.BonusKills[i - 1] = LastDeadCount;
+        if (i != 0 && Game.LastLevelCompleted != 0 && LastDeadCount > TheProfile.GetBonusKills(i - 1)) {
+            TheProfile.SetBonusKills(i - 1, LastDeadCount);
         }
     } else {
         StatusScreenFinished = 1;
@@ -3370,14 +3368,12 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         Ready = 1;
         if (Game.GenFlags[0x6b] == 0 && RequestedAutoSave == 0 && DAT_00651918 == 1) {
             RequestedAutoSave = 1;
-            TheProfile.PleaseAutoSaveGame = 1;
-            TheProfile.SaveLoadInProgress = 1;
+            TheProfile.RequestAutoSaveGame();
         }
         if (DAT_006518d8 >= 2 || DAT_0065183c != 0) {
             if (RequestedAutoSave == 0 && DAT_00651918 == 1) {
                 RequestedAutoSave = 1;
-                TheProfile.PleaseAutoSaveGame = 1;
-                TheProfile.SaveLoadInProgress = 1;
+                TheProfile.RequestAutoSaveGame();
             }
             AlmostFinished = 1;
         }

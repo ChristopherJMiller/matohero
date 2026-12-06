@@ -2164,8 +2164,11 @@ void xCreatureRemap(NUFPAR *Fp) {
                 if (cdata->DiffRemapIndxB != 0) {
                     cdata->DiffRemapIndxB = 1;
                 }
-                Game.CreatureDiffSimpleName[CreId][cdata->DiffRemapIndxB] =
-                    readcfgStringAllocBuff(cdata->DiffRemapIndxB != 0 ? HardName : EasyName, ParseBufferPtr, ParseBufferEnd);
+                if (cdata->DiffRemapIndxB != 0) {
+                    Game.CreatureDiffSimpleName[CreId][cdata->DiffRemapIndxB] = readcfgStringAllocBuff(HardName, ParseBufferPtr, ParseBufferEnd);
+                } else {
+                    Game.CreatureDiffSimpleName[CreId][cdata->DiffRemapIndxB] = readcfgStringAllocBuff(EasyName, ParseBufferPtr, ParseBufferEnd);
+                }
             }
         }
     }

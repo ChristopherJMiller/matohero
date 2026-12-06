@@ -3059,8 +3059,8 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
                     FrontEndFlag = FE_I(0x2f6c);
                 }
                 if (Game.LastLevelCompleted != 0) {
-                    TheProfile.ToolTips[52] = 1000;
-                    TheProfile.LvlsCompSinceShop = TheProfile.LvlsCompSinceShop + 1;
+                    TheProfile.SetToolTipVal(52, 1000);
+                    TheProfile.SetLvlsCompSinceShop(TheProfile.GetLvlsCompSinceShop() + 1);
                 }
                 if (Game.QuitFlag3c4 == 0) {
                     if (FrontEndFlag == 0) {
@@ -3929,11 +3929,11 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
                     }
                     CurrentAbilityTrigger->Triggered = 1;
                 }
-                if (TheProfile.ToolTips[48] != 0) {
-                    TheProfile.ToolTips[48] = 0;
+                if (TheProfile.GetToolTipVal(48) != 0) {
+                    TheProfile.SetToolTipVal(48, 0);
                 }
-                if (TheProfile.ToolTips[49] != 0) {
-                    TheProfile.ToolTips[49] = 0;
+                if (TheProfile.GetToolTipVal(49) != 0) {
+                    TheProfile.SetToolTipVal(49, 0);
                 }
             }
             break;
@@ -3944,11 +3944,11 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
                     CurrentAbilityTrigger->Triggered = 1;
                 }
                 WalkFireMode = 1;
-                if (TheProfile.ToolTips[30] != 0) {
-                    TheProfile.ToolTips[30] = 0;
+                if (TheProfile.GetToolTipVal(30) != 0) {
+                    TheProfile.SetToolTipVal(30, 0);
                 }
-                if (TheProfile.ToolTips[31] != 0) {
-                    TheProfile.ToolTips[31] = 0;
+                if (TheProfile.GetToolTipVal(31) != 0) {
+                    TheProfile.SetToolTipVal(31, 0);
                 }
             }
             break;
@@ -3959,11 +3959,11 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
                     CurrentAbilityTrigger->Triggered = 1;
                 }
                 WalkWaterMode = 1;
-                if (TheProfile.ToolTips[35] != 0) {
-                    TheProfile.ToolTips[35] = 0;
+                if (TheProfile.GetToolTipVal(35) != 0) {
+                    TheProfile.SetToolTipVal(35, 0);
                 }
-                if (TheProfile.ToolTips[34] != 0) {
-                    TheProfile.ToolTips[34] = 0;
+                if (TheProfile.GetToolTipVal(34) != 0) {
+                    TheProfile.SetToolTipVal(34, 0);
                 }
             }
             break;
@@ -4211,7 +4211,7 @@ void FPSPlayer::Terrain() {
             if (timeScale >= 0.95f || overrideAnimWait != 0) {
                 if (((int *)DAT_0064dc44)[0x76c / 4] > -1) {
                     if (Game.LevelsAvailable->BonusStage[((int *)DAT_0064dc44)[0x76c / 4]] != 0) {
-                        TheProfile.CreatureDiffLev = 0;
+                        TheProfile.SetCreatureDiffLevel(0);
                     }
                     ChangeLevel(((int *)DAT_0064dc44)[0x76c / 4], 0);
                 } else {

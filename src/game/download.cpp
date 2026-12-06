@@ -1203,9 +1203,9 @@ void CharacterResidentManager::UpdatePermCreatures() {
     CURLEV->CanIgnoreCreatureRemaps = 0;
     Game.IgnoreDiffRemap = 0;
     for (i = 0; i < 3; i++) {
-        NewCData[0] = Game.CreatureDiffRemaps[Game.CreatureDiffLevels[TheProfile.CreatureDiffLev][i][0] + i * 6];
+        NewCData[0] = Game.CreatureDiffRemaps[Game.CreatureDiffLevels[TheProfile.GetCreatureDiffLevel()][i][0] + i * 6];
         AlreadyGot[0] = 0;
-        NewCData[1] = Game.CreatureDiffRemaps[Game.CreatureDiffLevels[TheProfile.CreatureDiffLev][i][1] + i * 6];
+        NewCData[1] = Game.CreatureDiffRemaps[Game.CreatureDiffLevels[TheProfile.GetCreatureDiffLevel()][i][1] + i * 6];
         AlreadyGot[1] = 0;
         for (j = 0; j < 2; j++) {
             PermCre[i][j].NewCData = NULL;

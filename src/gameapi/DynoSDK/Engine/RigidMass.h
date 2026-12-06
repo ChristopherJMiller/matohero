@@ -24,6 +24,8 @@ struct RigidMass : DynoMem<RigidMass> {
     RigidMass(float Mass, VuVec &Extents); /* a box's mass and inertia */
     RigidMass(float Mass, float Radius); /* a sphere's */
     RigidMass(float Mass, VuMtx &Inertia); /* from an inertia tensor */
+    VuVec &GetLinearVelocity() { return LinearVelocity; }
+    VuVec &GetAngularVelocity() { return AngularVelocity; }
     float GetMass();
     void SetMass(float kgmass);
     void SetCentreOfMass(VuVec &Com);

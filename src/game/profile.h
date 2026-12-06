@@ -221,6 +221,36 @@ struct Profile {
     void CalcGameCompletion(); /* 0x49c940 */
     void WriteNuConfig(); /* 0x49bb00: writes nuconfig.txt (PCWriteNuConfig); name ours */
     int FindMemCardSlot(GUIWindow *w); /* 0x49aa30; name ours */
+
+    /* Inline accessors the PS2 declares (its fields are private there; the PC code calls them inline). */
+    __inline void RequestLoadGame() { PleaseLoadGame = 1; SaveLoadInProgress = 1; }
+    __inline void RequestSaveGame() { PleaseSaveGame = 1; SaveLoadInProgress = 1; }
+    __inline void RequestNewGame() { PleaseNewGame = 1; SaveLoadInProgress = 1; }
+    __inline void RequestAutoSaveGame() { PleaseAutoSaveGame = 1; SaveLoadInProgress = 1; }
+    __inline void SpendLego(int Amount) { TotalLegoSpent += Amount; }
+    __inline int GetSaveLoadInProgress() { return SaveLoadInProgress; }
+    __inline float GetGameCompletion() { return GameCompletion; }
+    __inline int GetCreatureDiffLevel() { return CreatureDiffLev; }
+    __inline void SetCreatureDiffLevel(int Val) { CreatureDiffLev = Val; }
+    __inline int GetPlayedZoneUnlockCutscene(int Zone) { return PlayedZoneUnlockCutscene[Zone]; }
+    __inline int GetPlayedLevelUnlockCutscene(int Zone, int Level) { return PlayedLevelUnlockCutscene[Zone][Level]; }
+    __inline void SetPlayedZoneUnlockCutscene(int Zone, int Val) { PlayedZoneUnlockCutscene[Zone] = Val; }
+    __inline void SetPlayedLevelUnlockCutscene(int Zone, int Level, int Val) { PlayedLevelUnlockCutscene[Zone][Level] = Val; }
+    __inline int GetEverPlayedOutro() { return EverPlayedOutro; }
+    __inline void SetEverPlayedOutro(int Val) { EverPlayedOutro = Val; }
+    __inline int GetTotalLegoCollected() { return TotalLegoCollected; }
+    __inline int GetTotalLegoSpent() { return TotalLegoSpent; }
+    __inline int GetTotalLegoAvailable() { return TotalLegoCollected - TotalLegoSpent; }
+    __inline int GetLvlsCompSinceShop() { return LvlsCompSinceShop; }
+    __inline void SetLvlsCompSinceShop(int Val) { LvlsCompSinceShop = Val; }
+    __inline int GetToolTipVal(int Indx) { return ToolTips[Indx]; }
+    __inline void SetToolTipVal(int Indx, int Val) { ToolTips[Indx] = Val; }
+    __inline int GetLevelCompleted(int CompletionId) { return LevelsCompleted[CompletionId]; }
+    __inline int GetLevelCompletePending() { return LevelCompletePending; }
+    __inline int GetLevelCompletePendingState() { return LevelCompletePendingState; }
+    __inline int GetCreatureKills(int Indx) { return CreatureKills[Indx]; }
+    __inline int GetBonusKills(int Indx) { return BonusKills[Indx]; }
+    __inline void SetBonusKills(int Indx, int Val) { BonusKills[Indx] = Val; }
 };
 
 void xCreateToaUpgradeList();

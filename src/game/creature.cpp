@@ -328,7 +328,7 @@ float velscale = 1.0f;
 void Creature::MovePhysicsShadow(VuVec &NewPos) {
     if (Body != NULL) {
         VuVec v;
-        VuVec *vel = &Body->MyRigidMass->LinearVelocity;
+        VuVec *vel = &Body->MyRigidMass->GetLinearVelocity();
 
         v = NewPos - *(VuVec *)Body->GetTransform().m[3];
         v = v * 30.0f;

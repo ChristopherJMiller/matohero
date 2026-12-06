@@ -103,7 +103,7 @@ void Creature::RoodakaMove() {
         TERRCHAR(this).OldPos = *(VuVec *)&NewMtx.m[3][0];
         if (TERRCHAR(this).Body != NULL) {
             NuMtxCopy((NUMTX *)&TERRCHAR(this).Body->GetTransform(), (NUMTX *)&TERRCHAR(this).Mtx);
-            TERRCHAR(this).InputVelocity = TERRCHAR(this).Body->MyRigidMass->LinearVelocity;
+            TERRCHAR(this).InputVelocity = TERRCHAR(this).Body->MyRigidMass->GetLinearVelocity();
         }
     } else {
         NewDefaultMove();
