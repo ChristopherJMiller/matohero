@@ -3156,6 +3156,75 @@ exact; `tools/permute.py` automates some of them.
   - **Tooling.** `tools/msvctest.py` compiles without /EHsc and prints no code; a failed compile leaves
     the old exe, so read the build log before a score. Never pipe reccmp or a build into grep or head:
     a Wine child can keep the pipe open and hang the pipeline (40 minutes once).
+- **Round 3, audit-led sets (2026-12-06): what moved after strategy audit 2.** The unlisted functions,
+  extra-locals groups 1-2, proven-forms sets E/F, big sets C/D, the permuter apply, the leads, prover-guided and
+  call-count sets (build/scratch/r3/{audit2,perm,bigd,pformse,pformsf,leads,callcount}/).
+  - **Functions no list shows.** 18 counted at once (6153 to 6171): code identical in our exe that no report
+    entry named. A FUNCTION marker needs the PDB line record of its own function; under identical-code
+    folding the surviving copy's lines belong to another, and reccmp says "Debug data out of sync". Name
+    those with `// SYNTHETIC: BIONICLE ADDR SYMBOL` (or LIBRARY) and the decorated name on the next comment
+    line; for a deleting destructor the `??_E` name is the one reccmp pairs (`??_G` shares its address). The
+    map's `$L` catch labels are inside a function and must not end it when sizing (progress.py). A class
+    laid out by hand (`void *vtable; next; prev;`) hid a missing constructor: deriving `ClassEditor` from
+    its real base found that the original constructs `theClassEditor` at start-up.
+  - **Locals the PS2 lists.** Many "extra" names are renames: compare with the PS2 entry before touching
+    code. The dump lists function-scope locals first, then each block's in source order, so it says which
+    block declares the inner of two same-named locals (`NewStatusGoldCanisters::SubProcess`: `for (int i
+    ...)` in case 0). The count is weak evidence where the PS2 body is another implementation
+    (`NuRndrLineRect2di`) or lists nothing; check the original's own slots. A named element pointer (`Char`,
+    `mj`) carries the pointer-loop strength reduction (removing it cost 50%), and where one variable's weight
+    holds the registers (`Help::ProcessHints`) removing or splitting any local swaps edi/ebp (14%+): test
+    each removal alone. Removing a dead local can expose the real difference: `AddColourPick` went exact on
+    a flipped compare (`L < y ? L : y`); `DebugSupport::Process` became the same code as `Paused |= cond;
+    ... return Paused;`. Where a removal leaves a stray je/jne, read where the original's jump lands and
+    what is still in the register there (`InitialiseOnce`: a store after the if, not inside it).
+    `pC += NuStrLen(..) + 1` before the call, not `pC + NuStrLen(..) + 1` as the argument, gave the
+    original's `lea [edx+eax+1]` operand order (`Action_RoodakaMove` +1.15).
+  - **Calls and tails.** The original calls in each arm where ours has one merged tail when the arms
+    leave different outgoing-argument areas (`add esp, 0x10` against `0xc`): MSVC can't merge tails whose
+    esp differs, so the source has the statements in both arms (`GUIImage::Load` +6.3). Splitting `if (A ||
+    B) f();` into per-arm calls helps only where the original has separate call sites (18 sites tried:
+    none rose, 14 fell). An early `return` the original sends to the shared epilogue is `if (p != NULL)
+    { ... } return count;` (`MakeLayerList`). A zero register (ebp) survives only while a NULL-initialised
+    local is returned on an assigning arm; `return Call();` removes it. MSVC propagates FLT_MAX into
+    per-arm returns, so a shared `fld [esp]` tail cannot come from early returns. MSVC rotates `while
+    (call())` however it is spelled (for(;;) with break, goto); the original's unrotated GetWord loops
+    (`xRefScript`) need another shape. A loop counter's `xor` after the original's `jle` is `if (n > 0) {
+    init; do { } while (); }`. A switch in a loop that tests at the bottom is `do { switch (tok) { ...
+    case 0: continue; } } while (tok != 0);`, keeping case 0 so the jump table starts at 0.
+  - **Copies and temporaries.** A 16-byte copy through `add reg, imm` and four int moves is the PS2's
+    V128 (`typedef long128 V128`; ours `struct V128 { int v[4]; }` in VuVec.h): `*(V128 *)&dst = *(V128
+    *)&src;` (`RenderSkydome` 79.5% to 97.6%); it helps only where the original forms the address right
+    before the four moves. `new (mem) T(...)` keeps an inlined constructor's dead store (`Next = 0`) that a
+    hand-written init helper loses. A plain local copy of a call result is copy-propagated away. `s->val =
+    MAX(a, b)` assigned directly gives the merged `mov eax, ...; mov [obj], eax` tail; through a temporary
+    it does not. `x = a*b; ... x = x*a*b` reuses a*b as a CSE temporary; splitting the statement removes
+    it but rounds the intermediate (a behaviour change). A compiler-unrolled loop keeps repeated stores to
+    one element that hand unrolling loses to dead-store elimination.
+  - **Order the source does not set.** The load order of a float product's operands (`a*b`, `b*a`,
+    `Mass*(a*b)` gave identical code); `fld global; fmul mem` against `fld mem; fmul global` follows
+    whether the global is a CSE candidate; `DynoRay` and `Extents` field stores; a self-compare (`mov ecx,
+    eax; cmp eax, ecx`).
+  - **Honesty.** A stand-in can hide a real structure: after removing one, read what the original does
+    there (`ProcessTarget` spills NextTargetId and re-reads CurrentTargetId; `DebrisDraw` writes `which`
+    back to its parameter slot). The PS2 dump prints inlined helpers' reference parameters (`NUVEC &vIn;`),
+    so an inline helper with an `int &` the PS2 lacks is a stand-in. `extern const float` for the
+    `AIFloat_` globals raised `Action_EngageOpponent` 85% to 94% but lowered `EngageShootable` (the
+    original loads them there): not kept without evidence of the declaration.
+  - **NaN.** `test cl, ah; jp` after fcomp with cl = 5 is `test ah, 5`: the fall-through is strictly less;
+    NaN and equal go to the jump (`LegoPickupScreen::Process` locked on NaN; fixed).
+  - **Tools.** dfequiv's "commuted" refusals can be its own learning gap: inside a linear form our
+    unrenamed data address sorted to another position than the original's (`PickupCounter`; LIN_CROSS),
+    and its verdicts depend on check order (node ids are process-global). `tools/permute.py ADDR --try
+    FILE` scores one variant body in about 1 s; of 21 permuter gains, 16 survived re-application by hand
+    (compare flips, arm swaps with a negated condition, first-pair term swaps, loop reshapes); a reorder
+    past a sum's first pair regrouped a float sum (`FireBullet`, rejected). Review a reordered switch case
+    by case, and every for-to-while rewrite for a continue that would skip the increment. A call-count
+    scan must ignore identical-code-folding names (ours links /OPT:NOICF) and functions whose extents
+    differ. Smoke: hooked library instantiations allocated on the hook DLL's heap while the exe freed on
+    its own (the boot stopped at 433 hooked calls); hook.py sends operator new/delete/delete[] to the exe
+    (EXE_CXX). Bisect a failing smoke with `tools/smoke.py --no-retry --skip "std::,0x..."`. Briefs must
+    say "poll a result file": workers wrote `pgrep -f` wait loops that match themselves and never end.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
