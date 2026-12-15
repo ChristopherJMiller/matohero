@@ -1016,9 +1016,8 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
             return 0;
         }
     }
-    shaddata = (NUSHADOWDATA *)hgobj->shadow_data;
-    if (pc_hw_feature_8 && shaddata != NULL && !hgobj->shadowoff) {
-        for (i = 0; i < hgobj->nshadow_data_pc; i++) {
+    if (pc_hw_feature_8 && (shaddata = (NUSHADOWDATA *)hgobj->shadow_data) != NULL && !hgobj->shadowoff) {
+        for (j = 0; j < hgobj->nshadow_data_pc; j++) {
             if (pc_nshadstore < 0x118 && pc_shadstore_enabled) {
                 NuMtxMulVU0(&mtx, &mtx_array[shaddata->joint], wm);
                 pc_shadstore[pc_nshadstore].fade = curlightfade;
@@ -1060,7 +1059,7 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
         }
         if (hgobj->layers[layer].gobjs != NULL) {
             m = mtx_array;
-            for (j = 0; j < hgobj->num_joints; j++) {
+            for (j = 0; j < hgobj->num_joints; j++, m++) {
                 if (hgobj->layers[layer].gobjs[j] != NULL) {
                     NuMtxMulVU0(&mtx, m, wm);
                     clip = NuRndrGScnObjClipFlag((NUGOBJ *)hgobj->layers[layer].gobjs[j], &mtx, 0);
@@ -1069,12 +1068,11 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
                     }
                     rv |= clip;
                 }
-                m++;
             }
         }
         if (hgobj->layers[layer].blend_gobjs != NULL) {
             m = mtx_array;
-            for (j = 0; j < hgobj->num_joints; j++) {
+            for (j = 0; j < hgobj->num_joints; j++, m++) {
                 if (hgobj->layers[layer].blend_gobjs[j] != NULL) {
                     NuMtxMulVU0(&mtx, m, wm);
                     clip = NuRndrGScnObjClipFlag((NUGOBJ *)hgobj->layers[layer].blend_gobjs[j], &mtx, 0);
@@ -1083,7 +1081,6 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
                     }
                     rv |= clip;
                 }
-                m++;
             }
         }
         skin_render = 0;
