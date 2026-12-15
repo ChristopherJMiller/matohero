@@ -6240,10 +6240,7 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
                 *(VuVec *)&seg->BecomeShootable->Mtx.m[3][0] = *Pos;
                 Tofi = 10.0f;
                 seg->BecomeShootable->Mtx.m[3][1] = puzz->RootOffset + seg->BecomeShootable->Mtx.m[3][1];
-                start.x = seg->BecomeShootable->Mtx.m[3][0];
-                start.y = seg->BecomeShootable->Mtx.m[3][1];
-                start.z = seg->BecomeShootable->Mtx.m[3][2];
-                start.w = seg->BecomeShootable->Mtx.m[3][3];
+                *(V128 *)&start = *(V128 *)&seg->BecomeShootable->Mtx.m[3][0];
                 down.x = 0.0f;
                 down.y = -1.0f;
                 down.z = 0.0f;
@@ -6251,12 +6248,14 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
                 SceneMgr->RayCast(start, down, Tofi, 2, NULL);
                 seg->BecomeShootable->Mtx.m[3][1] = seg->BecomeShootable->Mtx.m[3][1] - Tofi;
             }
-            seg->BecomeShootable->Target.Min->x = seg->BecomeShootable->Target.Min->x + Pos->x;
-            seg->BecomeShootable->Target.Min->y = Pos->y + seg->BecomeShootable->Target.Min->y;
-            seg->BecomeShootable->Target.Min->z = Pos->z + seg->BecomeShootable->Target.Min->z;
-            seg->BecomeShootable->Target.Max->x = Pos->x + seg->BecomeShootable->Target.Max->x;
-            seg->BecomeShootable->Target.Max->y = Pos->y + seg->BecomeShootable->Target.Max->y;
-            seg->BecomeShootable->Target.Max->z = Pos->z + seg->BecomeShootable->Target.Max->z;
+            VuVec *Mn = seg->BecomeShootable->Target.Min;
+            Mn->x = Mn->x + Pos->x;
+            Mn->y = Pos->y + Mn->y;
+            Mn->z = Pos->z + Mn->z;
+            VuVec *Mx = seg->BecomeShootable->Target.Max;
+            Mx->x = Pos->x + Mx->x;
+            Mx->y = Pos->y + Mx->y;
+            Mx->z = Pos->z + Mx->z;
             seg->BecomeShootable->SpecialCase = 1;
             if (0 == seg->BecomeShootable->S2CLoop) {
                 seg->BecomeShootable = NULL;
