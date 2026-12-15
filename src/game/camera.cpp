@@ -241,8 +241,8 @@ void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &T
     TempB.z = DAT_00605974 * TempB.z;
     {
         rx = (az * Mtx.m[2][0] + ax * Mtx.m[0][0]) + ay * Mtx.m[1][0];
-        ry = (az * Mtx.m[2][1] + ax * Mtx.m[0][1]) + ay * Mtx.m[1][1];
         TempA.x = rx;
+        ry = (az * Mtx.m[2][1] + ax * Mtx.m[0][1]) + ay * Mtx.m[1][1];
         TempA.y = ry;
         TempA.z = (ax * Mtx.m[0][2] + ay * Mtx.m[1][2]) + az * Mtx.m[2][2];
     }

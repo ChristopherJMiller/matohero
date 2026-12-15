@@ -693,7 +693,8 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
     float fDot;
     float fMag;
 
-    VuVec TempPos = *Pos;
+    VuVec TempPos;
+    TempPos = *Pos;
     VuVec TempDir = *MoveDir;
     RemainingToMoveDist = MoveMag;
     Depth = 3;
@@ -708,7 +709,6 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
         C = SceneMgr->SphereCast(TempPos, TempDir, Radius, ScaleY, ToFi, &Result);
         RemainingToMoveDist -= ToFi;
         VuVecScaleAccum(&TempPos, &TempDir, ToFi);
-        HitNormal = Result.HitNormal;
         if (C != NULL) {
             fDot = Result.HitNormal.x * TempDir.x + Result.HitNormal.y * TempDir.y + Result.HitNormal.z * TempDir.z;
             if (TerrainType == 0) {
@@ -740,7 +740,7 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
                     DrawDebugLine(&Result.HitPoint, &Result.HitNormal, DebugCastCols[Depth + 4], 0, 2, 2500.0f);
                     DrawDebugSphere3(&Result.HitPoint, 0.2f, DebugCastCols[Depth], 0, 2, 2500.0f);
                 }
-                if (TFlag == 0) {
+                if (0 == TFlag) {
                     FloorNormal = Result.HitNormal;
                     TFlag = !Steep + 1;
                 }
