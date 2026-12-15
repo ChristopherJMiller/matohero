@@ -2479,7 +2479,10 @@ void GameSystem::Reset() {
 
 // FUNCTION: BIONICLE 0x451b40
 void GameSystem::LoadLoadingScreen1(char *FileName, int a5, VARIPTR *Pntr, int Size) {
-    LoadLoadingScreen(&FileName, LoadingScreenMtl, LoadingScreenTexId, 1, a5, Pntr, Size, &LoadingScreenBufferStart, &LoadingScreenBufferEnd, &LoadingMasksPntr);
+    char *Table[1];
+
+    Table[0] = FileName;
+    LoadLoadingScreen(Table, LoadingScreenMtl, LoadingScreenTexId, 1, a5, Pntr, Size, &LoadingScreenBufferStart, &LoadingScreenBufferEnd, &LoadingMasksPntr);
 }
 
 // FUNCTION: BIONICLE 0x451b90
