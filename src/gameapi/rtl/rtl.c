@@ -1251,7 +1251,6 @@ static void rtlApplyModifiers(RTL *rtl) {
         v->z += rmod * r->dir.z;
     }
     NuVecNorm(v, v);
-    
 }
 
 /* Steps one light's flicker or blend by frametime, setting its current colour (and
@@ -3921,30 +3920,51 @@ typedef void EDLINEFN(float x0, float y0, float z0, float x1, float y1, float z1
 /* A white cross at the cursor. */
 // FUNCTION: BIONICLE 0x4f24e0
 static void edrtlDrawCursor(void) {
-    _VUVEC p2;
-    _VUVEC p1;
-
-    p1.x = pcpos.x - cursor_size;
-    p1.y = pcpos.y;
-    p1.z = pcpos.z;
-    p2.x = cursor_size + pcpos.x;
-    p2.y = pcpos.y;
-    p2.z = pcpos.z;
-    EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
-    p1.x = pcpos.x;
-    p1.y = pcpos.y - cursor_size;
-    p1.z = pcpos.z;
-    p2.x = pcpos.x;
-    p2.y = cursor_size + pcpos.y;
-    p2.z = pcpos.z;
-    EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
-    p1.x = pcpos.x;
-    p1.y = pcpos.y;
-    p1.z = pcpos.z - cursor_size;
-    p2.x = pcpos.x;
-    p2.y = pcpos.y;
-    p2.z = cursor_size + pcpos.z;
-    EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
+    {
+        _VUVEC p1, p2;
+        NUMTX *mtx = NULL;
+        p1.x = pcpos.x - cursor_size;
+        p1.y = pcpos.y;
+        p1.z = pcpos.z;
+        p2.x = cursor_size + pcpos.x;
+        p2.y = pcpos.y;
+        p2.z = pcpos.z;
+        if (mtx) {
+            NuVecMtxTransform(&p1.v, &p1.v, mtx);
+            NuVecMtxTransform(&p2.v, &p2.v, mtx);
+        }
+        EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
+    }
+    {
+        _VUVEC p1, p2;
+        NUMTX *mtx = NULL;
+        p1.x = pcpos.x;
+        p1.y = pcpos.y - cursor_size;
+        p1.z = pcpos.z;
+        p2.x = pcpos.x;
+        p2.y = cursor_size + pcpos.y;
+        p2.z = pcpos.z;
+        if (mtx) {
+            NuVecMtxTransform(&p1.v, &p1.v, mtx);
+            NuVecMtxTransform(&p2.v, &p2.v, mtx);
+        }
+        EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
+    }
+    {
+        _VUVEC p1, p2;
+        NUMTX *mtx = NULL;
+        p1.x = pcpos.x;
+        p1.y = pcpos.y;
+        p1.z = pcpos.z - cursor_size;
+        p2.x = pcpos.x;
+        p2.y = pcpos.y;
+        p2.z = cursor_size + pcpos.z;
+        if (mtx) {
+            NuVecMtxTransform(&p1.v, &p1.v, mtx);
+            NuVecMtxTransform(&p2.v, &p2.v, mtx);
+        }
+        EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
+    }
 }
 
 /* Draws one light: a sphere for its radius (and falloff radius), with a line for the
