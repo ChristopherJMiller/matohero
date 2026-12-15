@@ -234,8 +234,8 @@ static unsigned char CurveSetMask[3] = {2, 1, 8};
             Value1 = (float)IValue1;                                                                               \
             Value0 = (float)IValue0;                                                                               \
             Value0 = (Value1 - Value0) * Blend + Value0;                                                           \
-            *(dst) = ((((float)((*(unsigned int *)(Keys + CurveSize) >> 8) & 0x3f) * 0.0158730205f *                \
-                            ((float)(*(unsigned int *)(Keys + CurveSize * 2) & 0xff) - Value1) +                   \
+            *(dst) = (((((float)(*(unsigned int *)(Keys + CurveSize * 2) & 0xff) - Value1) *                       \
+                            ((float)((*(unsigned int *)(Keys + CurveSize) >> 8) & 0x3f) * 0.0158730205f) +         \
                         Value1) -                                                                                   \
                        Value0) *                                                                                    \
                           FrameFrac +                                                                               \
@@ -494,7 +494,7 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
                 }
             } else {
                 for (j = 0; j < 3; j++) {
-                    V4_JOINT_CURVE((&Result), *KeyTypes)
+                    V4_JOINT_CURVE_C((&Result), *KeyTypes)
                     KeyTypes++;
                     Dif = Result - *Results;
                     if (TriXYZ == 1 && (Dif > 3.14159274f || Dif < -3.14159274f)) {

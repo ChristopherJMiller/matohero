@@ -341,11 +341,10 @@ short NuPortalWhichRoom(NUGSCN *gsc, NUVEC *campos) {
         /* In two rooms: decide by the side of their shared portal. */
         room0 = &p->rooms[room_list[0]];
         j = 0;
-        room1 = &p->rooms[room_list[1]];
         while (j < room0->nportals) {
             p1 = room0->portals[j];
-            for (k = 0; k < room1->nportals; k++) {
-                if (p1 == room1->portals[k]) {
+            for (k = 0; k < p->rooms[room_list[1]].nportals; k++) {
+                if (p1 == p->rooms[room_list[1]].portals[k]) {
                     pln = &p->portals[p1].plane_eqn;
                     test_sign = pln->y * campos->y + pln->x * campos->x + pln->z * campos->z + pln->w;
                     if (test_sign < 0.0f) {

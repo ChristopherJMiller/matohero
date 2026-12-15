@@ -1282,9 +1282,9 @@ void NuVecMtxTransformArrayPC(float *dst, float *src, float *m, int n) {
         n -= i;
         do {
             n--;
+            dst[0] = ((src[0] * m[0] + m[8] * src[2]) + src[1] * m[4]) + m[0xc];
             dst[1] = ((src[0] * m[1] + m[9] * src[2]) + m[5] * src[1]) + m[0xd];
             dst[2] = ((src[0] * m[2] + m[10] * src[2]) + m[6] * src[1]) + m[0xe];
-            dst[0] = ((src[0] * m[0] + m[8] * src[2]) + src[1] * m[4]) + m[0xc];
             src += 3;
             dst += 3;
         } while (n != 0);
