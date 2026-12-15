@@ -726,9 +726,16 @@ portable platform layer for Linux.
   Scan: uncounted 60%+ functions whose call order differs between the original and ours; then rewrite the best
   to the PS2 disassembly's control flow (the PC original stays the judge). Batch 1 merged (2026-12-15, from the
   pushed branch): `NuHGobjEvalAnim2Root` exact, `LegoPickupScreen::Process` 86.05% to 86.72%; the rowlett WIP
-  (ProcessContextMovement's outer arms swapped) dropped it 80.8% to 57.1% and was discarded. Batch 2 running:
-  the scan (build/scratch/ps2flow/scan.py, regenerated: 30 functions, 24 with a PS2 counterpart) split over
-  four Sonnet workers (flowlev, flowgame, flowapi, flowdyno; brief build/scratch/briefs/ps2flow.md).
+  (ProcessContextMovement's outer arms swapped) dropped it 80.8% to 57.1% and was discarded. Batch 2 (the scan,
+  build/scratch/ps2flow/scan.py, regenerated: 30 functions, 24 with a PS2 counterpart; four Sonnet workers, brief
+  build/scratch/briefs/ps2flow.md): 7 of 24 raised, none exact, no behaviour change. `LoadLevel` 84.3% to 93.8%,
+  `charbaseEvalInst` 71.4% to 94.4%, `ClosestPointsLineLine` 73.1% to 83.3%, `ClipFeatures` 67.7% to 75.6%,
+  `Action_StrafeAttack2` 77.1% to 84.9%, `eduicbRenderTexturePick` 86.9% to 91.6%, `EllipseGeom::RayCast` 78.8% to
+  80.8%. Lessons in docs/matching.md ("PS2 control flow as ground truth"). The 17 unmoved are register roles,
+  slot order, ICF-folded callees (`NuMtxCopy`, `~GUIStyle`) and `inc [m]` stores; the original's own layout
+  lowered four of them. `NuDatFileLoadBuffer` needs nufile.c's emission order (an out-of-line `NuDatFileSeek`).
+  Round 2 running (2026-12-15): the same method on 28 PS2-backed functions no pass log names
+  (build/scratch/ps2flow/untouched2.tsv; workers r2ai, r2gui, r2api, r2eng).
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

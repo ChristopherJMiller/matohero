@@ -3239,6 +3239,46 @@ exact; `tools/permute.py` automates some of them.
     match, an always-true `while (!finished) { if (!call) break; ...}`, was replaced by the PS2 form:
     check a steering shape against the PS2 before keeping it. `tools/msvctest.py` lists calls only; for
     its assembly run `llvm-objdump -dr` on the `.obj` it leaves in `build/msvctest/`.
+- **PS2 control flow as ground truth (r3-ps2flow, 2026-12-06 and 12-15).** Workers took the PS2's locals
+  and types but rarely read its code; GCC keeps loop headers, condition order, arm order, early exits and
+  call order close to the source. Selected by a mechanical sign (the original calls nearly the same
+  functions as ours in another order; `build/scratch/ps2flow/scan.py`), then rewritten to the PS2
+  disassembly's shape with the PC original as judge. Batch 2: 7 of 24 functions raised, none exact.
+  - **Separate ifs, not else-if.** A PS2 `bnez $x` that falls into a second `bne $x,1` is two separate
+    `if (v == 0) {...} if (v == 1) {...}`, each with its own call if/else; MSVC then hoists the shared
+    constant pushes and tail-merges the calls (`Action_StrafeAttack2` 77% to 85%; a shared trailing
+    call after `else if` is 7 points lower). `NuHGobjEvalAnim2Root` (exact) and `LegoPickupScreen::Process`
+    are the same lever.
+  - **If/else with the PS2's locals instead of a goto.** `LoadLevel`'s Piraka block as the PS2's
+    `if (A || B) Next = 12; else {...}` with `NextPirakaCharacter`/`LastPirakaCharacter`, then one guarded
+    call, made MSVC park the cold arms after a later `jmp` as the original does (84% to 94%). The `goto`
+    form with the same logic did not.
+  - **Partial inlining.** MSVC may inline an `inline` helper at some call sites of one function and call
+    it at others. `ClosestPointsLineLine`'s first arm is the original's inlined `Clamp01` (`fcom 1.0; jne;
+    fld 1.0; fstp`); written as the call it gained 10 points (73% to 83%), while the second arm stays a
+    real call. `EllipseGeom::RayCast` inlines `VuVec::operator=` for one result and calls it for the other.
+    An open-coded clamp hides this: find which of the original's sites are the inlined ones.
+  - **Pointer-array locals.** The PS2's `CHARANIMSTATE *cas[2] = {&cur_state, &next_state}` drives the
+    original's load order and registers even though its address never reaches the stack; reads through
+    `cas[k]->` and through `i->` compile differently, and the best mix is per statement
+    (`charbaseEvalInst` 71% to 94%, with `anm[1] = NULL; anm[0] = NULL;` in the original's store order).
+  - **Empty-constructor holder for a guarded static array.** A function-static array whose guard has no
+    constructor loop in the original (`test byte [flag],N; or [flag],N` and nothing else) takes a holder
+    type with an empty constructor (`ClipFeatures`' `Contacts`, as `PoiMtxHolder`/`TempPoi`): 74% to 76%,
+    with the 2-2 arm first as the PS2's `bne` fall-through shows (68% to 74%).
+  - **Temporaries the PS2 lacks.** `float inv = 1.0f / YScale` (RayCast) and `fw = (float)w`
+    (`eduicbRenderTexturePick`, where the original reuses the argument slot) removed: +2 and +2.5 points.
+    `(float)(int)(float)w` is a real round trip where the PS2 shows `cvt.w.s; cvt.s.w` and the PC
+    `_ftol2; fild` (same value for any int).
+  - **The original's layout can still lower the score.** Moving a case or arm to where the PS2 and the PC
+    original both put it lowered `ProcessContextMovement` (81% to 58%), `VFX_Process`, `fnParseBegin` and
+    `toyMoveIdle`: the rest of the function's register allocation then diverges. Judge the layout from the
+    diff; keep the score's verdict.
+  - **Read-modify-write to memory.** `Jiggy->NumBits++` (`AddJiggy`) and `i->loopcnt++`
+    (`charbaseUpdateInst`) are `inc dword ptr [m]` in the original and load/inc/store in ours; no source
+    form found (`++x`, `+= 1`, other positions).
+  - **Kept stores.** `LoadLevel`'s consecutive `LoadLevelProgress` stores (10 then 20; 90, a pointer store,
+    then 100) are kept by the original and merged by ours; cause not found.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
