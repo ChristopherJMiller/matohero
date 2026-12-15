@@ -1969,15 +1969,9 @@ void NewStatusGoldCanisters::Render() {
         s = GOLDOBJSCALE * SubCanisterScale;
         GridSize = GGRIDSIZE;
         s = s * GGRIDSIZE;
-        Mtx.m[0][0] = s * SubCanisterMtx.m[0][0];
-        Mtx.m[0][1] = s * SubCanisterMtx.m[0][1];
-        Mtx.m[0][2] = s * SubCanisterMtx.m[0][2];
-        Mtx.m[1][0] = s * SubCanisterMtx.m[1][0];
-        Mtx.m[1][1] = s * SubCanisterMtx.m[1][1];
-        Mtx.m[1][2] = s * SubCanisterMtx.m[1][2];
-        Mtx.m[2][0] = s * SubCanisterMtx.m[2][0];
-        Mtx.m[2][1] = s * SubCanisterMtx.m[2][1];
-        Mtx.m[2][2] = s * SubCanisterMtx.m[2][2];
+        ScaleRow3(Mtx.m[0], SubCanisterMtx.m[0], s);
+        ScaleRow3(Mtx.m[1], SubCanisterMtx.m[1], s);
+        ScaleRow3(Mtx.m[2], SubCanisterMtx.m[2], s);
         NuMtxRotateX((NUMTX *)&Mtx, ICONCANISTERANGX);
         NuMtxRotateY((NUMTX *)&Mtx, IconCanisterAngY);
         NuMtxRotateX((NUMTX *)&Mtx, SubCanisterAngX);
@@ -1999,15 +1993,9 @@ void NewStatusSilverCanisters::Render() {
             s = SILOBJSCALE * SubCanisterScale;
             GridSize = SGRIDSIZE;
             s = s * SGRIDSIZE;
-            Mtx.m[0][0] = s * SubCanisterMtx.m[0][0];
-            Mtx.m[0][1] = s * SubCanisterMtx.m[0][1];
-            Mtx.m[0][2] = s * SubCanisterMtx.m[0][2];
-            Mtx.m[1][0] = s * SubCanisterMtx.m[1][0];
-            Mtx.m[1][1] = s * SubCanisterMtx.m[1][1];
-            Mtx.m[1][2] = s * SubCanisterMtx.m[1][2];
-            Mtx.m[2][0] = s * SubCanisterMtx.m[2][0];
-            Mtx.m[2][1] = s * SubCanisterMtx.m[2][1];
-            Mtx.m[2][2] = s * SubCanisterMtx.m[2][2];
+            ScaleRow3(Mtx.m[0], SubCanisterMtx.m[0], s);
+            ScaleRow3(Mtx.m[1], SubCanisterMtx.m[1], s);
+            ScaleRow3(Mtx.m[2], SubCanisterMtx.m[2], s);
             NuMtxRotateX((NUMTX *)&Mtx, ICONCANISTERANGX);
             NuMtxRotateY((NUMTX *)&Mtx, IconCanisterAngY);
             NuMtxRotateX((NUMTX *)&Mtx, SubCanisterAngX);
@@ -2027,15 +2015,9 @@ void NewStatusSilverCanisters::Render() {
                 NuMtxRotateY((NUMTX *)&Mtx, IconCanisterAngY);
                 *(VuVec *)Mtx.m[3] = *(VuVec *)&ICONCANISTERPOS;
                 s = IconCanisterScale * GridSize * ICONCANISTERSCALE * SILOBJSCALE;
-                Mtx.m[0][0] = Mtx.m[0][0] * s;
-                Mtx.m[0][1] = Mtx.m[0][1] * s;
-                Mtx.m[0][2] = Mtx.m[0][2] * s;
-                Mtx.m[1][0] = Mtx.m[1][0] * s;
-                Mtx.m[1][1] = Mtx.m[1][1] * s;
-                Mtx.m[1][2] = Mtx.m[1][2] * s;
-                Mtx.m[2][0] = Mtx.m[2][0] * s;
-                Mtx.m[2][1] = Mtx.m[2][1] * s;
-                Mtx.m[2][2] = Mtx.m[2][2] * s;
+                ScaleRow3b(Mtx.m[0], Mtx.m[0], s);
+                ScaleRow3b(Mtx.m[1], Mtx.m[1], s);
+                ScaleRow3b(Mtx.m[2], Mtx.m[2], s);
                 TidyMtx(&Mtx);
                 NuSpecialDrawAt(&TheEffectsManager->LegoObj[18], (NUMTX *)&Mtx);
             }
@@ -2098,16 +2080,9 @@ void NewStatusAchievements::Render() {
     for (i = 0; i < 7; i++) {
         for (j = 0; j < 7; j++, Indx++) {
             if (VisualAchievements[Indx] != -1) {
-                s = ACHOBJSCALE * GridSize;
-                Mtx.m[0][0] = s * GridMtx[i][j].m[0][0];
-                Mtx.m[0][1] = s * GridMtx[i][j].m[0][1];
-                Mtx.m[0][2] = s * GridMtx[i][j].m[0][2];
-                Mtx.m[1][0] = s * GridMtx[i][j].m[1][0];
-                Mtx.m[1][1] = s * GridMtx[i][j].m[1][1];
-                Mtx.m[1][2] = s * GridMtx[i][j].m[1][2];
-                Mtx.m[2][0] = s * GridMtx[i][j].m[2][0];
-                Mtx.m[2][1] = s * GridMtx[i][j].m[2][1];
-                Mtx.m[2][2] = s * GridMtx[i][j].m[2][2];
+                ScaleRow3(Mtx.m[0], GridMtx[i][j].m[0], ACHOBJSCALE * GridSize);
+                ScaleRow3(Mtx.m[1], GridMtx[i][j].m[1], ACHOBJSCALE * GridSize);
+                ScaleRow3(Mtx.m[2], GridMtx[i][j].m[2], ACHOBJSCALE * GridSize);
                 NuMtxRotateX((NUMTX *)&Mtx, GridAngX[i][j]);
                 NuMtxRotateY((NUMTX *)&Mtx, GridAngY[i][j]);
                 VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)GridMtx[i][j].m[3], GridSize);
@@ -2120,16 +2095,9 @@ void NewStatusAchievements::Render() {
         }
     }
     if (SubAchievementId != -1) {
-        s = SubAchievementScale * GridSize;
-        Mtx.m[0][0] = v100.x * s;
-        Mtx.m[0][1] = v100.y * s;
-        Mtx.m[0][2] = v100.z * s;
-        Mtx.m[1][0] = v010.x * s;
-        Mtx.m[1][1] = v010.y * s;
-        Mtx.m[1][2] = v010.z * s;
-        Mtx.m[2][0] = v001.x * s;
-        Mtx.m[2][1] = v001.y * s;
-        Mtx.m[2][2] = v001.z * s;
+        ScaleRow3b(Mtx.m[0], (float *)&v100, SubAchievementScale * GridSize);
+        ScaleRow3b(Mtx.m[1], (float *)&v010, SubAchievementScale * GridSize);
+        ScaleRow3b(Mtx.m[2], (float *)&v001, SubAchievementScale * GridSize);
         NuMtxRotateX((NUMTX *)&Mtx, SubAchievementAngX);
         NuMtxRotateY((NUMTX *)&Mtx, SubAchievementAngY);
         VuVecAddScale((VuVec *)Mtx.m[3], &TargetBasePos, (VuVec *)SubAchievementMtx.m[3], GridSize);

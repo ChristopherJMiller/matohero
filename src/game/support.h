@@ -61,6 +61,21 @@ struct NAMEID {
 
 void TidyMtx(VuMtx *Mtx);
 
+/* Inlined by-value-scale helpers: the original keeps the scale factor on the x87 stack and copies it per call.
+   d[i] = s * v[i] and d[i] = v[i] * s (the operand order decides the fld/fmul form). Pass the scale as an
+   expression, not a local, where the original's factor is popped per row. */
+static __forceinline void ScaleRow3(float *d, float *v, float s) {
+    d[0] = s * v[0];
+    d[1] = s * v[1];
+    d[2] = s * v[2];
+}
+
+static __forceinline void ScaleRow3b(float *d, float *v, float s) {
+    d[0] = v[0] * s;
+    d[1] = v[1] * s;
+    d[2] = v[2] * s;
+}
+
 /* 0x439a10, defined in frontend.cpp. */
 VuVec operator*(float s, VuVec &v);
 void GenSplineGetPoint(SPLINEHOLDER *Holder, int AllPoints, int Indx, VuVec *Point);
