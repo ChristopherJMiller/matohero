@@ -696,7 +696,7 @@ void CreatureManager::ReleaseGlassMtl(NUMTL *mtl) {
 }
 
 // FUNCTION: BIONICLE 0x41b010
-void CreatureManager::SetAttackStatus(Creature *cre, int AmAttacking) {
+__inline void CreatureManager::SetAttackStatus(Creature *cre, int AmAttacking) {
     if (cre != NULL && cre->cdata != NULL) {
         int WasAttacking = cre->HasSetAttackMode;
         if (AmAttacking != WasAttacking) {
@@ -780,10 +780,7 @@ void CreatureManager::RemoveCreature(Creature *cr) {
             }
         }
     }
-    if (cr->cdata != NULL && cr->HasSetAttackMode) {
-        m_SharedInfo[cr->cdata->id].NumAttacking--;
-        cr->HasSetAttackMode = 0;
-    }
+    SetAttackStatus(cr, 0);
     m_Creatures.Unlink(cr);
     cr->~Creature();
     NuMemBlkFree(CreatureList::memblk, cr);
