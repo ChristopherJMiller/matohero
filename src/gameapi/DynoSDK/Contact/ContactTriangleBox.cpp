@@ -160,8 +160,8 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
     }
 
     ((BoxGeom *)Box)->SupportFeature(Normal, BoxF);
-    VuVec MinusNormal = -Normal;
     TriF.Points[0] = vA;
+    VuVec MinusNormal = -Normal;
     TriF.Points[1] = vB;
     TriF.Points[2] = vC;
     TriF.Radius = 0.0f;

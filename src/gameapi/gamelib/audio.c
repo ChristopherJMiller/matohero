@@ -272,7 +272,6 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
     float rumbleSustain;
     float rumbleRelease;
     int lvol;
-    float r;
     int rvol;
     buzzTimer = 0.0f;
 
@@ -327,7 +326,7 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
     }
     vol = (int)((float)vol * MASTERVOLUME);
     if (g_soundInfo[id].pitch_rnd != 0.0f) {
-        r = NuRandFloatSeeded(&seed) * g_soundInfo[id].pitch_rnd;
+        float r = NuRandFloatSeeded(&seed) * g_soundInfo[id].pitch_rnd;
         if (NuRandIntSeeded(&seed) & 1) {
             r += 1.0f;
         } else {
@@ -339,7 +338,7 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
         }
     }
     if (g_soundInfo[id].volume_rnd != 0.0f) {
-        r = NuRandFloatSeeded(&seed) * g_soundInfo[id].volume_rnd + 1.0f;
+        float r = NuRandFloatSeeded(&seed) * g_soundInfo[id].volume_rnd + 1.0f;
         vol = (int)((float)vol * r);
     }
     if (sfx >= 0 && sfx < 1020) {
