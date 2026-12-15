@@ -3363,6 +3363,13 @@ exact; `tools/permute.py` automates some of them.
     DIFFERENT on a compare can be only the operand orientation with identical sum trees: check nanarm before
     treating it as grouping. The same bracket on neighbouring lanes can change the frame for one lane only
     (`DynoTri::SqrDistance`'s `Q.y` free, `Q.z` 0x10 more frame and 10 points): check the frame, not only fgroup.
+  - **Round 9 (2026-12-15).** A one-element array of the parameter's type that the PS2 lists (`char *Table[1]`)
+    and passes by address: write `Table[0] = param; f(Table)`, not `f(&param)`; MSVC reuses the parameter's
+    slot and emits the original's self-copy `mov eax, [esp+4]; mov [esp+4], eax` (`LoadLoadingScreen1` 47.6% to
+    exact). A member pointer the original loads once for a test, a call and a store, where ours reloads it, can
+    be an inline helper holding a body the class has elsewhere (the destructor's `Close()`: `SoundQueue::Run`
+    67% to 97%). A product the original computes before a call: compute it into a local before the call (97%
+    to exact).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

@@ -832,6 +832,15 @@ portable platform layer for Linux.
   signed `int clamped : 1`, which stores 3: not taken), `Creature::Creature`, `PCSoundSampleWorker`,
   `Action_VisorakSpawnRandomNormal`, `EllipseGeom::SupportPoint`, `BoxGeom::SphereCast`, `IntersectBoxBox`.
   `vector::_Xlen` (0x5934b0) differs only in reccmp typing our `__TI3?AVlength_error@std@@` as a function.
+- **Round 9 (2026-12-15): a behaviour-bug hunt in the least-mentioned functions** (audit 3's attention data:
+  docs, git, log and findings mentions at most 1-2). Twenty functions read block by block against the original:
+  no behaviour difference in any. Exact: `SoundQueue::Run` 67.0% (an inline `WavReader::Close()` holding the
+  destructor's body, so one register serves the test, the call and the store; the buffer size computed before
+  `SeekTime`, as the original), `GameSystem::LoadLoadingScreen1` 47.6% (the PS2's one-element `char *Table[1]`
+  for `&FileName`: MSVC puts it in the parameter's slot). `GUI_WordWrap` +0.7. The rest is allocation and
+  scheduling. `fnCharAttribEndCharacter` (12 bytes, 0%): the original calls `NuFParPopCom` where ours tail-jumps;
+  cause not found. 6208 to 6210. The bug rate in little-touched functions was 3 in 13 before this round and 0
+  in 20 here.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
