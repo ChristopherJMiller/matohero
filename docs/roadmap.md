@@ -998,6 +998,18 @@ portable platform layer for Linux.
 
   No behaviour difference in the other 22 functions read at 30-60% or the other 18 near misses. Permute found
   nothing on 17 functions at 95-99%. 6240 to 6241.
+- **Round 25 (2026-12-15): branch-target leads below 90%, near misses at 90-95%, an 85-90% audit (four
+  workers).** Two behaviour fixes, both from branchscan leads where the original's target jumps over a whole block:
+  - `DebFree` searched `ParticleChunkToRender` for the key's first chunk even when the key had none. A stale pointer
+    could then rewrite another entry's debris info, matrix and position. In the original, the null-count `je` at
+    0x4e9ca1 skips both loops. It went from 84.2% to effective.
+  - `SoundQueue::FillBuffer` cleared the queue's state after every full read. The original clears it only when a
+    failed or short read stopped the buffer (`je` at 0x573946). It went from 66.2% to 71.0%.
+
+  Every other lead (at score 6 and up, in 125 functions) was benign. The worker lists of benign patterns are now in
+  branchscan's docstring. No behaviour difference was found in the 51 functions at 90-95% or the roughly 25 of 40
+  at 85-90% that were read closely. Every shape attempt at 85-95% lowered the score: the residue there is register,
+  slot and scheduling. 6241 to 6242.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

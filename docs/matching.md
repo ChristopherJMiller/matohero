@@ -1990,8 +1990,9 @@ exact; `tools/permute.py` automates some of them.
   `MsgController` 66% to 95%, `Defend` 67% to 92%.
 - **Chained zeroing `x = y = z = 0` stores the last one first** (descending); separate
   statements store in order (`ShootableManualDraw`).
-- **`NuStrIStr(...) ? 1 : 0` as an argument gives branches** (`push 1`/`push 0`); `!= NULL`
-  gives `neg; sbb; neg` (`FindPuzzles`).
+- **`NuStrIStr(...) ? 1 : 0` as an argument gives `neg; sbb; neg`, as `!= NULL` and `== NULL ? 0
+  : 1` do.** No form found gives the original's branchy `push 1`/`push 0` (`FindPuzzles`; round 25
+  rechecked it. The "two one-bit fields" bullet further on lists six forms tried).
 - **New inline methods in a shared header can shift other functions' inlining** (VuVec.h:
   `GetManifoldTerrainConvex` 95.2% to 94.4% from unused additions): put new inlines in the
   .cpp that uses them.
@@ -3505,6 +3506,20 @@ exact; `tools/permute.py` automates some of them.
       `xor` after the `ret` (charbaseRenderInst).
     - **Permute.** At 95-99%, where the residue is store order or register choice, permute found nothing in 17
       functions.
+  - **Round 25 (2026-12-15).** Lessons from this round:
+    - **Branchscan below 90%.** One lead in a hundred was real. Both real ones had the original's target jump
+      over a whole block that ours ran: a loop (DebFree) or a status re-test (FillBuffer). Read a lead first when
+      the original's target skips a loop or a store block, whatever the function's score.
+    - **A test after an if/else-if is not necessarily a common tail.** `if (hr >= 0) state = 0;` written after
+      both failure arms also ran on the success path. The original's success path jumps past it, so it belongs
+      inside each failure arm. MSVC still merges the two copies into one block, and the score rose.
+    - **Inline copies shift jump displacements.** A `*(V128 *)` copy reproduces the original's inline 4-dword
+      copy where `VuVec::operator=` is called (PuzzleSegmentCompleted 0x47c727). But the extra bytes shift every
+      later jump displacement, and the score falls until the other length differences are matched as well.
+    - **Leave store order with no read dependency.** The order of independent field stores in an initialiser
+      loop (ReadTexAnimSet) is scheduling: matching the original's order cost 1.4 points.
+    - **Separate copies of a tail call.** Swapping arms so that a tail call comes second lets MSVC merge the two
+      calls into one (PickupManager::Process's PickBlock), where the original keeps two copies.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

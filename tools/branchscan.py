@@ -33,6 +33,27 @@ a redundant re-test the original's jump threading skips, an epilogue shared or d
 difference inside the bag, a hoisted push/mov. Rank by score and function match; read the 4-5 top paired jcc of
 each function at 90% and above with --ctx 6.
 
+Second run (round 25, leads at score 6 and up in 126 functions below 90%): two real cases. In both, the original's
+target jumps over a whole block that ours runs on that path:
+  - DebFree 0x4e9ca1: a zero count skips a search loop and its stores.
+  - SoundQueue::FillBuffer 0x573946: a full read skips the `if (hr >= 0) state = 0` re-test. Both target bags held
+    the same test, so the lead looked like a shared tail.
+Patterns read as benign:
+  - the same test with inverted polarity and the arms swapped;
+  - loop rotation, or a retry jump placed out of line and jumping back to the head;
+  - a helper inlined on one side and called on the other (scores of 180-430);
+  - a dead store the original overwrites;
+  - `setge; test; je` against `cmp; jl`;
+  - an immediate 0 against a register holding 0;
+  - two locals trading stack slots after a different push count;
+  - register against reload;
+  - a re-test kept by one side and threaded past by the other;
+  - a shared tail against a duplicated arm with a selected push;
+  - a tail that does nothing, reached by one side only;
+  - jump-table arms paired with the wrong arms;
+  - two independent conditions computed in the other order.
+Rerun the scan after each fix: addresses shift.
+
 Limits: paired unconditional jmps are not compared (a block move crosses them); only aligned (equal-text) jumps pair, so a jcc whose condition differs (je vs jne, a swapped
 compare) sits in a replace block and is seen only if it skips stores as an unpaired jump; the 10-instruction
 walk calls two targets the same when they agree that far and differ later; a backward jump (loop) is only
