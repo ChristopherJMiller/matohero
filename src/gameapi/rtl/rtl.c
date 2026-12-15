@@ -1811,8 +1811,8 @@ static void cbAssocID(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
         curr_rtl->assoc_id &= ~(1 << item->uval);
         if (item->highlight) {
             curr_rtl->assoc_id |= 1 << item->uval;
-            curr_rtl->exclude_id &= ~curr_rtl->assoc_id;
         }
+        curr_rtl->exclude_id &= ~curr_rtl->assoc_id;
         RefreshUI();
     }
 }
@@ -1823,8 +1823,8 @@ static void cbExcludeID(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
         curr_rtl->exclude_id &= ~(1 << item->uval);
         if (item->highlight) {
             curr_rtl->exclude_id |= 1 << item->uval;
-            curr_rtl->assoc_id &= ~curr_rtl->exclude_id;
         }
+        curr_rtl->assoc_id &= ~curr_rtl->exclude_id;
         RefreshUI();
     }
 }
