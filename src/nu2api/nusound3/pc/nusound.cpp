@@ -1532,13 +1532,16 @@ int SoundQueue::FillBuffer(int bytes, int flags) {
                 read_position = reader->GetSize();
                 done = 0;
                 hr = buffer->Stop();
+                if (hr >= 0) {
+                    state = 0;
+                }
             } else if (got != (DWORD)done) {
                 read_position = reader->GetSize();
                 done = 0;
                 hr = buffer->Stop();
-            }
-            if (hr >= 0) {
-                state = 0;
+                if (hr >= 0) {
+                    state = 0;
+                }
             }
         }
         if ((this->flags & 1) != 0) {
