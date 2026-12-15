@@ -877,6 +877,16 @@ portable platform layer for Linux.
   code (9). Raised: `Camera::UpdatePlayerCamera` 88.3% to 91.5% (no pointer locals the PS2 lacks: the original
   re-reads the timer field per test), `Creature::CheckFeetInWater` 42.7% to 46.6% (one slot for the scaled hit
   vector and `hitPos`). Rounds 9-13: 4 behaviour bugs and 20 counted in 123 functions, none in the last 55.
+- **Round 14 (2026-12-15): twenty-two functions whose callee sequence differs from the original's (three workers;
+  `build/scratch/briefs/calldiff.md`, list from `build/scratch/calldiff/scandiff.py`).** None is a missing or extra
+  call. The causes: cross-jumped or shared call tails (`LoadCutScenes`, `PickupManager::Find`, `AIScriptProcess`,
+  the ticker's status cases), linker-folded copies the scan names differently (`BoxesOverlap`, `NormaliseRow`,
+  `GetNumObjects`, the debris rotations, `NuMtxCopy` at 0x414140, which reccmp labels `~DownloadManager`), per-site
+  inlining (`RemapLevelName`, `WavReader::GetSize`, `AppendOperand`), and scanner misses (our `__security_check_cookie`
+  calls; an original longer than the scan's window: `NuShaderObjectKeyGenerate3` is fully unrolled). Gains:
+  `GUI_MemCardText` 53.9% to exact (the original's slot pointer, a tail call per arm), `LegoPickupScreen::Process`
+  86.7% to 96.2% (the PS2's `Close` flag gives the original's one shared `PickupCounter` call),
+  `Creature::UpdateTerrChar` 80.3% to 95.0% (a `&RenderMtx` pointer as the original's edi). 6226 to 6227.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

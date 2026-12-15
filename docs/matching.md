@@ -3397,6 +3397,11 @@ exact; `tools/permute.py` automates some of them.
     lets MSVC CSE the second test; the original re-reads the field (`Camera::UpdatePlayerCamera`). Two named
     vectors the original keeps in one slot (a `NuVecScale` result, later overwritten by a copy) are one local:
     keeping both moves every later slot (`Creature::CheckFeetInWater`, frame size now the original's).
+  - **Round 14 (2026-12-15).** A call the original shares between two arms (each pushes its arguments and jumps to
+    one call) can come from a PS2 flag tested once after both arms set it (`LegoPickupScreen::Process`'s `Close`).
+    A struct-element pointer the original computes once (`imul 0x34` once, then `edi`-relative) is a pointer local,
+    and it changes which case arms MSVC merges (`GUI_MemCardText`). Before trusting a differing callee name, check
+    the callee's address: a linker-folded static is the same call under another name.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
