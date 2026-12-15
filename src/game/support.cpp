@@ -1848,7 +1848,7 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
         if (i > 0) {
             Dest->EndFlags[i] |= (Dest->EndFlags[i - 1] >> 2) & 3;
         }
-        if (i < Dest->NumPoints - 2) {
+        if (i < NumSegments - 1) {
             fDot = (Dest->Points[i + 2].x - Dest->Points[i + 1].x) * Dest->SegTan[i].x + ((Dest->Points[i + 2].y - Dest->Points[i + 1].y) * Dest->SegTan[i].y + (Dest->Points[i + 2].z - Dest->Points[i + 1].z) * Dest->SegTan[i].z);
             if (fDot <= 0.0f) {
                 Dest->EndFlags[i] |= 4;

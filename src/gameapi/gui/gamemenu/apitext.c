@@ -646,7 +646,7 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
     if (messagebox != NULL) {
         NuQFntSetScale(CURFONT(), newscalex, scaley);
         width = longestwidth;
-        if (0 <= longestline) {
+        if (longestline > -1) {
             Text3DStringEncode(array[longestline], wtxt);
             width = NuQFntPrintLenW(CURFONT(), wtxt);
         }
