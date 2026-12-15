@@ -750,6 +750,16 @@ portable platform layer for Linux.
   locals it lacks removed, zero-initialisations where the PS2 stores `$zero`, swapped roles, one shared tail
   (docs/matching.md). Next: an extra-locals pass below 93% (build/scratch/ps2flow/xlocals.py), which the strategy
   audit judged not worth a third group; round 2 says otherwise.
+  Round 3 (2026-12-15): that pass, on 37 functions at 66-93% whose source declares locals the PS2's entry lacks
+  (xlocals.py, its declaration parser fixed: it had split `mult = 1.0f;` into a type and a name; workers r3lev,
+  r3gui, r3ai, r3api): **3 exact** (`MoveAlongSpline`, `GenSplineGetPoint`, `GUI_GetLevelToUnlock`) and two more
+  counted as effective (`Creature::UpdateWeapon` 86% to 96%, `Action_PlayMusic` 90% to 98%); raised:
+  `LevelManager::ResetPuzzle` 66% to 82%, `Creature::ResetDynamicCreature` 69% to 79%, `WithinConnection` 72% to
+  84%, `TextDecode` +1. 6187 to 6192. No behaviour change (each diff checked: `WithinConnection`'s shared tail sets
+  `result`/`d` on every path into it, fgroup 5 SAME, nanarm 24 SAME). Half round 2's yield: most extras were live in
+  the original or PC-only code, and renames to the PS2's names alone change nothing (docs/matching.md, round 3).
+  The untouched PS2-backed pool is spent (the 13 that no doc names were worked in rounds 1 and 2, unmoved); about
+  118 xlocals candidates remain (60-93%, at most five extras): round 4 takes the next 40 of them.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

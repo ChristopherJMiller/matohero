@@ -3301,6 +3301,34 @@ exact; `tools/permute.py` automates some of them.
     - Unmoved: register roles with identical code (`Action_SetRadarFriendly`, `Action_SetBossHits`), a spill
       homed in an enregistered parameter's slot (`NuSoundPlay3dLoopSfx`), loads hoisted above two stores
       (`edrtlRender`), a materialised bitfield bool (`GUI_GetBoughtCheatText`).
+  - **Round 3 (2026-12-15): extra locals below 93%, 3 exact of 37 (2 more effective).** Functions whose source
+    declares locals the PS2's entry lacks (build/scratch/ps2flow/xlocals.py). What moved:
+    - *A copy of a parameter.* `MoveAlongSpline` 89% to exact: the PS2's `Accum = KVal`, written after
+      `Fraction = KVal - (float)Segment`. The original's odd `mov eax,[arg]` ... `mov [arg],eax` self-copy is that
+      local sharing the argument's slot; with the copy first it scored 83%.
+    - *A re-test after an if/else.* `GUI_GetLevelToUnlock` 85% to exact: the PS2's second `if (LevelString)`
+      after the if/else (`stringEntry` held across it) gives the original's mid-function flush of stack
+      arguments, open in docs/log.md: the flush comes from the arms' join being tested again.
+    - *Pointer temps.* `GenSplineGetPoint` 81% to exact (no `p` for `*(NUVEC *)Point = pts[Indx]`);
+      `Creature::UpdateWeapon` 86% to 96% (the member-function-pointer call with `cdata->Attacks[i]` at each use,
+      no `ad`/`fn`); `WithinConnection` +5 (`current_cnx->ix[0]`/`[1]` re-read, no `shared` copy).
+    - *One shared compare tail.* `WithinConnection` +6: the original's arms jump into one `fcomp [result]; jne`
+      with `r1*r1` or `r2*r2` on the x87 stack. Each arm sets the PS2's `result` and `d`, then one
+      `if (d >= result) {...}` follows the if/else tree (`>=` keeps the NaN arm; `d` stays in st0, unspilled).
+    - *A reference local.* `Action_PlayMusic` 90% to 98%: the PS2's `float &sfx_id = processor->action_data4`,
+      live across the early `return 1`, gives the original's load of `processor` before the test.
+    - *Block scope.* `LevelManager::ResetPuzzle` 66% to 82%: `i = 0` inside the nested block where the PS2 has
+      `move $18,$zero` (the original reuses a zero register; +10), and a frame clamp as a block-scoped `int j`,
+      not a function local or a ternary (its stack slot; +4).
+    - *Typed rows.* `Creature::ResetDynamicCreature` 69% to 79%: the group row as a struct with AIROW's layout and
+      struct copies (`row->p = ApiPos`, a six-int copy), where per-field `*(int *)(row + N)` stores did not
+      give the original's `lea`-pointer copies.
+    - *What does not apply.* Most extras were live in the original (removing them lowered the score: `icon`,
+      `style`, `Dir`, `colour`, `d`, `cosdist`, `have`/`tw`/`kind`, `q`/`ql`, `GetNumHelpLines`' `n`) or PC-only code
+      the PS2 lacks (`lang`, `english`/`ascii`); renames to the PS2's names change nothing. Where the PC original's
+      shape differs from the PS2's (`CollideAbilityTriggerExit` shares one `NuStrIStr` call where the PS2 has
+      three; the PC unrolls `CurOwner[0..5]`), the PC is the reference. MSVC canonicalises the operand order of
+      simple sums and products: swapping `h + v` or `a * b` in the source never changed the code.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
