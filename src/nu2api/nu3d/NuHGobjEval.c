@@ -158,17 +158,17 @@ void NuHGobjEvalAnim2Root(NUHGOBJ *hgobj, NUANIMDATA2 *animdata, float time, int
             *WT = numtx_identity;
             continue;
         }
+        offset = njanims ? janim_array[i] : NULL;
         curves = &animdata->curves[i * animdata->ncurves];
         curveflags = &animdata->curveflags[animdata->ncurves * i];
-        offset = njanims ? janim_array[i] : NULL;
         curvesetflags = animdata->curvesetflags[i];
-        if (i != 0) {
-            NuAnimCurve2SetApplyToJoint(curves, curveflags, curvesetflags, &atime, hgobj->joints + i, scale_array + i, scale_array + hgobj->joints[i].parent_ix, &LOCAL_T, offset);
-        } else {
+        if (i == 0) {
             NuAnimCurve2SetApplyToJointTransLoc(curves, curveflags, curvesetflags, &atime, hgobj->joints + i, scale_array + i, scale_array + hgobj->joints[i].parent_ix, &LOCAL_T, offset, &trans1, &loc_off);
-            if (rootfn != NULL) {
-                rootfn(&LOCAL_T, rootdata, &trans1, NULL, &loc_off, 0.0f);
-            }
+        } else {
+            NuAnimCurve2SetApplyToJoint(curves, curveflags, curvesetflags, &atime, hgobj->joints + i, scale_array + i, scale_array + hgobj->joints[i].parent_ix, &LOCAL_T, offset);
+        }
+        if (i == 0 && rootfn != NULL) {
+            rootfn(&LOCAL_T, rootdata, &trans1, NULL, &loc_off, 0.0f);
         }
         if (hgobj->joints[i].parent_ix == 0xff) {
             if (curvesetflags & 0x40) {
