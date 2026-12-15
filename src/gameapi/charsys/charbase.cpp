@@ -3364,6 +3364,7 @@ static void charbaseAnimBuffEvalCB(NUMTX *WT, CHARJOINTREQ *req) {
 
 // FUNCTION: BIONICLE 0x4caf40
 int charbaseEvalInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval) {
+    CHARANIMSTATE *cas[2];
     CHARANIMENTRY *cae[2];
     NUANIMDATA2 *anm[2];
     NUANIMDATA2 *bsa[2];
@@ -3390,18 +3391,20 @@ int charbaseEvalInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned shor
         layer_mask = &layer_bits;
     }
     *layer_mask = 0;
-    times[0] = i->cur_state.time;
+    cas[0] = &i->cur_state;
+    cas[1] = &i->next_state;
+    times[0] = cas[0]->time;
     cae[0] = i->cur_state.entry;
-    cae[1] = i->next_state.entry;
+    cae[1] = cas[1]->entry;
     anm[1] = NULL;
     anm[0] = NULL;
-    times[1] = i->next_state.time;
+    times[1] = cas[1]->time;
     if (cae[0] != NULL) {
-        charbaseEvalAnimEntry(i, &i->cur_state, cae[0], layer_mask);
+        charbaseEvalAnimEntry(i, cas[0], cae[0], layer_mask);
         charbaseGetEntryAnims(i, cae[0], &times[0], &anm[0], &bsa[0]);
     }
     if (cae[1] != NULL) {
-        charbaseEvalAnimEntry(i, &i->next_state, cae[1], layer_mask);
+        charbaseEvalAnimEntry(i, cas[1], cae[1], layer_mask);
         charbaseGetEntryAnims(i, cae[1], &times[1], &anm[1], &bsa[1]);
     }
     *layer_mask |= i->layer_on_mask;
