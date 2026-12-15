@@ -757,6 +757,7 @@ void fnCharAttribWeaponHot(NUFPAR *fp) {
 void fnCharAttribWeaponFireDelay(NUFPAR *fp) {
     int CurrentWeaponIndx;
     float vals[2];
+    float ValB;
 
     if (CurrentChar != NULL) {
         CurrentWeaponIndx = NuFParGetInt(fp);
@@ -770,7 +771,11 @@ void fnCharAttribWeaponFireDelay(NUFPAR *fp) {
         if (*fp->wbuff != '\0') {
             vals[0] = NuAToF(fp->wbuff);
         }
-        CHARWEAP(CurrentWeaponIndx).NewFireDelay[1] = vals[0] == 0.0f ? vals[1] : vals[0];
+        ValB = vals[0];
+        if (ValB == 0.0f) {
+            ValB = vals[1];
+        }
+        CHARWEAP(CurrentWeaponIndx).NewFireDelay[1] = ValB;
         CHARWEAP(CurrentWeaponIndx).NewFireDelay[0] = vals[1];
     }
 }
@@ -779,6 +784,7 @@ void fnCharAttribWeaponFireDelay(NUFPAR *fp) {
 void fnCharAttribWeaponHeat(NUFPAR *fp) {
     int CurrentWeaponIndx;
     float vals[2];
+    float ValB;
 
     if (CurrentChar != NULL) {
         CurrentWeaponIndx = NuFParGetInt(fp);
@@ -792,7 +798,11 @@ void fnCharAttribWeaponHeat(NUFPAR *fp) {
         if (*fp->wbuff != '\0') {
             vals[0] = NuAToF(fp->wbuff);
         }
-        CHARWEAP(CurrentWeaponIndx).NewHeat[1] = vals[0] == 0.0f ? vals[1] : vals[0];
+        ValB = vals[0];
+        if (ValB == 0.0f) {
+            ValB = vals[1];
+        }
+        CHARWEAP(CurrentWeaponIndx).NewHeat[1] = ValB;
         CHARWEAP(CurrentWeaponIndx).NewHeat[0] = vals[1];
     }
 }

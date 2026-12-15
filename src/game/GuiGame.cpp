@@ -3932,12 +3932,12 @@ void InitBossHearts() {
     memset(BossHearts, 0, sizeof(BossHearts));
     for (i = 0; i < 10; i++) {
         for (j = 0; j < 2; j++) {
+            BossHearts[i][j].PrevScale = 1.0f;
+            BossHearts[i][j].CurrentScale = 1.0f;
+            BossHearts[i][j].TargetScale = 1.0f;
+            BossHearts[i][j].PulseTime = 0.0f;
             BossHearts[i][j].HealthMax = ((float)i + 0.5f) * 0.1f + 0.001f;
             BossHearts[i][j].HealthMin = (float)i * 0.1f + 0.001f;
-            BossHearts[i][j].PrevScale = 1.0f;
-            BossHearts[i][j].TargetScale = 1.0f;
-            BossHearts[i][j].CurrentScale = 1.0f;
-            BossHearts[i][j].PulseTime = 0.0f;
         }
     }
 }
