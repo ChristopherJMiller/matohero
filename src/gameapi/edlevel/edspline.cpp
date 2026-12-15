@@ -1304,11 +1304,10 @@ void SplineEditor::Process(EdInputContext &Input) {
     if (pressed & 0x20) {
         if (splineIx == -1) {
             NewSpline();
-            if (splineIx == -1) {
-                return;
-            }
         }
-        AddPoint(splineIx, knotIx, &pos);
+        if (splineIx != -1) {
+            AddPoint(splineIx, knotIx, &pos);
+        }
     }
     if (splineIx != -1 && knotIx != -1 && cpIx != -1 && (pressed & 0x10)) {
         DeletePoint(splineIx, knotIx);
