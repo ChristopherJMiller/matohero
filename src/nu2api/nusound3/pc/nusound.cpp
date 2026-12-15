@@ -458,16 +458,16 @@ opened:
         return;
     }
     wf.wFormatTag = 1;
-    wf.nChannels = (signed char)(header[2] >> 8);
-    bytes_per_sample = ((signed char)header[2]) * ((signed char)(header[2] >> 8));
-    wf.nAvgBytesPerSec = bytes_per_sample * header[0];
-    wf.nSamplesPerSec = header[0];
+    wf.nChannels = (signed char)(header[3] >> 8);
+    bytes_per_sample = ((signed char)header[3]) * ((signed char)(header[3] >> 8));
+    wf.nAvgBytesPerSec = bytes_per_sample * header[1];
+    wf.nSamplesPerSec = header[1];
     wf.nBlockAlign = (WORD)bytes_per_sample;
-    wf.wBitsPerSample = (WORD)(((signed char)header[2]) << 3);
+    wf.wBitsPerSample = (WORD)(((signed char)header[3]) << 3);
     wf.cbSize = 0;
     memset(&desc, 0, sizeof(desc));
     desc.guid3DAlgorithm = PCDS3DAlgorithmDefault;
-    desc.dwBufferBytes = bytes_per_sample * header[1];
+    desc.dwBufferBytes = bytes_per_sample * header[2];
     desc.lpwfxFormat = &wf;
     desc.dwSize = sizeof(desc);
     desc.dwFlags = 0xb8;

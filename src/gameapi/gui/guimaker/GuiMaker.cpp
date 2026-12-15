@@ -2930,23 +2930,23 @@ void GUIMaker::ProcessInput(float dt) {
             in->Set(ACCEPT, 1.0f, dt);
         } else {
             in->Set(ACCEPT, 0.0f, dt);
-        }
-        if ((jpad[0]->paddata & cancel) != 0) {
-            in->Set(CANCEL, 1.0f, dt);
-        } else {
-            in->Set(CANCEL, 0.0f, dt);
-        }
-        if ((char)jpad[0]->paddata_db < 0) {
-            in->Set(INFO, 1.0f, dt);
-        } else {
-            in->Set(INFO, 0.0f, dt);
+            if ((jpad[0]->paddata & cancel) != 0) {
+                in->Set(CANCEL, 1.0f, dt);
+            } else {
+                in->Set(CANCEL, 0.0f, dt);
+                if ((jpad[0]->paddata_db & 0x80) != 0) {
+                    in->Set(INFO, 1.0f, dt);
+                } else {
+                    in->Set(INFO, 0.0f, dt);
+                }
+            }
         }
         if ((jpad[0]->paddata & 0xf) != 0) {
             in->Set(SHIFT, 1.0f, dt);
         } else {
             in->Set(SHIFT, 0.0f, dt);
         }
-        if ((char)(jpad[0]->paddata >> 8) < 0) {
+        if ((jpad[0]->paddata & 0x8000) != 0) {
             in->Set(AX, -1.0f, dt);
         } else if ((jpad[0]->paddata & 0x2000) != 0) {
             in->Set(AX, 1.0f, dt);
