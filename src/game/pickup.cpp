@@ -946,6 +946,7 @@ void LegoPickupScreen::Process() {
     float MagXY;
     float PickDist;
     float fMag;
+    int Close;
     VuVec *Pos;
     VuVec *Target;
 
@@ -988,17 +989,18 @@ void LegoPickupScreen::Process() {
     } else {
         *Pos = Temp;
     }
+    Close = 0;
     if (MagXY < PickDist && Rel.z * Rel.z + Rel.y * Rel.y + Rel.x * Rel.x < PickDist * PickDist) {
+        Close = 1;
+    }
+    if (Close) {
         if (CounterType == 5 && Mtx.m[2][2] * ThePickupManager->MaskScreenMtx.m[2][2] + Mtx.m[2][1] * ThePickupManager->MaskScreenMtx.m[2][1] + Mtx.m[2][0] * ThePickupManager->MaskScreenMtx.m[2][0] < LOCALPICKUPFACING) {
             Locked = 1;
             VelSeekScale = 0.0f;
-        } else {
-            DAT_00652cbc->PickupCounter(CounterType, Indx);
-            Active = 0;
-            return;
+            Close = 0;
         }
     }
-    if (CounterType == 5 && VelSeekScale == 0.0f) {
+    if (Close || (CounterType == 5 && VelSeekScale == 0.0f)) {
         DAT_00652cbc->PickupCounter(CounterType, Indx);
         Active = 0;
         return;
