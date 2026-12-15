@@ -1010,6 +1010,26 @@ portable platform layer for Linux.
   branchscan's docstring. No behaviour difference was found in the 51 functions at 90-95% or the roughly 25 of 40
   at 85-90% that were read closely. Every shape attempt at 85-95% lowered the score: the residue there is register,
   slot and scheduling. 6241 to 6242.
+- **Round 26 (2026-12-15): audits at 80-85%, 70-80% and below 70%, round 25's leftovers (four workers).** Two
+  behaviour fixes, both in rtl.c:
+  - `edrtlRender` set the far clip only when the near clip was not at the cursor. In the original, both arms rejoin
+    at the store (0x4f37eb). It is now exact.
+  - `edrtlCalculateBurnout`'s flare clamps compare as the original's do. Once past the step, the original takes the
+    target flare at once (`je` at 0x4f2320, `jnp` at 0x4f234e). This mirrors the threshold clamps above it and is
+    an inversion in the original's own source; ours stepped toward the target. It was found from a weak nanarm
+    "DIFFERENT?" pair.
+
+  No behaviour difference in the 38 functions at 80-90% (checked by tool scans rather than read branch by branch),
+  the 14 read by hand at 70-80%, the 20 read below 70%, or the weak branch leads in 22 functions.
+  `RadarMap::cropToCircle2`, `FindNextBreak` and `FindBestSplineKVal` were traced in full; the last one's
+  regrouping is in an unrolled copy that MSVC generates. Small shape gains: `PuzzleSegmentCompleted` (85.7% to
+  87.5%), `NuPartSetRepeatBox` and `ProcessShootable`.
+
+  Rejected: deriving `GUIActionList`/`GUIQueryList` from `GUIWindowList` (`~GUIMaker` 98.3%). The PS2's types
+  derive both from `GUINamedList`. The original's `GUIWindowList::vftable` stores are its linker's ICF fold, which
+  we turn off (`/OPT:NOICF`). A counting rule for vtables that fold to the same address would need a Fable audit.
+
+  Not reached by hand: 23 of the 70-80% targets and 32 below 70%. 6242 to 6243.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

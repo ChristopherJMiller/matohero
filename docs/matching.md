@@ -3520,6 +3520,27 @@ exact; `tools/permute.py` automates some of them.
       loop (ReadTexAnimSet) is scheduling: matching the original's order cost 1.4 points.
     - **Separate copies of a tail call.** Swapping arms so that a tail call comes second lets MSVC merge the two
       calls into one (PickupManager::Process's PickBlock), where the original keeps two copies.
+  - **Round 26 (2026-12-15).** Lessons from this round:
+    - **Read every weak nanarm "DIFFERENT?" pair in both operand orders.** The original can hold an inversion in
+      its own source. edrtlCalculateBurnout's flare clamps are the mirror of its threshold clamps (`fld
+      target_flare; fcomp new_target`, then `je`/`jnp`), and ours had the sensible direction. Decode the x87 flags
+      for each arm rather than trusting the direction that makes sense.
+    - **A store both arms reach.** branchscan misses a store that the original reaches from both arms of an
+      if/else, when ours has it in one arm only and the target bags are the same size (edrtlRender's far clip).
+      When both arms of an if/else end in the same store in the original, check that ours has it after the join.
+    - **`a > b` and `b < a` are the same test in C, NaN included.** `fld a; fcomp b; test ah, 0x41; jne skip` and
+      `fld b; fcomp a; test ah, 5; jp skip` both skip the store on NaN. Only a negated comparison (`!(a <= b)`)
+      changes the NaN arm. Writing the original's operand order is a shape lever, not a fix (NuPartSetRepeatBox).
+    - **A fixed-trip loop over global arrays.** `for (i = 0; i < 7; i++)` is unrolled in full. `i = 0; do { ...;
+      i++; } while (i < 7);` keeps the original's rolled loop with one strided counter.
+    - **Pointer locals for inlined `operator+=` pairs.** Where the PS2 lists inlined `this` pointers, a local such
+      as `VuVec *Mn = seg->X->Target.Min` reproduces the original's single load. Indexing through the member
+      reloads it, because float stores may alias (PuzzleSegmentCompleted +1.9).
+    - **Vtable names from the original's ICF fold are not hierarchy.** The original stores `GUIWindowList::vftable`
+      for `GUIActionList` members because its linker folded identical vtables. We link `/OPT:NOICF`. Do not change
+      base classes against the PS2's types to reproduce a fold.
+    - **Unsigned 1-bit fields.** On an unsigned 1-bit field, `x > 0` compiles to `test; jbe` where `!= 0` gives
+      `je`, with the same behaviour (ProcessShootable).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
