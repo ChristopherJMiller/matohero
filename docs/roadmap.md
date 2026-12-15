@@ -1030,6 +1030,32 @@ portable platform layer for Linux.
   we turn off (`/OPT:NOICF`). A counting rule for vtables that fold to the same address would need a Fable audit.
 
   Not reached by hand: 23 of the 70-80% targets and 32 below 70%. 6242 to 6243.
+- **Round 27 (2026-12-15): what nanarm could not judge, a join-store check, round 26's unreached audits (four
+  workers).** Two behaviour fixes:
+  - `ClosestPointsLineLine` had its parallel test inverted. The original returns 1 unless the lines are near
+    parallel (`jp` at 0x5a43dd on greater or NaN). Ours returned 1 for parallel lines and computed the second
+    contact pair for every other pair. The compare was one nanarm could not parse.
+  - `UnlockRoomStuff::Process` cleared the menu-activate flag only inside the `InsideContext == 2` block. In the
+    original, every path reaches the clear (`jne` at 0x436d36). Round 26 had passed this lead as benign.
+
+  A sweep of all 574 uncounted functions judged every paired compare SAME. The 102 weak pairs, 91 unknowns and 106
+  unparsed compares were then decoded by hand: no other difference.
+
+  `tools/branchscan.py --join` (an audit aid, opt-in) lists stores or calls that the original reaches from two or
+  more places, where ours has them on some paths only. It flags round 26's edrtlRender on the pre-fix source;
+  59 leads, one real.
+
+  Hand audits found no behaviour difference in the 14 large functions at 70-80% or 17 of the 32 small ones below
+  70%. Shape gains: `DrawBezierLine` 70.9% to 93.0% (the out-of-line `VuVec::operator+`'s `this` is the control
+  point), `PlaySfxByIdEx` 70.6% to 82.7% (the PS2 lists `float r` twice: two block scopes), `LoadScenes` 64.5% to
+  84.4% (stand-in locals removed).
+
+  Precision-only leads, not fixed:
+  - GjkRayCast reloads `Tofi` as a float before its loop test.
+  - charbaseUpdateInst keeps a field's running value on the x87 stack across a loop.
+  - Joint::PlaneSpace's y-z arm.
+
+  6243, unchanged.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

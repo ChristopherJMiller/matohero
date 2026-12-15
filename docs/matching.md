@@ -3541,6 +3541,23 @@ exact; `tools/permute.py` automates some of them.
       base classes against the PS2's types to reproduce a fold.
     - **Unsigned 1-bit fields.** On an unsigned 1-bit field, `x > 0` compiles to `test; jbe` where `!= 0` gives
       `je`, with the same behaviour (ProcessShootable).
+  - **Round 27 (2026-12-15).** Lessons from this round:
+    - **Decode every compare nanarm leaves unparsed.** ClosestPointsLineLine's `fld |denom|; fcomp eps; test ah,
+      0x41; jp` sends greater and NaN to `return 1`. Ours had the arms inverted (`<= eps` returned 1), and no tool
+      had judged it. For a mirrored jump (jp against jnp), check that the arms are swapped: compare the code at the
+      original's fall-through with the code at ours's jump target.
+    - **Read a lead to the store it lands on.** UnlockRoomStuff's `jne` at 0x436d36 was passed in round 26 as "the
+      same value reloaded". Its target was the shared `MenuActivate = 0` store, which ours ran on one path only.
+      `tools/branchscan.py --join` now lists such stores.
+    - **The `this` of an out-of-line operator sets the code.** `VuVec::operator+` (0x405740) computes `v.x + x`, so
+      `a + b` passes `b` as `this`. Read which operand the original loads into `ecx` (DrawBezierLine 70.9% to 93.0%;
+      the same values).
+    - **A PS2 local listed twice is two block scopes.** `float r` twice in PlaySfxByIdEx's stdump means one `r` in
+      each block. A single function-level `r` changed the frame (70.6% to 82.7%).
+    - **Stand-in copies of locals.** A second flag always equal to the first, or a pointer and value pair passed
+      straight to one call, are stand-ins. Removing them took LoadScenes from 64.5% to 84.4%.
+    - **Inline helper registers.** Reordering an inline helper's parameters does not change which register holds
+      which argument; the uses decide (GenSplineGetDirMtx).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
