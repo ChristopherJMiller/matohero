@@ -3393,12 +3393,11 @@ void GUI_DrawBoughtHint(GUIWindow *caller, void *destination, int param) {
         float windowW;
         float CHARDISTAPART;
         int MAXCHARSPERLINE;
-        int strLen;
         int OrigStrLen;
+        int strLen;
         int numLines;
         int curNumPerLine;
         int lastLineEnd;
-        int i;
 
         *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
         if (caller->bolt_on_text != NULL) {
@@ -3410,17 +3409,17 @@ void GUI_DrawBoughtHint(GUIWindow *caller, void *destination, int param) {
         MAXCHARSPERLINE = (int)(windowW / CHARDISTAPART);
         int charsinLine[5] = {0};
         numLines = 0;
-        OrigStrLen = NuStrLenW(OrigString);
-        strLen = OrigStrLen;
+        strLen = NuStrLenW(OrigString);
+        OrigStrLen = strLen;
         lastLineEnd = 0;
         NUWCHAR strings[5][64];
         memset(strings, 0, sizeof(strings));
-        while (OrigStrLen > MAXCHARSPERLINE) {
+        while (strLen > MAXCHARSPERLINE) {
             curNumPerLine = MAXCHARSPERLINE;
-            for (i = MAXCHARSPERLINE; i > 0; i--) {
+            for (int i = MAXCHARSPERLINE; i > 0; i--) {
                 if (OrigString[lastLineEnd + i] == ' ') {
                     curNumPerLine = i;
-                    OrigStrLen -= i;
+                    strLen -= i;
                     break;
                 }
             }
@@ -3428,9 +3427,9 @@ void GUI_DrawBoughtHint(GUIWindow *caller, void *destination, int param) {
             numLines++;
             lastLineEnd = curNumPerLine;
         }
-        charsinLine[numLines] = OrigStrLen;
-        i = numLines;
-        for (; i >= 0; i--) {
+        charsinLine[numLines] = strLen;
+        strLen = OrigStrLen;
+        for (int i = numLines; i >= 0; i--) {
             strLen -= charsinLine[i];
             NuStrCpyW(strings[i], &OrigString[strLen]);
             OrigString[strLen] = 0;
@@ -6954,27 +6953,24 @@ void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
         heartTop = (float)(int)param * 20.0f;
         if (PrevHealth[(int)param - 1] > heartTop && playerHealth <= heartTop) {
             PulseHeartInline((int)param - 1, 1.0f);
-        } else if (PrevHealth[(int)param - 1] >= heartTop - 10.0f && playerHealth < heartTop - 10.0f) {
+        } else if (heartTop - 10.0f <= PrevHealth[(int)param - 1] && playerHealth < heartTop - 10.0f) {
             PulseHeartInline((int)param - 1, 0.5f);
-        } else if (PrevHealth[(int)param - 1] < heartTop - 10.0f && playerHealth >= heartTop - 10.0f) {
+        } else if (heartTop - 10.0f > PrevHealth[(int)param - 1] && playerHealth >= heartTop - 10.0f) {
             PulseHeartInline((int)param - 1, 1.0f);
-        } else if (PrevHealth[(int)param - 1] < heartTop - 20.0f && playerHealth >= heartTop - 20.0f) {
+        } else if (heartTop - 20.0f > PrevHealth[(int)param - 1] && playerHealth >= heartTop - 20.0f) {
             PulseHeartInline((int)param - 1, 0.5f);
         }
         PrevHealth[(int)param - 1] = playerHealth;
-        for (;;) {
+        do {
             if (playerHealth > heartTop - 10.0f) {
                 scale = 1.0f;
-                if (halfHeartSilv == 2) {
-                    scale = 0.5f;
-                }
-            } else if (!(heartTop - 20.0f < playerHealth)) {
-                scale = 0.0f;
-            } else {
+            } else if (heartTop - 20.0f < playerHealth) {
                 scale = 0.5f;
-                if (halfHeartSilv == 2) {
-                    scale = 0.5f;
-                }
+            } else {
+                scale = 0.0f;
+            }
+            if (scale != 0.0f && halfHeartSilv == 2) {
+                scale = 0.5f;
             }
             barHeight = caller->h;
             barsize = scale * caller->w;
@@ -6985,12 +6981,10 @@ void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
             if (halfHeartSilv == 1) {
                 icon = Icon_heart_silver;
                 halfHeartSilv = 2;
-                continue;
+            } else if (halfHeartSilv == 2) {
+                halfHeartSilv = 0;
             }
-            if (halfHeartSilv == 2 || halfHeartSilv == 0) {
-                break;
-            }
-        }
+        } while (halfHeartSilv != 0);
         ProcessHeartPulse((int)param - 1);
     }
 }
