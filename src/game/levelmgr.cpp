@@ -6999,7 +6999,7 @@ void LevelManager::ProcessShootable() {
                     if (Data->Rebuilding == 0 || Data->Grown != 0) {
                         if (Data->Cutscene != NULL && instNuGCutSceneIsFinished(Data->Cutscene) != 0) {
                             Data->Target.AbilityTarget = 1;
-                            if (Data->Init->RebuildCutsceneDir != 0) {
+                            if (Data->Init->RebuildCutsceneDir > 0) {
                                 Data->Target.Targetable = 1;
                             } else {
                                 Data->Target.Targetable = 0;
