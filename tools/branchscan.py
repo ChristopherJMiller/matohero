@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Branch-target scan: aligned jumps whose targets rejoin the code at different places.
 
-  tools/branchscan.py [--func 0xADDR] [--min N] [--ours EXE --report JSON] [--all]   (inside `nix develop`)
+  tools/branchscan.py [--func 0xADDR] [--min N] [--ours EXE --report JSON] [--all] [--join]   (inside `nix develop`)
 
 For every uncounted function (type 1 in build/report.json, address not in build/scratch/counted.txt or,
 or matching 1.0: the exact CRT library bodies are not counted but are skipped too) it disassembles the original (orig/Bionicle.exe, by name) and ours
@@ -53,6 +53,37 @@ Patterns read as benign:
   - jump-table arms paired with the wrong arms;
   - two independent conditions computed in the other order.
 Rerun the scan after each fix: addresses shift.
+
+Join check (--join, round 27; its leads are the extra kind "join", printed with the others, sorted by score):
+a store or call the original reaches from two or more places, where ours has it on some of those paths only.
+  - a join is an original instruction with two or more incoming edges, all from before it (a jcc or jmp to it, the
+    fall-through from the instruction above unless that follows a jmp or ret; padding after a jmp is not an edge;
+    a loop head, with a backward edge, is skipped);
+  - for each store or call from the join to the next jump, ret or other join (at most 14 instructions) the twin in
+    ours is the aligned instruction. A store with no aligned twin is searched in ours by its normalised text;
+    a call also by the aligned images of the original's other calls to the same target (a tail ours duplicates);
+  - each incoming edge is mapped to ours through the aligned instruction at or before its source (the aligned
+    jump's taken edge, when the mnemonics are equal). The twin counts as reached on that edge when it lies on
+    the way through that instruction: forward over fall-throughs and jmps (up to 40), or back through code with a
+    single predecessor (a store hoisted above the branch serves both arms). Flagged when it is reached on some
+    edges and not on others. Score 4 per store or call, 2 more for a two-edge join with an aligned twin
+    (the clearest case, an if/else).
+Test (round 26's edrtlRender 0x4f37a0: the far clip stored in the else arm only; source of cb45fe82~1 for
+src/gameapi/rtl/rtl.c, built to a side exe as for round 23 above):
+    tools/branchscan.py --join --ours pre.exe --report pre.json --func 0x4f37a0 --min 1
+    prints one join lead: `mov dword ptr [eax + 0x4c], edx` after the join at 0x4f37eb (2 edges), aligned twin at
+    0x55292f, reached on 1 of 2, not on the arm from the jmp at 0x4f37e0. Nothing for the current build.
+First run (round 27, 630 uncounted functions, 31 functions with leads, 59 leads at --min 1): one real case,
+UnlockRoomStuff::Process 0x436c20 (`GamePad->MenuActivate = 0` runs whichever InsideContext is; ours cleared it
+only inside the `== 2` block: the 4-edge join at 0x436da3, the first jne threaded past the `and`). The rest read
+as benign: loop-carried values spilled to another slot, a store or load hoisted above the branch, a tail
+duplicated by ours, an immediate 0 against a register holding 0, a dead store the original overwrites at once,
+a threaded edge that cannot run (ProcessAutoLook's jle after jl/je on the same register).
+Limits of the join check: a jcc ours inverts (je against jne) is not the same edge, so a join after an if/else
+with the arms swapped can be reported; the forward walk follows fall-through only, so a twin reached through a
+conditional jump of ours is missed; only the first twin is judged, not the second store of a pair; stores
+are decode()'s (x87 loads with a memory operand are skipped, an `or [mem]` counts); calls are compared by
+the aligned target only; low-match functions (below about 60%) align badly and give noise.
 
 Limits: paired unconditional jmps are not compared (a block move crosses them); only aligned (equal-text) jumps pair, so a jcc whose condition differs (je vs jne, a swapped
 compare) sits in a replace block and is seen only if it skips stores as an unpaired jump; the 10-instruction
@@ -187,7 +218,7 @@ def relocated(src2dst, i, ot, snext, dcode, diidx, dnext, dalign_back):
     return False
 
 
-def scan(co, io, cu, iu):
+def scan(co, io, cu, iu, join=False):
     IDX_OF[id(co)], IDX_OF[id(cu)] = io, iu
     sm = difflib.SequenceMatcher(None, [x.norm for x in co], [x.norm for x in cu], autojunk=False)
     o2u, u2o = {}, {}
@@ -237,6 +268,107 @@ def scan(co, io, cu, iu):
             if sc:
                 leads.append((sc, "ours-only", None, y.addr, y.mn, (None, None, j, ut),
                               f"jumps to {y.target:#x} over {len(sk)} aligned insns, {sum(1 for k in sk if cu[k].store or cu[k].call)} store/call"))
+    if join:
+        leads += join_scan(co, io, cu, iu, o2u)
+    return leads
+
+
+CHAIN = 40
+RUN = 14
+READS = ("fld", "fadd", "fsub", "fmul", "fdiv", "fild", "fiadd", "fisub", "fimul", "fidiv", "fcom", "fucom", "ficom")
+
+
+def writes(x):
+    """a store that writes memory: decode() counts an x87 arithmetic or load with a memory operand as a store too"""
+    return x.store and not x.mn.startswith(READS)
+
+
+def preds_of(code, idx):
+    """index -> list of predecessor indices (jumps with a known target, and the fall-through)"""
+    pr = {}
+    dead = False  # inside the padding after a jmp or ret: it falls through into the next label, but never runs
+    for k, x in enumerate(code):
+        if x.jump and x.target in idx:
+            pr.setdefault(idx[x.target], []).append(k)
+        pad = x.mn in ("nop", "int3") or (x.mn in ("lea", "mov", "xchg") and x.norm.count("R") == 2 and x.text.split(", ")[0].split(" ")[-1] == re.sub(r".*\[(\w+)\]$", r"\1", x.text.split(", ")[-1]))
+        dead = (x.ret or x.mn == "jmp" or (dead and pad))
+        if k + 1 < len(code) and not dead:
+            pr.setdefault(k + 1, []).append(k)
+    return pr
+
+
+def reach(code, idx, pr, u, taken=False):
+    """indices that run on the way through u: forward from u (fall-through and unconditional jmps), and back
+    from u through single-predecessor code (a store hoisted above the branch counts for both arms)"""
+    out = set()
+    k, n = u, 0
+    while k is not None and k < len(code) and k not in out and n < CHAIN:
+        out.add(k)
+        x = code[k]
+        n += 1
+        if x.ret:
+            break
+        if x.target is not None and (x.mn == "jmp" or (taken and n == 1)):
+            k = idx.get(x.target)
+        else:
+            k = k + 1
+    k, n = u, 0
+    while k is not None and n < CHAIN:
+        out.add(k)
+        n += 1
+        p = pr.get(k, [])
+        k = p[0] if len(p) == 1 else None
+    return out
+
+
+def join_scan(co, io, cu, iu, o2u):
+    """stores/calls the original reaches from two or more forward edges (a join), where ours has the aligned twin
+    (or, with none, a store of the same text) on some of those arms only"""
+    po, pu = preds_of(co, io), preds_of(cu, iu)
+    leads, seen = [], set()
+    for j in sorted(po):
+        arms = [p for p in po[j] if p < j]
+        if len(arms) < 2 or len(arms) != len(po[j]):  # a loop head (a backward edge) is not a join of two arms
+            continue
+        anchor, tk = [], []
+        for p in arms:
+            q, n = p, 0
+            while q is not None and q not in o2u and n < 12:
+                pp = po.get(q, [])
+                q = pp[0] if len(pp) == 1 else None
+                n += 1
+            if q is None or q not in o2u:
+                anchor = None
+                break
+            anchor.append(o2u[q])
+            # the edge is a jump's taken edge: follow the aligned jump's target in ours (same mnemonic only)
+            tk.append(q == p and co[p].jump and co[p].target == co[j].addr and cu[o2u[q]].mn == co[p].mn)
+        if not anchor:
+            continue
+        cover = [reach(cu, iu, pu, u, t) for u, t in zip(anchor, tk)]
+        k = j
+        while k < len(co) and k - j < RUN:
+            x = co[k]
+            if k != j and len(po.get(k, [])) >= 2:
+                break
+            if (writes(x) or x.call) and k not in seen:
+                seen.add(k)
+                t = o2u.get(k)
+                if t is not None:
+                    cand = [t] + ([m for m, y in enumerate(cu) if writes(y) and y.norm == x.norm and m != t] if writes(x) else
+                                  [o2u[m] for m, y in enumerate(co) if y.call and y.target == x.target and m in o2u and m != k])
+                else:
+                    cand = [m for m, y in enumerate(cu) if writes(x) and writes(y) and y.norm == x.norm]
+                got = [any(c in cv for c in cand) for cv in cover]
+                if cand and any(got) and not all(got):
+                    miss = [co[p].addr for p, g in zip(arms, got) if not g]
+                    where = f"aligned twin at {cu[t].addr:#x}" if t is not None else "same-text store only"
+                    leads.append((weight(x) + (2 if len(arms) == 2 and t is not None else 0), "join", x.addr, cu[t].addr if t is not None else None, x.mn, (j, j, t, t),
+                                  f"{x.text.split(': ', 1)[1]} after the join at {co[j].addr:#x} ({len(arms)} edges); {where}; "
+                                  f"ours reaches it on {sum(got)} of {len(arms)}, not on the arm from {', '.join(f'{m:#x}' for m in miss)}"))
+            if x.jump or x.ret:
+                break
+            k += 1
     return leads
 
 
@@ -250,6 +382,7 @@ def main():
     ap.add_argument("--func", help="only this original address")
     ap.add_argument("--min", type=int, default=4)
     ap.add_argument("--ctx", type=int, default=0, help="print N instructions after each jump and its target")
+    ap.add_argument("--join", action="store_true", help="also print 'join' leads: stores/calls the original reaches from both arms of a conditional, ours on one arm only")
     ap.add_argument("--all", action="store_true", help="include counted functions")
     a = ap.parse_args()
     rep = [e for e in json.load(open(a.report))["data"] if e.get("type") == 1 and e.get("recomp") and not e.get("stub")]
@@ -273,7 +406,7 @@ def main():
         if not co or not cu or len(co) > MAXN or len(cu) > MAXN:
             continue
         nf += 1
-        leads = [l for l in scan(co, io, cu, iu) if l[0] >= a.min]
+        leads = [l for l in scan(co, io, cu, iu, a.join) if l[0] >= a.min]
         if not leads:
             continue
         nl += len(leads)

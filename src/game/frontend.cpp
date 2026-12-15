@@ -3182,8 +3182,8 @@ void UnlockRoomStuff::Process(gamepad_s *GamePad) {
                         MenuDepth = 1;
                         PlaySfx("SFX_MENUSELECT", NULL);
                     }
-                    GamePad->MenuActivate = 0;
                 }
+                GamePad->MenuActivate = 0;
             }
             MenuIndx = ContextArea->ForcedInterestPoint;
         }
