@@ -5093,15 +5093,15 @@ SSE_CASES = [
 
 
 LINCROSS_FUNCS = (0x411cf0, 0x414990, 0x415e80, 0x4788b0, 0x4e9250)
-# Known equivalent mutants of those functions, excluded by site:
-#  0x4788b0: `mov ecx, [0x841ee0]` at 0x486323 and 0x4864a0 loads `this` for LevelManager::SetLights
+# Known equivalent mutants of those functions, excluded by site, as offsets from the start of OUR copy
+# (our absolute addresses move whenever the build relinks: they went stale twice, 13 "PROVEN" mutants
+# that were these same sites; the offsets move only if the function's own code changes):
+#  0x4788b0: `mov ecx, [0x841ee0]` at +0x233 and +0x3b0 loads `this` for LevelManager::SetLights
 #    (orig 0x46faa0), which overwrites ecx in its second instruction and never reads `this`: a dead load.
-#  0x4e9250: the loads at 0x519c5e and 0x519c64 (0x609f20 / 0x609f1c) feed one add: exchanging them
-#    gives the same sum.
-LINCROSS_EQUIV_SITES = {0x4788b0: {0x486323, 0x4864a0}}
-# (our addresses; the second pair is the same two loads after our build moved by 0x100: `mov ecx, [A] ;
-# mov edx, [B] ; add edx, ecx ; shl edx, 1`, a commutative sum, so exchanging A and B is equivalent)
-LINCROSS_EQUIV_SWAPS = {0x4e9250: {frozenset((0x519c5e, 0x519c64)), frozenset((0x519d5e, 0x519d64))}}
+#  0x4e9250: the loads at +0x54e and +0x554 (`mov ecx, [0x609f20] ; mov edx, [0x609f1c] ; add edx, ecx ;
+#    shl edx, 1`) feed one add, a commutative sum: exchanging them gives the same sum.
+LINCROSS_EQUIV_SITES = {0x4788b0: {0x233, 0x3b0}}
+LINCROSS_EQUIV_SWAPS = {0x4e9250: {frozenset((0x54e, 0x554))}}
 
 
 def selftest_lincross(ctx):
@@ -5269,10 +5269,11 @@ def selftest_lincross(ctx):
                             muts.append(("scale", {ins.address}, {ins.address + mo + 1: (sib & 0x3f) | (ns << 6)}))
             n = pv = ex = 0
             for kind, at, p in muts:
-                if kind in ("other", "two+4") and at & LINCROSS_EQUIV_SITES.get(a, set()):
+                rel = {x - ra for x in at}
+                if kind in ("other", "two+4") and rel & LINCROSS_EQUIV_SITES.get(a, set()):
                     ex += 1
                     continue
-                if kind == "two-swap" and frozenset(at) in LINCROSS_EQUIV_SWAPS.get(a, set()):
+                if kind == "two-swap" and frozenset(rel) in LINCROSS_EQUIV_SWAPS.get(a, set()):
                     ex += 1
                     continue
                 n += 1
