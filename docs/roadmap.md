@@ -906,6 +906,22 @@ portable platform layer for Linux.
   59.6% to 88.7% (the PS2's `KDelta`, kept on the x87 stack as the original), `Creature::ProcessBegin` 64.4% to
   77.2% (a vector `+=` per component), `EdRegistary::RegisterBaseTypes` 66.7% to 81.7% (the linker-folded
   survivor `SerialiseInt` registered). 6230 to 6232.
+- **Round 17 (2026-12-15): a behaviour audit of the eighteen largest uncounted functions with PS2 code (1600 to
+  6000 bytes, four workers, `build/scratch/briefs/large.md`), every block read against the original.** Three
+  behaviour fixes. `FPSPlayer::Terrain` lost the toy's z root motion: the variant search 1e4c2c71 had moved the z
+  add below `RootMove = V000`, read through a pointer to the zeroed vector (the original adds x, y, z at
+  0x48ffd0, then zeroes); reccmp had scored the wrong order 0.2 higher. `DynoScene::SolveConstraints` summed both
+  `Denom`s in another grouping (rounding; now the original's at 0x598152 and 0x59836d, 77.0% to 81.7%).
+  `ManageAICreatures` sent a NaN distance to the other arm of the off-screen respawn test (0x41ccb8). No
+  difference in the other fifteen (ProcessBullets, FireBullet, WaterArc::Render, TerrainCharacter::Move and
+  ProcessBegin, CalcGameCompletion, ProcessLink, FindAbilityTrigger, UpdatePermCreatures, SortRoomInfo,
+  cropToCircle2, AISysCharacterTestPathCnx, AIScriptCheckReferenceScripts, VFX_UpdateSystems 75.8% to 84.4%,
+  MeshGeom::GetMinMax 32.1% to 50.3%). The Terrain case is a statement pair the 2026-12-05 reorder scan missed
+  (the read went through a pointer local, from before the permmoves fix 9c408256). The rebuilt scan,
+  `tools/reorderscan.py` (pointer locals, references, whole-struct writes, casts, unions, calls), flags all four
+  known cases; over the 964 commits it flagged 919 pairs, of which 76 strong ones are still in the source. Triage
+  against the original found nothing new: the four known cases are the only real ones (Terrain fixed; the three
+  from 2026-12-05 still wait under Needs from Chris, diffs now in build/scratch/reorder/). Count unchanged at 6232.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -5607,8 +5623,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   `eduicbRenderCheck` (editor check mark drawn from a stale point). Each fix restores the original's statement
   order (verified against the original's code) and lowers the score: 76.2% to 72.7%, 69.7% to 69.1%, 80.7% to
   78.6%. The fix is commit 4942897c on branch worker/r3-reorderfix (diff:
-  build/scratch/r3/reorder/behaviour-fixes.diff). Recommended: allow it, since the higher scores were never
-  honest; the same question as the entry below.
+  build/scratch/r3/reorder/behaviour-fixes.diff, lost with the old machine's scratch; rebuilt 2026-12-15 by r17scan
+  against today's source with the same scores: build/scratch/reorder/ReadSplineSet.diff,
+  Creature_NewDefaultMove.diff, eduicbRenderCheck.diff). Recommended: allow it, since the higher scores were
+  never honest; the same question as the entry below.
 - **Another behaviour fix that lowers a score (2026-12-05):** `PC_SHADER_MATERIAL_FILTER_VIEW::Initialize`
   computes its first flag from `stage != 0` where the original tests `f & 0x10` (0x58dc70 `and esi,0x10`, the
   `je` at 0x58dc7c). Present since the hand decompilation. The fix scores 68.6% to 40.9% (the f and stage

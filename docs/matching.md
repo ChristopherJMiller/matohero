@@ -3419,6 +3419,15 @@ exact; `tools/permute.py` automates some of them.
     the original inlines once in a caller needs a `__forceinline` copy of its body (`FindWindowIncChildren`).
     MSVC (without `/Op`) reassociates an unparenthesised float sum (`NuMtxMul`'s `A + B + C` compiled as
     `(B + C) + A`): read the grouping from the compiled code (fgroup), not the source.
+  - **Round 17 (2026-12-15).** A score search that reorders statements must check aliasing through pointer
+    locals too: `Root = &Toy.RootMove; ... Toy.RootMove = V000; Move->z = Root->z + Move->z;` reads the zeroed
+    vector (`FPSPlayer::Terrain`; reccmp scored it 0.2 higher). Read the order of loads and stores to the same
+    memory from the original. A PS2 function-level local reused across blocks (`time_passed` in
+    `VFX_UpdateSystems`, +8.5) and an explicit matrix local filled by unrolled stores (`FabsTransform` in
+    `MeshGeom::GetMinMax`, +18) move frames where block-local copies do not. For a NaN-only compare fix, try both
+    operand orders of the negated compare: `!(rr > sum)` kept the score where `!(sum < rr)` lost 0.4. Declaration
+    order did not move a single slot in cropToCircle2 (160 shuffles) or VFX_UpdateSystems.
+    `tools/reorderscan.py` replaces the lost build/scratch/r3/reorder/scan.py and resolves pointer aliases.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
