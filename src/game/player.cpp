@@ -2757,6 +2757,14 @@ void FaceInfo::InitOnce() {
 // GLOBAL: BIONICLE 0x652cb8
 NUMTL *DAT_00652cb8;
 
+/* PS2 member 0x381698 (inline): Width, Height, then the y scale, then SetRadius. */
+__inline void FPSPlayer::InitRadius() {
+    Width = WidthNormal;
+    Height = HeightNormal;
+    Target.RadiusYScale = HeightNormal / WidthNormal;
+    TerrChar()->SetRadius(WidthNormal, HeightNormal / WidthNormal, 0.0f);
+}
+
 // FUNCTION: BIONICLE 0x494b20
 void FPSPlayer::InitCharacters(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int i;
@@ -2845,10 +2853,7 @@ void FPSPlayer::InitCharacters(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEn
             }
         }
     }
-    Width = WidthNormal;
-    Height = HeightNormal;
-    Target.RadiusYScale = HeightNormal / WidthNormal;
-    TerrChar()->SetRadius(WidthNormal, HeightNormal / WidthNormal, 0.0f);
+    InitRadius();
     if (DAT_006517c0 != 0) {
         DAT_006517c0->m_GoldModeOffMsg = NULL;
         DAT_006517c0->m_BossKilledMsg = NULL;

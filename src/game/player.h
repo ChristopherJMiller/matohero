@@ -470,6 +470,7 @@ struct FPSPlayer : Thing {
     void AddTheMask(int Character);
     void SetupCharacterFromSlot(int Slot);
     void InitCharacters(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
+    void InitRadius();
     void SetupMasksFromCheckpoint(int Indx);
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
     void ProcessGoldMode(gamepad_s *GamePad);

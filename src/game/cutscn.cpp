@@ -822,24 +822,28 @@ CutSceneInfo *CutSceneManager::FindNonPlayerCutScene(char *name, char creat) {
     return NULL;
 }
 
+/* PS2 member 0x402190 (inline on PC): the AI's creature's hgobj, or NULL. */
+static __inline NUHGOBJ *FindCharacterFromAIName(char *name) {
+    NUHGOBJ *hgobj;
+    char *c;
+
+    hgobj = NULL;
+    if (DAT_0064dc80 != NULL) {
+        c = (char *)((GameAI *)DAT_0064dc80)->FindAIByName(name);
+        if (c != NULL) {
+            hgobj = *(NUHGOBJ **)(*(char **)(c + 0x560) + 0x1c);
+        }
+    }
+    return hgobj;
+}
+
 // FUNCTION: BIONICLE 0x41f990
 void CutSceneManager::CheckProxies() {
     CUTCHARPROXY *p;
-    NUHGOBJ *gobj;
-    char *c;
-    char *name;
 
     for (p = &proxys[num_proxys]; p != &proxys[0];) {
-        name = p[-1].name;
         p--;
-        gobj = NULL;
-        if (DAT_0064dc80 != NULL) {
-            c = (char *)((GameAI *)DAT_0064dc80)->FindAIByName(name);
-            if (c != NULL) {
-                gobj = *(NUHGOBJ **)(*(char **)(c + 0x560) + 0x1c);
-            }
-        }
-        p->gobj = gobj;
+        p->gobj = FindCharacterFromAIName(p->name);
     }
 }
 

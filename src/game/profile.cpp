@@ -104,7 +104,7 @@ int __stdcall Profile::UpdateState(LOCKITEM *LockItem) {
 }
 
 // FUNCTION: BIONICLE 0x499f90
-LOCKITEM *Profile::GetLockItem(int Indx, int Y, int X) {
+__inline LOCKITEM *Profile::GetLockItem(int Indx, int Y, int X) {
     LEVELSAVAIL *Avail = Game.LevelsAvailable;
     int numLevels = Avail->NumLevelsAvail;
     int i;
@@ -249,7 +249,7 @@ int Profile::GetRequirement(int Indx, int Y, int X, int Requirement) {
 }
 
 // FUNCTION: BIONICLE 0x49a2b0
-int Profile::GetLocked(int Indx, int Y, int X) {
+__inline int Profile::GetLocked(int Indx, int Y, int X) {
     int i;
     int id;
     int numLevels = Game.LevelsAvailable->NumLevelsAvail;
@@ -773,77 +773,7 @@ int Profile::UpdateBionicleUnlocksAchievments() {
     return 0;
 }
 
-/* CalcGameCompletion inlines GetLockItem and GetLocked. */
-static __inline LOCKITEM *CalcGetLockItem(Profile *p, int Indx, int Y, int X) {
-    int i;
-    int id;
-    int numLevels;
-    int LevelIndex;
-    int CompletionId;
-
-    numLevels = Game.LevelsAvailable->NumLevelsAvail;
-    if (Indx == 0) {
-        return &p->MaskLocks[Y][X];
-    }
-    if (Indx == 1) {
-        if (Y <= 2) {
-            return &p->CharLocks[Y][X];
-        }
-        id = Y * 6 + X;
-        LevelIndex = -1;
-        DummyLockItem.Locked = 1;
-        DummyLockItem.NumRequirementsNeeded = 1;
-        DummyLockItem.Requirements[0] = 0;
-        for (i = 0; i < numLevels; i++) {
-            if (Game.LevelsAvailable->UnlockCharId[i] == id) {
-                LevelIndex = i;
-                break;
-            }
-        }
-        if (LevelIndex > -1) {
-            CompletionId = Game.LevelsAvailable->CompletionId[LevelIndex];
-            if (p->LevelsCompleted[CompletionId] != 0) {
-                DummyLockItem.Locked = 0;
-                DummyLockItem.Requirements[0] = 1;
-            }
-        }
-        return &DummyLockItem;
-    }
-    return NULL;
-}
-
-static __inline int CalcGetLocked(Profile *p, int Indx, int Y, int X) {
-    int i;
-    int id;
-    int numLevels;
-    int LevelIndex;
-    int CompletionId;
-
-    numLevels = Game.LevelsAvailable->NumLevelsAvail;
-    if (Indx == 0) {
-        return p->MaskLocks[Y][X].Locked;
-    }
-    if (Indx == 1) {
-        if (Y <= 2) {
-            return p->CharLocks[Y][X].Locked;
-        }
-        id = Y * 6 + X;
-        LevelIndex = -1;
-        for (i = 0; i < numLevels; i++) {
-            if (Game.LevelsAvailable->UnlockCharId[i] == id) {
-                LevelIndex = i;
-                break;
-            }
-        }
-        if (LevelIndex > -1) {
-            CompletionId = Game.LevelsAvailable->CompletionId[LevelIndex];
-            return p->LevelsCompleted[CompletionId] == 0;
-        }
-        return 1;
-    }
-    return p->AchievmentsUnlocked[Y * 7 + X] == 0;
-}
-
+/* CalcGameCompletion inlines GetLockItem and GetLocked (the PS2 calls them as members, 0x341540 and 0x341f30). */
 // FUNCTION: BIONICLE 0x49c940
 void Profile::CalcGameCompletion() {
     int is_100_pct;
@@ -863,7 +793,7 @@ void Profile::CalcGameCompletion() {
         }
         for (i = 0; i < 6; i++) {
             for (j = 0; j < 6; j++) {
-                lock = CalcGetLockItem(&TheProfile, 1, i, j);
+                lock = TheProfile.GetLockItem(1, i, j);
                 lock->Locked = 0;
                 for (k = 0; k < lock->NumRequirementsNeeded; k++) {
                     lock->Requirements[k] = 1;
@@ -872,7 +802,7 @@ void Profile::CalcGameCompletion() {
         }
         for (i = 0; i < 10; i++) {
             for (j = 0; j < 10; j++) {
-                lock = CalcGetLockItem(&TheProfile, 0, i, j);
+                lock = TheProfile.GetLockItem(0, i, j);
                 lock->Locked = 0;
                 for (k = 0; k < lock->NumRequirementsNeeded; k++) {
                     lock->Requirements[k] = 1;
@@ -913,20 +843,20 @@ void Profile::CalcGameCompletion() {
     }
     for (i = 0; i < 6; i++) {
         for (j = 0; j < 6; j++) {
-            progress += (float)(CalcGetLocked(&TheProfile, 1, i, j) == 0) * 0.2777778f;
-            if (CalcGetLocked(&TheProfile, 1, i, j) != 0) {
+            progress += (float)(TheProfile.GetLocked(1, i, j) == 0) * 0.2777778f;
+            if (TheProfile.GetLocked(1, i, j) != 0) {
                 is_100_pct = 0;
             }
         }
     }
     for (i = 0; 10 > i; i++) {
         for (j = 0; j < 10; j++) {
-            progress += (float)(CalcGetLocked(&TheProfile, 0, i, j) == 0) * 0.15f;
+            progress += (float)(TheProfile.GetLocked(0, i, j) == 0) * 0.15f;
         }
     }
 #define ACH_TERM(j)                                                                                                    \
-    progress += (float)(CalcGetLocked(&TheProfile, 2, i, j) == 0) * 0.08163265f;                                       \
-    if (CalcGetLocked(&TheProfile, 2, i, j) != 0) {                                                                    \
+    progress += (float)(TheProfile.GetLocked(2, i, j) == 0) * 0.08163265f;                                       \
+    if (TheProfile.GetLocked(2, i, j) != 0) {                                                                    \
         is_100_pct = 0;                                                                                                \
     }
     for (i = 0; i < 7; i++) {
@@ -936,8 +866,8 @@ void Profile::CalcGameCompletion() {
         ACH_TERM(3)
         ACH_TERM(4)
         ACH_TERM(5)
-        progress += (float)(CalcGetLocked(&TheProfile, 2, i, 6) == 0) * 0.08163265f;
-        if (CalcGetLocked(&TheProfile, 2, i, 6) != 0 && i != 6) {
+        progress += (float)(TheProfile.GetLocked(2, i, 6) == 0) * 0.08163265f;
+        if (TheProfile.GetLocked(2, i, 6) != 0 && i != 6) {
             is_100_pct = 0;
         }
     }
