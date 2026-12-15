@@ -4259,10 +4259,7 @@ void FPSPlayer::Terrain() {
             TheTargetManager->CollideContactDamageTargets(TerrMtx(), TerrChar()->RadiusVec);
             if (TerrChar()->Body != 0) {
                 VuMtx &T = TerrChar()->Body->GetTransform();
-                T.m[3][0] = Pos.x;
-                T.m[3][1] = Pos.y;
-                T.m[3][2] = Pos.z;
-                T.m[3][3] = Pos.w;
+                *(VuVec *)&T.m[3][0] = Pos;
                 TerrChar()->Body->UpdateTransforms();
             }
         }
@@ -4276,8 +4273,8 @@ void FPSPlayer::Terrain() {
             VuVec *Root = &TheDownloadManager->Toy.RootMove;
             Move->x = Root->x + Move->x;
             Move->y = Root->y + Move->y;
-            TheDownloadManager->Toy.RootMove = V000;
             Move->z = Root->z + Move->z;
+            TheDownloadManager->Toy.RootMove = V000;
         }
         if (ClimbWallMode == 0 && Game.NoAiCreatures == 0) {
             *Move += ((Creature *)((char *)this + 0x10))->PushVel;
