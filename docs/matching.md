@@ -3346,6 +3346,15 @@ exact; `tools/permute.py` automates some of them.
     load/`and`-`or`/store through eax, where a combined `&&` gives `and [mem]` (`Action_SetTargetable` exact).
     Porting a sibling's body: run fgroup, as the same x/y/z body regroups different rows in different functions
     (cutscn.cpp's `MulMtx`). In gameapi (`/Op`) float locals spill, so they are no steering device there.
+  - **Round 7 (2026-12-15).** A zero store the PS2 repeats in each arm (`sw $zero` three times) is written in
+    each arm: MSVC then shares one zero register across them (`NuDatOpenEx` exact). A PS2 `slti`/`addiu -N`/`movz`
+    on a loop counter is a wrap at the head of the body (`if (i >= 7) i -= 7`), dead but kept by both compilers:
+    MSVC emits the entry test and threads the back edge past it (`ProcessMasks` 96.6% to 99.8%). An extra call in
+    ours where the original has one is often MSVC tail-merging two call sites (each arm pushes its arguments,
+    then `jmp` to one `call`): it needs the same register state after the call on every path, so a reload on
+    one path blocks it, and the cause is allocation, not a missing statement (`PickupManager::Find`,
+    `AIFollowPathAwayFromDestination`). Stack arrays the PS2 clears with memset are a plain loop on the PC, not
+    `= {0}` (`ClassEditor::FindNearbyObject`).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

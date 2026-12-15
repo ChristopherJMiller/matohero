@@ -797,6 +797,15 @@ portable platform layer for Linux.
   unmoved (gameapi builds with `/Op`, which spills float locals). Unfolded float loads (r6float): nothing; the
   class is the factor-kept form docs/matching.md lists as unsolved. 6192 to 6196. The alias rule (r6alias) is
   in progress.
+- **Round 7 (2026-12-15): audit 3's small leads.** Zero registers (r7zero): `NuDatOpenEx` 98.6% to exact
+  (`start_lsn = 0` in each arm, as the PS2's three `sw $zero`: one shared zero register), `FPSPlayer::ProcessMasks`
+  96.6% to 99.8%, counted by offsetmatch (the original's dead counter wrap at the loop head, in the PS2 as
+  slti/addiu/movz and in the original as `cmp edx,7; jl; sub edx,7` its back edge skips; the rest is a
+  `table[i - 1]` address). Six unmoved. One-branch targets and pairs (r7branch): none; every "extra call" was MSVC
+  tail-merging two call sites in the original, blocked in ours by a register reload on one path, so a symptom
+  of allocation, and `GenSplineSort`'s three extra branches go with the PS2's `NameB` local, which then loses
+  on induction-variable bases (33-39%). 6196 to 6198. Audit 3's source levers are done; what is left is the
+  alias rule (r6alias) and the commuted-operands question.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
