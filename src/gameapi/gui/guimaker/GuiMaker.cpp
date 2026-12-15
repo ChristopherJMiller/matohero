@@ -3312,10 +3312,7 @@ void GUIList::Render() {
                 t = (t - scrollOffset) * 0.4f + scrollOffset;
                 scrollOffset = t;
                 hoffset = 0.0f - t;
-                {
- float *f = &theGuiMaker->currentDisplay.Top()->x;
- *f = *f - t;
- }
+                theGuiMaker->currentDisplay.Top()->x -= t;
             } else {
                 float t = (float)current_topmost;
 
@@ -3323,10 +3320,7 @@ void GUIList::Render() {
                 t = (t - scrollOffset) * 0.4f + scrollOffset;
                 scrollOffset = t;
                 voffset = 0.0f - t;
-                {
- float *f = &theGuiMaker->currentDisplay.Top()->y;
- *f = *f - t;
- }
+                theGuiMaker->currentDisplay.Top()->y -= t;
             }
         }
     }
@@ -3384,10 +3378,7 @@ children:
  }
         } else {
             voffset = voffset + c->h;
-            {
- float *f = &theGuiMaker->currentDisplay.Top()->y;
- *f = c->h + *f;
- }
+            theGuiMaker->currentDisplay.Top()->y += c->h;
         }
         draw = 1;
     }

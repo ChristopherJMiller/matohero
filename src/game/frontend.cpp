@@ -3601,6 +3601,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
     VuVec *Pos;
     char *Name;
     float OffX;
+    float OffZ;
     float Zero;
     float OffY;
     float fX;
@@ -3743,6 +3744,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
     }
     OffX = 0.0f;
     OffY = 0.0f;
+    OffZ = 0.0f;
     if (Current != 0) {
         if (Indx == 3) {
             OffY = 0.75f;
@@ -3760,7 +3762,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
             NuMtxCopy((NUMTX *)&TheFrontEnd->ForceCameraMtx, (NUMTX *)&Centre);
             TheFrontEnd->ForceCameraMtx.m[3][0] += OffX;
             TheFrontEnd->ForceCameraMtx.m[3][1] += OffY;
-            TheFrontEnd->ForceCameraMtx.m[3][2] = TheFrontEnd->ForceCameraMtx.m[3][2];
+            TheFrontEnd->ForceCameraMtx.m[3][2] += OffZ;
             VuVecScaleAccum((VuVec *)&TheFrontEnd->ForceCameraMtx.m[3][0], (VuVec *)&TheFrontEnd->ForceCameraMtx.m[2][0], CamDist);
         }
     }

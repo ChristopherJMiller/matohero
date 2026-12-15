@@ -399,6 +399,7 @@ bool ShaderCompilerDictionary::EvaluateCondition(ShaderExprNode *node, int *resu
     int a;
     int b;
     const char *text;
+    const char *value;
     ShaderMacroDefinition *def;
 
     while (strcmp(node->text, "defined") != 0) {
@@ -493,10 +494,10 @@ other:
             def = last;
             goto again;
         }
-        text = def->value;
     }
-    if (text != NULL && IsNumericToken(text)) {
-        *result = NuAToI(text);
+    value = def != NULL ? def->value : text;
+    if (value != NULL && IsNumericToken(value)) {
+        *result = NuAToI(value);
         return true;
     }
     return false;
