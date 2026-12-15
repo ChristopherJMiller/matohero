@@ -3527,10 +3527,9 @@ int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned sh
                 charbaseDrawCylinder(i->cd->obj, (NUVEC *)&i->mtx._30, 0xffff0000);
             }
         }
-    } else {
-        rv = 0;
+        return rv;
     }
-    return rv;
+    return 0;
 }
 
 // FUNCTION: BIONICLE 0x4cb4c0
