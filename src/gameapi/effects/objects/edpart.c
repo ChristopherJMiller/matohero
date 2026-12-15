@@ -1579,14 +1579,14 @@ void edpartWorldInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     char *name;
     int mxgroup;
     int curr_set;
-    int used;
+    int present;
     int hl;
     int n;
     int i;
     int j;
 
-    edpart_which_scene = 0;
     curr_set = 0;
+    edpart_which_scene = 0;
     edpart_worldinstance_menu =
         eduiMenuCreate(70, 70, 250, 250, ed_fnt, edpartCancelWorldInstanceMenu,
                        // STRING: BIONICLE 0x5dc364
@@ -1597,27 +1597,29 @@ void edpartWorldInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
         mxgroup = 1;
         n = NuGScnNumSpecials(edbits_base_scene);
         for (i = 0; i < n; i++) {
+            present = 0;
             name = NULL;
-            used = 0;
             hl = 0;
-            spec.scene = NULL;
-            spec.special = NULL;
             NuGScnGetSpecial(&spec, edbits_base_scene, i);
             if (NuSpecialExistsFn(&spec) != 0) {
                 name = NuSpecialGetName(&spec);
             }
             for (j = 0; j < edpart_nearest_type->objectcount; j++) {
                 if (edpart_nearest_type->object[j] == i && edpart_nearest_type->objectscene[j] == 0) {
-                    used = 1;
                     hl = 1;
+                    present = 1;
                 }
             }
-            if (edpart_filter == 0 || NuStrNCmp(edpart_filter_string, name, NuStrLen(edpart_filter_string)) == 0 ||
-                hl != 0) {
+            if (edpart_filter == 0) {
+                present = 1;
+            } else if (NuStrNCmp(edpart_filter_string, name, NuStrLen(edpart_filter_string)) == 0) {
+                present = 1;
+            }
+            if (present) {
                 eduiMenuAddItem(edpart_worldinstance_menu,
-                                eduiItemToggleCreate(i, &edblack, used, mxgroup, edpartSetInstanceType, name));
+                                eduiItemToggleCreate(i, &edblack, hl, mxgroup, edpartSetInstanceType, name));
                 mxgroup++;
-                if (used != 0 && curr_set == 0) {
+                if (hl != 0 && curr_set == 0) {
                     curr_set = 1;
                     edpart_worldinstance_menu->curr = edui_last_item;
                 }
@@ -1647,14 +1649,14 @@ void edpartThingsInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
     int n;
     NUHSPECIAL spec;
     char *name;
-    int used;
+    int present;
     int hl;
     int curr_set;
     int mxgroup;
     int j;
 
-    edpart_which_scene = 1;
     curr_set = 0;
+    edpart_which_scene = 1;
     edpart_thingsinstance_menu =
         eduiMenuCreate(70, 70, 250, 250, ed_fnt, edpartCancelThingsInstanceMenu,
                        // STRING: BIONICLE 0x5dc38c
@@ -1665,31 +1667,32 @@ void edpartThingsInstanceMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
         mxgroup = 1;
         n = NuGScnNumSpecials(edbits_things_scene);
         for (i = 0; i < n; i++) {
-            used = 0;
-            hl = 0;
+            present = 0;
             name = NULL;
-            spec.scene = NULL;
-            spec.special = NULL;
+            hl = 0;
             NuGScnGetSpecial(&spec, edbits_things_scene, i);
             if (NuSpecialExistsFn(&spec) != 0) {
                 name = NuSpecialGetName(&spec);
             }
             for (j = 0; j < edpart_nearest_type->objectcount; j++) {
                 if (edpart_nearest_type->object[j] == i && edpart_nearest_type->objectscene[j] == 1) {
-                    used = 1;
                     hl = 1;
+                    present = 1;
                 }
             }
-            if (!(edpart_filter == 0 || NuStrNCmp(edpart_filter_string, name, NuStrLen(edpart_filter_string)) == 0 ||
-                hl != 0)) {
-                continue;
+            if (edpart_filter == 0) {
+                present = 1;
+            } else if (NuStrNCmp(edpart_filter_string, name, NuStrLen(edpart_filter_string)) == 0) {
+                present = 1;
             }
-            eduiMenuAddItem(edpart_thingsinstance_menu,
-                            eduiItemToggleCreate(i, &edblack, used, mxgroup, edpartSetInstanceType, name));
-            mxgroup++;
-            if (used != 0 && curr_set == 0) {
-                curr_set = 1;
-                edpart_thingsinstance_menu->curr = edui_last_item;
+            if (present) {
+                eduiMenuAddItem(edpart_thingsinstance_menu,
+                                eduiItemToggleCreate(i, &edblack, hl, mxgroup, edpartSetInstanceType, name));
+                mxgroup++;
+                if (hl != 0 && curr_set == 0) {
+                    curr_set = 1;
+                    edpart_thingsinstance_menu->curr = edui_last_item;
+                }
             }
         }
         if (mxgroup == 1) {

@@ -3904,8 +3904,8 @@ void edrtlCalculateBurnout(BURNSET *set, float *threshold, float *intensity, flo
         set->Settling = 0;
     }
     if ((set->Overbright || set->Overdark) && target_intensity == set->CurrentIntensity) {
-        set->Overdark = 0;
         set->Overbright = 0;
+        set->Overdark = 0;
         set->Settling = 1;
     }
     *threshold = set->CurrentThreshold;

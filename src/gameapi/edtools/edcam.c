@@ -97,11 +97,11 @@ void do_Pad_flymode_camera(EDCAM *ed_cam, float _FRAMETIME, NUPAD *pad) {
     mdv.x -= (float)axd * ed_cam->dist * _FRAMETIME * 0.01f;
     axd = NuPs2ApplyDeadZone(pad->l_alg_y, 0x20);
     mdv.z += (float)axd * ed_cam->dist * _FRAMETIME * 0.01f;
-    mdv.y += (float)pad->l1_alg * speed_scale * t * ed_cam->speed_pos.y / 2.0f;
-    mdv.y -= (float)pad->l2_alg * speed_scale * t * ed_cam->speed_pos.y / 2.0f;
+    mdv.y += ((float)pad->l1_alg * speed_scale * t) * ed_cam->speed_pos.y / 2.0f;
+    mdv.y -= ((float)pad->l2_alg * speed_scale * t) * ed_cam->speed_pos.y / 2.0f;
     if (ed_cam->allow_dist_adjust) {
-        ed_cam->dist = (float)pad->r1_alg * dspeed_scale * t * ed_cam->speed_dist + ed_cam->dist;
-        ed_cam->dist = ed_cam->dist - (float)pad->r2_alg * dspeed_scale * t * ed_cam->speed_dist;
+        ed_cam->dist = ((float)pad->r1_alg * dspeed_scale * t) * ed_cam->speed_dist + ed_cam->dist;
+        ed_cam->dist = ed_cam->dist - ((float)pad->r2_alg * dspeed_scale * t) * ed_cam->speed_dist;
         ed_cam->dist = -ed_cam->min_dist < ed_cam->dist ? -ed_cam->min_dist : ed_cam->dist;
     }
     NuVecMtxRotate(&mdv, &mdv, &mtx);

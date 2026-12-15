@@ -1440,7 +1440,6 @@ static void eduicbItemSliderDestroy(EDUIMENU *m, EDUIITEM *i) {
 static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
     EDUIITEM_SLIDER *s;
     float scale;
-    float v;
 
     s = (EDUIITEM_SLIDER *)item;
     if ((pad->paddata & 4) && (pad->paddata & 8)) {
@@ -1467,15 +1466,13 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         } else if (rep_timer != 0 && !(pad->paddata_db & 4)) {
             return 0;
         }
-        scale = dynascale * s->granularity;
-        s->actval = MAX(s->start, s->actval - scale);
+        s->actval = MAX(s->start, s->actval - dynascale * s->granularity);
         if (s->actval > 0.0f) {
-            s->actval = scale / 2.0 + s->actval;
+            s->actval = dynascale * s->granularity / 2.0 + s->actval;
         } else {
-            s->actval = s->actval - scale / 2.0;
+            s->actval = s->actval - dynascale * s->granularity / 2.0;
         }
-        scale = (float)(int)(s->actval / scale);
-        scale = scale * dynascale * s->granularity;
+        scale = (float)(int)(s->actval / (dynascale * s->granularity)) * s->granularity * dynascale;
         s->actval = scale;
     } else if (pad->paddata & 8) {
         rep_timer--;
@@ -1484,16 +1481,13 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         } else if (rep_timer != 0 && !(pad->paddata_db & 8)) {
             return 0;
         }
-        v = s->rng + s->start;
-        scale = dynascale * s->granularity;
-        s->actval = MIN(v, scale + s->actval);
+        s->actval = MIN(s->rng + s->start, dynascale * s->granularity + s->actval);
         if (s->actval > 0.0f) {
-            s->actval = scale / 2.0 + s->actval;
+            s->actval = dynascale * s->granularity / 2.0 + s->actval;
         } else {
-            s->actval = s->actval - scale / 2.0;
+            s->actval = s->actval - dynascale * s->granularity / 2.0;
         }
-        scale = (float)(int)(s->actval / scale);
-        scale = scale * dynascale * s->granularity;
+        scale = (float)(int)(s->actval / (dynascale * s->granularity)) * s->granularity * dynascale;
         s->actval = scale;
     } else {
         rep_timer = 30;
@@ -1501,26 +1495,27 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         if (pad->l2_alg) {
             if (pad->paddata & 0x20) {
                 accel = accel * 1.05;
-                v = s->val - (float)pad->l2_alg * frametime / slider_acceleration * accel;
+                scale = s->val - (float)pad->l2_alg * frametime / slider_acceleration * accel;
+                s->val = MAX(0.0f, scale);
             } else {
-                v = s->val - (float)pad->l2_alg * frametime / slider_acceleration * 1.6276043e-05f;
                 accel = 1.6276043e-07f;
+                scale = s->val - (float)pad->l2_alg * frametime / slider_acceleration * 1.6276043e-05f;
+                s->val = MAX(0.0f, scale);
             }
-            v = MAX(0.0f, v);
-        } else if (!pad->r2_alg) {
-            accel = 1.6276043e-07f;
-            return 0;
-        } else {
+        } else if (pad->r2_alg) {
             if (pad->paddata & 0x20) {
                 accel = 1.05 * accel;
-                v = (float)pad->r2_alg * frametime / slider_acceleration * accel + s->val;
+                scale = (float)pad->r2_alg * frametime / slider_acceleration * accel + s->val;
+                s->val = MIN(1.0f, scale);
             } else {
                 accel = 1.6276043e-07f;
-                v = (float)pad->r2_alg * frametime / slider_acceleration * 1.6276043e-05f + s->val;
+                scale = (float)pad->r2_alg * frametime / slider_acceleration * 1.6276043e-05f + s->val;
+                s->val = MIN(1.0f, scale);
             }
-            v = MIN(1.0f, v);
+        } else {
+            accel = 1.6276043e-07f;
+            return 0;
         }
-        s->val = v;
         s->timer = 60;
         s->actval = s->val * s->rng + s->start;
         if (s->OnChange) {
