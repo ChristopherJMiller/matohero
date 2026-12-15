@@ -1024,17 +1024,13 @@ void CutSceneManager::LoadCharacters(CutInfo *info) {
 // FUNCTION: BIONICLE 0x41f0c0
 void CutSceneManager::LoadScenes(CutInfo *info) {
     SceneInfo *si;
-    VARIPTR *buff;
-    VARIPTR end;
     int bMemWatch;
-    int bMemWatch2;
     int old;
 
     if (!(Game.MemoryWatchCurrent == NULL || Game.MemoryWatchCurrent->MemUsed != -1)) {
         bMemWatch = 1;
-        bMemWatch2 = bMemWatch;
     } else {
-        bMemWatch = bMemWatch2 = 0;
+        bMemWatch = 0;
     }
     for (si = info->sceneInfo.head; si != NULL; si = si->next) {
         if (!(si->Loaded == 0 &&
@@ -1047,20 +1043,16 @@ void CutSceneManager::LoadScenes(CutInfo *info) {
         }
         if (si->NoLoad == 0) {
             if (si->OverrideBuff != NULL) {
-                buff = si->OverrideBuff;
-                end = si->OverrideBuffEnd;
+                si->gscene = NuGScnRead(si->OverrideBuff, si->OverrideBuffEnd, si->file);
             } else {
-                buff = info->Mem.MemPtr;
-                end = *info->Mem.MemEnd;
+                si->gscene = NuGScnRead(info->Mem.MemPtr, *info->Mem.MemEnd, si->file);
             }
-            si->gscene = NuGScnRead(buff, end, si->file);
             if (si->gscene == NULL) {
                 NuFileSize(si->file);
             }
             old = DAT_0337a3b0;
             DAT_0337a3b0 = 1;
             ((void (*)(NUGSCN *))NuEmptyFolded)(si->gscene);
-            bMemWatch = bMemWatch2;
             DAT_0337a3b0 = old;
             si->Loaded = 1;
         }
