@@ -140,20 +140,21 @@ def t_far_consumer():
 
 def t_ftst():
     """ftst is a compare against 0.0"""
-    def f(form):
-        return f"fld {A}; ftst; fnstsw ax; fstp st(0); {form} 0x8; {TAIL}"
-    assert verdicts(run(f("test ah, 1; jne"), f("test ah, 1; je"))) == [("SAME", "")]
+    def f(form, tail=TAIL):
+        return f"fld {A}; ftst; fnstsw ax; fstp st(0); {form} 0x8; {tail}"
+    swap = "xor eax, eax; ret; mov eax, 1; ret"
+    assert verdicts(run(f("test ah, 1; jne"), f("test ah, 1; je", swap))) == [("SAME", "")]
     assert verdicts(run(f("test ah, 1; jne"), f("test ah, 5; jp"))) == [("DIFFERENT", "nan")]
     assert verdicts(run(f("sahf; jb"), f("test ah, 1; jne"))) == [("SAME", "")]
 
 
 def t_fcomi():
     """fcomi sets the flags itself"""
-    def f(mn, form):
-        return f"fld {B}; fld {A}; {mn} st, st(1); fstp st(0); {form} 0x8; {TAIL}"
+    def f(mn, form, tail=TAIL):
+        return f"fld {B}; fld {A}; {mn} st, st(1); fstp st(0); {form} 0x8; {tail}"
     u = use(f("fcomi", "jbe"))
     assert u["kind"] == "branch" and u["jump"] == {"LT", "EQ", "UN"}, u
-    assert verdicts(run(f("fcomi", "jbe"), f("fucomi", "ja"))) == [("SAME", "")]
+    assert verdicts(run(f("fcomi", "jbe"), f("fucomi", "ja", "xor eax, eax; ret; mov eax, 1; ret"))) == [("SAME", "")]
     assert verdicts(run(f("fcomi", "jbe"), f("fucomi", "jae"))) == [("DIFFERENT", "test")]
     assert verdicts(run(cmpjmp(f"fld {A}; fcomp {B}", "test ah, 5; jp"), f("fcomi", "jb"))) == [("DIFFERENT", "nan")]
 
@@ -225,6 +226,93 @@ def t_unpaired_and_weak():
     r = run(f("ecx", "test ah, 5; jp") + "; fld dword ptr [eax]; fcomp dword ptr [ebx + 4]; fnstsw ax; test ah, 1; jne 0x4; ret; ret",
             f("ecx", "test ah, 5; jp") + "; fld dword ptr [edx]; fcomp dword ptr [ecx + 4]; fnstsw ax; test ah, 5; jp 0x4; ret; ret")
     assert ("DIFFERENT?", "nan") in verdicts(r) or ("DIFFERENT", "nan") in verdicts(r), verdicts(r)
+
+
+def t_arms():
+    """a mirrored or same jump whose arms are not the original's is DIFFERENT (arms); the swapped layout of the same arms is SAME"""
+    ld = f"fld {A}; fcomp {B}"
+    orig = cmpjmp(ld, "test ah, 0x41; jp")
+    swap = "xor eax, eax; ret; mov eax, 1; ret"
+    assert verdicts(run(orig, cmpjmp(ld, "test ah, 0x41; jnp", swap))) == [("SAME", "")]   # mirrored, arms swapped
+    assert verdicts(run(orig, cmpjmp(ld, "test ah, 0x41; jp"))) == [("SAME", "")]          # the same
+    r = run(orig, cmpjmp(ld, "test ah, 0x41; jnp"))  # mirrored, the arms in place: ours returns the other value
+    assert verdicts(r) == [("DIFFERENT", "arms")] and "crossed" in r["items"][0].note, (verdicts(r), r["items"][0].note)
+    assert verdicts(run(orig, cmpjmp(ld, "test ah, 0x41; jp", swap))) == [("DIFFERENT", "arms")]  # the same jump, arms swapped
+    # a mirrored form of another register and compare kind: sahf; ja against sahf; jbe
+    assert verdicts(run(cmpjmp(ld, "sahf; ja"), cmpjmp(ld, "sahf; jbe", swap))) == [("SAME", "")]
+    assert verdicts(run(cmpjmp(ld, "sahf; ja"), cmpjmp(ld, "sahf; jbe"))) == [("DIFFERENT", "arms")]
+    # arms that differ in both pairings do not tell which is wrong: not reported
+    other = "mov eax, 5; add eax, 2; ret; mov ecx, 7; ret"
+    assert verdicts(run(orig, cmpjmp(ld, "test ah, 0x41; jnp", other))) == [("SAME", "")]
+
+
+def t_extent():
+    """our side is cut at the first int3 after a ret: an out-of-line helper after it holds compares that are not ours"""
+    ld = f"fld {A}; fcomp {B}"
+    good = cmpjmp(ld, "test ah, 5; jp")
+    helper = f"{good}; int3; int3; {ld}; fnstsw ax; test ah, 1; jne 0x8; {TAIL}"
+    assert verdicts(run(good, helper)) == [("SAME", "")], verdicts(run(good, helper))
+    nocut = f"{good}; nop; {ld}; fnstsw ax; test ah, 1; jne 0x8; {TAIL}"
+    assert ("UNKNOWN", "unpaired") in verdicts(run(good, nocut))
+    assert nanarm.cut_extent(stream(helper, 0x501000)) == len(stream(good, 0x501000))
+    s = json.loads((CASES / "ClosestPointsLineLine.after.json").read_text())
+    s["ours"] = s["ours"] + [["0x4ba064", "int3"], ["0x4ba065", "fld dword ptr [eax]"], ["0x4ba067", "fcomp dword ptr [ecx]"],
+                             ["0x4ba069", "fnstsw ax"], ["0x4ba06b", "test ah, 1"], ["0x4ba06e", "jne 0x4"], ["0x4ba070", "ret"]]
+    assert nanarm.tally(nanarm.check(s)) == nanarm.tally(nanarm.check(json.loads((CASES / "ClosestPointsLineLine.after.json").read_text())))
+
+
+def t_closest_points():
+    """ClosestPointsLineLine 0x5a4140: before commit 13e90e30 `fabs; fcomp eps; test ah, 0x41; jnp` returned 1 for a near-parallel pair (the original's jp returns 1 on greater or NaN): DIFFERENT (arms) at 0x5a43dd; after, none"""
+    got = {}
+    for state in ("before", "after"):
+        res = nanarm.check(json.loads((CASES / f"ClosestPointsLineLine.{state}.json").read_text()))
+        got[state] = [(res["sides"][0].ins[it.ua["at"]][0], it.verdict, it.kind) for it in res["items"] if it.verdict == "DIFFERENT"]
+    assert got["before"] == [(0x5a43dd, "DIFFERENT", "arms")], got
+    assert got["after"] == [], got
+
+
+def t_known_byte():
+    """`test cl, ah` with cl known (mov cl, 5; or the fall-through of `cmp ecx, 5; jne`) is `test ah, 5`; unknown it stays stored"""
+    ld = f"fld {A}; fcomp {B}; fnstsw ax; test cl, ah; jp 0x8; {TAIL}"
+    u = use("mov cl, 5; " + ld)
+    assert u["kind"] == "branch" and u["jump"] == {"EQ", "GT", "UN"}, u
+    u = use("mov ecx, 0x41; xor ecx, ecx; mov cl, 1; " + ld)  # cl = 1: ah & 1 is odd for LT and UN
+    assert u["kind"] == "branch" and u["jump"] == {"GT", "EQ"}, u
+    u = use("mov ecx, dword ptr [esi + 0x70]; cmp ecx, 5; jne 0x10; " + ld)
+    assert u["kind"] == "branch" and u["jump"] == {"EQ", "GT", "UN"}, u
+    assert use("mov ecx, dword ptr [esi + 0x70]; " + ld)["kind"] == "stored"                       # cl unknown
+    assert use("mov cl, 5; call Foo (FUNCTION); " + ld)["kind"] == "stored"                          # a call clobbers cl
+    assert use("mov cl, 5; nop; fld dword ptr [esi]; fcomp dword ptr [esi + 4]; fnstsw ax; test cl, ah; jp 0x8; ret; ret")["kind"] == "branch"
+    jt = use("mov cl, 5; jne 0x4; mov ecx, dword ptr [esp + 4]; " + ld)  # a join: not known
+    assert jt["kind"] == "stored", jt
+
+
+def t_twice_hoisted():
+    """a compare read on both ways of an integer test: SAME when both sides have the same partitions, else DIFFERENT"""
+    def two(f1, f2, pre="test ecx, ecx"):
+        return f"fld {A}; fcomp {B}; {pre}; fnstsw ax; je 0x10; {f1} 0x4; ret; ret; {f2} 0x4; ret; ret"
+    base = two("test ah, 5; jp", "test ah, 5; jp")
+    u = use(base)
+    assert u["kind"] == "twice" and len(u["ways"]) == 2, u
+    assert verdicts(run(base, base)) == [("SAME", "")], verdicts(run(base, base))
+    assert verdicts(run(base, two("test ah, 5; jnp", "test ah, 5; jp"))) == [("SAME", "")]       # jnp: the same partition
+    assert verdicts(run(base, two("test ah, 5; jp", "test ah, 1; jne"))) == [("DIFFERENT", "nan")]  # one way's NaN arm
+    assert verdicts(run(base, two("test ah, 5; jp", "test ah, 0x41; jne")))[0][0] == "DIFFERENT"
+    assert verdicts(run(base, cmpjmp(f"fld {A}; fcomp {B}", "test ah, 5; jp"))) == [("UNKNOWN", "twice")]
+
+
+def t_lost_compare():
+    """a compare fgroup's x87 model lost (nothing loaded before it) is paired where reccmp aligned it, as a weak pair"""
+    def f(form, load="fxch st(1)"):
+        return f"{load}; fcomp dword ptr [esi + 4]; fnstsw ax; {form} 0x8; {TAIL}"
+    r = run(f("test ah, 5; jp"), f("test ah, 5; jp"))
+    assert verdicts(r) == [("SAME?", "")] and r["unparsed"] == (0, 0), (verdicts(r), r["unparsed"])
+    r = run(f("test ah, 5; jp"), f("test ah, 1; jne"))
+    assert verdicts(r) == [("DIFFERENT?", "nan")], verdicts(r)
+    r = run(f("test ah, 5; jp", "fld st(0); fxch st(1)"), f("test ah, 5; jp", "fld st(0)"))   # an fxch fewer before a compare against memory
+    assert verdicts(r) == [("UNKNOWN", "order")], verdicts(r)
+    r = run(f("test ah, 5; jp", "fld st(1); fxch st(1)"), f("test ah, 5; jp", "fld dword ptr [esi]"))   # ours is modelled: no pair
+    assert verdicts(r) == [("UNKNOWN", "unpaired")], verdicts(r)
 
 
 def t_nurndr():
