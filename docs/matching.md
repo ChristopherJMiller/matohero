@@ -3329,6 +3329,14 @@ exact; `tools/permute.py` automates some of them.
       shape differs from the PS2's (`CollideAbilityTriggerExit` shares one `NuStrIStr` call where the PS2 has
       three; the PC unrolls `CurOwner[0..5]`), the PC is the reference. MSVC canonicalises the operand order of
       simple sums and products: swapping `h + v` or `a * b` in the source never changed the code.
+  - **Round 4 (2026-12-15): 42 more, none counted.** Two new forms: a float *selector* local
+    (`TempF = 1.0f` / `expr` / `Dest`, then `Dest = blend(TempF)`) where the original sets `Dest` in each arm
+    and the blend reads its stack slot (`RenderCharInst` 83% to 92%; the giveaway was our folded constant arm,
+    an unpaired sum in fgroup); and the result built in the input's temporary (`V.x = px; ...; return
+    V.AddFwd(...)`), whose `w` the original carries from that slot (`BoxGeom::SupportPoint` +4). A one-statement
+    dot product written out, not `VuVec::Dot()`, where the original's operand order is specific
+    (`ConvexMesh::Initialise` +5). An unused 64-byte local can be what gives the original its
+    `and esp, -16` frame (`SplineEditor::DeletePoint`): check the prologue before removing one.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

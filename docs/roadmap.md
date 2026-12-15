@@ -760,6 +760,15 @@ portable platform layer for Linux.
   the original or PC-only code, and renames to the PS2's names alone change nothing (docs/matching.md, round 3).
   The untouched PS2-backed pool is spent (the 13 that no doc names were worked in rounds 1 and 2, unmoved); about
   118 xlocals candidates remain (60-93%, at most five extras): round 4 takes the next 40 of them.
+  Round 4 (2026-12-15): 42 more of them (workers r4dyno, r4game, r4sup, r4ed): **none counted**, seven raised:
+  `ToyResidentManager::RenderCharInst` 83% to 92% (a float selector local hid that the original sets the
+  destination in each arm), `ConvexMesh::Initialise` 72% to 77%, `BoxGeom::SupportPoint` 71.5% to 75.6%,
+  `GetManifoldSphereEllipse` 84.5% to 86.5%, `SimpleTerrCast` 86.7% to 88.7%, `DrawBezierLine` 69% to 71%. Most
+  extras (about 40 of 60 tested) were live in the original: removing them cost 2 to 30 points. Smoke PASS 552 s.
+  The pass is spent: yield fell from 8 counted (round 2) to 5 to 0. A NuMtxCopy `ecx`-reload lead (two
+  workers) is per-function allocator choice in 2 of 145 call sites, not order or callee knowledge
+  (build/scratch/mtxreload.py). Next: the eight functions no doc names, and strategy audit 3 (Fable,
+  build/scratch/audit3/).
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
