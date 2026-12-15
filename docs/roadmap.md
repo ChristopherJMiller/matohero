@@ -860,6 +860,23 @@ portable platform layer for Linux.
   words 0-2). `GUI_DrawTempNeedle` +0.7, a rounding fix (the half width added last, as the original; fgroup did
   not pair the sum). `cbEdCutscenePick` 61.9% to exact (one shared attach after the if/else, as the PS2). The
   seven AI-script functions: allocation only. 6215 to 6218. Bug rate in rounds 9-11: 4 in 68 functions.
+- **Round 12 (2026-12-15): twenty-nine more of the least-mentioned (four workers).** No behaviour bug in the
+  29; eight count. Exact: `fnCharAttribWeaponFireDelay` and its twin `fnCharAttribWeaponHeat` (the PS2's `ValB`
+  local for a `a == 0 ? b : a` ternary), `CheckAIMessage` (the PS2's find-or-claim flow), `FPSPlayer::ProcessWeapons`
+  (a flag set in both arms, then tested), `CShopRoom::Buy` (a tail call per arm), `edpartThingsInstanceMenu` and its
+  sibling `edpartWorldInstanceMenu` (the PS2's `present` flag). `InitBossHearts` 97.7%, effective (the PS2's store
+  order). `eduicbProcessSlider` 51.7% to 84.1%: its `dynascale * granularity` float temp checked against the
+  original's `fstp dword` spill and multiply order. `edpartSetSoundID` and its twin loop `for (j = 0; i < 4; j++)`:
+  the original's own bug (the `i < 4` test hoisted out of the inner loop), kept. 6218 to 6226.
+  Its first smoke run missed the shop door (no `CShopRoom` calls, coverage 2773, "04-shop" 0.415 where every earlier
+  round gave 0.288): three workers were building (load average about 7) and the timed walk drifted. A rerun with
+  one worker idle passed on the usual route (0.288, coverage 2807). **Run the smoke test with the workers idle**, or
+  check the scene means against the last run's: a moved "03-shop-door" mean is the walk drifting, not the code.
+- **Round 13 (2026-12-15): twenty-six more of the least-mentioned (three workers): the band is spent.** No behaviour
+  bug and nothing counted in DynoSDK (9), engine file, heap and shader code (8) or game creature, level and camera
+  code (9). Raised: `Camera::UpdatePlayerCamera` 88.3% to 91.5% (no pointer locals the PS2 lacks: the original
+  re-reads the timer field per test), `Creature::CheckFeetInWater` 42.7% to 46.6% (one slot for the scaled hit
+  vector and `hitPos`). Rounds 9-13: 4 behaviour bugs and 20 counted in 123 functions, none in the last 55.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

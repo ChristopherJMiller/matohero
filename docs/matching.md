@@ -3385,6 +3385,18 @@ exact; `tools/permute.py` automates some of them.
     file header's word indices against the `lea` of the read buffer (`LoadSample` read words 0-2, the original
     1-3). Sign-bit tests the original compiles to `test ah, ah`/`test cl, cl` come from `& 0x8000`/`& 0x80`, not
     char casts. fgroup can miss a regrouped sum inside an `(int)` cast: read the `fadd` order in the diff.
+  - **Round 12 (2026-12-15).** A conditional value the PS2 builds in a local (`ValB = a; if (ValB == 0.0f) ValB
+    = b;`) rather than a ternary: the ternary let MSVC keep the call result on the x87 stack
+    (`fnCharAttribWeaponFireDelay`). A flag the PS2 sets in both arms and tests again, not a test nested in the
+    first arm (`FPSPlayer::ProcessWeapons`). A find-or-claim result variable set at each success point and tested
+    once (`CheckAIMessage`). A float product the original computes once and spills as a dword: no named local where
+    the PS2 lists none, but check the spill is `fstp dword` (rounded to float, as a local would be) before dropping
+    the local (`eduicbProcessSlider`). Several filter tests merged into one flag the PS2 sets in each
+    (`edpartThingsInstanceMenu`). Stores in the PS2's store order (`InitBossHearts`).
+  - **Round 13 (2026-12-15).** A pointer local the PS2 lacks (`Out = &Player->field; if (*Out < a && *Out >= b)`)
+    lets MSVC CSE the second test; the original re-reads the field (`Camera::UpdatePlayerCamera`). Two named
+    vectors the original keeps in one slot (a `NuVecScale` result, later overwritten by a copy) are one local:
+    keeping both moves every later slot (`Creature::CheckFeetInWater`, frame size now the original's).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
