@@ -1805,7 +1805,6 @@ void xLevel(NUFPAR *Fp) {
     char *RemapName;
     char *UnlockName;
     char *UnlockChar;
-    int LevType;
     int Status;
     int AllMem;
     int CompleteId;
@@ -1819,10 +1818,9 @@ void xLevel(NUFPAR *Fp) {
     int Pos;
 
     NuFParGetWord(Fp);
-    Status = 0;
     char *CFGPath;
     if (CurrentLevelsAvailMatched != 0) {
-        LevType = 0;
+        Status = 0;
         UnlockName = 0;
         UnlockChar = 0;
         CompleteId = 0;
@@ -1850,17 +1848,13 @@ void xLevel(NUFPAR *Fp) {
                 CFGPath = readcfgStringAlloc(Fp->wbuff);
                 NuFParGetWord(Fp);
                 Status = ConvertNameToId(LevelStatusList, Fp->wbuff);
-                LevType = Status;
                 if (Status == -1) {
-                    LevType = 0;
                     Status = 0;
                 }
             } else {
                 Status = ConvertNameToId(LevelStatusList, Fp->wbuff);
-                LevType = Status;
                 if (Status == -1) {
                     Status = 0;
-                    LevType = 0;
                 }
                 NuFParGetWord(Fp);
                 if (NuStrNICmp("UNLOCK", Fp->wbuff, -1) == 0) {

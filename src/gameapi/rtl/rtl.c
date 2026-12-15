@@ -3103,21 +3103,18 @@ static RTL *FindNearestRTL(NUVEC *pos, int nobound) {
 static void SelectNextRTL(void) {
     RTL *next;
     int cnt;
-    char ix;
 
     if (base_rtl != NULL) {
         if (curr_rtl->next_id != -1) {
             curr_rtl = &curr_set->rtls[curr_rtl->next_id];
             return;
         }
-        ix = curr_rtl->prev_id;
         next = curr_rtl;
-        if (ix != -1) {
+        if (next->prev_id != -1) {
             do {
                 curr_rtl = next;
-                next = &curr_set->rtls[ix];
-                ix = next->prev_id;
-            } while (ix != -1);
+                next = &curr_set->rtls[next->prev_id];
+            } while (next->prev_id != -1);
         }
     } else {
         for (cnt = 0; cnt < 128; cnt++) {

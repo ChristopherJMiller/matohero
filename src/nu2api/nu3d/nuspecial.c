@@ -121,12 +121,12 @@ int NuSpecialFindMultiWC(NUGSCN *scene, NUHSPECIAL *special, char (*WCName)[20],
     int n;
     int cnt;
 
-    cnt = 0;
     sob = NULL;
     if (scene != NULL) {
         if (scene->display_list != NULL) {
             return FindMultiWCObj(scene, special, WCName, name, maxcnt);
         }
+        cnt = 0;
         sp = scene->specials;
         for (n = 0; n < scene->numspecial; sp++, sob++, n++) {
             if (WCName != NULL) {
@@ -184,12 +184,12 @@ int NuSpecialFindMulti(NUGSCN *scene, NUHSPECIAL *special, char *name, int maxcn
     int n;
     int cnt;
 
-    cnt = 0;
     sob = NULL;
     if (scene != NULL) {
         if (scene->display_list != NULL) {
             return FindMultiObj(scene, special, name, maxcnt);
         }
+        cnt = 0;
         sp = scene->specials;
         for (n = 0; n < scene->numspecial; sp++, sob++, n++) {
             if (NuStrIStr(sp->name, name) != NULL) {
