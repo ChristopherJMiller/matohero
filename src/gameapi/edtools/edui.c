@@ -2008,10 +2008,10 @@ static unsigned int eduicbProcessTextPick(EDUIMENU *m, EDUIITEM *item, float fra
 
     tp = (EDUIITEM_TEXTPICK *)item;
     if (tp->active != 0) {
-        up_pressed = 0;
-        down_pressed = 0;
-        left_pressed = 0;
         right_pressed = 0;
+        left_pressed = 0;
+        down_pressed = 0;
+        up_pressed = 0;
         if (pad->paddata_db & 0x1000) {
             up_pressed = 1;
             tp_up_rept = 20.0f;
@@ -2058,7 +2058,7 @@ static unsigned int eduicbProcessTextPick(EDUIMENU *m, EDUIITEM *item, float fra
         }
         if (down_pressed) {
             tp->y++;
-            if (tp->y > (tp->clipbuffer ? 5 : 3)) {
+            if (tp->clipbuffer ? tp->y > 5 : tp->y > 3) {
                 tp->y = 0;
             }
         }
