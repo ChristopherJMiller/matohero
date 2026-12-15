@@ -134,14 +134,12 @@ void Text3DStringEncode(unsigned char *txtin, NUWCHAR *txtout) {
 void TextDecode(unsigned char *txtin, unsigned char *txtout) {
     int j;
     char *s;
-    unsigned char *p;
 
     j = 0;
-    p = txtin;
-    while (*p != 0) {
-        if (*p == '[') {
-            p++;
-            if (*p == 'L') {
+    while (*txtin != 0) {
+        if (*txtin == '[') {
+            txtin++;
+            if (*txtin == 'L') {
                 s = GetButtonIconString(0x10,
                                         // STRING: BIONICLE 0x5d9954
                                         "P1",
@@ -151,23 +149,23 @@ void TextDecode(unsigned char *txtin, unsigned char *txtout) {
                     NuStrCpy(txtout + j, s);
                     j += NuStrLen(s);
                 }
-            } else if (*p == 'R') {
+            } else if (*txtin == 'R') {
                 s = GetButtonIconString(0x12, "P1", "P2");
                 if (j < 0x200 - NuStrLen(s)) {
                     NuStrCpy(txtout + j, s);
                     j += NuStrLen(s);
                 }
             } else {
-                p++;
+                txtin++;
                 continue;
             }
         } else {
-            txtout[j++] = *p;
+            txtout[j++] = *txtin;
             if (j >= 0x200) {
                 j = 0x1ff;
             }
         }
-        p++;
+        txtin++;
     }
     txtout[j] = 0;
 }
@@ -338,17 +336,9 @@ int FindNextBreak(unsigned char *txt, int start) {
             c = txt[start];
         }
         c = txt[start];
-        if (c == ' ' && txt[start + 1] != '!' && txt[start + 1] != '?' && txt[start + 1] != ';' &&
-            txt[start + 1] != ':') {
-            return start;
-        }
-        if (c == '.' && txt[start + 1] != '.') {
-            return start;
-        }
-        if (c == '-') {
-            return start;
-        }
-        if (c == ',') {
+        if ((c == ' ' && txt[start + 1] != '!' && txt[start + 1] != '?' && txt[start + 1] != ';' &&
+             txt[start + 1] != ':') ||
+            (c == '.' && txt[start + 1] != '.') || c == '-' || c == ',') {
             return start;
         }
         if (english && ((c <= 0x7f && !ascii) || (c >= 0x80 && ascii))) {
@@ -433,14 +423,9 @@ int FindNearestBreak(unsigned char *txt, int start) {
             break;
         }
         c = txt[after];
-        if (c == ' ' && txt[after + 1] != '!' && txt[after + 1] != '?' && txt[after + 1] != ';' &&
-            txt[after + 1] != ':') {
-            return after;
-        }
-        if (c == '.' && txt[after + 1] != '.') {
-            return after;
-        }
-        if (c == ',') {
+        if ((c == ' ' && txt[after + 1] != '!' && txt[after + 1] != '?' && txt[after + 1] != ';' &&
+             txt[after + 1] != ':') ||
+            (c == '.' && txt[after + 1] != '.') || c == ',') {
             return after;
         }
         if (english && ((c <= 0x7f && !ascii) || (c >= 0x80 && ascii))) {

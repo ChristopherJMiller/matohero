@@ -1450,6 +1450,7 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
     float result;
     float rng;
     float cosdist;
+    float d;
 
     if (check_checksum) {
         if (cnx->last_checksum == path->search_checksum) {
@@ -1458,15 +1459,13 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
         cnx->last_checksum = path->search_checksum;
     }
     if (255 != current_route && current_cnx != NULL && !(cnx->routes & (1LL << current_route))) {
-        unsigned char shared = current_cnx->ix[0];
-
-        if (shared != cnx->ix[0] && shared != cnx->ix[1]) {
-            shared = current_cnx->ix[1];
-            if (shared != cnx->ix[0] && shared != cnx->ix[1]) {
-                return 0;
-            }
+        if (current_cnx->ix[0] == cnx->ix[0] || current_cnx->ix[0] == cnx->ix[1]) {
+            node1 = &path->nodes[current_cnx->ix[0]];
+        } else if (current_cnx->ix[1] == cnx->ix[0] || current_cnx->ix[1] == cnx->ix[1]) {
+            node1 = &path->nodes[current_cnx->ix[1]];
+        } else {
+            return 0;
         }
-        node1 = &path->nodes[shared];
         if (node1 == NULL) {
             return 0;
         }
@@ -1513,15 +1512,10 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
         vec.x = p->x - node1->p.x;
         vec.z = p->z - node1->p.z;
         result = vec.x * vec.x + vec.z * vec.z;
-        if (r1 * r1 >= result) {
-            WC_FOUND();
-        }
-        return 0;
+        d = r1 * r1;
     } else {
         if (rotdp.x < 0.0f) {
-            float negx = -rotdp.x;
-
-            if (negx > r1 && negx > r2) {
+            if (-rotdp.x > r1 && -rotdp.x > r2) {
                 return 0;
             }
         } else if (rotdp.x > r1 && rotdp.x > r2) {
@@ -1547,10 +1541,7 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
                 return 0;
             }
             result = NuVecXZDistSqr(p, &node1->p, &dp);
-            if (r1 * r1 >= result) {
-                WC_FOUND();
-            }
-            return 0;
+            d = r1 * r1;
         } else if (cosdist = NU_COS_LUT(theta) * cnx->xzdist, rotdp2.z > cosdist) {
             if (p->y < node2->miny) {
                 return 0;
@@ -1559,10 +1550,7 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
                 return 0;
             }
             result = NuVecXZDistSqr(p, &node2->p, &dp);
-            if (r2 * r2 >= result) {
-                WC_FOUND();
-            }
-            return 0;
+            d = r2 * r2;
         } else {
             if (rotdp.z < r1) {
                 miny = node1->miny;
@@ -1587,6 +1575,9 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
             }
             return 0;
         }
+    }
+    if (d >= result) {
+        WC_FOUND();
     }
     return 0;
 }
