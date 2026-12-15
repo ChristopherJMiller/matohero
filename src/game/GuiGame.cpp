@@ -3271,21 +3271,25 @@ void GUI_GetNameAchieve(GUIWindow *caller, void *destination, int param) {
 
 // FUNCTION: BIONICLE 0x45ef50
 void GUI_GetLevelToUnlock(GUIWindow *caller, void *destination, int param) {
-    char *level;
+    char *LevelString;
+    NUWCHAR *stringEntry;
 
     if (theGuiMaker != NULL && TheFrontEnd != NULL) {
-        char Name[128] = {' '};
+        char tableString[128] = {' '};
 
-        level = TheFrontEnd->UnlockRoom.GetCurrentSubInfo(1);
-        if (level != NULL) {
-            RemapLevelName(level);
-            NuStrCpy(Name, level);
-            NuUnicodeToAscii(level, NuStringTableGetByName(Name));
-            RemapLevelName(level);
-            NuStrCpy(Name, level);
-            *(NUWCHAR **)destination = NuStringTableGetByName(Name);
+        LevelString = TheFrontEnd->UnlockRoom.GetCurrentSubInfo(1);
+        if (LevelString != NULL) {
+            RemapLevelName(LevelString);
+            NuStrCpy(tableString, LevelString);
+            stringEntry = NuStringTableGetByName(tableString);
         } else {
-            NuStrCpy(Name, "");
+            NuStrCpy(tableString, "");
+        }
+        if (LevelString != NULL) {
+            NuUnicodeToAscii(LevelString, stringEntry);
+            RemapLevelName(LevelString);
+            NuStrCpy(tableString, LevelString);
+            *(NUWCHAR **)destination = NuStringTableGetByName(tableString);
         }
     }
 }
@@ -4150,7 +4154,6 @@ void GUI_DrawHitZone(GUIWindow *caller, GUINamed *param) {
     NUCOLOUR32 col;
     float sin;
     float cos;
-    float ang;
     int rndrPoints[8];
     float rndrUvs[8];
     float x[4];
@@ -4160,9 +4163,8 @@ void GUI_DrawHitZone(GUIWindow *caller, GUINamed *param) {
     int j;
     GUIStyle *style;
 
-    ang = (caller->aangle[0] * 0.0027777778f) * 65536.0f;
-    sin = NU_SIN_LUT((int)ang);
-    cos = NU_SIN_LUT((int)(ang + 16384.0f));
+    sin = NU_SIN_LUT((int)((caller->aangle[0] * 0.0027777778f) * 65536.0f));
+    cos = NU_SIN_LUT((int)((caller->aangle[0] * 0.0027777778f) * 65536.0f + 16384.0f));
     rndrUvs[0] = caller->icon->u;
     rndrUvs[1] = caller->icon->v;
     rndrUvs[2] = caller->icon->u + caller->icon->w;
@@ -7010,7 +7012,6 @@ void GUI_DrawBossHealthIcon(GUIWindow *caller, GUINamed *param) {
     float barsize;
     float barHeight;
     int i;
-    int j;
     GUIIcon *icons[2];
     GUIIcon *icon;
     BOSSHEART *Heart;
@@ -7028,12 +7029,12 @@ void GUI_DrawBossHealthIcon(GUIWindow *caller, GUINamed *param) {
             Invulnerable = theCreatureManager->BossCreature->IsInvulnerable();
         } else {
             Invulnerable = 1;
-            for (j = 0; j < theCreatureManager->BossCreature->cdata->NumSubTargets; j++) {
+            for (i = 0; i < theCreatureManager->BossCreature->cdata->NumSubTargets; i++) {
                 if (Invulnerable == 0) {
                     break;
                 }
-                if (theCreatureManager->BossCreature->HitTargets[j].Enabled != 0 &&
-                    theCreatureManager->BossCreature->HitTargets[j].Active != 0) {
+                if (theCreatureManager->BossCreature->HitTargets[i].Enabled != 0 &&
+                    theCreatureManager->BossCreature->HitTargets[i].Active != 0) {
                     Invulnerable = 0;
                 }
             }

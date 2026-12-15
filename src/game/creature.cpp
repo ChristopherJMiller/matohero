@@ -2085,13 +2085,10 @@ void Creature::UpdateWeapon() {
                 }
             }
             if (CanShoot != 0) {
-                CREATUREATTACKDATA *ad = &cdata->Attacks[i];
-                AttackFn fn = *(AttackFn *)ad->Fn;
-
-                if (fn != 0) {
-                    (this->*fn)(&AttackInfo[i], ad, Flags);
+                if (*(AttackFn *)cdata->Attacks[i].Fn != 0) {
+                    (this->*(*(AttackFn *)cdata->Attacks[i].Fn))(&AttackInfo[i], &cdata->Attacks[i], Flags);
                 } else {
-                    DefaultAttack(&AttackInfo[i], ad, Flags);
+                    DefaultAttack(&AttackInfo[i], &cdata->Attacks[i], Flags);
                 }
                 AttackInfo[i].ShotsFired++;
             }
@@ -2194,15 +2191,30 @@ extern "C" void AISysCharacterSetPath(void *ai, void *path);
 extern "C" void AISysCharacterSetPathCnx(void *ai, NUVEC *pos, void *cnx, int dir);
 extern "C" void AIScriptProcessorInit(void *aisys, void *ai, void *processor, void *aicreat, char *scriptname, char *startstatename, int can_use_default_script, void *aiscript, void *startstate);
 
+/* A group's row of the AI system (AIROW) as ResetDynamicCreature fills it in: where the row's
+ * leader is and what path it is on. */
+struct DYNROW {
+    int pathinfo[6];
+    NUVEC p;
+    int roty;
+    void *nextcnx;
+    unsigned char nextdir;
+    unsigned char alive;
+    char pad[2];
+    unsigned int clockwise : 1;
+    unsigned int turning : 1;
+};
+struct DYNPATHINFO {
+    int w[6];
+};
+
 // FUNCTION: BIONICLE 0x40c1a0
 void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, char creature_set) {
-    int *pi;
-    char *grp;
     void *aisys;
     aisys = *(void **)(DAT_0064dc80 + 0x10);
     VuVec NewPos;
     VuVec v;
-    char *row;
+    DYNROW *row;
 
     ApiFlags0 |= 0x400;
     ApiFlags |= 0x1000;
@@ -2230,14 +2242,13 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     ai_state = 2;
     ai_goalr = 0.0f;
     ai_x218 = 0;
-    pi = ai_pathinfo;
-    pi[0] = 0;
-    pi[1] = 0;
-    pi[2] = 0;
-    pi[3] = 0;
-    pi[4] = 0;
+    ai_pathinfo[0] = 0;
+    ai_pathinfo[1] = 0;
+    ai_pathinfo[2] = 0;
+    ai_pathinfo[3] = 0;
+    ai_pathinfo[4] = 0;
     ai_insidenodeix = -1;
-    pi[5] = 0;
+    ai_pathinfo[5] = 0;
     ai_current_route = 0xff;
     ai_next_route = 0;
     if (NULL != pathinfo) {
@@ -2248,23 +2259,15 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     AIScriptProcessorInit(aisys, &ai_base_aiscript, &ai_base_aiscript, aicreat, scriptname, NULL, 1, NULL, NULL);
     SetAiScriptParams();
     if (ai_group != NULL) {
-        grp = (char *)ai_group;
-        *(int *)(grp + 0x4c) |= (int)((__int64)1 << ai_groupix);
-        row = (char *)ai_group + ai_formz * 0x34 + 0x54;
-        *(unsigned char *)(row + 0x2d) |= (unsigned char)((__int64)1 << (ai_groupix - *(unsigned char *)(grp + 8) * ai_formz));
+        *(int *)((char *)ai_group + 0x4c) |= (int)((__int64)1 << ai_groupix);
+        row = (DYNROW *)((char *)ai_group + ai_formz * 0x34 + 0x54);
+        row->alive |= (unsigned char)((__int64)1 << (ai_groupix - *(unsigned char *)((char *)ai_group + 8) * ai_formz));
         if (ai_formx == 0) {
-            *(float *)(row + 0x18) = ApiPos.x;
-            *(float *)(row + 0x1c) = ApiPos.y;
-            *(float *)(row + 0x20) = ApiPos.z;
-            *(int *)(row + 0x00) = ai_pathinfo[0];
-            *(int *)(row + 0x04) = ai_pathinfo[1];
-            *(int *)(row + 0x08) = ai_pathinfo[2];
-            *(int *)(row + 0x0c) = ai_pathinfo[3];
-            *(int *)(row + 0x10) = ai_pathinfo[4];
-            *(int *)(row + 0x14) = ai_pathinfo[5];
-            *(int *)(row + 0x24) = (unsigned short)ApiAngY;
-            *(unsigned int *)(row + 0x30) &= ~2;
-            *(int *)(row + 0x28) = 0;
+            row->p = ApiPos;
+            *(DYNPATHINFO *)row->pathinfo = *(DYNPATHINFO *)ai_pathinfo;
+            row->roty = (unsigned short)ApiAngY;
+            row->turning = 0;
+            row->nextcnx = NULL;
         }
     }
     Set = creature_set;
