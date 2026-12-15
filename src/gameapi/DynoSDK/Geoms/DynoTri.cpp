@@ -65,7 +65,7 @@ float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
             float v = vb * denom;
             VuVec Q;
             Q.x = ac.x * w + (v * ab.x + A.x);
-            Q.y = ac.y * w + ab.y * v + A.y;
+            Q.y = ac.y * w + (ab.y * v + A.y);
             Q.z = ac.z * w + ab.z * v + A.z;
             ClosestPoint = Q;
             VuVec D = P - ClosestPoint;
