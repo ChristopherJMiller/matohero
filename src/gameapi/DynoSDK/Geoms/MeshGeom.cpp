@@ -223,8 +223,7 @@ bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         Tri.Verts[0].y = Tri.Verts[0].y * InvScale;
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
-        VuVec Along = ScaleFwd(Result.Tofi, R.Normal);
-        VuVec NewPos = EllipseRay.Origin.AddFwd(Along);
+        VuVec NewPos = EllipseRay.Origin.AddFwd(ScaleFwd(Result.Tofi, R.Normal));
         Tri.SqrDistance(NewPos, Result.HitPoint);
         Result.HitNormal = SubFwd(NewPos, Result.HitPoint);
         Result.HitPoint.y = Result.HitPoint.y * R.YScale;

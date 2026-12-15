@@ -121,18 +121,17 @@ void ConvexMesh::UpdateMinMax() {
 
 // FUNCTION: BIONICLE 0x5abd80
 void ConvexMesh::GetMinMax(VuVec &min, VuVec &max) {
-    VuMtx *T = Transform;
     VuMtx FabsTransform;
     VuVec Rad;
-    FabsTransform.m[0][0] = AbsF(T->m[0][0]);
-    FabsTransform.m[0][1] = AbsF(T->m[0][1]);
-    FabsTransform.m[0][2] = AbsF(T->m[0][2]);
-    FabsTransform.m[1][0] = AbsF(T->m[1][0]);
-    FabsTransform.m[1][1] = AbsF(T->m[1][1]);
-    FabsTransform.m[1][2] = AbsF(T->m[1][2]);
-    FabsTransform.m[2][0] = AbsF(T->m[2][0]);
-    FabsTransform.m[2][1] = AbsF(T->m[2][1]);
-    FabsTransform.m[2][2] = AbsF(T->m[2][2]);
+    FabsTransform.m[0][0] = AbsF(Transform->m[0][0]);
+    FabsTransform.m[0][1] = AbsF(Transform->m[0][1]);
+    FabsTransform.m[0][2] = AbsF(Transform->m[0][2]);
+    FabsTransform.m[1][0] = AbsF(Transform->m[1][0]);
+    FabsTransform.m[1][1] = AbsF(Transform->m[1][1]);
+    FabsTransform.m[1][2] = AbsF(Transform->m[1][2]);
+    FabsTransform.m[2][0] = AbsF(Transform->m[2][0]);
+    FabsTransform.m[2][1] = AbsF(Transform->m[2][1]);
+    FabsTransform.m[2][2] = AbsF(Transform->m[2][2]);
     Rad.x = (FabsTransform.m[0][0] * Extents.x + FabsTransform.m[1][0] * Extents.y) + FabsTransform.m[2][0] * Extents.z;
     Rad.y = (FabsTransform.m[0][1] * Extents.x + FabsTransform.m[2][1] * Extents.z) + FabsTransform.m[1][1] * Extents.y;
     Rad.z = (FabsTransform.m[0][2] * Extents.x + FabsTransform.m[2][2] * Extents.z) + FabsTransform.m[1][2] * Extents.y;
@@ -147,14 +146,16 @@ void ConvexMesh::Initialise() {
     for (int p = 0; p < NumPolys; p++) {
         float max = -3.4028235e38f;
         float min = 3.4028235e38f;
-        for (int i = 0; i < Polys[p].NumPoints; i++) {
-            VuVec &V = Verts[Indeces[Polys[p].IndeciesIndex + i]];
-            float d = Normals[p].x * V.x + V.y * Normals[p].y + V.z * Normals[p].z;
-            if (!(max > d)) {
-                max = d;
+        int NumPoints = Polys[p].NumPoints;
+        for (int i = 0; i < NumPoints; i++) {
+            int Index = Indeces[Polys[p].IndeciesIndex + i];
+            VuVec &V = Verts[Index];
+            float fDot = Normals[p].x * V.x + V.y * Normals[p].y + V.z * Normals[p].z;
+            if (!(max > fDot)) {
+                max = fDot;
             }
-            if (!(min < d)) {
-                min = d;
+            if (!(min < fDot)) {
+                min = fDot;
             }
         }
     }
@@ -331,8 +332,7 @@ bool ConvexMesh::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         Tri.Verts[0].y = InvScale * Tri.Verts[0].y;
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
-        VuVec Along = ScaleFwd(Result.Tofi, R.Normal);
-        VuVec NewPos = EllipseRay.Origin.AddFwd(Along);
+        VuVec NewPos = EllipseRay.Origin.AddFwd(ScaleFwd(Result.Tofi, R.Normal));
         Tri.SqrDistance(NewPos, Result.HitPoint);
         Result.HitNormal = SubFwd(NewPos, Result.HitPoint);
         Result.HitPoint.y = Result.HitPoint.y * R.YScale;
