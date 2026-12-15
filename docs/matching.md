@@ -3474,6 +3474,16 @@ exact; `tools/permute.py` automates some of them.
     values meeting at a join get their own local (`value = def != NULL ? def->value : text`) for the original's
     `mov esi, edi` arm (EvaluateCondition, 93.4% to 99.8%). `p->f -= t` through an accessor can match where a
     `float *` block does not (GUIList::Render). `tools/switchscan.py` compares switch partitions in both builds.
+  - **Round 23 (2026-12-15).** Read the branch targets in a reccmp hunk before the registers: a `je` whose target
+    differs while the code around it lines up means the two builds rejoin in different places, an exit that skips
+    stores (cbPtlSelGSort) or a null test that lands on the block after it (cbPtlGSortMenu). An `f = f` arm, a
+    value "kept" across a join, is a tell: read where each `jne` lands (PCRndrBloom's stages 2 and 3 went to
+    `f = 1.0`). An inline member's body takes the PS2 callee's store order (CreatureMsgCont::Reset, exact for
+    CreatureManager::Reset). A float call result that the original pops after `fild; fmul st(1)` is a local
+    (GenericDamage). The by-value scale helper (Round 22) keeps the factor only when it is a product; a quotient
+    or a difference is consumed in every form tried. MSVC does not inline a plain member the original seems to
+    have inlined (Profile::SetRequirement). Use `orig/Bionicle.exe` by name: `orig/*.exe` also matches
+    bionicle_win2k.exe, a different build.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

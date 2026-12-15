@@ -971,6 +971,16 @@ portable platform layer for Linux.
   `ButtonWall::Process` 95.0% to 96.5% through the PS2's `ZOffset`, `GUIList::Render` 93.2% to 94.0%. No behaviour
   difference in the 35 near misses or the 30 of 38 functions at 60-80% read by hand (every compare and paired sum
   SAME). 6234 to 6238.
+- **Round 23 (2026-12-15): the nearest misses, the PS2's locals, leftovers (four workers).** Three behaviour fixes,
+  all found from where a branch lands. `cbPtlSelGSort` rewrote the sort and its generator pointer when the sort
+  chosen was already in use; the original's `je` goes to the epilogue (0x5112a4). `cbPtlGSortMenu`'s null test
+  in the original lands on the attach block (0x5196ed), so the menu is attached whatever eduiMenuCreate returns.
+  `PCRndrBloom` kept stage 1's factor for stages 2 and 3 through an `f = f` arm, where the original sends them to
+  `f = 1.0` (0x55b19c). The first two went exact, the third 64.8% to 65.7%. A scan of the PS2's locals and callees
+  against ours (317 functions, 694 leads, mostly inlined vector helpers and compiled-out debug calls) paid once:
+  `CreatureManager::Reset` exact with the inline `CreatureMsgCont::Reset` storing in the PS2's order. The
+  by-value scale helper keeps the factor only when it is a product; ProcessPush (a difference) is parked.
+  `Creature::GenericDamage` 91.7% to 92.3%. 6238 to 6240.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
