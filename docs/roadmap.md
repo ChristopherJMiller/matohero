@@ -931,6 +931,18 @@ portable platform layer for Linux.
   `NuHGobjRndrMtxDwa` 76.6% to 84.5% (the shadow loop's own counter `j`), `Camera::CalcPlayerCamera` 75.8% to 78.2%.
   No difference in the other nine. Count unchanged at 6232. With this round the PS2-paired 50-80% band has been
   read through today (73 of 78; the other five are below 50% or were done earlier).
+- **Round 19 (2026-12-15): behaviour audits of 58 functions without PS2 code (three workers, `audit.md`) and the
+  held fixes retried with permute (one worker, `held.md`).** Five behaviour fixes, all checked against the
+  original's code. `CompoundGeom::GetInertiaTensor` did not symmetrise each child's rotated tensor before the
+  parallel-axis step (0x5ab7b6; 78.6% to 91.0%). The animation key-6 curve (`V4_JOINT_KEY6`) multiplied in another
+  order (rounding; `ANI_SimpleAni3PlayerV4Joint` to exact, its `_Blend` twin too). `NuVecMtxTransformArrayPC`'s
+  tail stored `dst[0]` last (differs for an in-place transform). `eduicbProcessGradPick`'s NaN arms (held since
+  2026-12-05; permute recovered the score). Shape: `BallJoint::AddConstraints` 72.5% to 92.8% (counted, effective;
+  `C` stepped per row as the PS2), `NuPortalWhichRoom` 63.5% to 94.4%. A claimed HingeJoint bug was refuted in
+  review: the original drops a store whose slot is overwritten (`PlaneSpace`) before any read. Calibration: the
+  game audit passed `Creature::NewDefaultMove`, whose known order bug is still held; audit.md now asks for an
+  explicit read-before-write check per local. The other five held fixes did not recover with permute (2000 to
+  4000 variants each). 6232 to 6233.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -5634,15 +5646,18 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   78.6%. The fix is commit 4942897c on branch worker/r3-reorderfix (diff:
   build/scratch/r3/reorder/behaviour-fixes.diff, lost with the old machine's scratch; rebuilt 2026-12-15 by r17scan
   against today's source with the same scores: build/scratch/reorder/ReadSplineSet.diff,
-  Creature_NewDefaultMove.diff, eduicbRenderCheck.diff). Recommended: allow it, since the higher scores were
-  never honest; the same question as the entry below.
+  Creature_NewDefaultMove.diff, eduicbRenderCheck.diff; round 19 moved them to build/scratch/held/ with notes:
+  permute did not recover any of them). Recommended: allow it, since the higher scores were never honest; the same
+  question as the entry below.
 - **Another behaviour fix that lowers a score (2026-12-05):** `PC_SHADER_MATERIAL_FILTER_VIEW::Initialize`
   computes its first flag from `stage != 0` where the original tests `f & 0x10` (0x58dc70 `and esi,0x10`, the
   `je` at 0x58dc7c). Present since the hand decompilation. The fix scores 68.6% to 40.9% (the f and stage
-  registers swap); diff build/scratch/r3/small2-FilterViewInitialize-extra.diff.
+  registers swap); diff build/scratch/held/PCShaderFilterView_Initialize.diff (recreated in round 19;
+  permute's best on the fixed source 43.3%).
 - **One more behaviour fix that lowers a score (2026-12-15):** `DynoTri::SqrDistance`'s `Q.z` in the original's
   grouping, `ac.z * w + (ab.z * v + A.z)` (fgroup 1 DIFFERENT to 0), costs 82.1% to 71.7% (the frame grows by
-  0x10); its `Q.y` took the same fix at no cost. Diff: build/scratch/dropfixes/DynoTri_Qz.diff. The same
+  0x10); its `Q.y` took the same fix at no cost. Diff: build/scratch/held/DynoTri_Qz.diff (permute's best
+  on the fixed source 79.4%). The same
   question as the entries above.
 - **A volatile declaration for the memory-watch counter `DAT_0064e074` (2026-12-06):** should we test it, and
   list it as assumed if it helps? `GameSystem::MemWatchStart` (95.7%) and `MemWatchStop` (50.0%) load the
@@ -5659,7 +5674,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - **DirectX SDK (April 2006)**, the release that shipped `d3dx9_30.dll`. The game uses
   `ID3DXEffect`/`ID3DXEffectPool`/`ID3DXFont`, whose method layouts changed after the
   Dec 2002 SDK in `~/Downloads`. Needed once renderer code is reached; archive.org has it.
-- **A behaviour fix that lowers a score (2026-12-05).** `eduicbProcessGradPick` (an editor
+- **Resolved 2026-12-15 (round 19, merged at no score cost after a permute run).** ~~A behaviour fix that lowers a
+  score (2026-12-05).~~ `eduicbProcessGradPick` (an editor
   callback, `edui.c:2485`, `2496`) sends NaN to the other arm from the original at both of its
   range tests. Written `!(lo > v)` and `!(hi < v)`, both match the original's NaN arms (nanarm
   SAME), but the function's score falls 56.07% to 53.28% (our layout already differs there, and
@@ -5667,7 +5683,7 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   the fix is not merged (diff: `build/scratch/r3/gradpick-nan.diff`). Should behaviour fixes to
   uncounted functions be allowed to lower their score (for example with an explicit accept list
   in `tools/workspace.py merge`)? Until then they wait. Two rounding fixes wait on the same
-  question: `PCStencilEllipsoid` 44.81% to 42.73% (three dots grouped (z + x) + y as the original;
+  question (still open; their diffs were lost with the old machine's scratch, to be recreated): `PCStencilEllipsoid` 44.81% to 42.73% (three dots grouped (z + x) + y as the original;
   `build/scratch/r3/ellipsoid-rounding.diff`) and `PCRndrDrawItemFaceOn` 68.99% to 57.68% (the third
   vertex (rot + u) + r; `build/scratch/r3/faceon-rounding.diff`). Related, smaller: `strstr` (98.5%) differs
   only by its `jmp` into the middle of `strchr` (the CRT's own tail sharing); a counting rule for a

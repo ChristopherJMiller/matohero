@@ -3436,6 +3436,13 @@ exact; `tools/permute.py` automates some of them.
     on a behaviour fix's source can recover its score cost (`DebugSimpleTerrCast`: 65.2% to 76.2%, above the old
     74.4%): run one before holding a fix as a diff. Copy-pasted siblings (`Debug*`) can carry stores the original
     lacks: compare the store sets.
+  - **Round 19 (2026-12-15).** A missing store is a behaviour difference only if the slot is read before its next
+    write (HingeJoint: the original drops `LeverB.z`, then `PlaneSpace` overwrites all of `LeverB`). By-eye audits
+    miss order bugs (a whole-struct copy before its members are set): list each local's stores and loads in order
+    on both sides. `x * k * d` without parentheses can compile as `(x * d) * k`; write the original's grouping
+    explicitly and check with fgroup (`V4_JOINT_KEY6`). An index re-evaluated at each use (`rooms[room_list[1]]`)
+    rather than hoisted into a pointer moved `NuPortalWhichRoom` 31 points. A Constraint writer that steps `C++`
+    per row, as the PS2 does, took `BallJoint::AddConstraints` from 72.5% to 92.8%.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
