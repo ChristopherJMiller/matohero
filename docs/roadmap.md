@@ -952,6 +952,15 @@ portable platform layer for Linux.
   2026-12-05; recovered, 69.0% to 76.9% for FaceOn); `NuPartDrawBatch`'s debris height, where MSVC had factored
   `dt` out of the sum. Shape: `PickupManager::Render` 85.9% to 92.8%, `FrontEnd::Process` 81.3% to 86.1%. About 22
   of the 35 game functions at 80-90% had only a token-level pass (carried to round 21). Count unchanged at 6233.
+- **Round 21 (2026-12-15): unpaired float sums, the 80-90% band, near misses (four workers).** Two behaviour fixes and
+  one exact. `NuSoundPlayStereoV` ended its argument list at a NULL token, where the original's jump table sends
+  tokens 0 and 1 to the loop tail and reads the next one (found by comparing the switch tables; today's callers
+  pass NULL then END, so no current output changes). `NuDisplayListUpdateSpecial`'s y and z extent rows were
+  grouped `(z + y) + x` against the original's `(x + z) + y` (79.3% to 80.6%). Every one of the 61 functions with
+  sums fgroup cannot pair was triaged: that was the only rounding difference (about 60 entries are commutations,
+  about 170 the tool's limits). `CreatureSet::Update` exact through the PS2's inline `GetNumCreatures`;
+  `NuPSFileOpen` 81.5% to 84.0%. No difference in the other 25 engine and 20 game functions at 80-90% (two game
+  ones not reached) or the 28 near misses reached. 6233 to 6234.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

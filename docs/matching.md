@@ -3451,6 +3451,17 @@ exact; `tools/permute.py` automates some of them.
     original's interleaved dword moves where `*(VuVec *)` gives field moves (+6.9). A float ternary keeps the value
     on the x87 stack where `d = x; if (c) d = ...` reloads it (+3.4). An early `return` against the original's
     `je` to a shared tail is a behaviour difference when the tail has a side effect.
+  - **Round 21 (2026-12-15).** Compare switch jump tables entry by entry: which case values share a target and
+    which go to the default is behaviour (NuSoundPlayStereoV's NULL token). MSVC drops empty `case` labels and
+    `default: break`, rebasing the table at the lowest real case (`add reg, -2; cmp reg, 0xa`); a `goto` to a
+    label at the loop tail keeps the 0-based table and the original's `cmp reg, 0xc`. A small member the PS2
+    calls but our source computes inline through a local the PS2's local list lacks was inlined on PC: write it
+    as an `__inline` member and call it (CreatureSet::GetNumCreatures, exact). `0.0f < x` and `x > 0.0f` give
+    different instructions (`fld 0.0; fcomp x; test ah, 5` against `fcomp 0.0; test ah, 0x41`) with the same
+    NaN behaviour. A change that shortens the function can lower reccmp's score though its region became exact
+    (the tail comparison is truncated). Open: the original keeps a vector's scale factor on the x87 stack for
+    every component (`fld c; fmul st(1); fstp c`, then `fstp st(0)`), where ours consumes it with `fmul [mem]`
+    (ProcessPush, NewStatusAchievements::Render, NewStatusGoldCanisters::Render).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
