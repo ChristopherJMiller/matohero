@@ -121,10 +121,10 @@ struct CreatureMsgCont {
     }
     void Process();
     void Reset() {
-        iFlags = 0;
         mpArea1 = NULL;
         mpArea2 = NULL;
         iMode = 0;
+        iFlags = 0;
         memset(mcMessage, 0, sizeof(mcMessage));
     }
 };
