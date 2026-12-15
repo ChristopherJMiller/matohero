@@ -1084,10 +1084,12 @@ GAMEACT(SetTargetable) {
             if (nparams > 0) {
                 if (AIParamToFloatEx(ai, processor, params[0]) == 0.0f) {
                     cr->Targetable = 0;
-                    return 1;
+                } else {
+                    cr->Targetable = 1;
                 }
+            } else {
+                cr->Targetable = 1;
             }
-            cr->Targetable = 1;
         }
         return 1;
     }

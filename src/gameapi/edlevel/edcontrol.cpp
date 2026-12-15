@@ -69,18 +69,18 @@ int EdRenderControlText(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int
     item->yp = y;
     h = (int)(NuQFntHeight(system_qfont) * 0.15625f);
     yoff = (int)(NuQFntHeight(system_qfont) * 0.125f + NuQFntBaseline(system_qfont));
-    NuRndrRect2di(x * 16, y * 8, w * 16, h * 8, item->attr.bcol[item->highlight & 1], uimtls[ui_bgmtl]);
+    NuRndrRect2di(x << 4, y << 3, w << 4, h << 3, item->attr.bcol[item->highlight & 1], uimtls[ui_bgmtl]);
     NuQFntSet(system_qfont);
     NuQFntSetColour(system_qfont, item->attr.acol[item->highlight & 1]);
     switch (item->text_alignment) {
     case 0:
-        NuQFntPrintEx(system_qfont, x * 16, y * 8 + yoff, 0, text);
+        NuQFntPrintEx(system_qfont, x << 4, yoff + (y << 3), 0, text);
         break;
     case 1:
-        NuQFntPrintEx(system_qfont, (x + w) * 16, y * 8 + yoff, 1, text);
+        NuQFntPrintEx(system_qfont, (x + w) << 4, yoff + (y << 3), 1, text);
         break;
     default:
-        NuQFntPrintEx(system_qfont, (w + 2 * x) * 8, y * 8 + yoff, item->text_alignment, text);
+        NuQFntPrintEx(system_qfont, (x * 2 + w) << 3, yoff + (y << 3), item->text_alignment, text);
         break;
     }
     return h;
