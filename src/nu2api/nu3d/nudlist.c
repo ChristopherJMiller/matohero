@@ -557,8 +557,9 @@ void NuDisplayListUpdateSpecial(NUHSPECIAL *hspec) {
     FabsTransform.m._21 = NuFabs(mtx_a.m._21);
     FabsTransform.m._22 = NuFabs(mtx_a.m._22);
     x = FabsTransform.m._00 * extents.v.x + FabsTransform.m._10 * extents.v.y + FabsTransform.m._20 * extents.v.z;
-    y = FabsTransform.m._01 * extents.v.x + FabsTransform.m._11 * extents.v.y + FabsTransform.m._21 * extents.v.z;
-    extents.v.z = FabsTransform.m._02 * extents.v.x + FabsTransform.m._12 * extents.v.y + FabsTransform.m._22 * extents.v.z;
+    /* The original adds the y and z rows as (x term + z term) + y term (0x554804, 0x554837); x is left to MSVC. */
+    y = (FabsTransform.m._01 * extents.v.x + FabsTransform.m._21 * extents.v.z) + FabsTransform.m._11 * extents.v.y;
+    extents.v.z = (FabsTransform.m._02 * extents.v.x + FabsTransform.m._22 * extents.v.z) + FabsTransform.m._12 * extents.v.y;
     extents.v.x = x;
     extents.v.y = y;
     NuVecMtxTransform(&centre.v, &centre.v, &mtx_a.m);
