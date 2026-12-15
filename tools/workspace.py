@@ -9,7 +9,7 @@
   tools/workspace.py remove NAME [NAME ...]   delete workspaces (branches stay unless
                                               --delete-branch)
 
-Workspaces live next to the main tree in BiHeroes-worktrees/ (BH_WORKTREES). Each has
+Workspaces live next to the main tree in <tree>-worktrees/ (BH_WORKTREES). Each has
 symlinks to the main tree's read-only data (orig, .venv, toolchain/msvc71 and the
 compiler's Wine prefix), its own copy of the Ghidra project (headless Ghidra locks a
 project even read-only), reccmp yml files with relative paths, and a copy of the seed's

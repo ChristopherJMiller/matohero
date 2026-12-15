@@ -32,8 +32,10 @@ portable platform layer for Linux.
    The hook test is the gameplay smoke test in `docs/running.md`. The level must render
    (the screenshot at 120 s scores about 0.2, not about 0). A unit's new functions should
    show calls in `run/game/bhhook-trace.txt` where they're reachable by then.
-3. Commit with a descriptive message and push `main` to origin as you go (Chris, 2026-11-29; no
-   signing). Never force-push or rewrite pushed history; push only `main`, not worker branches.
+3. Commit with a descriptive message and push `main` to origin as you go (Chris, 2026-11-29).
+   Never force-push or rewrite pushed history; push only `main`, not worker branches. On the
+   devbox VM (since 2026-12-15) commits are GPG-signed: if signing fails, ask Chris to run
+   `gpg-unlock`; never bypass it.
 4. Update the queue below (check off, add follow-ups), run `tools/progress.py` to
    refresh `docs/progress.md`, and update docs for anything learned.
 5. If blocked on something only Chris can provide or decide, add it to **Needs from
@@ -708,7 +710,9 @@ portable platform layer for Linux.
   Found on the way (not caused by it): verdicts depend on check order (`NODES` is process-global, operands sort
   by node id), so a scan diff holds for one order only; `RadarMap::BGLoadMapSegment` (0x596a30) counts through
   a proof found in progress.py's order and is UNPROVEN alone (incomplete, not unsound). Follow-up tool task: r3-dforder
-  running (measure, make verdicts order-independent with no counted function lost, then a Fable audit).
+  (measure, make verdicts order-independent with no counted function lost, then a Fable audit): written
+  (e04227f on worker/r3-dforder: content-hash node ids, program-order effect matching, VER_CROSS, learnable()
+  probes; 0 order-dependent verdicts, +0x530af0 counted); Fable audit running (2026-12-15).
 - Call-count scan (build/scratch/r3/callcount/scan.py; the register-role research's follow-up): 32 partials at
   80%+ call some paired callee a different number of times than the original; 16 uncounted. 14 given to
   r3-callcount: done, one behaviour fix (LegoPickupScreen::Process: the facing test sends NaN to the pickup arm,
@@ -717,10 +721,14 @@ portable platform layer for Linux.
   Its open question, the unrotated call loop of xRefScript/xDeriveFromScript, was answered by r3-loopshape:
   the PS2's `while (!finished && NuFParGetWord(fp))`; both 100% (exact 5818 -> 5820). A scan of the other 18
   partials with a `while (call)` loop found no more of the pattern.
-- PS2 control flow as ground truth (r3-ps2flow, running): workers took locals and types from the PS2 dump but
+- PS2 control flow as ground truth (r3-ps2flow): workers took locals and types from the PS2 dump but
   rarely read its code; GCC keeps loop headers, conditions, arm order and early exits close to the source.
   Scan: uncounted 60%+ functions whose call order differs between the original and ours; then rewrite the best
-  to the PS2 disassembly's control flow (the PC original stays the judge).
+  to the PS2 disassembly's control flow (the PC original stays the judge). Batch 1 merged (2026-12-15, from the
+  pushed branch): `NuHGobjEvalAnim2Root` exact, `LegoPickupScreen::Process` 86.05% to 86.72%; the rowlett WIP
+  (ProcessContextMovement's outer arms swapped) dropped it 80.8% to 57.1% and was discarded. Batch 2 running:
+  the scan (build/scratch/ps2flow/scan.py, regenerated: 30 functions, 24 with a PS2 counterpart) split over
+  four Sonnet workers (flowlev, flowgame, flowapi, flowdyno; brief build/scratch/briefs/ps2flow.md).
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -5461,3 +5469,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - **2026-11-29:** Chris approved deleting the accidental save (`savegame_0`, deleted) and running
   the unhooked original for the smoke route's reference screenshots as needed
   (`tools/smoke.py --original --update-ref`, build/smoke-ref/).
+- **2026-12-15: moved to the devbox VM** (rowlett retired 2026-12-12). Rebuilt from the README: the No-DRM ISO
+  and the PS2 prototype (`tools/extract_orig.py`, all SHA-1s ok), VS2003 + SP1 from archive.org
+  (`tools/setup_msvc.py`, cl 13.10.6030), Ghidra import/export/names, smoke references from the original
+  (18/18). The rebuilt tree reproduces staging's 6177 exactly. `build/scratch/` (notes, briefs, diffs cited
+  above, e.g. the behaviour-fix diffs under Needs from Chris) did not carry over; only pushed branches did.
+  Game runs stay headless (Xvfb: `tools/smoke.py`, `tools/rungame --headless`), never on the desktop session
+  (Chris).

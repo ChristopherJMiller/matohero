@@ -40,7 +40,7 @@ for being near gave 0 gains: their residue was register, slot and layout choice.
 tools/workspace.py create nurndr3 pcapi d3dcalls   # ~5 s, plus a build of main if it moved
 ```
 
-Each name gets `../BiHeroes-worktrees/<name>` on branch `worker/<name>`, off `main`
+Each name gets `../<tree>-worktrees/<name>` (`<tree>` is the main tree's directory name: `../matohero-worktrees/<name>` here) on branch `worker/<name>`, off `main`
 (`--base` for another commit). In it:
 
 - symlinks to the main tree's read-only data: `orig`, `.venv`, `toolchain/msvc71` and the
@@ -51,7 +51,7 @@ Each name gets `../BiHeroes-worktrees/<name>` on branch `worker/<name>`, off `ma
 - `reccmp-user.yml` and `reccmp-build.yml` with relative paths (`tools/reccmp` writes these
   in any tree that lacks them, and refuses a `reccmp-build.yml` pointing at another tree);
 - `build/` copied from the seed, so the first build only links, and
-  `build/report.base.json` to compare against. The seed (`../BiHeroes-worktrees/.seed`) is
+  `build/report.base.json` to compare against. The seed (`../<tree>-worktrees/.seed`) is
   a clean worktree of the same commit, built and compared; `create` brings it up to date
   first. No game copy: `run/` exists only in the main tree.
 
@@ -65,7 +65,7 @@ already merged.
 
 ## What a worker does
 
-Every command runs in its own workspace (`cd ~/Games/BiHeroes-worktrees/<name> && …`;
+Every command runs in its own workspace (`cd ../matohero-worktrees/<name> && …`;
 subagent shells don't keep a working directory):
 
 ```sh
@@ -171,7 +171,7 @@ git merge --ff-only staging             # in the main tree
 `list` also checks annotations across workspaces: an address added by two workers, or one
 a worker's changes would collide with on `main` as it is now.
 
-`merge` works in a staging worktree (`../BiHeroes-worktrees/staging`, branch `staging`,
+`merge` works in a staging worktree (`../<tree>-worktrees/staging`, branch `staging`,
 created on first use). It first fast-forwards staging to `main` if `main` has moved
 (it refuses if the two have diverged), builds a baseline report if staging has none for its
 HEAD, then squash-merges `worker/<name>` and checks:
