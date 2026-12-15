@@ -1287,7 +1287,7 @@ extern "C" void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...) {
             switch (tok) {
             case NUSOUNDPLAYTOK_NULL:
             case NUSOUNDPLAYTOK_END:
-                goto done;
+                goto next;
             case NUSOUNDPLAYTOK_STEREOSTREAM:
                 i.stereostream = va_arg(args, int);
                 break;
@@ -1323,9 +1323,9 @@ extern "C" void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...) {
                 i.Pitch = 0;
                 break;
             }
+        next:
             tok = (NUSOUNDPLAYTOK)va_arg(args, int);
         }
-    done:
         i.SSampleR = sampleR;
         i.SSampleL = sampleL;
         if (sampleR == -1) {

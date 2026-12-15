@@ -88,6 +88,7 @@ int NuPSFileOpen(char *filename, int flag) {
     char *mode;
     int fd;
 
+    mode = (char *)flag;
     switch (flag) {
     case 0:
         // STRING: BIONICLE 0x5df464
@@ -100,9 +101,6 @@ int NuPSFileOpen(char *filename, int flag) {
     case 2:
         // STRING: BIONICLE 0x5e0924
         mode = "ab+";
-        break;
-    default:
-        mode = (char *)flag;
         break;
     }
     fd = GetFreeHandle();
