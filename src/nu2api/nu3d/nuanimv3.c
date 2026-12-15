@@ -479,9 +479,9 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
                     Results[1] = InvBlend * Results[1];
                     Results[2] = InvBlend * Results[2];
                     if (Trans1 != NULL) {
-                        Trans1->x = 0.0f;
                         Trans1->z = 0.0f;
                         Trans1->y = 0.0f;
+                        Trans1->x = 0.0f;
                         Trans1 = NULL;
                         Results += 3;
                         KeyTypes += 3;

@@ -949,17 +949,16 @@ extern "C" void PCRndrBloom(float threshold) {
         weights[3] = 1.4f;
         for (i = 0; i < 4; i++) {
             effect->SetTexture("textureDiffuse", NuTexGetD3DTexture(pc_bloom_rt[i]));
-            if (i != 0) {
-                if (i == 1) {
-                    if (threshold > 0.0f && threshold < 1.0f) {
-                        f = 1.0f / (1.0f - threshold);
-                    }
-                    hipass[0] = hipass[1] = hipass[2] = 0.0f;
-                }
-                f = f;
-            } else {
+            if (i == 0) {
                 hipass[0] = hipass[1] = hipass[2] = threshold;
                 hipass[3] = 0.0f;
+                f = 1.0f;
+            } else if (i == 1) {
+                if (threshold > 0.0f && threshold < 1.0f) {
+                    f = 1.0f / (1.0f - threshold);
+                }
+                hipass[0] = hipass[1] = hipass[2] = 0.0f;
+            } else {
                 f = 1.0f;
             }
             gaussian0[0] = gaussian0[1] = gaussian0[2] = gaussian0[3] = (1.0f / 6.0f) * (f * weights[i]);

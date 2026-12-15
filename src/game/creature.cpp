@@ -3964,7 +3964,8 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
             // STRING: BIONICLE 0x5c8690
             VFX_TriggerByName("PLAYER_HIT", (NUMTX *)&TERRCHAR(this).Mtx);
             PadRumble(jpad[0], 0.05f, 0x2d, 0.05f, 0);
-            *HealthPntr = *HealthPntr - (int)(TheProfile.GetToaStrengthLevel(DAT_00652cbc->CurrentCharacterSlot) * (float)Damage);
+            mul = TheProfile.GetToaStrengthLevel(DAT_00652cbc->CurrentCharacterSlot);
+            *HealthPntr = *HealthPntr - (int)(mul * (float)Damage);
             DAT_00652cbc->SetHealth((float)*HealthPntr, 0);
             *HealthPntr = (int)DAT_00652cbc->PlayerHealth;
         } else if (CanDamage != 0) {
