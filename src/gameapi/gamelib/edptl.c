@@ -1908,9 +1908,9 @@ void cbPtlSelGSort(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
                 dt->numghosts = 0;
                 dt->ramptime = 0.0f;
             }
+            dt->gensort = item->uval;
+            debkeydata[edpp_ptls[edpp_curr].handle].genptr = gensorttab[item->uval];
         }
-        dt->gensort = item->uval;
-        debkeydata[edpp_ptls[edpp_curr].handle].genptr = gensorttab[item->uval];
     }
 }
 
@@ -5263,10 +5263,10 @@ void cbPtlGSortMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
                 eduiMenuAddItem(ptlgsortmenu,
                                 eduiItemCheckCreate(12, &attr, dt->gensort == 12, 1, cbPtlSelGSort, "Star Radial"));
             }
-            eduiMenuAttach(menu, ptlgsortmenu);
-            ptlgsortmenu->x = menu->x + 10;
-            ptlgsortmenu->y = menu->y + 40;
         }
+        eduiMenuAttach(menu, ptlgsortmenu);
+        ptlgsortmenu->x = menu->x + 10;
+        ptlgsortmenu->y = menu->y + 40;
     }
 }
 
