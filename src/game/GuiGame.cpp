@@ -7324,27 +7324,30 @@ void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param) {
             goldLevel = 0.0f;
         }
         NewSeekHalfLife(&animGoldLevel, goldLevel, CALCPOW_0_5f);
+        barGoldLevel = 0.0f;
         if ((int)param == 1) {
             if (animGoldLevel < 0.5f) {
-                barGoldLevel = 0.0f;
+                barScale = barGoldLevel * caller->w;
                 barHeight = caller->h;
             } else {
                 barGoldLevel = (animGoldLevel - 0.5f) * 2.0f;
+                barScale = barGoldLevel * caller->w;
                 barHeight = caller->h;
             }
         } else if ((int)param != 2) {
             barHeight = caller->h;
-            barGoldLevel = goldLevel;
+            barScale = goldLevel * caller->w;
         } else {
             if (animGoldLevel > 0.5f) {
                 barGoldLevel = 1.0f;
+                barScale = barGoldLevel * caller->w;
                 barHeight = caller->h;
             } else {
                 barGoldLevel = animGoldLevel * 2.0f;
+                barScale = barGoldLevel * caller->w;
                 barHeight = caller->h;
             }
         }
-        barScale = barGoldLevel * caller->w;
         theGuiMaker->DrawBox(-(caller->w * scaleup), -(caller->h * scaleup), barScale, barHeight, caller->icon->u,
                              caller->icon->v, caller->icon->u + barGoldLevel * caller->icon->w,
                              caller->icon->v + caller->icon->h, 0.0f, 0.0f, 0.0f, 0x80808080,

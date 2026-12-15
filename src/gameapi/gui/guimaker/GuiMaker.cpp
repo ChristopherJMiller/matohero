@@ -861,99 +861,95 @@ void GUIMaker::RegisterPakFile(char bank, char *name, char perm) {
 // FUNCTION: BIONICLE 0x4b5f00
 int GUIMaker::PreScanStringW(NUWCHAR *txt, char *dest_code, NUWCHAR *dest_string) {
     NUWCHAR code[66];
-    NUWCHAR str[514];
-    int ci = 0;
-    int si = 0;
-    int depth = 0;
-    int ret = -1;
-    NUWCHAR c = *txt;
+    NUWCHAR noncode[514];
+    NUWCHAR *wch = txt;
+    int code_length = 0;
+    int noncode_length = 0;
+    int status = 0;
+    int found_code = -1;
 
-    while (1) {
-        if (c == 0) {
-            code[ci] = 0;
-            str[si] = 0;
-            if (ret >= 0) {
-                if (dest_code != NULL) {
-                    NuUnicodeToAscii(dest_code, code);
-                }
-                if (dest_string != NULL) {
-                    NuStrCpyW(dest_string, str);
-                }
-                return ret;
-            }
-            return -1;
-        }
-        if (c == '[') {
-            if (depth < 2) {
-                depth++;
+    while (*wch != 0) {
+        if (*wch == '[') {
+            if (status < 2) {
+                status++;
                 goto next;
             }
-        } else if (c == ']' && depth > 0) {
-            depth--;
+        } else if (*wch == ']' && status > 0) {
+            status--;
             goto next;
         }
-        if (depth == 2) {
-            if (ci <= 0x40) {
-                code[ci] = c;
-                ci++;
-                ret = si;
+        if (status == 2) {
+            if (code_length <= 0x40) {
+                code[code_length] = *wch;
+                code_length++;
+                found_code = noncode_length;
             }
-        } else if (depth == 0 && si <= 0x200) {
-            str[si] = c;
-            si++;
+        } else if (status == 0 && noncode_length <= 0x200) {
+            noncode[noncode_length] = *wch;
+            noncode_length++;
         }
     next:
-        c = *++txt;
+        wch++;
     }
+    code[code_length] = 0;
+    noncode[noncode_length] = 0;
+    if (found_code >= 0) {
+        if (dest_code != NULL) {
+            NuUnicodeToAscii(dest_code, code);
+        }
+        if (dest_string != NULL) {
+            NuStrCpyW(dest_string, noncode);
+        }
+        return found_code;
+    }
+    return -1;
 }
 
 // FUNCTION: BIONICLE 0x4b6000
 int GUIMaker::PreScanString(char *txt, char *dest_code, char *dest_string) {
     char code[68];
-    char str[516];
-    int ci = 0;
-    int si = 0;
-    int depth = 0;
-    int ret = -1;
-    char c = *txt;
+    char noncode[516];
+    char *ch = txt;
+    int code_length = 0;
+    int noncode_length = 0;
+    int status = 0;
+    int found_code = -1;
 
-    while (1) {
-        if (c == '\0') {
-            code[ci] = '\0';
-            str[si] = '\0';
-            if (ret >= 0) {
-                if (dest_code != NULL) {
-                    NuStrCpy(dest_code, code);
-                }
-                if (dest_string != NULL) {
-                    NuStrCpy(dest_string, str);
-                }
-                return ret;
-            }
-            return -1;
-        }
-        if (c == '[') {
-            if (depth < 2) {
-                depth++;
+    while (*ch != '\0') {
+        if (*ch == '[') {
+            if (status < 2) {
+                status++;
                 goto next;
             }
-        } else if (c == ']' && depth > 0) {
-            depth--;
+        } else if (*ch == ']' && status > 0) {
+            status--;
             goto next;
         }
-        if (depth == 2) {
-            if (ci <= 0x40) {
-                code[ci] = c;
-                ci++;
-                ret = si;
+        if (status == 2) {
+            if (code_length <= 0x40) {
+                code[code_length] = *ch;
+                code_length++;
+                found_code = noncode_length;
             }
-        } else if (depth == 0 && si <= 0x200) {
-            str[si] = c;
-            si++;
+        } else if (status == 0 && noncode_length <= 0x200) {
+            noncode[noncode_length] = *ch;
+            noncode_length++;
         }
     next:
-        c = *++txt;
+        ch++;
     }
+    code[code_length] = '\0';
+    noncode[noncode_length] = '\0';
+    if (found_code >= 0) {
+        if (dest_code != NULL) {
+            NuStrCpy(dest_code, code);
+        }
+        if (dest_string != NULL) {
+            NuStrCpy(dest_string, noncode);
+        }
+        return found_code;
+    }
+    return -1;
 }
 
 // FUNCTION: BIONICLE 0x4b60e0

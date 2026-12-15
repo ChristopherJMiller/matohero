@@ -89,35 +89,27 @@ static __inline int LocalStrLen(char *str) {
 // FUNCTION: BIONICLE 0x439ca0
 int GameAI::GetAllSplinePaths(char *name, BIOSPLINE **ppSplines, int maxsplines) {
     int i = 0;
-    int count = 0;
-    char *e = name;
-    char c;
+    int nFound = 0;
     int len;
 
-    do {
-        c = *e;
-        e++;
-    } while (c != '\0');
-    len = e - (name + 1);
-
+    len = strlen(name);
     if (maxsplines <= 0) {
         return 0;
     }
     if (NumAiSplines >= 0) {
         do {
             if (AiSplines[i] != NULL && NuStrNICmp(AiSplines[i]->Name, name, len) == 0) {
-                *ppSplines = AiSplines[i];
-                count++;
-                ppSplines++;
+                nFound++;
                 maxsplines--;
+                *ppSplines++ = AiSplines[i];
                 if (maxsplines <= 0) {
-                    return count;
+                    break;
                 }
             }
             i++;
         } while (i <= NumAiSplines);
     }
-    return count;
+    return nFound;
 }
 
 // FUNCTION: BIONICLE 0x439d40
