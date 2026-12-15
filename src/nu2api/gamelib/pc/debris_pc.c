@@ -557,7 +557,7 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
         if ((idx & 0xffffffc0) == 0) {
             used = 1;
             pos.x = dt * deb->mx + deb->x;
-            pos.y = debris_gravity_scale * dt * dt * g + deb->my * dt + deb->y;
+            pos.y = ((debris_gravity_scale * dt) * dt * g + (deb->my * dt)) + deb->y;
             pos.z = dt * deb->mz + deb->z;
             debris_mtx._30 = pos.x * mtx->_00 + pos.y * mtx->_10 + pos.z * mtx->_20 + mtx->_30;
             debris_mtx._31 = pos.x * mtx->_01 + pos.y * mtx->_11 + pos.z * mtx->_21 + mtx->_31;
