@@ -1362,18 +1362,8 @@ GUIStyle *GUIMaker::FindStyle(char *name) {
 GUIWindow *GUIMaker::FindWindowIncChildren(char *name) {
     for (int i = 0; i < m_DataBankCount; i++) {
         for (GUINamed *w = m_DataBank[i].windows.head; w != NULL; w = w->next) {
-            GUIWindow *found = NULL;
+            GUIWindow *found = ((GUIWindow *)w)->FindChildInline(name);
 
-            if (w->name_gui != NULL && NuStrICmp(w->name_gui, name) == 0) {
-                found = (GUIWindow *)w;
-            } else {
-                for (GUINamed *c = ((GUIWindow *)w)->childList.head; c != NULL; c = c->next) {
-                    found = ((GUIWindow *)c)->FindChild(name);
-                    if (found != NULL) {
-                        break;
-                    }
-                }
-            }
             if (found != NULL) {
                 return found;
             }

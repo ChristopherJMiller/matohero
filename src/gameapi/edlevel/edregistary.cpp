@@ -356,17 +356,17 @@ void EdRegistary::RegisterBaseTypes() {
     // "Char" is 0x5dc058 (annotated in edptl.c)
     EdType_Char = RegisterType("Char", 1, SerialiseChar);
     // STRING: BIONICLE 0x5dc050
-    EdType_Short = RegisterType("Short", 2, SerialiseShort);
+    EdType_Short = RegisterType("Short", 2, SerialiseInt);
     // STRING: BIONICLE 0x5c9dc8
     EdType_Int = RegisterType("Int", 4, SerialiseInt);
     // STRING: BIONICLE 0x5c9e14
-    EdType_Float = RegisterType("Float", 4, SerialiseFloat);
+    EdType_Float = RegisterType("Float", 4, SerialiseInt);
     // STRING: BIONICLE 0x5c9e68
     EdType_VuVec = RegisterType("VuVec", 0x10, SerialiseVuVec);
     // STRING: BIONICLE 0x5dbfc0
     EdType_VuMtx = RegisterType("VuMtx", 0x40, SerialiseVuMtx);
     // STRING: BIONICLE 0x5dc048
-    EdType_Enumeration = RegisterType("Enum", 4, SerialiseEnumeration);
+    EdType_Enumeration = RegisterType("Enum", 4, SerialiseInt);
     // STRING: BIONICLE 0x5dbfa4
     EdType_String = RegisterType("String", -1, SerialiseString);
     // STRING: BIONICLE 0x5dbfac

@@ -642,6 +642,20 @@ public:
     void SetQuery(char *text, QUERYTYPE type, int param);
     void SetParentAnimated();
     GUIWindow *FindChild(char *tname);
+    /* FindChild's body, for the caller that inlines it. */
+    __forceinline GUIWindow *FindChildInline(char *tname) {
+        if (name_gui != NULL && NuStrICmp(name_gui, tname) == 0) {
+            return this;
+        }
+        for (GUINamed *c = childList.head; c != NULL; c = c->next) {
+            GUIWindow *found = ((GUIWindow *)c)->FindChild(tname);
+
+            if (found != NULL) {
+                return found;
+            }
+        }
+        return NULL;
+    }
     int GetDepthFromParent();
     /* GetDepthFromParent's body, for the callers that inline it. */
     __forceinline int GetDepthInline() {
