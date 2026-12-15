@@ -2419,7 +2419,6 @@ void ToyResidentManager::LoadFixPirakaMaterialScene(VARIPTR *Buffer, VARIPTR End
     char Name[128];
     unsigned int shaders[5];
     unsigned int flags;
-    NUMTL **pm;
 
     if (PirakaScene == NULL) {
         if (RequestPirakaCharacterIndx != 13) {
@@ -2435,14 +2434,13 @@ void ToyResidentManager::LoadFixPirakaMaterialScene(VARIPTR *Buffer, VARIPTR End
         BodyMtl[RequestPirakaCharacterIndx]->sort_pri = 0xd2;
         BodyMtl[RequestPirakaCharacterIndx]->attrib.alpha = 1;
         flags = BodyMtl[RequestPirakaCharacterIndx]->shader_flags;
-        pm = &BodyMtl[RequestPirakaCharacterIndx];
         shaders[0] = flags | 0x28000;
         flags = shaders[0] & 0xffffffdf;
         shaders[1] = flags | 0x400000;
         shaders[2] = flags;
-        shaders[3] = ((*pm)->shader_flags & 0xfffd7fff) | 0x20;
-        shaders[4] = (*pm)->shader_flags | 0x428020;
-        CreateVariants3(*pm, shaders, 5);
+        shaders[3] = (BodyMtl[RequestPirakaCharacterIndx]->shader_flags & 0xfffd7fff) | 0x20;
+        shaders[4] = BodyMtl[RequestPirakaCharacterIndx]->shader_flags | 0x428020;
+        CreateVariants3(BodyMtl[RequestPirakaCharacterIndx], shaders, 5);
     }
 }
 
@@ -3660,9 +3658,7 @@ int ToyResidentManager::RenderCharInst(NUMTX *MtlOveride, RTLDATA *UseRtlLights,
         if (WeapAttrib != NULL) {
             CurrentWeaponAimType = WeapAttrib->WeaponAimType;
         }
-        float fA = (float)DAT_00652cbc->LookFloorAngX;
-        float fB = (float)DAT_00652cbc->AngX;
-        LookAngX = (short)(fA * (1.0f - DAT_00652cbc->FreeLookScale) + fB * DAT_00652cbc->FreeLookScale);
+        LookAngX = (short)((float)DAT_00652cbc->LookFloorAngX * (1.0f - DAT_00652cbc->FreeLookScale) + (float)DAT_00652cbc->AngX * DAT_00652cbc->FreeLookScale);
     } else {
         LookAngX = 0;
     }
@@ -3702,13 +3698,11 @@ int ToyResidentManager::RenderCharInst(NUMTX *MtlOveride, RTLDATA *UseRtlLights,
                 TempF = (float)LookAngX;
                 *(int *)&TempAbs = *(int *)&TempF & 0x7fffffff;
                 if (TempAbs > WEAPONTERRAINANGB) {
-                    TempF = 1.0f;
+                    DestWeaponAimScale = 1.0f;
                 } else if (TempAbs > WEAPONTERRAINANGA) {
-                    TempF = (TempAbs - WEAPONTERRAINANGA) * 1.1f / (WEAPONTERRAINANGB - WEAPONTERRAINANGA) - 0.1f;
-                } else {
-                    TempF = DestWeaponAimScale;
+                    DestWeaponAimScale = (TempAbs - WEAPONTERRAINANGA) * 1.1f / (WEAPONTERRAINANGB - WEAPONTERRAINANGA) - 0.1f;
                 }
-                DestWeaponAimScale = (1.0f - DAT_00652cbc->FreeLookScale) * TempF + DAT_00652cbc->FreeLookScale;
+                DestWeaponAimScale = (1.0f - DAT_00652cbc->FreeLookScale) * DestWeaponAimScale + DAT_00652cbc->FreeLookScale;
             }
         }
         NewSeekHalfLife(&WeaponAimScale, DestWeaponAimScale, CALCPOW_0_1f);
@@ -3739,10 +3733,10 @@ int ToyResidentManager::RenderCharInst(NUMTX *MtlOveride, RTLDATA *UseRtlLights,
             DAT_006517c0->SetLights(&UseRtlLights->cols[0], &UseRtlLights->dirs[0], &UseRtlLights->cols[1], &UseRtlLights->dirs[1], &UseRtlLights->cols[2], &UseRtlLights->dirs[2], (NUVEC *)&UseRtlLights->amb, &UseRtlLights->specular_dir, UseRtlLights->specular_intensity);
         }
         if (MtlOveride == NULL) {
-            if (DAT_00652cbc->GoldMode == 0) {
-                MtlOveride = (NUMTX *)BodyMtl[Slot];
-            } else {
+            if (DAT_00652cbc->GoldMode != 0) {
                 MtlOveride = (NUMTX *)GoldMtl[Body];
+            } else {
+                MtlOveride = (NUMTX *)BodyMtl[Slot];
             }
         }
         NuSpecialForceMtl((NUMTL *)MtlOveride);

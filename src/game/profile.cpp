@@ -2354,112 +2354,111 @@ void Profile::ProcessHardware(NUPAD *Pad) {
 
 // FUNCTION: BIONICLE 0x49e910
 int Profile::GetAllAchievements(char *unlocks) {
-    int Achieved[49];
-    int Count = 0;
+    int new_achievements[49];
+    int numAchievments = 0;
     int i;
-    int Total;
 
     if (unlocks != NULL) {
-        Achieved[0] = 0;
+        new_achievements[0] = 0;
         for (i = 1; i < 49; i++) {
-            Achieved[i] = 0;
+            new_achievements[i] = 0;
         }
         for (i = 0; i < 25; i++) {
-            Achieved[i] = LevelsCompleted[i + 1];
+            new_achievements[i] = LevelsCompleted[i + 1];
         }
         if (LevelCompletePending < 26) {
-            Achieved[LevelCompletePending - 1] = LevelCompletePendingState;
+            new_achievements[LevelCompletePending - 1] = LevelCompletePendingState;
         }
-        Total = PendingCreatureKills[0] + CreatureKills[0];
-        if (Total >= 100) {
-            Achieved[28] = 4;
+        numAchievments = PendingCreatureKills[0] + CreatureKills[0];
+        if (numAchievments >= 100) {
+            new_achievements[28] = 4;
         }
-        if (Total >= 500) {
-            Achieved[29] = 4;
+        if (numAchievments >= 500) {
+            new_achievements[29] = 4;
         }
-        if (Total >= 1000) {
-            Achieved[30] = 4;
+        if (numAchievments >= 1000) {
+            new_achievements[30] = 4;
         }
-        Total = PendingCreatureKills[1] + CreatureKills[1];
-        if (Total >= 100) {
-            Achieved[25] = 4;
+        numAchievments = PendingCreatureKills[1] + CreatureKills[1];
+        if (numAchievments >= 100) {
+            new_achievements[25] = 4;
         }
-        if (Total >= 500) {
-            Achieved[26] = 4;
+        if (numAchievments >= 500) {
+            new_achievements[26] = 4;
         }
-        if (Total >= 1000) {
-            Achieved[27] = 4;
+        if (numAchievments >= 1000) {
+            new_achievements[27] = 4;
         }
-        Total = PendingCreatureKills[2] + CreatureKills[2];
-        if (Total >= 50) {
-            Achieved[31] = 4;
+        numAchievments = PendingCreatureKills[2] + CreatureKills[2];
+        if (numAchievments >= 50) {
+            new_achievements[31] = 4;
         }
-        if (Total >= 250) {
-            Achieved[32] = 4;
+        if (numAchievments >= 250) {
+            new_achievements[32] = 4;
         }
-        if (Total >= 500) {
-            Achieved[33] = 4;
+        if (numAchievments >= 500) {
+            new_achievements[33] = 4;
         }
-        Total = PendingCreatureWeaponKills[0] + TotalCreatureWeaponKills[0];
-        if (Total >= 100) {
-            Achieved[34] = 4;
+        numAchievments = PendingCreatureWeaponKills[0] + TotalCreatureWeaponKills[0];
+        if (numAchievments >= 100) {
+            new_achievements[34] = 4;
         }
-        if (Total >= 250) {
-            Achieved[35] = 4;
+        if (numAchievments >= 250) {
+            new_achievements[35] = 4;
         }
-        Total = PendingCreatureWeaponKills[2] + TotalCreatureWeaponKills[2];
-        if (Total >= 100) {
-            Achieved[36] = 4;
+        numAchievments = PendingCreatureWeaponKills[2] + TotalCreatureWeaponKills[2];
+        if (numAchievments >= 100) {
+            new_achievements[36] = 4;
         }
-        if (Total >= 250) {
-            Achieved[37] = 4;
+        if (numAchievments >= 250) {
+            new_achievements[37] = 4;
         }
-        Total = PendingCreatureWeaponKills[4] + TotalCreatureWeaponKills[4];
-        if (Total >= 100) {
-            Achieved[38] = 4;
+        numAchievments = PendingCreatureWeaponKills[4] + TotalCreatureWeaponKills[4];
+        if (numAchievments >= 100) {
+            new_achievements[38] = 4;
         }
-        if (Total >= 250) {
-            Achieved[39] = 4;
+        if (numAchievments >= 250) {
+            new_achievements[39] = 4;
         }
-        Total = PendingCreatureWeaponKills[5] + TotalCreatureWeaponKills[5];
-        if (Total >= 50) {
-            Achieved[40] = 4;
+        numAchievments = PendingCreatureWeaponKills[5] + TotalCreatureWeaponKills[5];
+        if (numAchievments >= 50) {
+            new_achievements[40] = 4;
         }
-        if (Total >= 150) {
-            Achieved[41] = 4;
+        if (numAchievments >= 150) {
+            new_achievements[41] = 4;
         }
-        Total = PendingCreatureWeaponKills[1] + TotalCreatureWeaponKills[1];
-        if (Total >= 100) {
-            Achieved[42] = 4;
+        numAchievments = PendingCreatureWeaponKills[1] + TotalCreatureWeaponKills[1];
+        if (numAchievments >= 100) {
+            new_achievements[42] = 4;
         }
-        if (Total >= 200) {
-            Achieved[43] = 4;
+        if (numAchievments >= 200) {
+            new_achievements[43] = 4;
         }
-        Total = PendingCreatureWeaponKills[3] + TotalCreatureWeaponKills[3];
-        if (Total >= 50) {
-            Achieved[44] = 4;
+        numAchievments = PendingCreatureWeaponKills[3] + TotalCreatureWeaponKills[3];
+        if (numAchievments >= 50) {
+            new_achievements[44] = 4;
         }
-        if (Total >= 150) {
-            Achieved[45] = 4;
+        if (numAchievments >= 150) {
+            new_achievements[45] = 4;
         }
-        Total = PendingLegoCollected + TotalLegoCollected;
-        if (Total >= 250000) {
-            Achieved[46] = 4;
+        numAchievments = PendingLegoCollected + TotalLegoCollected;
+        if (numAchievments >= 250000) {
+            new_achievements[46] = 4;
         }
-        if (Total >= 500000) {
-            Achieved[47] = 4;
+        if (numAchievments >= 500000) {
+            new_achievements[47] = 4;
         }
         TheProfile.CalcGamePendingCompletion(0);
         if (TheProfile.GameCompletion >= 100.0f) {
-            Achieved[48] = 4;
+            new_achievements[48] = 4;
         }
-        Count = 0;
+        numAchievments = 0;
         for (i = 0; i < 49; i++) {
-            if (Achieved[i] != 0) {
-                Count++;
+            if (new_achievements[i] != 0) {
+                numAchievments++;
             }
-            unlocks[i] = (char)Achieved[i];
+            unlocks[i] = (char)new_achievements[i];
         }
     }
-    return Count;
+    return numAchievments;
 }
