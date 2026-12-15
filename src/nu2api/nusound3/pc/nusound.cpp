@@ -101,6 +101,9 @@ public:
         file = NULL;
     }
     ~WavReader() {
+        Close();
+    }
+    __inline void Close(void) {
         if (file != NULL) {
             CloseHandle(file);
             file = NULL;
@@ -1583,6 +1586,7 @@ int SoundQueue::Run(void) {
     int quit = 0;
     int cmd;
     int arg;
+    int size;
     WAVEFORMATEX format2;
 
     do {
@@ -1617,10 +1621,7 @@ int SoundQueue::Run(void) {
                     read_position = 0;
                     write_position = 0;
                     stream_open = -1;
-                    if (reader->file != NULL) {
-                        CloseHandle(reader->file);
-                        reader->file = NULL;
-                    }
+                    reader->Close();
                     if (reader->Open(next_filename, &format2) >= 0) {
                         stream_open = 1;
                     }
@@ -1633,9 +1634,10 @@ int SoundQueue::Run(void) {
                         if (reader->file != NULL) {
                             reader->current_sample = reader->start_sample;
                         }
+                        size = sections * format.nAvgBytesPerSec;
                         state = 1;
                         read_position = reader->SeekTime(next_start_time);
-                        FillBuffer(sections * format.nAvgBytesPerSec, 2);
+                        FillBuffer(size, 2);
                         if (buffer->SetCurrentPosition(0) >= 0) {
                             if ((arg & 2) != 0) {
                                 state = 3;

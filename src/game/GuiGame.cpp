@@ -7906,6 +7906,7 @@ void GUI_WordWrap(GUIWindow *caller, GUINamed *param) {
     NUWCHAR strings[5][32];
     GUIQuery *q;
     int i;
+    int j;
     int line;
 
     if (caller != NULL && theGuiMaker != NULL && TheFrontEnd != NULL) {
@@ -7924,8 +7925,8 @@ void GUI_WordWrap(GUIWindow *caller, GUINamed *param) {
             q->fn(caller, &caller->bolt_on_text->wtext, 0);
             NuStrCpyW(OrigString, caller->bolt_on_text->wtext);
         }
-        OrigStrLen = NuStrLenW(caller->bolt_on_text->wtext);
-        strLen = OrigStrLen;
+        strLen = NuStrLenW(caller->bolt_on_text->wtext);
+        OrigStrLen = strLen;
         lastLineEnd = 0;
         while (OrigStrLen > MAXCHARSPERLINE) {
             curNumPerLine = MAXCHARSPERLINE;
@@ -7942,9 +7943,9 @@ void GUI_WordWrap(GUIWindow *caller, GUINamed *param) {
         }
         charsinLine[numLines] = OrigStrLen;
         numLines++;
-        for (i = numLines - 1; i >= 0; i--) {
-            strLen -= charsinLine[i];
-            NuStrCpyW(strings[i], &OrigString[strLen]);
+        for (j = numLines - 1; j >= 0; j--) {
+            strLen -= charsinLine[j];
+            NuStrCpyW(strings[j], &OrigString[strLen]);
             OrigString[strLen] = 0;
         }
         for (line = 0; line < numLines; line++) {
