@@ -475,9 +475,9 @@ void CreatureMsgCont::Process() {
         break;
     }
     bPrevState1 = bState1;
-    bStickyState2 = bState2;
     bPrevState2 = bState2;
-    bStickyState1 = bState1;
+    bStickyState1 |= bState1;
+    bStickyState2 |= bState2;
     if (bSuccess) {
         SetAIMessage(*(void **)(DAT_0064dc80 + 0x1564), mcMessage, 1.0f, NULL);
     }
