@@ -1194,9 +1194,9 @@ void edgraInstanceDestroy(int sel) {
                 }
             }
             GrassClumps[edgra_nearest].num--;
+            edgraInitAllClumps();
         }
     }
-    edgraInitAllClumps();
 }
 
 /* Writes every clump to a file; returns 0 if the file can't be opened. */

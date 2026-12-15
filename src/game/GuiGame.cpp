@@ -3810,8 +3810,6 @@ static float FlameOffsetB;
 
 // FUNCTION: BIONICLE 0x458200
 void GUI_PulseFlameHands(GUIWindow *caller, GUINamed *param) {
-    float x;
-
     if (theGuiMaker != NULL && caller != NULL) {
         if (caller->angle < 180.0f) {
             if (FlameTimer > 0.0f) {
@@ -3825,13 +3823,15 @@ void GUI_PulseFlameHands(GUIWindow *caller, GUINamed *param) {
         } else {
             FlameOffsetB = NU_SIN_LUT((int)((FlameTimer * 0.33333334f) * 65536.0f)) * -4.0f;
         }
-        x = FlameOffsetA;
-        if (!(caller->angle < 180.0f)) {
-            x = FlameOffsetB;
+        if (caller->angle < 180.0f) {
+            theGuiMaker->DrawBox(FlameOffsetA, 0.0f, caller->w, caller->h, 0.0f, 0.0f,
+                                 caller->icon->w, caller->icon->h, 0.0f, 0.0f, 0.0f, caller->icon->col,
+                                 caller->icon->image->mtl);
+        } else {
+            theGuiMaker->DrawBox(FlameOffsetB, 0.0f, caller->w, caller->h, 0.0f, 0.0f,
+                                 caller->icon->w, caller->icon->h, 0.0f, 0.0f, 0.0f, caller->icon->col,
+                                 caller->icon->image->mtl);
         }
-        theGuiMaker->DrawBox(x, 0.0f, caller->w, caller->h, 0.0f, 0.0f,
-                             caller->icon->w, caller->icon->h, 0.0f, 0.0f, 0.0f, caller->icon->col,
-                             caller->icon->image->mtl);
     }
 }
 
