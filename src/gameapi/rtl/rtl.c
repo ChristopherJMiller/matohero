@@ -3859,13 +3859,13 @@ void edrtlCalculateBurnout(BURNSET *set, float *threshold, float *intensity, flo
     }
     if (target_flare > set->CurrentFlare) {
         new_target = change + set->CurrentFlare;
-        if (!(new_target > target_flare)) {
+        if (!(target_flare > new_target)) {
             target_flare = new_target;
         }
         set->CurrentFlare = target_flare;
     } else if (target_flare < set->CurrentFlare) {
         new_target = set->CurrentFlare - change;
-        if (!(new_target < target_flare)) {
+        if (!(target_flare < new_target)) {
             target_flare = new_target;
         }
         set->CurrentFlare = target_flare;
@@ -4402,9 +4402,9 @@ void edrtlRender(void) {
     if (rtl_near_clip_at_cursor) {
         usr_cam->nearclip = NuVecDist(&pcpos, (NUVEC *)&usr_cam->mtx._30, NULL) - 1.0f;
     } else {
-        usr_cam->farclip = game_farclip;
         usr_cam->nearclip = game_nearclip;
     }
+    usr_cam->farclip = game_farclip;
     edcamSet();
     if (edrtl_mode == 0) {
         edrtlDrawLights();
