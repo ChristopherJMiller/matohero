@@ -108,6 +108,17 @@ static __forceinline void InitContact(ContactPoint2 *C, VuVec &P, VuVec &N, floa
     C->TerrainType = 0;
 }
 
+/* The clipped corners' store: the original's guard for it has no constructor loop, so its
+ * type's constructor is empty. */
+struct __declspec(align(16)) ContactsHolder {
+    float v[50 * 4];
+    ContactsHolder() {
+    }
+    operator VuVec *() {
+        return (VuVec *)v;
+    }
+};
+
 /* Contact points for two features, A's against B's, along Normal (A to B). */
 // FUNCTION: BIONICLE 0x5a7b80
 void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVec &Normal, float Depth) {
@@ -127,7 +138,13 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
         Manifold = Cp;
         return;
     }
-    if (Fa->NumPoints != 2 || 2 != Fb->NumPoints) {
+    if (Fa->NumPoints == 2 && 2 == Fb->NumPoints) {
+        VuVec Offset = Normal * Fa->Radius;
+        VuVec Point = Fa->Cp + Offset;
+        ContactPoint2 *Cp = new ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
+        Cp->Next = Manifold;
+        Manifold = Cp;
+    } else {
         static VuVec Planes[20];
         for (int i = 0; i < Fb->NumPoints;) {
             i++;
@@ -140,7 +157,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
             float wzx = Planes[i - 1].z * Fb->Points[i - 1].z + Planes[i - 1].x * Fb->Points[i - 1].x;
             Planes[i - 1].w = wzx + Fb->Points[i - 1].y * Planes[i - 1].y;
         }
-        static VuVec Contacts[50];
+        static ContactsHolder Contacts;
         int NumContacts = ClipPolyToPlanes(Fb->NumPoints, Fa->NumPoints, Fa->Points, Planes, Contacts);
         float RadSum = Fb->Radius + Fa->Radius;
         for (int i = 0; i < NumContacts; i++) {
@@ -162,13 +179,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
                 }
             }
         }
-        return;
     }
-    VuVec Offset = Normal * Fa->Radius;
-    VuVec Point = Fa->Cp + Offset;
-    ContactPoint2 *Cp = new ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
-    Cp->Next = Manifold;
-    Manifold = Cp;
 }
 
 // FUNCTION: BIONICLE 0x5a81a0

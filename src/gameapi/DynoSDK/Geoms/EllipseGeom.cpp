@@ -39,13 +39,12 @@ void EllipseGeom::Render() {
 // FUNCTION: BIONICLE 0x5aa980
 bool EllipseGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec PminusC;
-    float inv = 1.0f / YScale;
     VuVec Origin = R.Origin;
     VuVec Normal = R.Normal;
     VuVec SpherePos = Position();
-    Origin.y *= inv;
-    Normal.y *= inv;
-    SpherePos.y *= inv;
+    Origin.y *= 1.0f / YScale;
+    Normal.y *= 1.0f / YScale;
+    SpherePos.y *= 1.0f / YScale;
     PminusC = Origin - SpherePos;
     float c = PminusC.x * Normal.x + Normal.z * PminusC.z + Normal.y * PminusC.y;
     float d = c * c - (PminusC.z * PminusC.z + PminusC.y * PminusC.y + PminusC.x * PminusC.x - SqrRadius);
