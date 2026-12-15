@@ -6546,6 +6546,7 @@ void GUI_MemCardText(GUIWindow *caller, void *destination, int param) {
     NUWCHAR wtext[128];
     NUWCHAR **ptxt;
     int slot;
+    MemCardInfoStuff *mc;
     int angle;
     float scale;
 
@@ -6555,34 +6556,36 @@ void GUI_MemCardText(GUIWindow *caller, void *destination, int param) {
     if (slot < 0) {
         return;
     }
+    mc = &TheProfile.MemCardInfo[slot];
     switch (param) {
     case 0:
-        sprintf(text, "%i", TheProfile.MemCardInfo[slot].Slot + 1);
+        sprintf(text, "%i", mc->Slot + 1);
         NuAsciiToUnicode(*ptxt, text);
         break;
     case 1:
-        if (TheProfile.MemCardInfo[slot].active != 0) {
-            NuAsciiToUnicode(*ptxt, TheProfile.MemCardInfo[slot].Date);
+        if (mc->active != 0) {
+            NuAsciiToUnicode(*ptxt, mc->Date);
         }
         break;
     case 2:
-        if (TheProfile.MemCardInfo[slot].active != 0) {
-            NuAsciiToUnicode(*ptxt, TheProfile.MemCardInfo[slot].Time);
+        if (mc->active != 0) {
+            NuAsciiToUnicode(*ptxt, mc->Time);
         }
         break;
     case 3:
-        if (TheProfile.MemCardInfo[slot].active == 0) {
-            NuStrCpy(text, " ");
-        } else {
+        if (mc->active != 0) {
             // STRING: BIONICLE 0x5d1258
-            sprintf(text, "%i%%", TheProfile.MemCardInfo[slot].Percent / 10);
+            sprintf(text, "%i%%", mc->Percent / 10);
+            NuAsciiToUnicode(*ptxt, text);
+        } else {
+            NuStrCpy(text, " ");
+            NuAsciiToUnicode(*ptxt, text);
         }
-        NuAsciiToUnicode(*ptxt, text);
         break;
     case 7:
-        if (TheProfile.MemCardInfo[slot].active == 0) {
+        if (mc->active == 0) {
             *ptxt = NuStringTableGetByName("MEM_EMPTY");
-            if (TheProfile.MemCardInfo[slot].Selected != 0) {
+            if (mc->Selected != 0) {
                 angle = (int)(MemFlash * 65536.0f);
                 scale = NuTrigTable[(angle >> 1) & 0x7fff] * 0.18f + 1.0f;
                 caller->style[2]->fontScale[0] = (float)(int)(17.5f * scale);
@@ -6596,18 +6599,18 @@ void GUI_MemCardText(GUIWindow *caller, void *destination, int param) {
     case 4:
         // STRING: BIONICLE 0x5d1248
         NuStrCpyW(*ptxt, NuStringTableGetByName("MEM_SLOT"));
-        sprintf(text, " %i", TheProfile.MemCardInfo[slot].Slot + 1);
+        sprintf(text, " %i", mc->Slot + 1);
         NuAsciiToUnicode(wtext, text);
         NuStrCatW(*ptxt, wtext);
         break;
     case 5:
-        if (TheProfile.MemCardInfo[slot].active != 0) {
+        if (mc->active != 0) {
             // STRING: BIONICLE 0x5d1234
             *ptxt = NuStringTableGetByName("MEM_COMPLETE");
         }
         break;
     case 6:
-        if (TheProfile.MemCardInfo[slot].active != 0 && NuStrLen(TheProfile.MemCardInfo[slot].Time) != 0) {
+        if (mc->active != 0 && NuStrLen(mc->Time) != 0) {
             // STRING: BIONICLE 0x5d1224
             *ptxt = NuStringTableGetByName("MEM_LAST_SAVED");
         }

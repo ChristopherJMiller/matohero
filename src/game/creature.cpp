@@ -3727,9 +3727,10 @@ void Creature::UpdateTerrChar() {
     }
     NuMtxCopy((NUMTX *)&FacingMtx, (NUMTX *)&TERRCHAR(this).Mtx);
     VuMtxSetRotY(&FacingMtx, FacingGoal);
-    NuMtxCopy((NUMTX *)&RenderMtx, (NUMTX *)&TERRCHAR(this).Mtx);
-    ((VuVec *)&RenderMtx.m[3][0])->VuVec::VuVec(GetFootPos());
-    RenderMtx.m[3][3] = 1.0f;
+    VuMtx *rm = &RenderMtx;
+    NuMtxCopy((NUMTX *)rm, (NUMTX *)&TERRCHAR(this).Mtx);
+    ((VuVec *)&rm->m[3][0])->VuVec::VuVec(GetFootPos());
+    rm->m[3][3] = 1.0f;
     *(VuVec *)&RenderMtx.m[0][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[1][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[2][0] *= cdata->SCALE;
