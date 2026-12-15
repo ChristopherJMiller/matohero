@@ -692,7 +692,7 @@ portable platform layer for Linux.
   PASS, 6175 (90.54%); (2) locals the PS2 does not list: 110 uncounted functions declare more locals than the PS2's list,
   30 at 93%+ (extralocals_more.out), +2 to +5 (group 1, the 11 at 97%+: done, r3-xlocals1, see below; group 2,
   the 18 at 93-97%: done, r3-xlocals2, AddColourPick exact, RoodakaMove 97.8%, edrtlDrawRTLInfo 94.8%, the rest
-  the same score with the PS2's locals; +1, so the 26 below 93% are not worth a third group); (3) prover-guided: of 127 partials
+  the same score with the PS2's locals; +1, so the 26 below 93% are not worth a third group; **corrected 2026-12-15:** round 2 of r3-ps2flow made four functions at 77-86% exact by removing such locals); (3) prover-guided: of 127 partials
   with the original's instruction multiset, 8 refuse on a load moved across stores or calls (possibly behaviour)
   and 8 on commuted operands, +1 to +3: done (r3-loadord), none moved, no behaviour difference; the prover's
   linear-form learning gap is r3-lincross. Follow-up (cleanup): EdToolList, CSListHeader (guimaker.h) and
@@ -712,7 +712,13 @@ portable platform layer for Linux.
   a proof found in progress.py's order and is UNPROVEN alone (incomplete, not unsound). Follow-up tool task: r3-dforder
   (measure, make verdicts order-independent with no counted function lost, then a Fable audit): written
   (e04227f on worker/r3-dforder: content-hash node ids, program-order effect matching, VER_CROSS, learnable()
-  probes; 0 order-dependent verdicts, +0x530af0 counted); Fable audit running (2026-12-15).
+  probes; 0 order-dependent verdicts, +0x530af0 counted). **Fable audit 2026-12-15: merge with changes; merged**
+  with its `--selftest-dforder` (learnable() traces, 16 synthetic cases under eight id orders, 334 mutants, 16-bit
+  ids). Sound: proposals only; 212,677 probes leave no trace; 4152 mutants on the new paths, the 80 PROVEN all
+  equivalent; 14-bit ids give the same verdicts. "Nothing lost" holds among the partials: six functions counted by
+  other rules lose their proof (0x410630, 0x411e90, 0x412db0, 0x415300, 0x416180: sums of six byte loads, the probe
+  stops at three terms, `<= 3` at dfequiv.py's lin probe; 0x46da70: a frame-slot pair learned first). Follow-up:
+  raise the bound to 8 after a re-scan of the partials (recovers the five).
 - Call-count scan (build/scratch/r3/callcount/scan.py; the register-role research's follow-up): 32 partials at
   80%+ call some paired callee a different number of times than the original; 16 uncounted. 14 given to
   r3-callcount: done, one behaviour fix (LegoPickupScreen::Process: the facing test sends NaN to the pickup arm,
@@ -734,8 +740,16 @@ portable platform layer for Linux.
   80.8%. Lessons in docs/matching.md ("PS2 control flow as ground truth"). The 17 unmoved are register roles,
   slot order, ICF-folded callees (`NuMtxCopy`, `~GUIStyle`) and `inc [m]` stores; the original's own layout
   lowered four of them. `NuDatFileLoadBuffer` needs nufile.c's emission order (an out-of-line `NuDatFileSeek`).
-  Round 2 running (2026-12-15): the same method on 28 PS2-backed functions no pass log names
-  (build/scratch/ps2flow/untouched2.tsv; workers r2ai, r2gui, r2api, r2eng).
+  Round 2 (2026-12-15): the same method on 28 PS2-backed functions no pass log names
+  (build/scratch/ps2flow/untouched2.tsv; workers r2ai, r2gui, r2api, r2eng): **8 exact**, the best yield since the
+  round 3 audits (`Action_SetParam`, `SelectNextRTL`, `NuSpecialFindMulti`, `NuSpecialFindMultiWC`,
+  `GUI_DrawBoughtHint`, `Action_GetBoomerangTarget`, `Sidorak_TauntOpponent`, and `AiLocatorGroupSys::AddLocatorGroup`
+  through a shared inline); raised: `xLevel` 74% to 92%, `AiLocatorGroupSys::Reset` 52% to 78%, `GUI_DrawHealthIcon`
+  58% to 63%. No behaviour change (each diff checked; `GUI_DrawHealthIcon`'s NaN arms by hand, as nanarm cannot pair
+  its unannotated `PrevHealth` global: annotate it). Most of the exact ones came from the PS2's *local list*:
+  locals it lacks removed, zero-initialisations where the PS2 stores `$zero`, swapped roles, one shared tail
+  (docs/matching.md). Next: an extra-locals pass below 93% (build/scratch/ps2flow/xlocals.py), which the strategy
+  audit judged not worth a third group; round 2 says otherwise.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

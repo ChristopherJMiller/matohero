@@ -3279,6 +3279,28 @@ exact; `tools/permute.py` automates some of them.
     form found (`++x`, `+= 1`, other positions).
   - **Kept stores.** `LoadLevel`'s consecutive `LoadLevelProgress` stores (10 then 20; 90, a pointer store,
     then 100) are kept by the original and merged by ours; cause not found.
+  - **Round 2 (2026-12-15): 8 exact of 28 untouched PS2-backed functions.** The same reading of the PS2,
+    on functions no pass log named. Most exact matches came from the PS2's local list, not its branches:
+    - *Locals the PS2 lacks.* A walking `char **p` with a precomputed `n` (`Action_SetParam` 83% to exact:
+      `params[i]`, `params[i + 1]`), a copy `ix` of a field re-read in a chain walk (`SelectNextRTL` 79% to
+      exact), a selector `anim` before one shared call (`Sidorak_TauntOpponent` 86% to exact: one call per arm
+      as the other four TauntOpponents, but `Timer = -1` before `SubPhase++`), an inline helper's
+      `group = &groups[n++]; return group;` (`return &groups[ngroups++];`: `AddLocatorGroup` 71% to exact,
+      `Reset` 52% to 78%). The earlier extra-locals groups stopped at 93% as "register residue"; below that,
+      the extra locals were the structure.
+    - *Where a zero-initialised local is set.* `cnt = 0` moved from the top into the branch that uses it,
+      where the PS2 stores `$zero` (`NuSpecialFindMulti` and `NuSpecialFindMultiWC` 77-81% to exact: it decides
+      which locals get registers). `xLevel`'s `Status = 0` first of its block, as the PS2's `sw $zero` order
+      (74% to 92%).
+    - *Swapped roles.* Two lengths where one is a copy of the other (`move $21,$17`) and reset from it later:
+      ours had the names the other way round (`GUI_DrawBoughtHint` 76% to exact, nothing else changed).
+    - *One shared tail.* A store and `return` the PS2 makes once after an if/else, written in each arm, gave
+      `ai` the weight to take `cr`'s register (`Action_GetBoomerangTarget` 60% to exact once written once).
+    - *Float compare operands.* `A <= Prev` loads A first (`fld A; fcom [Prev]`), `Prev >= A` loads Prev: the
+      same predicate, NaN included; follow the PS2's `c.ole` operand order (`GUI_DrawHealthIcon` +4).
+    - Unmoved: register roles with identical code (`Action_SetRadarFriendly`, `Action_SetBossHits`), a spill
+      homed in an enregistered parameter's slot (`NuSoundPlay3dLoopSfx`), loads hoisted above two stores
+      (`edrtlRender`), a materialised bitfield bool (`GUI_GetBoughtCheatText`).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
