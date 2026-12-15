@@ -3484,6 +3484,27 @@ exact; `tools/permute.py` automates some of them.
     or a difference is consumed in every form tried. MSVC does not inline a plain member the original seems to
     have inlined (Profile::SetRequirement). Use `orig/Bionicle.exe` by name: `orig/*.exe` also matches
     bionicle_win2k.exe, a different build.
+  - **Round 24 (2026-12-15).** Lessons from this round:
+    - **Branch targets.** `tools/branchscan.py --min 4 --ctx 6` lists the jumps whose targets land at different
+      aligned places. When the code around such a jump lines up, resolve its target in llvm-objdump on the
+      original. `cbPtlColMenu`'s null test landed on the epilogue, 51 bytes past the attach block ours ran. Most
+      leads are the same behaviour: jump threading, a shared epilogue, a dead store.
+    - **A cheap pre-pass.** Compare the call and branch counts and the multiset of non-address immediates
+      between the two disassemblies, bounded at the last `ret`. A difference that is not a register or slot
+      swap is a lead. Stack-slot swaps show up too.
+    - **Repeated inlined helpers.** A helper inlined more than once wants one sibling block per call, each with
+      the helper's locals. edrtlDrawCursor: `{ _VUVEC p1, p2; NUMTX *mtx = NULL; ... }` three times, as the
+      PS2's three sets of p1/p2/vmtx show.
+    - **The PS2's inline members.** The PS2's out-of-line copies of inline members (FindCharacterFromAIName,
+      InitRadius, GetLockItem) are levers, but their store order is only a lead: GCC schedules stores, and the
+      PS2 order lost in InitRecoil and CreatureSet::Reset.
+    - **Header hazard.** A member declaration added to a class header can shift an unrelated function in
+      another TU (cutscn.h moved one in frontend.cpp). A file-static inline does not.
+    - **Inline `return 0`.** When the original places it before the epilogue (`mov eax, reg; jmp +2; xor eax,
+      eax`), write `return rv;` inside the block and `return 0;` after it. `else rv = 0; return rv;` puts the
+      `xor` after the `ret` (charbaseRenderInst).
+    - **Permute.** At 95-99%, where the residue is store order or register choice, permute found nothing in 17
+      functions.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

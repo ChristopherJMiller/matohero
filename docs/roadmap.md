@@ -981,6 +981,23 @@ portable platform layer for Linux.
   `CreatureManager::Reset` exact with the inline `CreatureMsgCont::Reset` storing in the PS2's order. The
   by-value scale helper keeps the factor only when it is a product; ProcessPush (a difference) is parked.
   `Creature::GenericDamage` 91.7% to 92.3%. 6238 to 6240.
+- **Round 24 (2026-12-15): a branch-target scan, the 30-60% band, the PS2's inline members, nearest misses part 2
+  (four workers).** `tools/branchscan.py` (an audit aid) aligns each uncounted function with the original and
+  lists conditional jumps that land at different aligned places. Run on the pre-fix source, it flags round 23's
+  two fixes. It found one new behaviour bug, also found by hand in the nearest-miss set. `cbPtlColMenu`
+  attached and placed the colour menu even when `eduiMenuCreate` returned null. The original's null test
+  (0x51241e) jumps to the epilogue, past the attach call. It is now exact. This is the reverse of round 23's
+  `cbPtlGSortMenu`. About 25 other leads were the same behaviour: jump threading, shared epilogues and dead
+  stores. Other gains:
+  - `CutSceneManager::CheckProxies`, from effective to exact, through the PS2's `FindCharacterFromAIName` as a
+    file-static inline.
+  - `edrtlDrawCursor`, 31.1% to 35.6%: each axis line is now its own block, with the inlined RndrDebugLine
+    locals.
+  - `charbaseRenderInst`, 95.3% to 96.9%.
+  - `FPSPlayer::InitRadius` and `Profile::GetLockItem`/`GetLocked`, now inline members.
+
+  No behaviour difference in the other 22 functions read at 30-60% or the other 18 near misses. Permute found
+  nothing on 17 functions at 95-99%. 6240 to 6241.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
