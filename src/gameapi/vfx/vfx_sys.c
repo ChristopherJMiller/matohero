@@ -1746,11 +1746,10 @@ void VFX_UpdateSystems(float dt) {
             }
             for (j = 0; j < 16; j++) {
                 if (ivfx->part[j] >= 0) {
-                    float part_time;
                     tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->part_key[j]];
                     if (PARTGetTotalOffTime(tkey->handle) != 0.0f || still_playing) {
-                        part_time = ivfx->time;
-                        if (part_time > PARTGetTotalOnTime(tkey->handle) + tkey->time) {
+                        time_passed = ivfx->time;
+                        if (time_passed > PARTGetTotalOnTime(tkey->handle) + tkey->time) {
                             RemovePARTEffect(ivfx->part[j]);
                             ivfx->part[j] = -1;
                         } else {

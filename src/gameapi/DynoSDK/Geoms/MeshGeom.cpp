@@ -72,20 +72,27 @@ void (*DbgFileLine2(const char *file, int line))(const char *, ...);
 // FUNCTION: BIONICLE 0x5b0360
 void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {
     VuMtx *T;
+    VuMtx FabsTransform;
     T = Transform;
-    float rx = AbsF(T->m[0][0]) * Extents.x + AbsF(T->m[1][0]) * Extents.y + AbsF(T->m[2][0]) * Extents.z;
-    float ry = AbsF(T->m[0][1]) * Extents.x + AbsF(T->m[2][1]) * Extents.z + AbsF(T->m[1][1]) * Extents.y;
-    float rz = AbsF(T->m[0][2]) * Extents.x + AbsF(T->m[2][2]) * Extents.z + AbsF(T->m[1][2]) * Extents.y;
-    min.y = T->m[3][1] - ry;
-    min.x = T->m[3][0] - rx;
-    min.z = T->m[3][2] - rz;
-    max.z = rz + T->m[3][2];
-    max.y = ry + T->m[3][1];
-    max.x = rx + T->m[3][0];
+    FabsTransform.m[0][0] = AbsF(T->m[0][0]);
+    FabsTransform.m[0][1] = AbsF(T->m[0][1]);
+    FabsTransform.m[0][2] = AbsF(T->m[0][2]);
+    FabsTransform.m[1][0] = AbsF(T->m[1][0]);
+    FabsTransform.m[1][1] = AbsF(T->m[1][1]);
+    FabsTransform.m[1][2] = AbsF(T->m[1][2]);
+    FabsTransform.m[2][0] = AbsF(T->m[2][0]);
+    FabsTransform.m[2][1] = AbsF(T->m[2][1]);
+    FabsTransform.m[2][2] = AbsF(T->m[2][2]);
+    VuVec Rad;
+    Rad.x = (FabsTransform.m[0][0] * Extents.x + FabsTransform.m[1][0] * Extents.y) + FabsTransform.m[2][0] * Extents.z;
+    Rad.y = (FabsTransform.m[0][1] * Extents.x + FabsTransform.m[2][1] * Extents.z) + FabsTransform.m[1][1] * Extents.y;
+    Rad.z = (FabsTransform.m[0][2] * Extents.x + FabsTransform.m[2][2] * Extents.z) + FabsTransform.m[1][2] * Extents.y;
+    min = SubFwd(*(VuVec *)&T->m[3][0], Rad);
+    max = Rad.AddFwd(*(VuVec *)&T->m[3][0]);
     for (int i = 0; i < 3; i++) {
-        if ((&max.x)[i] < (&min.x)[i]) {
+        if ((&min.x)[i] > (&max.x)[i]) {
             DbgFileLine(".\\Geoms\\MeshGeom.cpp", 0x68)("Extents(%f,%f,%f)", Extents.x, Extents.y, Extents.z);
-            DbgFileLine(".\\Geoms\\MeshGeom.cpp", 0x69)("Rad(%f,%f,%f)", rx, ry, rz);
+            DbgFileLine(".\\Geoms\\MeshGeom.cpp", 0x69)("Rad(%f,%f,%f)", Rad.x, Rad.y, Rad.z);
             DbgFileLine2(".\\Geoms\\MeshGeom.cpp", 0x6a)("Jobs Fucked Gov Min(%f,%f,%f) Max(%f,%f,%f)", min.x, min.y, min.z, max.x, max.y, max.z);
         }
     }

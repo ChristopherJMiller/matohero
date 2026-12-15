@@ -1308,8 +1308,8 @@ void DynoScene::SolveConstraints() {
     int i;
     for (i = 0; i < NumConstraints; i++) {
         Constraint &C = Constraints[i];
-        float RelVel = 0.0f;
         float Denom = 0.0f;
+        float RelVel = 0.0f;
         if (C.Body1) {
             RelVel = ((((C.Body1->LinearVelocity.z * C.J1l.z + C.Body1->LinearVelocity.y * C.J1l.y) +
                         C.Body1->LinearVelocity.x * C.J1l.x) +
@@ -1321,8 +1321,9 @@ void DynoScene::SolveConstraints() {
                 C.B1l = C.J1l * InvMass;
                 float *W = (float *)C.Body1->WorldInertia;
                 InertiaMul(C.B1a, W, C.J1a);
-                Denom = C.J1a.x * C.B1a.x + C.B1a.y * C.J1a.y + C.B1a.z * C.J1a.z +
-                        C.B1l.x * C.J1l.x + C.B1l.y * C.J1l.y + C.B1l.z * C.J1l.z;
+                Denom = ((((C.B1l.z * C.J1l.z + C.B1l.y * C.J1l.y) + C.B1l.x * C.J1l.x) + C.B1a.z * C.J1a.z) +
+                         C.B1a.y * C.J1a.y) +
+                        C.J1a.x * C.B1a.x;
                 float L = C.Lamda;
                 VuVec Fo = ScaleFwd(L, C.B1l);
                 AddInto(&C.Body1->NetForce, Fo);
@@ -1343,8 +1344,10 @@ void DynoScene::SolveConstraints() {
                 C.B2l = C.J2l * InvMass;
                 float *W = (float *)C.Body2->WorldInertia;
                 InertiaMul(C.B2a, W, C.J2a);
-                Denom = C.J2a.x * C.B2a.x + C.J2a.y * C.B2a.y + C.J2a.z * C.B2a.z +
-                        C.J2l.x * C.B2l.x + C.B2l.y * C.J2l.y + C.B2l.z * C.J2l.z + Denom;
+                Denom = (((Denom + ((C.B2l.z * C.J2l.z + C.B2l.y * C.J2l.y) + C.J2l.x * C.B2l.x)) +
+                          C.J2a.z * C.B2a.z) +
+                         C.J2a.y * C.B2a.y) +
+                        C.J2a.x * C.B2a.x;
                 float L = C.Lamda;
                 VuVec Fo = ScaleFwd(L, C.B2l);
                 AddInto(&C.Body2->NetForce, Fo);
@@ -1355,8 +1358,10 @@ void DynoScene::SolveConstraints() {
                 C.Body2 = 0;
             }
         }
-        float Inv = 1.0f;
-        if (Denom != 0.0f) {
+        float Inv;
+        if (Denom == 0.0f) {
+            Inv = 1.0f;
+        } else {
             Inv = 1.0f / Denom;
         }
         C.invd() = Inv;
