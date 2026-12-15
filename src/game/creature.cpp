@@ -3844,11 +3844,7 @@ void Creature::ChooseOpponent() {
                 OpponentLOSTime = Game.LevelTime;
             }
             if ((m_KnowsAbout & ((unsigned __int64)1 << others[ix]->m_id)) != 0) {
-                float d = dist;
-
-                if (ai_opponent == (char *)others[ix] + 0x28) {
-                    d = dist - opponent_stick_bonus;
-                }
+                float d = ai_opponent == (char *)others[ix] + 0x28 ? dist - opponent_stick_bonus : dist;
                 if (d < nearest_dist) {
                     nearest_dist = dist;
                     nearest = others[ix];
@@ -3863,7 +3859,7 @@ void Creature::ChooseOpponent() {
             nearest = NULL;
         }
     }
-    if (((theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == NULL) || theCutSceneManager->m_CamPanning != 0) && nearest != NULL) {
+    if (((theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == NULL) || theCutSceneManager->m_CamPanning == 0) && nearest != NULL) {
         ai_opponent_rng = nearest_dist;
         ai_flags |= 0x800;
         ai_opponent = (char *)nearest + 0x28;

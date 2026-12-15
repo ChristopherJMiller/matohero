@@ -3297,24 +3297,26 @@ AfterDesc:
         MapRoom.NewLevelSelectWindowA->Activate(0);
     }
     Target = (char *)DAT_00652cbc->FireTargetId;
-    if (Target == NULL) {
+    if (Target != NULL) {
+        if ((Target[0x24] & 8) != 0) {
+            Creat = *(char **)(Target + 0x40);
+            SelCreatSet = *(int *)(Creat + 0x430);
+            if (CreatNameWin != NULL) {
+                if (!CreatNameWin->active && !TheFrontEnd->ShopRoom.bActive && theCutSceneManager != NULL && theCutSceneManager->Func_405800() == 0) {
+                    CreatNameWin->Activate(1);
+                }
+                *(int *)&Loc.x = *(int *)(Creat + 0x6d0);
+                Loc.y = *(float *)(Creat + 0x6d4) + *(float *)(Creat + 0x734);
+                *(int *)&Loc.z = *(int *)(Creat + 0x6d8);
+                *(int *)&Loc.w = *(int *)(Creat + 0x6dc);
+                TheTargetManager->GenerateTargetScreenCoordsFromLoc(&Loc, &DAT_00652cbc->UseCamMtx, &X, &Y);
+                CreatNameWin->SetCurrentPos(X, Y);
+            }
+        }
+    } else {
         SelCreatSet = -1;
         if (CreatNameWin != NULL && CreatNameWin->active) {
             CreatNameWin->Activate(0);
-        }
-    } else if ((Target[0x24] & 8) != 0) {
-        Creat = *(char **)(Target + 0x40);
-        SelCreatSet = *(int *)(Creat + 0x430);
-        if (CreatNameWin != NULL) {
-            if (!CreatNameWin->active && !TheFrontEnd->ShopRoom.bActive && theCutSceneManager != NULL && theCutSceneManager->Func_405800() == 0) {
-                CreatNameWin->Activate(1);
-            }
-            *(int *)&Loc.x = *(int *)(Creat + 0x6d0);
-            Loc.y = *(float *)(Creat + 0x6d4) + *(float *)(Creat + 0x734);
-            *(int *)&Loc.z = *(int *)(Creat + 0x6d8);
-            *(int *)&Loc.w = *(int *)(Creat + 0x6dc);
-            TheTargetManager->GenerateTargetScreenCoordsFromLoc(&Loc, &DAT_00652cbc->UseCamMtx, &X, &Y);
-            CreatNameWin->SetCurrentPos(X, Y);
         }
     }
     if (CreatNameWin != NULL && CreatNameWin->active && theCutSceneManager != NULL) {
