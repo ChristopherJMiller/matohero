@@ -35,7 +35,9 @@ ContactPoint2 *GetManifoldSphereCapsule(Geom *sphere, Geom *capsule) {
     v = sphere->Position() - ClosestPoint;
     float fMagSqr = v.x * v.x + v.z * v.z + v.y * v.y;
     float RadSum = ((CapsuleView *)capsule)->Radius + ((SphereGeom *)sphere)->Radius;
-    if (fMagSqr <= RadSum * RadSum) {
+    float RadSumSqr = RadSum * RadSum;
+    if (fMagSqr <= RadSumSqr) {
+        float Depth = RadSum - sqrtf(fMagSqr);
         float inv = 1.0f / sqrtf(fMagSqr);
         Norm.x = v.x * inv;
         Norm.y = inv * v.y;
@@ -45,7 +47,7 @@ ContactPoint2 *GetManifoldSphereCapsule(Geom *sphere, Geom *capsule) {
         Point = sphere->Position() - r;
         void *mem = Memory::Alloc(sizeof(ContactPoint2));
         if (mem) {
-            return new (mem) ContactPoint2(Point, Norm, RadSum - sqrtf(fMagSqr), 0, sphere->MyMaterial, capsule->MyMaterial, 0);
+            return new (mem) ContactPoint2(Point, Norm, Depth, 0, sphere->MyMaterial, capsule->MyMaterial, 0);
         }
     }
     return 0;
