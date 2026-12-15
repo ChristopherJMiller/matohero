@@ -4797,23 +4797,22 @@ GAMEACT(VisorakAttackLong) {
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
     }
+    unsigned char &flags = processor->action_data1;
+    float &delaytime = processor->action_data4;
     if (init) {
-        processor->action_data4 = 0.0f;
-        processor->action_data1 = 0;
-        {
-            float r = NuRandFloat();
-            processor->action_timer = r + r;
-        }
+        delaytime = 0.0f;
+        flags = 0;
+        processor->action_timer = NuRandFloat() * 2.0f;
         for (i = 0; i < nparams; i++) {
             if (AIActionParseSpeedFn == NULL || !((int (*)(char *, unsigned char *))AIActionParseSpeedFn)(params[i], &ai->speed)) {
                 if (NuStrIStr(params[i], "static") != NULL) {
-                    processor->action_data1 |= 1;
+                    flags |= 1;
                 } else {
                     c = NuStrIStr(params[i], "delaytime");
                     if (c != NULL) {
-                        processor->action_data4 = AIParamToFloatEx(ai, &ai->processor, c + 10);
+                        delaytime = AIParamToFloatEx(ai, &ai->processor, c + 10);
                     } else if (NuStrIStr(params[i], "once") != NULL) {
-                        processor->action_data1 |= 8;
+                        flags |= 8;
                     }
                 }
             }
@@ -4824,24 +4823,24 @@ GAMEACT(VisorakAttackLong) {
     }
     ai->facepos = &opponent->ApiPos;
     processor->action_timer -= dt;
-    if ((processor->action_data1 & 4) != 0) {
+    if ((flags & 4) != 0) {
         AIMoveInstruction(ai, &processor->action_pos, 0.1f, &CREATURE_AI(cr)->pathinfo, 1, 0.2f);
-    } else if ((processor->action_data1 & 3) == 0) {
+    } else if ((flags & 3) == 0) {
         AIMoveInstruction(ai, NULL, 0.0f, NULL, 4, ai->goalrange);
     }
     if (processor->action_timer <= 0.0f) {
-        if ((processor->action_data1 & 2) == 0 && opponent->ApiDead == 0) {
+        if ((flags & 2) == 0 && opponent->ApiDead == 0) {
             cr->CPad.attacks = 2;
-            processor->action_data1 |= 2;
+            flags |= 2;
             processor->action_timer = 2.0f;
             return 0;
         }
-        if ((processor->action_data1 & 2) != 0) {
-            processor->action_data1 ^= 2;
-            if ((processor->action_data1 & 8) != 0) {
+        if ((flags & 2) != 0) {
+            flags ^= 2;
+            if ((flags & 8) != 0) {
                 return 1;
             }
-            processor->action_timer = processor->action_data4;
+            processor->action_timer = delaytime;
             if (CREATURE_AI(cr)->pathinfo.onpath) {
                 VuVec dir;
                 dir.x = 0.0f;
@@ -4857,7 +4856,7 @@ GAMEACT(VisorakAttackLong) {
                 AISysGetPathPos(aisys, (NUVEC *)&pos, &pathinfo, ai->pathinfo.path, 0);
                 if (pathinfo.onpath) {
                     processor->action_pos = *(NUVEC *)&pos;
-                    processor->action_data1 |= 4;
+                    flags |= 4;
                 }
             }
         }
