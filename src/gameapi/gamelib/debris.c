@@ -2813,16 +2813,16 @@ void DebFree(int *key) {
                 *current = chunk;
                 freechunkcontrolsptr++;
             }
-        }
-        for (i = 0; i < debrischunks + debrischunksglass; i++) {
-            if (ParticleChunkToRender[i].chunk.pointer == debkeydata[*key].chunk[0].pointer) {
-                ParticleChunkToRender[i].debinfo = dt;
-                ParticleChunkToRender[i].debdata = NULL;
-                ParticleChunkToRender[i].rotmtx = debkeydata[*key].rotmtx;
-                ParticleChunkToRender[i].x = debkeydata[*key].x;
-                ParticleChunkToRender[i].y = debkeydata[*key].y;
-                ParticleChunkToRender[i].z = debkeydata[*key].z;
-                break;
+            for (i = 0; i < debrischunks + debrischunksglass; i++) {
+                if (ParticleChunkToRender[i].chunk.pointer == debkeydata[*key].chunk[0].pointer) {
+                    ParticleChunkToRender[i].debinfo = dt;
+                    ParticleChunkToRender[i].debdata = NULL;
+                    ParticleChunkToRender[i].rotmtx = debkeydata[*key].rotmtx;
+                    ParticleChunkToRender[i].x = debkeydata[*key].x;
+                    ParticleChunkToRender[i].y = debkeydata[*key].y;
+                    ParticleChunkToRender[i].z = debkeydata[*key].z;
+                    break;
+                }
             }
         }
         isvariable = 0;
