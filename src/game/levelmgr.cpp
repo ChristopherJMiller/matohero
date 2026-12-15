@@ -1088,6 +1088,7 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
     VuVec *Point;
     VuVec BasePoint;
     VuVec Line;
+    float KDelta;
     float fDot;
     float KValList[100];
     int i;
@@ -1105,6 +1106,7 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
             Dir.y = 0.0f;
             NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
             Count = MaxPoints + 1;
+            KDelta = (float)Count * StepDist;
             fDot = (Dir.z * Mtx->m[2][2] + Dir.y * Mtx->m[2][1]) + Dir.x * Mtx->m[2][0];
             Dir.w = 1.0f;
             Line.x = -Mtx->m[1][0];
@@ -1112,7 +1114,7 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
             Line.z = -Mtx->m[1][2];
             KValList[0] = KVal;
             KValList[1] = MoveAlongSpline(CurrentContextCameraArea->Spline, KVal,
-                                          (fDot - 1.0f) * ((float)Count * StepDist) * 0.5f + StepDist);
+                                          (fDot - 1.0f) * KDelta * 0.5f + StepDist);
             if (KValList[1] < 0.0f) {
                 KValList[1] = 0.0f;
             }
@@ -1152,9 +1154,10 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
             j--;
             if (DAT_006517c4 != 0) {
                 DrawDebugSphere(&BasePoint, 0.5f, 0xff, 1, 2, 2500.0f);
+                Point = RefPoints;
                 for (i = j; i > 0; i--) {
-                    DrawDebugSphere(RefPoints, 0.5f, 0xff0000, 1, 2, 2500.0f);
-                    RefPoints++;
+                    DrawDebugSphere(Point, 0.5f, 0xff0000, 1, 2, 2500.0f);
+                    Point++;
                 }
             }
             return j;
@@ -3256,7 +3259,7 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
             if (Shootable->WobbleTime != 0.0f) {
                 Shootable->WobbleTime = WobbleDelta + Shootable->WobbleTime;
             } else {
-                Shootable->WobbleTime = FRAMETIME + Game.LevelTime + WobbleDelta;
+                Shootable->WobbleTime = Game.LevelTime + FRAMETIME + WobbleDelta;
             }
             if (ShootableWobbleMax + Game.LevelTime < Shootable->WobbleTime) {
                 Shootable->WobbleTime = ShootableWobbleMax + Game.LevelTime;
@@ -3298,7 +3301,7 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
         } else if (!(DamageType & 0x100000)) {
             ShootableSetManualDraw(Shootable, 1);
             Shootable->Flash = 1;
-            Shootable->FlashTimer = ShootableFlashTime + Game.GlobalTime;
+            Shootable->FlashTimer = Game.GlobalTime + ShootableFlashTime;
         }
     }
     if (Shootable->Init->InitialHits != 0 && (float)Shootable->Hits != OldHits) {
@@ -6751,6 +6754,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
 // FUNCTION: BIONICLE 0x47e0e0
 SHOOTABLE *LevelManager::RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer, VARIPTR *BufferEnd, SHOOTABLE *Data, VuVec *position) {
     SHOOTABLEINIT *BaseInit;
+    SHOOTABLEINIT *AmendMatch;
     char WCMatchNames[100][20];
     int Num;
     int Count;
@@ -6768,7 +6772,6 @@ SHOOTABLE *LevelManager::RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer,
     }
     Init->CutTriggerVal = (char)Num;
     Init->CutTriggerCount = 0;
-    SHOOTABLEINIT *AmendMatch;
     for (Count = 0; Count < Num; Count++) {
         if (ShootableCount >= NumShootable) {
             return Data;
@@ -6776,20 +6779,15 @@ SHOOTABLE *LevelManager::RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer,
         AmendMatch = NULL;
         if (Init->Amended != 0) {
             NuStrCpyWC(InstanceName, Init->Name, WCMatchNames[Count]);
-            for (BaseInit = LEV->LevelControl.ShootableInit; BaseInit != NULL; BaseInit = BaseInit->Next) {
-                if (BaseInit->Amend != NULL) {
-                    if (AmendMatch != NULL) {
-                        goto next;
-                    }
-                    break;
-                }
-                if (AmendMatch != NULL) {
-                    goto next;
+            for (BaseInit = LEV->LevelControl.ShootableInit; BaseInit != NULL && BaseInit->Amend == NULL && AmendMatch == NULL; BaseInit = BaseInit->Next) {
+                if (BaseInit->Amend == Init) {
+                    AmendMatch = BaseInit;
                 }
             }
         }
-        RegisterShootableSingle(Init, WCMatchNames[Count], NULL, Buffer, BufferEnd, Data, NULL);
-    next:
+        if (AmendMatch == NULL) {
+            RegisterShootableSingle(Init, WCMatchNames[Count], NULL, Buffer, BufferEnd, Data, NULL);
+        }
         Data++;
     }
     return Data;
