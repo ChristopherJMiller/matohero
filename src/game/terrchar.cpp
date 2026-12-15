@@ -791,11 +791,10 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
     Geom *C;
     float fDot;
     float fMag;
-    float Push;
 
-    RemainingToMoveDist = MoveMag;
-    TempDir = *MoveDir;
     VuVec TempPos = *Pos;
+    TempDir = *MoveDir;
+    RemainingToMoveDist = MoveMag;
     Depth = 3;
     Exit = 0;
     NewHitFlags = 0;

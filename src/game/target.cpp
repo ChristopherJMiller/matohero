@@ -604,8 +604,6 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
     VuVec Temp;
     int JustHighPriority;
     POINTOFINTEREST *Poi;
-    TargetInfo *Target;
-    unsigned int Flags;
     Geom *Geo;
     int i;
 
@@ -667,21 +665,19 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
             if (!NotSniper && (TFL(i) & 0x400) == 0) {
                 continue;
             }
-            Flags = TFL(i);
-            if ((Flags & 1) == 0 && LockableOnly) {
+            if ((TFL(i) & 1) == 0 && LockableOnly) {
                 continue;
             }
-            if (CalcYLook && ((Flags & 0x80) != 0 || ((Flags & 8) != 0 && (Flags & 2) == 0))) {
+            if (CalcYLook && ((TFL(i) & 0x80) != 0 || ((TFL(i) & 8) != 0 && (TFL(i) & 2) == 0))) {
                 continue;
             }
         }
         NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&TargetList[i]->Mtx->m[3][0], (NUMTX *)&Mtx);
-        Target = TargetList[i];
-        MaxRange = Target->MaxTargetRange != 0.0f ? Target->MaxTargetRange : Range;
-        if (LocalPos.z > 0.3f && LocalPos.z <= MaxRange && (LocalPos.z > UseMinTargetZ || (Target->AbilityTarget))) {
-            if (Target->Constraction != NULL && *(char **)((char *)Target->Constraction + 0x130) != NULL &&
-                (*(unsigned char *)(*(char **)((char *)Target->Constraction + 0x130) + 0x4d) & 4) != 0 && DAT_00652cbc != NULL &&
-                VuVecDotRel((VuVec *)&Mtx.m[2][0], (VuVec *)&Target->Mtx->m[3][0], (VuVec *)&Mtx.m[3][0]) < TargetBehindDot) {
+        MaxRange = TargetList[i]->MaxTargetRange != 0.0f ? TargetList[i]->MaxTargetRange : Range;
+        if (LocalPos.z > 0.3f && LocalPos.z <= MaxRange && (LocalPos.z > UseMinTargetZ || (TargetList[i]->AbilityTarget))) {
+            if (TargetList[i]->Constraction != NULL && *(char **)((char *)TargetList[i]->Constraction + 0x130) != NULL &&
+                (*(unsigned char *)(*(char **)((char *)TargetList[i]->Constraction + 0x130) + 0x4d) & 4) != 0 && DAT_00652cbc != NULL &&
+                VuVecDotRel((VuVec *)&Mtx.m[2][0], (VuVec *)&TargetList[i]->Mtx->m[3][0], (VuVec *)&Mtx.m[3][0]) < TargetBehindDot) {
                 DAT_00652cbc->RemoveTargetIdRef((int)TargetList[i]);
             }
             float FabsDistX;
@@ -836,8 +832,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
                 JustHighPriority = 0;
                 continue;
             }
-            Target = TempList[BestIdent];
-            if (Target->NoLineSightReq) {
+            if (TempList[BestIdent]->NoLineSightReq) {
                 break;
             }
             Line = SubFwd(TempPosList[BestIdent], *(VuVec *)&Mtx.m[3][0]);
@@ -857,7 +852,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
                 Ray.MaxTime = Time;
                 Geo = SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6);
             }
-            if (DAT_006517c0->ShootableIsGeomMine(Target->Shootable, Geo) != 0 || Geo == NULL) {
+            if (DAT_006517c0->ShootableIsGeomMine(TempList[BestIdent]->Shootable, Geo) != 0 || Geo == NULL) {
                 break;
             }
             TempVals[BestIdent] = 100000.0f;

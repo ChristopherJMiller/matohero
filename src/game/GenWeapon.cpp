@@ -502,7 +502,6 @@ void GenWeapon::ProcessFire() {
     float ImpactSpeed;
     float Dist;
     VuMtx *TargetMtx;
-    FPSPlayer *Player;
     int i;
     int j;
 
@@ -512,33 +511,30 @@ void GenWeapon::ProcessFire() {
     } else {
         Damage = 0.0f;
     }
-    Player = DAT_00652cbc;
-    if (Player->GoldMode != 0) {
+    if (DAT_00652cbc->GoldMode != 0) {
         Damage = GoldDamageScale * Damage;
     }
     if (FireState == 2 && (BulletDef->DamageFlags & 0x100000) != 0) {
-        if (Player->LegoTargetId != 0) {
-            Damage = Damage * LegoDamageScale[((TargetInfo *)Player->LegoTargetId)->LegoTarget];
+        if (DAT_00652cbc->LegoTargetId != 0) {
+            Damage = Damage * LegoDamageScale[((TargetInfo *)DAT_00652cbc->LegoTargetId)->LegoTarget];
         }
-        if (Player->CurrentLegoCount > 0.0f) {
-            if (Player->CurrentLegoCount < Damage) {
-                Damage = Player->CurrentLegoCount;
+        if (DAT_00652cbc->CurrentLegoCount > 0.0f) {
+            if (DAT_00652cbc->CurrentLegoCount < Damage) {
+                Damage = DAT_00652cbc->CurrentLegoCount;
             }
-            Player->CurrentLegoCount = Player->CurrentLegoCount - (float)(int)Damage;
-            Player = DAT_00652cbc;
-            if (Player->CurrentLegoCount < 0.0f) {
-                Player->CurrentLegoCount = 0.0f;
+            DAT_00652cbc->CurrentLegoCount = DAT_00652cbc->CurrentLegoCount - (float)(int)Damage;
+            if (DAT_00652cbc->CurrentLegoCount < 0.0f) {
+                DAT_00652cbc->CurrentLegoCount = 0.0f;
             }
         } else {
             FireState = 0;
             PlaySfxById(OutOfLegoSfx, (NUVEC *)&FirePositionMtx.m[3][0]);
         }
-        Player = DAT_00652cbc;
     }
     float ToFi;
     if (FireState == 2) {
-        if (Player != NULL) {
-            Player->AddRecoil(WeapAttrib->RecoilType, WeapAttrib->RecoilValue, WeapAttrib->RecoilThresh);
+        if (DAT_00652cbc != NULL) {
+            DAT_00652cbc->AddRecoil(WeapAttrib->RecoilType, WeapAttrib->RecoilValue, WeapAttrib->RecoilThresh);
         }
         TargetId = DAT_00652cbc->UseTargetId;
         Target = (TargetInfo *)TargetId;
