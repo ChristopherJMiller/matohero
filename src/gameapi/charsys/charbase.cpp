@@ -2923,14 +2923,12 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
         if (i->cur_state.state != -1 && i->cur_state.entry != NULL) {
             if (i->cur_state.entry->tbrscale.z == 0.0f) {
                 i->tbrinfo.scale = i->cd->tbrscale;
-                charbaseModuleUpdate(i);
-                return i->cur_state.state;
+            } else {
+                i->tbrinfo.scale = i->cur_state.entry->tbrscale;
             }
-            i->tbrinfo.scale = i->cur_state.entry->tbrscale;
-            charbaseModuleUpdate(i);
-            return i->cur_state.state;
+        } else {
+            i->tbrinfo.scale = i->cd->tbrscale;
         }
-        i->tbrinfo.scale = i->cd->tbrscale;
         charbaseModuleUpdate(i);
         return i->cur_state.state;
     }
