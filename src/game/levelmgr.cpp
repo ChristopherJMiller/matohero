@@ -2097,23 +2097,23 @@ void LevelManager::FindReflectionBoxes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 // FUNCTION: BIONICLE 0x476000
 int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &ReflectionMtx) {
     int i;
-    float Y;
-    VuVec *Min;
-    VuVec *Max;
+    float FloorHeight;
+    VuVec *vmin;
+    VuVec *vmax;
 
     i = 0;
     if (0 < NumReflectionBoxes) {
-        Min = ReflectionAAMin;
-        Max = ReflectionAAMax;
+        vmax = ReflectionAAMax;
+        vmin = ReflectionAAMin;
         do {
-            if (Pos.x > Min[i].x && Pos.x < Max[i].x && Pos.y > Min[i].y && Pos.y < Max[i].y &&
-                Pos.z > Min[i].z && Pos.z < Max[i].z) {
-                Y = Min[i].y;
+            if (Pos.x > vmin[i].x && Pos.x < vmax[i].x && Pos.y > vmin[i].y && Pos.y < vmax[i].y &&
+                Pos.z > vmin[i].z && Pos.z < vmax[i].z) {
+                FloorHeight = vmin[i].y;
                 MTX_COPY(ReflectionMtx, WorldMtx);
                 ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
                 ReflectionMtx.m[0][1] = ReflectionMtx.m[0][1] * -1.0f;
                 ReflectionMtx.m[1][1] = ReflectionMtx.m[1][1] * -1.0f;
-                ReflectionMtx.m[3][1] = Y - (ReflectionMtx.m[3][1] - Y);
+                ReflectionMtx.m[3][1] = FloorHeight - (ReflectionMtx.m[3][1] - FloorHeight);
                 return 1;
             }
             i++;
@@ -2125,20 +2125,20 @@ int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &Reflectio
 // FUNCTION: BIONICLE 0x476140
 int LevelManager::GetReflectionPos(VuVec &Pos, VuVec &ReflectionPos) {
     int i;
-    float Y;
-    VuVec *Min;
-    VuVec *Max;
+    float FloorHeight;
+    VuVec *vmin;
+    VuVec *vmax;
 
     i = 0;
     if (0 < NumReflectionBoxes) {
-        Max = ReflectionAAMax;
-        Min = ReflectionAAMin;
+        vmax = ReflectionAAMax;
+        vmin = ReflectionAAMin;
         do {
-            if (Pos.x > Min[i].x && Pos.x < Max[i].x && Pos.y > Min[i].y && Pos.y < Max[i].y &&
-                Pos.z > Min[i].z && Pos.z < Max[i].z) {
+            if (Pos.x > vmin[i].x && Pos.x < vmax[i].x && Pos.y > vmin[i].y && Pos.y < vmax[i].y &&
+                Pos.z > vmin[i].z && Pos.z < vmax[i].z) {
                 ReflectionPos = Pos;
-                Y = Min[i].y;
-                ReflectionPos.y = Y - (ReflectionPos.y - Y);
+                FloorHeight = vmin[i].y;
+                ReflectionPos.y = FloorHeight - (ReflectionPos.y - FloorHeight);
                 return 1;
             }
             i++;
@@ -3035,25 +3035,25 @@ void LevelManager::OrganisePuzzleList() {
 
 // FUNCTION: BIONICLE 0x472280
 void LevelManager::ProcessCheckpoints() {
-    int Skip;
+    int bContextBlocked;
     int i;
-    CHECKPOINTDATA *Check;
+    CHECKPOINTDATA *NextCheck;
 
-    Skip = PL_I(0x1444);
-    if (Skip != 0 && CurrentContextMoveArea != NULL && CurrentContextMoveArea->Init->AllowCheckpoint != 0) {
-        Skip = 0;
+    bContextBlocked = PL_I(0x1444);
+    if (bContextBlocked != 0 && CurrentContextMoveArea != NULL && CurrentContextMoveArea->Init->AllowCheckpoint != 0) {
+        bContextBlocked = 0;
     }
     CurrentCheckpointAreaId = -1;
-    if (NumCheckpoints != 0 && Skip == 0 && (PL_I(0xf30) & 0x10000000) == 0 && PL_F(0x1480) == 0.0f &&
+    if (NumCheckpoints != 0 && bContextBlocked == 0 && (PL_I(0xf30) & 0x10000000) == 0 && PL_F(0x1480) == 0.0f &&
         PL_F(0x12cc + DAT_00652cbc->CurrentCharacterSlot * 4) == 0.0f) {
         for (i = 0; i < NumCheckpoints; i++) {
-            Check = &CheckpointData[i];
-            if (InsideSpline(Check->Bounds, &DAT_00652cbc->Pos) != 0) {
+            NextCheck = &CheckpointData[i];
+            if (InsideSpline(NextCheck->Bounds, &DAT_00652cbc->Pos) != 0) {
                 CurrentCheckpointAreaId = i;
                 if (i > BestCheckpointAreaId) {
                     BestCheckpointAreaId = i;
-                    if (Check->CutPan != NULL) {
-                        theCutSceneManager->Play((CUTSCENE *)Check->CutPan, 0, 1, 0, 0, 0, 0, -1, 0, 0);
+                    if (NextCheck->CutPan != NULL) {
+                        theCutSceneManager->Play((CUTSCENE *)NextCheck->CutPan, 0, 1, 0, 0, 0, 0, -1, 0, 0);
                     }
                     m_RequestCheckPointWindow = 1;
                 }
@@ -4415,12 +4415,12 @@ void LevelManager::ShootableManualDraw(SHOOTABLE *Shoot) {
 // FUNCTION: BIONICLE 0x477a70
 void LevelManager::FindCheckpoints(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER GenSplines[256];
-    char CamPanName[64];
-    char StartName[64];
-    SPLINEHOLDER Spline;
+    char Name2[64];
+    char Name[64];
+    SPLINEHOLDER TempSpline;
     NUHSPECIAL Special;
     CHECKPOINTDATA *Data;
-    char *Name;
+    char *UniqueName;
     int i;
     int j;
     int Indx;
@@ -4435,22 +4435,22 @@ void LevelManager::FindCheckpoints(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     for (i = 0; i < NumCheckpoints; i++, Data++) {
         Data->Bounds = GenerateBioSpline(&GenSplines[i], 0, 0, 0, 5.0f, Buffer, BufferEnd);
         // STRING: BIONICLE 0x5d3b9c
-        sprintf(CamPanName, "%s_CamPan", Data->Bounds->Name);
-        Data->CutPan = theCutSceneManager->FindCutSceneInst(CamPanName);
+        sprintf(Name2, "%s_CamPan", Data->Bounds->Name);
+        Data->CutPan = theCutSceneManager->FindCutSceneInst(Name2);
         if (Data->Bounds != NULL) {
-            Name = Data->Bounds->Name + 10;
+            UniqueName = Data->Bounds->Name + 10;
             // STRING: BIONICLE 0x5d3b90
-            sprintf(StartName, "StartPos%s", Name);
-            if (NuSpecialFind(LEV->Scene, &Special, Name, 0) != 0) {
+            sprintf(Name, "StartPos%s", UniqueName);
+            if (NuSpecialFind(LEV->Scene, &Special, UniqueName, 0) != 0) {
                 Data->Mtx = *(VuMtx *)NuSpecialGetMtx(&Special);
-            } else if (GenSplineFind(LEV->Scene, StartName, &Spline) != 0) {
-                GenSplineGetDirMtx(&Spline, &V010, &Data->Mtx);
+            } else if (GenSplineFind(LEV->Scene, Name, &TempSpline) != 0) {
+                GenSplineGetDirMtx(&TempSpline, &V010, &Data->Mtx);
             } else {
                 NuMtxCopy((NUMTX *)&Data->Mtx, &numtx_identity);
                 VuVecAverage2((VuVec *)&Data->Mtx.m[3][0], &Data->Bounds->Min, &Data->Bounds->Max);
             }
             if (NuStrICmp(Game.DefaultStartPos, Data->Bounds->Name) == 0) {
-                GenSplineGetDirMtx(&Spline, &V010, &LEV->StartMtx);
+                GenSplineGetDirMtx(&TempSpline, &V010, &LEV->StartMtx);
             }
             Indx = 0;
             for (j = 1; j < LEV->NumMaskCheckpoints; j++) {
@@ -4653,14 +4653,13 @@ void LevelManager::ResetPuzzle(PUZZLE *puzz, int stage) {
     int i;
     instNUGCUTSCENE_s *icut;
     instNUGCUTRIGID *rig;
-    int j;
 
     if (stage <= 0) {
         puzz->Progress = 0xff;
         puzz->SuppressLego = 0;
     } else {
-        puzz->Progress = (short)stage;
         puzz->SuppressLego = 1;
+        puzz->Progress = (short)stage;
     }
     puzz->RepeatCount = puzz->RepeatCountInit;
     puzz->RepeatTimer = 0.0f;
@@ -4697,7 +4696,7 @@ void LevelManager::ResetPuzzle(PUZZLE *puzz, int stage) {
                 }
                 if (seg->ICut != NULL && seg->ResetToFrame > -1 && theCutSceneManager != NULL) {
                     theCutSceneManager->Play((CUTSCENE *)seg->ICut, NULL, 1, 0, 1, 0, NULL, -1, NULL, 0);
-                    j = 1;
+                    int j = 1;
                     if (seg->ResetToFrame >= 1) {
                         j = seg->ResetToFrame;
                     }
@@ -4722,7 +4721,6 @@ void LevelManager::ResetPuzzle(PUZZLE *puzz, int stage) {
             seg = seg->Prev;
         } while (seg != NULL);
         for (seg = endSeg; seg != NULL; seg = seg->Prev) {
-            i = 0;
             if (seg->Stage >= stage) {
                 if (seg->ICut != NULL && !seg->ResetFirst) {
                     instNuGCutSceneReset(seg->ICut);
@@ -4751,7 +4749,7 @@ void LevelManager::ResetPuzzle(PUZZLE *puzz, int stage) {
                 }
                 if (seg->ICut != NULL && seg->ResetToFrame > -1 && theCutSceneManager != NULL) {
                     theCutSceneManager->Play((CUTSCENE *)seg->ICut, NULL, 1, 0, 1, 0, NULL, -1, NULL, 0);
-                    j = 1;
+                    int j = 1;
                     if (seg->ResetToFrame >= 1) {
                         j = seg->ResetToFrame;
                     }
@@ -4767,6 +4765,7 @@ void LevelManager::ResetPuzzle(PUZZLE *puzz, int stage) {
                     puzz->Progress = puzz->NumSegments + 1;
                     puzz->Complete = 1;
                     if (seg->ExplodePartName != NULL && (icut = seg->ICut) != NULL && !puzz->FromRef && icut->cutscene->rigids->nrigids != 0) {
+                        i = 0;
                         rig = icut->irigids->irigids;
                         do {
                             NuSpecialSetVisibility(&rig->special, 0);
@@ -6837,12 +6836,12 @@ void LevelManager::ProcessShootable() {
     float z;
     NUVEC *Pos;
     int finished;
-    int Count;
+    int j;
 
     Data = ShootableData;
     nextPuzzle = FindNextConstraction();
     if (TheTargetManager != NULL) {
-        for (Count = 0; Count < NumShootable; Count++, Data++) {
+        for (i = 0; i < NumShootable; i++, Data++) {
             if (Data->Init != NULL && Data->Init->SplineName != NULL) {
                 grow = 0;
                 if (GF(0x86) != 0) {
@@ -6921,9 +6920,9 @@ void LevelManager::ProcessShootable() {
                             } else {
                                 if (Data->ReadyToGrow == 0 && Data->FromPuzzle == NULL && Data->RebuildCutsceneBank == NULL && Data->OriginalObj != NULL &&
                                     Data->OriginalObj[0] != NULL && Data->OriginalObj[0]->GetVisibility() == 0) {
-                                    for (i = 0; i < Data->NumOriginalObj; i++) {
-                                        if (Data->OriginalObj[i] != NULL) {
-                                            Data->OriginalObj[i]->SetVisibility(1);
+                                    for (j = 0; j < Data->NumOriginalObj; j++) {
+                                        if (Data->OriginalObj[j] != NULL) {
+                                            Data->OriginalObj[j]->SetVisibility(1);
                                         }
                                     }
                                 }
@@ -6972,8 +6971,8 @@ void LevelManager::ProcessShootable() {
                             z = (NuRandFloat() - 0.5f) * WobbleScale;
                             y = (NuRandFloat() - 0.5f) * WobbleScale;
                             x = (NuRandFloat() - 0.5f) * WobbleScale;
-                            for (i = 0; i < Data->NumOriginalObj; i++) {
-                                Obj = Data->OriginalObj[i];
+                            for (j = 0; j < Data->NumOriginalObj; j++) {
+                                Obj = Data->OriginalObj[j];
                                 if (Obj != NULL) {
                                     Pos = Obj->GetPosition();
                                     Temp.Set(Pos->x + x, Pos->y + y, Pos->z + z);
