@@ -3406,8 +3406,8 @@ extern LevelEditor theLevelEditor;
 // FUNCTION: BIONICLE 0x46d140
 leveldata_s *LoadLevel(int LevSlot, VARIPTR *Ptr, VARIPTR End) {
     leveldata_s *Level;
-    int Piraka;
-    int Unlocked;
+    int NextPirakaCharacter;
+    int LastPirakaCharacter;
     int Skydome;
     char *Slash;
     char *GuiName;
@@ -3431,27 +3431,27 @@ leveldata_s *LoadLevel(int LevSlot, VARIPTR *Ptr, VARIPTR End) {
     Game.MemWatchStop();
     LevelsAvail->CurrentLevelSlot = LevSlot;
     LoadLevelProgress = 30.0f;
-    Piraka = ZonePiraka(-1);
-    if (TheProfile.IsPirakaPending(6) == 0 && TheProfile.GetPirakaUnlocked(6) == 0) {
-        if (Piraka != -1) {
-            Unlocked = TheProfile.GetPirakaUnlocked(Piraka - 6);
-        } else {
-            Piraka = ZonePiraka(Game.LastLevelPlayed);
-            if (Piraka == -1) {
-                goto NoPiraka;
-            }
-            Unlocked = TheProfile.IsPirakaPending(Piraka - 6);
-        }
-        if (Unlocked == 0 || Piraka == -1) {
-            goto NoPiraka;
-        }
+    NextPirakaCharacter = ZonePiraka(-1);
+    if (TheProfile.IsPirakaPending(6) != 0 || TheProfile.GetPirakaUnlocked(6) != 0) {
+        NextPirakaCharacter = 12;
     } else {
-        Piraka = 12;
+        LastPirakaCharacter = -1;
+        if (NextPirakaCharacter != LastPirakaCharacter) {
+            if (TheProfile.GetPirakaUnlocked(NextPirakaCharacter - 6) == 0) {
+                NextPirakaCharacter = LastPirakaCharacter;
+            }
+        } else {
+            LastPirakaCharacter = ZonePiraka(Game.LastLevelPlayed);
+            if (LastPirakaCharacter != NextPirakaCharacter) {
+                if (TheProfile.IsPirakaPending(LastPirakaCharacter - 6) != 0) {
+                    NextPirakaCharacter = LastPirakaCharacter;
+                }
+            }
+        }
     }
-    if (Piraka != TheDownloadManager->Toy.PirakaCharacterIndx) {
-        TheDownloadManager->Toy.DirectLoadPiraka(Piraka);
+    if (NextPirakaCharacter != -1 && NextPirakaCharacter != TheDownloadManager->Toy.PirakaCharacterIndx) {
+        TheDownloadManager->Toy.DirectLoadPiraka(NextPirakaCharacter);
     }
-NoPiraka:
     LoadLevelProgress = 40.0f;
     if (theSoundManager != NULL) {
         ((PickupManager *)theSoundManager)->PickupManager::LoadLevelData(Level, Ptr, &End);
