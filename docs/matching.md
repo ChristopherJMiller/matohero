@@ -3428,6 +3428,14 @@ exact; `tools/permute.py` automates some of them.
     operand orders of the negated compare: `!(rr > sum)` kept the score where `!(sum < rr)` lost 0.4. Declaration
     order did not move a single slot in cropToCircle2 (160 shuffles) or VFX_UpdateSystems.
     `tools/reorderscan.py` replaces the lost build/scratch/r3/reorder/scan.py and resolves pointer aliases.
+  - **Round 18 (2026-12-15).** A ternary on the compare (`if (c ? y > 5 : y > 3)`) compiles to two `cmp` arms and one
+    `jcc`; on the limit (`y > (c ? 5 : 3)`) to `neg/sbb/and/add`, which also moves the function's allocation
+    (+25 on `eduicbProcessTextPick`); a ternary whose value is stored keeps the sbb form. Two sequential loops the
+    original gives separate counter slots use separate counters (`NuHGobjRndrMtxDwa`, +6.6; the PS2's s0 cannot
+    show it). `p = x->f` inside the condition after a first test delays the load as the original does. A permute run
+    on a behaviour fix's source can recover its score cost (`DebugSimpleTerrCast`: 65.2% to 76.2%, above the old
+    74.4%): run one before holding a fix as a diff. Copy-pasted siblings (`Debug*`) can carry stores the original
+    lacks: compare the store sets.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

@@ -922,6 +922,15 @@ portable platform layer for Linux.
   known cases; over the 964 commits it flagged 919 pairs, of which 76 strong ones are still in the source. Triage
   against the original found nothing new: the four known cases are the only real ones (Terrain fixed; the three
   from 2026-12-05 still wait under Needs from Chris, diffs now in build/scratch/reorder/). Count unchanged at 6232.
+- **Round 18 (2026-12-15): the last thirteen 50-80% functions with PS2 code (three workers, structural.md).**
+  One behaviour fix: `TerrainCharacter::DebugSimpleTerrCast` stored each cast's hit normal into the character's
+  `HitNormal` (+0x180), a line copied from its sibling `SimpleTerrCast`; the original's body never touches +0x180
+  (nor the PS2's). The fix alone cost 9 points (74.4% to 65.2%); a permute run on the fixed source found 76.2%,
+  above the old score, so it merged. Shape gains: `eduicbProcessTextPick` 70.5% to 95.7% (a ternary on the
+  compare, `c ? y > 5 : y > 3`, not on the limit, which compiles to sbb/and/add and moves the whole allocation),
+  `NuHGobjRndrMtxDwa` 76.6% to 84.5% (the shadow loop's own counter `j`), `Camera::CalcPlayerCamera` 75.8% to 78.2%.
+  No difference in the other nine. Count unchanged at 6232. With this round the PS2-paired 50-80% band has been
+  read through today (73 of 78; the other five are below 50% or were done earlier).
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
