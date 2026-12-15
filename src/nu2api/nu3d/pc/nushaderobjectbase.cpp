@@ -30,11 +30,14 @@ float water_theta = 0.7f;
 // GLOBAL: BIONICLE 0x61a950
 int water_table_frame = -1;
 
-// GLOBAL: BIONICLE 0x3532e20
-NUMTL *water_table_mtl;
-
+/* Initialised, so both stay in this object's .bss in source order (not commons): the table, then
+ * the material, then BuildWaterTable's static guard, as in the original, whose loops over the
+ * table end at the material's address. */
 // GLOBAL: BIONICLE 0x3532c20
-NUVEC4 water_table[32];
+NUVEC4 water_table[32] = {0};
+
+// GLOBAL: BIONICLE 0x3532e20
+NUMTL *water_table_mtl = NULL;
 
 /* Sine and cosine of an angle in radians through NuTrigTable (65536 units a turn). */
 #define WATER_SIN(x) NuTrigTable[((int)((x) * 10430.378f) >> 1) & 0x7fff]
