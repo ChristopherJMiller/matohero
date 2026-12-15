@@ -209,6 +209,10 @@ struct RadarBlip {
     short critical : 1;
     short unused : 7;
 
+    RadarBlip() {
+        next = NULL;
+        prev = NULL;
+    }
     static NUMEMBLK *memblk; /* the blips' memory block (0x654804) */
 };
 

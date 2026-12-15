@@ -1,3 +1,4 @@
+#include <new>
 #include "creature.h"
 #include "gamesys.h"
 #include "levelmgr.h"
@@ -152,10 +153,10 @@ RadarBlip *RadarManager::AddBlipInternal(VuVec *vec, int critical) {
     if (critical != 0 || fMagSqr < RadarFadeEnd * RadarFadeEnd) {
         mem = NuMemBlkAlloc(RadarBlip::memblk);
         if (mem != NULL) {
-            blip = (RadarBlip *)mem;
-            memset(blip, 0, sizeof(RadarBlip));
-            blip->next = NULL;
-            blip->prev = NULL;
+            memset(mem, 0, sizeof(RadarBlip));
+        }
+        blip = new (mem) RadarBlip;
+        if (blip != NULL) {
             VuVec *bp = &blip->pos;
             bp->x = target_pos.x;
             bp->y = 0.0f;
@@ -173,8 +174,6 @@ RadarBlip *RadarManager::AddBlipInternal(VuVec *vec, int critical) {
                 Blips.head = blip;
             }
             Blips.count++;
-        } else {
-            blip = NULL;
         }
         if (critical != 0 && NULL != DAT_006517c0) {
             DAT_006517c0->SetCurrentProgressPos(vec);
