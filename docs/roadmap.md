@@ -961,6 +961,16 @@ portable platform layer for Linux.
   about 170 the tool's limits). `CreatureSet::Update` exact through the PS2's inline `GetNumCreatures`;
   `NuPSFileOpen` 81.5% to 84.0%. No difference in the other 25 engine and 20 game functions at 80-90% (two game
   ones not reached) or the 28 near misses reached. 6233 to 6234.
+- **Round 22 (2026-12-15): a switch-table scan, the x87-kept scale factor, near misses, the 60-80% band (four
+  workers).** `tools/switchscan.py` (an audit aid) pairs 178 of the original's 179 switch jump tables with ours and
+  compares which case values share an arm or fall to the default: it shows round 21's NuSoundPlayStereoV bug on
+  the pre-fix build and no other difference (RadarManager::AddBlip's explicit `colour = 0` arms are the default's
+  value). An inline row-scale helper taking the factor by value keeps it on the x87 stack as the original does:
+  three NewStatus renders effective (94.1% to 97.6% and 98.8%, 97.1% to 98.8%); CreatureManager::ProcessPush (one
+  use of its factor) is still open. `ShaderCompilerDictionary::EvaluateCondition` effective (93.4% to 99.8%),
+  `ButtonWall::Process` 95.0% to 96.5% through the PS2's `ZOffset`, `GUIList::Render` 93.2% to 94.0%. No behaviour
+  difference in the 35 near misses or the 30 of 38 functions at 60-80% read by hand (every compare and paired sum
+  SAME). 6234 to 6238.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

@@ -3461,7 +3461,19 @@ exact; `tools/permute.py` automates some of them.
     NaN behaviour. A change that shortens the function can lower reccmp's score though its region became exact
     (the tail comparison is truncated). Open: the original keeps a vector's scale factor on the x87 stack for
     every component (`fld c; fmul st(1); fstp c`, then `fstp st(0)`), where ours consumes it with `fmul [mem]`
-    (ProcessPush, NewStatusAchievements::Render, NewStatusGoldCanisters::Render).
+    (ProcessPush, NewStatusAchievements::Render, NewStatusGoldCanisters::Render): solved for the matrix renders in
+    round 22, still open for ProcessPush.
+  - **Round 22 (2026-12-15).** A scale factor the original keeps on the x87 stack across three rows (`fld st(0)`
+    per row, the last row consuming it, or `fld v; fmul st(1); fstp d` per component and `fstp st(0)` per row) is
+    an inlined helper with a by-value float parameter, called once per row: `static __forceinline void
+    ScaleRow3(float *d, float *v, float s)` in support.h. `s * v[i]` gives the first form, `v[i] * s` the second.
+    Where the original pops the factor per row, pass the scale expression at each call, not a local. Written out by
+    hand the same statements do not match, and a single call (one use of the factor) does not either. A constant
+    zero the PS2 adds (`ZOffset`, at 0x34c2f8) makes MSVC fold `x += 0.0f` into the plain dword copy the original
+    keeps, where `x = x` is dropped; the copy also keeps a later load after the store (ButtonWall::Process). Two
+    values meeting at a join get their own local (`value = def != NULL ? def->value : text`) for the original's
+    `mov esi, edi` arm (EvaluateCondition, 93.4% to 99.8%). `p->f -= t` through an accessor can match where a
+    `float *` block does not (GUIList::Render). `tools/switchscan.py` compares switch partitions in both builds.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
