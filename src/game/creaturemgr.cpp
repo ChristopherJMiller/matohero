@@ -1073,7 +1073,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 dx = aicreat->pos.x - DAT_00652cbc->Pos.x;
                 float dz = aicreat->pos.z - DAT_00652cbc->Pos.z;
                 float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
-                if (range * range <= dx * dx + dz * dz) {
+                if (!(range * range > dx * dx + dz * dz)) {
                     float r = CData.GetCData(aicreat->aitype)->RADIUS;
                     vMax = VuVec(r, r, r);
                     Mtx.m[3][0] = aicreat->pos.x;
