@@ -851,6 +851,15 @@ portable platform layer for Linux.
   81.9% to 98.4%, counted (`strlen`, `break` to the shared return). 6210 to 6215. Leads: the D3DXVECTOR4
   four-float constructor's optimised original copy comes from nurndrstencil.cpp's object;
   `LoadLoadingMasks`' original copies `Pntr` to a local after the cookie.
+- **Round 11 (2026-12-15): twenty-eight more of the least-mentioned (three workers).** Three **behaviour fixes**,
+  each checked in the original's code: `GUIMaker::ProcessInput` 68.3% to 99.3%, counted (accept, cancel and info
+  are an else-if chain: a pressed accept jumps past the cancel and info tests to the shared `Set` call; ours
+  updated all three every frame), `GUI_QuitLevel` 83.4% to exact (its first quit path calls
+  `ChangeLevel("FrontEnd_Hub", 0)`, where ours passed 2), `SoundVoiceManagerPC::LoadSample` (score unchanged:
+  the `.rad` header's sample rate, length and format are words 1-3, the original never reads word 0; ours read
+  words 0-2). `GUI_DrawTempNeedle` +0.7, a rounding fix (the half width added last, as the original; fgroup did
+  not pair the sum). `cbEdCutscenePick` 61.9% to exact (one shared attach after the if/else, as the PS2). The
+  seven AI-script functions: allocation only. 6215 to 6218. Bug rate in rounds 9-11: 4 in 68 functions.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

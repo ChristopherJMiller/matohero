@@ -3378,6 +3378,13 @@ exact; `tools/permute.py` automates some of them.
     `strlen` intrinsic (`lea edx, [eax+1]; ...; sub eax, edx`). A float the PS2 zeroes in a delay slot and one
     arm never assigns keeps 0.0 there: the original shows it as a stale value left on the x87 stack
     (`GUI_DrawGoldModeBar`, a behaviour fix).
+  - **Round 11 (2026-12-15).** A PS2 `b` into a later shared `jal`, and an original arm that pushes its
+    arguments and jumps to a shared call, is an else-if chain: the tests after the shared call are skipped on
+    that path, which is behaviour, not layout (`GUIMaker::ProcessInput`). Check each constant argument of
+    calls like `ChangeLevel` against the original (`GUI_QuitLevel`: 2 where the original passes 0). Check a
+    file header's word indices against the `lea` of the read buffer (`LoadSample` read words 0-2, the original
+    1-3). Sign-bit tests the original compiles to `test ah, ah`/`test cl, cl` come from `& 0x8000`/`& 0x80`, not
+    char casts. fgroup can miss a regrouped sum inside an `(int)` cast: read the `fadd` order in the diff.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
