@@ -62,23 +62,21 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
         }
     }
     if (fabsf(denom) <= 0.0001f) {
-        return 1;
-    }
-    *s2 = 1.0f;
-    tt = (b + f) * e;
-    *t2 = tt;
-    if (tt < 0.0f) {
-        *t2 = 0.0f;
-        a = -(c / a);
-    } else {
-        if (tt <= 1.0f) {
-            return 2;
+        *s2 = 1.0f;
+        tt = (b + f) * e;
+        *t2 = tt;
+        if (tt < 0.0f) {
+            *t2 = 0.0f;
+            a = -(c / a);
+            *s2 = Clamp01(a);
+        } else if (tt > 1.0f) {
+            *t2 = 1.0f;
+            a = (b - c) / a;
+            *s2 = Clamp01(a);
         }
-        *t2 = 1.0f;
-        a = (b - c) / a;
+        return 2;
     }
-    *s2 = Clamp01(a);
-    return 2;
+    return 1;
 }
 
 // FUNCTION: BIONICLE 0x5a4460
