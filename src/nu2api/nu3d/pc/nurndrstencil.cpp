@@ -470,15 +470,15 @@ extern "C" void PCStencilEllipsoid(NUELLIPSOID *e, NUMTX *mtx, NUVEC *ext, float
         int n = i & 7;
 
         pc_stencil_stat += 2;
-        pa = (a.y * p[0] + a.x * p[-1] + a.z * p[1]) * la;
-        pb = (b.y * p[0] + b.x * p[-1] + b.z * p[1]) * lb;
-        pc = (d.y * p[0] + d.x * p[-1] + d.z * p[1]) * lc;
-        qa = (a.y * pc_stencil_ring[n].y + a.x * pc_stencil_ring[n].x + a.z * pc_stencil_ring[n].z) * la;
-        qb = (b.y * pc_stencil_ring[n].y + b.x * pc_stencil_ring[n].x + b.z * pc_stencil_ring[n].z) * lb;
-        qc = (d.y * pc_stencil_ring[n].y + d.x * pc_stencil_ring[n].x + d.z * pc_stencil_ring[n].z) * lc;
+        pa = ((a.z * p[1] + a.x * p[-1]) + a.y * p[0]) * la;
+        pb = ((b.z * p[1] + b.x * p[-1]) + b.y * p[0]) * lb;
+        pc = ((d.z * p[1] + d.x * p[-1]) + d.y * p[0]) * lc;
+        qa = ((a.z * pc_stencil_ring[n].z + a.x * pc_stencil_ring[n].x) + a.y * pc_stencil_ring[n].y) * la;
+        qb = ((b.z * pc_stencil_ring[n].z + b.x * pc_stencil_ring[n].x) + b.y * pc_stencil_ring[n].y) * lb;
+        qc = ((d.z * pc_stencil_ring[n].z + d.x * pc_stencil_ring[n].x) + d.y * pc_stencil_ring[n].y) * lc;
         px = c.x + (pa * a.x + pb * b.x + d.x * pc);
         py = c.y + (pa * a.y + pb * b.y + d.y * pc);
-        pz = c.z + pa * a.z + pb * b.z + pc * d.z;
+        pz = c.z + (pa * a.z + pb * b.z + pc * d.z);
         qx = (qa * a.x + qb * b.x + d.x * qc) + c.x;
         qy = (qa * a.y + qb * b.y + d.y * qc) + c.y;
         qz = (qa * a.z + qb * b.z + qc * d.z) + c.z;
