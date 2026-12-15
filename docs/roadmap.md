@@ -806,6 +806,32 @@ portable platform layer for Linux.
   of allocation, and `GenSplineSort`'s three extra branches go with the PS2's `NameB` local, which then loses
   on induction-variable bases (33-39%). 6196 to 6198. Audit 3's source levers are done; what is left is the
   alias rule (r6alias) and the commuted-operands question.
+- **dfequiv pre-escape alias rule (r6alias, audit 3 item 1), merged 2026-12-15.** A pointer whose value predates
+  any escape of a frame address (constants, entry registers and arguments, integer loads and call results made
+  before the escape, pure arithmetic on those) no longer aliases plain locals, per side and per block (escaped is
+  a MAY fact, pre-escape a MUST fact, over back edges). Off for fs:, EH stubs, ebp without a writer, unknown
+  depth; `--no-preesc` turns it off. Pool of 628: 28 to 51 PROVEN, none lost. Fable audit: merge with required
+  changes (build/scratch/audit3-preesc/report.md): esp's 16-bit sub-register `sp` was not an escape, so seven
+  hand-built mutants laundering `sp` through memory or the stack came out PROVEN (one on main too; no real
+  function has an `sp` operand); fixed, with the cases in `--selftest-preesc`. It hand-checked every alias
+  decision the rule changed in the newly counted functions, and an independent taint oracle agreed with the
+  implementation on 1826 function pairs. 6200 to 6208: the 7 predicted plus cutscn.cpp's `MulMtx` (0x41d750),
+  whose round 6 body now proves as the same code. Also fixed: `--selftest-lincross` printed FAILED: 13 because
+  its known-equivalent exclusions were our absolute addresses, stale after relinks (now offsets from our
+  function start; OK again, 2478 mutants, 0 PROVEN).
+- **Round 8 (2026-12-15): float fidelity and the little-touched list.** An fgroup sweep of all 758 uncounted
+  functions: 206 with paired sums, DIFFERENT sums in only 9 (18 sums; the first sweep had 189 in 51). Of the 9,
+  three are fgroup reading a compare's operand order as a difference (identical sum trees, nanarm SAME:
+  `WeaponJointFunc`, `NuPartSetRepeatBox`, `GetManifoldTriangleBox`), one is where a negation sits
+  (`FullReflect`, signed zero only), and three are unrolled loops whose original groups the same expression
+  differently per copy (`rtlGetFogSet` 8x, `FindBestSplineKVal` 3x, `ConvexMesh::SupportPoint` 4x), so no one
+  source form fixes them. Fixed: `DynoTri::SqrDistance`'s `Q.y` (free); its `Q.z` costs 10.4 points (Needs from
+  Chris). Little-touched (r8misc): `edgraInstanceDestroy` 96.4% to exact, a **behaviour fix** (the original
+  re-initialises the clumps only after removing a unit, ours on every path), `GUI_PulseFlameHands` 75.5% to
+  exact (one call per arm, as the PS2). Unmoved: `GUIImage::Load` (the bitfield merge comes only with the PS2's
+  signed `int clamped : 1`, which stores 3: not taken), `Creature::Creature`, `PCSoundSampleWorker`,
+  `Action_VisorakSpawnRandomNormal`, `EllipseGeom::SupportPoint`, `BoxGeom::SphereCast`, `IntersectBoxBox`.
+  `vector::_Xlen` (0x5934b0) differs only in reccmp typing our `__TI3?AVlength_error@std@@` as a function.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -5493,11 +5519,12 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   section 2b).** 19 functions are proven equivalent by tools/dfequiv.py and differ only in one or two pairs like
   `fld [R]; fmul [R+IMM]` against `fld [R+IMM]; fmul [R]`: the two memory operands of a commutative float operation
   exchanged, same instructions otherwise. Five are proven today (`ButtonWall::ProcessLinkUpWindow`,
-  `NewStatusAchievements::Render`, `DebrisWrapPosition`, `RigidMass::IntegrateVelocity`, `InertiaParallelAxis`), 14
-  more (the matrix-multiply family) once the alias rule in progress lands. The source cannot choose the order
+  `NewStatusAchievements::Render`, `DebrisWrapPosition`, `RigidMass::IntegrateVelocity`, `InertiaParallelAxis`), and
+  since the alias rule landed (2026-12-15) 13 of the matrix-multiply family too (the fourteenth, cutscn.cpp's
+  `MulMtx`, now counts outright): 18 today, listed in build/scratch/commuted.txt. The source cannot choose the order
   (operand swaps changed nothing in 8 of 8 trials) and IEEE multiplication and addition are commutative (NaN
   included on x87), so behaviour is the same. Like the 2026-12-04 decision not to count other form differences,
-  this is a counting rule: counting them would add up to +19. The rule if accepted: the multiset difference
+  this is a counting rule: counting them would add +18. The rule if accepted: the multiset difference
   consists only of x87 load/arithmetic memory-operand shapes, with equal totals per mnemonic, in a function
   dfequiv proves.
 - **Three behaviour bugs our variant search introduced, fixes ready but blocked by the merge gate
@@ -5512,6 +5539,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   computes its first flag from `stage != 0` where the original tests `f & 0x10` (0x58dc70 `and esi,0x10`, the
   `je` at 0x58dc7c). Present since the hand decompilation. The fix scores 68.6% to 40.9% (the f and stage
   registers swap); diff build/scratch/r3/small2-FilterViewInitialize-extra.diff.
+- **One more behaviour fix that lowers a score (2026-12-15):** `DynoTri::SqrDistance`'s `Q.z` in the original's
+  grouping, `ac.z * w + (ab.z * v + A.z)` (fgroup 1 DIFFERENT to 0), costs 82.1% to 71.7% (the frame grows by
+  0x10); its `Q.y` took the same fix at no cost. Diff: build/scratch/dropfixes/DynoTri_Qz.diff. The same
+  question as the entries above.
 - **A volatile declaration for the memory-watch counter `DAT_0064e074` (2026-12-06):** should we test it, and
   list it as assumed if it helps? `GameSystem::MemWatchStart` (95.7%) and `MemWatchStop` (50.0%) load the
   counter, load another value, then `inc`/`dec` and store, where a plain global gives `inc [g]`/`dec [g]`; the

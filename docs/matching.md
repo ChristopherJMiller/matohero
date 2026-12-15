@@ -3355,6 +3355,14 @@ exact; `tools/permute.py` automates some of them.
     one path blocks it, and the cause is allocation, not a missing statement (`PickupManager::Find`,
     `AIFollowPathAwayFromDestination`). Stack arrays the PS2 clears with memset are a plain loop on the PC, not
     `= {0}` (`ClassEditor::FindNearbyObject`).
+  - **Round 8 (2026-12-15).** A float argument the PS2 picks by an if/else can be one full call per arm on the
+    PC too, not a selected local (`GUI_PulseFlameHands` exact). A refresh call last in the function can belong
+    inside the guarded block: if the original's early exits jump past it, move it there (`edgraInstanceDestroy`
+    exact, a behaviour fix). Unrolled loops: MSVC can group one source sum differently in each unrolled copy,
+    so a bracket that fixes one copy breaks another (fgroup counts move both ways); leave those. fgroup's
+    DIFFERENT on a compare can be only the operand orientation with identical sum trees: check nanarm before
+    treating it as grouping. The same bracket on neighbouring lanes can change the frame for one lane only
+    (`DynoTri::SqrDistance`'s `Q.y` free, `Q.z` 0x10 more frame and 10 points): check the frame, not only fgroup.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
