@@ -782,6 +782,21 @@ portable platform layer for Linux.
   retries, permuter, matrix sum-order variants, layout rewrites against the score, hunting systematic causes
   for per-function residues (NuMtxCopy reload, `inc [m]`, kept stores). No header, signedness, file or option
   cause found.
+- **Round 5 (2026-12-15, r5fresh): the eight functions no doc named.** `cbExcludeID` and `cbAssocID` (the light
+  editor's mirrored ID toggles) 15.7% to exact, a **behaviour fix**: the original clears the other mask after the
+  `if (highlight)`, on both paths (its `je` lands on the `and`), ours only when the item was toggled on. Six
+  unmoved; `Geom`'s scalar deleting destructor is exact with an inline `~Geom`, but `~Geom` then leaves 0x5aeff0
+  and three destructors drop (not taken; open how the original does both); `GUIMaker::~GUIMaker`'s
+  `GUIWindowList` retype (98.3%) still costs the constructor 0.5.
+- **Round 6 (2026-12-15): audit 3's source levers.** Twins (r6twin): `Action_SetTargetable` 72.5% to exact (the
+  counted twin `Action_SetLockable`'s if/else nesting), `EdRenderControlText` 53.6% to 99.2%, effective (the twin
+  `eduicbRenderSel`'s shift spelling `x << 4`: it gives x and y the original's registers); seven unmoved.
+  Families (r6fam): the matrix-multiply family's low copies take the 86.4% body (`VuMtxMul` in creature.cpp and
+  pickup.cpp 67-69% to 86.4%, cutscn.cpp's `MulMtx` 70.4% to 80.0% with seven rows bracketed, as the x/y/z body
+  regrouped a sum there; fgroup 12 of 12 SAME), `LevelEditor::DrawButtonText` 62.9% to 69.6%; the vfx pair is
+  unmoved (gameapi builds with `/Op`, which spills float locals). Unfolded float loads (r6float): nothing; the
+  class is the factor-kept form docs/matching.md lists as unsolved. 6192 to 6196. The alias rule (r6alias) is
+  in progress.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

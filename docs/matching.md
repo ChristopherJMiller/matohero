@@ -3337,6 +3337,15 @@ exact; `tools/permute.py` automates some of them.
     dot product written out, not `VuVec::Dot()`, where the original's operand order is specific
     (`ConvexMesh::Initialise` +5). An unused 64-byte local can be what gives the original its
     `and esp, -16` frame (`SplineEditor::DeletePoint`): check the prologue before removing one.
+  - **Rounds 5-6 (2026-12-15): untouched functions and counted twins.** A tiny callback at 15% can be control
+    flow, not types: a statement after the `je`'s landing point runs on both paths (`cbExcludeID`, `cbAssocID`
+    exact, a behaviour fix). A counted function whose *original* is nearly the same instruction sequence is a
+    source model (strategy audit 3's `twins.py`): a shift spelling (`x << 4`, `yoff + (y << 3)` against
+    `x * 16`, `y * 8 + yoff`) swapped two parameters' registers (`EdRenderControlText` 53.6% to 99.2%); a flag
+    set and cleared in a nested if/else under `nparams > 0`, with its own `else`, is the original's
+    load/`and`-`or`/store through eax, where a combined `&&` gives `and [mem]` (`Action_SetTargetable` exact).
+    Porting a sibling's body: run fgroup, as the same x/y/z body regroups different rows in different functions
+    (cutscn.cpp's `MulMtx`). In gameapi (`/Op`) float locals spill, so they are no steering device there.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
