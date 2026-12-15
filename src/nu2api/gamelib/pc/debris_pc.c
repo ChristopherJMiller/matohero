@@ -359,8 +359,7 @@ void NuPartSetRepeatBox(NUVEC *box) {
     float maxx, maxy, maxz;
     float x, y, z;
     float sx, sy, sz;
-    NUVEC *c;
-    NUVEC *p;
+    int i;
 
     if (debris_box_fixed == 0) {
         debris_cam_mtx = global_camera.mtx;
@@ -375,20 +374,21 @@ void NuPartSetRepeatBox(NUVEC *box) {
            debris_view_corners[0].z * debris_cam_mtx._21 * size.z + debris_cam_mtx._31;
     minz = debris_view_corners[0].x * debris_cam_mtx._02 * size.x + debris_cam_mtx._12 * debris_view_corners[0].y * size.y +
            debris_cam_mtx._22 * debris_view_corners[0].z * size.z + debris_cam_mtx._32;
-    maxx = minx;
     maxy = miny;
+    maxx = minx;
     maxz = minz;
-    for (p = pts, c = &debris_view_corners[1]; c < &debris_view_corners[8]; p++, c++) {
-        x = debris_cam_mtx._20 * (*c).z * sz + debris_cam_mtx._10 * (*c).y * sy + debris_cam_mtx._00 * (*c).x * sx + debris_cam_mtx._30;
-        p->x = x;
-        y = debris_cam_mtx._21 * (*c).z * sz + debris_cam_mtx._11 * (*c).y * sy + debris_cam_mtx._01 * (*c).x * sx + debris_cam_mtx._31;
-        p->y = y;
-        z = debris_cam_mtx._22 * (*c).z * sz + debris_cam_mtx._12 * (*c).y * sy + debris_cam_mtx._02 * (*c).x * sx + debris_cam_mtx._32;
-        p->z = z;
+    i = 0;
+    do {
+        x = debris_cam_mtx._20 * debris_view_corners[i + 1].z * sz + debris_cam_mtx._10 * debris_view_corners[i + 1].y * sy + debris_cam_mtx._00 * debris_view_corners[i + 1].x * sx + debris_cam_mtx._30;
+        pts[i].x = x;
+        y = debris_cam_mtx._21 * debris_view_corners[i + 1].z * sz + debris_cam_mtx._11 * debris_view_corners[i + 1].y * sy + debris_cam_mtx._01 * debris_view_corners[i + 1].x * sx + debris_cam_mtx._31;
+        pts[i].y = y;
+        z = debris_view_corners[i + 1].z * debris_cam_mtx._22 * sz + debris_cam_mtx._12 * debris_view_corners[i + 1].y * sy + debris_cam_mtx._02 * debris_view_corners[i + 1].x * sx + debris_cam_mtx._32;
+        pts[i].z = z;
         if (x < minx) {
             minx = x;
         }
-        if (miny > y) {
+        if (y < miny) {
             miny = y;
         }
         if (z < minz) {
@@ -403,7 +403,8 @@ void NuPartSetRepeatBox(NUVEC *box) {
         if (z > maxz) {
             maxz = z;
         }
-    }
+        i++;
+    } while (i < 7);
     debris_box_size = size;
     debris_box_origin.x = (maxx + minx) * 0.5f - size.x * 0.5f;
     debris_box_origin.y = (maxy + miny) * 0.5f - 0.5f * size.y;

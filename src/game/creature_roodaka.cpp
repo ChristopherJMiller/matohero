@@ -28,7 +28,7 @@ int Creature::RoodakaMoveAnim() {
         vDir.x = fx;
         vDir.y = 0.0f;
         vDir.z = fz;
-        float fDot = m.m[0][0] * vDir.x + m.m[0][1] * vDir.y + m.m[0][2] * vDir.z;
+        float fDot = m.m[0][0] * vDir.x + m.m[0][2] * vDir.z + m.m[0][1] * vDir.y;
         if (fDot > 0.0f) {
             return 6;
         }
