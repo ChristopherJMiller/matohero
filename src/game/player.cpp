@@ -620,38 +620,37 @@ static float CharacterChangeDelay = 4.0f;
 
 // FUNCTION: BIONICLE 0x496220
 void FPSPlayer::ProcessCharacters(gamepad_s *GamePad) {
-    int OldSlot;
-    int Slot;
-    GenWeapon *w;
+    int prev_character_slot;
+    int RequiredSlot;
+    GenWeapon *CurrentWeapon;
 
-    OldSlot = CurrentCharacterSlot;
-    w = Weapon[OldSlot] ? Weapon[OldSlot] : Weapon[0];
+    prev_character_slot = CurrentCharacterSlot;
+    CurrentWeapon = Weapon[prev_character_slot] ? Weapon[prev_character_slot] : Weapon[0];
     if (VFX_UsingEditor() == 0) {
-        Slot = -1;
+        RequiredSlot = -1;
         if (ClimbWallMode != 0) {
-            Slot = 5;
+            RequiredSlot = 5;
         } else if (WalkWaterMode != 0) {
-            Slot = 1;
+            RequiredSlot = 1;
         } else if (WalkFireMode != 0) {
-            Slot = 0;
+            RequiredSlot = 0;
         }
-        if (Slot == -1) {
+        if (RequiredSlot == -1) {
             if (InhibitCharacterChange == 0) {
                 if (GamePad->ChangeCharacter && (TheDownloadManager->Toy.Anim_State < 0x16 || TheDownloadManager->Toy.Anim_State > 0x19)) {
                     if (TheHelp != 0 && TheHelp->IdealToa != -1 && IdealCharacterChangeTimer == 0.0f) {
-                        Slot = TheHelp->IdealToa;
-                        if (DAT_00652cbc->CurrentCharacterSlot == Slot) {
+                        RequiredSlot = TheHelp->IdealToa;
+                        if (DAT_00652cbc->CurrentCharacterSlot == RequiredSlot) {
                             IdealCharacterChangeTimer = CharacterChangeDelay;
-                            goto next;
+                            RequiredSlot = GetNextCharacterSlot();
                         }
                     } else {
                         if (IdealCharacterChangeTimer != 0.0f) {
                             IdealCharacterChangeTimer = CharacterChangeDelay;
                         }
-next:
-                        Slot = GetNextCharacterSlot();
+                        RequiredSlot = GetNextCharacterSlot();
                     }
-                    SetupCharacterFromSlot(Slot);
+                    SetupCharacterFromSlot(RequiredSlot);
                 }
                 if (GamePad->NextCharacter && (TheDownloadManager->Toy.Anim_State < 0x16 || TheDownloadManager->Toy.Anim_State > 0x19)) {
                     SetupCharacterFromSlot(GetNextCharacterSlot());
@@ -660,11 +659,11 @@ next:
                     SetupCharacterFromSlot(GetPrevCharacterSlot());
                 }
             }
-        } else if (CurrentCharacterSlot != Slot) {
-            SetupCharacterFromSlot(Slot);
+        } else if (CurrentCharacterSlot != RequiredSlot) {
+            SetupCharacterFromSlot(RequiredSlot);
         }
-        if (CurrentCharacterSlot != OldSlot) {
-            w->FlushPoiTrackingEffects();
+        if (CurrentCharacterSlot != prev_character_slot) {
+            CurrentWeapon->FlushPoiTrackingEffects();
             PlaySfxById(SfxIdWearMask, 0);
         }
     }

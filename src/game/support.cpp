@@ -284,9 +284,7 @@ void GenSplineGetPoint(void *Source, splinetype Type, int AllPoints, int Indx, V
     if (Indx >= 0 && Indx < GenSplineGetNumPoints(Source, Type, AllPoints)) {
         switch (Type) {
         case SPLINE_STANDARD: {
-            NUVEC *p = &((NUVEC *)((NUGSPLINE *)Source)->pts)[Indx];
-
-            *(NUVEC *)Point = *p;
+            *(NUVEC *)Point = ((NUVEC *)((NUGSPLINE *)Source)->pts)[Indx];
             Point->w = 0.0f;
             return;
         }
@@ -485,39 +483,41 @@ int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder) {
 
 // FUNCTION: BIONICLE 0x4a2520
 float MoveAlongSpline(BIOSPLINE *Spline, float KVal, float MoveDist) {
-    int Indx;
-    float Frac;
-    float Remain;
+    int Segment;
+    float Fraction;
+    float Accum;
+    float RemainderDist;
 
-    Indx = (int)KVal;
-    Frac = KVal - (float)Indx;
-    if (Indx >= 0 && Indx <= Spline->NumPoints - 1) {
-        while (MoveDist > 0.0f && Indx <= Spline->NumPoints - 1) {
-            Remain = (1.0f - Frac) * Spline->SegMag[Indx];
-            if (Remain >= MoveDist) {
-                KVal = MoveDist / Spline->SegMag[Indx] + KVal;
+    Segment = (int)KVal;
+    Fraction = KVal - (float)Segment;
+    Accum = KVal;
+    if (Segment >= 0 && Segment <= Spline->NumPoints - 1) {
+        while (MoveDist > 0.0f && Segment <= Spline->NumPoints - 1) {
+            RemainderDist = (1.0f - Fraction) * Spline->SegMag[Segment];
+            if (RemainderDist >= MoveDist) {
+                Accum = MoveDist / Spline->SegMag[Segment] + Accum;
                 MoveDist = 0.0f;
             } else {
-                KVal = (float)Indx + 1.0f;
-                MoveDist -= Remain;
+                Accum = (float)Segment + 1.0f;
+                MoveDist -= RemainderDist;
             }
-            Frac = 0.0f;
-            Indx++;
+            Fraction = 0.0f;
+            Segment++;
         }
-        while (MoveDist < 0.0f && Indx >= 0) {
-            Remain = Frac * Spline->SegMag[Indx];
-            if (Remain >= -MoveDist) {
-                KVal = MoveDist / Spline->SegMag[Indx] + KVal;
+        while (MoveDist < 0.0f && Segment >= 0) {
+            RemainderDist = Fraction * Spline->SegMag[Segment];
+            if (RemainderDist >= -MoveDist) {
+                Accum = MoveDist / Spline->SegMag[Segment] + Accum;
                 MoveDist = 0.0f;
             } else {
-                KVal = (float)Indx;
-                MoveDist += Remain;
+                Accum = (float)Segment;
+                MoveDist += RemainderDist;
             }
-            Frac = 1.0f;
-            Indx--;
+            Fraction = 1.0f;
+            Segment--;
         }
     }
-    return MoveDist + KVal;
+    return MoveDist + Accum;
 }
 
 // FUNCTION: BIONICLE 0x4a2650

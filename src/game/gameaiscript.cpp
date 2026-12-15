@@ -766,7 +766,7 @@ GAMEACT(RequestPirCutScene) {
 
 // FUNCTION: BIONICLE 0x4406d0
 GAMEACT(PlayMusic) {
-    AISCRIPTPROCESS *proc = processor;
+    float &sfx_id = processor->action_data4;
     char *c;
     int i;
 
@@ -774,16 +774,16 @@ GAMEACT(PlayMusic) {
         return 1;
     }
     if (init) {
-        proc->action_data4 = -1.0f;
+        sfx_id = -1.0f;
         for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "name");
             if (c != NULL) {
                 c += NuStrLen("name") + 1;
-                proc->action_data4 = (float)theSoundManager->FindStreamByName(c);
+                sfx_id = (float)theSoundManager->FindStreamByName(c);
             }
         }
     }
-    theSoundManager->SetMusicOverride((short)(int)proc->action_data4);
+    theSoundManager->SetMusicOverride((short)(int)sfx_id);
     return 1;
 }
 
