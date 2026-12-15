@@ -1772,7 +1772,10 @@ void FPSPlayer::ProcessMasks(gamepad_s *GamePad) {
         }
     }
     Max = MaskCount;
-    for (i = 0; i != 7; i++) {
+    for (i = 0; i < 7; i++) {
+        if (i >= 7) {
+            i -= 7;
+        }
         c = TheMasks[i].character;
         if (c > -1) {
             if (ClrAnmMasks[c].active != -1 && ClrAnmMasks[c].active != 2) {

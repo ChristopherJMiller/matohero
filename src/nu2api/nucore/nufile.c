@@ -1242,13 +1242,19 @@ NUDATHDR *NuDatOpenEx(char *fname, VARIPTR *buff, int *req, short openmode) {
                 ndh->finfo[n].foffset += datsys_offset;
             }
         }
-        if (nufile_lsn_allowed && default_device->id == 2) {
-            strcpy(lfile, "\\");
-            strcat(lfile, default_device->curdir);
-            strcat(lfile, fname);
-            strcat(lfile, ";1");
+        if (nufile_lsn_allowed) {
+            if (default_device->id == 2) {
+                strcpy(lfile, "\\");
+                strcat(lfile, default_device->curdir);
+                strcat(lfile, fname);
+                strcat(lfile, ";1");
+                ndh->start_lsn = 0;
+            } else {
+                ndh->start_lsn = 0;
+            }
+        } else {
+            ndh->start_lsn = 0;
         }
-        ndh->start_lsn = 0;
         nufile_buffering_enabled = be;
         return ndh;
     }
