@@ -77,6 +77,7 @@ struct CreatureSet {
     int GetNumActive();
     int GetNumRespawned();
     int GetNumAlive();
+    __inline int GetNumCreatures();
     int CanRespawn();
 
     /* The state the manager's Reset puts every set in. */

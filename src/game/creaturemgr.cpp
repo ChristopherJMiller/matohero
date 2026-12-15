@@ -483,10 +483,17 @@ void CreatureMsgCont::Process() {
     }
 }
 
+/* The creatures alive plus those still to come: the waiting ones, limited by the respawns left. */
+__inline int CreatureSet::GetNumCreatures() {
+    if (MaxRespawn > 0) {
+        int left = MaxRespawn - NumRespawn;
+        return NumAlive + (NumWaiting < left ? NumWaiting : left);
+    }
+    return NumAlive + NumWaiting;
+}
+
 // FUNCTION: BIONICLE 0x41bf80
 void CreatureSet::Update() {
-    int avail;
-
     if (State == 0 && ActivationSwitch.GetState()) {
         State = 1;
     }
@@ -494,13 +501,7 @@ void CreatureSet::Update() {
         if (DeactivationSwitch.GetState()) {
             State = 2;
         }
-        if (MaxRespawn > 0) {
-            int left = MaxRespawn - NumRespawn;
-            avail = NumWaiting < left ? NumWaiting : left;
-        } else {
-            avail = NumWaiting;
-        }
-        if (NumAlive + avail == 0 && !RespawnOnEmpty) {
+        if (GetNumCreatures() == 0 && !RespawnOnEmpty) {
             State = 2;
         }
         if (NumAlive == TotalMembers) {
