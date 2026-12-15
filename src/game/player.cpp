@@ -2671,17 +2671,20 @@ void FaceInfo::stateDead(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst)
     switch (FaceDeadType) {
     case 0:
         Anim = FaceAttrib->Anim[10];
+        if (Anim != -1) {
+            if (TheDownloadManager != 0) {
+                charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], Anim, 0);
+            }
+        }
         break;
     case 1:
         Anim = FaceAttrib->Anim[11];
-        break;
-    default:
-        return;
-    }
-    if (Anim != -1) {
-        if (TheDownloadManager != 0) {
-            charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], Anim, 0);
+        if (Anim != -1) {
+            if (TheDownloadManager != 0) {
+                charbaseSetAnim(TheDownloadManager->Face.CharInst[Slot], Anim, 0);
+            }
         }
+        break;
     }
 }
 

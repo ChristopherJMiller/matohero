@@ -184,7 +184,7 @@ struct GameSystem {
     /* 0x0e8 */ MEMWATCH *MemoryWatchFirst;
     /* 0x0ec */ int MemWatchMemPermanent;
     /* 0x0f0 */ int NumPortalRooms;
-    /* 0x0f4 */ char *PortalRoomList;
+    /* 0x0f4 */ char *PortalRoomList[1];
     /* 0x0f8 */ int LevelLegoCollected;
     /* 0x0fc */ float AttractTimer;
     /* 0x100 */ int NoMemCardCheckRequired;

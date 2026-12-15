@@ -469,7 +469,7 @@ void Creature::UpdateOnScreen() {
                 on_screen = 0;
             }
         } else if (room_id < Game.NumPortalRooms) {
-            on_screen = (int)Game.PortalRoomList[room_id];
+            on_screen = (int)Game.PortalRoomList[0][room_id];
         }
     }
     if (on_screen != 0) {

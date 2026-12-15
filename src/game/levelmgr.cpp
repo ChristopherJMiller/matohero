@@ -1630,7 +1630,7 @@ void LevelManager::ProcessFaceOns3D() {
         } while (i < RoomFaceOn3dCounts[0]);
     }
     for (i = 0; i < Game.NumPortalRooms; i++) {
-        if (Game.PortalRoomList[i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1]) {
+        if (Game.PortalRoomList[0][i] != 0 && RoomFaceOn3dCounts[i] != RoomFaceOn3dCounts[i + 1]) {
             Face = &FaceOns3D[RoomFaceOn3dCounts[i]];
             for (j = RoomFaceOn3dCounts[i]; j < RoomFaceOn3dCounts[i + 1]; j++, Face++) {
                 ProcessFaceOn3D(Face);
@@ -1658,7 +1658,7 @@ void LevelManager::RenderFaceOns3D() {
             } while (i < RoomFaceOn3dCounts[0]);
         }
         for (RoomId = 0; RoomId < Game.NumPortalRooms; RoomId++) {
-            if (DAT_006517dc == 2 || (Game.PortalRoomList[RoomId] != 0 && RoomFaceOn3dCounts[RoomId] != RoomFaceOn3dCounts[RoomId + 1])) {
+            if (DAT_006517dc == 2 || (Game.PortalRoomList[0][RoomId] != 0 && RoomFaceOn3dCounts[RoomId] != RoomFaceOn3dCounts[RoomId + 1])) {
                 Face = &FaceOns3D[RoomFaceOn3dCounts[RoomId]];
                 for (i = RoomFaceOn3dCounts[RoomId]; i < RoomFaceOn3dCounts[RoomId + 1]; i++, Face++) {
                     NuSpecialGetDrawMtx(&Face->Gfx);
@@ -4567,7 +4567,7 @@ void LevelManager::RenderShootable() {
                 if (Data->Init->SplineName != NULL && Data->SpawnTimer != 0.0f) {
                     Visible = 0;
                 }
-                if ((Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) && Visible) {
+                if ((Data->RoomId < 0 || Game.PortalRoomList[0][Data->RoomId] != 0) && Visible) {
                     if (!(Data->FromPuzzle == NULL || Data->S2CLoop != 0)) {
                         icut = Data->FromPuzzle->PuzzleSegment->InstCutScenes->RefCuts[1];
                         if (icut != NULL) {
@@ -5039,7 +5039,7 @@ void LevelManager::ProcessPointsOfInterest() {
 
     if (NumPointsOfInterest != 0) {
         Poi = &PointOfInterest[NextPointOfInterestVisCheck];
-        if (Poi->Active == 0 || (DAT_006517e0 == 0 && Poi->RoomId >= 0 && Game.PortalRoomList[Poi->RoomId] == 0)) {
+        if (Poi->Active == 0 || (DAT_006517e0 == 0 && Poi->RoomId >= 0 && Game.PortalRoomList[0][Poi->RoomId] == 0)) {
             Poi->Visible = 0;
         } else {
             VuVec Rel;
@@ -5152,7 +5152,7 @@ void LevelManager::RenderPuzzle() {
                 puzz = puzz->Next;
             } else {
                 for (i = 0; 50 > i; i++) {
-                    if (!((puzz->RoomId < 0 || Game.PortalRoomList[puzz->RoomId] != 0) && (cpuzz = puzz->Child->child[i]) != NULL &&
+                    if (!((puzz->RoomId < 0 || Game.PortalRoomList[0][puzz->RoomId] != 0) && (cpuzz = puzz->Child->child[i]) != NULL &&
                         (cpuzz->HiddenByShootable == NULL || 0 == cpuzz->HiddenByShootable->Active))) {
                         continue;
                     }
@@ -6940,7 +6940,7 @@ void LevelManager::ProcessShootable() {
                     active = 0;
                     hidden = 1;
                 }
-                if ((Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) && active != 0) {
+                if ((Data->RoomId < 0 || Game.PortalRoomList[0][Data->RoomId] != 0) && active != 0) {
                     if (DAT_00604b68 != 0) {
                         Data->SfxRequested = 1.0f;
                     }
@@ -6988,7 +6988,7 @@ void LevelManager::ProcessShootable() {
                     if (theRadar != NULL) {
                         theRadar->AddBlip(Data);
                     }
-                    if (Data->RoomId < 0 || Game.PortalRoomList[Data->RoomId] != 0) {
+                    if (Data->RoomId < 0 || Game.PortalRoomList[0][Data->RoomId] != 0) {
                         Data->Target.AbilityTarget = 0;
                         TheTargetManager->RegisterTarget(&Data->Target);
                     }
@@ -7333,7 +7333,7 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
         HelpPoints[Slot] = NULL;
         n = 0;
         for (j = 0; j < NumAbilityHelpPoints[Slot]; j++) {
-            if ((Slot == 5 || Game.PortalRoomList[*(int *)((char *)&AbilityHelpPoints[Slot][j] + 0xc)] != 0)) {
+            if ((Slot == 5 || Game.PortalRoomList[0][*(int *)((char *)&AbilityHelpPoints[Slot][j] + 0xc)] != 0)) {
                 NuVecInvMtxTransform((NUVEC *)&Rel, (NUVEC *)&AbilityHelpPoints[Slot][j], (NUMTX *)&DAT_00652cbc->UseCamMtx);
                 if (Rel.z <= 30.0f && Rel.z > 0.3f) {
                     FabsDist2DX = AbsCopy(Rel.x);

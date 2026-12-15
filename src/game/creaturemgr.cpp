@@ -966,10 +966,10 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             }
         }
         if (d2 > cr->cdata->SUSPENDDISTSQR) {
-            if (cr->room_id == -1 || Game.PortalRoomList[cr->room_id] != 0) {
+            if (cr->room_id == -1 || Game.PortalRoomList[0][cr->room_id] != 0) {
                 goto check_resume;
             } else if (cinfo != NULL) {
-                if (!(cinfo->RoomId != -1 && Game.PortalRoomList[cinfo->RoomId] == 0)) {
+                if (!(cinfo->RoomId != -1 && Game.PortalRoomList[0][cinfo->RoomId] == 0)) {
                 check_resume:
                     float resumeRange = 0.0f;
                     if (aicreat != NULL && aicreat->set > 0) {
@@ -1040,7 +1040,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             if (aicreat->set != 0 && !SetPortalCheck(this, aicreat->set)) {
                 goto distance_check;
             }
-            if (!(cinfo->RoomId >= 0 && Game.PortalRoomList[cinfo->RoomId] == 0)) {
+            if (!(cinfo->RoomId >= 0 && Game.PortalRoomList[0][cinfo->RoomId] == 0)) {
             distance_check:
                 vPos = VuVec(&aicreat->pos.x);
                 float d2 = VuVecDistSqr(&vPos, &DAT_00652cbc->Pos);

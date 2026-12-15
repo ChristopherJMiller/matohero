@@ -1349,8 +1349,8 @@ void ProcessScreenDump() {
     }
     DAT_0063a2c8 = GameDebug.CameraEnabled != 0 ? DebugCam : (BaseCamera *)DAT_0063a2cc;
     DAT_0063a2c8->Set(gui_input_blocked_65251c);
-    if (Game.PortalRoomList != NULL) {
-        NuPortalRoomClipTestAll(CURLEV->Scene, Game.PortalRoomList);
+    if (Game.PortalRoomList[0] != NULL) {
+        NuPortalRoomClipTestAll(CURLEV->Scene, Game.PortalRoomList[0]);
     }
     if (DAT_00652508 != 0) {
         if (DAT_00652508 == 1) {

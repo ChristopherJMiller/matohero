@@ -1368,7 +1368,7 @@ void PickupManager::Render(int Flags) {
         }
     }
     for (j = 0; j < Game.NumPortalRooms; j++) {
-        if (Game.PortalRoomList[j] != 0) {
+        if (Game.PortalRoomList[0][j] != 0) {
             if (StaticRoomCounts[j + 1] != StaticRoomCounts[j]) {
                 i = StaticRoomCounts[j];
                 Static = StaticPickups + i;
@@ -1901,7 +1901,7 @@ void PickupManager::Slot30() {
         }
     }
     for (j = 0; j < Game.NumPortalRooms; j++) {
-        if (Game.PortalRoomList[j] != 0) {
+        if (Game.PortalRoomList[0][j] != 0) {
             unsigned short *rc = &StaticRoomCounts[j];
             if (rc[0] != rc[1]) {
                 i = rc[0];
@@ -2315,7 +2315,7 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             }
         }
         for (i = 0; i < Game.NumPortalRooms; i++) {
-            if (StaticRoomCounts[i] != StaticRoomCounts[i + 1] && Game.PortalRoomList[i] != 0) {
+            if (StaticRoomCounts[i] != StaticRoomCounts[i + 1] && Game.PortalRoomList[0][i] != 0) {
                 LegoBlock = &StaticPickups[StaticRoomCounts[i]];
                 for (j = StaticRoomCounts[i]; j < StaticRoomCounts[i + 1]; j++, LegoBlock++) {
                     if (LegoBlock->Hidden == 0) {
