@@ -2416,10 +2416,10 @@ void cbPtlColMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
                                                                  // STRING: BIONICLE 0x5dce80
                                                                  dt->distorty, "Y-axis Distortion"));
             }
+            eduiMenuAttach(menu, ptlcolmenu);
+            ptlcolmenu->x = menu->x + 10;
+            ptlcolmenu->y = menu->y + 40;
         }
-        eduiMenuAttach(menu, ptlcolmenu);
-        ptlcolmenu->x = menu->x + 10;
-        ptlcolmenu->y = menu->y + 40;
     }
 }
 
