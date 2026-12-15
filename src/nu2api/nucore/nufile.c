@@ -1339,25 +1339,24 @@ int NuDatFileLoadBuffer(NUDATHDR *ndh, char *fname, void *mem, int buffsize) {
 int NuFileLoadBuffer(char *fname, void *mem, int buffsize) {
     NUFILE fh;
     int size;
-    int rv;
 
-    rv = 0;
+    size = 0;
     nufileloadbuffer_error = 0;
     if (curr_dat != NULL) {
-        rv = NuDatFileLoadBuffer(curr_dat, fname, mem, buffsize);
+        size = NuDatFileLoadBuffer(curr_dat, fname, mem, buffsize);
         nufileloadbuffer_error = 100;
-        if (rv != 0) {
-            return rv;
+        if (size != 0) {
+            return size;
         }
     }
     nufileloadbuffer_error = 1;
     if (!NuFileExists(fname)) {
-        return rv;
+        return size;
     }
     nufileloadbuffer_error = 2;
     fh = NuFileOpen(fname, NUFILE_READ);
     if (fh == 0) {
-        return rv;
+        return size;
     }
     if (nufile_try_packed) {
         nufileloadbuffer_error = 4;

@@ -943,9 +943,10 @@ void SplineEditor::GenLinearPoints(int ix) {
 
 // FUNCTION: BIONICLE 0x529f60
 void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NUMTL *mtl, NUCOLOUR32 col) {
+    float d1;
     float d2;
     VuVec pnts[6];
-    VuVec eye;
+    VuVec cp;
     VuVec &a = pnts[0];
     VuVec &b = pnts[1];
     VuVec &c = pnts[2];
@@ -953,14 +954,13 @@ void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NU
     VuVec &bc = pnts[4];
     VuVec &abc = pnts[5];
     VuVec d;
-    float d1;
 
-    eye.x = global_camera.mtx._30;
-    eye.y = global_camera.mtx._31;
-    eye.z = global_camera.mtx._32;
-    d = *p1 - eye;
+    cp.x = global_camera.mtx._30;
+    cp.y = global_camera.mtx._31;
+    cp.z = global_camera.mtx._32;
+    d = *p1 - cp;
     d1 = d.Dot(d);
-    d = *p2 - eye;
+    d = *p2 - cp;
     d2 = d.Dot(d);
     if (d2 < d1) {
         d1 = d2;
@@ -969,13 +969,14 @@ void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NU
         d1 = 5.5f;
     }
     d = *p2 - *p1;
-    if (d.Dot(d) > SubdivideScale * d1 && BezierDrawDepth < 16) {
+    d2 = d.Dot(d);
+    if (d2 > SubdivideScale * d1 && BezierDrawDepth < 16) {
         BezierDrawDepth++;
         a = (*c1 + *c2) * 0.5f;
         b = (*p1 + *c1) * 0.5f;
         c = (*p2 + *c2) * 0.5f;
-        bc = (c + a) * 0.5f;
         ab = (b + a) * 0.5f;
+        bc = (c + a) * 0.5f;
         abc = (ab + bc) * 0.5f;
         DrawBezierLine(p1, &b, &abc, &ab, mtl, col);
         DrawBezierLine(&abc, &bc, p2, &c, mtl, col);
