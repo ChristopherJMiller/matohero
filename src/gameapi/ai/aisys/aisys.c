@@ -3083,25 +3083,24 @@ AIMESSAGE *CheckAIMessage(AIMESSAGESYS *sys, char *name, AIMESSAGE *message) {
 
     lmessage = NULL;
     if (sys != NULL) {
-        if (message == NULL) {
-            if (name != NULL) {
-                for (message = (AIMESSAGE *)NuListGetHead(&sys->used_messages); message != NULL; message = (AIMESSAGE *)NuListGetNext(&sys->used_messages, &message->lnk)) {
-                    if (NuStrNICmp(name, message->name, 32) == 0) {
-                        break;
-                    }
+        if (message != NULL) {
+            lmessage = message;
+        } else if (name != NULL) {
+            for (message = (AIMESSAGE *)NuListGetHead(&sys->used_messages); message != NULL; message = (AIMESSAGE *)NuListGetNext(&sys->used_messages, &message->lnk)) {
+                if (NuStrNICmp(name, message->name, 32) == 0) {
+                    lmessage = message;
+                    break;
                 }
             }
         }
-        if (message != NULL) {
-            return message;
+        if (lmessage == NULL) {
+            lmessage = (AIMESSAGE *)NuListGetHead(&sys->free_messages);
+            if (lmessage != NULL) {
+                NuListRemove(&sys->free_messages, &lmessage->lnk);
+                NuListAppend(&sys->used_messages, &lmessage->lnk);
+                NuStrNCpy(lmessage->name, name, 32);
+            }
         }
-        message = (AIMESSAGE *)NuListGetHead(&sys->free_messages);
-        if (message != NULL) {
-            NuListRemove(&sys->free_messages, &message->lnk);
-            NuListAppend(&sys->used_messages, &message->lnk);
-            NuStrNCpy(message->name, name, 32);
-        }
-        lmessage = message;
     }
     return lmessage;
 }

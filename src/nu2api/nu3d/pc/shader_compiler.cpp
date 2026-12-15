@@ -214,16 +214,16 @@ void ShaderCompilerBase::ShaderParameterDefault(NUSHADERMTLDESC *desc, int id, c
         ShaderFormatFloat(out, DESC_FLOAT(desc, 0x9c));
         break;
     case 0x50:
-        ShaderFormatFloat2((const float *)((unsigned char *)desc + 0xe0), out);
+        ShaderFormatFloat2(desc->layer_uv[0], out);
         break;
     case 0x51:
-        ShaderFormatFloat2((const float *)((unsigned char *)desc + 0xe8), out);
+        ShaderFormatFloat2(desc->layer_uv[1], out);
         break;
     case 0x52:
-        ShaderFormatFloat2((const float *)((unsigned char *)desc + 0xf0), out);
+        ShaderFormatFloat2(desc->layer_uv[2], out);
         break;
     case 0x53:
-        ShaderFormatFloat2((const float *)((unsigned char *)desc + 0xf8), out);
+        ShaderFormatFloat2(desc->layer_uv[3], out);
         break;
     }
 }
