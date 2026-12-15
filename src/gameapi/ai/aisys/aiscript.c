@@ -3420,11 +3420,9 @@ ACT(NoShadows) {
 // FUNCTION: BIONICLE 0x4d71e0
 ACT(SetParam) {
     AICREATURE *aicreat;
-    char **p;
     char *c;
     int i;
     int ix;
-    int n;
 
     if (ai == NULL || processor == NULL || processor->aiscript == NULL) {
         return 1;
@@ -3434,30 +3432,27 @@ ACT(SetParam) {
     } else {
         aicreat = &aisys->creatures[ai->creatdataix];
     }
-    n = nparams - 1;
-    p = params;
-    for (i = 0; i < n; i++, p++) {
+    for (i = 0; i < nparams - 1; i++) {
         for (ix = 0; ix < 4; ix++) {
-            if (NuStrICmp(p[0], processor->aiscript->scriptparams[ix].name) == 0) {
-                if (NuStrICmp(p[1], "default") == 0) {
+            if (NuStrICmp(params[i], processor->aiscript->scriptparams[ix].name) == 0) {
+                if (NuStrICmp(params[i + 1], "default") == 0) {
                     if (aicreat != NULL && (((u64)2 << ix) & aicreat->flags) != 0) {
                         processor->scriptparams[ix] = aicreat->scriptparams[ix];
                     } else {
                         processor->scriptparams[ix] = processor->aiscript->scriptparams[ix].default_value;
                     }
                 // STRING: BIONICLE 0x5dad54
-                } else if ((c = NuStrIStr(p[1], "inc=")) != NULL) {
+                } else if ((c = NuStrIStr(params[i + 1], "inc=")) != NULL) {
                     c += NuStrLen("inc=");
                     processor->scriptparams[ix] = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c) + processor->scriptparams[ix];
                 // STRING: BIONICLE 0x5dad4c
-                } else if ((c = NuStrIStr(p[1], "dec=")) != NULL) {
+                } else if ((c = NuStrIStr(params[i + 1], "dec=")) != NULL) {
                     c += NuStrLen("dec=");
                     processor->scriptparams[ix] = processor->scriptparams[ix] - AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, c);
                 } else {
-                    processor->scriptparams[ix] = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, p[1]);
+                    processor->scriptparams[ix] = AIParamToFloatEx(ai, (AISCRIPTPROCESS *)ai, params[i + 1]);
                 }
                 i++;
-                p++;
                 break;
             }
         }
