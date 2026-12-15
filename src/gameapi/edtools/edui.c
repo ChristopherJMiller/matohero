@@ -2475,10 +2475,8 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
             if (ladj != 0) {
                 v = gs->pos - (float)ladj / 15360.0f;
                 pos = lo;
-                if (lo <= v) {
-                    gs->pos = v;
-                    ((EDUIITEM_GRADPICK *)item)->timer = 60;
-                    return 0;
+                if (!(lo > v)) {
+                    pos = v;
                 }
             } else {
                 if (radj == 0) {
@@ -2486,7 +2484,7 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
                 }
                 v = (float)radj / 15360.0f + gs->pos;
                 pos = hi;
-                if (v <= hi) {
+                if (!(v > hi)) {
                     pos = v;
                 }
             }
