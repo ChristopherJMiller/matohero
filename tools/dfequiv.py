@@ -17,8 +17,9 @@ tools/progress.py are untouched and do not import this); a reviewer audits it fi
   tools/dfequiv.py --selftest-lincross     LIN_CROSS: synthetic sums and mutants of the five functions it proves
   tools/dfequiv.py --selftest-dforder      r3-dforder: the probe leaves no trace, synthetic cases, mutants, forced id collisions
   tools/dfequiv.py --selftest-new N        mutants for the 2026-12-04 constructs (see below)
+  tools/dfequiv.py --selftest-preesc N     the pre-escape alias rule: synthetic pairs, mutants of real functions (see below)
   tools/dfequiv.py --selftest-bisim N      layout mutants for the product-graph proof (see below)
-  options: --id-orders N (try N id orders, see "Verdicts independent of the check order"), -v (print the bijections of every proven function), --same-code (tag proven
+  options: --no-preesc (the alias rule before 2026-12-15), --id-orders N (try N id orders, see "Verdicts independent of the check order"), -v (print the bijections of every proven function), --same-code (tag proven
   functions with same_code, same_code_paired and same_code_layout), --per/--seed (selftests), --no-bisim (the
   index pairing only), --bisim-only (the product graph only)
 
@@ -419,6 +420,66 @@ ids happened to line the terms up; hash ids do not, and the probe stops at three
 bound at 8 the five are PROVEN again, measured but not adopted here), and 0x46da70, where the
 program-order effect matching learns a frame-slot pair first.
 
+Pointers that predate the frame's escape (2026-12-15, r6alias; --no-preesc switches it off)
+-------------------------------------------------------------------------------------------
+Before: as soon as ONE frame address escaped anywhere in either function (Prover.escape), every
+non-frame pointer may alias every plain local cell (may_alias, `escape`), in every block. So in
+MtxMul (0x423b20), whose only `lea` of the frame is the last call's argument, the loads through the
+incoming matrix pointers got a memory version that depended on how many stores to the local result
+matrix preceded them. Now: a non-frame address does not alias a plain local cell (a pure frame cell
+below the entry esp, the same cells the no-escape rule frees) when every term of the address is
+PRE-ESCAPE (Exec.alias, Exec.preq). The terms are atoms of the linear form; constants alone are not
+(an absolute address keeps today's answer), nor are indexed frame cells, fs: or any other shape.
+  * A value is pre-escape when it cannot be a frame address nor derived from one: a constant; an
+    entry register or incoming-argument value the facts name (below); a load (`ld`, integer) or a call
+    result (`cr`) made while NO frame address may have escaped on ANY path to that instruction; and
+    pure arithmetic (PRE_OPS: linear forms, and/or/xor/shifts/mul/sx/zx/partial registers/cdq/div) of
+    pre-escape values. Anything else (esp0/algn terms, x87 and flag derived values, setcc, rep results,
+    sbb/adc, unknown ops, an `in` symbol the facts do not name, `dead`) is not.
+  * "A frame address may have escaped": from the instruction that creates one on. Plain frames: the
+    instructions of Func.esc_idx (find_escape's anyesc: a lea of esp/ebp, esp read as a value incl.
+    `mov ebp, esp` and `push esp`, the /GS cookie's `xor r, esp`), the instruction itself counts as
+    escaped. Aligned frames: the value-flow leaks of Prover.frame_scan (Exec.leak), at the instruction
+    that reads the value. Either way the escape point is exactly what already decides Prover.escape.
+  * Facts per block, ONE side at a time on its own CFG (a view of the product graph too), by a forward
+    dataflow (preesc_solve): esc_in[b] is a MAY property (an OR over all predecessors), pre_in[b] a
+    MUST one (an AND over all predecessors: the registers that hold a pre-escape value on every path),
+    the entry block starting with nothing escaped and every register but esp (ebp too in aligned
+    frames, where it is the frame pointer) pre-escape. The transfer function of a block is ONE
+    symbolic run of it from fresh entry symbols (preesc_run): each exit register's requirement (the
+    entry registers it needs, plus "noesc": no escape before the block). Other blocks start at the top
+    and the iteration only moves down: the maximal fixed point is the meet over all paths, back edges
+    included (a loop whose body escapes loses a pointer register reloaded after the escape in the
+    body, and keeps a callee-saved one).
+  * A load after an escape is not pre-escape even from a pre-escape address (memory may hold a frame
+    pointer by then); a value loaded before the escape stays the value loaded (the register holds it);
+    the same load again after the escape (the model hash-conses it to the same node) takes the node
+    off the pre-escape list for the rest of the block (Exec.load), so a reload is never pre-escape.
+    A call result is pre-escape when no escape may have happened before the call; eax/ecx/edx after
+    it are new nodes, ebx/esi/edi/ebp keep their node (and so their status: the existing
+    callee-saved assumption).
+  * Each side uses its OWN facts for its own memory versions; if one side has no facts (the guard
+    below) it keeps today's answer, and a verdict that rests on the two sides judging a pair of
+    accesses differently simply fails to compare equal (versions differ). Nothing else moves: the
+    effect order (conflict, canon), the slot map, call windows, check_calls and every `escape` test
+    still use the combined flag; the two passes, the frozen maps, id orders and check order are
+    untouched (the facts are a function of the code alone, no node ids are sorted or compared).
+  * ASSUMED, as for a function with no escape at all (which this rule extends instead of adding to):
+    nobody holds a pointer into a frame that does not exist yet, i.e. no stale pointer to a dead
+    activation, no callee that hands back an address of the caller's frame without being given one.
+    "esp read as a value" includes its 16-bit sub-register (find_escape: `push sp`, `mov [m], sp`,
+    `movzx r, sp`, ... are escapes; the 2026-12-15 audit found them laundering a frame address through
+    memory). Two routes are covered ONLY by this assumption: a callee returning the address of its own
+    argument cell (or leaving a frame address in that cell), and a function meeting its own stale
+    `&local` pointer from an earlier activation.
+    Not modelled, so the rule is OFF for the function (preesc_guard): an fs: operand (SEH frames
+    escape from the prologue on), an EH handler stub as an immediate, a memory operand on ebp when
+    nothing in the function writes ebp (a callee such as __EH_prolog may have set it to a frame
+    pointer), an unknown stack depth, an analysis run that raises Unsupported.
+  * Tests: --selftest-preesc (synthetic pairs with and without the rule; mutants of real functions
+    that move a store across a pointer load, classified independently of the analysis; an escape at the
+    entry of both sides; synthetic pairs inserted into real hosts, aligned frames included).
+
 Incoming-argument cells: the 2026-12-04 rules and their audit
 ----------------------------------------------------------------
 Rules (each with a switch): the /GS cookie idiom is no escape of the argument cells
@@ -551,6 +612,7 @@ LIN_CROSS = [True]  # False: --no-lin-cross (linear forms whose terms sort diffe
 MISSED_SIZES = [True]  # False: no size for the functions Ghidra missed (--no-missed-sizes)
 COOKIE = [True]  # False: every `xor r, esp` is an escape (--no-cookie; the rule before 2026-12-04)
 IMGRULE = [False]  # the constant-address rule of may_alias for every function (check's third attempt)
+PREESC = [True]  # False: --no-preesc (a frame escape anywhere makes every pointer alias the locals, as before 2026-12-15)
 ESCAPE_ARGS = [False]  # set per proof: a pointer may reach the incoming-argument cells
 M = 0xFFFFFFFF
 AUDIT = Path("/tmp/claude-1000/-home-chris-Games-BiHeroes/0195b2e3-44fe-469b-9bab-7c5f97f28eb2/"
@@ -1518,34 +1580,41 @@ class Func:
         anyesc = argesc = False
         cookie = self.cookie_xors(depth) if COOKIE[0] else set()
         at = self.argesc_at = []  # the instructions that make argesc True
+        esc = set()  # the instructions that make anyesc True (Func.esc_idx, the pre-escape analysis)
+        self.esc_idx = frozenset()
         for k, ins in enumerate(self.insns):
             m = ins.mnemonic
             if k in cookie:
                 anyesc = True  # (pointers may still reach the locals; only the arguments are spared)
+                esc.add(k)
                 continue
             if "fs:" in ins.op_str and ins.operands and ins.operands[0].type == cs.x86.X86_OP_MEM:
                 anyesc = argesc = True  # an fs: store (the SEH chain): the frame is reachable by the handler
                 at.append(k)
+                esc.add(k)
             if m == "lea":
                 mem = ins.operands[1].mem
                 if mem.base in (esp, ebp) and ins.operands[0].reg != esp:
                     anyesc = True
+                    esc.add(k)
                     if mem.base == ebp or mem.index or depth[k] is None or mem.disp - depth[k] >= 0:
                         argesc = True
                         at.append(k)
                 continue
-            if m == "push" and ins.operands[0].type == cs.x86.X86_OP_REG and ins.operands[0].reg == esp:
+            if m == "push" and ins.operands[0].type == cs.x86.X86_OP_REG and self.reg32(ins.operands[0].reg) == "esp":
                 anyesc = argesc = True  # the frame address escapes as a value
                 at.append(k)
+                esc.add(k)
             if m in ("push", "pop", "ret", "call"):
                 continue
             if m in ("add", "sub") and ins.operands[0].type == cs.x86.X86_OP_REG and ins.operands[0].reg == esp \
                     and ins.operands[1].type == cs.x86.X86_OP_IMM:
                 continue
             for op in ins.operands:
-                if op.type == cs.x86.X86_OP_REG and op.reg == esp:
+                if op.type == cs.x86.X86_OP_REG and self.reg32(op.reg) == "esp":
                     anyesc = argesc = True
                     at.append(k)
+                    esc.add(k)
         # Blocks that run before any pointer to the incoming arguments exists: not reachable
         # from a block holding one of the instructions above (that block itself is not one of
         # them). There, as in a function without such an instruction, no callee and no pointer
@@ -1561,6 +1630,7 @@ class Func:
                     todo.extend(self.succ[b])
             if len(at) == len([k for k in at if k in block_of]):
                 self.pre_args = set(range(len(self.blocks))) - late
+        self.esc_idx = frozenset(esc)
         return anyesc, argesc
 
     def cookie_xors(self, depth):
@@ -2064,6 +2134,16 @@ class Result:
     pass
 
 
+PRE_NOESC = frozenset({"noesc"})
+PRE_REGS_ALIGNED = ["eax", "ecx", "edx", "ebx", "esi", "edi"]  # (ebp is the frame pointer there)
+# nodes that are pure arithmetic of their kids: a pre-escape value stays pre-escape through them
+# (a frame address cannot come out of values that were not derived from one). Not: loads of other
+# kinds (fld/fild/fist), setcc, flags, adc/sbb, divisions' neighbours, rep results, xmm lanes.
+PRE_OPS = frozenset({"lin", "add", "sub", "and", "or", "xor", "andn", "not", "neg", "shl", "shr", "sar", "mul",
+                     "mullo", "mulhi", "sx", "zx", "lo8", "lo16", "hi8", "hi8w", "m8l", "m8h", "m16", "cdq",
+                     "divq", "divr"})
+
+
 class Exec:
     """Executes one block of one side from entry symbols."""
 
@@ -2096,6 +2176,27 @@ class Exec:
         self.eh = []  # EH handler stubs used as immediates, in program order
         self.al16 = set()  # `al16` facts: addresses a movaps requires to be 16-aligned
         self.upop = getattr(ctx, "upop", {}).get(side, {})  # aligned mode: solved unknown stack effects
+        # pre-escape facts (see "Pointers that predate the frame's escape"): pq_ent maps the entry
+        # nodes known to be pre-escape to the set of entry registers their preness needs (a
+        # frozenset; empty in a proof, where the facts are settled), pq_fresh the loads and call
+        # results made while no frame address could have escaped; esc_now: a frame address may have
+        # escaped by now (on some path into this point). None: the machinery is off for this run.
+        self.pq_ent = self.pq_fresh = None
+        self.esc_now = True
+        self.pq_sym = False  # analysis run: the entry facts are symbolic
+        self._rq = {}
+        pq = entry.get("pq")
+        if pq is None:
+            facts = (getattr(ctx, "pre", None) or {}).get(side)
+            if facts is not None and PREESC[0]:
+                pq = ({entry["regs"][r]: frozenset() for r in facts["pre_in"][bi]
+                       if INFO[entry["regs"][r]][0] == "in"}, facts["esc_in"][bi])
+        else:
+            self.pq_sym = True
+        if pq is not None:
+            self.pq_ent, esc_in = pq
+            self.pq_fresh = {}
+            self.esc_now = bool(esc_in)
 
     # --- register access
     def rd_reg(self, name):
@@ -2146,7 +2247,54 @@ class Exec:
         return a
 
     def alias(self, a1, w1, a2, w2):
-        return may_alias(a1, w1, a2, w2, self.ctx.escape, getattr(self.ctx, "imgrule", False))
+        esc = self.ctx.escape
+        if esc and self.pq_ent is not None and not self.pq_sym:
+            # a pointer that predates every frame escape cannot point into the frame (PREESC)
+            t1, t2 = decomp(a1)[0], decomp(a2)[0]
+            f1, f2 = has_fb(t1), has_fb(t2)
+            if f1 != f2:
+                t = t2 if f1 else t1
+                if t and all(self.preq(k) is not None for k in t):
+                    esc = False
+        return may_alias(a1, w1, a2, w2, esc, getattr(self.ctx, "imgrule", False))
+
+    def fresh_req(self):
+        """The preness requirement of a value loaded from memory / returned by a call NOW: None
+        (not pre-escape) when a frame address may have escaped on some path into this point, else
+        the empty set (a proof: the facts are settled) or {"noesc"} (analysis: it holds when no
+        frame address escaped before the block)."""
+        if self.esc_now:
+            return None
+        return PRE_NOESC if self.pq_sym else frozenset()
+
+    def preq(self, n):
+        """The entry registers (and "noesc") whose preness makes the value n pre-escape (it
+        cannot be a frame address nor derived from one); None when it may be. Constants, entry
+        symbols the facts name, loads and call results made before any escape, and pure
+        arithmetic of such values (PRE_OPS) are pre-escape; everything else is not."""
+        c = self._rq
+        r = c.get(n, 0)
+        if r != 0:
+            return r
+        op, params, kids = INFO[n]
+        if n in self.pq_ent:
+            r = self.pq_ent[n]
+        elif n in self.pq_fresh:
+            r = self.pq_fresh[n]
+        elif op == "c":
+            r = frozenset()
+        elif op in PRE_OPS:
+            r = frozenset()
+            for k in kids:
+                kr = self.preq(k)
+                if kr is None:
+                    r = None
+                    break
+                r = r | kr
+        else:
+            r = None
+        c[n] = r
+        return r
 
     def leak(self, v):
         """Aligned mode: a value holding a frame address is read as a VALUE (not as the base of
@@ -2155,8 +2303,10 @@ class Exec:
             for k in decomp(v)[0]:
                 if k == ESP0:
                     self.leaks.add("args")
+                    self.esc_now = True  # (aligned frames: the escape point is the leak, value-flow)
                 elif INFO[k][0] == "algn":
                     self.leaks.add("local")
+                    self.esc_now = True
 
     def note_frame(self, a, w):
         t, c = decomp(a)
@@ -2246,7 +2396,18 @@ class Exec:
                 self.jtbytes.add(i)
                 return mk("jtbyte", (self.jtb[1],), (i,))
         self.note_frame(a, w)
-        return mk(kind, (w,), (a, self.version(a, w)))
+        n = mk(kind, (w,), (a, self.version(a, w)))
+        if kind == "ld" and self.pq_ent is not None:
+            r = self.fresh_req()
+            if r is not None:
+                self.pq_fresh[n] = r
+            elif n in self.pq_fresh:
+                # the same load again AFTER an escape (hash-consing: the model says the cell still holds
+                # the value): by the rule a reload after the escape is not pre-escape, so the node
+                # stops being pre-escape for the rest of the block (conservative; not retroactive)
+                del self.pq_fresh[n]
+                self._rq.clear()
+        return n
 
     def store(self, a, w, v):
         self.note_frame(a, w)
@@ -2323,8 +2484,11 @@ class Exec:
     # --- the block
     def run(self):
         blk = self.f.blocks[self.B]
+        escidx = self.f.esc_idx if self.pq_ent is not None and not self.aligned else ()
         for idx in blk:
             ins = self.f.insns[idx]
+            if idx in escidx:
+                self.esc_now = True  # from this instruction on a frame address may be in a register or in memory
             self.step(ins)
         if self.f.kind[self.B] == "tail":
             t = self.f.target(self.f.insns[blk[-1]])
@@ -2646,8 +2810,11 @@ class Exec:
         node = mk("call", (self.ncall,), (tgt,))
         self.ncall += 1
         self.barrier_effect(node)
+        fr = self.fresh_req() if self.pq_ent is not None else None
         for r in ("eax", "ecx", "edx"):
             self.regs[r] = mk("cr", (self.B, r), (node,))
+            if fr is not None:
+                self.pq_fresh[self.regs[r]] = fr
         self.flags = None
         if isinstance(pop, tuple):
             self.regs["esp"] = add(self.regs["esp"], pop[0])
@@ -3135,6 +3302,98 @@ def may_alias(a1, w1, a2, w2, escape, imgrule=False):
     return True
 
 
+def preesc_guard(f):
+    """The shapes the pre-escape rule does not model (it is off for the function: today's answer
+    everywhere): any fs: operand (SEH frames escape from the prologue on), an EH handler stub as
+    an immediate, a memory operand on ebp when nothing in the function sets ebp (a callee such as
+    __EH_prolog may hand back a frame pointer in it: the entry ebp would then not be the
+    caller's), an unknown stack depth."""
+    if not PREESC[0]:
+        return False
+    X = f.cs.x86
+    ebp_mem = ebp_set = False
+    for ins in f.insns:
+        if "fs:" in ins.op_str:
+            return False
+        for op in ins.operands:
+            if op.type == X.X86_OP_IMM and ins.mnemonic in ("mov", "push") and is_eh_stub(f.image, op.imm & M):
+                return False
+            if op.type == X.X86_OP_MEM and X.X86_REG_EBP in (op.mem.base, op.mem.index):
+                ebp_mem = True
+        if ins.mnemonic != "pop" and any(ins.reg_name(r) in ("ebp", "bp") for r in ins.regs_access()[1]):
+            ebp_set = True
+    if ebp_mem and not ebp_set:
+        return False
+    return True
+
+
+def preesc_run(f, b, regs, regs_all, ctx):
+    """One analysis run of block b of f from the entry registers `regs` (fresh symbols for
+    regs_all): (an instruction of the block may create a frame address, {register: the entry
+    registers its exit value being pre-escape needs, or None})."""
+    ent = {regs[r]: frozenset({r}) for r in regs_all}
+    ex = Exec(f, "c", b, {"regs": regs, "flags": mk("flin", (b,)), "pq": (ent, None)}, ctx)
+    ex.run()
+    return ex.esc_now, {r: ex.preq(ex.regs[r]) for r in regs_all}
+
+
+def preesc_solve(f, trans, regs_all):
+    """The dataflow over f's CFG from the per-block transfer functions `trans`:
+      esc_in[b]  MAY: a frame address may have been created on some path into block b;
+      pre_in[b]  MUST: the registers that, on every path into b, hold a value that cannot be a
+                 frame address nor derived from one ("pre-escape").
+    Entry block: nothing escaped, every register of regs_all pre-escape. The other blocks start
+    at the top (nothing escaped, all pre-escape) and the iteration only moves down (escape up,
+    pre-escape down): the maximal fixed point, which is the meet over all paths (a loop's back
+    edge is a path). A requirement "noesc" holds when no frame address escaped before the block."""
+    n = len(f.blocks)
+    top = frozenset(regs_all)
+    esc_in, pre_in = [False] * n, [top] * n
+    esc_out, pre_out = [False] * n, [top] * n
+    changed = True
+    while changed:
+        changed = False
+        for b in f.rpo:
+            e, p = False, top
+            for q in f.preds.get(b, ()):
+                e = e or esc_out[q]
+                p = p & pre_out[q]
+            ie, reqs = trans[b]
+            oe = e or ie
+            op_ = frozenset(r for r in regs_all if reqs[r] is not None
+                            and all((x in p) if x != "noesc" else not e for x in reqs[r]))
+            if (e, p, oe, op_) != (esc_in[b], pre_in[b], esc_out[b], pre_out[b]):
+                esc_in[b], pre_in[b], esc_out[b], pre_out[b] = e, p, oe, op_
+                changed = True
+    return {"esc_in": esc_in, "pre_in": pre_in}
+
+
+def preesc_facts(f):
+    """Pointers that predate the frame's escape (PREESC), ONE side, plain frames (aligned frames:
+    Prover.frame_scan gathers the same transfer functions). See preesc_solve for the facts. The
+    transfer function of a block comes from ONE symbolic run of it (Exec, from fresh entry
+    symbols): a register's exit value is pre-escape when it is built (PRE_OPS) from constants,
+    pre-escape entry registers, and loads and call results made while no frame address had
+    escaped. Returns None (the rule is off for this function) for what preesc_guard refuses, an
+    aligned frame, or anything the analysis run does not support."""
+    import types
+    if not preesc_guard(f) or f.align:
+        return None
+    depths = f.depths()
+    if any(d is None for d in depths):
+        return None
+    regs_all = [r for r in R32 if r != "esp"]
+    trans = []
+    try:
+        for b, blk in enumerate(f.blocks):
+            regs = {r: mk("in", (b, r)) for r in regs_all}
+            regs["esp"] = lin({ESP0: 1}, -depths[blk[0]])
+            trans.append(preesc_run(f, b, regs, regs_all, types.SimpleNamespace(escape=f.escape)))
+    except (Unproven, RecursionError):
+        return None
+    return preesc_solve(f, trans, regs_all)
+
+
 # ---------------------------------------------------------------- the prover
 class Prover:
     def __init__(self, orig, ours, callees, fo, fr):
@@ -3149,6 +3408,9 @@ class Prover:
         # frame escapes from the prologue on); it is not applied elsewhere so that no earlier verdict moves
         self.imgrule = IMGRULE[0] or any(i.op_str.find("fs:") >= 0 for f in (orig, ours) for i in f.insns)
         ESCAPE_ARGS[0] = orig.escape_args or ours.escape_args
+        # pre-escape facts, each side on its own CFG (None: today's alias answer on that side)
+        self.pre = {}
+        self.scan_trans = {}
         self.note = []
         self.strings = 0
         self.frozen = False
@@ -3165,11 +3427,16 @@ class Prover:
             ls, ss = self.frame_scan(ours, "ours", "s", given=so)
             self.leaks = lo | ls
             self.upop = {"o": so, "s": ss}
+            for side, f in (("o", orig), ("s", ours)):
+                if side in self.scan_trans and preesc_guard(f):
+                    self.pre[side] = preesc_solve(f, self.scan_trans[side], PRE_REGS_ALIGNED)
             # value-flow escape: any frame address used as a value lets pointers reach the locals
             # (and forbids a non-identity slot map); only an ENTRY-region address used as a value
             # (lea [ebp+n], ebp read as an operand) lets them reach the incoming arguments
             self.escape = bool(self.leaks)
             ESCAPE_ARGS[0] = "args" in self.leaks
+        elif self.escape:
+            self.pre = {"o": preesc_facts(orig), "s": preesc_facts(ours)}
 
     def renamable(self, kids):
         """The slot map acts on cells of the aligned region only (aligned frames), or of the
@@ -3213,13 +3480,20 @@ class Prover:
         pos = {b: i for i, b in enumerate(f.rpo)}
         entry = {0: (ESP0, mk("in", (0, "ebp")))}
         leaks = set()
+        trans = {}  # pre-escape analysis: block -> transfer function (preesc_run), one run per block
         for b in f.rpo:
             if b not in entry:
                 raise Unproven(f"{name}: block {b} has no processed predecessor")
             regs = {r: mk("in", (b, r)) for r in R32}
             regs["esp"], regs["ebp"] = ap(entry[b][0]), entry[b][1]
             try:
-                res = Exec(f, side, b, {"regs": regs, "flags": mk("flin", (b,))}, ctx).run()
+                if PREESC[0] and trans is not None:
+                    ent = {regs[r]: frozenset({r}) for r in PRE_REGS_ALIGNED}
+                    ex = Exec(f, side, b, {"regs": regs, "flags": mk("flin", (b,)), "pq": (ent, None)}, ctx)
+                    res = ex.run()
+                    trans[b] = (ex.esc_now, {r: ex.preq(ex.regs[r]) for r in PRE_REGS_ALIGNED})
+                else:
+                    res = Exec(f, side, b, {"regs": regs, "flags": mk("flin", (b,))}, ctx).run()
             except Unproven as e:
                 raise Unproven(f"{name} block {b} ({f.insns[f.blocks[b][0]].address:#x}): {e}")
             leaks |= res.leaks
@@ -3254,6 +3528,8 @@ class Prover:
             for k in decomp(ap(entry[b][0]))[0]:
                 if INFO[k][0] == "upop" and INFO[k][1][0] in reach[b]:
                     raise Unproven(f"{name}: an unknown callee stack effect (block {INFO[k][1][0]}) is live around a loop")
+        if len(trans) == len(f.blocks):
+            self.scan_trans[side] = [trans[b] for b in range(len(f.blocks))]
         return leaks, sub
 
     # --- renaming of our expressions into the original's names
@@ -6427,6 +6703,491 @@ def selftest_fs(ctx, count, per, seed):
         print("  CHECK", x)
 
 
+# ---------------------------------------------------------------- --selftest-preesc
+# functions of the uncounted pool that the pre-escape rule proves and --no-preesc does not (2026-12-15 measurement)
+PREESC_FUNCS = [0x405430, 0x41d750, 0x423b20, 0x42f750, 0x438040, 0x452620,
+    0x47f420, 0x489e00, 0x4cace0, 0x4caf40, 0x4cc5b0, 0x4e8620,
+    0x52d6f0, 0x5399b0, 0x53f1d0, 0x561590, 0x56ebb0, 0x56ed30,
+    0x56ef70, 0x56f280, 0x5a4460, 0x5aae60, 0x5aafe0]
+
+_REGN = {n: i for i, n in enumerate(R32)}
+
+
+class SynthImage:
+    """A tiny image for synthetic functions: .text at base holds the function, the callee stub `ret`
+    sits at base + 0x800."""
+
+    def __init__(self, base, code):
+        self.base, self.code = base, bytes(code)
+        self.sections = [(".text", base, base + 0x1000, 0x60000020)]
+
+    def read(self, va, n):
+        o = va - self.base
+        if o == 0x800:
+            data = b"\xC3"
+        elif 0 <= o < len(self.code):
+            data = self.code[o:o + n]
+        else:
+            data = b""
+        return (data + b"\xCC" * n)[:n]
+
+    def section(self, va):
+        return self.sections[0] if self.base <= va < self.base + 0x1000 else None
+
+    def in_rdata(self, va):
+        return False
+
+    def in_text(self, va):
+        return self.section(va) is not None
+
+    def in_writable_data(self, va):
+        return False
+
+
+class SynthCallees:
+    orig_of = {}
+
+    def same_target(self, a, b):
+        return a == b
+
+    def equal(self, a, b):
+        return a == b
+
+    def field_ok(self, *a):
+        return "synthetic: no constant pairs"
+
+
+def synth_asm(text, base=0x700000, calls=None):
+    """A mini assembler for the synthetic cases: mov/lea/add/xor/test/push/pop, `sub esp, N`,
+    `add esp, N`, ret, call stub, labels `L:`, je/jne/jmp L (short)."""
+    import re
+    stmts = [s.strip() for s in re.split(r"[;\n]", text) if s.strip()]
+    mem = r"\[(\w+)(?:\*\d)?\s*([+-]\s*(?:0x[0-9a-f]+|\d+))?\]"
+
+    def num(x):
+        return int(x.replace(" ", ""), 0)
+
+    def modrm_mem(reg, b, d):
+        bi = _REGN[b]
+        mod = 1 if -128 <= d <= 127 else 2
+        out = bytes([(mod << 6) | (reg << 3) | (4 if bi == 4 else bi)]) + (b"\x24" if bi == 4 else b"")
+        return out + (d & 0xFF).to_bytes(1, "little") if mod == 1 else out + (d & M).to_bytes(4, "little")
+    out, labels, fix = bytearray(), {}, []
+    for st in stmts:
+        if st.endswith(":"):
+            labels[st[:-1]] = len(out)
+            continue
+        m = re.fullmatch(rf"mov (\w+), {mem}", st)
+        if m and m.group(1) in _REGN and m.group(2) in _REGN:
+            out += b"\x8B" + modrm_mem(_REGN[m.group(1)], m.group(2), num(m.group(3) or "0"))
+            continue
+        m = re.fullmatch(rf"mov {mem}, (\w+)", st)
+        if m and m.group(1) in _REGN and m.group(3) in _REGN:
+            out += b"\x89" + modrm_mem(_REGN[m.group(3)], m.group(1), num(m.group(2) or "0"))
+            continue
+        m = re.fullmatch(rf"lea (\w+), {mem}", st)
+        if m:
+            out += b"\x8D" + modrm_mem(_REGN[m.group(1)], m.group(2), num(m.group(3) or "0"))
+            continue
+        m = re.fullmatch(r"mov \[esp\+eax\*4\s*\+\s*(\w+)\], (\w+)", st)  # an indexed local cell
+        if m:
+            out += bytes([0x89, 0x44 | (_REGN[m.group(2)] << 3), 0x84, num(m.group(1))])
+            continue
+        m = re.fullmatch(r"mov (\w+), \[(0x[0-9a-f]+)\]", st)  # an absolute address
+        if m:
+            out += bytes([0x8B, 0x05 | (_REGN[m.group(1)] << 3)]) + num(m.group(2)).to_bytes(4, "little")
+            continue
+        m = re.fullmatch(r"(mov|add|xor|test) (\w+), (\w+)", st)
+        if m and m.group(2) in _REGN and m.group(3) in _REGN:
+            op = {"mov": 0x89, "add": 0x01, "xor": 0x31, "test": 0x85}[m.group(1)]
+            out += bytes([op, 0xC0 | (_REGN[m.group(3)] << 3) | _REGN[m.group(2)]])
+            continue
+        m = re.fullmatch(r"(push|pop) (\w+)", st)
+        if m:
+            out.append((0x50 if m.group(1) == "push" else 0x58) + _REGN[m.group(2)])
+            continue
+        m = re.fullmatch(r"(sub|add) esp, (\w+)", st)
+        if m:
+            out += bytes([0x83, 0xEC if m.group(1) == "sub" else 0xC4, num(m.group(2))])
+            continue
+        if st.startswith("db "):  # raw bytes (the 16-bit forms)
+            out += bytes(int(x, 16) for x in st[3:].split())
+            continue
+        if st == "ret":
+            out.append(0xC3)
+            continue
+        if st == "call stub":
+            if calls is not None:
+                calls.append(len(out))
+            out += b"\xE8" + (0x800 - (len(out) + 5)).to_bytes(4, "little", signed=True)
+            continue
+        m = re.fullmatch(r"(je|jne|jmp) (\w+)", st)
+        if m:
+            out += bytes([{"je": 0x74, "jne": 0x75, "jmp": 0xEB}[m.group(1)], 0])
+            fix.append((len(out) - 1, m.group(2)))
+            continue
+        raise ValueError(f"synth_asm: {st!r}")
+    for at, lab in fix:
+        out[at] = (labels[lab] - (at + 1)) & 0xFF
+    return bytes(out)
+
+
+def synth_prove(code_o, code_s, keep):
+    """PROVEN (True) / UNPROVEN (False) for two synthetic functions, by the index pairing."""
+    import types
+    imgs = []
+    for code in (code_o, code_s):
+        img = SynthImage(0x700000, code)
+        SIZE_OF[id(img)] = (lambda c: lambda va: len(c) if va == 0x700000 else 1 if va == 0x700800 else None)(code)
+        keep.append(img)
+        imgs.append(img)
+    _INPUTS.clear()
+    _ARGBYTES.clear()
+    saved, BISIM[0] = BISIM[0], False
+    try:
+        o = Func(imgs[0], 0x700000, len(code_o), "orig", jtab=True)
+        s = Func(imgs[1], 0x700000, len(code_s), "ours", jtab=True)
+        prove_pair(types.SimpleNamespace(callees=SynthCallees()), o, s, 0x700000, 0x700000)
+        return True
+    except Unproven:
+        return False
+    finally:
+        BISIM[0] = saved
+
+
+ESC = "lea ecx, [esp+0x18]; push ecx; call stub; add esp, 4"  # the frame address handed to a callee
+ESC2 = "lea ecx, [esp+0x18]; mov [esp+0x1c], ecx"  # the frame address stored: no call, eax/edx keep their values
+PRO, END = "sub esp, 0x20", "add esp, 0x20; ret"
+
+
+def preesc_cases():
+    """(name, original, ours, PROVEN with the rule, PROVEN without it). Frame: `sub esp, 0x20`, the
+    arguments at [esp+0x24], [esp+0x28], the locals at [esp+0x10..0x1f]. Ours exchanges a store
+    to a local with a load through a pointer; the escape (ESC) is where each case says."""
+    C = []
+
+    def case(name, o, s, on, off=False):
+        C.append((name, o, s, on, off))
+    L1, L2 = "mov [esp+0x10], ecx", "mov edx, [eax+4]"
+    A = "mov eax, [esp+0x24]; mov ecx, [esp+0x28]"
+    T = "mov [esp+0x14], edx"
+    # --- the pointer predates the escape: PROVEN with the rule only
+    case("argument pointer, escape at the end", f"{A}; {L1}; {L2}; {T}; {ESC}", f"{A}; {L2}; {L1}; {T}; {ESC}", True)
+    case("pointer loaded through an argument pointer", f"{A}; mov eax, [eax+8]; {L1}; {L2}; {T}; {ESC}",
+         f"{A}; mov eax, [eax+8]; {L2}; {L1}; {T}; {ESC}", True)
+    case("entry register (ecx) as pointer", "mov eax, [esp+0x28]; mov [esp+0x10], eax; mov edx, [ecx+4]; "
+         f"{T}; {ESC}", "mov eax, [esp+0x28]; mov edx, [ecx+4]; mov [esp+0x10], eax; " f"{T}; {ESC}", True)
+    case("call result before the escape", f"call stub; mov ecx, [esp+0x28]; {L1}; {L2}; {T}; {ESC}",
+         f"call stub; mov ecx, [esp+0x28]; {L2}; {L1}; {T}; {ESC}", True)
+    case("callee-saved register across the escaping call", f"{ESC}; mov ecx, [esp+0x28]; {L1}; mov edx, [esi+4]; {T}",
+         f"{ESC}; mov ecx, [esp+0x28]; mov edx, [esi+4]; {L1}; {T}", True)
+    case("loop: the pointer register is never reassigned (escape in the body)",
+         f"mov ecx, [esp+0x28]; L1:; {L1}; mov edx, [esi+4]; {T}; {ESC}; test eax, eax; jne L1",
+         f"mov ecx, [esp+0x28]; L1:; mov edx, [esi+4]; {L1}; {T}; {ESC}; test eax, eax; jne L1", True)
+    case("pointer loaded before an escape that keeps the register", f"{A}; mov eax, [eax]; {ESC2}; {L1}; {L2}; {T}",
+         f"{A}; mov eax, [eax]; {ESC2}; {L2}; {L1}; {T}", True)
+    # --- the pointer is frame-derived or produced after an escape: UNPROVEN with and without the rule
+    case("pointer loaded after an early escape", f"{ESC}; {A}; {L1}; {L2}; {T}", f"{ESC}; {A}; {L2}; {L1}; {T}", False)
+    case("call result after an early escape", f"{ESC}; call stub; mov ecx, [esp+0x28]; {L1}; {L2}; {T}",
+         f"{ESC}; call stub; mov ecx, [esp+0x28]; {L2}; {L1}; {T}", False)
+    case("caller-saved register after the escaping call", f"{ESC}; mov eax, [esp+0x28]; mov eax, ecx; {L1}; {L2}; {T}",
+         f"{ESC}; mov eax, [esp+0x28]; mov eax, ecx; {L2}; {L1}; {T}", False)
+    case("reload after the escape", f"{A}; mov edx, [eax+4]; {ESC}; mov eax, [esp+0x24]; {L1}; {L2}; {T}",
+         f"{A}; mov edx, [eax+4]; {ESC}; mov eax, [esp+0x24]; {L2}; {L1}; {T}", False)
+    case("pointer is the frame address plus an index", f"{A}; lea eax, [esp+0x10]; add eax, ecx; {L1}; {L2}; {T}; {ESC}",
+         f"{A}; lea eax, [esp+0x10]; add eax, ecx; {L2}; {L1}; {T}; {ESC}", False)
+    case("pre pointer plus a post-escape value", f"{A}; {ESC}; mov ecx, [esp+0x28]; add eax, ecx; {L1}; {L2}; {T}",
+         f"{A}; {ESC}; mov ecx, [esp+0x28]; add eax, ecx; {L2}; {L1}; {T}", False)
+    case("loop: the pointer is reloaded after the escape in the body",
+         f"mov eax, [esp+0x24]; mov ecx, [esp+0x28]; L1:; {L1}; {L2}; {T}; {ESC}; mov eax, [esp+0x24]; test eax, eax; jne L1",
+         f"mov eax, [esp+0x24]; mov ecx, [esp+0x28]; L1:; {L2}; {L1}; {T}; {ESC}; mov eax, [esp+0x24]; test eax, eax; jne L1", False)
+    case("loop: the pointer is the call result of the body",
+         f"mov eax, [esp+0x24]; mov ecx, [esp+0x28]; L1:; {L1}; {L2}; {T}; {ESC}; test eax, eax; jne L1",
+         f"mov eax, [esp+0x24]; mov ecx, [esp+0x28]; L1:; {L2}; {L1}; {T}; {ESC}; test eax, eax; jne L1", False)
+    case("a pointer loaded after the escape from a pre pointer",
+         f"{A}; lea edx, [esp+0x10]; mov [eax], edx; mov eax, [eax]; {L1}; {L2}; {T}",
+         f"{A}; lea edx, [esp+0x10]; mov [eax], edx; mov eax, [eax]; {L2}; {L1}; {T}", False)
+    case("indexed local cell", f"{A}; mov [esp+eax*4+0x10], ecx; {L2}; {T}; {ESC}",
+         f"{A}; {L2}; mov [esp+eax*4+0x10], ecx; {T}; {ESC}", False)
+    case("absolute address", f"{A}; {L1}; mov edx, [0x700900]; {T}; {ESC}", f"{A}; mov edx, [0x700900]; {L1}; {T}; {ESC}", False)
+    case("store through another pointer (both may alias)", f"{A}; mov [eax+8], ecx; mov edx, [esi+4]; {T}; {ESC}",
+         f"{A}; mov edx, [esi+4]; mov [eax+8], ecx; {T}; {ESC}", False)
+    # --- the 16-bit sp (esp read as a value through its sub-register): an escape, however it is laundered
+    def sp(name, body, esc=ESC):
+        case(name, f"{A}; {body}; {L1}; {L2}; {T}; {esc}", f"{A}; {body}; {L2}; {L1}; {T}; {esc}", False)
+    sp("sp: mov [esi], sp ; mov ax, [esi]", "db 66 89 26; db 66 8b 06; db 83 c0 10")
+    sp("sp: the same, no other escape", "db 66 89 26; db 66 8b 06; db 83 c0 10", "mov [esp+0x1c], edx")
+    sp("sp: push sp ; pop ax", "db 66 54; db 66 58; db 83 c0 12")
+    sp("sp: mov dx, sp ; mov [esi], dx ; mov ax, [esi]", "db 66 89 e2; db 66 89 16; db 66 8b 06; db 83 c0 10")
+    sp("sp: movzx edx, sp ; via memory", "db 0f b7 d4; mov [esi], edx; mov edx, [esi]; db 25 00 00 ff ff; db 09 d0")
+    sp("sp: add dx, sp ; mov [esi], dx ; mov ax, [esi]", "xor edx, edx; db 66 01 e2; db 66 89 16; db 66 8b 06; db 83 c0 10")
+    sp("sp: mov dx, sp ; push dx ; pop ax", "db 66 89 e2; db 66 52; db 66 58; db 83 c0 10")
+    # --- controls
+    case("no escape anywhere (the old rule already proves it)", f"{A}; {L1}; {L2}; {T}", f"{A}; {L2}; {L1}; {T}", True, True)
+    case("same code, escape", f"{A}; {L1}; {L2}; {T}; {ESC}", f"{A}; {L1}; {L2}; {T}; {ESC}", True, True)
+    case("the stored value differs", f"{A}; {L1}; {L2}; {T}; {ESC}", f"{A}; mov [esp+0x10], eax; {L2}; {T}; {ESC}", False)
+    return C
+
+
+def selftest_preesc(ctx, count=12, seed=1, per=20):
+    """The pre-escape alias rule (PREESC), three parts.
+    (a) synthetic pairs (preesc_cases): each proven or not, with the rule and with --no-preesc, as expected.
+    (b) mutants of real functions, ours side, by exchanging a store to a local cell with a load through a
+        pointer register (a rotation of the bytes of the run, so the code keeps its size): the pointer's
+        definition is classified syntactically and INDEPENDENTLY of the analysis (a lea of the frame; a load
+        or call result after a lea of the frame that reaches it), and every mutant whose pointer is
+        frame-derived or post-escape must be UNPROVEN (PROVEN is printed as CHECK). The other mutants
+        (the pointer predates the escape, or it is unknown) are counted: PROVEN there is the rule.
+        Functions: PREESC_FUNCS (proven by the rule only) and exact functions with a frame escape.
+    (c) the PREESC_FUNCS with a frame escape (a `lea` of the frame into a dead register) inserted at the
+        entry of BOTH sides. (c1) the escape alone: the pointers that are entry registers (the matrix
+        functions take theirs in eax and ecx) stay pre-escape, the others are loaded after it; counted.
+        (c2) the escape followed by `push q ; pop q` of every other register, so that no register holds a
+        pre-escape value any more: the proof must be gone, UNPROVEN with and without the rule (printed as
+        CHECK otherwise).
+    Every unexpected result is printed (CHECK) and counted in the last line."""
+    import random
+    import types
+    rng = random.Random(seed)
+    keep, bad = [], []
+    saved = PREESC[0]
+    n = collections.Counter()
+    try:
+        # (a)
+        for name, o, s, on, off in preesc_cases():
+            co, cs_ = synth_asm(f"{PRO}; {o}; {END}"), synth_asm(f"{PRO}; {s}; {END}")
+            for mode, want in ((True, on), (False, off)):
+                PREESC[0] = mode
+                got = synth_prove(co, cs_, keep)
+                n["synthetic"] += 1
+                if got != want:
+                    bad.append(("synthetic", name, "rule on" if mode else "rule off", "PROVEN" if got else "UNPROVEN"))
+        PREESC[0] = saved
+        print(f"(a) {len(preesc_cases())} synthetic pairs, each with the rule and without it: {n['synthetic']} verdicts, "
+              f"{sum(1 for b in bad if b[0] == 'synthetic')} unexpected")
+        # (b), (c)
+        funcs = list(PREESC_FUNCS)
+        exact = [int(k, 16) for k, e in ctx.report.items()
+                 if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub") and 40 <= ctx.sizes.get(int(k, 16), 0) <= 700]
+        rng.shuffle(exact)
+        stat = collections.Counter()
+        picked = 0
+        for addr in funcs + exact:
+            if picked >= len(funcs) + count:
+                break
+            if f"{addr:#x}" not in ctx.report or not check(ctx, addr)[0]:
+                continue
+            ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+            f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+            if not f.escape and addr not in funcs:
+                continue
+            picked += 1
+            # (b)
+            muts = preesc_store_moves(f)
+            rng.shuffle(muts)
+            hard = [m for m in muts if m[0] != "pre-escape or unknown pointer"]
+            for cls, where, patch in hard[:3 * per] + [m for m in muts if m[0] == "pre-escape or unknown pointer"][:per]:
+                ok, why = check(ctx, addr, patch=patch)
+                stat[("(b) " + cls, "PROVEN" if ok else "UNPROVEN")] += 1
+                if ok and cls in ("frame-derived pointer", "post-escape pointer"):
+                    bad.append(("(b)", f"{addr:#x}", cls, where))
+            # (c)
+            if addr in funcs:
+                for launder in (False, True):
+                    ins = preesc_entry_escape(ctx, f, addr, launder)
+                    if ins is None:
+                        continue
+                    ok_on = splice_check(ctx, keep, addr, [(0, ins)], [(0, ins)])
+                    PREESC[0] = False
+                    ok_off = splice_check(ctx, keep, addr, [(0, ins)], [(0, ins)])
+                    PREESC[0] = saved
+                    kind = "(c2) entry escape and every register reloaded after it" if launder else "(c1) entry escape only (pointers in entry registers stay pre-escape)"
+                    stat[(kind, f"rule {'PROVEN' if ok_on else 'UNPROVEN'}, off {'PROVEN' if ok_off else 'UNPROVEN'}")] += 1
+                    if launder and (ok_on or ok_off):
+                        bad.append(("(c2)", f"{addr:#x}", "PROVEN after an escape at the entry and every register laundered through memory", f"rule {ok_on}, off {ok_off}"))
+        # (d)
+        dstat = preesc_hosts(ctx, exact, keep, bad, max(count // 20, 2))
+        for k in sorted(dstat):
+            print(f"  (d) {k[0]:9s} {k[1]:50s} {k[2]}  {dstat[k]}")
+        print(f"(b), (c) on {picked} functions ({len(funcs)} from PREESC_FUNCS)")
+        for k in sorted(stat):
+            print(f"  {k[0]:60s} {k[1]:28s} {stat[k]}")
+    finally:
+        PREESC[0] = saved
+    for b in bad:
+        print("  CHECK", b)
+    print(f"{len(bad)} unexpected result(s)")
+    return bad
+
+
+def preesc_hosts(ctx, hosts, keep, bad, want):
+    """(d) the synthetic pairs of (a) inserted at the entry of BOTH sides of exact functions (aligned
+    frames included: their escape is found by the value-flow scan, Prover.frame_scan): `push eax ;
+    push ecx ; push edx ; sub esp, 0x20 ; body ; add esp, 0x20 ; pop edx ; pop ecx ; pop eax`, the `call
+    stub` going to the host's first direct callee. Hosts whose first callee is not a plain cdecl one, or whose inserted
+    identical pair is not PROVEN (the control) are skipped. Verdicts with the rule and without it are
+    compared with (a)'s expectations."""
+    stat = collections.Counter()
+    cases = [c for c in preesc_cases() if "0x700900" not in c[1]]
+    used = collections.Counter()
+    for addr in hosts:
+        frame = "aligned" if has_and_esp(ctx.orig_img, addr, ctx.sizes[addr]) else "plain"
+        if used[frame] >= want:
+            continue
+        if not check_index(ctx, addr)[0]:
+            stat[(frame, "skipped: not PROVEN by the index pairing", "")] += 1
+            continue
+        ra = int(ctx.report[f"{addr:#x}"]["recomp"], 16)
+        osz, ssz = max(ctx.sizes[addr], ctx.our_size(ra)) + 0x20, ctx.our_size(ra)
+        o = Func(ctx.orig_img, addr, osz, "orig", jtab=True)
+        f = Func(ctx.ours_img, ra, ssz, "ours", jtab=True)
+        if o.jt or f.jt:
+            stat[(frame, "skipped: a jump table", "")] += 1
+            continue
+        tg = []
+        for g in (o, f):
+            c = [i for i in g.insns if i.mnemonic == "call" and bytes(i.bytes)[0] == 0xE8]
+            tg.append(g.target(c[0]) if c else None)
+        if None in tg or om.callee_pop(ctx.orig_img, tg[0]) != 0 \
+                or om.callee_pop(ctx.ours_img, tg[1]) != 0:
+            stat[(frame, "skipped: no first direct callee, or not a plain cdecl one", "")] += 1
+            continue
+
+        def build(text, va, tgt):
+            calls = []
+            code = bytearray(synth_asm(f"push eax; push ecx; push edx; {PRO}; {text}; add esp, 0x20; pop edx; pop ecx; pop eax",
+                                       calls=calls))
+            for c in calls:
+                code[c + 1:c + 5] = ((tgt - (va + c + 5)) & M).to_bytes(4, "little")
+            return bytes(code)
+        ctl = cases[-3]  # "same code, escape"
+        co, cs_ = build(ctl[1], addr, tg[0]), build(ctl[2], ra, tg[1])
+        if not splice_check(ctx, keep, addr, [(0, co)], [(0, cs_)]):
+            stat[(frame, "(control: same code inserted, not PROVEN: host skipped)", "")] += 1
+            continue
+        used[frame] += 1
+        stat[(frame, "hosts used", "")] += 1
+        for name, bo, bs, on, off in cases:
+            co, cs_ = build(bo, addr, tg[0]), build(bs, ra, tg[1])
+            for mode, expect in ((True, on), (False, off)):
+                PREESC[0] = mode
+                try:
+                    got = splice_check(ctx, keep, addr, [(0, co)], [(0, cs_)])
+                finally:
+                    PREESC[0] = True
+                # (a)'s expectations are for a function with no escape of its own: the host has one, so
+                # without the rule nothing but the identical pair is proven there
+                if not mode and name.startswith("no escape") and (o.escape or f.escape):
+                    expect = False
+                stat[(frame, "verdicts as expected" if got == expect else "PROVEN, expected UNPROVEN" if got else
+                      "UNPROVEN, expected PROVEN (incomplete, not unsound)", "")] += 1
+                if got and not expect:
+                    bad.append(("(d)", f"{addr:#x}", name, f"rule {'on' if mode else 'off'}: PROVEN"))
+    return stat
+
+
+def preesc_entry_escape(ctx, f, addr, launder=False):
+    """Bytes of `lea r, [esp+8]` for a register r dead at the entry of both functions (None when
+    none is): a frame address created before everything else. With `launder`, followed by
+    `push q ; pop q` for every other register q but esp: each then holds a value loaded after the
+    escape (the entry values, as far as the model tells, but no longer pre-escape)."""
+    o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], 0x40) + 0x20, "orig", jtab=True)
+    try:
+        lo, ls = o.liveness()[0], f.liveness()[0]
+    except Exception:
+        return None
+    for r in ("edx", "ecx", "eax"):
+        if r not in lo and r not in ls:
+            code = bytes([0x8D, 0x44 | (_REGN[r] << 3), 0x24, 0x08])
+            if launder:
+                for q in R32:
+                    if q not in (r, "esp"):
+                        code += bytes([0x50 + _REGN[q], 0x58 + _REGN[q]])
+            return code
+    return None
+
+
+def preesc_store_moves(f):
+    """[(class, description, patch)]: ours with a store to a local [esp+d] moved after (forward) a
+    load [r+n] through a pointer register r of the same block, by rotating the bytes of the run.
+    Only runs without a call, jump, push, pop or `esp` change, whose other instructions are
+    register-independent of the store and do not touch memory it may overlap."""
+    X = f.cs.x86
+    out = []
+    block_of = {i: b for b, blk in enumerate(f.blocks) for i in blk}
+    lea_at = [k for k, i in enumerate(f.insns) if i.mnemonic == "lea" and i.operands[1].mem.base in (X.X86_REG_ESP, X.X86_REG_EBP)
+              and i.operands[0].reg != X.X86_REG_ESP]
+    reach = {}
+
+    def reaches(b0):  # blocks reachable from b0 by one or more edges
+        if b0 not in reach:
+            seen, todo = set(), list(f.succ[b0])
+            while todo:
+                b = todo.pop()
+                if b not in seen:
+                    seen.add(b)
+                    todo.extend(f.succ[b])
+            reach[b0] = seen
+        return reach[b0]
+
+    def after_lea(k):  # a lea of the frame is executed before instruction k on some path
+        return any((block_of[e] == block_of[k] and e < k) or block_of[k] in reaches(block_of[e]) for e in lea_at)
+
+    def is_local_store(i):
+        return i.operands and i.operands[0].type == X.X86_OP_MEM and i.operands[0].mem.base == X.X86_REG_ESP \
+            and not i.operands[0].mem.index and rw(f, i)[3] and i.mnemonic not in ("push", "call")
+
+    def ptr_load(i):  # reads memory through a register other than esp, writes none
+        r = rw(f, i)
+        ms = [m for m in r[5] if m[0] not in (0, X.X86_REG_ESP) and not m[1]]
+        return len(ms) == 1 and r[2] and not r[3] and i.mnemonic != "lea" and len(r[5]) == 1
+    for blk in f.blocks:
+        for a, x in enumerate(blk):
+            S = f.insns[x]
+            if not is_local_store(S):
+                continue
+            rs, ws, *_ = rw(f, S)
+            for y in range(a + 1, min(a + 13, len(blk))):
+                run = [f.insns[k] for k in blk[a + 1:y + 1]]
+                if any(i.mnemonic in ("call", "ret", "push", "pop", "jmp") or i.mnemonic.startswith("j")
+                       or any(o.type == X.X86_OP_REG and o.reg == X.X86_REG_ESP for o in i.operands) for i in run):
+                    break
+                L = run[-1]
+                if not ptr_load(L):
+                    continue
+                ok = True
+                for i in run:
+                    ri, wi, mr, mw, xf, ms = rw(f, i)
+                    if (ws & (ri | wi)) or (wi & rs):
+                        ok = False
+                    for m in ms:  # memory the others touch: only non-esp loads, or esp cells that do not overlap S
+                        if m[0] == X.X86_REG_ESP and not m[1]:
+                            c = S.operands[0].mem.disp
+                            if m[3] < c + 4 and c < m[3] + m[4]:
+                                ok = False
+                        elif mw:
+                            ok = False
+                if not ok:
+                    continue
+                # classify the pointer register of L: its last definition in the block before L
+                preg = L.reg_name(next(m[0] for m in rw(f, L)[5]))
+                cls = "pre-escape or unknown pointer"
+                for k in reversed(blk[:y]):
+                    I = f.insns[k]
+                    if SUB.get(preg, (preg,))[0] in {SUB.get(I.reg_name(r), (I.reg_name(r),))[0] for r in I.regs_access()[1]}:
+                        if I.mnemonic == "lea" and I.operands[1].mem.base in (X.X86_REG_ESP, X.X86_REG_EBP):
+                            cls = "frame-derived pointer"
+                        elif (I.mnemonic == "mov" and I.operands[1].type == X.X86_OP_MEM) or I.mnemonic == "call":
+                            if after_lea(k):
+                                cls = "post-escape pointer"
+                        break
+                raw = b"".join(bytes(i.bytes) for i in [S] + run)
+                new = b"".join(bytes(i.bytes) for i in run + [S])
+                patch = {f.insns[blk[a]].address + t: v for t, v in enumerate(new)}
+                out.append((cls, f"{S.address:#x} {S.mnemonic} {S.op_str} moved after {L.address:#x} {L.mnemonic} {L.op_str}", patch))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("addrs", nargs="*")
@@ -6460,6 +7221,9 @@ def main():
                     help="audit comparisons: an lea of an incoming argument anywhere makes every block's argument cells reachable")
     ap.add_argument("--no-arg-stores", action="store_true",
                     help="audit comparisons: a store through a pointer may alias an argument cell no pointer reaches")
+    ap.add_argument("--no-preesc", action="store_true",
+                    help="audit comparisons: any frame escape in the function makes every pointer alias the locals "
+                         "(the rule before 2026-12-15; see \"Pointers that predate the frame's escape\")")
     ap.add_argument("--no-comm-cross", action="store_true",
                     help="audit comparisons: no crosswise pairing of a commutative node's operands when learning a constant pair")
     ap.add_argument("--no-ver-cross", action="store_true",
@@ -6479,12 +7243,15 @@ def main():
                     help="mutants for the SSE model: synthetic sequences on N exact functions, one-byte mutants of N SSE functions")
     ap.add_argument("--selftest-fs", type=int, default=0,
                     help="mutants for fs: operands and EH handler pairs on N functions that use fs:")
+    ap.add_argument("--selftest-preesc", type=int, default=0,
+                    help="the pre-escape alias rule: synthetic pairs and mutants of real functions (N exact functions beside PREESC_FUNCS)")
     ap.add_argument("--per", type=int, default=6)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
     ARGWIN[0] = not a.old_arg_windows
     COOKIE[0] = not a.no_cookie
     PRE_ARGS[0] = not a.no_pre_args
+    PREESC[0] = not a.no_preesc
     ARG_STORES[0] = not a.no_arg_stores
     COMM_CROSS[0] = not a.no_comm_cross
     VER_CROSS[0] = not a.no_ver_cross
@@ -6517,6 +7284,9 @@ def main():
         return
     if a.selftest_fs:
         selftest_fs(ctx, a.selftest_fs, a.per, a.seed)
+        return
+    if a.selftest_preesc:
+        selftest_preesc(ctx, a.selftest_preesc, a.seed, a.per if a.per != 6 else 20)
         return
     if a.selftest_cookie:
         selftest_cookie(ctx, a.selftest_cookie, a.seed)
