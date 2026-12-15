@@ -6567,7 +6567,6 @@ GAMEACT(StrafeAttack2) {
     int i;
     Creature *cr;
     char *c;
-    int finished = 0;
     VuVec lpos;
     VuVec delta;
     VuVec foot;
@@ -6578,6 +6577,7 @@ GAMEACT(StrafeAttack2) {
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
     }
+    int finished = 0;
     if (init) {
         processor->action_data3 = NULL;
         processor->action_data1 = 0xff;
@@ -6635,7 +6635,11 @@ GAMEACT(StrafeAttack2) {
     delta.y = lpos.y - foot.y;
     delta.z = lpos.z - foot.z;
     NuVecCross((NUVEC *)&cross, (NUVEC *)&delta, (NUVEC *)&TC_ROW(TERRCHAR(cr), 2));
-    right = !(cross.y < 0.0f);
+    if (cross.y < 0.0f) {
+        right = 0;
+    } else {
+        right = 1;
+    }
     cr->CPad.strafe = 1;
     AIMoveInstruction(ai, &((AILOCATOR *)processor->action_data3)->pos, 0.0f, &((AILOCATOR *)processor->action_data3)->pathinfo, 1, ai->goalrange);
     if (NULL != ai->opponent) {
@@ -6651,15 +6655,17 @@ GAMEACT(StrafeAttack2) {
     if (right == 0) {
         if (processor->action_data1 != 0xff) {
             cr->AnimQueue.PushState(processor->action_data1, 6, 0, 2.0f, 1);
-            return finished;
-        }
-    } else if (right == 1) {
-        if (processor->action_data2 != 0xff) {
-            cr->AnimQueue.PushState(processor->action_data2, 6, 0, 2.0f, 1);
-            return finished;
+        } else {
+            cr->AnimQueue.PushAnim(cr->AnimSet, 6, 0, 2.0f, 1);
         }
     }
-    cr->AnimQueue.PushAnim(cr->AnimSet, 6, 0, 2.0f, 1);
+    if (right == 1) {
+        if (processor->action_data2 != 0xff) {
+            cr->AnimQueue.PushState(processor->action_data2, 6, 0, 2.0f, 1);
+        } else {
+            cr->AnimQueue.PushAnim(cr->AnimSet, 6, 0, 2.0f, 1);
+        }
+    }
     return finished;
 }
 
