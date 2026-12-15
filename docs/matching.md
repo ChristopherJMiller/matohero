@@ -3402,6 +3402,14 @@ exact; `tools/permute.py` automates some of them.
     A struct-element pointer the original computes once (`imul 0x34` once, then `edi`-relative) is a pointer local,
     and it changes which case arms MSVC merges (`GUI_MemCardText`). Before trusting a differing callee name, check
     the callee's address: a linker-folded static is the same call under another name.
+  - **Round 15 (2026-12-15).** A same-file function the original inlines at one call site and keeps out of line
+    for others: `__inline` on its definition (`CreatureManager::SetAttackStatus` in `RemoveCreature`, exact;
+    `ShaderExprNode::AppendOperand`); MSVC still emits the out-of-line copy. Not always: `TidyMtx` lowered
+    `FindSplineMtx_90`. The PS2's allocate-and-construct shape (`memset` under its own null test, then
+    `new (mem) T` with an inline ctor, the body under `if (p != NULL)`) gives the original's spilled result and
+    out-of-line null arm (`RadarManager::AddBlipInternal`). A loop's end bound (one past an array) names whatever
+    follows the array in each build: uninitialised globals are commons in the linker's order, so give the array
+    and its neighbour initialisers to keep them in source order (`BuildWaterTable`).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

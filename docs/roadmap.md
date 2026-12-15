@@ -887,6 +887,16 @@ portable platform layer for Linux.
   `GUI_MemCardText` 53.9% to exact (the original's slot pointer, a tail call per arm), `LegoPickupScreen::Process`
   86.7% to 96.2% (the PS2's `Close` flag gives the original's one shared `PickupCounter` call),
   `Creature::UpdateTerrChar` 80.3% to 95.0% (a `&RenderMtx` pointer as the original's edi). 6226 to 6227.
+- **Round 15 (2026-12-15): forty-one near misses at 95-99% (four workers, `build/scratch/briefs/near.md`) and three
+  integrator fixes.** No behaviour bug. Three count: `RadarManager::AddBlipInternal` exact (the PS2's placement-new
+  shape: `new (mem) RadarBlip` with an inline ctor clearing the links, the body under `if (blip != NULL)`),
+  `CreatureManager::RemoveCreature` exact (`__inline` on `SetAttackStatus`'s definition: the original inlines the
+  same-file call, and MSVC still emits the out-of-line copy the other files call), `BuildWaterTable` (offsetmatch:
+  `= {0}`/`= NULL` keep `water_table` and `water_table_mtl` in the object's `.bss` in the original's order, so its
+  loops' end bound no longer lands on the static guard). Raised: `Action_VisorakAttackLong` 96.9% (the PS2's
+  reference locals). The rest of the band is allocation, scheduling, canonicalised operand order and documented
+  blockers; a scan found no other game function held back only by data layout
+  (`build/scratch/layout/layoutonly.py`). 6227 to 6230.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
