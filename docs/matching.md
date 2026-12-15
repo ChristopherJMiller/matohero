@@ -3410,6 +3410,15 @@ exact; `tools/permute.py` automates some of them.
     out-of-line null arm (`RadarManager::AddBlipInternal`). A loop's end bound (one past an array) names whatever
     follows the array in each build: uninitialised globals are commons in the linker's order, so give the array
     and its neighbour initialisers to keep them in source order (`BuildWaterTable`).
+  - **Round 16 (2026-12-15).** A bitfield `|=` compiles to the xor-merge insert (`or; xor; and mask; xor`), a
+    plain `=` to and/or: an xor-merge residue on a flag store means the original accumulates
+    (`CreatureMsgCont::Process`, a behaviour fix). A function pointer the original registers is the linker-folded
+    survivor when the bodies are identical (`RegisterBaseTypes`: `SerialiseInt` for Short/Float/Enum). A vector
+    `+=` through an inline operator can make MSVC cache the destination's address in a callee-saved register and
+    shift every register role; per-component adds avoid it (`Creature::ProcessBegin` +12.7). A recursive function
+    the original inlines once in a caller needs a `__forceinline` copy of its body (`FindWindowIncChildren`).
+    MSVC (without `/Op`) reassociates an unparenthesised float sum (`NuMtxMul`'s `A + B + C` compiled as
+    `(B + C) + A`): read the grouping from the compiled code (fgroup), not the source.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

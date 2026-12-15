@@ -897,6 +897,15 @@ portable platform layer for Linux.
   reference locals). The rest of the band is allocation, scheduling, canonicalised operand order and documented
   blockers; a scan found no other game function held back only by data layout
   (`build/scratch/layout/layoutonly.py`). 6227 to 6230.
+- **Round 16 (2026-12-15): twenty-seven structural passes on 50-80% functions with PS2 code (four workers,
+  `build/scratch/briefs/structural.md`), behaviour first.** One **behaviour fix**: `CreatureMsgCont::Process` 68.1%
+  to exact. Its sticky flags accumulate (`bStickyState1 |= bState1`), as the original's bitfield or-merge at
+  0x41aa2e and the PS2's `or`; ours overwrote them each frame, so the messages that need "condition 1 met at some
+  point and condition 2 now" could fail to fire. Also exact: `GUIMaker::FindWindowIncChildren` (FindChild's body
+  inlined once through a `__forceinline` copy). Raised by 13 to 36 points: `RegisterShootable` 51.5% to 88.0%, `CollideWithContextCamera`
+  59.6% to 88.7% (the PS2's `KDelta`, kept on the x87 stack as the original), `Creature::ProcessBegin` 64.4% to
+  77.2% (a vector `+=` per component), `EdRegistary::RegisterBaseTypes` 66.7% to 81.7% (the linker-folded
+  survivor `SerialiseInt` registered). 6230 to 6232.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
