@@ -769,6 +769,19 @@ portable platform layer for Linux.
   workers) is per-function allocator choice in 2 of 145 call sites, not order or callee knowledge
   (build/scratch/mtxreload.py). Next: the eight functions no doc names, and strategy audit 3 (Fable,
   build/scratch/audit3/).
+- **Strategy audit 3 (Fable, read-only, 2026-12-15; build/scratch/audit3/report.md and its data).** The
+  source-level pool is nearly spent; what is left is mostly in the prover and one counting rule. Pool of 628:
+  412 genuinely different, 107 reorder plus up to 4 instructions, 61 pure reorder; 125 differ only in
+  registers, slots and order; 74 in frame size. Ranked: (1) dfequiv alias rule for pointers that predate the
+  frame's escape (31 blocked by today's one-flag-per-function `escape`; +4 to +8 counted, upper bound +12): r6alias,
+  then a Fable audit; (2) count commuted x87 memory operands as the same code (5 now, 14 more after (1)): Needs
+  from Chris; (3) nine uncounted functions with a counted near-twin original (EdRenderControlText 53.6% against
+  eduicbRenderSel, 0.975 similar): r6twin; (4) unfolded float loads (13 + 5): r6float; (5) the matrix-multiply
+  family (seven byte-identical originals, ours three bodies at 67-86%) and four sibling pairs 10+ points apart;
+  (6) one-branch and zero-register lists. Stop: further extra-locals rounds, sets by score or size, near-miss
+  retries, permuter, matrix sum-order variants, layout rewrites against the score, hunting systematic causes
+  for per-function residues (NuMtxCopy reload, `inc [m]`, kept stores). No header, signedness, file or option
+  cause found.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -5451,6 +5464,18 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       - Hooked but not reached in the smoke test's first level.
 
 ## Needs from Chris
+
+- **Count commuted x87 memory operands as the same code? (2026-12-15, strategy audit 3, build/scratch/audit3/report.md
+  section 2b).** 19 functions are proven equivalent by tools/dfequiv.py and differ only in one or two pairs like
+  `fld [R]; fmul [R+IMM]` against `fld [R+IMM]; fmul [R]`: the two memory operands of a commutative float operation
+  exchanged, same instructions otherwise. Five are proven today (`ButtonWall::ProcessLinkUpWindow`,
+  `NewStatusAchievements::Render`, `DebrisWrapPosition`, `RigidMass::IntegrateVelocity`, `InertiaParallelAxis`), 14
+  more (the matrix-multiply family) once the alias rule in progress lands. The source cannot choose the order
+  (operand swaps changed nothing in 8 of 8 trials) and IEEE multiplication and addition are commutative (NaN
+  included on x87), so behaviour is the same. Like the 2026-12-04 decision not to count other form differences,
+  this is a counting rule: counting them would add up to +19. The rule if accepted: the multiset difference
+  consists only of x87 load/arithmetic memory-operand shapes, with equal totals per mnemonic, in a function
+  dfequiv proves.
 - **Three behaviour bugs our variant search introduced, fixes ready but blocked by the merge gate
   (2026-12-05).** `ReadSplineSet` (level load: spline points shifted by one, one point written past its
   buffer), `Creature::NewDefaultMove` (the movement target's x and z read from uninitialised stack) and
