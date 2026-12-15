@@ -4532,13 +4532,11 @@ GAMEACT(GetBoomerangTarget) {
                     *pos = ai->apiobj->pos;
                     pos->x = dir.x + pos->x;
                     pos->z = dir.z + pos->z;
-                    ai->facepos = pos;
-                    return 1;
                 } else {
                     *(VuVec *)pos = TC_ROW(TERRCHAR(cr->Opponent), 3);
-                    ai->facepos = pos;
-                    return 1;
                 }
+                ai->facepos = pos;
+                return 1;
             }
             return 1;
         }

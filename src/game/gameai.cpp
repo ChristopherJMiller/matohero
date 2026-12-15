@@ -405,12 +405,9 @@ __inline int AiLocatorGroup::AddLocator(AILOCATOR_s *locator) {
 }
 
 __forceinline AiLocatorGroup *AiLocatorGroupSys::CreateLocatorGroup(char *Name) {
-    AiLocatorGroup *group;
-
     if (ngroups < 16) {
         NuStrNCpy(groups[ngroups].name, Name, 16);
-        group = &groups[ngroups++];
-        return group;
+        return &groups[ngroups++];
     }
     return NULL;
 }

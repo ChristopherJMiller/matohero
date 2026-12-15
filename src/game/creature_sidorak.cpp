@@ -125,8 +125,6 @@ void Sidorak_MoveToAttackLocator(char *name) {
 
 // FUNCTION: BIONICLE 0x4147c0
 void Sidorak_TauntOpponent(float vulnerable_time) {
-    int anim;
-
     if (Timer == -1.0f) {
         SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossWave", (float)BossFinalWave, NULL);
         Timer = vulnerable_time;
@@ -143,14 +141,14 @@ void Sidorak_TauntOpponent(float vulnerable_time) {
         CurrentBoss->Invulnerable = 1;
         charbaseSetAnim(CurrentBoss->CharInst, HitState, 3);
     }
-    anim = HitState;
-    if (!(CurrentBoss->Invulnerable != 0 && Timer > 0.0f)) {
-        anim = BeckonState;
+    if (CurrentBoss->Invulnerable != 0 && Timer > 0.0f) {
+        charbaseSetAnim(CurrentBoss->CharInst, HitState, 1);
+    } else {
+        charbaseSetAnim(CurrentBoss->CharInst, BeckonState, 1);
     }
-    charbaseSetAnim(CurrentBoss->CharInst, anim, 1);
     if (CurrentBoss->CharInst->cur_state.cycle_time > 0.99f && (Timer == 0.0f || CurrentBoss->CharInst->cur_state.state == HitState)) {
-        SubPhase++;
         Timer = -1.0f;
+        SubPhase++;
         SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "BossWave", 0.0f, NULL);
         CurrentBoss->Invulnerable = 1;
     }
