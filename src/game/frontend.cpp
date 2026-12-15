@@ -2555,6 +2555,8 @@ void CShopRoom::Buy(bool yesno) {
             TheProfile.GoodieLocks[curRow][PendingSelection[curRow]] = 1;
             return;
         }
+        SetAIMessage(AIMESSAGES, "BuyMe", 2.0f, NULL);
+        return;
     } else {
         if (curRow != 1) {
             return;

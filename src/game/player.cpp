@@ -592,9 +592,12 @@ void FPSPlayer::ProcessWeapons(gamepad_s *GamePad) {
     GenWeapon *CurrentWeapon;
     int i;
 
-    FirePrimary = 0;
     if (GamePad->FirePrimary && BlockFireTimer == 0.0f) {
         FirePrimary = 1;
+    } else {
+        FirePrimary = 0;
+    }
+    if (FirePrimary) {
         if (IdealCharacterChangeTimer != 0.0f && IdealCharacterChangeTimer < FireChangeDelay) {
             IdealCharacterChangeTimer = FireChangeDelay;
         }

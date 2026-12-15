@@ -5072,7 +5072,7 @@ GAMEACT(BohrokLaunch) {
             tc->Velocity.z = bounce.z + tc->Velocity.z;
             cr->JumpFlag = 1;
             cr->JumpTime = Game.LevelTime + 0.25f;
-            if (processor->action_data6 != 0 && tc->OnGround != 0) {
+            if (processor->action_data6 > 0 && tc->OnGround != 0) {
                 processor->action_data6 = processor->action_data6 - 1;
             }
             if (0 == processor->action_data6 && dot > AIFloat_6009f8) {
