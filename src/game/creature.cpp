@@ -812,7 +812,9 @@ void Creature::ProcessBegin() {
         JitterVec.y = NuRandFloatRange(-amount, amount);
         JitterVec.z = NuRandFloatRange(-amount, amount);
         JitterVec.w = 0.0f;
-        *(VuVec *)&RenderMtx.m[3][0] += JitterVec;
+        RenderMtx.m[3][0] += JitterVec.x;
+        RenderMtx.m[3][1] += JitterVec.y;
+        RenderMtx.m[3][2] += JitterVec.z;
     }
     if (DAT_006517c0->GetReflectionMtx(*(VuVec *)&TERRCHAR(this).Mtx.m[3][0], RenderMtx, ReflectionMtx) != 0) {
         RequiresReflection = 1;
