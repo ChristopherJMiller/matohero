@@ -2546,7 +2546,6 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
     VuVec ray;
     VuVec upPos;
     VuVec hitPos;
-    VuVec hitVec;
     NUMTX WorldPos;
     float tofi;
     KdTerrain *scene;
@@ -2578,8 +2577,8 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
     Ray.MinTime = 0.0f;
     Ray.MaxTime = tofi;
     if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 2) != NULL) {
-        NuVecScale((NUVEC *)&hitVec, (NUVEC *)&ray, Result.Tofi);
-        upPos = upPos + hitVec;
+        NuVecScale((NUVEC *)&hitPos, (NUVEC *)&ray, Result.Tofi);
+        upPos = upPos + hitPos;
         key = -1;
         key2 = -1;
         hitPos = upPos;

@@ -287,8 +287,6 @@ void Camera::UpdatePlayerCamera(FPSPlayer *Player, VuMtx *UseCamMtx, float CamDi
 
     VuMtx *Mtx;
     float Tween;
-    float *Out;
-    float *In;
 
     Mtx = &CamDrawMtx;
     ZoomMag = (Player->ZoomMagnification - 1.0f) * 0.17649135f;
@@ -360,19 +358,17 @@ void Camera::UpdatePlayerCamera(FPSPlayer *Player, VuMtx *UseCamMtx, float CamDi
         float a = DestFOV * 0.05f;
         DestFOV = DestFOV - a * Player->HealthPulseTimer;
     }
-    Out = &Player->GoldFovOutTimer;
-    if (*Out < 0.1f && *Out >= 0.0f) {
-        *Out = -1.0f;
+    if (Player->GoldFovOutTimer < 0.1f && Player->GoldFovOutTimer >= 0.0f) {
+        Player->GoldFovOutTimer = -1.0f;
         Player->GoldFovInTimer = 1.0f;
-    } else if (*Out >= 0.0f) {
-        NewSeekHalfLife(Out, 0.0f, CALCPOW_0_03f);
+    } else if (Player->GoldFovOutTimer >= 0.0f) {
+        NewSeekHalfLife(&Player->GoldFovOutTimer, 0.0f, CALCPOW_0_03f);
     }
-    In = &Player->GoldFovInTimer;
-    if (*In < 0.01f && *Out == -1.0f) {
-        *In = -1.0f;
-        *Out = -1.0f;
+    if (Player->GoldFovInTimer < 0.01f && Player->GoldFovOutTimer == -1.0f) {
+        Player->GoldFovInTimer = -1.0f;
+        Player->GoldFovOutTimer = -1.0f;
     } else {
-        NewSeekHalfLife(In, 0.0f, CALCPOW_0_125f);
+        NewSeekHalfLife(&Player->GoldFovInTimer, 0.0f, CALCPOW_0_125f);
     }
     NewSeekHalfLife(&NuCam->fov, DestFOV, CALCPOW_0_5f);
     NuCam->fov = DestFOV;
