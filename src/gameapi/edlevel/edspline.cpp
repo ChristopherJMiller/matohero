@@ -975,8 +975,8 @@ void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NU
         a = (*c1 + *c2) * 0.5f;
         b = (*c1 + *p1) * 0.5f;
         c = (*c2 + *p2) * 0.5f;
-        ab = (b + a) * 0.5f;
-        bc = (c + a) * 0.5f;
+        ab = (a + b) * 0.5f;
+        bc = (a + c) * 0.5f;
         abc = (ab + bc) * 0.5f;
         DrawBezierLine(p1, &b, &abc, &ab, mtl, col);
         DrawBezierLine(&abc, &bc, p2, &c, mtl, col);

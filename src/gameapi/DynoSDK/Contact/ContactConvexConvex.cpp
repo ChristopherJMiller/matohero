@@ -139,8 +139,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
         return;
     }
     if (Fa->NumPoints == 2 && 2 == Fb->NumPoints) {
-        VuVec Offset = Normal * Fa->Radius;
-        VuVec Point = Fa->Cp + Offset;
+        VuVec Point = Fa->Cp + Normal * Fa->Radius;
         ContactPoint2 *Cp = new ContactPoint2(Point, OrigonalNorm, Depth, 0, 0, 0, 0);
         Cp->Next = Manifold;
         Manifold = Cp;
