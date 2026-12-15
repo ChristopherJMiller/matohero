@@ -3955,7 +3955,7 @@ void GUI_QuitLevel(GUIWindow *caller, GUINamed *param) {
         } else {
             Game.QuitFlag3c8 = 1;
             Game.DemoPan = 1;
-            ChangeLevel("FrontEnd_Hub", 2);
+            ChangeLevel("FrontEnd_Hub", 0);
             return;
         }
     }
@@ -8212,7 +8212,7 @@ void GUI_DrawTempNeedle(GUIWindow *caller, GUINamed *param) {
             ty = y[j] + caller->pivy;
             rndrPoints[j * 2] = (int)(tx * cos - ty * sin);
             rndrPoints[j * 2 + 1] = (int)(ty * cos + tx * sin);
-            rndrPoints[j * 2] += (int)(caller->parent->parent->x + caller->parent->x + caller->x + W * 0.5f);
+            rndrPoints[j * 2] += (int)((caller->parent->parent->x + caller->parent->x + caller->x) + W * 0.5f);
             rndrPoints[j * 2 + 1] += (int)(caller->parent->parent->y + caller->parent->y + caller->y);
         }
         for (j = 0; j < 4; j++) {

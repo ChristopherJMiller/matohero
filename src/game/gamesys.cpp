@@ -2241,12 +2241,11 @@ static void cbEdCutscenePick(EDUIMENU *menu, EDUIITEM *item, unsigned int button
                 if (cs->Cinematic != 0) {
                     // STRING: BIONICLE 0x5cd0cc
                     eduiMenuAddItem(sub, eduiItemSelCreate(item->uval, &DAT_006052ec, 0, 0, cbEdCutscenePlay, "Play"));
-                    eduiMenuAttach(menu, sub);
-                    return;
+                } else {
+                    theCutSceneManager->Play(cs, 0, 1, 0, 1, 0, 0, -1, 0, 0);
+                    // STRING: BIONICLE 0x5cd0bc
+                    eduiMenuAddItem(sub, eduiItemSliderCreate(item->uval, &DAT_006052ec, 0, cbEdCutsceneTime, 0.0f, instNuGCutSceneTotalTime((struct instNUGCUTSCENE_s *)cs), 0.0f, "Time Slider (s)"));
                 }
-                theCutSceneManager->Play(cs, 0, 1, 0, 1, 0, 0, -1, 0, 0);
-                // STRING: BIONICLE 0x5cd0bc
-                eduiMenuAddItem(sub, eduiItemSliderCreate(item->uval, &DAT_006052ec, 0, cbEdCutsceneTime, 0.0f, instNuGCutSceneTotalTime((struct instNUGCUTSCENE_s *)cs), 0.0f, "Time Slider (s)"));
                 eduiMenuAttach(menu, sub);
             } else {
                 // STRING: BIONICLE 0x5cd098
