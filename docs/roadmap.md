@@ -943,6 +943,15 @@ portable platform layer for Linux.
   game audit passed `Creature::NewDefaultMove`, whose known order bug is still held; audit.md now asks for an
   explicit read-before-write check per local. The other five held fixes did not recover with permute (2000 to
   4000 variants each). 6232 to 6233.
+- **Round 20 (2026-12-15): the two lost rounding fixes, and audits of 57 more functions (four workers).** Five
+  behaviour fixes, none lowering a score. `Creature::ChooseOpponent` tested the cutscene camera's panning flag
+  (+0x2f8) inverted: the original sets an opponent when not panning (`jne` past the block at 0x40cfb7)
+  (89.7% to 93.4%). `SplineEditor::Process` returned where the original jumps to a shared tail that still runs the
+  auto-generate test (0x52d1f0). Rounding: `PCStencilEllipsoid`'s six dot products and `pz`, and
+  `PCRndrDrawItemFaceOn`'s third vertex, where MSVC had shared `u + r` with the fifth (both held since
+  2026-12-05; recovered, 69.0% to 76.9% for FaceOn); `NuPartDrawBatch`'s debris height, where MSVC had factored
+  `dt` out of the sum. Shape: `PickupManager::Render` 85.9% to 92.8%, `FrontEnd::Process` 81.3% to 86.1%. About 22
+  of the 35 game functions at 80-90% had only a token-level pass (carried to round 21). Count unchanged at 6233.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -5683,7 +5692,7 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   the fix is not merged (diff: `build/scratch/r3/gradpick-nan.diff`). Should behaviour fixes to
   uncounted functions be allowed to lower their score (for example with an explicit accept list
   in `tools/workspace.py merge`)? Until then they wait. Two rounding fixes wait on the same
-  question (still open; their diffs were lost with the old machine's scratch, to be recreated): `PCStencilEllipsoid` 44.81% to 42.73% (three dots grouped (z + x) + y as the original;
+  question (resolved in round 20: both recreated and merged at a higher score): `PCStencilEllipsoid` 44.81% to 42.73% (three dots grouped (z + x) + y as the original;
   `build/scratch/r3/ellipsoid-rounding.diff`) and `PCRndrDrawItemFaceOn` 68.99% to 57.68% (the third
   vertex (rot + u) + r; `build/scratch/r3/faceon-rounding.diff`). Related, smaller: `strstr` (98.5%) differs
   only by its `jmp` into the middle of `strchr` (the CRT's own tail sharing); a counting rule for a

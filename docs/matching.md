@@ -3443,6 +3443,14 @@ exact; `tools/permute.py` automates some of them.
     explicitly and check with fgroup (`V4_JOINT_KEY6`). An index re-evaluated at each use (`rooms[room_list[1]]`)
     rather than hoisted into a pointer moved `NuPortalWhichRoom` 31 points. A Constraint writer that steps `C++`
     per row, as the PS2 does, took `BallJoint::AddConstraints` from 72.5% to 92.8%.
+  - **Round 20 (2026-12-15).** MSVC (no `/Op`) factors a common multiplier out of a sum (`gs*dt*dt*g + my*dt` as
+    `(gs*dt*g + my)*dt`: NuPartDrawBatch) and shares a sub-sum between statements (`rot + u + r` as
+    `(u + r) + rot` to reuse `u + r`: PCRndrDrawItemFaceOn); explicit parentheses stop both, and fgroup lists the
+    victims as unpaired, not DIFFERENT. After adding brackets re-check the statement order (FaceOn's fifth vertex
+    in x, y, z order was worth 19 points). A whole-vector copy as `*(VuVecData *)` (a plain struct) gives the
+    original's interleaved dword moves where `*(VuVec *)` gives field moves (+6.9). A float ternary keeps the value
+    on the x87 stack where `d = x; if (c) d = ...` reloads it (+3.4). An early `return` against the original's
+    `je` to a shared tail is a behaviour difference when the tail has a side effect.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
