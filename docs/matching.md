@@ -3370,6 +3370,14 @@ exact; `tools/permute.py` automates some of them.
     be an inline helper holding a body the class has elsewhere (the destructor's `Close()`: `SoundQueue::Run`
     67% to 97%). A product the original computes before a call: compute it into a local before the call (97%
     to exact).
+  - **Round 10 (2026-12-15).** Read the PS2 *types*, not only its flow: a member the PS2 declares as a
+    one-element array (`char *PortalRoomList[1]`) with a one-iteration loop around its setup gives the original's
+    reload after the indexed store (`SetupRoomVisList` exact). A cached `c = *p` the PS2 does not have: re-read
+    `*p` at each use (`PreScanStringW` 71.6% to exact). A tail the PS2 repeats in each switch case: write it in
+    each case (`FaceInfo::stateDead` exact). A hand-written length scan where the PS2 calls `strlen` is the
+    `strlen` intrinsic (`lea edx, [eax+1]; ...; sub eax, edx`). A float the PS2 zeroes in a delay slot and one
+    arm never assigns keeps 0.0 there: the original shows it as a stale value left on the x87 stack
+    (`GUI_DrawGoldModeBar`, a behaviour fix).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

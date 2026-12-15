@@ -841,6 +841,16 @@ portable platform layer for Linux.
   scheduling. `fnCharAttribEndCharacter` (12 bytes, 0%): the original calls `NuFParPopCom` where ours tail-jumps;
   cause not found. 6208 to 6210. The bug rate in little-touched functions was 3 in 13 before this round and 0
   in 20 here.
+- **Round 10 (2026-12-15): the next twenty least-mentioned.** One **behaviour fix**: `GUI_DrawGoldModeBar` 67.1%
+  to 76.5%: the bar's level starts at 0.0 (the PS2's `mov.s $f4,$f21` in a delay slot; the original pushes 0.0
+  before the param test) and the arm for a param other than 1 or 2 leaves it, so that bar's texture spans
+  `u + 0.0 * icon->w` (the original's stale 0.0 on the x87 stack) where ours used the gold level. Exact:
+  `GUIMaker::PreScanStringW` and `PreScanString` (the PS2's locals: `*wch` re-read, no cached char),
+  `GameSystem::SetupRoomVisList` (the PS2 type `char *PortalRoomList[1]` and its one-iteration loop; all 22
+  users index `[0]`), `FaceInfo::stateDead` (the tail in each case, as the PS2); `GameAI::GetAllSplinePaths`
+  81.9% to 98.4%, counted (`strlen`, `break` to the shared return). 6210 to 6215. Leads: the D3DXVECTOR4
+  four-float constructor's optimised original copy comes from nurndrstencil.cpp's object;
+  `LoadLoadingMasks`' original copies `Pntr` to a local after the cookie.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
