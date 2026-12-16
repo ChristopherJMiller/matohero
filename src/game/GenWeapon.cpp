@@ -455,17 +455,16 @@ void GenWeapon::Render() {
         if (NuSpecialExistsFn(&WeapAttrib->MuzzleObj[DrawMuzzleIndx]) != 0) {
             MtxMul(&TempMtx, (VuMtx *)this, &FirePositionMtx);
             NuMtxCopy((NUMTX *)&scale, &numtx_identity);
-            *(int *)&scale.m[0][0] = *(int *)&scale.m[1][1] = *(int *)&scale.m[2][2] = *(int *)&WeapAttrib->MuzzleObjScale[DrawMuzzleIndx];
+            scale.m[0][0] = WeapAttrib->MuzzleObjScale[DrawMuzzleIndx];
+            scale.m[1][1] = WeapAttrib->MuzzleObjScale[DrawMuzzleIndx];
+            scale.m[2][2] = WeapAttrib->MuzzleObjScale[DrawMuzzleIndx];
             MtxMul(&TempMtx, &scale, &TempMtx);
             DrawSpecialAlpha(&WeapAttrib->MuzzleObj[DrawMuzzleIndx], (NUMTX *)&TempMtx, MuzzleAlpha);
         }
     }
     ProcessPoiTrackingEffects();
     if (gui_input_blocked_65251c != 0 && CharInst != NULL) {
-        vuTemp.y = CharInst->mtx._31;
-        vuTemp.x = CharInst->mtx._30;
-        vuTemp.z = CharInst->mtx._32;
-        vuTemp.w = 1.0f;
+        vuTemp.Set(CharInst->mtx._30, CharInst->mtx._31, CharInst->mtx._32);
         vuCam = *(VuVec *)(DAT_0063a2cc + 0x140);
         ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)(&vuTemp, 0.1f, 0x800000ff, 1, 2, 2500.0f);
         ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)(&vuCam, 0.2f, 0x80ff0000, 1, 2, 2500.0f);
