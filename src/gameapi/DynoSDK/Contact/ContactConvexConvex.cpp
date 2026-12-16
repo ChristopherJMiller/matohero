@@ -160,8 +160,7 @@ void ClipFeatures(ContactPoint2 *&Manifold, GjkFeature *Fa, GjkFeature *Fb, VuVe
         int NumContacts = ClipPolyToPlanes(Fb->NumPoints, Fa->NumPoints, Fa->Points, Planes, Contacts);
         float RadSum = Fb->Radius + Fa->Radius;
         for (int i = 0; i < NumContacts; i++) {
-            VuVec d;
-            d = SubFwd(Contacts[i], Fb->Points[0]);
+            VuVec d = SubFwd(Contacts[i], Fb->Points[0]);
             float fDot = (Normal.y * Fb->Normal.y + Fb->Normal.x * Normal.x) + Fb->Normal.z * Normal.z;
             if (fDot != 0.0f) {
                 float dzy = d.z * Fb->Normal.z + d.y * Fb->Normal.y;

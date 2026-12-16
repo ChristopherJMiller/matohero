@@ -2767,7 +2767,6 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
     NUVEC dp;
     AIPATHNODE *tonode;
     AIPATHNODE *node;
-    NUANG ang2;
     NUANG ang1;
     AIPATH *path;
     int start;

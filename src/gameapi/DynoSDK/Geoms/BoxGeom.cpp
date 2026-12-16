@@ -87,17 +87,16 @@ Geom *BoxGeom::Clone() {
 
 // FUNCTION: BIONICLE 0x59f330
 void BoxGeom::UpdateMinMax() {
-    VuMtx *T = Transform;
     VuMtx F;
-    F.m[0][0] = AbsF(T->m[0][0]);
-    F.m[0][1] = AbsF(T->m[0][1]);
-    F.m[0][2] = AbsF(T->m[0][2]);
-    F.m[1][0] = AbsF(T->m[1][0]);
-    F.m[1][1] = AbsF(T->m[1][1]);
-    F.m[1][2] = AbsF(T->m[1][2]);
-    F.m[2][0] = AbsF(T->m[2][0]);
-    F.m[2][1] = AbsF(T->m[2][1]);
-    F.m[2][2] = AbsF(T->m[2][2]);
+    F.m[0][0] = AbsF(Transform->m[0][0]);
+    F.m[0][1] = AbsF(Transform->m[0][1]);
+    F.m[0][2] = AbsF(Transform->m[0][2]);
+    F.m[1][0] = AbsF(Transform->m[1][0]);
+    F.m[1][1] = AbsF(Transform->m[1][1]);
+    F.m[1][2] = AbsF(Transform->m[1][2]);
+    F.m[2][0] = AbsF(Transform->m[2][0]);
+    F.m[2][1] = AbsF(Transform->m[2][1]);
+    F.m[2][2] = AbsF(Transform->m[2][2]);
     Radius.x = (F.m[2][0] * Extents.z + F.m[1][0] * Extents.y) + F.m[0][0] * Extents.x;
     Radius.y = (F.m[2][1] * Extents.z + F.m[1][1] * Extents.y) + F.m[0][1] * Extents.x;
     Radius.z = (F.m[2][2] * Extents.z + F.m[1][2] * Extents.y) + F.m[0][2] * Extents.x;
@@ -178,21 +177,19 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         NuVecInvMtxRotate((NUVEC *)&O, (NUVEC *)&O, (NUMTX *)T);
         N = &R.Normal;
         NuVecInvMtxRotate((NUVEC *)&D, (NUVEC *)N, (NUMTX *)Transform);
-        float *o = &O.x;
-        float *d = &D.x;
         float *e = &Extents.x;
         for (int i = 0; i < 3; i++, e++) {
-            if (AbsF(d[i]) < 0.001f) {
-                if (o[i] < -*e) {
+            if (AbsF(D[i]) < 0.001f) {
+                if (O[i] < -*e) {
                     return false;
                 }
-                if (o[i] > *e) {
+                if (O[i] > *e) {
                     return false;
                 }
             } else {
-                float invDir = 1.0f / d[i];
-                float t0 = (-*e - o[i]) * invDir;
-                float t1 = (*e - o[i]) * invDir;
+                float invDir = 1.0f / D[i];
+                float t0 = (-*e - O[i]) * invDir;
+                float t1 = (*e - O[i]) * invDir;
                 if (t0 > t1) {
                     float t = t0;
                     t0 = t1;

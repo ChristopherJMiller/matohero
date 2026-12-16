@@ -78,7 +78,6 @@ void HingeJoint::AddConstraints(Constraint *C) {
     VuVec AxisB = HingeAxisB;
     VuVec LeverA = HingeLeverA;
     VuVec LeverB = HingeLeverB;
-    VuVec Diff;
     if (Body1) {
         VuMtx *T = &Body1->GetTransform();
         R1.z = (T->m[2][2] * HingeLeverA.z + T->m[1][2] * HingeLeverA.y) + T->m[0][2] * HingeLeverA.x;
@@ -93,7 +92,6 @@ void HingeJoint::AddConstraints(Constraint *C) {
         LeverA.x = W1.x;
         LeverA.y = W1.y;
         LeverA.z = W1.z;
-        Diff = W1;
     }
     float Bz = LeverB.z;
     VuVec R2;
@@ -111,7 +109,7 @@ void HingeJoint::AddConstraints(Constraint *C) {
         LeverB = W2;
         Bz = W2.z;
     }
-    Diff = SubFwd(LeverB, LeverA);
+    VuVec Diff = SubFwd(LeverB, LeverA);
     VuVec Cross;
     NuVecCross((NUVEC *)&Cross, (NUVEC *)&AxisA, (NUVEC *)&AxisB);
     LinearErp = 0.3f;

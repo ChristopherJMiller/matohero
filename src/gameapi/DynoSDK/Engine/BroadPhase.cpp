@@ -122,14 +122,12 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
     int NumColliders;
     Collider *TouchList[512];
     ColliderList List(NUSET_NOINIT);
-    float *Origin = &R.Origin.x;
     float Time[3];
     float *Ext;
     Ext = &Extents.x;
 
     List.Data = (Collider **)((Memory_MemPool->addr + 0xf) & ~0xf);
     VuVec DeltaVec = R.Normal * R.Length;
-    float *Delta = &DeltaVec.x;
     NumColliders = 0;
     List.NumItems = 0;
     List.MaxItems = 0x200;
@@ -173,9 +171,9 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
         MaxPointZ.StabCounter = 0;
         PointList[0].Range(MinPointX, MaxPointX, MinIndex[0], MaxIndex[0], List);
         PointList[2].Range(MinPointZ, MaxPointZ, MinIndex[2], MaxIndex[2], List);
-        Index[0] = Delta[0] > 0.0f ? MaxIndex[0] : MinIndex[0];
+        Index[0] = DeltaVec.x > 0.0f ? MaxIndex[0] : MinIndex[0];
         Index[2] = MinIndex[2];
-        if (Delta[2] > 0.0f) {
+        if (DeltaVec.z > 0.0f) {
             Index[2] = MaxIndex[2];
         }
     }
@@ -185,8 +183,8 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
             CList[NumColliders++] = C;
         }
     }
-    Time[0] = PointList[0].DistanceToInterval(Index[0], R.Origin.x, Extents.x, Delta[0]);
-    Time[2] = PointList[2].DistanceToInterval(Index[2], R.Origin.z, Extents.z, Delta[2]);
+    Time[0] = PointList[0].DistanceToInterval(Index[0], R.Origin.x, Extents.x, DeltaVec.x);
+    Time[2] = PointList[2].DistanceToInterval(Index[2], R.Origin.z, Extents.z, DeltaVec.z);
     int Axis;
     if (Time[2] < Time[0]) {
         Axis = 2;
@@ -199,7 +197,7 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
             int *IP = &Index[Axis];
             int PointIndex = *IP;
             int Negative;
-            if (Delta[Axis] < 0.0f) {
+            if (DeltaVec[Axis] < 0.0f) {
                 Negative = 1;
             } else {
                 Negative = 0;
@@ -219,7 +217,7 @@ int BroadPhase::AABBCastColliders2D(DynoRay &R, VuVec &Extents, Collider **CList
             } else {
                 C->Counter = 0;
             }
-            *TP = PointList[Axis].DistanceToInterval(*IP, Origin[Axis], Ext[Axis], Delta[Axis]);
+            *TP = PointList[Axis].DistanceToInterval(*IP, R.Origin[Axis], Ext[Axis], DeltaVec[Axis]);
             if (Time[2] < Time[0]) {
                 Axis = 2;
             } else {

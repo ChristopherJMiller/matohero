@@ -511,7 +511,6 @@ MENU *NewMenu(int menucode, int y, int level) {
     MENU *menu;
     int parent_menu;
     int menu_index;
-    short bound;
 
     menu_index = -1;
     i = 0;
@@ -572,8 +571,10 @@ MENU *NewMenu(int menucode, int y, int level) {
         if (MenuInfo[menu->menu].memory_x != -1) {
             menu->x = MenuInfo[menu->menu].memory_x;
         }
-        if (menu->x < (bound = menu->x_min) || (bound = menu->x_max, menu->x > bound)) {
-            menu->x = bound;
+        if (menu->x < menu->x_min) {
+            menu->x = menu->x_min;
+        } else if (menu->x > menu->x_max) {
+            menu->x = menu->x_max;
         }
         if (y >= menu->y_min && y <= menu->y_max) {
             menu->menu_time = 0.0f;
@@ -589,8 +590,10 @@ MENU *NewMenu(int menucode, int y, int level) {
         if (MenuInfo[menu->menu].memory_y != -1) {
             menu->y = MenuInfo[menu->menu].memory_y;
         }
-        if (menu->y < (bound = menu->y_min) || (bound = menu->y_max, menu->y > bound)) {
-            menu->y = bound;
+        if (menu->y < menu->y_min) {
+            menu->y = menu->y_min;
+        } else if (menu->y > menu->y_max) {
+            menu->y = menu->y_max;
         }
         menu->menu_time = 0.0f;
         menu->item_time = 0.0f;
