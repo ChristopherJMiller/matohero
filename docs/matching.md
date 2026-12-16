@@ -3746,6 +3746,25 @@ exact; `tools/permute.py` automates some of them.
     - **Which parameters of a static function get registers** depends on how its body uses them. Neither
       parameter order nor any of the 24 orders of eduiDrawDisabled's shifts reached the original's choice.
     - **Moving a function's exit `return` into its loop loses MSVC's loop rotation** (NuFileExtFind: 38-72%).
+  - **Round 37 (2026-12-16).** Lessons from functions at 50-75%:
+    - **Stand-in locals move everything at once.** A local the PS2 doesn't list, such as a float copy of a dot
+      product the PS2 keeps in a VuVec member, or a local copy of a global, gets a slot or register of its own.
+      Replaced with the PS2's form, they gave WeaponJointFunc +14.5 and StrafeAttack +2.25.
+    - **MSVC pushes a plain memory argument before one that contains a call.** For
+      `f((int)(g() * K), p->field)` it reads p->field first. A named int for the converted value restores the
+      original's read order (AISysProcess, 70% -> exact).
+    - **Fields read through the loop's pointer, as the PS2 does** (`group->alive`, not
+      `aisys->groups[i].alive`), keep the original's separate compare.
+    - **`flag = 0; if (c) flag = 1;`** in place of an if/else. The if/else made MSVC hoist a zero into a
+      register for every NULL compare and `push 0` (LoadCutScenes +14).
+    - **The original can inline a helper at some sites and call it at others.** A file-local `__forceinline`
+      copy of the helper's body, used at the inlined sites only, reproduces that (NuMtxCopy in
+      NuAnimBuffEvaluate_3, +21).
+    - **A struct copy goes through a pointer** (`add edx,0x18`). Member-by-member assignment loads `[eax+0x18]`
+      directly, as the original does.
+    - **`field--; if (field != 0)`** where the original decrements a field and re-tests it. **A `switch`** where
+      it has `sub eax,0; dec eax; dec eax`.
+    - **Eleven of the 19 are pure register and slot choice**, which no permute run moved.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

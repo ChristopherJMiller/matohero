@@ -1239,6 +1239,30 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2819.
 
   6253.
+- **Round 37 (2026-12-16): functions at 50-75%, behaviour first, then structure (four workers, 19 functions).**
+  The targets had PS2 ground truth and almost no notes.
+  - No behaviour difference was found in any of the 19.
+  - AISysProcess is now exact (70.4%):
+    - a named int for the converted heading restores the original's argument read order;
+    - two fields are read through the loop's pointer, as in the PS2.
+  - NuAnimBuffEvaluate_3 rose from 55.2% to 88.6%:
+    - a file-local `__forceinline` copy of NuMtxCopy's body at the two identity copies, which the original
+      inlines while still calling NuMtxCopy for the orient copy;
+    - the original's order of statements and of the frame.
+  - ToyResidentManager::WeaponJointFunc rose from 71.4% to 85.9%. Its stand-in floats are members of the
+    PS2's VuVec locals.
+  - CutSceneManager::LoadCutScenes rose from 59.3% to 73.3%: `flag = 0; if (c) flag = 1;` in place of an
+    if/else.
+  - Two smaller gains: Action_StrafeAttack 62.5% -> 64.75% (stand-in copies of globals) and AIScriptProcess
+    57.2% -> 59.6%.
+  - Eleven are register and slot choice that no permute run moved.
+  - Two side scans:
+    - Sites where the original inlines NuMtxCopy and we call it, or the reverse: three are left.
+    - Locals our source has that the PS2 lacks, kept to functions whose locals mostly match the PS2's: 96
+      functions, which round 38 works.
+  - Smoke passed, with coverage 2820.
+
+  6254.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
