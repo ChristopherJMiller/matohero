@@ -127,11 +127,8 @@ VuVec BoxGeom::SupportPoint(VuVec &v) {
 // FUNCTION: BIONICLE 0x59f4d0
 float BoxGeom::SqrDistance(VuVec &Point, VuVec &ClosestPoint, float MaxSqrDist) {
     VuMtx *T = Transform;
-    VuVec s;
-    s.x = Point.x - T->m[3][0];
-    s.y = Point.y - T->m[3][1];
-    s.z = Point.z - T->m[3][2];
-    VuVec D = s;
+    VuVec s = SubFwd(Point, *(VuVec *)&T->m[3][0]);
+    VuVec D;
     NuVecInvMtxRotate((NUVEC *)&D, (NUVEC *)&s, (NUMTX *)T);
     VuVec *Axis = (VuVec *)Transform;
     /* the original calls the scaling out of line (0x405690) */
@@ -163,10 +160,8 @@ float BoxGeom::SqrDistance(VuVec &Point, VuVec &ClosestPoint, float MaxSqrDist) 
             s -= (Axis[2].*Mul)(Extents.z);
         }
     }
-    ClosestPoint.x = Point.x - s.x;
-    ClosestPoint.y = Point.y - s.y;
-    ClosestPoint.z = Point.z - s.z;
-    ClosestPoint.w = D.w;
+    D = SubFwd(Point, s);
+    ClosestPoint = D;
     return s.x * s.x + s.y * s.y + s.z * s.z;
 }
 

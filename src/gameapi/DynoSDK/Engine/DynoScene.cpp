@@ -780,19 +780,17 @@ void DynoScene::AddAgent(Agent *A) {
         if (BodyA != BodyB) {
             Island *IslandA = BodyA ? BodyA->MyIsland : 0;
             Island *IslandB = BodyB ? BodyB->MyIsland : 0;
-            if (!IslandA) {
-                if (!IslandB) {
-                    Island *I = new Island();
-                    IslandList.AddHead(I);
-                    I->AddAgent(A);
-                    I->AddBody(BodyA);
-                    I->AddBody(BodyB);
-                } else {
-                    IslandB->AddBody(BodyA);
-                    IslandB->AddAgent(A);
-                }
+            if (!IslandA && !IslandB) {
+                Island *I = new Island();
+                IslandList.AddHead(I);
+                I->AddAgent(A);
+                I->AddBody(BodyA);
+                I->AddBody(BodyB);
             } else if (IslandA == IslandB) {
                 IslandA->AddAgent(A);
+            } else if (!IslandA) {
+                IslandB->AddBody(BodyA);
+                IslandB->AddAgent(A);
             } else if (!IslandB) {
                 IslandA->AddBody(BodyB);
                 IslandA->AddAgent(A);
