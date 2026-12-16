@@ -2509,6 +2509,27 @@ static VuVecData NewBaseColDir = {0.0f, 0.707f, -0.707f, 1.0f};
 extern int DAT_00652554;
 extern int LastDeadCount;
 
+/* PS2 RenderLoadingBackground (0033ee88): the status-screen backdrop, inlined here on PC. */
+static __inline void RenderLoadingBackground(float fade, int black) {
+    int status_back_col;
+    int Slot;
+
+    if (theGuiMaker != NULL) {
+        if (black != 0) {
+            status_back_col = (int)(128.0f * fade) << 24;
+        } else {
+            status_back_col = ((int)(128.0f * fade) << 24) | 0x808080;
+        }
+        Slot = Game.LoadingScreenCurrentSlotA;
+        if (Game.GenFlags[0xa7] != 0) {
+            Slot = 0;
+        }
+        if (Game.LoadingScreenMtl[Slot] != NULL) {
+            NuRndrRect2di(LoadingRectX, LoadingRectY, LoadingRectW, LoadingRectH, status_back_col, Game.LoadingScreenMtl[Slot]);
+        }
+    }
+}
+
 // FUNCTION: BIONICLE 0x4841e0
 void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     int i;
@@ -2546,20 +2567,22 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     int CanFinish;
     int BonusIndx;
     int wide;
+    GUIMaker *gm;
     float Fade;
     RTLDATA TempRtlData;
 
-    memset(NewStatWindow, 0, 56);
+    for (i = 0; i < 15; i++) {
+        NewStatWindow[i] = NULL;
+    }
     DAT_006518d8 = 0;
     Stage = 0;
     Finished = 0;
     Done = 0;
     CanSkip = 0;
-    PlayedSkipSfx = 0;
-    PlayedFinishSfx = 0;
-    RequestedAutoSave = 0;
     SkipStage = 0;
     FinishStage = 0;
+    PlayedSkipSfx = 0;
+    PlayedFinishSfx = 0;
     AchievementFlags = 0;
     AchievementRet = 0;
     SilverCanisterFlags = 0;
@@ -2572,10 +2595,10 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     Boss3DRet = 0;
     LevelBossFlags = 0;
     LevelBossRet = 0;
+    RequestedAutoSave = 0;
     NewStatusAllDone = 0;
     FadeInTimer = 1.0f;
     FadeOutTimer = 1.0f;
-    NewStatWindow[14] = NULL;
     DoneCounter = 5;
     Game.Field438 = 1;
     DAT_0065183c = 0;
@@ -2810,14 +2833,13 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
         LegoCountFlags = 0;
         Boss3DFlags = 0;
         LevelBossFlags = 0;
-    int mtl;
     Draw:
         if (Game.InOptionsMenu != 0 && RequestedAutoSave == 0) {
             RequestedAutoSave = 1;
             TheProfile.PleaseAutoSaveGame = 1;
             TheProfile.SaveLoadInProgress = 1;
         }
-        if (DAT_006518d8 > 1 && Finished != 0) {
+        if (DAT_006518d8 >= 2 && Finished != 0) {
             DoneCounter--;
             if (DoneCounter < 0) {
                 DAT_006518d8 = 100;
@@ -2848,14 +2870,8 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
         }
         NuRndrBeginSceneEx(1, 2, 1);
         NuRndrClear(0xb00, 0, 1.0f);
-        if (RENDERBG != 0 && Finished == 0 && theGuiMaker != NULL) {
-            mtl = Game.LoadingScreenCurrentSlotA;
-            if (Game.GenFlags[0xa7] != 0) {
-                mtl = 0;
-            }
-            if (Game.LoadingScreenMtl[mtl] != NULL) {
-                NuRndrRect2di(LoadingRectX, LoadingRectY, LoadingRectW, LoadingRectH, 0x80808080, Game.LoadingScreenMtl[mtl]);
-            }
+        if (RENDERBG != 0 && Finished == 0) {
+            RenderLoadingBackground(1.0f, 0);
         }
         NuRndrEndScene();
         NuRndrBeginSceneEx(1, 2, 1);
@@ -2880,8 +2896,10 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
             }
         }
         if (theGuiMaker != NULL) {
-            theGuiMaker->m_Widescreen = wide = TheProfile.GetPrefWideScreen();
-            theGuiMaker->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
+            wide = TheProfile.GetPrefWideScreen();
+            gm = theGuiMaker;
+            gm->m_Widescreen = wide;
+            gm->m_WideMultiplier = wide != 0 ? 0.75f : 1.0f;
             theGuiMaker->Render();
         }
         NuRndrEndScene();
@@ -2900,16 +2918,7 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
             if (FadeInTimer > Fade) {
                 Fade = FadeInTimer;
             }
-            if (theGuiMaker != NULL) {
-                int col = (int)(128.0f * Fade) << 24;
-                mtl = Game.LoadingScreenCurrentSlotA;
-                if (Game.GenFlags[0xa7] != 0) {
-                    mtl = 0;
-                }
-                if (Game.LoadingScreenMtl[mtl] != NULL) {
-                    NuRndrRect2di(LoadingRectX, LoadingRectY, LoadingRectW, LoadingRectH, col, Game.LoadingScreenMtl[mtl]);
-                }
-            }
+            RenderLoadingBackground(Fade, 1);
         }
         if (Game.BlockingTrcMenu(0) == 0) {
             DrawMenu(0);
