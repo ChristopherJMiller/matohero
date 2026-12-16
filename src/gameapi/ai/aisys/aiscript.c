@@ -4150,9 +4150,8 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
     }
     processor->script_timer += dt;
     {
-        AIREFSCRIPT **refp = processor->active_refscripts;
-        for (i = 0; i < processor->nactive_refscripts; i++, refp++) {
-            refscript = *refp;
+        for (i = 0; i < processor->nactive_refscripts; i++) {
+            refscript = processor->active_refscripts[i];
             if (NuListGetHead(&refscript->conditions) != NULL &&
                 AIScriptProcessStateConditions(aisys, &refscript->conditions, apiobj, ai, processor, dt, 1) == NULL) {
                 processor->nactive_refscripts = i;
@@ -4172,13 +4171,14 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
             }
         }
     }
-    i = processor->nactive_refscripts;
-    if (i != 0 && processor->new_aistate == NULL && processor->aiscript->base == processor->aistate) {
-        refscript = processor->active_refscripts[i - 1];
-        processor->nactive_refscripts = i - 1;
-        if (i - 1 != 0) {
+    if (processor->nactive_refscripts != 0 && processor->new_aistate == NULL &&
+        processor->aiscript->base == processor->aistate) {
+        refscript = processor->active_refscripts[processor->nactive_refscripts - 1];
+        processor->nactive_refscripts--;
+        if (processor->nactive_refscripts != 0) {
             AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0,
-                                  processor->active_refscripts[i - 2]->script, refscript->returnstate);
+                                  processor->active_refscripts[processor->nactive_refscripts - 1]->script,
+                                  refscript->returnstate);
         } else {
             if (ai->creatdataix == 0xff) {
                 aicreat = NULL;

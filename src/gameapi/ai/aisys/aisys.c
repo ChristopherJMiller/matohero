@@ -487,6 +487,7 @@ void AISysProcess(AISYS *aisys, APIOBJECT *player, APIOBJECT *player2) {
     NUVEC dp;
     float f;
     float temp;
+    int ang;
 
     if (aisys != NULL) {
         aisys->player = player;
@@ -537,13 +538,14 @@ void AISysProcess(AISYS *aisys, APIOBJECT *player, APIOBJECT *player2) {
                 NuVecAdd(&locator->pos, &locator->pos, &dir_001);
                 NuVecScale(&dir_001, &dp, locator->pathinfo.width);
                 NuVecAdd(&locator->pos, &locator->pos, &dir_001);
-                locator->roty = NuAngAdd((int)(NuAtan2(nrm.x, nrm.z) * 10430.378f), locator->pathroty);
+                ang = (int)(NuAtan2(nrm.x, nrm.z) * 10430.378f);
+                locator->roty = NuAngAdd(ang, locator->pathroty);
             }
         }
         group = aisys->groups;
         for (i = 0; i < 16; i++, group++) {
             if (group->used) {
-                if (aisys->groups[i].alive) {
+                if (group->alive) {
                     group->can_respawn = 0;
                 } else {
                     group->can_respawn = 1;
