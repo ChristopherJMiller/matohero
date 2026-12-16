@@ -2050,11 +2050,13 @@ int Creature::NidhikiMoveAnim() {
         if (turn < 0) {
             turn = -turn;
         }
-        if (turn >= 0x40) {
-            return anim;
+        if (turn < 0x40) {
+            anim = 4;
         }
+    } else {
+        anim = 4;
     }
-    return 4;
+    return anim;
 }
 
 // FUNCTION: BIONICLE 0x40d0c0

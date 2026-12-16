@@ -5025,7 +5025,6 @@ GAMEACT(BohrokLaunch) {
     float dot;
     NUVEC *facepos;
     VuVec t;
-    VuVec bounce;
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
@@ -5068,10 +5067,7 @@ GAMEACT(BohrokLaunch) {
         }
         if (dot < 0.0f) {
             t = tc->HitNormal * dot;
-            bounce = t * processor->action_data4;
-            tc->Velocity.x = tc->Velocity.x + bounce.x;
-            tc->Velocity.y = bounce.y + tc->Velocity.y;
-            tc->Velocity.z = bounce.z + tc->Velocity.z;
+            tc->Velocity += t * processor->action_data4;
             cr->JumpFlag = 1;
             cr->JumpTime = Game.LevelTime + 0.25f;
             if (processor->action_data6 > 0 && tc->OnGround != 0) {

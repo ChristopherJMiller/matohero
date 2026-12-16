@@ -2329,19 +2329,19 @@ void FPSPlayer::OnDeath() {
     CurrentDeathSlot = CurrentCharacterSlot;
 }
 
+/* CutSceneManager::CinematicInProgress, inline (the PS2's first inlined `this` in ProcessHealthPulse). */
+static __forceinline int CinematicInProgressInl(CutSceneManager *m) {
+    if ((m->Field0ac != 0 && *(int *)(*(int *)((char *)m->Field0ac + 0x58) + 0x10) != 0) || m->Field0a0 != 0 || m->Field0a4 != 0) {
+        return 1;
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x493ca0
 void FPSPlayer::ProcessHealthPulse() {
     float Val;
 
-    if (theCutSceneManager->Field0ac != 0 && *(int *)(*(int *)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) {
-        if (CurrentHealthBorder != 0 && CurrentHealthBorder->active) {
-            CurrentHealthBorder->ActivateWithoutAnim(0);
-        }
-    } else if (theCutSceneManager->Field0a0 != 0) {
-        if (CurrentHealthBorder != 0 && CurrentHealthBorder->active) {
-            CurrentHealthBorder->ActivateWithoutAnim(0);
-        }
-    } else if (theCutSceneManager->Field0a4 != 0) {
+    if (CinematicInProgressInl(theCutSceneManager)) {
         if (CurrentHealthBorder != 0 && CurrentHealthBorder->active) {
             CurrentHealthBorder->ActivateWithoutAnim(0);
         }
