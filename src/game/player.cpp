@@ -2153,6 +2153,7 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     DYNAMICPICKUPINIT Init;
     VuMtx Mtx;
     VuVec Impulse;
+    VuMtx *pm1;
     int Zamors[3];
     int i;
     int Ones;
@@ -2164,29 +2165,29 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     }
     NuMtxCopy((NUMTX *)&Mtx, (NUMTX *)&TerrMtx());
     VuVecScaleAccum((VuVec *)&Mtx.m[3][0], (VuVec *)&Mtx.m[2][0], DropForwardScale);
-    Impulse.x = DropImpulseScale * Mtx.m[2][0];
+    pm1 = &Mtx;
+    Impulse.x = pm1->m[2][0] * DropImpulseScale;
+    Impulse.y = pm1->m[2][1] * DropImpulseScale;
+    Impulse.z = pm1->m[2][2] * DropImpulseScale;
     Zamors[2] = 0;
     Zamors[1] = 0;
-    Impulse.y = DropImpulseScale * Mtx.m[2][1];
-    Impulse.z = Mtx.m[2][2] * DropImpulseScale;
     Ones = 15;
     if (ZamorQuantity <= 15) {
         Ones = ZamorQuantity;
     }
-    unsigned int Rest;
-    Rest = ZamorQuantity - Ones;
-    if ((int)Rest >= 100) {
-        n = Rest / 100;
-        Rest -= 100 * n;
+    ZamorQuantity -= Ones;
+    if (ZamorQuantity >= 100) {
+        n = (unsigned int)ZamorQuantity / 100;
+        ZamorQuantity -= 100 * n;
         do {
             i++;
             n--;
         } while (0 != n);
         Zamors[2] = i;
     }
-    if ((int)Rest >= 10) {
-        n = Rest / 10;
-        Rest -= n * 10;
+    if (ZamorQuantity >= 10) {
+        n = (unsigned int)ZamorQuantity / 10;
+        ZamorQuantity -= n * 10;
         do {
             Zamors[1]++;
             n--;
@@ -2205,7 +2206,7 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     Init.NumZamorSpheres[2] = Zamors[2];
     Init.NumZamorSpheres[1] = Zamors[1];
     Init.BaseTime = 0.8f * TimeTakesToDie;
-    Init.NumZamorSpheres[0] = Ones + Rest;
+    Init.NumZamorSpheres[0] = Ones + ZamorQuantity;
     Init.Radius = Target.Radius;
     ThePickupManager->GenerateDynamicEllipse(&Init);
 }

@@ -3497,7 +3497,7 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
         First->m[1][3] = 0.0f;
         First->m[2][3] = 0.0f;
     }
-    if (!(1 < NumLinks)) {
+    if (NumLinks < 2) {
         return;
     }
     int JointIdLast;
@@ -3509,15 +3509,15 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
         if (i1 == 1) {
             CopyMtx16(&LastJointMtx, LinkMtxLast);
         } else {
-            CopyMtx16(&LastJointMtx, LinkMtxLast);
             OffsetLast = &JointOffsetMtx[JointIdLast];
+            CopyMtx16(&LastJointMtx, LinkMtxLast);
             MtxMul(&LastJointMtx, OffsetLast, LinkMtxLast);
             LastJointMtx.m[3][0] = OffsetLast->m[3][0] + LinkMtxLast->m[3][0];
             LastJointMtx.m[3][1] = OffsetLast->m[3][1] + LinkMtxLast->m[3][1];
             LastJointMtx.m[3][2] = OffsetLast->m[3][2] + LinkMtxLast->m[3][2];
         }
-        CopyMtx16(&CurrentJointMtx, LinkMtxCurrent);
         OffsetCurrent = &JointOffsetMtx[JointIdCurrent];
+        CopyMtx16(&CurrentJointMtx, LinkMtxCurrent);
         MtxMul(&CurrentJointMtx, OffsetCurrent, LinkMtxCurrent);
         CurrentJointMtx.m[3][0] = OffsetCurrent->m[3][0] + LinkMtxCurrent->m[3][0];
         CurrentJointMtx.m[3][1] = OffsetCurrent->m[3][1] + LinkMtxCurrent->m[3][1];
