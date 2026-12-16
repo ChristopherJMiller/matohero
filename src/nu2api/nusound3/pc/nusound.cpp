@@ -1266,18 +1266,14 @@ extern "C" int NuSoundInitV(VARIPTR *buff, VARIPTR buffend, int StreamChannels, 
 /* NuSoundPlayStereo with a tag list. */
 // FUNCTION: BIONICLE 0x573250
 extern "C" void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...) {
-    int sampleR;
     NUSOUNDPLAYSTEREOINFO i;
     va_list args;
-    int sampleL;
 
     if (NuSound3Initialized != 0) {
-        sampleR = -1;
-        sampleL = -1;
         i.stereostream = 0;
         i.use_looptype = -1;
-        i.SSampleR = sampleR;
-        i.SSampleL = sampleL;
+        i.SSampleR = -1;
+        i.SSampleL = -1;
         i.VolR = 0x3fff;
         i.VolL = 0x3fff;
         i.Pitch = -1;
@@ -1292,14 +1288,14 @@ extern "C" void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...) {
                 i.stereostream = va_arg(args, int);
                 break;
             case NUSOUNDPLAYTOK_SAMPLE:
-                sampleL = va_arg(args, int);
-                sampleR = sampleL + 1;
+                i.SSampleL = va_arg(args, int);
+                i.SSampleR = i.SSampleL + 1;
                 break;
             case NUSOUNDPLAYTOK_SAMPLEL:
-                sampleL = va_arg(args, int);
+                i.SSampleL = va_arg(args, int);
                 break;
             case NUSOUNDPLAYTOK_SAMPLER:
-                sampleR = va_arg(args, int);
+                i.SSampleR = va_arg(args, int);
                 break;
             case NUSOUNDPLAYTOK_VOL:
                 i.VolL = i.VolR = va_arg(args, int);
@@ -1326,10 +1322,8 @@ extern "C" void NuSoundPlayStereoV(NUSOUNDPLAYTOK tok, ...) {
         next:
             tok = (NUSOUNDPLAYTOK)va_arg(args, int);
         }
-        i.SSampleR = sampleR;
-        i.SSampleL = sampleL;
-        if (sampleR == -1) {
-            i.SSampleR = sampleL + 1;
+        if (i.SSampleR == -1) {
+            i.SSampleR = i.SSampleL + 1;
         }
         NuSoundPlayStereoPS(&i);
     }
