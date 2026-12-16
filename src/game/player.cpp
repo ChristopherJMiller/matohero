@@ -2078,12 +2078,13 @@ void FPSPlayer::ProcessContextMovement(gamepad_s *GPad) {
         } else {
         if (DAT_006517c0->CurrentContextMoveArea != 0 && 2 == DAT_006517c0->CurrentContextMoveArea->Type) {
             FabsDot = NuFabs(Dot);
-            Dist = VuVecMagOut(&TerrChar()->Velocity);
+            VuVec *V = &TerrChar()->Velocity;
+            Dist = VuVecMagOut(V);
             if (Dist > 0.1f) {
                 Dist = 1.0f / Dist;
-                Dir.x = Dist * (&TerrChar()->Velocity)->x;
-                Dir.y = Dist * (&TerrChar()->Velocity)->y;
-                Dir.z = Dist * (&TerrChar()->Velocity)->z;
+                Dir.x = Dist * V->x;
+                Dir.y = Dist * V->y;
+                Dir.z = Dist * V->z;
             } else {
                 Dir = *(VuVec *)&TerrChar()->Mtx.m[2][0];
             }

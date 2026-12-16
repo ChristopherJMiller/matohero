@@ -274,6 +274,8 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
     int lvol;
     int rvol;
     buzzTimer = 0.0f;
+    oldnear = 0.0f;
+    oldfar = 0.0f;
 
     if (id == -1) {
         return;
