@@ -522,8 +522,8 @@ void AiLocatorGroupSys::Reset(AISYS_s *aisys) {
     memset(this, 0, sizeof(*this) - 4);
     ngroups = 0;
     i = 0;
-    def = LocatorGroupDefs;
-    if (def->names != NULL) {
+    if (LocatorGroupDefs->names != NULL) {
+        def = LocatorGroupDefs;
         do {
             LocatorGroupDefs[i].id = ngroups;
             group = CreateLocatorGroup(def->names[0]);

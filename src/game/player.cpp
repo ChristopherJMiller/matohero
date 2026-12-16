@@ -4149,9 +4149,8 @@ Limits:
 
 #define V000 (*(VuVec *)&v000)
 
-/* Terrain: the vortex jump's pull-in time, and the lag of the cast from it. */
-// GLOBAL: BIONICLE 0x5c878c
-static float VortexScaleLimit = 0.99f;
+/* Terrain: the vortex jump's pull-in test reads the literal 0.99f from the constant pool
+ * (0x5c878c), not a global of its own. */
 
 /* Terrain saves the whole terrain matrix before TerrainCharacter::Move but restores only
  * its orientation (rows 0-2, 12 dwords): row 3 is Pos, which Move has just updated. */
@@ -4190,7 +4189,7 @@ void FPSPlayer::Terrain() {
                 PlaySfxById(SfxId, (NUVEC *)&Pos);
             }
             if (VortexJumping == 2) {
-                if (TheDownloadManager->Face.BodyScale.x >= VortexScaleLimit) {
+                if (TheDownloadManager->Face.BodyScale.x >= 0.99f) {
                     NewSeekHalfLife(&move.x, DAT_00652cbc->VortexJumpTarget.x, CALCPOW_0_5f);
                     NewSeekHalfLife(&move.y, DAT_00652cbc->VortexJumpTarget.y, CALCPOW_0_5f);
                     NewSeekHalfLife(&move.z, DAT_00652cbc->VortexJumpTarget.z, CALCPOW_0_5f);

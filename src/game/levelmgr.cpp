@@ -5278,11 +5278,7 @@ void LevelManager::RenderHaloColumn() {
 // FUNCTION: BIONICLE 0x4712b0
 void LevelManager::ProcessContextMovement() {
     CONTEXTMOVEDATA *NextCheck;
-    CONTEXTMOVEDATA *Area;
-    CONTEXTMOVEINIT *Init;
-    char *Name;
     int Valid;
-    int Met;
     int i;
 
     if (NumContextMove != 0) {
