@@ -112,6 +112,7 @@ EDUIITEM *edui_last_item;
 /* RGB (0..1) to HSV (h in degrees); the PS2 has it inline (name ours). */
 // FUNCTION: BIONICLE 0x4f6cb0
 static void RGBtoHSV(float r, float g, float b, float *h, float *s, float *v) {
+    float delta;
     float minv;
     float maxv;
 
@@ -119,8 +120,7 @@ static void RGBtoHSV(float r, float g, float b, float *h, float *s, float *v) {
     minv = MIN(r, MIN(g, b));
     *v = maxv;
     if (maxv != 0.0f) {
-        minv = maxv - minv;
-        *s = minv / maxv;
+        *s = (maxv - minv) / maxv;
     } else {
         *s = 0.0f;
     }
@@ -128,12 +128,13 @@ static void RGBtoHSV(float r, float g, float b, float *h, float *s, float *v) {
         *h = 0.0f;
         return;
     }
+    delta = maxv - minv;
     if (r == maxv) {
-        *h = (g - b) / minv;
+        *h = (g - b) / delta;
     } else if (g == maxv) {
-        *h = (b - r) / minv + 2.0f;
+        *h = (b - r) / delta + 2.0f;
     } else if (b == maxv) {
-        *h = (r - g) / minv + 4.0f;
+        *h = (r - g) / delta + 4.0f;
     }
     *h *= 60.0f;
     if (*h < 0.0f) {
@@ -2053,7 +2054,11 @@ static unsigned int eduicbProcessTextPick(EDUIMENU *m, EDUIITEM *item, float fra
         }
         if (down_pressed) {
             tp->y++;
-            if (tp->clipbuffer ? tp->y > 5 : tp->y > 3) {
+            if (tp->clipbuffer) {
+                if (tp->y > 5) {
+                    tp->y = 0;
+                }
+            } else if (tp->y > 3) {
                 tp->y = 0;
             }
         }
