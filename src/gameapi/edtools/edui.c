@@ -2423,7 +2423,6 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
     float hi;
     int ladj;
     int radj;
-    float v;
 
     if (((EDUIITEM_GRADPICK *)item)->cbOnChange) {
         ((EDUIITEM_GRADPICK *)item)->cbOnChange(m, item, pad->paddata);
@@ -2473,19 +2472,17 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
                 radj = pad->r1_alg;
             }
             if (ladj != 0) {
-                v = gs->pos - (float)ladj / 15360.0f;
-                pos = lo;
-                if (!(lo > v)) {
-                    pos = v;
+                pos = gs->pos - (float)ladj / 15360.0f;
+                if (lo > pos) {
+                    pos = lo;
                 }
             } else {
                 if (radj == 0) {
                     return 0;
                 }
-                v = (float)radj / 15360.0f + gs->pos;
-                pos = hi;
-                if (!(v > hi)) {
-                    pos = v;
+                pos = (float)radj / 15360.0f + gs->pos;
+                if (hi < pos) {
+                    pos = hi;
                 }
             }
             gs->pos = pos;
