@@ -206,17 +206,17 @@ void LevelEditor::DrawInfoText(char **text, int lines, int sx, int sy, int sw, i
     NuQFntPopCoordinateSystem();
     NuQFntPopPrintMode();
     if (h > 0) {
+        y = 5;
         x = (sw - w - 5) << 4;
-        NuRndrRect2di(x, 0x28, w << 4, h * 8, bkgcol, edLevel2dMtl);
+        NuRndrRect2di(x, y * 8, w << 4, h * 8, bkgcol, edLevel2dMtl);
         NuQFntPushPrintMode(2);
         NuQFntPushCoordinateSystem(NUQFNT_CSMODE_PS2);
         NuQFntSet(system_qfont);
         NuQFntSetColour(system_qfont, fntcol);
-        y = yoff + 0x28;
         for (i = 0; i < lines; i++) {
             if (text[i] != NULL) {
-                NuQFntPrintEx(system_qfont, x, y, 0, text[i]);
-                y += dy * 8;
+                NuQFntPrintEx(system_qfont, x, yoff + y * 8, 0, text[i]);
+                y += dy;
             }
         }
         NuQFntPopCoordinateSystem();
