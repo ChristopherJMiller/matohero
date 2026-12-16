@@ -3803,6 +3803,28 @@ exact; `tools/permute.py` automates some of them.
       from the report.
     - **A stub's body runs in our build.** A stub at a folded address must return what the original's code
       there returns (Action_OverrideAnimation, `return 1`).
+  - **Round 40 (2026-12-16).** Functions at 50-65%: six gains, each from one source shape.
+    - **Gotos to a shared tail** (FollowAPIObject, 52% -> 98.7%). Written as `if / else if / else` arms that
+      each set the same variables, with the tests in the same order, MSVC merges the identical tails as the
+      original does.
+    - **A chain re-read mid-expression.** The original reloads `apiobj->ai->...` inside one expression, though
+      a local holds the same pointer. MSVC does not CSE a chain through a local, so writing the chain there
+      reproduces the reload. This is valid only where nothing is stored in between.
+    - **A clamp is `pos = sum; if (lo > pos) pos = lo;`** (eduicbProcessGradPick, 56% -> 84%). This gives the
+      original's compare of the bound against the stored sum. `pos = lo; if (!(lo > v)) pos = v;` with a
+      separate `v` cost 27 points. Both keep the sum when either side is NaN.
+    - **A reassigned parameter the original never writes back** (ParseFile, 63% -> 86%). `if (length < 0)
+      length = strlen(..)` stores to the parameter's slot. A local (`len = strlen(..)` or `len = length`)
+      keeps it in a register, as the original does.
+    - **A walking pointer and `VuVec(float *)`** (FindHiddenNode, exact). `node++` beside `i++` gives the
+      original's `lea` pointer. The pointer constructor gives its x, z, y load order.
+    - **The PS2's "increment on success" shape** (CalcLevelProgress, 62% -> 94%). `Spline + 1` in the test and
+      `Spline++` only in the success arm, where we had a `Cur` copy and `++Spline` in the condition.
+    - **A plain `while (k > j) {..; k--;}`** for a count-down shift, as the PS2 has it. The `if (k > j) do
+      {..} while (k > j)` form differs. permute found this.
+    - **Check a "same code, different score" claim from reccmp's own diff.** Take our address from the
+      `@@ -0xORIG,N +0xOURS,M @@` header: a map-symbol lookup can find the wrong function.
+    - **Declaration order of locals** moved neither slots nor registers in five functions.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

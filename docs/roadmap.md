@@ -1312,6 +1312,27 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2820.
 
   6258.
+- **Round 40 (2026-12-16): functions at 50-65% not worked since round 36 (four workers, 42 functions).**
+  - Six gains, each from one cause, and none changes behaviour:
+    - **Creature::FindHiddenNode, 62% -> exact.** A node pointer walking the path (the PS2's `node` local), the
+      `VuVec(float *)` constructor, and a plain `while` for the list shift.
+    - **FollowAPIObject, 52% -> 98.7% (effective).** The gotos became else-if arms that each set the mode and
+      target, which MSVC merges into the original's shared tail. One chain is re-read through `apiobj->ai`, as
+      the original reloads it.
+    - **LevelManager::CalcLevelProgress, 62% -> 94%.** The PS2's shape: `Spline + 1` in the test, and the
+      increment only on success.
+    - **Creature::RoodakaMoveAnim, 51% -> 69% (dfequiv: the same code).** It uses `VuVec::Set` and `Dot`.
+    - **ShaderCompilerBase::ParseFile, 63% -> 86%.** The length became a local, where the parameter was
+      reassigned. The worker set this aside as a line-number artefact; review found the first 0x6e bytes newly
+      matching.
+    - **eduicbProcessGradPick, 56% -> 84%.** The clamp stores the sum and then compares the bound against it.
+  - EdDrawSphere's stand-in removal is held: it lowers the score, and it is not a behaviour fix.
+  - The engine group's 13 functions are all register or slot choices, or documented dead ends.
+  - Untouched frame slots the PS2 doesn't explain: 16 bytes in DrawSpline and in ProcessCreatureSFX, and 4 in
+    GUI_WordWrap.
+  - Smoke passed, with coverage 2820.
+
+  6261.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
