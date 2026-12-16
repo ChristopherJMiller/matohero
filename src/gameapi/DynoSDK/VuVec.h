@@ -24,6 +24,15 @@ struct __declspec(align(16)) VuVec {
         w = 1.0f;
     }
 
+    /* All four components; a temporary built from it and copied into a vector keeps only its
+     * w store in the code (the original's DayNightStuff::CheckSplines and ::Process). */
+    VuVec(float vx, float vy, float vz, float vw) {
+        x = vx;
+        y = vy;
+        z = vz;
+        w = vw;
+    }
+
     /* From a three-float vector (an NUVEC), w = 1; out-of-line copy at 0x4055b0. */
     VuVec(float *v);
 

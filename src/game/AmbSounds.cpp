@@ -165,7 +165,7 @@ void AmbSfxMgr::CheckSplines() {
         VuVec OutSplinePos;
         if (i < 7) {
             do {
-                Vec = DAT_00652cbc->Pos;
+                Vec = VuVec(DAT_00652cbc->Pos.x, DAT_00652cbc->Pos.y, DAT_00652cbc->Pos.z, DAT_00652cbc->Pos.w);
                 Vec.y = 0.0f;
                 if (LEV->AmbArea[i].InSpline != NULL && NULL != LEV->AmbArea[i].OutSpline) {
                     if (InsideSpline(LEV->AmbArea[i].InSpline, &Vec) != 0) {

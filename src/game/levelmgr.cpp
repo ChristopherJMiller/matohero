@@ -2320,8 +2320,8 @@ void DayNightStuff::CheckSplines() {
         return;
     }
     if (LEV->TintSplines[0].Name != NULL) {
-        Transition = 0.0f;
         LEV->TintSplines[0].Active = 1;
+        Transition = 0.0f;
     }
     LEV->TintSplines[1].Active = 0;
     LEV->TintSplines[2].Active = 0;
@@ -2336,10 +2336,7 @@ void DayNightStuff::CheckSplines() {
         if (Game.DemoPan != 0) {
             *(NUVEC *)&Vec = *(NUVEC *)&((BaseCamera *)DAT_0063a2cc)->NuCam->mtx._30;
         } else {
-            Vec.x = DAT_00652cbc->Pos.x;
-            Vec.y = DAT_00652cbc->Pos.y;
-            Vec.z = DAT_00652cbc->Pos.z;
-            Vec.w = DAT_00652cbc->Pos.w;
+            Vec = VuVec(DAT_00652cbc->Pos.x, DAT_00652cbc->Pos.y, DAT_00652cbc->Pos.z, DAT_00652cbc->Pos.w);
             Vec.y = Vec.y - DAT_00652cbc->TerrRadiusVecY;
         }
         if (LEV->TintSplines[i].InSpline != NULL && LEV->TintSplines[i].OutSpline != NULL) {
@@ -2385,15 +2382,6 @@ void DayNightStuff::CheckSplines() {
 
 
 
-static __forceinline VuVec PosCopy(const VuVec &p) {
-    VuVec r;
-    r.x = p.x;
-    r.y = p.y;
-    r.z = p.z;
-    r.w = p.w;
-    return r;
-}
-
 // FUNCTION: BIONICLE 0x46ec60
 void DayNightStuff::Process() {
     int NextSection;
@@ -2405,7 +2393,7 @@ void DayNightStuff::Process() {
     unsigned int Active;
 
     if (DAT_00652cbc != NULL && DAT_0064dc44 != NULL) {
-        Vec = PosCopy(DAT_00652cbc->Pos);
+        Vec = VuVec(DAT_00652cbc->Pos.x, DAT_00652cbc->Pos.y, DAT_00652cbc->Pos.z, DAT_00652cbc->Pos.w);
         Vec.y = Vec.y - DAT_00652cbc->TerrRadiusVecY;
         Section = State / 2;
         NextSection = (Section + 1) & 3;

@@ -890,6 +890,9 @@ extern "C" void PCRndrBloom(float threshold) {
     float gaussian1[4];
     float hipass[4];
     float weights[4];
+    float gaussian0b[4];
+    float gaussian1b[4];
+    float hipassb[4];
     float ox;
     float oy;
     float fx;
@@ -928,16 +931,13 @@ extern "C" void PCRndrBloom(float threshold) {
         // STRING: BIONICLE 0x5e0664
         effect->SetTechnique("TECHNIQUE_CHEAP_BLOOM");
         {
-            float gaussian0[4];
-            float gaussian1[4];
-            float hipass[4];
-            gaussian0[0] = gaussian0[1] = gaussian0[2] = gaussian0[3] = 1.0f / 6.0f;
-            gaussian1[0] = gaussian1[1] = gaussian1[2] = gaussian1[3] = 1.0f / 3.0f;
-            hipass[0] = hipass[1] = hipass[2] = 0.0f;
-            hipass[3] = 1.0f;
-            pc_effects[8].SetVector(PCFX_GAUSSIAN0, gaussian0);
-            pc_effects[8].SetVector(PCFX_GAUSSIAN1, gaussian1);
-            pc_effects[8].SetVector(PCFX_HIPASS, hipass);
+            gaussian0b[0] = gaussian0b[1] = gaussian0b[2] = gaussian0b[3] = 1.0f / 6.0f;
+            gaussian1b[0] = gaussian1b[1] = gaussian1b[2] = gaussian1b[3] = 1.0f / 3.0f;
+            hipassb[0] = hipassb[1] = hipassb[2] = 0.0f;
+            hipassb[3] = 1.0f;
+            pc_effects[8].SetVector(PCFX_GAUSSIAN0, gaussian0b);
+            pc_effects[8].SetVector(PCFX_GAUSSIAN1, gaussian1b);
+            pc_effects[8].SetVector(PCFX_HIPASS, hipassb);
         }
         NudxTx_GetTextureSurface(NuTexGetD3DTexture(pc_bloom_rt[0]), 0, (void **)&source);
         d3dStretchRect(pc_display.GetBackBuffer(), NULL, source, NULL, 2);
