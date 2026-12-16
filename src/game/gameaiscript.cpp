@@ -3130,7 +3130,8 @@ GAMEACT(SetHealth) {
         for (i = 0; i < nparams; i++) {
             pC = NuStrIStr(params[i], "creature=");
             if (pC != NULL) {
-                pObj = theCreatureManager->FindNamedCreature(pC + NuStrLen("creature="));
+                pC += NuStrLen("creature=");
+                pObj = theCreatureManager->FindNamedCreature(pC);
                 if (pObj != NULL) {
                     iPrevVal = pObj->Health;
                     iVal = pObj->MaxHealth;
@@ -3139,13 +3140,13 @@ GAMEACT(SetHealth) {
             // STRING: BIONICLE 0x5cc70c
             else if ((pC = NuStrIStr(params[i], "percent=")) != NULL) {
                 if (pObj != NULL) {
-                    float pct = AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("percent="));
+                    float pct = AIParamToFloatEx(ai, &ai->processor, pC += NuStrLen("percent="));
                     iVal = (int)(pct * (float)pObj->MaxHealth);
                 }
             }
             // STRING: BIONICLE 0x5cc704
             else if ((pC = NuStrIStr(params[i], "value=")) != NULL) {
-                iVal = (int)AIParamToFloatEx(ai, &ai->processor, pC + NuStrLen("value="));
+                iVal = (int)AIParamToFloatEx(ai, &ai->processor, pC += NuStrLen("value="));
             }
             // STRING: BIONICLE 0x5cc6f8
             else if (NuStrIStr(params[i], "nodisplay") != NULL) {
@@ -3156,7 +3157,7 @@ GAMEACT(SetHealth) {
             // STRING: BIONICLE 0x5cc6ec
             else if ((pC = NuStrIStr(params[i], "if_higher")) != NULL) {
                 if (pObj != NULL) {
-                    float pct = AIParamToFloatEx(ai, &ai->processor, pC + 1 + NuStrLen("if_higher"));
+                    float pct = AIParamToFloatEx(ai, &ai->processor, (pC += 1 + NuStrLen("if_higher")));
                     iVal = (int)(pct * (float)pObj->MaxHealth);
                     if (iVal < pObj->Health) {
                         iVal = pObj->Health;
@@ -3166,7 +3167,7 @@ GAMEACT(SetHealth) {
             // STRING: BIONICLE 0x5cc6dc
             else if ((pC = NuStrIStr(params[i], "if_higher_value")) != NULL) {
                 if (pObj != NULL) {
-                    iVal = (int)AIParamToFloatEx(ai, &ai->processor, pC + 1 + NuStrLen("if_higher_value"));
+                    iVal = (int)AIParamToFloatEx(ai, &ai->processor, (pC += 1 + NuStrLen("if_higher_value")));
                     if (iVal < pObj->Health) {
                         iVal = pObj->Health;
                     }
@@ -4256,15 +4257,15 @@ GAMEACT(FaceDirection) {
             do {
                 c = NuStrIStr(params[i], "mintime");
                 if (c != NULL) {
-                    mintime = AIParamToFloatEx(ai, processor, c + 1 + NuStrLen("mintime"));
+                    mintime = AIParamToFloatEx(ai, processor, (c += 1 + NuStrLen("mintime")));
                 } else {
                     c = NuStrIStr(params[i], "maxtime");
                     if (c != NULL) {
-                        maxtime = AIParamToFloatEx(ai, processor, c + 1 + NuStrLen("maxtime"));
+                        maxtime = AIParamToFloatEx(ai, processor, (c += 1 + NuStrLen("maxtime")));
                     } else {
                         c = NuStrIStr(params[i], "time");
                         if (c != NULL) {
-                            maxtime = AIParamToFloatEx(ai, processor, c + 1 + NuStrLen("maxtime"));
+                            maxtime = AIParamToFloatEx(ai, processor, (c += 1 + NuStrLen("maxtime")));
                             mintime = maxtime;
                         }
                         // STRING: BIONICLE 0x5cc6b0
@@ -6421,26 +6422,26 @@ GAMEACT(StrafeAttack) {
         for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "spline=");
             if (c != NULL) {
-                ((GameAI *)DAT_0064dc80)->GetAllSplinePaths(c + 1 + NuStrLen("spline"), &spline, 1);
+                ((GameAI *)DAT_0064dc80)->GetAllSplinePaths((c += 1 + NuStrLen("spline")), &spline, 1);
             } else {
                 char *times = NuStrIStr(params[i], "duration=");
                 if (times != NULL) {
-                    StrafeDuration = AIParamToFloatEx(ai, &ai->processor, times + 1 + NuStrLen("duration"));
+                    StrafeDuration = AIParamToFloatEx(ai, &ai->processor, (times += 1 + NuStrLen("duration")));
                 } else {
                     times = NuStrIStr(params[i], "spline=");
                     if (times != NULL) {
                         // STRING: BIONICLE 0x5cc434
-                        AIParamToFloatEx(ai, &ai->processor, times + 1 + NuStrLen("times"));
+                        AIParamToFloatEx(ai, &ai->processor, (times += 1 + NuStrLen("times")));
                     } else {
                         times = NuStrIStr(params[i], "attack=");
                         if (times != NULL) {
-                            StrafeAttackType = (int)AIParamToFloatEx(ai, &ai->processor, times + 1 + NuStrLen("attack"));
+                            StrafeAttackType = (int)AIParamToFloatEx(ai, &ai->processor, (times += 1 + NuStrLen("attack")));
                         } else {
                             // STRING: BIONICLE 0x5cc428
                             c = NuStrIStr(params[i], "firePeriod=");
                             if (c != NULL) {
                                 // STRING: BIONICLE 0x5cc41c
-                                StrafeFirePeriod = AIParamToFloatEx(ai, &ai->processor, c + 1 + NuStrLen("firePeriod"));
+                                StrafeFirePeriod = AIParamToFloatEx(ai, &ai->processor, (c += 1 + NuStrLen("firePeriod")));
                             }
                         }
                     }

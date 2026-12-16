@@ -1041,10 +1041,10 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 float d2 = VuVecDistSqr(&vPos, &DAT_00652cbc->Pos);
                 float resume;
                 float rr;
-                resume = (aicreat->set != 0 && (rr = SetResumeRange(this, aicreat->set)) > 0.0f) ? rr * rr : CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
+                resume = (aicreat->set > 0 && (rr = SetResumeRange(this, aicreat->set)) > 0.0f) ? rr * rr : CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
                 if (d2 > resume) {
                     add = 0;
-                } else if (aicreat->set != 0) {
+                } else if (aicreat->set > 0) {
                     if (SetIsActive(this, aicreat->set)) {
                         if (cinfo->Suspended || cinfo->NumRespawn <= 0) {
                             goto area_check;
@@ -1072,7 +1072,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 float dz = aicreat->pos.z - DAT_00652cbc->Pos.z;
                 d2xz = dx * dx + dz * dz;
                 float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
-                if (!(range * range > d2xz)) {
+                if (!(d2xz < range * range)) {
                     float r = CData.GetCData(aicreat->aitype)->RADIUS;
                     vMax = VuVec(r, r, r);
                     Mtx.m[3][0] = aicreat->pos.x;
@@ -1127,7 +1127,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         if (CREATURE_TARGET_FLAG(cr)) {
             NumTargetFlagCreatures++;
         }
-        if (aicreat->set != 0 && (cinfo->NumRespawn > 0 || m_CreatureSets[aicreat->set].MaxAlive > 0)) {
+        if (aicreat->set > 0 && (cinfo->NumRespawn > 0 || m_CreatureSets[aicreat->set].MaxAlive > 0)) {
             m_CreatureSets[aicreat->set].NumRespawn++;
             m_CreatureSets[cr->Set].NumAlive++;
         }
