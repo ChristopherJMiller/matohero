@@ -1359,6 +1359,26 @@ char *VFX_GetKeyName(VFX_KEY *key) {
     return name;
 }
 
+/* NuMtxCopy as the original has it inlined in VFX_SaveData (the PS2's VuMtx assignment from mIn). */
+static __forceinline void VuMtxCopyInl(NUMTX *dst, NUMTX *src) {
+    dst->_00 = src->_00;
+    dst->_01 = src->_01;
+    dst->_02 = src->_02;
+    dst->_03 = src->_03;
+    dst->_10 = src->_10;
+    dst->_11 = src->_11;
+    dst->_12 = src->_12;
+    dst->_13 = src->_13;
+    dst->_20 = src->_20;
+    dst->_21 = src->_21;
+    dst->_22 = src->_22;
+    dst->_23 = src->_23;
+    dst->_30 = src->_30;
+    dst->_31 = src->_31;
+    dst->_32 = src->_32;
+    dst->_33 = src->_33;
+}
+
 /* Writes the VFX script (a text file; the previous one is kept as .bak). */
 // FUNCTION: BIONICLE 0x4cee20
 int VFX_SaveData(char *filename) {
@@ -1413,22 +1433,7 @@ int VFX_SaveData(char *filename) {
             // STRING: BIONICLE 0x5da3a4
             sprintf(txt, "\tWaitUntil\t%.02f\r\n", vfx_data->VFXList[i].key[j].time);
             NuFileWrite(fh, txt, NuStrLen(txt));
-            m.m._00 = vfx_data->VFXList[i].key[j].mtx._00;
-            m.m._02 = vfx_data->VFXList[i].key[j].mtx._02;
-            m.m._01 = vfx_data->VFXList[i].key[j].mtx._01;
-            m.m._10 = vfx_data->VFXList[i].key[j].mtx._10;
-            m.m._11 = vfx_data->VFXList[i].key[j].mtx._11;
-            m.m._03 = vfx_data->VFXList[i].key[j].mtx._03;
-            m.m._13 = vfx_data->VFXList[i].key[j].mtx._13;
-            m.m._12 = vfx_data->VFXList[i].key[j].mtx._12;
-            m.m._21 = vfx_data->VFXList[i].key[j].mtx._21;
-            m.m._20 = vfx_data->VFXList[i].key[j].mtx._20;
-            m.m._23 = vfx_data->VFXList[i].key[j].mtx._23;
-            m.m._22 = vfx_data->VFXList[i].key[j].mtx._22;
-            m.m._31 = vfx_data->VFXList[i].key[j].mtx._31;
-            m.m._30 = vfx_data->VFXList[i].key[j].mtx._30;
-            m.m._32 = vfx_data->VFXList[i].key[j].mtx._32;
-            m.m._33 = vfx_data->VFXList[i].key[j].mtx._33;
+            VuMtxCopyInl(&m.m, &vfx_data->VFXList[i].key[j].mtx);
             // STRING: BIONICLE 0x5da338
             sprintf(txt, "\tMatrix\t\t%.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f %.02f \r\n", m.m._00, m.m._01, m.m._02, m.m._03, m.m._10, m.m._11, m.m._12, m.m._13, m.m._20, m.m._21, m.m._22, m.m._23, m.m._30, m.m._31, m.m._32, m.m._33);
             NuFileWrite(fh, txt, NuStrLen(txt));

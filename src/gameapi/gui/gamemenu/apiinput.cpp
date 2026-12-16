@@ -562,13 +562,13 @@ extern "C" void MenuDrawControlText(MENU *menu, char *txt, unsigned char alpha, 
     float x;
     float y;
 
-    if (alpha > 0x80) {
-        alpha = 0x80;
-    }
+    alpha = alpha > 0x80 ? 0x80 : alpha;
     scale = (menu->scale == 0.0f ? MENUTEXTSCALE : menu->scale) * dme_sy;
     if (menu->backdropVec != NULL) {
-        x = menu->backdropVec->x * menu->backdropScale + (xoff + menu->draw_x);
-        y = menu->backdropVec->y * menu->backdropScale + menu->draw_y;
+        x = xoff + menu->draw_x;
+        y = menu->draw_y;
+        x = menu->backdropVec->x * menu->backdropScale + x;
+        y = menu->backdropVec->y * menu->backdropScale + y;
         Text3DEx2((unsigned char *)txt, x, y, menu->draw_z, dme_sx * scale, scale, scale, 0, 0, 0, 0, alpha >> 2);
     }
     if ((unsigned int)menu->draw_i >= (unsigned int)menu->y_min && (unsigned int)menu->draw_i <= (unsigned int)menu->y_max) {

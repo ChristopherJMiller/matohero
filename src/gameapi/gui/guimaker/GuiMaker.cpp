@@ -4119,6 +4119,7 @@ GUIMaker::~GUIMaker() {
 // FUNCTION: BIONICLE 0x4b9290
 GUIMaker::GUIMaker() {
     int i;
+    int h;
     int lang;
     NUTEX tex;
     GUIDisplay t;
@@ -4173,10 +4174,6 @@ GUIMaker::GUIMaker() {
     physicalDisplay.s = 1.0f;
     currentDisplay.ix = 0;
     t = virtualDisplay;
-    t.x = 0.0f;
-    t.y = 0.0f;
-    t.a = 1.0f;
-    t.s = 1.0f;
     currentDisplay.Push(t);
     SetVirtualDisplaySize(virtualDisplay.w, virtualDisplay.h);
 
@@ -4227,7 +4224,7 @@ GUIMaker::GUIMaker() {
     tex.type = NUTEX_RTT32;
     tex.width = (int)(physicalDisplay.w * 0.5f);
     tex.height = (int)(physicalDisplay.h * 0.5f);
-    i = NuTexCreate(&tex);
+    h = NuTexCreate(&tex);
     GUIBackBuffCopy = NuMtlCreateEx(1, 5);
     GUIBackBuffCopy->diffuse.r = 1.0f;
     GUIBackBuffCopy->diffuse.g = 1.0f;
@@ -4242,7 +4239,7 @@ GUIMaker::GUIMaker() {
     GUIBackBuffCopy->alpha = 0.999f;
     GUIBackBuffCopy->attrib.alpha = 1;
     GUIBackBuffCopy->attrib.aref = 0x7e;
-    GUIBackBuffCopy->tid = i;
+    GUIBackBuffCopy->tid = h;
     GUIBackBuffCopy->sort_pri = 0x80;
     NuMtlUpdate(GUIBackBuffCopy);
 
