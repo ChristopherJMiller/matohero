@@ -1994,10 +1994,10 @@ void FPSPlayer::PostFxRender(int Flags) {
 // GLOBAL: BIONICLE 0x605aec
 static float HealthPulseTime = 1.2f;
 
-/* VuVec::Magnitude as an out-of-line function. The exe has one copy (0x48e980, defined in GenWeapon.cpp,
- * whose marker it carries); a static copy here is what lets MSVC see which registers it preserves, as it
- * did in the original's own build of this file. */
-static float VuVecMagOut(VuVec *v) {
+/* VuVec::Magnitude as an out-of-line function (the exe has one copy, 0x48e980, in player.o's range;
+ * download.cpp calls it too). */
+// FUNCTION: BIONICLE 0x48e980
+float VuVecMagOut(VuVec *v) {
     float result;
 
     __asm {

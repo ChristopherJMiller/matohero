@@ -472,11 +472,11 @@ void GenWeapon::Render() {
     }
 }
 
-/* VuVec::Magnitude as an out-of-line function (the exe has one copy, 0x48e980, in player.o's range;
- * download.cpp calls it too). Defined here so that the callers in this file see which registers it
- * preserves: ProcessFire keeps Target in edx across the call. */
-// FUNCTION: BIONICLE 0x48e980
-float VuVecMagOut(VuVec *v) {
+/* VuVec::Magnitude as an out-of-line function: this file's own copy of player.cpp's (0x48e980, which carries
+ * the marker). The exe has one copy, in player.o's range, that every caller shares: the original's /OPT:ICF
+ * folded identical copies. Defined here, before ProcessFire, so that MSVC sees which registers it preserves:
+ * the original keeps Target in edx across the call. */
+static float VuVecMagOut(VuVec *v) {
     float result;
 
     __asm {
