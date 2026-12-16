@@ -140,7 +140,13 @@ int pc_stencil_stat;
  * the low bit of the centre's x is clear) or 10 (the PS2 has NuRndrShadowCylinderCap). */
 // FUNCTION: BIONICLE 0x556230
 extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) {
-    NUVEC4 c4, c, ax, ay, az;
+    /* The original keeps c4, ax, ay and az in one 0x200-byte block of its frame (+0x40, +0, +0x10, +0x20; the
+     * rest is never touched), kept whole because its members are passed by address. The block's real type is
+     * unknown: an int array viewed as NUVEC4s, like PCStencilPols' VU0 scratch, is a reconstruction from the
+     * frame. About 0x34 bytes of scalars above c are still missing. */
+    int buf[0x80];
+    NUVEC4 *vq = (NUVEC4 *)buf;
+    NUVEC4 c;
     NUVEC a, b, d, n, o;
     float m, la, k, s;
     float t0, t1;
@@ -148,36 +154,36 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
     int i, vc;
 
     if (*(unsigned char *)&cylinder->centre.x & 1) {
-        c4.x = cylinder->centre.x;
-        c4.y = cylinder->centre.y;
-        c4.z = cylinder->centre.z;
-        c4.w = 1.0f;
+        vq[4].x = cylinder->centre.x;
+        vq[4].y = cylinder->centre.y;
+        vq[4].z = cylinder->centre.z;
+        vq[4].w = 1.0f;
 
-        NuVec4MtxTransformH(&c, &c4, mtx);
-        ax.x = cylinder->y_axis.x + cylinder->centre.x;
-        ax.y = cylinder->y_axis.y + cylinder->centre.y;
-        ax.w = 1.0f;
-        ax.z = cylinder->y_axis.z + cylinder->centre.z;
-        NuVec4MtxTransformH(&ax, &ax, mtx);
-        a.x = ax.x - c.x;
-        ay.w = 1.0f;
-        a.y = ax.y - c.y;
-        a.z = ax.z - c.z;
-        ay.x = cylinder->x_axis.x + cylinder->centre.x;
-        ay.y = cylinder->x_axis.y + cylinder->centre.y;
-        ay.z = cylinder->x_axis.z + cylinder->centre.z;
-        NuVec4MtxTransformH(&ay, &ay, mtx);
-        b.x = ay.x - c.x;
-        az.w = 1.0f;
-        b.y = ay.y - c.y;
-        b.z = ay.z - c.z;
-        az.x = cylinder->z_axis.x + cylinder->centre.x;
-        az.y = cylinder->z_axis.y + cylinder->centre.y;
-        az.z = cylinder->z_axis.z + cylinder->centre.z;
-        NuVec4MtxTransformH(&az, &az, mtx);
-        d.x = az.x - c.x;
-        d.y = az.y - c.y;
-        d.z = az.z - c.z;
+        NuVec4MtxTransformH(&c, &vq[4], mtx);
+        vq[0].x = cylinder->y_axis.x + cylinder->centre.x;
+        vq[0].y = cylinder->y_axis.y + cylinder->centre.y;
+        vq[0].w = 1.0f;
+        vq[0].z = cylinder->y_axis.z + cylinder->centre.z;
+        NuVec4MtxTransformH(&vq[0], &vq[0], mtx);
+        a.x = vq[0].x - c.x;
+        vq[1].w = 1.0f;
+        a.y = vq[0].y - c.y;
+        a.z = vq[0].z - c.z;
+        vq[1].x = cylinder->x_axis.x + cylinder->centre.x;
+        vq[1].y = cylinder->x_axis.y + cylinder->centre.y;
+        vq[1].z = cylinder->x_axis.z + cylinder->centre.z;
+        NuVec4MtxTransformH(&vq[1], &vq[1], mtx);
+        b.x = vq[1].x - c.x;
+        vq[2].w = 1.0f;
+        b.y = vq[1].y - c.y;
+        b.z = vq[1].z - c.z;
+        vq[2].x = cylinder->z_axis.x + cylinder->centre.x;
+        vq[2].y = cylinder->z_axis.y + cylinder->centre.y;
+        vq[2].z = cylinder->z_axis.z + cylinder->centre.z;
+        NuVec4MtxTransformH(&vq[2], &vq[2], mtx);
+        d.x = vq[2].x - c.x;
+        d.y = vq[2].y - c.y;
+        d.z = vq[2].z - c.z;
         ux = a.x;
         uy = a.y;
         uz = a.z;
@@ -305,35 +311,35 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
             PC_CYL_QUAD(p, q);
         }
     } else {
-        c4.x = cylinder->centre.x;
-        c4.y = cylinder->centre.y;
-        c4.z = cylinder->centre.z;
-        c4.w = 1.0f;
-        NuVec4MtxTransformH(&c, &c4, mtx);
-        ax.x = cylinder->y_axis.x + cylinder->centre.x;
-        ax.y = cylinder->y_axis.y + cylinder->centre.y;
-        ax.w = 1.0f;
-        ax.z = cylinder->y_axis.z + cylinder->centre.z;
-        NuVec4MtxTransformH(&ax, &ax, mtx);
-        a.x = ax.x - c.x;
-        ay.w = 1.0f;
-        a.y = ax.y - c.y;
-        a.z = ax.z - c.z;
-        ay.x = cylinder->x_axis.x + cylinder->centre.x;
-        ay.y = cylinder->x_axis.y + cylinder->centre.y;
-        ay.z = cylinder->x_axis.z + cylinder->centre.z;
-        NuVec4MtxTransformH(&ay, &ay, mtx);
-        b.x = ay.x - c.x;
-        az.w = 1.0f;
-        b.y = ay.y - c.y;
-        b.z = ay.z - c.z;
-        az.x = cylinder->z_axis.x + cylinder->centre.x;
-        az.y = cylinder->z_axis.y + cylinder->centre.y;
-        az.z = cylinder->z_axis.z + cylinder->centre.z;
-        NuVec4MtxTransformH(&az, &az, mtx);
-        d.x = az.x - c.x;
-        d.y = az.y - c.y;
-        d.z = az.z - c.z;
+        vq[4].x = cylinder->centre.x;
+        vq[4].y = cylinder->centre.y;
+        vq[4].z = cylinder->centre.z;
+        vq[4].w = 1.0f;
+        NuVec4MtxTransformH(&c, &vq[4], mtx);
+        vq[0].x = cylinder->y_axis.x + cylinder->centre.x;
+        vq[0].y = cylinder->y_axis.y + cylinder->centre.y;
+        vq[0].w = 1.0f;
+        vq[0].z = cylinder->y_axis.z + cylinder->centre.z;
+        NuVec4MtxTransformH(&vq[0], &vq[0], mtx);
+        a.x = vq[0].x - c.x;
+        vq[1].w = 1.0f;
+        a.y = vq[0].y - c.y;
+        a.z = vq[0].z - c.z;
+        vq[1].x = cylinder->x_axis.x + cylinder->centre.x;
+        vq[1].y = cylinder->x_axis.y + cylinder->centre.y;
+        vq[1].z = cylinder->x_axis.z + cylinder->centre.z;
+        NuVec4MtxTransformH(&vq[1], &vq[1], mtx);
+        b.x = vq[1].x - c.x;
+        vq[2].w = 1.0f;
+        b.y = vq[1].y - c.y;
+        b.z = vq[1].z - c.z;
+        vq[2].x = cylinder->z_axis.x + cylinder->centre.x;
+        vq[2].y = cylinder->z_axis.y + cylinder->centre.y;
+        vq[2].z = cylinder->z_axis.z + cylinder->centre.z;
+        NuVec4MtxTransformH(&vq[2], &vq[2], mtx);
+        d.x = vq[2].x - c.x;
+        d.y = vq[2].y - c.y;
+        d.z = vq[2].z - c.z;
         ux = a.x;
         uy = a.y;
         uz = a.z;
