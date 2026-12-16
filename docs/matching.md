@@ -3599,6 +3599,29 @@ exact; `tools/permute.py` automates some of them.
       because the original has the temp. Folding pays only around out-of-line VuVec operators.
     - **Statement order before a float conversion moves allocation.** eduiRenderGradBox's four independent
       shifts in the order `w, fw, y, x, h` gained 2.5 points of 60 orders swept.
+  - **Round 30 (2026-12-16).** Lessons from this round:
+    - **A merged cleanup shows the call shape.** `push 0; push x; call f; push eax; call g; add esp, 0xc` means
+      `g(f(x, 0))`. The 0 is f's second argument, not g's. MSVC merges two calls' cleanups only when the pushes
+      fit the callees' declared arguments. Where our prototypes differ, call through a cast to the shape the
+      pushes show, after checking that the callee does not read the dropped argument (DebrisRenderToTarget exact).
+    - **A test emitted twice is a split source.** If the original has `if (A) { X } else if (B) { Y }` with Y's
+      test compiled twice (one copy skipping a test already known), write the source split on the outer condition,
+      with Y in each half (NuDisplayListRndrSpecial exact).
+    - **Byte extraction from a 32-bit field's high half.** `(unsigned short)(x >> 16) & 0xff` gives the original's
+      word load and `and eax, 0xff`. `(x >> 16) & 0xff` gives a byte load, and `(unsigned char)(x >> 16)` gives
+      `movzx eax, al` (CreateFogEdMenu exact).
+    - **A row pointer local survives a folded register-convention call.** `VuVec *row = (VuVec *)&M.m[0][0];` keeps
+      ecx across the folded NuMtxCopy where `&M.m[0][0]` written inline is recomputed (SpecialObj, now effective).
+    - **Write a PS2 local's early copy where the PS2 does.** GUIWindow::Draw's `colprev = stylecol` before the
+      flash, overwritten in one arm, replaced an if/else that set it in both (exact).
+    - **Declaration order does not move a pure stack-slot permutation** (ButtonWall::Render, BezierLineLength,
+      PickupManager::Render, AIPathSysLoad, NuLgtArcLaserDraw).
+    - **Some reccmp diffs are naming artifacts.** reccmp shows an immediate equal to one of our symbol addresses as
+      that symbol (`or ecx, 0x800000` as `pc_stencil_vertices[13401].x`), and an array-end bound as a `DAT_`
+      name. Read the bytes before chasing these.
+    - **A stand-in can carry a counted caller.** A static callee's register parameters set how its caller passes
+      them, so removing CalculateRightIntersection's dead store also costs CalculateIntersection (counted). Run
+      regress on the whole build before calling a stand-in removal free.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

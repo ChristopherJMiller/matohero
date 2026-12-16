@@ -1998,8 +1998,10 @@ static int CalculateRightIntersection(APIOBJECT *apiobj, AIPATHCNX *cnx1to2, AIP
     start3to2.z = 0.0f;
     end3to2.x = -r3;
     end3to2.y = 0.0f;
-    /* a dead store of t: the extra reference to cnx3to2 is what makes MSVC take cnx3to2 (not
-     * node1) as the third register parameter, as the original does */
+    /* a dead store of t, NOT in the original (no store to t's slot at 0x4ddaa0; the PS2 reads cnx3to2
+     * once): a stand-in kept because the extra reference to cnx3to2 is what makes MSVC take cnx3to2 (not
+     * node1) as the third register parameter, as the original does. Removing it costs 89.7% -> 38.3% here
+     * and the counted caller CalculateIntersection 100% -> 27.7% (held for Chris, round 30) */
     t = cnx3to2->xzdist;
     end3to2.z = cnx3to2->xzdist;
     tempang = NuAngSub(ang3to2, NuASin((r2 - r3) / cnx3to2->xzdist));

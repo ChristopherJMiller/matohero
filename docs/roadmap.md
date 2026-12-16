@@ -1098,6 +1098,27 @@ portable platform layer for Linux.
     the original has the store.
 
   6245.
+- **Round 30 (2026-12-16): near misses no one had read by hand since round 19, with rounds 24-29's levers (four
+  workers, 101 functions at 90-99%, about 65 reached).** Five exact:
+  - NuFileAlign: the inlined NuMemFileWrite with no `left` local.
+  - GUIWindow::Draw: `colprev = stylecol` before the flash, as the PS2's `style_col_prev` is.
+  - CreateFogEdMenu: `(unsigned short)(x >> 16) & 0xff` for the third byte.
+  - NuDisplayListRndrSpecial: the selection split on the table, so a test is emitted twice.
+  - DebrisRenderToTarget: the original calls `NuTexTypeFlag(x, 0)` and `NuTexReserveEx(y)`, so one `add esp,
+    0xc` cleans up both. The PC ReserveEx never reads its second parameter.
+
+  SpecialObj::SpecialObj counts as effective: with a row pointer local, it is the original's code apart from the
+  folded NuMtxCopy call. Raised: NuGHGFixup (typed records), ButtonWall::Process, Action_FollowSpline.
+
+  No behaviour difference of ours found. Two questions for Chris (Needs from Chris):
+  - DynoScene::RayCast's original reads `ClosestBody` uninitialised on its no-hit path.
+  - CalculateRightIntersection keeps a dead store that is not in the original (a stand-in). Removing it costs the
+    counted CalculateIntersection, 100% to 27.7%.
+
+  Most of the residue left is a stack-slot permutation that declaration order does not move, register choice,
+  load-modify-store forms or reccmp naming artifacts.
+
+  6251.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -5823,6 +5844,20 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - Note for the score-lowering behaviour fixes above and below: `BH_ALLOW_DROP` (the merge gate's documented
   list of reviewed drops) is now used for same-behaviour honesty fixes (the volatile stand-ins removed). The
   behaviour fixes could go through it once you agree.
+- **A stand-in that a counted function depends on (2026-12-16, round 30):** should it go? CalculateRightIntersection
+  (0x4ddaa0, 89.7%, uncounted) has a dead store `t = cnx3to2->xzdist` that is not in the original: the original
+  has no store to t's slot, and the PS2 reads cnx3to2 once. The extra reference is what makes MSVC take cnx3to2
+  as the third register parameter (ebx), as the original does. Removing it costs that function 89.7% to 38.3%.
+  It also costs its caller CalculateIntersection (0x4ddd90, counted exact) 100% to 27.7%, because a static
+  callee's register parameters set how its caller passes them. The r3-honesty precedent covered uncounted
+  functions only, so this one waits for you. The diff and evidence are in
+  build/scratch/held/CalculateRightIntersection.diff.
+- **An uninitialised read in the original (2026-12-16, round 30):** should ours copy it? DynoScene::RayCast
+  (0x598ef0, 96.1%) never zeroes `ClosestBody` in the original. The only store to its slot is inside the loop
+  (0x598ff0), and the no-hit path reads it (0x59905c), so the original returns a stale stack value there. Ours
+  and the PS2 (`move $20,$zero` at 0x277744) zero it. Removing our `ClosestBody = 0;` gives the original's
+  structure, but two frame slots swap and the score falls to 95.0%. Kept as is; the diff is in
+  build/scratch/held/DynoScene_RayCast.diff. OldRayCast and SphereCast may have the same pattern.
 - Whether to send reccmp's maintainers the function-local static fix (publishing): the draft is
   build/scratch/r3/lstatic/reccmp-pr-draft.md; until then tools/reccmp_fixes.py applies it locally.
 
