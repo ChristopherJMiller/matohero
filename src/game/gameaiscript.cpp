@@ -6414,9 +6414,6 @@ GAMEACT(StrafeAttack) {
     VuVec junk;
     float d0;
     float d1;
-    float firePeriod;
-    float timer;
-    int dir;
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
@@ -6477,36 +6474,25 @@ GAMEACT(StrafeAttack) {
     pos = cr->GetFootPos();
     d0 = VuVecDistSqr(&pos, &p0);
     d1 = VuVecDistSqr(&pos, &p1);
-    firePeriod = StrafeFirePeriod;
-    timer = StrafeTimer;
     if (StrafeDir == -1) {
         if (d0 < 2.0f) {
             StrafeDir = 1;
-            if (d1 < 2.0f) {
-                StrafeDir = -1;
-            }
         }
-    } else if (StrafeDir == 1) {
+    }
+    if (StrafeDir == 1) {
         if (d1 < 2.0f) {
             StrafeDir = -1;
         }
     }
-    dir = StrafeDir;
     cr->CPad.strafe = 0;
-    if (timer > firePeriod) {
-        if (dir == 1) {
-            AIMoveInstruction(ai, (NUVEC *)&p1, 0.0f, NULL, 1, 0.0f);
-            c = (char *)&p1;
-        } else if (dir == -1) {
-            AIMoveInstruction(ai, (NUVEC *)&p0, 0.0f, NULL, 1, 0.0f);
-            c = (char *)&p0;
-        } else {
-            c = NULL;
-        }
-        if (c != NULL) {
-            cr->CPad.strafe = 1;
-            DrawDebugSphere3((VuVec *)c, 1.0f, 0xff0000ff, 0, 2, 2500.0f);
-        }
+    if (StrafeTimer > StrafeFirePeriod && StrafeDir == 1) {
+        AIMoveInstruction(ai, (NUVEC *)&p1, 0.0f, NULL, 1, 0.0f);
+        cr->CPad.strafe = 1;
+        DrawDebugSphere3(&p1, 1.0f, 0xff0000ff, 0, 2, 2500.0f);
+    } else if (StrafeTimer > StrafeFirePeriod && StrafeDir == -1) {
+        AIMoveInstruction(ai, (NUVEC *)&p0, 0.0f, NULL, 1, 0.0f);
+        cr->CPad.strafe = 1;
+        DrawDebugSphere3(&p0, 1.0f, 0xff0000ff, 0, 2, 2500.0f);
     }
     ai->facepos = (NUVEC *)((char *)DAT_00652cbc + 0x4c);
     {
@@ -6514,17 +6500,16 @@ GAMEACT(StrafeAttack) {
         sprintf(buf, "once");
     }
     if (fire) {
-        if (0 != StrafeAttackType) {
-            if (StrafeAttackType == 1) {
-                cr->CPad.attacks = 2;
-                return 0;
-            }
-            if (StrafeAttackType == 2) {
-                cr->CPad.attacks = 4;
-                return 0;
-            }
-        } else {
+        switch (StrafeAttackType) {
+        case 0:
             cr->CPad.attacks = 1;
+            return 0;
+        case 1:
+            cr->CPad.attacks = 2;
+            return 0;
+        case 2:
+            cr->CPad.attacks = 4;
+            return 0;
         }
     }
     return 0;
