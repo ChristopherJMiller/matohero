@@ -230,11 +230,11 @@ static void eduiRenderGradBox(int x, int y, int w, int h, float a0, float a1, NU
     int x2;
     int i;
 
-    x <<= 4;
-    y <<= 3;
     w <<= 4;
-    h <<= 3;
     fw = (float)w;
+    y <<= 3;
+    x <<= 4;
+    h <<= 3;
     x1 = (int)(fw * a0) + x;
     x2 = (int)(fw * a1) + x;
     col[0].all = c0;
