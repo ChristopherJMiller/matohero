@@ -1056,6 +1056,32 @@ portable platform layer for Linux.
   - Joint::PlaneSpace's y-z arm.
 
   6243, unchanged.
+- **Round 28 (2026-12-16): PS2 repeated local names, operator `this` operands, nanarm's gaps, round 27's
+  leftovers (four workers).** No behaviour difference found. NuMtxMulH now counts: with each product's operands
+  written in the original's load order, dfequiv proves it the same code reordered.
+  - `tools/nanarm.py` (an audit aid) now:
+    - checks a mirrored jump at its arms;
+    - cuts ours at its first int3;
+    - pairs the unparsed select compares that reccmp aligned;
+    - reads `test cl, ah` when cl is known;
+    - judges `twice` from a hoisted integer test.
+
+    The pre-fix ClosestPointsLineLine comes out DIFFERENT (arms) at 0x5a43dd. Over the 574 uncounted functions,
+    unparsed compares fell from 106 to 14, and none came out DIFFERENT.
+  - Out-of-line VuVec operator calls (141 in the uncounted functions): no `operator-` call has its operands swapped,
+    and there is no out-of-line `/` or Cross. DrawBezierLine 93.0% to 94.3%, ClipFeatures 75.6% to 77.2%.
+  - PS2 local names listed more than once: 165 leads in 157 functions, 99 tried, 2 raised the score.
+    PickupManager::Process 91.2% to 91.9% (five block-scoped `i`). A ProcessBullets change (64.5% to 67.4%) was
+    rejected in review: one of its three `Result` blocks read the hit normal from a fresh, uninitialised RayResult.
+  - The 12 functions round 27 only skimmed, read in full: no behaviour difference. ClosestPointOnTriangle's 10th
+    `jp` lands on the same block in both. BoxGeom::SqrDistance 67.2% to 87.9%, CapsuleGeom::GetMinMax 63.3% to
+    88.8%, DrawButtonText 69.6% to 79.4%, ClosestPointOnTriangle 67.5% to 73.9%.
+  - Precision-only leads still open, with no source form found:
+    - GjkRayCast's `Tofi` reload;
+    - charbaseUpdateInst's loop-kept value (a float local stored after the loop lowered the score);
+    - Joint::PlaneSpace's y-z arm.
+
+  6244.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

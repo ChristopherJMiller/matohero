@@ -3558,6 +3558,26 @@ exact; `tools/permute.py` automates some of them.
       straight to one call, are stand-ins. Removing them took LoadScenes from 64.5% to 84.4%.
     - **Inline helper registers.** Reordering an inline helper's parameters does not change which register holds
       which argument; the uses decide (GenSplineGetDirMtx).
+  - **Round 28 (2026-12-16).** Lessons from this round:
+    - **A ternary argument to a member-pointer call spills.** `(Axis[0].*Mul)(D.x < E.x ? D.x : E.x)` selects into
+      a temp. The original has an if/else with one push and call per arm, which takes the same arm, NaN included
+      (BoxGeom::SqrDistance 67.2% to 87.9%). Keep the member pointer, or the operator inlines.
+    - **Pass an operator result straight on.** `Fa->Cp + Normal * Fa->Radius` pushes the `*` result's address. A
+      named `Offset` temp adds a copy (ClipFeatures 75.6% to 77.2%).
+    - **One frame block, one local.** Where the original's frame has one block for two of our locals, fold the
+      second into the first. GetMinMax writes the abs back into `Axis` and the sum into `Rad`, with no `Delta`
+      (63.3% to 88.8%).
+    - **Scale at the use, not in an accumulator.** `yoff + y * 8` at the call and `y += dy` give the original's
+      strength-reduced loop (DrawButtonText 69.6% to 79.4%).
+    - **Product operand order is not always canonicalised.** NuMtxMulH had been "different instruction forms".
+      Writing each product in the original's load order made dfequiv prove it the same code reordered, so it
+      counts.
+    - **Repeated PS2 names are mostly inlined helpers' locals.** Of 99 tried, 2 raised the score. Wrapping a
+      repeated loop counter changes nothing; wrapping a repeated struct (RayResult) can help. A PS2 type that
+      differs between entries marks an inlined callee.
+    - **Before scoping a local, check what reads it after the block.** An automated wrap of ProcessBullets'
+      `Result` passed regress, fgroup and nanarm, but its second block read a fresh, uninitialised struct. No
+      tool sees a read of an uninitialised struct field.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
