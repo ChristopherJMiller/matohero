@@ -3846,6 +3846,28 @@ exact; `tools/permute.py` automates some of them.
       repeated table operand the original holds in a register is a `float *` local.
     - **Commutative product operand order is not chosen by the source.** In MtxMul3, swapping both operands
       of a product gave a byte-identical build.
+  - **Round 42 (2026-12-16).** Held behaviour fixes and functions at 72-80%.
+    - **A hand-written scalar sum can hide the original's inline-operator shape.** Look for per-component
+      `fstp [t]; mov; mov [slot]` temps and a copy whose w is left unset. Then write the vector expression.
+      DynoTri::SqrDistance's held grouping fix went in this way, at +5.
+    - **MSVC evaluates the right operand of `X + a*s + b*t` first**, so the right-hand product is scaled
+      first. The original's order (ac*w, then ab*v) means the source was `A + ab*v + ac*w`. Scalars are computed
+      in source order (v before w).
+    - **Equal-ranked struct locals take slots in declaration order.** Declare first the one the original
+      keeps lower (`VuVec ac; VuVec ab = ..; ac = ..;`).
+    - **Two float temps plus a direct store of the third component** in place of a whole VuVec temp. A full
+      struct temp adds 0x10 of frame (BoxGeom::SupportPoint, exact).
+    - **A two-case dispatch is a `switch` with `break` into a shared tail.** The tell is `cmp 0; je; cmp 7;
+      jne` with the case-0 body placed after the shared test (MenuUpdateCardWarning, 74% -> effective).
+    - **Check which words an inline constructor's zero stores hit** against the later field stores
+      (LevelEditor::Load: MemPtr and MemEnd, not Allocated and Remaining). An inlined `Initialise` that computes
+      through the stored members makes MSVC reload them as the original does.
+    - **A local pointer step placed before a store through another pointer** decides whether MSVC forwards the
+      stored value or reloads it (NuGHGFixupGobj +7).
+    - **Statement order decides whether two locals can share a slot.** Read one before storing the other and
+      their lifetimes become disjoint (GUI_DrawGoldModeBar).
+    - **reccmp's score does not always rise as the code gets closer** (HingeJoint::ConnectBodies: more
+      instructions in place, 15-20 points lower). Judge by the diff's hunks as well as the score.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

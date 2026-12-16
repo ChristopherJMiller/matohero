@@ -1354,6 +1354,29 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2822.
 
   6264.
+- **Round 42 (2026-12-16): the held behaviour fixes (one worker, six functions) and functions at 72-80% not
+  worked since round 32 (three workers, 35 functions).**
+  - **A second held fix recovered.** DynoTri::SqrDistance's Q.z grouping now matches the original, and the
+    score rises from 82.1% to 87.2%. The original computes Q with the inline VuVec operators
+    (0x5a1e62-0x5a1f9d), so the source is now `VuVec Q = A + ab * v + ac * w`. MSVC evaluates the right operand
+    first, which gives `ac*w + (ab*v + A)` in every component.
+  - The other five stay held. Their best correct forms are all below today's scores; the details are under
+    Needs from Chris.
+  - **Other gains**, none changing behaviour:
+    - BoxGeom::SupportPoint, 76% -> exact: two float temps plus a direct store of the third component.
+    - MenuUpdateCardWarning, 74% -> 96.8% (effective): a switch whose cases break into a shared tail.
+    - LevelEditor::Load, 73% -> 86%: the editor MemoryBuffer constructor zeroes MemPtr and MemEnd, the first two
+      words, as the original's stores show.
+    - NuGHGFixupGobj, 76% -> 83%.
+    - GUI_DrawGoldModeBar, 77% -> 78%.
+  - **Leads for later:**
+    - RenderPuzzle's first loop is `while (puzz) { if (puzz == PuzzleRef) break; ..}`. That hunk becomes exact,
+      but one register moves.
+    - GUIText::Draw wants the PS2's locals (its frame is 4 bytes larger).
+    - HingeJoint::ConnectBodies reads `this->Body1`/`Body2`. Code that looks closer scores lower.
+  - Smoke passed, with coverage 2823.
+
+  6266.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6059,14 +6082,19 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   build/scratch/r3/reorder/behaviour-fixes.diff, lost with the old machine's scratch; rebuilt 2026-12-15 by r17scan
   against today's source with the same scores: build/scratch/reorder/ReadSplineSet.diff,
   Creature_NewDefaultMove.diff, eduicbRenderCheck.diff; round 19 moved them to build/scratch/held/ with notes:
-  permute did not recover any of them). Recommended: allow it, since the higher scores were never honest; the same
+  permute did not recover any of them). Round 42 tried other source forms with each fix in place. The best scores were
+  ReadSplineSet 72.7% against 76.2% (the original's inner loop is a NUVEC struct copy, but that form scores 65.6%)
+  and eduicbRenderCheck 79.2% against 80.7% (ours hoists pts[1..3] above the highlight test; the original computes
+  them in each arm). Recommended: allow it, since the higher scores were never honest; the same
   question as the entry below.
 - **Another behaviour fix that lowers a score (2026-12-05):** `PC_SHADER_MATERIAL_FILTER_VIEW::Initialize`
   computes its first flag from `stage != 0` where the original tests `f & 0x10` (0x58dc70 `and esi,0x10`, the
   `je` at 0x58dc7c). Present since the hand decompilation. The fix scores 68.6% to 40.9% (the f and stage
   registers swap); diff build/scratch/held/PCShaderFilterView_Initialize.diff (recreated in round 19;
-  permute's best on the fixed source 43.3%).
-- **One more behaviour fix that lowers a score (2026-12-15):** `DynoTri::SqrDistance`'s `Q.z` in the original's
+  permute's best on the fixed source 43.3%; round 42: `extra = f & 0x10` first, 61.9% against 69.1%, because ours
+  adds a `test` where the original's `je` reuses the `and`'s flags).
+- **Resolved in round 42 (merged at 82.1% to 87.2%, as `VuVec Q = A + ab * v + ac * w`).** ~~One more behaviour
+  fix that lowers a score (2026-12-15):~~ `DynoTri::SqrDistance`'s `Q.z` in the original's
   grouping, `ac.z * w + (ab.z * v + A.z)` (fgroup 1 DIFFERENT to 0), costs 82.1% to 71.7% (the frame grows by
   0x10); its `Q.y` took the same fix at no cost. Diff: build/scratch/held/DynoTri_Qz.diff (permute's best
   on the fixed source 79.4%). The same
@@ -6102,7 +6130,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   Round 33's product audit found three more in NuWindUpdateArray (0x5640c0): the original multiplies
   `((sin * 0.5 + 1) * WindVec.x) * _33` at 0x56458f and 0x5645c9, and `(_33 / wind) * d` at 0x56486c. Written
   that way, the instructions match, but esi and ebp swap in the prologue and the score falls from 88.1% to 85.0%.
-  The diff is in build/scratch/held/NuWindUpdateArray-product.diff.
+  The diff is in build/scratch/held/NuWindUpdateArray-product.diff. Round 42's best correct forms: ProcessMove 90.8% against 91.2%,
+  NuWindUpdateArray 87.4% against 88.1%.
 - Whether to send reccmp's maintainers the function-local static fix (publishing): the draft is
   build/scratch/r3/lstatic/reccmp-pr-draft.md; until then tools/reccmp_fixes.py applies it locally.
 
