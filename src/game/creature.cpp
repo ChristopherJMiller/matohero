@@ -4021,7 +4021,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
                 Health = (int)cdata->RESURECTIONHEALTH;
                 Resurected = 1;
                 if (OnResurrectedEnabled == 0) {
-                    return DeadThisFrame;
+                    goto done;
                 }
                 // STRING: BIONICLE 0x5c8680
                 if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, "OnResurrected") != 0) {
@@ -4029,13 +4029,13 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
                 }
             } else {
                 if (OnDeadEnabled == 0) {
-                    return DeadThisFrame;
+                    goto done;
                 }
                 if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, "OnDead") != 0) {
                     AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
                 }
             }
-            return DeadThisFrame;
+            goto done;
         }
         if (OnHitEnabled != 0 && TimeSinceLastOnHit > MaxOnHitFrequency) {
             TimeSinceLastOnHit = 0.0f;
@@ -4052,6 +4052,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
         }
         ProcessShieldHit();
     }
+    done:
     return DeadThisFrame;
 }
 

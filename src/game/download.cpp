@@ -3732,14 +3732,13 @@ int ToyResidentManager::RenderCharInst(NUMTX *MtlOveride, RTLDATA *UseRtlLights,
         if (DAT_006517c0 != NULL) {
             DAT_006517c0->SetLights(&UseRtlLights->cols[0], &UseRtlLights->dirs[0], &UseRtlLights->cols[1], &UseRtlLights->dirs[1], &UseRtlLights->cols[2], &UseRtlLights->dirs[2], (NUVEC *)&UseRtlLights->amb, &UseRtlLights->specular_dir, UseRtlLights->specular_intensity);
         }
-        if (MtlOveride == NULL) {
-            if (DAT_00652cbc->GoldMode != 0) {
-                MtlOveride = (NUMTX *)GoldMtl[Body];
-            } else {
-                MtlOveride = (NUMTX *)BodyMtl[Slot];
-            }
+        if (MtlOveride != NULL) {
+            NuSpecialForceMtl((NUMTL *)MtlOveride);
+        } else if (DAT_00652cbc->GoldMode != 0) {
+            NuSpecialForceMtl((NUMTL *)GoldMtl[Body]);
+        } else {
+            NuSpecialForceMtl((NUMTL *)BodyMtl[Slot]);
         }
-        NuSpecialForceMtl((NUMTL *)MtlOveride);
         charbaseRenderInst(Inst, NULL, (NUMTX *)EvalMtxBuffer, &EvalLayerMask, 0);
         NuSpecialForceMtl(NULL);
         if (Game.GenFlags[0x3f] != 0) {
