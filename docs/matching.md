@@ -3886,6 +3886,30 @@ exact; `tools/permute.py` automates some of them.
     - **An arm that duplicates the shared tail statement is cross-jumped** when written
       `if (!c) { ..; next } else { next }`. The original's order, `if (c == 0) { next } else { ..; next }`,
       keeps the else-arm's own copy (RenderPuzzle).
+  - **Round 44 (2026-12-16).** Functions at 85-90%.
+    - **A pointer-to-element local can bias the induction pointer.** With `batch = &arr[i]`, MSVC walked a
+      pointer to the first field it touched (`[esi-0x78]`-style offsets). Writing `arr[i].field` at each use gave
+      the original's base pointer (NuRndrFlushPrims +11, then exact). Try this first when offsets look biased.
+    - **Inlined PS2 members.** A PS2 function that calls tiny members the PC has no symbol for (MoveIdle,
+      MoveConstract, SetAnim) is often their inline expansion: declare them as members and define them `inline`
+      (ProcessAnims exact). A stdump entry listing `this` of another class is an inlined helper of that class:
+      write it as a file-local `__forceinline` function, since the same tests written as an `||` in place scored
+      13 points lower (ProcessHealthPulse exact).
+    - **Stand-in row pointers cost real points.** ProcessCharInst's eight `VuVec *` row locals hid the
+      original's per-use `lea` forms (12 points). The two the original keeps in registers must be declared at
+      first use: declared at the top, the function fell to 78%.
+    - **A PS2 local that is written but never read still steers register allocation.** MSVC drops the dead
+      stores, but the extra uses of their source keep it in a register (ProcessMenu: `MenuPad = *Input.Pad` and a
+      `memset`, 88% -> 99%). Write such a local as the PS2 does before calling the allocation noise.
+    - **VuVec's own operators place loads and stores as the original does:** `operator=` in place of four field
+      copies moves a following `y += h` after all four stores (DrawBezierSpline +12); the three-float constructor
+      reads its argument once into x87 registers where three field stores re-read memory (GetMinMax +9);
+      `v += t * s` reads the product through eax where a named copy plus hand-written adds does not (BohrokLaunch +4).
+    - **One return, the PS2's `for`.** NidhikiMoveAnim's `anim = 0xe` hoisted to a register needs a single
+      `return anim` with each arm setting it. GUI_GetNumHelpLines's `for (i = 0; i < 7; i++)` with `i + 1` at the
+      use and a `break` was exact, where a do-while with an `n = i + 1; i = n` copy pair was not.
+    - **A constant equal to one of our addresses** is labelled as that symbol by reccmp, which turns exact into
+      effective with no source change (LoadFixPirakaGoldMaterialScene's `0x428000`).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

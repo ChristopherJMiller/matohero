@@ -1399,6 +1399,36 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2823.
 
   6268.
+- **Round 44 (2026-12-16): functions at 85-90% (four workers, 48 functions).** The matrix-multiply copies and
+  build/scratch/commuted.txt's functions were left out: they differ only in product operand order, which awaits
+  the counting-rule decision under "Needs from Chris".
+  - **Six new exact matches:**
+    - **NuRndrFlushPrims**, 85% -> exact. Both batch loops index `debris_batches[i]` at each use in place of a
+      pointer-to-element local, which had biased MSVC's induction pointer onto the first field it touched. The
+      `pc_effects[1].effect` read moved after the early return, as in the original.
+    - **WeaponResidentManager::ProcessAnims**, 85% -> exact. It calls the PS2's MoveIdle, MoveConstract and
+      SetAnim, which the PC inlines: they are now inline members, in place of stand-in locals.
+    - **ToyResidentManager::ProcessCharInst**, 85% -> exact. Eight row-pointer stand-ins were removed, the two
+      that stay are declared at first use, and the PS2's `DeltaAngY` float was added.
+    - **FPSPlayer::ProcessHealthPulse**, 88% -> exact. Its three cutscene tests are the PS2's inlined
+      CutSceneManager::CinematicInProgress, now a file-local `__forceinline` helper.
+    - **GUI_GetNumHelpLines**, 87% -> exact (the PS2's `for` loop), and **Creature::NidhikiMoveAnim**,
+      88% -> exact (one return).
+  - **Three new effective matches:** PropertyTool::ProcessMenu (88%), SplineEditor::DrawBezierSpline (87%) and
+    CapsuleGeom::GetMinMax (89%), all from PS2 locals and VuVec's own operators.
+  - **Other gains:** Action_BohrokLaunch 85% -> 89% (`operator+=` of the temporary), RegisterShootable and
+    CollideWithContextCamera +1 and +0.4 (two independent stores in the original's order).
+  - **No behaviour differences** were found in the 48 functions, and nothing was held.
+  - **LoadFixPirakaGoldMaterialScene went from exact to effective** without a source change: its `| 0x428000`
+    shader-flags constant now equals Creature::DefaultAttack's address in our build, and reccmp names it so.
+    It is still counted.
+  - **Leads for later:** GetManifoldSphereEllipse (the original keeps RadSum on the x87 stack; the PS2 lists
+    `Manifold` and `Depth`), BoxGeom::SqrDistance (`D` is the expression temp and `s` its copy),
+    DrawLinearSpline (its Pt4 copies may gain through `VuVec::operator=`), MusicChangeAllowed (the PS2's inlined
+    CinematicInProgress gives the original's layout but a 2-byte zero return where the original has 4).
+  - Smoke passed, with coverage 2827.
+
+  6277.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
