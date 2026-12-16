@@ -3827,7 +3827,7 @@ void Creature::ChooseOpponent() {
             dist = VuVecDist((VuVec *)&TERRCHAR(this).Mtx.m[3][0], (VuVec *)&TERRCHAR(others[ix]).Mtx.m[3][0], &dv);
             bit = (unsigned __int64)1 << others[ix]->m_id;
             known = m_KnowsAbout;
-            if ((known & bit) != 0) {
+            if ((m_KnowsAbout & bit) != 0) {
                 if (dist >= cdata->VIEWDISTANCE) {
                     m_KnowsAbout = known & ~bit;
                 } else {
