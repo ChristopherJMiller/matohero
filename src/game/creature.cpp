@@ -930,16 +930,23 @@ void Creature::UpdateAiJump() {
         }
         Nrm = Rel;
         NuVecNorm((NUVEC *)&Nrm, (NUVEC *)&Nrm);
-        VuVec JumpDir = VuVec(Nrm.x, Nrm.y + 1.0f, Nrm.z);
+        VuVec JumpDir;
+        {
+            VuVec Up = VuVec(0.0f, 1.0f, 0.0f);
+            JumpDir = Nrm + Up;
+        }
         NuVecNorm((NUVEC *)&JumpDir, (NUVEC *)&JumpDir);
+        JumpDir.w = 1.0f;
         if (JumpRatio == 2) {
             JumpDir.y += 1.0f;
             NuVecNorm((NUVEC *)&JumpDir, (NUVEC *)&JumpDir);
+            JumpDir.w = 1.0f;
         } else if (JumpRatio == 1) {
             JumpDir.x += Nrm.x;
             JumpDir.y += Nrm.y;
             JumpDir.z += Nrm.z;
             NuVecNorm((NUVEC *)&JumpDir, (NUVEC *)&JumpDir);
+            JumpDir.w = 1.0f;
         }
         Jxz = NuFsqrt(JumpDir.x * JumpDir.x + JumpDir.z * JumpDir.z);
         if (Jxz == 0.0f) {
@@ -2215,7 +2222,6 @@ struct DYNPATHINFO {
 void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, char creature_set) {
     void *aisys;
     aisys = *(void **)(DAT_0064dc80 + 0x10);
-    VuVec NewPos;
     VuVec v;
     DYNROW *row;
 
@@ -2245,13 +2251,8 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     ai_state = 2;
     ai_goalr = 0.0f;
     ai_x218 = 0;
-    ai_pathinfo[0] = 0;
-    ai_pathinfo[1] = 0;
-    ai_pathinfo[2] = 0;
-    ai_pathinfo[3] = 0;
-    ai_pathinfo[4] = 0;
+    memset(ai_pathinfo, 0, sizeof(ai_pathinfo));
     ai_insidenodeix = -1;
-    ai_pathinfo[5] = 0;
     ai_current_route = 0xff;
     ai_next_route = 0;
     if (NULL != pathinfo) {
@@ -2277,7 +2278,7 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     v.x = TERRCHAR(this).RadiusOffset.x + pos.x;
     v.y = TERRCHAR(this).RadiusOffset.y + pos.y;
     v.z = TERRCHAR(this).RadiusOffset.z + pos.z;
-    NewPos = v;
+    VuVec NewPos = v;
     TERRCHAR(this).SetPos(NewPos, yrot);
     field_424 = 0;
     room_id = (short)NuPortalWhichRoom(*(NUGSCN **)(DAT_006509e8 + 0xc), &ApiPos);

@@ -4228,8 +4228,8 @@ void FPSPlayer::Terrain() {
             }
         } else if (HeroIdle == 0) {
             int Mega = MegaJump;
-            VuVec *Move = &TerrChar()->TargetMove;
             Mtx = TerrMtx();
+            VuVec *Move = &TerrChar()->TargetMove;
             if (Mega != 0) {
                 TerrChar()->Velocity.x = MegaJumpVelocity.x;
                 TerrChar()->Velocity.y = MegaJumpVelocity.y;
@@ -4253,12 +4253,10 @@ void FPSPlayer::Terrain() {
             ((Creature *)((char *)this + 0x10))->PushVel.y = 0.0f;
             ((Creature *)((char *)this + 0x10))->PushVel.z = 0.0f;
             ((Creature *)((char *)this + 0x10))->PushVel.w = 1.0f;
-            if (Dead != 0) {
-                TERR_RESTORE_ROT(Mtx);
-            } else {
+            if (Dead == 0) {
                 TerrChar()->Move(EdgeNormal, EdgeHitTimer);
-                TERR_RESTORE_ROT(Mtx);
             }
+            TERR_RESTORE_ROT(Mtx);
         } else {
             Pos.x = TerrChar()->TargetMove.x + Pos.x;
             Pos.y = TerrChar()->TargetMove.y + Pos.y;
@@ -4271,10 +4269,9 @@ void FPSPlayer::Terrain() {
             }
         }
     } else {
-        VuVec *Move;
-        Move = &TerrChar()->TargetMove;
         VuVec *Dir = (VuVec *)&AutoStraffeMtx.m[2][0];
         Mtx = TerrMtx();
+        VuVec *Move = &TerrChar()->TargetMove;
         VuVecScaleAccum(Move, &TerrChar()->Velocity, FRAMETIME);
         if (TheDownloadManager != 0) {
             VuVec *Root = &TheDownloadManager->Toy.RootMove;

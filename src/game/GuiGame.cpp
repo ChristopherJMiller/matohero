@@ -6768,7 +6768,7 @@ void GUI_GetLevelInfo(GUIWindow *caller, void *destination, int param) {
         got = 0;
         total = 0;
         for (i = 0; i < 4; i++) {
-            id = Game.LevelsAvailable->GoldCanisterMask[indx][i];
+            id = Game.LevelsAvailable->GoldCanisterMask[UseCurLevel][i];
             if (id != -1) {
                 total++;
                 lockItem = TheProfile.GetLockItem(0, id / 10, id - id / 10 * 10);
