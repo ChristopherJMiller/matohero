@@ -752,6 +752,11 @@ class Side:
             if t is not None and t > i:
                 self.pendst[t].append(list(st))
         if mn in ("jmp", "ret", "retn"):
+            if mn != "jmp" and st and not isinstance(st[-1][0], str):
+                # A float return value is left in st0: judge it like a store, or a sum in a `return`
+                # (DynoTri::SqrDistance's, round 53) is never seen.
+                t, s = st[-1]
+                self.record("store", "return", t, src, i, s)
             st.clear()
             self.fret = None
         elif mn == "call":

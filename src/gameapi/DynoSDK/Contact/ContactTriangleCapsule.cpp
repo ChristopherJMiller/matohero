@@ -9,10 +9,6 @@ static __inline VuVec ScaleBackI(const VuVec &v, float s) {
     return r;
 }
 
-static __inline float SqrLen(const VuVec &d) {
-    return d.z * d.z + d.y * d.y + d.x * d.x;
-}
-
 /* The point of triangle ABC nearest to P, written to Out; returns the squared distance
  * (the PC's name for 0x5b1ed0 was GetManifoldTriangleCapsule; it isn't a manifold builder). */
 // FUNCTION: BIONICLE 0x5b1ed0
@@ -67,5 +63,6 @@ float ClosestPointOnTriangle(VuVec *P, VuVec *Out, VuVec *A, VuVec *B, VuVec *C)
         }
     }
     VuVec (VuVec::*sub)(const VuVec &) const = &VuVec::operator-;
-    return SqrLen((P->*sub)(*Out));
+    const VuVec &D = (P->*sub)(*Out);
+    return D.x * D.x + D.y * D.y + D.z * D.z;
 }
