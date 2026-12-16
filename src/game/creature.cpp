@@ -3490,11 +3490,7 @@ void Creature::NewDefaultMove() {
         } else {
             LocalVel.z = 0.0f;
         }
-        VuVec r;
-        r.y = LocalMoveDir.y * Speed;
-        Target2 = r;
-        r.x = LocalMoveDir.x * Speed;
-        r.z = LocalMoveDir.z * Speed;
+        Target2 = LocalMoveDir * Speed;
         rate = CALCPOW_0_5f;
         if (Flying == 0) {
             rate = CALCPOW_0_1f;

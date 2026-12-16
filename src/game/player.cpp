@@ -2393,15 +2393,14 @@ void FPSPlayer::Render(int Flags) {
     RTLDATA *Rtl;
     RTLDATA LocalRtl;
     int Body;
-    int Override;
+    int HitFlash;
     NUMTL *FaceMtl;
     NUMTL *ToyMtl;
     int i;
     float f;
 
     Rtl = &TheDownloadManager->Toy.RtlLights;
-    FaceMtl = 0;
-    Body = 0;
+    HitFlash = 0;
     if (GameDebug.DrawEnabled != 0) {
         DrawDebugPoint(&Pos, 0.5f, 0xff00ff, 1, 1, 2500.0f);
         if (Game.GenFlags[0x9f] != 0) {
@@ -2434,6 +2433,7 @@ void FPSPlayer::Render(int Flags) {
     }
     if (Game.GenFlags[0x29] == 0) {
         ToyMtl = 0;
+        FaceMtl = 0;
         if (RespawnInvulTime != 0.0f) {
             f = InvulFlashRate * RespawnInvulTime;
             if (f - (float)(int)f > InvulFlashFrac) {
@@ -2443,28 +2443,27 @@ void FPSPlayer::Render(int Flags) {
                 }
             }
         }
-        Override = Body;
         if (Game.GenFlags[1] == 0 && DAT_00652d04 == 0 && GlowMode != 0) {
             switch (GlowMode) {
             case 1:
-                FaceMtl = TheEffectsManager->EffectMtl[7];
-                ToyMtl = FaceMtl;
-                Override = 1;
+                ToyMtl = TheEffectsManager->EffectMtl[7];
+                FaceMtl = ToyMtl;
+                HitFlash = 1;
                 break;
             case 3:
-                FaceMtl = TheEffectsManager->EffectMtl[0];
-                ToyMtl = FaceMtl;
-                Override = 1;
+                ToyMtl = TheEffectsManager->EffectMtl[0];
+                FaceMtl = ToyMtl;
+                HitFlash = 1;
                 break;
             case 2:
-                FaceMtl = TheEffectsManager->EffectMtl[1];
-                ToyMtl = FaceMtl;
-                Override = 1;
+                ToyMtl = TheEffectsManager->EffectMtl[1];
+                FaceMtl = ToyMtl;
+                HitFlash = 1;
                 break;
             }
         }
         if (0 != TheDownloadManager) {
-            if (Override != 0) {
+            if (HitFlash != 0) {
                 Rtl = &LocalRtl;
                 rtlResetEx(Rtl, 1);
                 LocalRtl.specular_intensity = DAT_00604b10;
