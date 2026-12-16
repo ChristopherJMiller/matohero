@@ -4023,6 +4023,32 @@ exact; `tools/permute.py` automates some of them.
       only register choice left, scored 57% against 81%.
     - **A PS2 `MemSize`-style local isn't always kept by the original:** hoisting the repeated product dropped
       PickupManager::Find from 81% to 60%, because the original recomputes it.
+  - **Round 50 (2026-12-16).** Functions at 70-90%.
+    - **A loop the PS2 enters through a fresh test after an `if`** (`move s0,s5; beqz s0`) follows that `if`
+      rather than sitting inside it. Inside, MSVC drops the original's re-test (ResetPuzzle +17.5).
+    - **`if (n != 0) { p = ...; do {...} while (i < n); }` can be a `for (i = 0, p = ...; i < n; ...)`** that
+      runs the initialiser before the test (ResetPuzzle). Check what the initialiser reads: the `for` form
+      reads it even when the loop doesn't run.
+    - **A walker stepped at the top of the body** is `p = base + 1` with the step at the bottom in the original
+      (FindContextMovement +2.9).
+    - **A pointer local declared after a whole-matrix copy** stays in a register across calls. Declared before
+      it, MSVC rematerialises the address (FPSPlayer::Terrain +9.5).
+    - **`if (x) {A; common} else {common}`** is `if (!x) A; common` in the original (Terrain +7).
+    - **A run of zero stores through one pointer with its own zero register is a `memset`**
+      (ResetDynamicCreature +6.4).
+    - **`VuVec X = v;` at the declaration** keeps a full four-word copy the original makes, where `X = v;`
+      after an earlier declaration let MSVC drop it (ResetDynamicCreature +7.4).
+    - **A static the original reloads after each call in a loop:** index by the static, not a local copy of
+      it (GUI_GetLevelInfo +15).
+    - **An inline `operator+` with a block-local constant vector** (`Nrm + Up`) gives the original's
+      temporaries and frame, where `VuVec(x, y + 1, z)` was elided (UpdateAiJump +7).
+    - **A flag store placed as in the sibling arm** (`Hit |= 4` before the optional copy)
+      (CollideTerrSegmentCache +7.5).
+    - **A clamp copy `t = x; if (x > hi) t = hi;`** is `t = x > hi ? hi : x` in the original
+      (SolveConstraints).
+    - **Locals the PS2 doesn't list can be real temps in the original.** Test removing them; don't assume.
+    - **An immediate equal to a function's address is printed as that function's name**, and the mismatch goes
+      when code moves (LoadFixPirakaGoldMaterialScene effective -> exact with no change of its own).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

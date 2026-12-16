@@ -1545,6 +1545,33 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2835.
 
   6298.
+- **Round 50 (2026-12-16): functions at 70-90% not in a worker's list since round 40 (four workers, 46
+  functions, 64 B to 4.9 KB).**
+  - **LevelManager::ResetPuzzle**, 82% -> effective.
+    - Its second segment loop follows the `if (endSeg != NULL)` block instead of sitting inside it.
+    - The rig walk is a `for` that loads `icut->irigids->irigids` before testing the count. That is the
+      original's read order: ours skipped the load when the count was 0, and the loop runs exactly as before.
+  - **Large gains with no behaviour difference:**
+    - FPSPlayer::Terrain 73% -> 93%: a pointer local declared after the matrix copy, and one shared restore.
+    - GUI_GetLevelInfo 78% -> 93%: indexing by the static the original reloads after each call.
+    - Creature::ResetDynamicCreature 79% -> 93%: a zero run as a `memset`, and `VuVec X = v` at the
+      declaration.
+    - CollideTerrSegmentCache 81% -> 89%: one flag store placed before a copy, as in its sibling arm.
+    - Creature::UpdateAiJump 72% -> 79%: `Nrm + Up` with the PS2's block-scoped `Up`, giving the original's
+      frame.
+    - FindContextMovement +2.9, PuzzleSegmentCompleted +1.7, FindBestSplineKVal (6 arguments) +1.3,
+      SolveConstraints +0.5.
+  - **LoadFixPirakaGoldMaterialScene went from effective to exact** when a coincidence ended: an immediate
+    had equalled another function's address and was printed as its name.
+  - **Three workers handed back after 10-16 minutes of a 2.5-hour budget, believing it spent.** Sent back, one
+    found 28 more points (Terrain, UpdateAiJump) and the other two little or nothing. Round 51's prompts have
+    workers check the clock.
+  - **Locals the PS2 doesn't list were real temps here:** removing them (rtlApplySetScaleLoop's `dy`, `dz`;
+    UpdatePartEmits' `rx`, `ry`, `rz`; FindBestSplineKVal's `AlongX`, `AlongZ`) lowered the score.
+  - permute.py found nothing in any of the six levelmgr.cpp functions it ran on.
+  - Smoke passed, with coverage 2836.
+
+  6299.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
