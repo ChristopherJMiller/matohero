@@ -1615,9 +1615,8 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     char *SubName;
     char *Terminator;
     int j;
-    NUHSPECIAL *LegoObjs;
-    LegoObjs = TheEffectsManager->LegoObj;
-    int PickupRadiusIndx;
+    NUHSPECIAL *Obj = TheEffectsManager->LegoObj;
+    int BounceValIndx;
     char *SplineName;
     NUMTL *ForceMtl;
     int UnlockId;
@@ -1628,8 +1627,7 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int Valid;
     int i;
     int Temp;
-    int SubType;
-    signed char Id;
+    int PickupRadiusIndx;
 
     NumGoldMasksFound = 0;
     BaseMtxIndx = 0;
@@ -1660,14 +1658,14 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     Buffer->intaddr = ((Buffer->intaddr + 0xf) & ~0xf) + NumStatic * sizeof(LEGOSTATIC);
     memset(StaticPickups, 0, NumStatic * sizeof(LEGOSTATIC));
     LegoBlock = StaticPickups;
-    PickupRadiusIndx = 0;
+    BounceValIndx = 0;
     NumStatic = 0;
     for (i = 0; i < NumStaticLegoSplines; i++) {
         UnlockId = -1;
         Valid = 1;
         RegenPuzzle = NULL;
         SplineName = GenSplineGetName(&GenSplines[i]);
-        SubType = 0;
+        PickupRadiusIndx = 0;
         NumInSpline = GenSplineGetNumPoints(&GenSplines[i], 1);
         ObjType = -1;
         SubName = NuStrIStr(SplineName, "Puzzle");
@@ -1705,7 +1703,7 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             ObjType = 0x1b;
         // STRING: BIONICLE 0x5d5098
         } else if (NuStrIStr(SplineName, "Canister") != NULL) {
-            SubType = 2;
+            PickupRadiusIndx = 2;
             // STRING: BIONICLE 0x5d5090
             if (NuStrIStr(SplineName, "Bonus") != NULL && NumInSpline < 5) {
                 ObjType = 0x13;
@@ -1730,7 +1728,7 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 UnlockId = -2;
             }
         } else if (NuStrIStr(SplineName, "Mask") != NULL) {
-            SubType = 1;
+            PickupRadiusIndx = 1;
             for (j = 0; j < 6; j++) {
                 if (NuStrIStr(SplineName, ConvertIdToName(ColourList, j)) != NULL) {
                     ObjType = j + 100;
@@ -1774,9 +1772,9 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 } else {
                     LegoBlock->HaloDrawMtx = NULL;
                 }
-                PickupRadiusIndx++;
-                if (PickupRadiusIndx >= 32) {
-                    PickupRadiusIndx = 0;
+                BounceValIndx++;
+                if (BounceValIndx >= 32) {
+                    BounceValIndx = 0;
                 }
                 if (UnlockId == -2) {
                     LegoBlock->UnlockId = j + 100;
@@ -1786,10 +1784,9 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                         goto GotReq;
                     }
                 } else {
-                    Id = (signed char)UnlockId;
-                    LegoBlock->UnlockId = Id;
-                    if (Id >= 0) {
-                        Temp = TheProfile.GetRequirement(0, Id / 10, Id - Id / 10 * 10, 0);
+                    LegoBlock->UnlockId = UnlockId;
+                    if (LegoBlock->UnlockId >= 0) {
+                        Temp = TheProfile.GetRequirement(0, LegoBlock->UnlockId / 10, LegoBlock->UnlockId - LegoBlock->UnlockId / 10 * 10, 0);
                     GotReq:
                         if (Temp != 0) {
                             LegoBlock->ActiveState = 0;
@@ -1798,9 +1795,9 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                     }
                 }
                 if (ZamorSmooth != 0) {
-                    LegoBlock->BounceIndx = BounceTable[PickupRadiusIndx];
+                    LegoBlock->BounceIndx = BounceTable[BounceValIndx];
                 } else {
-                    LegoBlock->BounceIndx = PickupRadiusIndx;
+                    LegoBlock->BounceIndx = BounceValIndx;
                 }
                 Temp = ObjType;
                 if (ObjType == -1) {
@@ -1819,13 +1816,13 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 LegoBlock->BasePosY = LegoBlock->Pos.y;
                 LegoBlock->ForceMtl = ForceMtl;
                 if (LegoBlock->Type >= 0x16 && LegoBlock->Type <= 0x18) {
-                    LegoBlock->Obj = &LegoObjs[RandomInt(0, 5)];
-                } else if (LegoBlock->Type < 100 && NuSpecialExistsFn(&LegoObjs[LegoBlock->Type]) != 0) {
-                    LegoBlock->Obj = &LegoObjs[LegoBlock->Type];
+                    LegoBlock->Obj = &Obj[RandomInt(0, 5)];
+                } else if (LegoBlock->Type < 100 && NuSpecialExistsFn(&Obj[LegoBlock->Type]) != 0) {
+                    LegoBlock->Obj = &Obj[LegoBlock->Type];
                 } else {
                     LegoBlock->Obj = NULL;
                 }
-                LegoBlock->PickRadIndx = SubType;
+                LegoBlock->PickRadIndx = PickupRadiusIndx;
                 LegoBlock++;
             }
         }
@@ -2200,18 +2197,16 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
                 VU_MAGNITUDE(RayDir, fMag);
                 OrigToFi = fMag;
                 if (fMag != 0.0f) {
-                    float InvMag;
-                    InvMag = 1.0f / fMag;
-                    RayDir.x = RayDir.x * InvMag;
-                    RayDir.y = RayDir.y * InvMag;
-                    RayDir.z = RayDir.z * InvMag;
+                    RayDir.x = RayDir.x * (1.0f / fMag);
+                    RayDir.y = RayDir.y * (1.0f / fMag);
+                    RayDir.z = RayDir.z * (1.0f / fMag);
                     Geom *C;
                     C = p->Type >= 0x12 ? SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, 1.0f, OrigToFi, &Result) : SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, OrigToFi, 2, &Result);
                     if (C != NULL) {
                         if (Result.Embedded != 0 && p->Type >= 0x12) {
                             p->Sleeping = 1;
                         } else {
-                            p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + InvMag * OrigToFi * ToFi;
+                            p->NextCollisionTime = (Game.LevelTime - FRAMETIME) + (1.0f / fMag) * OrigToFi * ToFi;
                             if (Game.LevelTime >= p->NextCollisionTime) {
                                 Normal = &Result.HitNormal;
                                 if (Result.HitNormal.y > FLOORNORMALY) {

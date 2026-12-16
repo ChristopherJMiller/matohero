@@ -995,15 +995,13 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                     if (aicreat->max_n_respawns == -1) {
                         max = cr->ai_n_times_spawned + 1;
                     } else {
-                        float a;
-                        a = (float)Game.difficulty * 0.11111111f;
-                        max = (int)((1.0f - a) * aicreat->min_n_respawns + aicreat->max_n_respawns * a);
+                        max = (int)((1.0f - (float)Game.difficulty * 0.11111111f) * aicreat->min_n_respawns + aicreat->max_n_respawns * ((float)Game.difficulty * 0.11111111f));
                     }
                     if (cr->ai_n_times_spawned < max) {
-                        float u;
+                        float t;
                         cinfo->Dead = 0;
-                        u = 1.0f - ((float)Game.difficulty - 1.0f) * 0.11111111f;
-                        cinfo->NextCheckTime = aicreat->max_t_respawn * u + (1.0f - u) * aicreat->min_t_respawn + Game.LevelTime;
+                        t = 1.0f - ((float)Game.difficulty - 1.0f) * 0.11111111f;
+                        cinfo->NextCheckTime = aicreat->max_t_respawn * t + (1.0f - t) * aicreat->min_t_respawn + Game.LevelTime;
                     } else {
                         cinfo->Dead = 1;
                         cinfo->NextCheckTime = 0.0f;
@@ -1070,11 +1068,12 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             if (aicreat->set == 0 || !SetRespawnOffScreen(this, aicreat->set)) {
                 spawnlist.Add(aicreat, cinfo, i);
             } else {
-                float dx;
-                dx = aicreat->pos.x - DAT_00652cbc->Pos.x;
+                float d2xz;
+                float dx = aicreat->pos.x - DAT_00652cbc->Pos.x;
                 float dz = aicreat->pos.z - DAT_00652cbc->Pos.z;
+                d2xz = dx * dx + dz * dz;
                 float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
-                if (!(range * range > dx * dx + dz * dz)) {
+                if (!(range * range > d2xz)) {
                     float r = CData.GetCData(aicreat->aitype)->RADIUS;
                     vMax = VuVec(r, r, r);
                     Mtx.m[3][0] = aicreat->pos.x;
