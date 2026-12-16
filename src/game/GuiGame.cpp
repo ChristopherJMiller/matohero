@@ -4936,16 +4936,12 @@ static char *FlagIconName[6] = {
 // FUNCTION: BIONICLE 0x45e0c0
 void GUI_GetFlagIcon(GUIWindow *caller, void *destination, int param) {
     int i;
-    GUIIcon *icon;
 
     i = caller->GetDepthFromParent();
     if (FlagIcons[i] == NULL) {
-        icon = theGuiMaker->FindIcon(FlagIconName[i]);
-        FlagIcons[i] = icon;
-        *(GUIIcon **)destination = icon;
-    } else {
-        *(GUIIcon **)destination = FlagIcons[i];
+        FlagIcons[i] = theGuiMaker->FindIcon(FlagIconName[i]);
     }
+    *(GUIIcon **)destination = FlagIcons[i];
 }
 
 // FUNCTION: BIONICLE 0x45e510
