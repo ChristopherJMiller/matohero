@@ -3775,11 +3775,9 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
     if (MainInfoWindow != NULL && !MainInfoWindow->active) {
         MainInfoWindow->Activate(Current != 0 && MenuDepth == 2);
     }
-    if (Current != 0 && MenuDepth == 1) {
-        if (SubInfoWindow != NULL && !SubInfoWindow->active) {
-            SubInfoWindow->Activate(1);
-        }
-    } else if (1 != MenuDepth) {
+    if (Current != 0 && MenuDepth == 1 && SubInfoWindow != NULL && !SubInfoWindow->active) {
+        SubInfoWindow->Activate(1);
+    } else if (MenuDepth != 1) {
         if (SubInfoWindow != NULL && SubInfoWindow->active) {
             if (Current != 0 && (Indx != 3 || MenuDepth == 0)) {
                 SubInfoWindow->Activate(0);
