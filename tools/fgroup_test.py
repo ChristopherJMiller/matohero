@@ -269,6 +269,18 @@ def t_product_in_int_cast():
     assert run(o, n)["pairs"] == [] and runp(o, o.replace("[esp + 4]", "[esp + 4]"))["pairs"][0][2]
 
 
+def t_product_through_jump():
+    """--products: a value on the x87 stack survives a forward `jmp` to code reached only by that jump (the
+    original's `fstp st(0)` / `jmp` joins); the chain after the jump is judged, not left unparsed"""
+    a = ["dword ptr [esp + 4]", "dword ptr [esp + 8]", "dword ptr [esp + 0xc]"]
+    o = "fld %s; fmul %s; jmp 0x4; nop; fmul %s; fstp dword ptr [esp]" % tuple(a)
+    same = "fld %s; fmul %s; nop; nop; fmul %s; fstp dword ptr [esp]" % tuple(a)
+    regrouped = "fld %s; fmul %s; nop; nop; fmul %s; fstp dword ptr [esp]" % (a[2], a[1], a[0])
+    assert [v for v, _ in verdicts(runp(o, same))] == ["SAME"], verdicts(runp(o, same))
+    assert [v for v, _ in verdicts(runp(o, regrouped))] == ["DIFFERENT"], verdicts(runp(o, regrouped))
+    assert run(o, same)["pairs"] == []
+
+
 def t_report_format():
     """the lines tools/permbatch.py and tools/explain.py read"""
     import re

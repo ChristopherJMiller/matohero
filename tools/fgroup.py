@@ -678,6 +678,13 @@ class Side:
     # ---- joins
     def join(self, i):
         preds = self.pend.pop(i, [])
+        stacks = self.pendst.pop(i, [])
+        if self.ftol and (not self.live or not self.st) and stacks and stacks[0] and all(len(x) == len(stacks[0]) for x in stacks):
+            # code reached only by jumps that agree on the x87 stack's depth: an entry the paths agree on is
+            # kept, one they do not is a value the code does not name (a leaf no other leaf pairs with)
+            self.st[:] = [stacks[0][k] if all(canon(x[k][0]) == canon(stacks[0][k][0]) for x in stacks) else
+                          (Leaf("<join %d>" % k, (self.N(("xphi", self.tag, i, k)), 0), None, i), frozenset([i]))
+                          for k in range(len(stacks[0]))]
         if self.live:
             preds.append((self.reg, self.slot, self.spill))
         self.live = True
@@ -740,6 +747,10 @@ class Side:
 
     def x87(self, i, mn, ops, src):
         st, N = self.st, self.N
+        if self.ftol and mn.startswith("j"):  # --products: a forward jump hands its stack to the target (see join)
+            t = self.target.get(i)
+            if t is not None and t > i:
+                self.pendst[t].append(list(st))
         if mn in ("jmp", "ret", "retn"):
             st.clear()
             self.fret = None
@@ -999,6 +1010,7 @@ class Side:
         self.ncall, self.nphi = collections.Counter(), collections.Counter()
         self.lastcall = self.lastpush = -1
         self.pend, self.live = collections.defaultdict(list), True
+        self.pendst = collections.defaultdict(list)
         self.st, self.fret, self.recs, self.bad = [], None, [], 0
         src = None
         for i, (mn, ops) in enumerate(self.parsed):
