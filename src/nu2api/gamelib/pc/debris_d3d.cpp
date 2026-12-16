@@ -67,7 +67,6 @@ extern "C" void NuRndrFlushPrims(void) {
     int i;
     UINT pass;
     void *data;
-    DEBRISBATCH *batch;
 
     if (!pc_app_active && !pc_render_inactive) {
         debris_nverts = 0;
@@ -77,10 +76,10 @@ extern "C" void NuRndrFlushPrims(void) {
     if (NULL == debris_vb) {
         DebrisCreateD3DBuffers();
     }
-    fx = pc_effects[1].effect;
     if (debris_nverts == 0) {
         return;
     }
+    fx = pc_effects[1].effect;
     if (fx == NULL) {
         debris_nverts = 0;
         debris_nbatches = 0;
@@ -119,27 +118,26 @@ extern "C" void NuRndrFlushPrims(void) {
     for (pass = 0; pass < npasses; pass++) {
         fx->BeginPass(pass);
         for (i = 0; i < debris_nbatches; i++) {
-            batch = &debris_batches[i];
-            if (!batch->glass && batch->nverts > 0) {
-                NuTexSetMtl(&batch->mtl);
-                NuMtlSetRenderStates(&batch->mtl);
+            if (!debris_batches[i].glass && debris_batches[i].nverts > 0) {
+                NuTexSetMtl(&debris_batches[i].mtl);
+                NuMtlSetRenderStates(&debris_batches[i].mtl);
                 d3dSetRenderState(0xe, 0);
                 if (shader_model == 0) {
-                    if (batch->mtl.tid & (short)0x8000) {
-                        d3dSetTexture(0, (IDirect3DBaseTexture9 *)batch->mtl.anim_textures[batch->mtl.tid & 0x7fff]);
+                    if (debris_batches[i].mtl.tid & (short)0x8000) {
+                        d3dSetTexture(0, (IDirect3DBaseTexture9 *)debris_batches[i].mtl.anim_textures[debris_batches[i].mtl.tid & 0x7fff]);
                     } else {
-                        d3dSetTexture(0, (IDirect3DBaseTexture9 *)NuTexGetD3DTexture(batch->mtl.tid));
+                        d3dSetTexture(0, (IDirect3DBaseTexture9 *)NuTexGetD3DTexture(debris_batches[i].mtl.tid));
                     }
                 } else {
-                    if (batch->mtl.tid & (short)0x8000) {
-                        fx->SetTexture("textureDiffuse", batch->mtl.anim_textures[batch->mtl.tid & 0x7fff]);
+                    if (debris_batches[i].mtl.tid & (short)0x8000) {
+                        fx->SetTexture("textureDiffuse", debris_batches[i].mtl.anim_textures[debris_batches[i].mtl.tid & 0x7fff]);
                     } else {
                         // STRING: BIONICLE 0x5dfde4
-                        fx->SetTexture("textureDiffuse", NuTexGetD3DTexture(batch->mtl.tid));
+                        fx->SetTexture("textureDiffuse", NuTexGetD3DTexture(debris_batches[i].mtl.tid));
                     }
                 }
                 fx->CommitChanges();
-                d3dDrawPrimitive(4, batch->start, batch->nverts / 3);
+                d3dDrawPrimitive(4, debris_batches[i].start, debris_batches[i].nverts / 3);
             }
         }
         fx->EndPass();
@@ -163,13 +161,12 @@ extern "C" void NuRndrFlushPrims(void) {
         for (pass = 0; pass < npasses; pass++) {
             fx->BeginPass(pass);
             for (i = 0; i < debris_nbatches; i++) {
-                batch = &debris_batches[i];
-                if (batch->glass && batch->nverts > 0) {
-                    NuMtlSetRenderStates(&batch->mtl);
-                    NuMtlSetAlphaTest(&batch->mtl);
+                if (debris_batches[i].glass && debris_batches[i].nverts > 0) {
+                    NuMtlSetRenderStates(&debris_batches[i].mtl);
+                    NuMtlSetAlphaTest(&debris_batches[i].mtl);
                     d3dSetRenderState(0xe, 0);
                     fx->CommitChanges();
-                    d3dDrawPrimitive(4, batch->start, batch->nverts / 3);
+                    d3dDrawPrimitive(4, debris_batches[i].start, debris_batches[i].nverts / 3);
                 }
             }
             fx->EndPass();
