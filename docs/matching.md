@@ -3635,6 +3635,34 @@ exact; `tools/permute.py` automates some of them.
       broke eduiAddTextPickEnt (100% to 82%).
     - **Permute at 90-98% rarely helps.** One hit in 34 runs: a swap of two independent statements
       (GenerateDynamicEllipse_).
+  - **Round 32 (2026-12-16).** Lessons from this round:
+    - **MSVC regroups unparenthesised float product chains.** FPSPlayer::ProcessMove's `prev * Turn *
+      TurnSpeedScale * MainTurnSpeed` compiled as `((prev * MainTurnSpeed) * TurnSpeedScale) * Turn`. The
+      original multiplies left to right. Writing out the parentheses C already implies, `((prev * Turn) *
+      TurnSpeedScale) * MainTurnSpeed`, gives the original's order. A product's rounding depends on its grouping,
+      so this is a behaviour difference. fgroup checks only sums: check product order by reading the fld/fmul
+      chain.
+    - **A tail the PS2 writes in each arm predicts MSVC's register phase.** AIMoveToDestination's PS2 code stores
+      `goalr` and returns in an else arm, where ours shared one join store. Writing the store in each arm fixed a
+      register rotation in the blocks before it (+2 points). Such a rotation carries forward, so chase the first
+      divergence and the later ones often fix themselves.
+    - **A local the PS2 reuses as a flag is the original's shape, not a goto.** AIMoveToDestination reuses
+      `used_intersection` to skip the left test once the right one wins. Each arm copies into `tgtp` and one
+      store ends the function.
+    - **Block-scope floats share the slot of a function-level float whose block has closed.** Putting
+      ProcessMove's Scale in a `{}` of its own let SumAbs, absMoveSpeed, FabsMoveSpeed and `f` share its slot,
+      as the original's one 32-reference slot does (+2 points). tools/slots.py's per-slot reference lists, on
+      both sides, show which of our locals the original keeps as one.
+    - **A stand-in local can fold into the PS2 local whose slot the original shares.** ProcessMove's SideSum and
+      SpeedSqr went into MaxTurn and `f`. Check that every reuse comes after the old value's last read.
+    - **Some register assignments sit on a knife edge.** In Help::ProcessHints, writing any of the three
+      remaining places the original's way (two `= 0` stores and the PS2's tail) swaps edi and ebp across the
+      whole function. Hold the faithful version until the colouring lever is found.
+    - **No source lever found for a tail merge's direction.** AISysGetPathPos's fourth inline site merges two
+      arms the other way from the original's. 71 permmoves variants and about 400 permute shuffles left it as it
+      was.
+    - **Run permute in one worker at a time.** A 4.6 GB permute run held MemAvailable at tools/jobslot's 6 GB
+      gate and stalled every other worker's builds.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

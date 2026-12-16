@@ -1132,6 +1132,28 @@ portable platform layer for Linux.
     others); and value folding (GenericDamage's final return).
 
   6251, unchanged.
+- **Round 32 (2026-12-16): one long pass on each of four large near misses (four workers, about 2.5 hours
+  each).** One behaviour difference fixed, a rounding difference in FPSPlayer::ProcessMove. No count change.
+  - AIMoveToDestination went from 91.4% to 95.3%. Its tail now has the PS2's shape: the PS2's
+    `used_intersection` reused as a flag in place of a goto, `goalr = X; return` written in each arm, and the
+    node chain's arms all setting `node` before `dir`.
+  - FPSPlayer::ProcessMove went from 87.0% to 91.2%.
+    - The fix: the AngMomY product chain is parenthesised into the original's order. MSVC had regrouped the
+      unparenthesised chain.
+    - Shape changes: Scale in a block of its own, so later block-scope floats share its slot as in the
+      original. The stand-in locals SideSum and SpeedSqr are folded into MaxTurn and f, the original's slots;
+      each reuse comes after the old value's last read. One more product fix lowers the score and is held for
+      Chris.
+  - Help::ProcessHints (96.6%) and AISysGetPathPos (97.7%) did not move.
+    - ProcessHints: writing any of its three remaining places the original's way swaps two registers across the
+      whole function (82-84%). The three-way version is held in build/scratch/held/ProcessHints.diff.
+    - AISysGetPathPos: only one inline site's tail merge, which runs the other way from the original's, stops
+      dfequiv proving it same_code. No source lever was found in 71 variants and about 400 permute shuffles.
+  - Builds stalled for about 25 minutes on tools/jobslot's 6 GB memory gate while one worker's permute run held
+    4.6 GB.
+  - Smoke passed, with coverage 2818.
+
+  6251, unchanged.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -5871,6 +5893,11 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   and the PS2 (`move $20,$zero` at 0x277744) zero it. Removing our `ClosestBody = 0;` gives the original's
   structure, but two frame slots swap and the score falls to 95.0%. Kept as is; the diff is in
   build/scratch/held/DynoScene_RayCast.diff. OldRayCast and SphereCast may have the same pattern.
+- **A rounding fix that lowers a score (2026-12-16, round 32):** FPSPlayer::ProcessMove (0x494fb0, 91.2%) computes
+  `(int)(f * AngMomY * FRAMETIME)` as `(FRAMETIME * AngMomY) * f`: MSVC regroups an unparenthesised float product
+  chain. The original at 0x495815 has `(f * AngMomY) * FRAMETIME`. Parenthesised, the instructions match, but
+  DeltaAngY's slot moves and the score falls to 90.8%; a permute run found nothing to recover it. The same
+  question as the entries above. The diff is in build/scratch/held/ProcessMove-frametime-grouping.diff.
 - Whether to send reccmp's maintainers the function-local static fix (publishing): the draft is
   build/scratch/r3/lstatic/reccmp-pr-draft.md; until then tools/reccmp_fixes.py applies it locally.
 
