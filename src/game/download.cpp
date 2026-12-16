@@ -3771,19 +3771,15 @@ void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data)
     VuMtx OriginalMtx;
     VuMtx TempMtx;
     VuVec ScaleVec;
-    VuVec RegenVecB;
     VuVec RegenVecA;
+    VuVec RegenVecB;
     float UseSeekSpeedRatio;
-    float fDot;
-    float fDot4;
-    float fDot5;
-    float fDot6;
     float s;
 
     Indx = (int)Data;
     Joint = &NewWeaponJoint[CurrentWeaponAimType][Indx];
     UseSeekSpeedRatio = (1.0f - WeaponAimQuickSeekVal) * Joint->SeekSpeedRatio + WeaponAimQuickSeekVal;
-    if (Joint->SeekSpeedRatio > UseSeekSpeedRatio) {
+    if (UseSeekSpeedRatio < Joint->SeekSpeedRatio) {
         UseSeekSpeedRatio = Joint->SeekSpeedRatio;
     }
     s = WeaponAimScale;
@@ -3806,16 +3802,16 @@ void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data)
     if (ALLOWIT != 0) {
         NewSeekHalfLife(&Joint->TargetVec, &WeaponAimDirLoc, CALCPOW_0_05f * UseSeekSpeedRatio + (1.0f - UseSeekSpeedRatio) * CALCPOW_1_0f);
         RegenVecB.x = ROW(TempMtx, 0).Dot(ROW(TempMtx, 2));
-        fDot4 = ROW(TempMtx, 1).Dot(ROW(TempMtx, 2));
-        fDot5 = ROW(TempMtx, 2).Dot(ROW(TempMtx, 2));
+        RegenVecB.y = ROW(TempMtx, 1).Dot(ROW(TempMtx, 2));
+        RegenVecB.z = ROW(TempMtx, 2).Dot(ROW(TempMtx, 2));
         RegenVecA.x = ROW(TempMtx, 0).Dot(Joint->TargetVec);
         RegenVecA.y = ROW(TempMtx, 1).Dot(Joint->TargetVec);
-        fDot6 = ROW(TempMtx, 2).Dot(Joint->TargetVec);
-        s = ((1.0f - ScaleVec.z) * fDot5 + Joint->RecoilVec.z * RecoilScale) + ScaleVec.z * fDot6;
+        RegenVecA.z = ROW(TempMtx, 2).Dot(Joint->TargetVec);
+        s = ((1.0f - ScaleVec.z) * RegenVecB.z + Joint->RecoilVec.z * RecoilScale) + ScaleVec.z * RegenVecA.z;
         ROW(TempMtx, 2).x = ROW(TempMtx, 2).x * s;
         ROW(TempMtx, 2).y = ROW(TempMtx, 2).y * s;
         ROW(TempMtx, 2).z = ROW(TempMtx, 2).z * s;
-        VuVecScaleAccum(&ROW(TempMtx, 2), &ROW(TempMtx, 1), ScaleVec.y * RegenVecA.y + Joint->RecoilVec.y * RecoilScale + (1.0f - ScaleVec.y) * fDot4);
+        VuVecScaleAccum(&ROW(TempMtx, 2), &ROW(TempMtx, 1), ScaleVec.y * RegenVecA.y + Joint->RecoilVec.y * RecoilScale + (1.0f - ScaleVec.y) * RegenVecB.y);
         VuVecScaleAccum(&ROW(TempMtx, 2), &ROW(TempMtx, 0), ScaleVec.x * RegenVecA.x + Joint->RecoilVec.x * RecoilScale + (1.0f - ScaleVec.x) * RegenVecB.x);
         NuVecCross((NUVEC *)&ROW(TempMtx, 0), (NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2));
         NuVecCross((NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2), (NUVEC *)&ROW(TempMtx, 0));

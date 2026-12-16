@@ -349,6 +349,27 @@ void NuAnimCurve2SetApplyToMatrix_3(ANI3_ANIMHEADER *animdata, int NodeNum, floa
     Mat->_32 = -Mat->_32;
 }
 
+/* NuMtxCopy as the original inlined it at the identity copies of NuAnimBuffEvaluate_3 (the
+ * copy from the joint's orient stays a call); the header's `static` one is never inlined. */
+static __forceinline void NuMtxCopyInl(NUMTX *dst, NUMTX *src) {
+    dst->_00 = src->_00;
+    dst->_01 = src->_01;
+    dst->_02 = src->_02;
+    dst->_03 = src->_03;
+    dst->_10 = src->_10;
+    dst->_11 = src->_11;
+    dst->_12 = src->_12;
+    dst->_13 = src->_13;
+    dst->_20 = src->_20;
+    dst->_21 = src->_21;
+    dst->_22 = src->_22;
+    dst->_23 = src->_23;
+    dst->_30 = src->_30;
+    dst->_31 = src->_31;
+    dst->_32 = src->_32;
+    dst->_33 = src->_33;
+}
+
 /* Builds each joint's world matrix from the buffer's channels (curve set flags: 1
  * rotate, 0x20 the joint's orientation, 8 scale, 0x10 undo the parent's scale, 2
  * translate, 0x40 root scale 1), mirrored in z and multiplied by its parent's. The
@@ -357,13 +378,10 @@ void NuAnimCurve2SetApplyToMatrix_3(ANI3_ANIMHEADER *animdata, int NodeNum, floa
  * nodes get identity. The callbacks are one-shot. */
 // FUNCTION: BIONICLE 0x553070
 void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_array, ANI3_ANIMHEADER *animdata, ANI3_ANIMHEADER *animdata2, nuhgobjevalanimblendrootfn *rootfn, NUVEC *loc_off, void *rootdata) {
-    NUVEC t;
     NUJOINT *ajoint;
     int i;
     NUMTX *WT;
     NUVEC *scale;
-    /* The original's frame is 8-aligned (and esp, -8); some 8-byte local is behind it. */
-    __declspec(align(8)) NUVEC trans1;
     NUVEC *parentscale;
     // GLOBAL: BIONICLE 0x3491090
     static NUVEC scale_array[256];
@@ -371,12 +389,16 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
     char curvesetflags;
     unsigned char *pCurveSetFlags;
     NUANIMBUFF *anim_buff;
-    NUVEC r;
-    NUANGVEC rf;
     int NumJoints;
     int Parent;
-    void *cb_data_array[256];
     int cindex;
+    /* The original's frame is 8-aligned (and esp, -8); some 8-byte local is behind it. The alignment sits on
+     * cb_data_array, the frame's first local, since the original's trans1 (0x34) is not 8-aligned. */
+    __declspec(align(8)) void *cb_data_array[256];
+    NUVEC r;
+    NUANGVEC rf;
+    NUVEC t;
+    NUVEC trans1;
     NUVEC inv_scale;
 
     anim_buff = anim_buff2 != NULL ? anim_buff2 : globalbuffer;
@@ -408,10 +430,10 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
         if (curvesetflags & 1) {
             r.x = ajoint->r.x;
             r.y = ajoint->r.y;
-            rf.y = r.y * 10430.378f;
             r.z = ajoint->r.z;
-            rf.z = 10430.378f * r.z;
             rf.x = 10430.378f * r.x;
+            rf.y = r.y * 10430.378f;
+            rf.z = 10430.378f * r.z;
             NuMtxSetRotateXYZVU0(WT, &rf);
             if (curvesetflags & 0x20) {
                 NuMtxMulRVU0(WT, WT, &jointdata->orient);
@@ -419,15 +441,17 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
         } else if (curvesetflags & 0x20) {
             NuMtxCopy(WT, &jointdata->orient);
         } else {
-            NuMtxCopy(WT, &numtx_identity);
+            NuMtxCopyInl(WT, &numtx_identity);
         }
         scale = &scale_array[i];
         if (curvesetflags & 8) {
-            *scale = ajoint->s;
+            scale->x = ajoint->s.x;
+            scale->y = ajoint->s.y;
+            scale->z = ajoint->s.z;
             NuMtxPreScaleVU0(WT, scale);
             parentscale = &scale_array[Parent];
-            scale->y *= parentscale->y;
             scale->x *= parentscale->x;
+            scale->y *= parentscale->y;
             scale->z *= parentscale->z;
         } else {
             *scale = scale_array[hgobj->joints[i].parent_ix];
@@ -478,7 +502,7 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
         }
     }
     for (; i < hgobj->num_joints; i++, WT++) {
-        NuMtxCopy(WT, &numtx_identity);
+        NuMtxCopyInl(WT, &numtx_identity);
     }
     AnimBuffEvalCB = NULL;
     AnimBuffEvalData = NULL;
