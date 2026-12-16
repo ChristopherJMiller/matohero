@@ -272,7 +272,6 @@ static AIPATHSYS *AIPathSysLoad(int version, NUGSCN *scene, VARIPTR *buff, VARIP
     char specialname[255];
     AIPATHCNX *cnx;
     AIROUTE *sroute;
-    float r;
     int id;
 
     npaths = EdFileReadInt();
@@ -335,9 +334,8 @@ static AIPATHSYS *AIPathSysLoad(int version, NUGSCN *scene, VARIPTR *buff, VARIP
                         pathnode->p.x = EdFileReadFloat();
                         pathnode->p.y = EdFileReadFloat();
                         pathnode->p.z = EdFileReadFloat();
-                        r = EdFileReadFloat();
-                        pathnode->r = r;
-                        pathnode->r2 = r * r;
+                        pathnode->r = EdFileReadFloat();
+                        pathnode->r2 = pathnode->r * pathnode->r;
                         if (version > 7) {
                             pathnode->miny = EdFileReadFloat();
                             pathnode->maxy = EdFileReadFloat();

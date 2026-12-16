@@ -1483,8 +1483,7 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
         DynoSetData *Set;
         Set = Gscene->DynoBlock2;
         if (Set && 9 <= Set->Version) {
-            int i;
-            for (i = 0; i < Set->NumBodies; i++) {
+            for (int i = 0; i < Set->NumBodies; i++) {
                 RigidBody *Body = new RigidBody();
                 Rigids[i] = Body;
                 Geom *Shape = CreateShape(i, Set);
@@ -1513,7 +1512,7 @@ void DynoScene::LoadFromDynoBlock2(NUGSCN *Gscene) {
                     AddBody(Body);
                 }
             }
-            for (i = 0; i < Set->NumConstraints; i++) {
+            for (int i = 0; i < Set->NumConstraints; i++) {
                 VuVec JointAxis;
                 dynoConstraint &C = Set->Constraints[i];
                 VuVec JointPoint;
