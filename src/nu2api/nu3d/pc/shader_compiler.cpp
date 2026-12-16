@@ -63,8 +63,8 @@ const char *ShaderCompilerBase::CompileEffect(PC_SHADER_MATERIAL_FILTER_VIEW *fi
     d->program_count = 0;
     Configure(filter, d);
     d->Expand((ShaderNode *)unknown_20c, NULL);
-    text.length = 0;
     if (!unknown_04) {
+        text.length = 0;
         d->EmitDeclarations(&text);
         start = 0x5000 - text.length;
         out.WriteBytes(start, text.buffer, text.length);
@@ -79,6 +79,7 @@ const char *ShaderCompilerBase::CompileEffect(PC_SHADER_MATERIAL_FILTER_VIEW *fi
         result = out.buffer + start;
         count = out.length - start;
     } else {
+        text.length = 0;
         // STRING: BIONICLE 0x5efe70
         d->AddDefinition("_SHADERBUILDER_DEBUG", NULL, 0);
         d->BindOutputBuffer(&text);
