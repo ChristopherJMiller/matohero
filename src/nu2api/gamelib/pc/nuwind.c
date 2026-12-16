@@ -230,9 +230,9 @@ void NuWindUpdateArray(NUVEC **pos) {
                                 dist2 = tz * tz + tx * tx;
                                 if (f * f <= dist2) {
                                     t10 = (mtx->_32 + mtx->_30) * 8192.0f + NuWindWave;
-                                    tx = ((NU_SIN_LUT((int)t10) * 0.5f + 1.0f) * WindVec.x * mtx->_33 - mtx->_10) * 0.2f;
+                                    tx = (((NU_SIN_LUT((int)t10) * 0.5f + 1.0f) * WindVec.x) * mtx->_33 - mtx->_10) * 0.2f;
                                     t12 = t10 + 16384.0f;
-                                    tz = ((NU_SIN_LUT((int)t12) * 0.5f + 1.0f) * WindVec.z * mtx->_33 - mtx->_12) * 0.2f;
+                                    tz = (((NU_SIN_LUT((int)t12) * 0.5f + 1.0f) * WindVec.z) * mtx->_33 - mtx->_12) * 0.2f;
                                     dist2 = tz * tz + tx * tx;
                                     if (dist2 > 0.000144f) {
                                         dist2 = 0.012f / NuFsqrt(dist2);
@@ -285,7 +285,7 @@ void NuWindUpdateArray(NUVEC **pos) {
                                 if (d < 0.19f) {
                                     d = 0.19f;
                                 }
-                                mtx->_11 = mtx->_33 / grp->wind * d;
+                                mtx->_11 = (mtx->_33 / grp->wind) * d;
                             }
                         } else {
                             mtx = grp->mtx;

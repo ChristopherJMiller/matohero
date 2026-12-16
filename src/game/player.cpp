@@ -4852,7 +4852,7 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     NewSeekHalfLife(&TurnSpeedScale, f * Scale, CALCPOW_0_2f);
     prev = TurnAngRate * ZoomLookScale;
     NewSeekHalfLife(&AngMomY, ((prev * Turn) * TurnSpeedScale) * MainTurnSpeed, CALCPOW_0_1f);
-    DeltaAngY = DeltaAngY + (int)(f * AngMomY * FRAMETIME);
+    DeltaAngY = DeltaAngY + (int)((f * AngMomY) * FRAMETIME);
     NuMtxCopy((NUMTX *)&NewMtx, &numtx_identity);
     Up = &TerrChar()->Upwards;
     *(VuVec *)&NewMtx.m[1][0] = *Up;

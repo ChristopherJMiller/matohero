@@ -65,10 +65,10 @@ void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, int
     unknown_04 = material;
     flags = f;
     parameter = param;
+    extra = f & 0x10;
     stage = f & 3;
     desc = d;
-    extra = f & 0x10;
-    a = stage != 0 && (d->bits.group_a || d->fb.blend) && !IsPlain(d->bits);
+    a = extra && (d->bits.group_a || d->fb.blend) && !IsPlain(d->bits);
     unknown_10 = a;
     b = (f & 0x20) && !IsPlain(d->bits);
     c = stage == 0;

@@ -1346,11 +1346,11 @@ static void ReadSplineSet(NUFILE fh) {
         gscene->splines[n].pts = NuGScnBufferAllocAligned(gscene->splines[n].ptsize * gscene->splines[n].len, 4);
         dptr.voidptr = gscene->splines[n].pts;
         for (m = 0; m < gscene->splines[n].len; m++) {
-            dptr.u8 += gscene->splines[n].ptsize;
             dptr.f32[0] = ptr.f32[0];
-            dptr.f32[2] = ptr.f32[2];
-            ptr.u8 += sizeof(NUVEC);
             dptr.f32[1] = ptr.f32[1];
+            dptr.f32[2] = ptr.f32[2];
+            dptr.u8 += gscene->splines[n].ptsize;
+            ptr.u8 += sizeof(NUVEC);
         }
     }
     if (buffer_tmpstart.voidptr == NULL) {
