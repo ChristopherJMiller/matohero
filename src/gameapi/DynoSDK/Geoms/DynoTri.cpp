@@ -13,8 +13,10 @@ float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
     VuVec &A = Verts[0];
     VuVec &B = Verts[1];
     VuVec &C = Verts[2];
+    /* ac is declared first so it takes the lower slot, as the original's (ab at +0x40, ac at +0x30). */
+    VuVec ac;
     VuVec ab = SubFwd(B, A);
-    VuVec ac = SubFwd(C, A);
+    ac = SubFwd(C, A);
     VuVec ap = SubFwd(P, A);
     float d1 = ab.x * ap.x + ab.y * ap.y + ab.z * ap.z;
     float d2 = ac.x * ap.x + (ac.y * ap.y + ac.z * ap.z);
@@ -61,12 +63,9 @@ float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
             ClosestPoint = B + (bc.*Mul)(w);
         } else {
             float denom = 1.0f / (va + vb + vc);
-            float w = vc * denom;
             float v = vb * denom;
-            VuVec Q;
-            Q.x = ac.x * w + (v * ab.x + A.x);
-            Q.y = ac.y * w + (ab.y * v + A.y);
-            Q.z = ac.z * w + ab.z * v + A.z;
+            float w = vc * denom;
+            VuVec Q = A + ab * v + ac * w;
             ClosestPoint = Q;
             VuVec D = P - ClosestPoint;
             return D.y * D.y + D.z * D.z + D.x * D.x;
