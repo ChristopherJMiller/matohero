@@ -4049,6 +4049,24 @@ exact; `tools/permute.py` automates some of them.
     - **Locals the PS2 doesn't list can be real temps in the original.** Test removing them; don't assume.
     - **An immediate equal to a function's address is printed as that function's name**, and the mismatch goes
       when code moves (LoadFixPirakaGoldMaterialScene effective -> exact with no change of its own).
+  - **Round 51 (2026-12-16).** Functions at 50-80%.
+    - **A parameter-name pointer advanced in place at its call argument** (`f(pC += 1 + NuStrLen("x"))` in place
+      of `f(pC + 1 + NuStrLen("x"))`) keeps the pointer in a register with the offset folded in, as the
+      original does (Action_SetHealth +33, FaceDirection +18, StrafeAttack +6). Valid only where the pointer is
+      assigned afresh before its next read. Sixteen more such sites remain in gameaiscript.cpp.
+    - **Statement order alone took AIPathNodeDistanceToPathNode from 64% to 97%:** initialisers in the
+      original's order, an index store before its value store, a pointer set before a test that doesn't read
+      it, and the tail as `if (p != NULL) *p = x; return x;`.
+    - **A pointer stand-in for a field** (`v = &s->field; v->x = ...`) shifts register roles. Write the field
+      path (Action_GoToOrigin +25.6).
+    - **A chained int-cast copy** (`*(int*)&a = *(int*)&b = *(int*)&x`) can stand for separate float stores
+      that re-read the source (GenWeapon::Render +18).
+    - **A struct local copied only to be read** (`Pt = Point`) costs score: read through the original, and
+      give an output parameter its own vector where the original has a separate slot (ContactJoint +7).
+    - **A vector passed to a callee:** check whether the original passes a separate temp or advances an
+      existing vector in place. The two can differ in `w` (MeshGeom::Render, a behaviour fix).
+    - **An unsigned byte flag tested `> 0`** compiles to `test; jbe`, and `!= 0` to `test; je`. The jump shows
+      which the original wrote.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

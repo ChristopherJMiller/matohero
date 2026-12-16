@@ -1572,6 +1572,30 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2836.
 
   6299.
+- **Round 51 (2026-12-16): the last functions at 50-80% not in a worker's list since round 40 (four workers,
+  40 functions, 240 B to 6 KB).**
+  - **A behaviour fix: MeshGeom::Render**, 55% -> exact. It now passes the normal advanced in place by the
+    triangle's midpoint, with `w = 1`, as the original and the PS2 do. Ours passed a separate tip vector whose
+    `w` was never set.
+  - **Large gains with no behaviour difference:**
+    - AIPathNodeDistanceToPathNode 64% -> 97%: statement order.
+    - Action_SetHealth 52% -> 85%, Action_FaceDirection 65% -> 83%, Action_StrafeAttack 65% -> 71%: the
+      parameter-name pointer advanced in place at its call argument (`pC += 1 + NuStrLen(..)`). Sixteen more
+      such sites remain in gameaiscript.cpp.
+    - Action_GoToOrigin 56% -> 82%: a field path in place of a pointer stand-in, the PS2's `goalrange`, and
+      one shared `return 0`.
+    - GenWeapon::Render 61% -> 80%: three float stores in place of a chained int-cast copy.
+    - NuPartSetRepeatBox 56% -> 73%, ContactJoint::AddConstraints 62% -> 69%, MeshGeom::GetMinMax 50% -> 54%,
+      and three smaller ones.
+  - **LoadFixPirakaMaterialScene went from exact to effective** with no change of its own: an immediate now
+    equals a function's address in our build and is printed as its name. It stays counted.
+  - **Every worker handed back at 25-28 minutes despite the clock rule**, which points to their context
+    running out rather than misjudged time. Sent back, the game worker found 57 more points; the large-function
+    worker found nothing.
+  - /nix/store rose from 40% to 54% during the round.
+  - Smoke passed, with coverage 2836.
+
+  6300.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
