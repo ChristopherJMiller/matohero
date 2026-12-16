@@ -1260,6 +1260,7 @@ void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *
     int iterations;
     int index;
     float lastvspart;
+    float emitdt;
     NUVEC4 pos4;
     NUVEC4 extent;
 
@@ -1443,7 +1444,8 @@ void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *
                         break;
                     }
                     if (emitmom != NULL) {
-                        NuVecAddScale((NUVEC *)&dkey->toffx, pos, emitmom, nextemit - endtime);
+                        emitdt = nextemit - endtime;
+                        NuVecAddScale((NUVEC *)&dkey->toffx, pos, emitmom, emitdt);
                     } else {
                         dkey->toffy = pos->y;
                         dkey->toffx = pos->x;
