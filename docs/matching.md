@@ -4106,6 +4106,20 @@ exact; `tools/permute.py` automates some of them.
       NuRndrBurstObjAdd's three pointers.
     - **reccmp's effective match can come with a much lower raw score** (AIPathNodeUpdatePos 95% -> 73%,
       effective): tools/progress.py counts it, and tools/regress.py flags the drop.
+  - **Round 54 (2026-12-16).** Round 53's levers searched for.
+    - **A store followed by a read-back** (`T[i] = f(); *dst = T[i];`) can be what the original does where ours
+      holds the value in a local (GUI_GetFlagIcon, to exact).
+    - **A "global" read by one `fcomp` may be a constant-pool entry.** Check its section: in .rdata it is a
+      literal (FPSPlayer::Terrain, `0.99f` at 0x5c878c, now counted).
+    - **A comma-expression clamp** (`x < (b = lo) || (b = hi, x > b)`) costs about 12 points against
+      `if (x < lo) x = lo; else if (x > hi) x = hi;` (NewMenu).
+    - **Test the global before setting the local:** `if (G->f) { p = G; ...` where the original tests [G]
+      directly and loads its address after the jump (AiLocatorGroupSys::Reset +3).
+    - **Pointer stand-ins and late declarations are usually score-neutral** a second time round. They paid only
+      where they changed the order of a store.
+    - **A dead 16-byte VuVec temporary** (only its w or z stored; frame 0x10-0x20 larger) appears in four
+      originals (DayNightStuff::CheckSplines and ::Process, AmbSfxMgr::CheckSplines, ManageAICreatures). Not
+      reproduced yet.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

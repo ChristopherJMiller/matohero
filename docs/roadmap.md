@@ -1646,6 +1646,26 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2838.
 
   6305.
+- **Round 54 (2026-12-16): round 53's levers searched for.** build/scratch/levers54.py finds pointer
+  locals into a vector or matrix and vectors declared, then assigned from a call. Three workers took those
+  31 functions and the rest of round 53's stand-in list (57 in all, 45-99%).
+  - **New count:**
+    - GUI_GetFlagIcon 72% -> exact: the icon stored into its table and read back from it.
+    - FPSPlayer::Terrain, now counted (effective) after two small changes in rounds 53 and 54. The second
+      replaced a "global" with the literal 0.99f: the original reads 0x5c878c, a constant-pool entry in
+      .rdata, which had been annotated as a static variable.
+    - AIPathNodeUpdatePos (effective), held in round 53 and merged on Chris's approval at a raw 72.8%.
+  - **Other gains:** NewMenu 62% -> 75% (if/else-if clamps in place of a comma-expression bound) and
+    AiLocatorGroupSys::Reset 78% -> 82% (the global tested before the local is set). No behaviour difference
+    anywhere.
+  - **The two levers rarely paid off a second time.** Pointer stand-ins were removed in eight more functions,
+    almost all score-neutral. Moving a declaration to its assignment lowered as many scores as it raised.
+  - **A lead for four functions:** each original keeps a dead 16-byte VuVec temporary (frame 0x10-0x20
+    larger): DayNightStuff::CheckSplines and ::Process, AmbSfxMgr::CheckSplines, and ManageAICreatures'
+    first `vPos`. No source form tried reproduces it.
+  - Smoke passed, with coverage 2838.
+
+  6308.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6329,12 +6349,6 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Needs from Chris
 
-- **Count AIPathNodeUpdatePos at a lower raw score? (2026-12-16, round 53).** Dropping the stand-in `other` (the PS2
-  entry 0x2afe10 lists no such local) and choosing node2 in each arm of `if (cnx->ix[0] == ix)` makes the function
-  a reccmp effective match: counted, 6305 -> 6306 functions, 747 more bytes. Its raw similarity falls from 94.68% to
-  72.80%, which tools/regress.py flags as a drop. The behaviour is the same (the same node on every path). Earlier
-  rounds kept honest drops from stand-in removals; this one is held because it is a regress drop.
-  Diff: build/scratch/held/AIPathNodeUpdatePos.diff.
 - **Count commuted x87 memory operands as the same code? (2026-12-15, strategy audit 3, build/scratch/audit3/report.md
   section 2b).** 19 functions are proven equivalent by tools/dfequiv.py and differ only in one or two pairs like
   `fld [R]; fmul [R+IMM]` against `fld [R+IMM]; fmul [R]`: the two memory operands of a commutative float operation
@@ -6430,6 +6444,12 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Decisions
 
+- **2026-12-16: AIPathNodeUpdatePos merged at a lower raw score.** Chris approved it (asked with the question
+  tool). With the stand-in dropped the function counts as an effective match, though its raw similarity
+  falls from 94.68% to 72.80%, which tools/regress.py flags. tools/workspace.py has no override for a drop,
+  so the staging commit was made with its own helpers once regress showed that drop and nothing else.
+  The same day Chris approved one plain nix-collect-garbage after round 54, and asked that the loop keep
+  running while /home/dev fills, with workers stopping below 5 GB free.
 - 2026-09-30: GPL-3.0, so code can be ported from opensagadev/saga.
 - 2026-09-30: hook-DLL approach for in-game testing before the decomp is complete.
 - 2026-09-30: commits stay local (no remote yet). **Superseded 2026-11-29:** Chris asked to commit
