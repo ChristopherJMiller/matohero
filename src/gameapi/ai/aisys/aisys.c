@@ -2642,13 +2642,15 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
             }
         } else {
             ai->goalp = ai->dest_pos;
+            ai->goalr = ai->dest_radius;
+            return;
         }
         ai->goalr = ai->dest_radius;
         return;
     }
     if (obj_cnx->ix[0] == dest_cnx->ix[0]) {
-        dir = 0;
         node = path->nodes + obj_cnx->ix[0];
+        dir = 0;
     } else if (obj_cnx->ix[0] == dest_cnx->ix[1]) {
         node = &path->nodes[obj_cnx->ix[0]];
         dir = 1;
@@ -2704,37 +2706,30 @@ void AIMoveToDestination(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, int grou
     }
     used_intersection = CalculateIntersection(aisys, ai, apiobj, obj_cnx, nextcnx);
     if (used_intersection) {
+        used_intersection = 0;
         if (ai->intersection_right_valid) {
-            ip = &ai->intersection_right;
-            NuVecSub(&dp_dest, ip, objpos);
+            NuVecSub(&dp_dest, &ai->intersection_right, objpos);
             ang1 = NuAtan2D(dp_dest.x, dp_dest.z);
             NuVecSub(&dp_dest, &tgtp, objpos);
             ang2 = NuAtan2D(dp_dest.x, dp_dest.z);
             if (NuAngSub(ang2, ang1) < 0) {
-                goto use_ip;
+                tgtp = ai->intersection_right;
+                used_intersection = 1;
+                ai->no_min_speed = 1;
             }
         }
-        if (ai->intersection_left_valid) {
-            ip = &ai->intersection_left;
-            NuVecSub(&dp_dest, ip, objpos);
+        if (!used_intersection && ai->intersection_left_valid) {
+            NuVecSub(&dp_dest, &ai->intersection_left, objpos);
             ang1 = NuAtan2D(dp_dest.x, dp_dest.z);
             NuVecSub(&dp_dest, &tgtp, objpos);
             ang2 = NuAtan2D(dp_dest.x, dp_dest.z);
             if (NuAngSub(ang2, ang1) > 0) {
-            use_ip:
-                dp = *ip;
+                tgtp = ai->intersection_left;
                 ai->no_min_speed = 1;
-                ai->goalp = dp;
-                ai->goalr = 0.0f;
-                return;
             }
         }
     } else {
-        ip = &path->nodes[nextcnx->ix[dir]].p;
-        tgtp = *ip;
-        ai->goalp = tgtp;
-        ai->goalr = 0.0f;
-        return;
+        tgtp = path->nodes[nextcnx->ix[dir]].p;
     }
     ai->goalp = tgtp;
     ai->goalr = 0.0f;
