@@ -157,14 +157,12 @@ typedef struct nughgbufpc_s {
 void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end) {
     int *hdr;
     NUGHGTEXPC *tex;
-    NUGHGTEXPC *tex0;
     char *data;
     int i;
     int j;
 
     hdr = pptr->s32;
     tex = (NUGHGTEXPC *)((char *)hdr + hdr[2]);
-    tex0 = tex;
     data = (char *)hdr + hdr[3];
     hgobj->tids = NULL;
     hgobj->numtid = 0;
@@ -176,34 +174,31 @@ void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR en
             do {
                 PCFrameLock();
                 hgobj->d3d_textures[i] = NULL;
-                if (tex->id < 0) {
-                    tex->id = -tex->id;
-                    d3dCreateCubeTextureFromMemory(data + tex->offset, tex[1].offset - tex->offset, &hgobj->d3d_textures[i]);
+                if (tex[i].id < 0) {
+                    tex[i].id = -tex[i].id;
+                    d3dCreateCubeTextureFromMemory(data + tex[i].offset, tex[i + 1].offset - tex[i].offset, &hgobj->d3d_textures[i]);
                     hgobj->d3d_textures[i + 1] = NULL;
                     hgobj->d3d_textures[i + 2] = NULL;
                     hgobj->d3d_textures[i + 3] = NULL;
                     hgobj->d3d_textures[i + 4] = NULL;
                     hgobj->d3d_textures[i + 5] = NULL;
                     i += 5;
-                    tex += 5;
                 } else {
-                    d3dCreateTextureFromMemory(data + tex->offset, tex[1].offset - tex->offset, &hgobj->d3d_textures[i]);
+                    d3dCreateTextureFromMemory(data + tex[i].offset, tex[i + 1].offset - tex[i].offset, &hgobj->d3d_textures[i]);
                 }
                 PCFrameUnlock();
                 i++;
-                tex++;
             } while (i < hdr[0] - 1);
         }
         if (i < hdr[0]) {
             PCFrameLock();
             hgobj->d3d_textures[i] = NULL;
-            tex = &tex0[i];
-            if (tex->id < 0) {
-                tex->id = -tex->id;
-                d3dCreateCubeTextureFromMemory(data + tex->offset, hdr[4] - tex->offset, &hgobj->d3d_textures[i]);
+            if (tex[i].id < 0) {
+                tex[i].id = -tex[i].id;
+                d3dCreateCubeTextureFromMemory(data + tex[i].offset, hdr[4] - tex[i].offset, &hgobj->d3d_textures[i]);
                 PCFrameUnlock();
             } else {
-                d3dCreateTextureFromMemory(data + tex->offset, hdr[4] - tex->offset, &hgobj->d3d_textures[i]);
+                d3dCreateTextureFromMemory(data + tex[i].offset, hdr[4] - tex[i].offset, &hgobj->d3d_textures[i]);
                 PCFrameUnlock();
             }
         }

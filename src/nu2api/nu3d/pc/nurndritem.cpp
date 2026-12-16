@@ -522,7 +522,7 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
                 fx->effect->SetMatrix(fx->params[PCFX_MTXWORLD].handle,
                                       (D3DMATRIX *)((char *)item->unknown_1c + offset));
                 if (alphas != NULL) {
-                    v[0] = alphas[n];
+                    v[3] = alphas[n];
                 }
                 fx = &pc_effects[item->effect];
                 fx->effect->SetVector(fx->params[PCFX_ALPHAANIMUV].handle, v);
