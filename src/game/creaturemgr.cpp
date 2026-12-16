@@ -250,8 +250,7 @@ void CreatureManager::ProcessLocatorLOS() {
                 loc = (LOSLOCATOR *)lgsys->groups[m_LOSLocatorGroup].locators[m_LOSLocatorIx];
                 if (loc != NULL) {
                     *(NUVEC *)&p = loc->pos;
-                    VuVec r = SubRaised(p, cr0->GetPos());
-                    dv = r;
+                    dv = SubRaised(p, cr0->GetPos());
                     VuVec v;
                     v = dv;
                     float fMagSqr = dv.z * dv.z + dv.y * dv.y + dv.x * dv.x;

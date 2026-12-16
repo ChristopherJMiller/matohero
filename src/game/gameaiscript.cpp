@@ -5336,9 +5336,6 @@ GAMEACT(MoveToLocator) {
 // FUNCTION: BIONICLE 0x443900
 GAMEACT(FollowSpline) {
     Creature *cr;
-    unsigned char &splineix = processor->action_data1;
-    float &range = processor->action_data4;
-    float &search = processor->action_data5;
     VuVec pnt;
     VuVec pos;
     char *c;
@@ -5346,6 +5343,9 @@ GAMEACT(FollowSpline) {
     int i;
 
     if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai))->aispline != NULL) {
+        unsigned char &splineix = processor->action_data1;
+        float &range = processor->action_data4;
+        float &search = processor->action_data5;
         if (init) {
             splineix = 0;
             name = NULL;
@@ -5372,8 +5372,10 @@ GAMEACT(FollowSpline) {
             processor->action_data3 = name;
         }
         name = (char *)processor->action_data3;
-        VuVec dv = cr->GetFootPos();
-        pos = dv - ((BIOSPLINE *)cr->aispline)->Points[splineix];
+        {
+            VuVec dv = cr->GetFootPos();
+            pos = dv - ((BIOSPLINE *)cr->aispline)->Points[splineix];
+        }
         if (pos.x * pos.x + pos.y * pos.y + pos.z * pos.z < range * range) {
             splineix++;
             if (splineix >= ((BIOSPLINE *)cr->aispline)->NumPoints) {
@@ -5386,7 +5388,7 @@ GAMEACT(FollowSpline) {
         }
         if (pnt.y > range || pnt.y < -range) {
             NuVecInvMtxTransform((NUVEC *)&pnt, (NUVEC *)&((BIOSPLINE *)cr->aispline)->Points[splineix], (NUMTX *)&TERRCHAR(cr)->Mtx);
-            pnt.z = pnt.z - (range + 1.0f);
+            pnt.z -= range + 1.0f;
             NuVecMtxTransform((NUVEC *)&pnt, (NUVEC *)&pnt, (NUMTX *)&TERRCHAR(cr)->Mtx);
         } else {
             pnt = ((BIOSPLINE *)cr->aispline)->Points[splineix];
