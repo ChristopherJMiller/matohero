@@ -3825,6 +3825,27 @@ exact; `tools/permute.py` automates some of them.
     - **Check a "same code, different score" claim from reccmp's own diff.** Take our address from the
       `@@ -0xORIG,N +0xOURS,M @@` header: a map-symbol lookup can find the wrong function.
     - **Declaration order of locals** moved neither slots nor registers in five functions.
+  - **Round 41 (2026-12-16).** Functions at 65-72%.
+    - **A held behaviour fix can be recovered by a different source form**, not by statement order.
+      NewDefaultMove's `r.y; Target2 = r; r.x; r.z` (uninitialised x and z) became
+      `Target2 = LocalMoveDir * Speed`. The original's code is the inline operator's temp at esp+0x40 and a
+      four-word copy, and the score rose 69.7% -> 72.9% with the bug fixed.
+    - **A memset among scalar global stores:** its source position decides where MSVC loads a shared constant
+      and which register holds the zero. Try every position: three of nine were exact (NuRndrInitDefaults,
+      and NuRndrEndScene with the same inlined body).
+    - **An inlined helper's field reads follow the original's load order** (NuGobjDestroy: `geom` before
+      `faceon`, exact).
+    - **Entry stores show which locals have initialisers.** `mov [esp+x], 0` or `mov reg, 1` at entry is a
+      declaration initialiser (PCRndrBloom's surfaces[], source and passes). A local with no entry store loses
+      its initialiser, once you have checked it is assigned before every read.
+    - **The PS2's int flag in place of a copied zero.** `Override = Body` with `Body = 0` const-folds to
+      `xor eax,eax`. The PS2's HitFlash, set to 0 at the top and to 1 in the cases, keeps the original's slot
+      (FPSPlayer::Render).
+    - **The PS2's loop variables in place of invented induction pairs.** `lp` 0..7 and `lp2` from 0 by
+      0x1000, with the offsets in the indices, where ours had Fold/Lat and Ang/Last (RenderEllipse). A
+      repeated table operand the original holds in a register is a `float *` local.
+    - **Commutative product operand order is not chosen by the source.** In MtxMul3, swapping both operands
+      of a product gave a byte-identical build.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

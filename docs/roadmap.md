@@ -1333,6 +1333,27 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2820.
 
   6261.
+- **Round 41 (2026-12-16): functions at 65-72% not in any worker list since round 32 (four workers, 42
+  functions).**
+  - **Three new exact matches:**
+    - **NuRndrInitDefaults and NuRndrEndScene**, which share one inlined body. The memset's position among
+      the scalar stores decides where the shared constant is loaded.
+    - **NuGobjDestroyAll.** The inlined NuGobjDestroy reads `geom` before `faceon`.
+  - **One held behaviour fix, recovered.** Creature::NewDefaultMove passed uninitialised x and z for its
+    movement target: the permuter's order bug, held since 2026-12-05 because restoring the order cost 0.6
+    points. Written as `Target2 = LocalMoveDir * Speed`, the fix *raises* the score from 69.7% to 72.9%. The
+    original's code is the inline `VuVec::operator*`'s temp and copy (0x40e4ef-0x40e54d), so the form was the
+    lever, never the order.
+  - **Other gains**, none changing behaviour:
+    - NuRndrSetSpecularLight, 67% -> 84%;
+    - PCRndrBloom, 66% -> 79%: the original's entry stores show which locals have initialisers;
+    - FPSPlayer::Render, 71% -> 73%: the PS2's HitFlash local;
+    - RenderEllipse, 66% -> 72%: the PS2's `lp`/`lp2` loop variables;
+    - PC_SHADER_MATERIAL_FILTER_VIEW::Initialize, +0.5. Its held `f & 0x10` fix stays held.
+  - The small game functions (ten) are register roles only.
+  - Smoke passed, with coverage 2822.
+
+  6264.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6028,8 +6049,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   this is a counting rule: counting them would add +18. The rule if accepted: the multiset difference
   consists only of x87 load/arithmetic memory-operand shapes, with equal totals per mnemonic, in a function
   dfequiv proves.
-- **Three behaviour bugs our variant search introduced, fixes ready but blocked by the merge gate
-  (2026-12-05).** `ReadSplineSet` (level load: spline points shifted by one, one point written past its
+- **Two behaviour bugs our variant search introduced (three until round 41), fixes ready but blocked by the merge
+  gate (2026-12-05).** Round 41 merged `Creature::NewDefaultMove`'s fix at a higher score (69.7% to 72.9%, as
+  `Target2 = LocalMoveDir * Speed`). Round 42 is looking for such forms for the others. `ReadSplineSet` (level load: spline points shifted by one, one point written past its
   buffer), `Creature::NewDefaultMove` (the movement target's x and z read from uninitialised stack) and
   `eduicbRenderCheck` (editor check mark drawn from a stale point). Each fix restores the original's statement
   order (verified against the original's code) and lowers the score: 76.2% to 72.7%, 69.7% to 69.1%, 80.7% to
