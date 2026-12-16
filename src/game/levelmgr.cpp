@@ -2878,14 +2878,18 @@ void LevelManager::FindEdgeCollision(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     ClimbEdgeCollisionSpline = (COLLSPLINE **)((Buffer->intaddr + 3) & ~3);
     Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
     Buffer->intaddr += NumClimbEdgeCollisionSplines * 4;
-    for (i = 0; i < NumClimbEdgeCollisionSplines; i++) {
-        ClimbEdgeCollisionSpline[i] = GenerateEdgeCollSpline(&GenSplines[i],
-                                                             // STRING: BIONICLE 0x5d3ae8
-                                                             "WallEdgeA*",
-                                                             // STRING: BIONICLE 0x5d3af4
-                                                             "WallEdgeB*", Buffer, BufferEnd);
-        if (ClimbEdgeCollisionSpline[i] != NULL) {
-            ClimbEdgeCollisionSpline[i]->OnlyClimb = 1;
+    {
+        int i;
+
+        for (i = 0; i < NumClimbEdgeCollisionSplines; i++) {
+            ClimbEdgeCollisionSpline[i] = GenerateEdgeCollSpline(&GenSplines[i],
+                                                                 // STRING: BIONICLE 0x5d3ae8
+                                                                 "WallEdgeA*",
+                                                                 // STRING: BIONICLE 0x5d3af4
+                                                                 "WallEdgeB*", Buffer, BufferEnd);
+            if (ClimbEdgeCollisionSpline[i] != NULL) {
+                ClimbEdgeCollisionSpline[i]->OnlyClimb = 1;
+            }
         }
     }
 }

@@ -1238,8 +1238,8 @@ void CutSceneController::Process() {
                 if ((cr = AIMagnetCreature[j]) == NULL) {
                     // STRING: BIONICLE 0x5c9478
                     sprintf(cBuffer, "aiLock_%x", j + 1);
-                    cr = theCreatureManager->FindNamedCreature(cBuffer);
-                    AIMagnetCreature[j] = cr;
+                    AIMagnetCreature[j] = theCreatureManager->FindNamedCreature(cBuffer);
+                    cr = AIMagnetCreature[j];
                     if (cr == NULL) {
                         continue;
                     }
