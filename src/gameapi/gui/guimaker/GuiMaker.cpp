@@ -3527,7 +3527,6 @@ void GUIText::Draw() {
     float mh;
     float x;
     float y;
-    float k;
     float lineH;
     float baseline;
     float lineStep;
@@ -3535,7 +3534,6 @@ void GUIText::Draw() {
     float fb;
     int param;
     int n;
-    int lines;
     int origin;
     int r;
     unsigned char alpha;
@@ -3565,9 +3563,11 @@ void GUIText::Draw() {
         fb = NuQFntBaseline((NUQFNT *)s->font->qfnt);
         colour = s->fontColour;
         gm = theGuiMaker;
-        k = gm->PhysToVirtualRatioHeight * 16.0f;
-        lineH = k * fh;
-        baseline = fb * k;
+        {
+            float k = gm->PhysToVirtualRatioHeight * 16.0f;
+            lineH = k * fh;
+            baseline = fb * k;
+        }
         alpha = (unsigned char)((int)colour >> 24);
         n = 0;
         for (p = txt; *p != 0; p++) {
@@ -3577,20 +3577,19 @@ void GUIText::Draw() {
             n++;
         }
         lineStep = fh * gm->virtualDisplay.h * 0.5f;
-        lines = n + 1;
         float total = (float)n * lineStep * 0.5f;
         cur = txt;
-        if (lines != 0) {
+        if (n + 1 != 0) {
             do {
-                end = NULL;
-                p = cur;
-                while (*p != 0) {
-                    if (p[0] == 0x5c && p[1] == 0x6e) {
-                        *p = 0;
-                        end = p;
+                for (end = cur;; end++) {
+                    if (*end == 0) {
+                        end = NULL;
                         break;
                     }
-                    p++;
+                    if (end[0] == 0x5c && end[1] == 0x6e) {
+                        *end = 0;
+                        break;
+                    }
                 }
                 switch (this->alignment) {
                 case 3:
@@ -3631,12 +3630,10 @@ void GUIText::Draw() {
                 case 5:
                     y = margin_y;
                     if (margin_y < 0.0f) {
-                        k = lineH + margin_y;
-                        alpha = (unsigned char)(int)(k * (float)alpha / lineH);
+                        alpha = (unsigned char)(int)((lineH + margin_y) * (float)alpha / lineH);
                         colour = (alpha << 24) | (colour & 0xffffff);
                     } else if (owner->h - lineH < margin_y) {
-                        k = owner->h - margin_y;
-                        alpha = (unsigned char)(int)(k * (float)alpha / lineH);
+                        alpha = (unsigned char)(int)((owner->h - margin_y) * (float)alpha / lineH);
                         colour = (alpha << 24) | (colour & 0xffffff);
                     }
                     margin_y = margin_y - 0.5f;
@@ -3658,12 +3655,12 @@ void GUIText::Draw() {
                 } else {
                     theGuiMaker->DrawText(x, y, origin, colour, cur, s, mw, mh, NULL);
                 }
-                lines--;
+                n--;
                 if (end != NULL) {
                     *end = 0x5c;
                     cur = end + 2;
                 }
-            } while (lines != 0);
+            } while (n + 1 != 0);
         }
         NuQFntPopPrintMode();
     }
