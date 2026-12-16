@@ -472,8 +472,28 @@ void GenWeapon::Render() {
     }
 }
 
-/* VuVec::Magnitude's out-of-line copy: player.cpp (0x48e980). */
-float VuVecMagOut(VuVec *v);
+/* VuVec::Magnitude as an out-of-line function (the exe has one copy, 0x48e980, in player.o's range;
+ * download.cpp calls it too). Defined here so that the callers in this file see which registers it
+ * preserves: ProcessFire keeps Target in edx across the call. */
+// FUNCTION: BIONICLE 0x48e980
+float VuVecMagOut(VuVec *v) {
+    float result;
+
+    __asm {
+        mov eax, v
+        movaps xmm0, [eax]
+        mulps xmm0, xmm0
+        movaps xmm1, xmm0
+        shufps xmm1, xmm1, 0x55
+        addss xmm0, xmm1
+        movhlps xmm1, xmm0
+        addss xmm0, xmm1
+        sqrtss xmm0, xmm0
+        movss result, xmm0
+    }
+    return result;
+}
+
 
 /* The lego cost multiplier by the target's lego class, and ProcessFire's other tuning values. */
 // GLOBAL: BIONICLE 0x6016a4
@@ -548,43 +568,43 @@ void GenWeapon::ProcessFire() {
             if (BulletDef->Speed != 0.0f && Target != NULL && Target->Velocity != NULL) {
                 VuVec *TPos;
                 TPos = (VuVec *)&Target->Mtx->m[3];
-                Rel.y = TPos->y - TargetMtx->m[3][1];
                 Rel.x = TPos->x - TargetMtx->m[3][0];
+                Rel.y = TPos->y - TargetMtx->m[3][1];
                 Rel.z = TPos->z - TargetMtx->m[3][2];
                 Dist = VuVecMagOut(&Rel);
                 if (0.0f != Dist) {
-                    ImpactSpeed = 1.0f / Dist;
-                    RelUnit.x = Rel.x * ImpactSpeed;
-                    RelUnit.y = ImpactSpeed * Rel.y;
-                    RelUnit.z = ImpactSpeed * Rel.z;
+                    float Inv = 1.0f / Dist;
+                    RelUnit.x = Rel.x * Inv;
+                    RelUnit.y = Inv * Rel.y;
+                    RelUnit.z = Inv * Rel.z;
                 } else {
                     RelUnit = Rel;
                 }
-                ImpactSpeed = BulletDef->Speed - (RelUnit.x * Target->Velocity->x + RelUnit.z * Target->Velocity->z + RelUnit.y * Target->Velocity->y);
+                VuVec *v0 = Target->Velocity;
+                ImpactSpeed = BulletDef->Speed - (RelUnit.x * v0->x + RelUnit.z * v0->z + RelUnit.y * v0->y);
                 if (ImpactSpeed > 0.0f) {
                     ImpactTime = Dist / ImpactSpeed;
                 } else {
                     ImpactTime = 0.0f;
                 }
-                VuVecScaleAccum(&Rel, Target->Velocity, ImpactTime);
+                VuVecScaleAccum(&Rel, v0, ImpactTime);
                 if (BulletDef->Gravity != 0.0f) {
                     Rel.y = Rel.y - ((FireGravityLead + Dist) / ImpactSpeed) * BulletDef->Gravity;
                 }
-            } else {
-                if (BulletDef->Speed != 0.0f) {
-                    Rel.x = BulletDef->Speed * TargetMtx->m[2][0];
-                    Rel.y = BulletDef->Speed * TargetMtx->m[2][1];
-                    Rel.z = BulletDef->Speed * TargetMtx->m[2][2];
-                    if (BulletDef->Gravity != 0.0f) {
-                        Rel.y = Rel.y - FireGravityAim * BulletDef->Gravity;
-                    }
-                } else {
-                    RayDir = *(VuVec *)&TargetMtx->m[2];
-                    goto spread;
+                NuVecNorm((NUVEC *)&RayDir, (NUVEC *)&Rel);
+                RayDir.w = 1.0f;
+            } else if (BulletDef->Speed != 0.0f) {
+                Rel.x = BulletDef->Speed * TargetMtx->m[2][0];
+                Rel.y = BulletDef->Speed * TargetMtx->m[2][1];
+                Rel.z = BulletDef->Speed * TargetMtx->m[2][2];
+                if (BulletDef->Gravity != 0.0f) {
+                    Rel.y = Rel.y - FireGravityAim * BulletDef->Gravity;
                 }
+                NuVecNorm((NUVEC *)&RayDir, (NUVEC *)&Rel);
+                RayDir.w = 1.0f;
+            } else {
+                RayDir = *(VuVec *)&TargetMtx->m[2];
             }
-            NuVecNorm((NUVEC *)&RayDir, (NUVEC *)&Rel);
-            RayDir.w = 1.0f;
         } else {
             ToFi = BulletDef->Range;
             SceneMgr->RayCast(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 6, NULL);
@@ -596,7 +616,6 @@ void GenWeapon::ProcessFire() {
             NuVecNorm((NUVEC *)&RayDir, (NUVEC *)&Rel);
             RayDir.w = 1.0f;
         }
-spread:
         for (i = 0; i < NumShotsPerRound; i++) {
             BaseRayDir = RayDir;
             if (Spread != 0.0f) {
