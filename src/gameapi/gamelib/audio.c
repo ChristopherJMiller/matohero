@@ -300,12 +300,10 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
         nusound_fade_end = g_soundInfo[id].fallOff_far * oldfar / 15.0f;
     }
     if (pos != NULL) {
-        NUVEC d;
-
-        d.z = pos->z - global_camera.mtx._32;
-        d.y = pos->y - global_camera.mtx._31;
-        d.x = pos->x - global_camera.mtx._30;
-        if (d.x * d.x + d.y * d.y + d.z * d.z > nusound_fade_end * nusound_fade_end) {
+        if ((pos->x - global_camera.mtx._30) * (pos->x - global_camera.mtx._30) +
+                (pos->y - global_camera.mtx._31) * (pos->y - global_camera.mtx._31) +
+                (pos->z - global_camera.mtx._32) * (pos->z - global_camera.mtx._32) >
+            nusound_fade_end * nusound_fade_end) {
             if (g_soundInfo[id].fallOff_near != 0.0f || g_soundInfo[id].fallOff_far != 0.0f) {
                 nusound_fade_start = oldnear;
                 nusound_fade_end = oldfar;
@@ -316,7 +314,7 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
     if (pitch_override != 1.0f) {
         pitch = (int)((float)g_soundInfo[id].pitch * pitch_override * 3763.0f / 44100.0f);
     }
-    if (1.0f != volume_override) {
+    if (volume_override != 1.0f) {
         if (volume_override > 1.0f) {
             volume_override = 1.0f;
         }
@@ -351,6 +349,7 @@ void PlaySfxByIdEx(int id, NUVEC *pos, float volume_override, float pitch_overri
                 NuSoundPlay3d(pos, sfx, vol, vol, pitch, buzzTimer, rumbleStr, rumbleSustain, rumbleRelease);
             }
         } else {
+            // GLOBAL: BIONICLE 0x6a95a4
             static NUVEC pos;
 
             lvol = pan < 0.0f ? vol : (int)((1.0f - pan) * (float)vol);

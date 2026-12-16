@@ -134,38 +134,42 @@ void Text3DStringEncode(unsigned char *txtin, NUWCHAR *txtout) {
 void TextDecode(unsigned char *txtin, unsigned char *txtout) {
     int j;
     char *s;
+    unsigned char *p;
 
     j = 0;
-    while (*txtin != 0) {
-        if (*txtin == '[') {
-            txtin++;
-            if (*txtin == 'L') {
-                s = GetButtonIconString(0x10,
-                                        // STRING: BIONICLE 0x5d9954
-                                        "P1",
-                                        // STRING: BIONICLE 0x5d9958
-                                        "P2");
-                if (j < 0x200 - NuStrLen(s)) {
-                    NuStrCpy(txtout + j, s);
-                    j += NuStrLen(s);
-                }
-            } else if (*txtin == 'R') {
-                s = GetButtonIconString(0x12, "P1", "P2");
-                if (j < 0x200 - NuStrLen(s)) {
-                    NuStrCpy(txtout + j, s);
-                    j += NuStrLen(s);
+    if (*txtin != 0) {
+        p = txtin;
+        do {
+            if (*p == '[') {
+                p++;
+                if (*p == 'L') {
+                    s = GetButtonIconString(0x10,
+                                            // STRING: BIONICLE 0x5d9954
+                                            "P1",
+                                            // STRING: BIONICLE 0x5d9958
+                                            "P2");
+                    if (j < 0x200 - NuStrLen(s)) {
+                        NuStrCpy(txtout + j, s);
+                        j += NuStrLen(s);
+                    }
+                } else if (*p == 'R') {
+                    s = GetButtonIconString(0x12, "P1", "P2");
+                    if (j < 0x200 - NuStrLen(s)) {
+                        NuStrCpy(txtout + j, s);
+                        j += NuStrLen(s);
+                    }
+                } else {
+                    p++;
+                    continue;
                 }
             } else {
-                txtin++;
-                continue;
+                txtout[j++] = *p;
+                if (j >= 0x200) {
+                    j = 0x1ff;
+                }
             }
-        } else {
-            txtout[j++] = *txtin;
-            if (j >= 0x200) {
-                j = 0x1ff;
-            }
-        }
-        txtin++;
+            p++;
+        } while (*p != 0);
     }
     txtout[j] = 0;
 }

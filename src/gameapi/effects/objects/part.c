@@ -604,12 +604,12 @@ void UpdatePartEmits(float frametime) {
                 }
             }
             if (2 == pe->active) {
-                float diff;
+                float timediff;
 
                 PARTStartOffset(i, 0.0f);
-                diff = pe->ontime - partglobaltime;
-                pe->ontime = pe->ontime - diff;
-                pe->offtime = pe->offtime - diff;
+                timediff = pe->ontime - partglobaltime;
+                pe->ontime = pe->ontime - timediff;
+                pe->offtime = pe->offtime - timediff;
                 pe->lastemit = partglobaltime - emitival;
             }
         }
@@ -654,11 +654,8 @@ void UpdatePartEmits(float frametime) {
                         break;
                     }
                     if (pe->ontime >= pe->offtime) {
-                        char hadsounds;
-
                         pe->offtime = NuRandFloatSeeded(&partseed) * pt->ival_on_ran + pt->ival_on + pe->ontime;
-                        hadsounds = pe->sounds;
-                        if (0 != hadsounds && pe->active != 0) {
+                        if (0 != pe->sounds && pe->active != 0) {
                             for (j = 0; j < 4; j++) {
                                 if (pt->sound_id[j] != -1 && pt->sound_type[j] == PART_SOUND_ONEDGE) {
                                     PlaySfxById(pt->sound_id[j], &pe->pos);
@@ -671,16 +668,15 @@ void UpdatePartEmits(float frametime) {
                         }
                         
                     } else {
-                        char wasactive;
-                        float t;
-                        t = NuRandFloatSeeded(&partseed) * pt->ival_off_ran + pt->ival_off;
-                        wasactive = pe->active;
+                        float timeoff;
 
-                        nextemit = t + pe->offtime;
+                        timeoff = NuRandFloatSeeded(&partseed) * pt->ival_off_ran + pt->ival_off;
+
+                        nextemit = timeoff + pe->offtime;
                         pe->ontime = nextemit;
                         nextemit += 0.001f;
                         pe->lastemit = (nextemit - emitival) + 0.001f;
-                        if (wasactive == 2) {
+                        if (pe->active == 2) {
                             pe->active = 0;
                         }
                         if (pe->sounds != 0 && pe->active != 0) {

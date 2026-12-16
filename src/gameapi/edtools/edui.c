@@ -1335,7 +1335,6 @@ static unsigned int eduicbProcessTexturePick(EDUIMENU *m, EDUIITEM *item, float 
  * two cursors, and the active cursor's position. Returns its height. */
 // FUNCTION: BIONICLE 0x4f9ad0
 static int eduicbRenderTexturePick(EDUIMENU *menu, EDUIITEM *item, int x, int y, int w, int sel) {
-    EDUIITEM_TEXTUREPICK *tp;
     int h;
     int yoff;
     float tx;
@@ -1347,25 +1346,24 @@ static int eduicbRenderTexturePick(EDUIMENU *menu, EDUIITEM *item, int x, int y,
     float oy[2];
     int i;
 
-    tp = (EDUIITEM_TEXTUREPICK *)item;
     item->xp = x;
     item->yp = y;
-    tx = tp->x[tp->which] - 0.5 / tp->zoom;
-    ty = tp->y[tp->which] - 0.5 / tp->zoom;
-    tw = 1.0 / tp->zoom;
-    th = 1.0 / tp->zoom;
+    tx = ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] - 0.5 / ((EDUIITEM_TEXTUREPICK *)item)->zoom;
+    ty = ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] - 0.5 / ((EDUIITEM_TEXTUREPICK *)item)->zoom;
+    tw = 1.0 / ((EDUIITEM_TEXTUREPICK *)item)->zoom;
+    th = 1.0 / ((EDUIITEM_TEXTUREPICK *)item)->zoom;
     tx = MIN(1.0f - tw, MAX(0.0f, tx));
     ty = MIN(1.0f - th, MAX(0.0f, ty));
     for (i = 0; i < 2; i++) {
-        ox[i] = (tp->x[i] - tx) / tw;
+        ox[i] = (((EDUIITEM_TEXTUREPICK *)item)->x[i] - tx) / tw;
         ox[i] = MIN(1.0f, MAX(0.0f, ox[i]));
-        oy[i] = (tp->y[i] - ty) / th;
+        oy[i] = (((EDUIITEM_TEXTUREPICK *)item)->y[i] - ty) / th;
         oy[i] = MIN(1.0f, MAX(0.0f, oy[i]));
     }
     col[1] = 0x807f7f7f;
     col[0] = 0x807f7f7f;
-    col[tp->which] = 0x80ffffff;
-    NuRndrRectUV2di(x << 4, y << 3, w << 4, w << 3, tx, ty, tw + tx, th + ty, 0x80808080, tp->mtl);
+    col[((EDUIITEM_TEXTUREPICK *)item)->which] = 0x80ffffff;
+    NuRndrRectUV2di(x << 4, y << 3, w << 4, w << 3, tx, ty, tw + tx, th + ty, 0x80808080, ((EDUIITEM_TEXTUREPICK *)item)->mtl);
     for (i = 0; i < 2; i++) {
         NuRndrLine2di(x << 4, (int)((float)(int)(float)w * oy[i] + (float)y) << 3, ((x + w) << 4) - 16,
                       (int)((float)w * oy[i] + (float)y) << 3, col[i], uimtls[UIMTL_SOLID]);
@@ -1379,7 +1377,7 @@ static int eduicbRenderTexturePick(EDUIMENU *menu, EDUIITEM *item, int x, int y,
     NuQFntSetColour(system_qfont, item->attr.acol[item->highlight]);
     // STRING: BIONICLE 0x5dbb4c
     NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + ((y + w) << 3), 2, "%1.03f,%1.03f",
-                  tp->x[tp->which] * 256.0f, tp->y[tp->which] * 256.0f);
+                  ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f, ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f);
     return h + w;
 }
 
@@ -2414,11 +2412,10 @@ static void eduiAddGradPickCFG(EDUIITEM *i, EDUIMENU *m) {
  * picked stage's position between its neighbours, cross opens the adjust menu. */
 // FUNCTION: BIONICLE 0x4fc2d0
 static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
-    float pos;
     EDUIGRADSTAGE *gs;
     EDUIGRADSTAGE *sel;
-    float lo;
-    float hi;
+    float minval;
+    float maxval;
     int ladj;
     int radj;
 
@@ -2453,13 +2450,13 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
             if (pad->paddata & 0xa000) {
                 return 1;
             }
-            lo = 0.0f;
-            hi = 1.0f;
+            minval = 0.0f;
+            maxval = 1.0f;
             if (gs->prev) {
-                lo = gs->prev->pos;
+                minval = gs->prev->pos;
             }
             if (gs->succ) {
-                hi = gs->succ->pos;
+                maxval = gs->succ->pos;
             }
             ladj = pad->l2_alg;
             radj = pad->r2_alg;
@@ -2470,22 +2467,17 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
                 radj = pad->r1_alg;
             }
             if (ladj != 0) {
-                pos = gs->pos - (float)ladj / 15360.0f;
-                if (lo > pos) {
-                    pos = lo;
-                }
+                gs->pos = minval > gs->pos - (float)ladj / 15360.0f ? minval : gs->pos - (float)ladj / 15360.0f;
+                ((EDUIITEM_GRADPICK *)item)->timer = 60;
+                return 0;
             } else {
                 if (radj == 0) {
                     return 0;
                 }
-                pos = (float)radj / 15360.0f + gs->pos;
-                if (hi < pos) {
-                    pos = hi;
-                }
+                gs->pos = maxval < (float)radj / 15360.0f + gs->pos ? maxval : (float)radj / 15360.0f + gs->pos;
+                ((EDUIITEM_GRADPICK *)item)->timer = 60;
+                return 0;
             }
-            gs->pos = pos;
-            ((EDUIITEM_GRADPICK *)item)->timer = 60;
-            return 0;
         }
     }
 }

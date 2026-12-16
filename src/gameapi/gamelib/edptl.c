@@ -4173,7 +4173,7 @@ void cbPtlGravMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 // FUNCTION: BIONICLE 0x5170a0
 int edppSaveEffects(char *file, char list) {
     int numeffects;
-    int numinst;
+    int numptls;
     int i;
     int j;
     int numsounds;
@@ -4181,7 +4181,7 @@ int edppSaveEffects(char *file, char list) {
     char *name;
 
     numeffects = 0;
-    numinst = 0;
+    numptls = 0;
     listin = list;
     if (list == 6) {
         list = 1;
@@ -4344,10 +4344,10 @@ int edppSaveEffects(char *file, char list) {
         if (listin == 1 || listin == 2) {
             for (i = 0; i < 512; i++) {
                 if (edpp_ptls[i].handle != -1) {
-                    numinst++;
+                    numptls++;
                 }
             }
-            EdFileWriteInt(numinst);
+            EdFileWriteInt(numptls);
             for (i = 0; i < 512; i++) {
                 if (edpp_ptls[i].handle != -1) {
                     EdFileWriteNuVec(&edpp_ptls[i].pos);
