@@ -2763,7 +2763,7 @@ ACT(GoToOrigin) {
     char *c;
     NUVEC dp;
     float dist;
-    float r;
+    float goalrange;
     NUVEC *v;
     maxtime = 0.0f;
     i = 0;
@@ -2775,8 +2775,8 @@ ACT(GoToOrigin) {
     aicreat = &aisys->creatures[ai->creatdataix];
     if (init) {
         ai->goalrange = 0.2f;
-        if (nparams != 0 && nparams > 0) {
-            do {
+        if (nparams != 0) {
+            for (; i < nparams; i++) {
                 if (AIActionParseSpeedFn == NULL || !AIActionParseSpeedFn(params[i], &ai->speed)) {
                     // STRING: BIONICLE 0x5cc284
                     if ((c = NuStrIStr(params[i], "waittime")) != NULL) {
@@ -2797,19 +2797,21 @@ ACT(GoToOrigin) {
                         }
                     }
                 }
-                i++;
-            } while (i < nparams);
+            }
         }
         if (processor->action_timer == 0.0f) {
-            processor->action_timer = maxtime > mintime ? (maxtime - mintime) * NuRandFloat() + mintime : 0.01f;
+            if (maxtime > mintime) {
+                processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
+            } else {
+                processor->action_timer = 0.01f;
+            }
         }
         AIMoveInstruction(ai, &aicreat->pos, 0.0f, &aicreat->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
-        v = &processor->action_pos;
-        v->x = 0.0f;
-        v->y = 0.0f;
-        v->z = 1.0f;
-        NuVecRotateY(v, v, aicreat->roty);
-        NuVecAdd(v, v, &aicreat->pos);
+        processor->action_pos.x = 0.0f;
+        processor->action_pos.y = 0.0f;
+        processor->action_pos.z = 1.0f;
+        NuVecRotateY(&processor->action_pos, &processor->action_pos, aicreat->roty);
+        NuVecAdd(&processor->action_pos, &processor->action_pos, &aicreat->pos);
     } else {
         v = &aicreat->pos;
         AIMoveInstruction(ai, v, 0.0f, &aicreat->pathinfo, AIMOVE_TOWARDS, ai->goalrange);
@@ -2818,18 +2820,18 @@ ACT(GoToOrigin) {
         } else {
             dist = NuVecDistSqr(&ai->aipos, v, &dp);
         }
-        r = ai_moveradius + ai->goalrange;
-        r = ai->apiobj->xz_vel * dt + r;
-        if (dist < r * r) {
+        goalrange = ai_moveradius + ai->goalrange;
+        goalrange = ai->apiobj->xz_vel * dt + goalrange;
+        if (dist < goalrange * goalrange) {
             ai->facepos = &processor->action_pos;
             if (processor->action_timer > 0.0f) {
                 processor->action_timer -= dt;
                 if (processor->action_timer < 0.0f) {
                     processor->action_timer = 0.0f;
                 }
-                return 0;
+            } else {
+                return 1;
             }
-            return 1;
         }
     }
     return 0;

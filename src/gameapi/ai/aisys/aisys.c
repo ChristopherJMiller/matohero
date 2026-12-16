@@ -1112,13 +1112,14 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
     AIPATHNODE *tonode;
     AIROUTE *sroute;
     float *pdist;
-    float dist = 0.0f;
+    float dist;
     float d2;
     float best;
     float total;
+    prev_cnx = NULL;
     sroute = NULL;
     pdist = NULL;
-    prev_cnx = NULL;
+    dist = 0.0f;
 
     if (path->routes == NULL) {
         return FLT_MAX;
@@ -1137,18 +1138,18 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
         }
         fromnode->distance_ixs[1] = fromnode->distance_ixs[0];
         fromnode->distances[1] = fromnode->distances[0];
-        fromnode->distances[0] = 0.0f;
         fromnode->distance_ixs[0] = toix;
+        fromnode->distances[0] = 0.0f;
         pdist = &fromnode->distances[0];
     }
     nodeix = fromnode - path->nodes;
+    node = fromnode;
     if (sroute_ix != 255) {
         sroute = &path->specialroutes[sroute_ix];
         if (!(fromnode->routes & (1LL << sroute_ix))) {
             return FLT_MAX;
         }
     }
-    node = fromnode;
     while (node != tonode) {
         if (sroute != NULL) {
             if (!(tonode->routes & (1LL << sroute_ix))) {
@@ -1212,10 +1213,9 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
         dist += cnx->dist;
         node = &path->nodes[nodeix];
     }
-    if (pdist == NULL) {
-        return dist;
+    if (pdist != NULL) {
+        *pdist = dist;
     }
-    *pdist = dist;
     return dist;
 }
 
