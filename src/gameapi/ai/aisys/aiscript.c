@@ -1783,22 +1783,23 @@ void FollowAPIObject(APIOBJECT *apiobj, APIOBJECT *tgtobj, unsigned char flags, 
             tai = tgtobj->ai;
             mode = AIMOVE_DIRECTLYTOWARDS;
             p = &tai->aipos;
-            goto move;
-        }
-        if (((!tai->pathinfo.onpath && ai->pathinfo.cnx == tai->pathinfo.cnx) || ai->pathinfo.cnx == NULL) ||
-            (tai->pathinfo.cnx == NULL || ai->special_route_cannot_reach_destination ||
-             (ai->pathinfo.path->routes[ai->pathinfo.cnx->ix[0]][tai->pathinfo.cnx->ix[0]] == 0xff &&
-              ai->pathinfo.cnx->ix[0] != tai->pathinfo.cnx->ix[0]))) {
+        } else if (!tai->pathinfo.onpath && ai->pathinfo.cnx == tai->pathinfo.cnx) {
             p = &tai->aipos;
             mode = AIMOVE_DIRECTLYTOWARDS;
-            goto move;
+        } else if (ai->pathinfo.cnx == NULL || tai->pathinfo.cnx == NULL || ai->special_route_cannot_reach_destination ||
+                   (apiobj->ai->pathinfo.path->routes[apiobj->ai->pathinfo.cnx->ix[0]][tai->pathinfo.cnx->ix[0]] == 0xff &&
+                    ai->pathinfo.cnx->ix[0] != tai->pathinfo.cnx->ix[0])) {
+            p = &tai->aipos;
+            mode = AIMOVE_DIRECTLYTOWARDS;
+        } else {
+            mode = AIMOVE_TOWARDS;
+            p = &tai->pathpos;
         }
     } else {
         tai = tgtobj->ai;
+        mode = AIMOVE_TOWARDS;
+        p = &tai->pathpos;
     }
-    mode = AIMOVE_TOWARDS;
-    p = &tai->pathpos;
-move:
     AIMoveInstruction(apiobj->ai, p, (flags & 2) ? 0.0f : tai->mover, &tai->pathinfo, mode, goalrange);
 }
 
