@@ -155,6 +155,7 @@ struct FaceResidentManager {
     /* 0x240 */ float LaserRange;
 
     void LoadAll(VARIPTR *Buffer, VARIPTR End);
+    inline void InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadManager *_Parent);
     void BgProc(DOWNLOADINFO *Info);
     void ProcessEvenWhenPaused();
     void SetCharInst(int Slot);

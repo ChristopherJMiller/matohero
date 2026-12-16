@@ -339,6 +339,12 @@ void DownloadManager::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
     }
 }
 
+inline void FaceResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, DownloadManager *_Parent) {
+    Parent = _Parent;
+    LoadAll(Buffer, End);
+    AllLoaded = 1;
+}
+
 // FUNCTION: BIONICLE 0x42b7b0
 void DownloadManager::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     if (SoftReset == 0) {
@@ -350,9 +356,7 @@ void DownloadManager::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *Buffer
         Weapon.InitialiseOnce(Buffer, *BufferEnd, this);
         Game.MemWatchStop();
         Game.MemWatchStart("Face");
-        FaceResidentManager *f = &Face;
-        (f->Parent = this, f)->LoadAll(Buffer, *BufferEnd);
-        f->AllLoaded = 1;
+        Face.InitialiseOnce(Buffer, *BufferEnd, this);
         Game.MemWatchStop();
         // STRING: BIONICLE 0x5c9a20
         Game.MemWatchStart("Spine");
