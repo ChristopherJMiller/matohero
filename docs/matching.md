@@ -4067,6 +4067,26 @@ exact; `tools/permute.py` automates some of them.
       existing vector in place. The two can differ in `w` (MeshGeom::Render, a behaviour fix).
     - **An unsigned byte flag tested `> 0`** compiles to `test; jbe`, and `!= 0` to `test; je`. The jump shows
       which the original wrote.
+  - **Round 52 (2026-12-16).** Functions below 50%.
+    - **A guard chain around an `if (init)` block** (`if (a && b && (cr = X) != NULL) { if (init) ... }`) can be
+      an early return on the negated chain followed by `if (init)`. The two forms give different spills: the
+      early return puts `cr` in the dead parameter slot, as the original does (Action_SetVezon, to exact).
+    - **A local's first store can sit before a branch that guards its only reads.** A `mov reg,imm` before the
+      `je` is the sign (SetVezon's `is_vezon = 1`).
+    - **A PS2 `this` of another class inside a function** (an inlined Island method in DynoScene::RemoveAgents)
+      calls for a `static __forceinline` helper taking that class's pointer. A member function made the inner
+      LinkedList::Remove an out-of-line call (RemoveAgents, to exact).
+    - **A PS2 pointer local used for stores only.** The tests keep indexing the array, which gives the
+      original's byte flag test (clipRoomAgainstFrustrum_nodisplaylist +40).
+    - **Where the original expands a member at one call site only, use a file-local inline copy.** Inlining
+      the member itself also inlines it into its other callers (UpdatePermCreatures +59; WeaponResidentManager::
+      LoadAll would have dropped 18).
+    - **A PS2 vertex array plus an inlined helper's locals** (`NUVTX_TC1 p[3]` and RndrDebugLine's p1/p2/vmtx)
+      reproduce a debug-draw function exactly (edrtlDrawCursor).
+    - **The original can store a zero that memset already wrote** (CanReachPlayer's `nextcheck` word store
+      after `path`, +35 with a stand-in dropped).
+    - **No source form found for two MSVC folds:** a digit test the original makes with `shr; test` (ours folds
+      it to a mask) and a bitfield `>= n` materialised with `setge; test`.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

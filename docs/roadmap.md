@@ -1596,6 +1596,32 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2836.
 
   6300.
+- **Round 52 (2026-12-16): functions below 50% not in a worker's list since round 40, and five that still pass
+  `x + NuStrLen(..)` as an argument (three workers, 31 functions, 80 B to 2.2 KB).** Three new exact, no
+  behaviour difference:
+  - **New exact:**
+    - Action_SetVezon 48% -> exact: an early return on the negated creature test, then the flag's initial
+      store before the init test.
+    - edrtlDrawCursor 36% -> exact: the PS2's vertex array with the debug-line helper inlined.
+    - DynoScene::RemoveAgents 46% -> exact: the PS2's pair locals and an inlined Island helper for the
+      unlink.
+  - **Large gains:**
+    - CharacterResidentManager::UpdatePermCreatures 32% -> 91%: the PS2's nested loops, with the request
+      posting through a file-local inline copy of the member, since inlining the member itself lowered
+      WeaponResidentManager::LoadAll from 98.5% to 80.3%.
+    - clipRoomAgainstFrustrum_nodisplaylist 46% -> 85%: the PS2's instance pointer for the stores only.
+    - Condition_CanReachPlayer 32% -> 67%: a stand-in local dropped and a redundant zero store the original
+      makes.
+    - Action_GoToLocator 85% -> 97% and Action_Idle 57% -> 72%: round 51's in-place pointer advance.
+    - Four smaller: ShaderLexicalReader::Next, RenderCapsule, charbaseInit.
+  - **19 of the 31 did not move.** What is left in them is register and slot choice, frame size, a common
+    subexpression the original doesn't take, or an MSVC fold (`shr; test`, `setge; test`) no source form
+    tried reproduces.
+  - **The workers handed back at 27-47 minutes of 2.5 hours**, each with no lead left, so none was sent back.
+  - One worker's last regress read a stale report; the orchestrator's rebuild and recount are what count.
+  - Smoke passed, with coverage 2838.
+
+  6303.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
