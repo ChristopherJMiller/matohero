@@ -4118,8 +4118,39 @@ exact; `tools/permute.py` automates some of them.
     - **Pointer stand-ins and late declarations are usually score-neutral** a second time round. They paid only
       where they changed the order of a store.
     - **A dead 16-byte VuVec temporary** (only its w or z stored; frame 0x10-0x20 larger) appears in four
-      originals (DayNightStuff::CheckSplines and ::Process, AmbSfxMgr::CheckSplines, ManageAICreatures). Not
-      reproduced yet.
+      originals (DayNightStuff::CheckSplines and ::Process, AmbSfxMgr::CheckSplines, ManageAICreatures).
+      Reproduced in round 55 (below).
+  - **Round 55 (2026-12-16).** Float trees that differ between the sides, and 16-byte frame differences.
+    - **The dead 16-byte VuVec temporary is a four-float constructor's temporary, copied:**
+      `Vec = VuVec(P.x, P.y, P.z, P.w);`. MSVC forwards x, y and z through the x87 and keeps only the
+      int-copied w store (DayNightStuff::CheckSplines, to exact; Process +3, AmbSfxMgr::CheckSplines +0.8).
+      `VuVec(float *)` gives a z-only temporary. By-value helpers returning a VuVec keep the whole temporary and
+      score far lower.
+    - **A matrix block the original only partly uses:** where the original stores some elements of a local
+      matrix (`FabsTransform`) in separate 4-byte slots outside the block, those elements are float locals.
+      These are the elements read once, by a single sum. The rest stay in the matrix (MeshGeom::GetMinMax
+      54% -> 92.5%, NuDisplayListUpdateSpecial 81% -> 94.6%, both now counted). The PS2 writes the whole
+      matrix: this is a PC-only form, shown by the slots.
+    - **Block-scoped arrays share slots with outer ones in our build;** the original keeps them distinct. Make
+      them function-scope (PCRndrBloom 79% -> 93%, frame 0x14c -> 0x15c).
+    - **A local that mirrors an output-struct field** (`sampleL` for `i.SSampleL`, copied in after a loop) lets
+      MSVC drop the struct's early stores. Using the field as the loop variable keeps them (NuSoundPlayStereoV,
+      to exact; the round 30 "store our MSVC drops as dead" entry is solved).
+    - **A dead entry store can be a PS2 initialiser** that the stdump does not show. Read the PS2 prologue for
+      `mtc1 $zero` / `mov.s` into locals our source leaves uninitialised (PlaySfxByIdEx, to exact).
+    - **A register reused as a call argument and then as a base** (`lea edx,[base]; push edx; call; fmul
+      [edx+4]`) is a pointer local (FPSPlayer::ProcessContextMovement, to effective).
+    - **A stand-in VuVec that holds three sums before `Normal = -W`** forced a new spill slot (+0x10 of frame).
+      An inline negate taking the three sums spills into the original's slot (GetManifoldTriangleBox +1.2).
+    - **A float return value has a grouping too.** fgroup now judges the value left in st0 at `ret`
+      (ClosestPointOnTriangle: summed x-first where the original sums z-first; a behaviour fix).
+    - **`a > b` and `b < a` are the same test, but the left operand decides `fcom [mem]` against
+      `fld; fcomp st(1)`.** Matching the original's form can still cost score through frame offsets elsewhere.
+    - **Declaration order of locals moved nothing** in GetManifoldTriangleBox (9 of 720 orders) or NuRndrSphere
+      (13 of 24).
+    - **A value-neutral copy can be the original's:** `Origin = Local` right after `VuVec Local = Origin` (the
+      original copies the result to Local and back, MeshGeom::RayCast +0.7), and `x = 0.0f` again where x already
+      holds 0.0, as the original loads 0.0 afresh (GUI_DrawGoldModeBar +1).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

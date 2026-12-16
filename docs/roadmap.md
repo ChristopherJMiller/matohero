@@ -1666,6 +1666,47 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2838.
 
   6308.
+- **Round 55 (2026-12-16): float trees that differ between the sides, 16-byte frame differences, and three
+  decisions from Chris.** tools/fgroup.py now judges a float return value (left in st0 at `ret`). Four workers
+  took four sets:
+  - functions where the two sides have different numbers of float trees (fgroup's unpaired or unparsed counts);
+  - functions at 95% or more that fgroup could not judge;
+  - functions whose frame is 0x10 smaller than the original's (tools/frames.py);
+  - round 53-54 leads, plus frames 0x10 larger.
+  - **New count, +22:**
+    - **The commuted-operand rule (Chris's decision, Fable-audited): +16.** These are the matrix multiplies,
+      ButtonWall::ProcessLinkUpWindow, DebrisWrapPosition, RigidMass::IntegrateVelocity and InertiaParallelAxis.
+    - **DayNightStuff::CheckSplines, 79% -> exact: the original's dead 16-byte VuVec temporary.** It is a
+      temporary built by a four-float constructor and copied, `Vec = VuVec(P.x, P.y, P.z, P.w)`. MSVC forwards
+      x, y and z through the x87 and keeps only the int-copied w store. The same form raised
+      DayNightStuff::Process and AmbSfxMgr::CheckSplines.
+    - **MeshGeom::GetMinMax 54% -> 92.5% and NuDisplayListUpdateSpecial 81% -> 94.6%, both counted (proven the
+      same code).** The abs() of the matrix elements that only the y and z row sums read are float locals: the
+      original stores them outside the matrix block, which was the missing 0x10 of frame. The PS2 writes a whole
+      FabsTransform here.
+    - **NuSoundPlayStereoV 84% -> exact.** The tag loop works on the struct's fields, where a pair of mirror
+      locals had let MSVC drop the early stores. Round 53 had called this a behaviour difference; the old build in
+      fact wrote the same values on every path.
+    - **PlaySfxByIdEx 98% -> exact:** two locals initialised to 0.0f, as the PS2's code does.
+    - **FPSPlayer::ProcessContextMovement 96% -> 98% (effective):** the velocity read through the pointer the
+      original computes once and passes to VuVecMagOut.
+  - **Behaviour fixes merged at lower scores, on Chris's approval:**
+    - ClosestPointOnTriangle (73.9% -> 73.6%): the returned squared distance is summed z-first, as the original
+      does. fgroup's new return check found it.
+    - The five held since rounds 3-32: ReadSplineSet, eduicbRenderCheck, PC_SHADER_MATERIAL_FILTER_VIEW::Initialize,
+      FPSPlayer::ProcessMove and NuWindUpdateArray. See Decisions.
+  - **Other gains:**
+    - PCRndrBloom 79% -> 93%: three block-scoped arrays made function-scope, as the original keeps seven distinct
+      arrays.
+    - GetManifoldTriangleBox 76% -> 78%: the original's frame, with a stand-in VuVec replaced by an inline negate.
+    - GUI_DrawGoldModeBar +1, GenSplineSort +2.6 (the PS2's NameB and swap order), MeshGeom::RayCast +0.7.
+  - **No behaviour difference in the 35 float functions read to the loads.** Every unequal tree count was a
+    spill, slot order, tail sharing, CSE, a compare written the other way round, or commuted operands.
+  - **Workers handed back after 14-30 minutes** of a 2.5-hour budget, believing their levers spent. The two sent
+    back both found small gains (+0.7 to +2.6) on a second pass.
+  - Smoke passed, with coverage 2842.
+
+  6330.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6349,78 +6390,21 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Needs from Chris
 
-- **Count commuted x87 memory operands as the same code? (2026-12-15, strategy audit 3, build/scratch/audit3/report.md
-  section 2b).** 19 functions are proven equivalent by tools/dfequiv.py and differ only in one or two pairs like
-  `fld [R]; fmul [R+IMM]` against `fld [R+IMM]; fmul [R]`: the two memory operands of a commutative float operation
-  exchanged, same instructions otherwise. Five are proven today (`ButtonWall::ProcessLinkUpWindow`,
-  `NewStatusAchievements::Render`, `DebrisWrapPosition`, `RigidMass::IntegrateVelocity`, `InertiaParallelAxis`), and
-  since the alias rule landed (2026-12-15) 13 of the matrix-multiply family too (the fourteenth, cutscn.cpp's
-  `MulMtx`, now counts outright): 18 today, listed in build/scratch/commuted.txt. The source cannot choose the order
-  (operand swaps changed nothing in 8 of 8 trials) and IEEE multiplication and addition are commutative (NaN
-  included on x87), so behaviour is the same. Like the 2026-12-04 decision not to count other form differences,
-  this is a counting rule: counting them would add +18. The rule if accepted: the multiset difference
-  consists only of x87 load/arithmetic memory-operand shapes, with equal totals per mnemonic, in a function
-  dfequiv proves.
-- **Two behaviour bugs our variant search introduced (three until round 41), fixes ready but blocked by the merge
-  gate (2026-12-05).** Round 41 merged `Creature::NewDefaultMove`'s fix at a higher score (69.7% to 72.9%, as
-  `Target2 = LocalMoveDir * Speed`). Round 42 is looking for such forms for the others. `ReadSplineSet` (level load: spline points shifted by one, one point written past its
-  buffer), `Creature::NewDefaultMove` (the movement target's x and z read from uninitialised stack) and
-  `eduicbRenderCheck` (editor check mark drawn from a stale point). Each fix restores the original's statement
-  order (verified against the original's code) and lowers the score: 76.2% to 72.7%, 69.7% to 69.1%, 80.7% to
-  78.6%. The fix is commit 4942897c on branch worker/r3-reorderfix (diff:
-  build/scratch/r3/reorder/behaviour-fixes.diff, lost with the old machine's scratch; rebuilt 2026-12-15 by r17scan
-  against today's source with the same scores: build/scratch/reorder/ReadSplineSet.diff,
-  Creature_NewDefaultMove.diff, eduicbRenderCheck.diff; round 19 moved them to build/scratch/held/ with notes:
-  permute did not recover any of them). Round 42 tried other source forms with each fix in place. The best scores were
-  ReadSplineSet 72.7% against 76.2% (the original's inner loop is a NUVEC struct copy, but that form scores 65.6%)
-  and eduicbRenderCheck 79.2% against 80.7% (ours hoists pts[1..3] above the highlight test; the original computes
-  them in each arm). Recommended: allow it, since the higher scores were never honest; the same
-  question as the entry below.
-- **Another behaviour fix that lowers a score (2026-12-05):** `PC_SHADER_MATERIAL_FILTER_VIEW::Initialize`
-  computes its first flag from `stage != 0` where the original tests `f & 0x10` (0x58dc70 `and esi,0x10`, the
-  `je` at 0x58dc7c). Present since the hand decompilation. The fix scores 68.6% to 40.9% (the f and stage
-  registers swap); diff build/scratch/held/PCShaderFilterView_Initialize.diff (recreated in round 19;
-  permute's best on the fixed source 43.3%; round 42: `extra = f & 0x10` first, 61.9% against 69.1%, because ours
-  adds a `test` where the original's `je` reuses the `and`'s flags).
-- **Resolved in round 42 (merged at 82.1% to 87.2%, as `VuVec Q = A + ab * v + ac * w`).** ~~One more behaviour
-  fix that lowers a score (2026-12-15):~~ `DynoTri::SqrDistance`'s `Q.z` in the original's
-  grouping, `ac.z * w + (ab.z * v + A.z)` (fgroup 1 DIFFERENT to 0), costs 82.1% to 71.7% (the frame grows by
-  0x10); its `Q.y` took the same fix at no cost. Diff: build/scratch/held/DynoTri_Qz.diff (permute's best
-  on the fixed source 79.4%). The same
-  question as the entries above.
 - **A volatile declaration for the memory-watch counter `DAT_0064e074` (2026-12-06):** should we test it, and
   list it as assumed if it helps? `GameSystem::MemWatchStart` (95.7%) and `MemWatchStop` (50.0%) load the
   counter, load another value, then `inc`/`dec` and store, where a plain global gives `inc [g]`/`dec [g]`; the
   counter has four references in the exe. That is the audit's "probable" class (tools/volatile-allow.txt).
   A worker's test build with the declaration was refused by the permission check, so it waits for you. Neither
   function counts at the moment.
-- Note for the score-lowering behaviour fixes above and below: `BH_ALLOW_DROP` (the merge gate's documented
-  list of reviewed drops) is now used for same-behaviour honesty fixes (the volatile stand-ins removed). The
-  behaviour fixes could go through it once you agree.
-- **A stand-in that a counted function depends on (2026-12-16, round 30):** should it go? CalculateRightIntersection
-  (0x4ddaa0, 89.7%, uncounted) has a dead store `t = cnx3to2->xzdist` that is not in the original: the original
-  has no store to t's slot, and the PS2 reads cnx3to2 once. The extra reference is what makes MSVC take cnx3to2
-  as the third register parameter (ebx), as the original does. Removing it costs that function 89.7% to 38.3%.
-  It also costs its caller CalculateIntersection (0x4ddd90, counted exact) 100% to 27.7%, because a static
-  callee's register parameters set how its caller passes them. The r3-honesty precedent covered uncounted
-  functions only, so this one waits for you. The diff and evidence are in
-  build/scratch/held/CalculateRightIntersection.diff.
+- Note: `BH_ALLOW_DROP` (the merge gate's list of reviewed drops, read by tools/regress.py through
+  tools/workspace.py merge) carries both same-behaviour honesty fixes and, since Chris's 2026-12-16 decision,
+  behaviour fixes he approved at a lower score.
 - **An uninitialised read in the original (2026-12-16, round 30):** should ours copy it? DynoScene::RayCast
   (0x598ef0, 96.1%) never zeroes `ClosestBody` in the original. The only store to its slot is inside the loop
   (0x598ff0), and the no-hit path reads it (0x59905c), so the original returns a stale stack value there. Ours
   and the PS2 (`move $20,$zero` at 0x277744) zero it. Removing our `ClosestBody = 0;` gives the original's
   structure, but two frame slots swap and the score falls to 95.0%. Kept as is; the diff is in
   build/scratch/held/DynoScene_RayCast.diff. OldRayCast and SphereCast may have the same pattern.
-- **A rounding fix that lowers a score (2026-12-16, round 32):** FPSPlayer::ProcessMove (0x494fb0, 91.2%) computes
-  `(int)(f * AngMomY * FRAMETIME)` as `(FRAMETIME * AngMomY) * f`: MSVC regroups an unparenthesised float product
-  chain. The original at 0x495815 has `(f * AngMomY) * FRAMETIME`. Parenthesised, the instructions match, but
-  DeltaAngY's slot moves and the score falls to 90.8%; a permute run found nothing to recover it. The same
-  question as the entries above. The diff is in build/scratch/held/ProcessMove-frametime-grouping.diff.
-  Round 33's product audit found three more in NuWindUpdateArray (0x5640c0): the original multiplies
-  `((sin * 0.5 + 1) * WindVec.x) * _33` at 0x56458f and 0x5645c9, and `(_33 / wind) * d` at 0x56486c. Written
-  that way, the instructions match, but esi and ebp swap in the prologue and the score falls from 88.1% to 85.0%.
-  The diff is in build/scratch/held/NuWindUpdateArray-product.diff. Round 42's best correct forms: ProcessMove 90.8% against 91.2%,
-  NuWindUpdateArray 87.4% against 88.1%.
 - Whether to send reccmp's maintainers the function-local static fix (publishing): the draft is
   build/scratch/r3/lstatic/reccmp-pr-draft.md; until then tools/reccmp_fixes.py applies it locally.
 
@@ -6444,10 +6428,29 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Decisions
 
+- **2026-12-16 (round 55), asked with the question tool:**
+  - **Count commuted x87 memory operands: yes.** A function dfequiv proves equivalent, whose instructions differ
+    only by the two memory operands of a commutative fadd/fmul being exchanged (`fld [R]; fmul [R+IMM]` against
+    `fld [R+IMM]; fmul [R]`), is the same code (strategy audit 3, section 2b). It is implemented in
+    tools/dfequiv.py (`residue_same`, `--selftest-commuted`) and audited by Fable. The audit found it sound; its
+    two tightenings are applied (operand shapes compared with their widths, and the residue balanced within each
+    block pair). This added 16 functions.
+  - **The held behaviour fixes are merged at lower scores**, as ClosestPointOnTriangle was the same day:
+    - ReadSplineSet: spline points were shifted by one, and one was written past the buffer.
+    - eduicbRenderCheck: the check mark was drawn from a stale point.
+    - PC_SHADER_MATERIAL_FILTER_VIEW::Initialize: f & 0x10, not stage != 0.
+    - FPSPlayer::ProcessMove and NuWindUpdateArray: product groupings.
+
+    They go through the merge gate by naming their addresses in `BH_ALLOW_DROP`. None was counted.
+  - **CalculateRightIntersection keeps its stand-in for now.** Its dead store `t = cnx3to2->xzdist` is what
+    makes MSVC pass cnx3to2 in ebx, as the original does, and so keeps its counted caller CalculateIntersection
+    exact. Removing it costs both (89.7% -> 38.3%, 100% -> 27.7%). A later round is to look for an honest form
+    that gives the same register parameter. The evidence is in build/scratch/held/CalculateRightIntersection.diff.
 - **2026-12-16: AIPathNodeUpdatePos merged at a lower raw score.** Chris approved it (asked with the question
   tool). With the stand-in dropped the function counts as an effective match, though its raw similarity
-  falls from 94.68% to 72.80%, which tools/regress.py flags. tools/workspace.py has no override for a drop,
-  so the staging commit was made with its own helpers once regress showed that drop and nothing else.
+  falls from 94.68% to 72.80%, which tools/regress.py flags. The staging commit was made with
+  tools/workspace.py's own helpers once regress showed that drop and nothing else; naming the address in
+  `BH_ALLOW_DROP` (read by tools/regress.py, which workspace.py merge runs) is the simpler way, as round 55 did.
   The same day Chris approved one plain nix-collect-garbage after round 54, and asked that the loop keep
   running while /home/dev fills, with workers stopping below 5 GB free.
 - 2026-09-30: GPL-3.0, so code can be ported from opensagadev/saga.
