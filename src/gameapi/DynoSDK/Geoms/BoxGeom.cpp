@@ -118,10 +118,9 @@ VuVec BoxGeom::SupportPoint(VuVec &v) {
     float ex = V.x < 0.0f ? -Extents.x : Extents.x;
     float px = ey * T->m[1][0] + ez * T->m[2][0] + ex * T->m[0][0];
     float py = ex * T->m[0][1] + ey * T->m[1][1] + ez * T->m[2][1];
-    float pz = ex * T->m[0][2] + ey * T->m[1][2] + ez * T->m[2][2];
+    V.z = ex * T->m[0][2] + ey * T->m[1][2] + ez * T->m[2][2];
     V.x = px;
     V.y = py;
-    V.z = pz;
     return V.AddFwd(*(VuVec *)&T->m[3][0]);
 }
 

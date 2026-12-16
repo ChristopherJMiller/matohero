@@ -318,14 +318,14 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
                     prim = (NUPRIMPC *)((char *)geom + 0x98);
                     if (geom->prim != NULL) {
                         geom->prim = prim;
-                        geom->prim->flag = 1;
-                        p = geom->prim;
                         prim = (NUPRIMPC *)((char *)prim + 0x50);
+                        p = geom->prim;
+                        p->flag = 1;
                         while (p->next != NULL) {
                             p->next = prim;
+                            prim = (NUPRIMPC *)((char *)prim + 0x50);
                             p->next->flag = 1;
                             p = p->next;
-                            prim = (NUPRIMPC *)((char *)prim + 0x50);
                         }
                     }
                     if (geom->blend != NULL) {
