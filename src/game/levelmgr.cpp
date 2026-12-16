@@ -4725,58 +4725,54 @@ void LevelManager::ResetPuzzle(PUZZLE *puzz, int stage) {
             }
             seg = seg->Prev;
         } while (seg != NULL);
-        for (seg = endSeg; seg != NULL; seg = seg->Prev) {
-            if (seg->Stage >= stage) {
-                if (seg->ICut != NULL && !seg->ResetFirst) {
-                    instNuGCutSceneReset(seg->ICut);
-                    if (!puzz->FromRef) {
-                        ResetPuzzleSegmentLocators(seg);
-                    } else {
-                        if (seg->InstCutScenes->CurOwner[0] == seg) {
-                            seg->InstCutScenes->CurOwner[0] = NULL;
-                        }
-                        if (seg->InstCutScenes->CurOwner[1] == seg) {
-                            seg->InstCutScenes->CurOwner[1] = NULL;
-                        }
-                        if (seg->InstCutScenes->CurOwner[2] == seg) {
-                            seg->InstCutScenes->CurOwner[2] = NULL;
-                        }
-                        if (seg->InstCutScenes->CurOwner[3] == seg) {
-                            seg->InstCutScenes->CurOwner[3] = NULL;
-                        }
-                        if (seg->InstCutScenes->CurOwner[4] == seg) {
-                            seg->InstCutScenes->CurOwner[4] = NULL;
-                        }
-                        if (seg->InstCutScenes->CurOwner[5] == seg) {
-                            seg->InstCutScenes->CurOwner[5] = NULL;
-                        }
+    }
+    for (seg = endSeg; seg != NULL; seg = seg->Prev) {
+        if (seg->Stage >= stage) {
+            if (seg->ICut != NULL && !seg->ResetFirst) {
+                instNuGCutSceneReset(seg->ICut);
+                if (!puzz->FromRef) {
+                    ResetPuzzleSegmentLocators(seg);
+                } else {
+                    if (seg->InstCutScenes->CurOwner[0] == seg) {
+                        seg->InstCutScenes->CurOwner[0] = NULL;
+                    }
+                    if (seg->InstCutScenes->CurOwner[1] == seg) {
+                        seg->InstCutScenes->CurOwner[1] = NULL;
+                    }
+                    if (seg->InstCutScenes->CurOwner[2] == seg) {
+                        seg->InstCutScenes->CurOwner[2] = NULL;
+                    }
+                    if (seg->InstCutScenes->CurOwner[3] == seg) {
+                        seg->InstCutScenes->CurOwner[3] = NULL;
+                    }
+                    if (seg->InstCutScenes->CurOwner[4] == seg) {
+                        seg->InstCutScenes->CurOwner[4] = NULL;
+                    }
+                    if (seg->InstCutScenes->CurOwner[5] == seg) {
+                        seg->InstCutScenes->CurOwner[5] = NULL;
                     }
                 }
-                if (seg->ICut != NULL && seg->ResetToFrame > -1 && theCutSceneManager != NULL) {
-                    theCutSceneManager->Play((CUTSCENE *)seg->ICut, NULL, 1, 0, 1, 0, NULL, -1, NULL, 0);
-                    int j = 1;
-                    if (seg->ResetToFrame >= 1) {
-                        j = seg->ResetToFrame;
-                    }
-                    seg->ICut->cframe = (float)j;
-                    seg->ICut->is_paused = 1;
+            }
+            if (seg->ICut != NULL && seg->ResetToFrame > -1 && theCutSceneManager != NULL) {
+                theCutSceneManager->Play((CUTSCENE *)seg->ICut, NULL, 1, 0, 1, 0, NULL, -1, NULL, 0);
+                int j = 1;
+                if (seg->ResetToFrame >= 1) {
+                    j = seg->ResetToFrame;
                 }
-                if (seg->ICut != NULL && seg->HideEntireCutscene) {
-                    instNuGCutSceneDisable(seg->ICut);
-                }
-                if (completed != 0) {
-                    instNuGCutSceneJumpToEnd(seg->ICut);
-                    seg->Completed = 1;
-                    puzz->Progress = puzz->NumSegments + 1;
-                    puzz->Complete = 1;
-                    if (seg->ExplodePartName != NULL && (icut = seg->ICut) != NULL && !puzz->FromRef && icut->cutscene->rigids->nrigids != 0) {
-                        i = 0;
-                        rig = icut->irigids->irigids;
-                        do {
-                            NuSpecialSetVisibility(&rig->special, 0);
-                            i++;
-                            rig++;
-                        } while (i < icut->cutscene->rigids->nrigids);
+                seg->ICut->cframe = (float)j;
+                seg->ICut->is_paused = 1;
+            }
+            if (seg->ICut != NULL && seg->HideEntireCutscene) {
+                instNuGCutSceneDisable(seg->ICut);
+            }
+            if (completed != 0) {
+                instNuGCutSceneJumpToEnd(seg->ICut);
+                seg->Completed = 1;
+                puzz->Progress = puzz->NumSegments + 1;
+                puzz->Complete = 1;
+                if (seg->ExplodePartName != NULL && (icut = seg->ICut) != NULL && !puzz->FromRef) {
+                    for (i = 0, rig = icut->irigids->irigids; i < icut->cutscene->rigids->nrigids; i++, rig++) {
+                        NuSpecialSetVisibility(&rig->special, 0);
                     }
                 }
             }
@@ -5634,7 +5630,7 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             }
         }
         if (NULL != Data->InterestSpline) {
-            Point = Data->InterestSpline->Points;
+            Point = Data->InterestSpline->Points + 1;
             Data->NumTargets = Data->InterestSpline->NumPoints - 1;
             TargetH = (TARGETHOLDER *)((Buffer->intaddr + 15) & ~15);
             MemSize = Data->NumTargets * sizeof(TARGETHOLDER);
@@ -5643,7 +5639,6 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             memset(Data->TargetHolder, 0, MemSize);
             i = 0;
             while (i < Data->NumTargets) {
-                Point++;
                 TargetH->Radius = 1.0f;
                 TargetH->RadiusSqr = 1.0f;
                 TargetH->RadiusYScale = 1.0f;
@@ -5665,6 +5660,7 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 TargetH->pMax->z = v111.z + Point->z;
                 Copy4((VuVec *)&TargetH->Mtx0.m[3][0], Point);
                 TargetH->Mtx0.m[3][3] = 1.0f;
+                Point++;
                 TargetH++;
                 i++;
             }
@@ -6262,7 +6258,7 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
         icut = seg->ICut;
         if (icut != NULL && puzz->FromRef == 0) {
             rig = icut->irigids->irigids;
-            for (i = 0; i < icut->cutscene->rigids->nrigids; i++) {
+            for (int j = 0; j < icut->cutscene->rigids->nrigids; j++) {
                 NuSpecialSetVisibility(&rig->special, 0);
                 rig++;
             }
