@@ -14,6 +14,7 @@ tools/progress.py are untouched and do not import this); a reviewer audits it fi
   tools/dfequiv.py --selftest N            mutation tests on N exact functions
   tools/dfequiv.py --selftest-aligned N    mutation tests on N exact aligned-frame functions
   tools/dfequiv.py --selftest-splice N     inserted-instruction mutants (esp moved around a call)
+  tools/dfequiv.py --selftest-commuted     the commuted x87 operand rule (residue_same): synthetic cases, property test
   tools/dfequiv.py --selftest-lincross     LIN_CROSS: synthetic sums and mutants of the five functions it proves
   tools/dfequiv.py --selftest-dforder      r3-dforder: the probe leaves no trace, synthetic cases, mutants, forced id collisions
   tools/dfequiv.py --selftest-new N        mutants for the 2026-12-04 constructs (see below)
@@ -7207,6 +7208,8 @@ def main():
     ap.add_argument("--selftest-dforder", action="store_true",
                     help="r3-dforder: learnable() leaves no trace, synthetic versions / commutative nodes / sums, "
                          "mutants of the functions proven through it, forced id collisions")
+    ap.add_argument("--selftest-commuted", action="store_true",
+                    help="residue_same: the commuted x87 operand rule's synthetic cases and property test")
     ap.add_argument("--selftest-lincross", action="store_true",
                     help="LIN_CROSS: synthetic sums, and mutants of the five functions proven through the rule")
     ap.add_argument("--selftest-bisim", type=int, default=0,
@@ -7260,6 +7263,8 @@ def main():
     LIN_CROSS[0] = not a.no_lin_cross
     MISSED_SIZES[0] = not a.no_missed_sizes
     BISIM[0] = False if a.no_bisim else "only" if a.bisim_only else True
+    if a.selftest_commuted:
+        sys.exit(0 if selftest_commuted() else 1)
     ctx = Ctx()
     if a.selftest:
         selftest(ctx, a.selftest, a.per, a.seed)
@@ -7334,8 +7339,115 @@ def main():
 # `mov+add`, `pop ecx` for `add esp, 4`) are equivalent but not the same code: they stay in the
 # separate "equivalent" line. The 2026-12-03 second audit classified the 44 PROVEN functions the
 # same way (37 same code, 7 instruction selection); this rule is one stricter (RowMoveWander).
+#
+# Commuted x87 memory operands (Chris, 2026-12-16; strategy audit 3, section 2b): the same
+# instructions with the two memory operands of a commutative float operation exchanged,
+# `fld [R]; fmul [R+IMM]` against `fld [R+IMM]; fmul [R]`, are the same code. The source cannot set
+# that order, fadd/fmul are commutative in IEEE (NaN included on the x87), and the proof already
+# sorts their operands. Only shape_norm's `[R]` / `[R+IMM]` / `[IMM]` distinction shows it. Allowed:
+# what is left once the copies above are set aside is only `fld`, `fadd` and `fmul` with a memory
+# operand; per mnemonic and operand width the two sides have as many; the two sides have the same
+# operand shapes, each with its width (the 2026-12-16 Fable audit: compared apart, `fld dword [R];
+# fmul qword [R+IMM]` against `fld dword [R+IMM]; fmul qword [R]` passed, and that is no exchange);
+# and each side has at least one fadd/fmul (an exchange, not a moved load). same_code also wants
+# such a residue to balance within every block pair the proof compared (same_code_paired), so two
+# halves of an "exchange" in different blocks do not count. --selftest-commuted runs the audit's
+# cases.
+COMMUTED_X87 = re.compile(r"^(fld|fadd|fmul) (dword|qword|tbyte) ptr (\[[^\]]*\])$")
 SAME_CODE_EXTRA = re.compile(r"^(mov R, R|fxch( st\(N\))?|fld st\(N\)|fstp st\(N\))$")
 _REGS = (r"\b(e?[abcd]x|[abcd][lh]|e?[sd]i|e?[sb]p|[sd]il|[sb]pl)\b")
+
+
+def residue_same(bo, br):
+    """True when the instruction-shape multisets bo (original) and br (ours) differ only in copies
+    (SAME_CODE_EXTRA) and commuted x87 memory operands (COMMUTED_X87, see above)."""
+    eo = [x for x in (bo - br).elements() if not SAME_CODE_EXTRA.match(x)]
+    er = [x for x in (br - bo).elements() if not SAME_CODE_EXTRA.match(x)]
+    if not eo and not er:
+        return True
+    mo, mr = [COMMUTED_X87.match(x) for x in eo], [COMMUTED_X87.match(x) for x in er]
+    if not all(mo) or not all(mr):
+        return False
+    if collections.Counter(m.group(1, 2) for m in mo) != collections.Counter(m.group(1, 2) for m in mr):
+        return False
+    if collections.Counter(m.group(2, 3) for m in mo) != collections.Counter(m.group(2, 3) for m in mr):
+        return False
+    return any(m.group(1) != "fld" for m in mo) and any(m.group(1) != "fld" for m in mr)
+
+
+def x87_residue(bo, br):
+    """True when bo and br differ in more than copies (residue_same then accepted commuted operands)."""
+    return any(not SAME_CODE_EXTRA.match(x) for x in ((bo - br) + (br - bo)).elements())
+
+
+def selftest_commuted(seed=55, rounds=100000):
+    """residue_same on the 2026-12-16 Fable audit's synthetic cases, both ways round, and a property
+    test: with no fld/fadd/fmul memory shape in the residue it is the old copies-only rule, and
+    whatever the old rule accepted it accepts."""
+    import random
+    C = collections.Counter
+    D, Q = "dword ptr", "qword ptr"
+    base = C({"push R": 2, "mov R, dword ptr [R + IMM]": 3, "ret": 1, "fstp dword ptr [R]": 1})
+    ex = lambda o, r: ([f"fld {D} {o}", f"fmul {D} {r}"], [f"fld {D} {r}", f"fmul {D} {o}"])
+    cases = [  # (label, expected, original's extra shapes, ours)
+        ("fld [R]; fmul [R+IMM] exchanged", True, *ex("[R]", "[R + IMM]")),
+        ("fld [IMM]; fadd [R+IMM] exchanged", True,
+         [f"fld {D} [IMM]", f"fadd {D} [R + IMM]"], [f"fld {D} [R + IMM]", f"fadd {D} [IMM]"]),
+        ("exchange plus copies", True, ex("[R]", "[R + IMM]")[0] + ["mov R, R", "fxch st(N)"],
+         ex("[R]", "[R + IMM]")[1] + ["fld st(N)"]),
+        ("two exchanges whose loads cancel", True,
+         [f"fadd {D} [R]", f"fmul {D} [R + IMM]"], [f"fadd {D} [R + IMM]", f"fmul {D} [R]"]),
+        ("scaled index exchanged", True, *ex("[R + R*IMM + IMM]", "[R]")),
+        ("3-cycle over fld/fmul/fadd (two exchanges)", True,
+         [f"fld {D} [R]", f"fmul {D} [R + IMM]", f"fadd {D} [IMM]"], [f"fld {D} [R + IMM]", f"fmul {D} [IMM]", f"fadd {D} [R]"]),
+        ("copies only", True, ["mov R, R"], ["fstp st(N)", "fxch"]),
+        ("no residue", True, [], []),
+        ("widths crossed (fld dword, fmul qword)", False,
+         [f"fld {D} [R]", f"fmul {Q} [R + IMM]"], [f"fld {D} [R + IMM]", f"fmul {Q} [R]"]),
+        ("moved load only", False, [f"fld {D} [R]"], [f"fld {D} [R + IMM]"]),
+        ("fld only, widths crossed", False, [f"fld {D} [R]", f"fld {Q} [R + IMM]"], [f"fld {D} [R + IMM]", f"fld {Q} [R]"]),
+        ("one side only", False, ex("[R]", "[R + IMM]")[0], []),
+        ("extra fmul on one side", False, ex("[R]", "[R + IMM]")[0] + [f"fmul {D} [R]"], ex("[R]", "[R + IMM]")[1]),
+        ("fmul against fadd", False, [f"fld {D} [R]", f"fmul {D} [R + IMM]"], [f"fld {D} [R + IMM]", f"fadd {D} [R]"]),
+        ("width changed on fmul", False, [f"fld {D} [R]", f"fmul {D} [R + IMM]"], [f"fld {D} [R + IMM]", f"fmul {Q} [R]"]),
+        ("word ptr", False, ["fld word ptr [R]", f"fmul {D} [R + IMM]"], ["fld word ptr [R + IMM]", f"fmul {D} [R]"]),
+        ("segment override", False, [f"fld {D} fs:[R]", f"fmul {D} [R + IMM]"], [f"fld {D} [R + IMM]", f"fmul {D} fs:[R]"]),
+        ("shape lost: [R] becomes [IMM]", False, [f"fld {D} [R]", f"fmul {D} [R + IMM]"], [f"fld {D} [R + IMM]", f"fmul {D} [IMM]"]),
+        ("unrelated mov load beside", False, ex("[R]", "[R + IMM]")[0] + ["mov R, dword ptr [R]"], ex("[R]", "[R + IMM]")[1]),
+        ("lea for mov+add beside", False, ex("[R]", "[R + IMM]")[0] + ["lea R, [R + IMM]"], ex("[R]", "[R + IMM]")[1] + ["add R, IMM"]),
+        ("trailing operand after ]", False, [f"fld {D} [R], st(N)", f"fmul {D} [R + IMM]"], [f"fld {D} [R + IMM]", f"fmul {D} [R]"]),
+        ("fld1/fldz beside", False, ex("[R]", "[R + IMM]")[0] + ["fld1"], ex("[R]", "[R + IMM]")[1] + ["fldz"]),
+        ("faddp", False, [f"fld {D} [R]", "faddp st(N)"], [f"fld {D} [R + IMM]", f"fadd {D} [R]"]),
+        ("fmul st(N) register forms", False, [f"fld {D} [R]", "fmul st(N)"], [f"fld {D} [R + IMM]", "fmul st(N), st(N)"]),
+    ]
+    for m in ("fsub", "fsubr", "fdiv", "fdivr", "fcom", "fcomp", "fimul", "fiadd"):
+        cases.append((m, False, [f"fld {D} [R]", f"{m} {D} [R + IMM]"], [f"fld {D} [R + IMM]", f"{m} {D} [R]"]))
+    for m in ("fst", "fstp", "fild"):
+        cases.append((m, False, [f"{m} {D} [R]", f"fmul {D} [R + IMM]"], [f"{m} {D} [R + IMM]", f"fmul {D} [R]"]))
+    bad = 0
+    for label, want, xo, xr in cases:
+        got, sym = residue_same(base + C(xo), base + C(xr)), residue_same(base + C(xr), base + C(xo))
+        ok = got == want and sym == want
+        bad += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {label}: {got}")
+    pool = ["mov R, R", "fxch", "fxch st(N)", "fld st(N)", "fstp st(N)", "push R", "lea R, [R + IMM]",
+            "add R, IMM", "fsub dword ptr [R]", "fstp dword ptr [R + IMM]", "fild dword ptr [R]", "fmul st(N)",
+            "inc dword ptr [R]", "ret", f"fld {D} [R]", f"fld {D} [R + IMM]", f"fmul {D} [R]", f"fmul {D} [R + IMM]",
+            f"fadd {D} [IMM]", f"fadd {Q} [R]", f"fld {Q} [R]", "fld tbyte ptr [R]"]
+    old = lambda bo, br: all(SAME_CODE_EXTRA.match(x) for x in ((bo - br) + (br - bo)).elements())
+    rnd, viol, plain = random.Random(seed), 0, 0
+    for _ in range(rounds):
+        bo = C(rnd.choices(pool, k=rnd.randint(0, 7)))
+        br = (C(rnd.choices(pool, k=rnd.randint(0, 7))) if rnd.random() < .5
+              else bo + C(rnd.choices(pool, k=rnd.randint(0, 3))) - C(rnd.choices(pool, k=1)))
+        new, was = residue_same(bo, br), old(bo, br)
+        if was and not new:
+            viol += 1
+        if not any(COMMUTED_X87.match(x) for x in ((bo - br) + (br - bo)).elements()):
+            plain += 1
+            viol += new != was
+    print(f"{len(cases) - bad} of {len(cases)} cases; property: {plain} of {rounds} without an x87 residue, {viol} violations")
+    return bad == 0 and viol == 0
 
 
 def shape_norm(ins):
@@ -7366,8 +7478,10 @@ def same_code(ctx, addr):
         return False
     bo = collections.Counter(shape_norm(i) for i in o.insns)
     br = collections.Counter(shape_norm(i) for i in r.insns)
-    extra = list(((bo - br) + (br - bo)).elements())
-    return all(SAME_CODE_EXTRA.match(x) for x in extra)
+    if not residue_same(bo, br):
+        return False
+    # Commuted operands must balance within each block pair too (see COMMUTED_X87).
+    return not x87_residue(bo, br) or same_code_paired(ctx, addr)
 
 
 # same_code_paired: the same rule per PAIR of blocks the proof compared, for functions whose
@@ -7375,7 +7489,7 @@ def same_code(ctx, addr):
 # one side and two on the other, so the whole-function multisets differ). For every pair the
 # successful proof ran (block i / block i of the index pairing; every state of the product
 # graph, a block being counted once per state it is in), the two instruction multisets must
-# be equal up to the same copies, where
+# be equal up to the same copies (and commuted x87 memory operands), where
 #   * an unconditional direct `jmp` inside the function is not counted (it is layout: one side
 #     jumps to the shared tail where the other falls into its copy);
 #   * conditional jumps are named by their condition (`j<cc> T`), ours negated in a state
@@ -7406,7 +7520,7 @@ def same_code_paired(ctx, addr):
     inv = getattr(s, "inverted", None)
     for n in range(len(o.blocks)):
         bo, br = pair_shapes(o, n, False), pair_shapes(s, n, bool(inv and inv[n]))
-        if not all(SAME_CODE_EXTRA.match(x) for x in ((bo - br) + (br - bo)).elements()):
+        if not residue_same(bo, br):
             return False
     return True
 
@@ -7450,7 +7564,7 @@ def same_code_layout(ctx, addr):
     except Exception:
         return False
     bo, br = layout_shapes(o), layout_shapes(r)
-    return all(SAME_CODE_EXTRA.match(x) for x in ((bo - br) + (br - bo)).elements())
+    return residue_same(bo, br)
 
 
 if __name__ == "__main__":
