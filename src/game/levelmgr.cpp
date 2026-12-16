@@ -6833,6 +6833,7 @@ void LevelManager::ProcessShootable() {
     int active;
     int hidden;
     EditorObject *Obj;
+    VuVec Delta;
     VuVec Temp;
     float WobbleTime;
     float WobbleScale;
@@ -6976,11 +6977,12 @@ void LevelManager::ProcessShootable() {
                             z = (NuRandFloat() - 0.5f) * WobbleScale;
                             y = (NuRandFloat() - 0.5f) * WobbleScale;
                             x = (NuRandFloat() - 0.5f) * WobbleScale;
+                            Delta.Set(x, y, z);
                             for (j = 0; j < Data->NumOriginalObj; j++) {
                                 Obj = Data->OriginalObj[j];
                                 if (Obj != NULL) {
                                     Pos = Obj->GetPosition();
-                                    Temp.Set(Pos->x + x, Pos->y + y, Pos->z + z);
+                                    Temp.Set(Pos->x + Delta.x, Pos->y + Delta.y, Pos->z + Delta.z);
                                     Obj->SetDrawPosition((NUVEC *)&Temp);
                                 }
                             }
@@ -7018,7 +7020,7 @@ void LevelManager::ProcessShootable() {
                         if (Data->Init->RebuildCutsceneDir != 0) {
                             finished = instNuGCutSceneIsFinished(Data->RebuildCutscene);
                         } else {
-                            finished = !(Data->RebuildCutscene->cframe > 1.0f);
+                            finished = (Data->RebuildCutscene->cframe > 1.0f) ? 0 : 1;
                         }
                         if (finished != 0) {
                             if (Data->StopByPuzzle == NULL && Data->Rebuilding != 0) {
