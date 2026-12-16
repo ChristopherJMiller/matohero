@@ -1947,24 +1947,26 @@ void MenuUpdateSaveCancel(MENU *menu) {
 // FUNCTION: BIONICLE 0x524ea0
 void MenuUpdateCardWarning(MENU *menu) {
     menu->old = MenuCardWarningState;
-    if (MenuCardWarningState != 0) {
-        if (MenuCardWarningState == 7 && menu->SELECT != 0) {
-            MenuCardWarningState = 3;
-            menu->sfx = MENUSFX_MENUSELECT;
-        }
-        if (MenuCardWarningState == 3) {
-            BackupMenu();
-        } else if (menu->old != MenuCardWarningState) {
-            menu->item_time = 0.0f;
-        }
-    } else {
+    switch (MenuCardWarningState) {
+    case 0:
         MenuCardWarningState = 3;
         if (saveload_status == 1) {
             Menu_InWarningFlow = 1;
             Menu_LastFlow = 1;
             apisave_6c95dc = 0;
         }
+        break;
+    case 7:
+        if (menu->SELECT != 0) {
+            MenuCardWarningState = 3;
+            menu->sfx = MENUSFX_MENUSELECT;
+        }
+        break;
+    }
+    if (MenuCardWarningState == 3) {
         BackupMenu();
+    } else if (menu->old != MenuCardWarningState) {
+        menu->item_time = 0.0f;
     }
 }
 

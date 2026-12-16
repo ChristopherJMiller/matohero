@@ -26,15 +26,15 @@ public:
     int Remaining;
 
     __inline MemoryBuffer() {
-        Allocated = 0;
-        Remaining = 0;
+        MemPtr = 0;
+        MemEnd = 0;
     }
 
     __inline void Initialise(VARIPTR *ptr, VARIPTR *end) {
         MemPtr = ptr;
         MemEnd = end;
         Allocated = 0;
-        Remaining = end->s8 - ptr->s8;
+        Remaining = MemEnd->s8 - MemPtr->s8;
     }
 
     __inline VARIPTR *GetPtr() {
