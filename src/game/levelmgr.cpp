@@ -1108,11 +1108,11 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
             Count = MaxPoints + 1;
             KDelta = (float)Count * StepDist;
             fDot = (Dir.z * Mtx->m[2][2] + Dir.y * Mtx->m[2][1]) + Dir.x * Mtx->m[2][0];
+            KValList[0] = KVal;
             Dir.w = 1.0f;
             Line.x = -Mtx->m[1][0];
             Line.y = -Mtx->m[1][1];
             Line.z = -Mtx->m[1][2];
-            KValList[0] = KVal;
             KValList[1] = MoveAlongSpline(CurrentContextCameraArea->Spline, KVal,
                                           (fDot - 1.0f) * KDelta * 0.5f + StepDist);
             if (KValList[1] < 0.0f) {
@@ -6753,8 +6753,8 @@ SHOOTABLE *LevelManager::RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer,
     char InstanceName[64];
 
     if (Init->Amend != NULL) {
-        WCMatchNames[0][0] = '\0';
         Num = 1;
+        WCMatchNames[0][0] = '\0';
     } else {
         if (Init->Objs[0].Name != NULL) {
             Num = NuSpecialFindMultiWC(LEV->Scene, NULL, WCMatchNames, Init->Objs[0].Name, 100, 1);

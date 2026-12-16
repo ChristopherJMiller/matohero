@@ -204,6 +204,9 @@ struct WeaponResidentManager {
     int RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, int PostRender);
     void BeginFire(int WeapId);
     void MoveFire(int WeapId);
+    void MoveIdle(int WeapId);
+    void MoveConstract(int WeapId);
+    int SetAnim(int newAnim, int WeapId, int Flags);
     void BgProc(DOWNLOADINFO *Info);
     void ProcessEvenWhenPaused();
     void SetCharInst(int Slot);

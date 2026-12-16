@@ -451,15 +451,8 @@ static float TURNPREDICTIONANGSCALE = 4096.0f;
 int ToyResidentManager::ProcessCharInst() {
     int Body;
     CHARINST *Inst;
+    float DeltaAngY;
     VuMtx Mtx;
-    VuVec *r0 = (VuVec *)&ToyMtx.m[0][0];
-    VuVec *r1 = (VuVec *)&ToyMtx.m[1][0];
-    VuVec *r2 = (VuVec *)&ToyMtx.m[2][0];
-    VuVec *r3 = (VuVec *)&ToyMtx.m[3][0];
-    VuVec *d0 = (VuVec *)&DrawMtx.m[0][0];
-    VuVec *d1 = (VuVec *)&DrawMtx.m[1][0];
-    VuVec *d2 = (VuVec *)&DrawMtx.m[2][0];
-    VuVec *d3 = (VuVec *)&DrawMtx.m[3][0];
 
     if (DAT_00652cbc != NULL && DAT_00652cbc->CurrentCharacterSlot >= 6) {
         Body = 1;
@@ -477,24 +470,27 @@ int ToyResidentManager::ProcessCharInst() {
         Inst->layer_on_mask = 1;
     }
     if (DAT_00652cbc != NULL) {
+    DeltaAngY = DAT_00652cbc->TurnPredictionSpeedFast * TURNPREDICTIONANGSCALE;
     Mtx = DAT_00652cbc->TerrMtx();
-    NuMtxPreRotateY((NUMTX *)&Mtx, (short)(DAT_00652cbc->TurnPredictionSpeedFast * TURNPREDICTIONANGSCALE));
+    NuMtxPreRotateY((NUMTX *)&Mtx, (short)DeltaAngY);
+    VuVec *r0 = (VuVec *)&ToyMtx.m[0][0];
     NewSeekHalfLife(r0, (VuVec *)&Mtx.m[0][0], CALCPOW_0_03f);
+    VuVec *r1 = (VuVec *)&ToyMtx.m[1][0];
     NewSeekHalfLife(r1, (VuVec *)&Mtx.m[1][0], CALCPOW_0_03f);
-    NewSeekHalfLife(r2, (VuVec *)&Mtx.m[2][0], CALCPOW_0_03f);
+    NewSeekHalfLife((VuVec *)&ToyMtx.m[2][0], (VuVec *)&Mtx.m[2][0], CALCPOW_0_03f);
     NuVecNorm((NUVEC *)r0, (NUVEC *)r0);
     r0->w = 1.0f;
     NuVecNorm((NUVEC *)r1, (NUVEC *)r1);
     r1->w = 1.0f;
-    NuVecNorm((NUVEC *)r2, (NUVEC *)r2);
-    r2->w = 1.0f;
-    *r3 = DAT_00652cbc->Pos;
-    ScaleRow(d0, r0, DAT_00652cbc->CharacterPlayerScale);
-    ScaleRow(d1, r1, DAT_00652cbc->CharacterPlayerScale);
-    ScaleRow(d2, r2, DAT_00652cbc->CharacterPlayerScale);
-    *d3 = *r3;
+    NuVecNorm((NUVEC *)&ToyMtx.m[2][0], (NUVEC *)&ToyMtx.m[2][0]);
+    ((VuVec *)&ToyMtx.m[2][0])->w = 1.0f;
+    *(VuVec *)&ToyMtx.m[3][0] = DAT_00652cbc->Pos;
+    ScaleRow((VuVec *)&DrawMtx.m[0][0], r0, DAT_00652cbc->CharacterPlayerScale);
+    ScaleRow((VuVec *)&DrawMtx.m[1][0], r1, DAT_00652cbc->CharacterPlayerScale);
+    ScaleRow((VuVec *)&DrawMtx.m[2][0], (VuVec *)&ToyMtx.m[2][0], DAT_00652cbc->CharacterPlayerScale);
+    *(VuVec *)&DrawMtx.m[3][0] = *(VuVec *)&ToyMtx.m[3][0];
     NuMtxPreRotateY180((NUMTX *)&DrawMtx);
-    VuVecScaleAccum(d3, r1, -DAT_00652cbc->TerrRadiusOffsetY);
+    VuVecScaleAccum((VuVec *)&DrawMtx.m[3][0], r1, -DAT_00652cbc->TerrRadiusOffsetY);
     DrawMtx.m[0][3] = 0.0f;
     DrawMtx.m[1][3] = 0.0f;
     DrawMtx.m[2][3] = 0.0f;
@@ -1333,40 +1329,43 @@ void WeaponResidentManager::LoadAll() {
     }
 }
 
+inline int WeaponResidentManager::SetAnim(int newAnim, int WeapId, int Flags) {
+    CHARINST *WeaponInst;
+    int Anim;
+
+    WeaponInst = PermWeap[WeapId].CharInst;
+    if (WeaponInst != NULL) {
+        Anim = PermWeap[WeapId].CurrentAttrib->Anim[newAnim];
+        if (Anim != -1) {
+            charbaseSetAnim(WeaponInst, Anim, Flags);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+inline void WeaponResidentManager::MoveIdle(int WeapId) {
+    SetAnim(0, WeapId, 0);
+}
+
+inline void WeaponResidentManager::MoveConstract(int WeapId) {
+    SetAnim(1, WeapId, 0);
+}
+
 // FUNCTION: BIONICLE 0x429f50
 void WeaponResidentManager::ProcessAnims() {
     int i;
-    int a;
-    PERMWEAP *pw;
-    PERMWEAP *dw;
 
     for (i = 0; i < 7; i++) {
-        pw = &PermWeap[i];
         if (DAT_00652cbc != NULL && DAT_00652cbc->IsConstracting != 0) {
-            dw = &TheDownloadManager->Weapon.PermWeap[i];
-            if (dw->CharInst != NULL) {
-                a = dw->CurrentAttrib->Anim[1];
-                if (a != -1) {
-                    charbaseSetAnim(dw->CharInst, a, 0);
-                }
-            }
+            TheDownloadManager->Weapon.MoveConstract(i);
         } else {
             switch (AnimState[i]) {
             case 0:
-                if (pw->CharInst != NULL) {
-                    a = pw->CurrentAttrib->Anim[0];
-                    if (a != -1) {
-                        charbaseSetAnim(pw->CharInst, a, 0);
-                    }
-                }
+                MoveIdle(i);
                 break;
             case 1:
-                if (pw->CharInst != NULL) {
-                    a = pw->CurrentAttrib->Anim[1];
-                    if (a != -1) {
-                        charbaseSetAnim(pw->CharInst, a, 0);
-                    }
-                }
+                MoveConstract(i);
                 break;
             case 2:
                 MoveFire(i);
