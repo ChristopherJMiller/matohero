@@ -49,10 +49,7 @@ float ClosestPointOnTriangle(VuVec *P, VuVec *Out, VuVec *A, VuVec *B, VuVec *C)
         if (!(vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f)) {
             float va;
             va = d6 * d3 - d5 * d4;
-            VuVec bc;
-            bc.x = C->x - B->x;
-            bc.z = C->z - B->z;
-            bc.y = C->y - B->y;
+            VuVec bc = SubFwd(*C, *B);
             if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f) {
                 *Out = *B + bc * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
             } else {
@@ -69,5 +66,6 @@ float ClosestPointOnTriangle(VuVec *P, VuVec *Out, VuVec *A, VuVec *B, VuVec *C)
             *Out = *A + ac * (d2 / (d2 - d6));
         }
     }
-    return SqrLen(*P - *Out);
+    VuVec (VuVec::*sub)(const VuVec &) const = &VuVec::operator-;
+    return SqrLen((P->*sub)(*Out));
 }

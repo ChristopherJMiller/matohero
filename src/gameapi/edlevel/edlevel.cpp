@@ -262,11 +262,10 @@ void LevelEditor::DrawButtonText(char **text, int lines, int sx, int sy, int sw,
         NuQFntPushCoordinateSystem(NUQFNT_CSMODE_PS2);
         NuQFntSet(system_qfont);
         NuQFntSetColour(system_qfont, fntcol);
-        y = yoff + y * 8;
         for (i = 0; i < lines; i++) {
             if (text[i] != NULL) {
-                NuQFntPrintEx(system_qfont, x, y, 0, text[i]);
-                y += dy * 8;
+                NuQFntPrintEx(system_qfont, x, yoff + y * 8, 0, text[i]);
+                y += dy;
             }
         }
         NuQFntPopCoordinateSystem();

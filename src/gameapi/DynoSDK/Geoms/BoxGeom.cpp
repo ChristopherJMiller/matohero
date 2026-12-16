@@ -140,17 +140,29 @@ float BoxGeom::SqrDistance(VuVec &Point, VuVec &ClosestPoint, float MaxSqrDist) 
     if (D.x <= -Extents.x) {
         s += Axis[0] * Extents.x;
     } else {
-        s -= (Axis[0].*Mul)(D.x < Extents.x ? D.x : Extents.x);
+        if (D.x < Extents.x) {
+            s -= (Axis[0].*Mul)(D.x);
+        } else {
+            s -= (Axis[0].*Mul)(Extents.x);
+        }
     }
     if (D.y <= -Extents.y) {
         s += Axis[1] * Extents.y;
     } else {
-        s -= (Axis[1].*Mul)(D.y < Extents.y ? D.y : Extents.y);
+        if (D.y < Extents.y) {
+            s -= (Axis[1].*Mul)(D.y);
+        } else {
+            s -= (Axis[1].*Mul)(Extents.y);
+        }
     }
     if (D.z <= -Extents.z) {
         s += Axis[2] * Extents.z;
     } else {
-        s -= (Axis[2].*Mul)(D.z < Extents.z ? D.z : Extents.z);
+        if (D.z < Extents.z) {
+            s -= (Axis[2].*Mul)(D.z);
+        } else {
+            s -= (Axis[2].*Mul)(Extents.z);
+        }
     }
     ClosestPoint.x = Point.x - s.x;
     ClosestPoint.y = Point.y - s.y;
