@@ -4678,8 +4678,6 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     float MaxTurn;
     float f;
     float prev;
-    float SideSum;
-    float SpeedSqr;
     int Dir;
     int DeltaAngY;
     int st;
@@ -4703,6 +4701,10 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     NuMtxCopy((NUMTX *)&NewMtx, &numtx_identity);
     *(int *)&Turn = *(int *)&GPad->Turn;
     DirectSideStepSpeed = GPad->Strafe * MainSideStepSpeed;
+    float SideStepSpeed;
+    unsigned int Bits;
+    VuVec *Up;
+    {
     float Scale = 1.0f;
     Gravity = DAT_006059e8;
     DeltaAngY = 0;
@@ -4727,9 +4729,7 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
             GPad->FreeLookX = MouseTurnScale * GPad->MouseX + GPad->FreeLookX;
         }
     }
-    float SideStepSpeed;
     SideStepSpeed = Turn * MainSideStepSpeed;
-    unsigned int Bits;
     Bits = *((unsigned int *)GPad + 0xf);
     if (TheDownloadManager != 0 &&
         ((((((Bits & 8) != 0 || GPad->Move != 0.0f) || Turn != 0.0f) || ((Bits & 0x84000) != 0 || GPad->FreeLookX != 0.0f)) || GPad->FreeLookY != 0.0f) ||
@@ -4739,10 +4739,10 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     if (MoveSpeed < 0.0f) {
         if (Game.GenFlags[0xa3] == 0 && (Flags2 & 0x8000000) == 0) {
             f = 1.0f - (1.0f - ZoomLevel) * BackwardScale;
+            MoveSpeed = f * MoveSpeed;
         } else {
-            f = BackwardScale;
+            MoveSpeed = BackwardScale * MoveSpeed;
         }
-        MoveSpeed = f * MoveSpeed;
     }
     if (Game.In3DMenu != 0) {
         DirectSideStepSpeed = 0.0f;
@@ -4755,8 +4755,8 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         SideStepSpeed = 0.0f;
     }
     if ((*((unsigned int *)GPad + 0xf) & 0x40) != 0) {
-        Gravity = DebugRunScale * Gravity;
         MoveSpeed = DebugRunScale * MoveSpeed;
+        Gravity = DebugRunScale * Gravity;
     }
     if (ErroredInputTimer != 0.0f) {
         f = 1.0f - ErroredInputTimer / ContextErrorTime;
@@ -4765,8 +4765,8 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         }
         ProcessTimer(ErroredInputTimer);
         Turn *= f;
-        SideStepSpeed = f * SideStepSpeed;
         MoveSpeed = f * MoveSpeed;
+        SideStepSpeed = f * SideStepSpeed;
     }
     if (((InsideContext != 0 && DAT_006517c0->CurrentContextMoveArea != 0 && DAT_006517c0->CurrentContextMoveArea->Type == 1) ||
          TheDownloadManager->Toy.Anim_State == 0x28) &&
@@ -4835,12 +4835,10 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
             NuVecInvMtxRotate((NUVEC *)&LocalDir, (NUVEC *)&TargetMtx.m[2][0], (NUMTX *)&TerrMtx());
             Dir = NuAtan2D(LocalDir.x, LocalDir.z);
             if (ZoomState == 1) {
-                f = CALCPOW_0_03f;
+                NewSeekHalfLife((short *)&DeltaAngY, (short)Dir, CALCPOW_0_03f);
             } else {
-                f = ZoomOutScale * StraffeScale * LockTurnScale;
-                f = f * CALCPOW_0_2f;
+                NewSeekHalfLife((short *)&DeltaAngY, (short)Dir, ZoomOutScale * StraffeScale * LockTurnScale * CALCPOW_0_2f);
             }
-            NewSeekHalfLife((short *)&DeltaAngY, (short)Dir, f);
         }
     }
     if (ClimbWallMode == 0) {
@@ -4858,10 +4856,10 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
     f = 1.0f - f;
     NewSeekHalfLife(&TurnSpeedScale, f * Scale, CALCPOW_0_2f);
     prev = TurnAngRate * ZoomLookScale;
-    NewSeekHalfLife(&AngMomY, prev * Turn * TurnSpeedScale * MainTurnSpeed, CALCPOW_0_1f);
+    NewSeekHalfLife(&AngMomY, ((prev * Turn) * TurnSpeedScale) * MainTurnSpeed, CALCPOW_0_1f);
     DeltaAngY = DeltaAngY + (int)(f * AngMomY * FRAMETIME);
     NuMtxCopy((NUMTX *)&NewMtx, &numtx_identity);
-    VuVec *Up = &TerrChar()->Upwards;
+    Up = &TerrChar()->Upwards;
     *(VuVec *)&NewMtx.m[1][0] = *Up;
     NuVecCross((NUVEC *)&NewMtx.m[0][0], (NUVEC *)&NewMtx.m[1][0], (NUVEC *)&TerrMtx().m[2][0]);
     NuVecNorm((NUVEC *)&NewMtx.m[0][0], (NUVEC *)&NewMtx.m[0][0]);
@@ -4887,6 +4885,7 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         if (MegaJump != 0) {
             MegaJumpVelocity.y = Scale + MegaJumpVelocity.y;
         }
+    }
     }
     GlideMode = 0;
     VuVec *Vel;
@@ -4970,9 +4969,9 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
                       -(Up->x * Vel->x + Up->y * Vel->y +
                         Up->z * Vel->z));
         prev = 0.0f;
-        SpeedSqr = FloorVel.x * FloorVel.x + (FloorVel.y * FloorVel.y + FloorVel.z * FloorVel.z);
+        f = FloorVel.x * FloorVel.x + (FloorVel.y * FloorVel.y + FloorVel.z * FloorVel.z);
     }
-    SideSum = SideStepSpeed + DirectSideStepSpeed;
+    MaxTurn = SideStepSpeed + DirectSideStepSpeed;
     if (PcInput_PortIsKeyboard(0) != 0) {
         prev = 0.5f;
     }
@@ -4980,7 +4979,8 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         goto Anim;
     }
     if (TheDownloadManager != 0) {
-        f = NuFabs(MoveSpeed);
+        float absMoveSpeed;
+        absMoveSpeed = NuFabs(MoveSpeed);
         if (MoveSpeed >= WalkSpeedSqr) {
             TheDownloadManager->Toy.toyAnmBeginClimb(1);
         } else if (-WalkSpeedSqr >= MoveSpeed) {
@@ -4988,9 +4988,9 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         } else {
             TheDownloadManager->Toy.toyAnmBeginClimb(0);
         }
-        if (SideSum > f) {
+        if (MaxTurn > absMoveSpeed) {
             TheDownloadManager->Toy.toyAnmBeginClimb(3);
-        } else if (-f > SideSum) {
+        } else if (-absMoveSpeed > MaxTurn) {
             TheDownloadManager->Toy.toyAnmBeginClimb(4);
         }
         goto Anim;
@@ -4999,10 +4999,10 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
 Anim:
     if (TheDownloadManager != 0 && (st = TheDownloadManager->Toy.Anim_State, st != 0x16) && st != 0x15 && st != 0x17 && st != 0x18 && st != 0x19 &&
         st != 10 && st != 0xb && st != 0xc && st != 8 && st != 9 && st != 0x1a && st != 0x28 && DizzyNowTimer == 0.0f) {
-        if (SpeedSqr >= RunSpeedSqr) {
+        if (f >= RunSpeedSqr) {
             MoveState = 3;
             TheDownloadManager->Toy.toyAnmBeginRun(3);
-        } else if (SpeedSqr >= WalkSpeedSqr || MoveSpeed * MoveSpeed + SideSum * SideSum >= WalkSpeedSqr) {
+        } else if (f >= WalkSpeedSqr || MoveSpeed * MoveSpeed + MaxTurn * MaxTurn >= WalkSpeedSqr) {
             if (GPad->Move > 0.5f || GPad->Move < -0.5f) {
                 if (GPad->Move > 0.0f) {
                     MoveState = 3;
@@ -5023,9 +5023,9 @@ Anim:
                 }
             }
         } else {
+            float f;
             if (StrafeOn == 0 && (f = NuFabs(Turn)) > prev && (DAT_00652cbc->Flags2 & 0x8000000) == 0 && ScopeOn == 0) {
-                f = NuFabs(Turn);
-                if (f >= TurnWalkLimit) {
+                if (NuFabs(Turn) >= TurnWalkLimit) {
                     MoveState = 3;
                     TheDownloadManager->Toy.toyAnmBeginRun(3);
                 } else {
@@ -5044,13 +5044,14 @@ Anim:
 Fixups:
     st = MoveState;
     if (st == 1 || st == 3) {
-        f = NuFabs(MoveSpeed);
-        if (SideSum > f) {
+        float FabsMoveSpeed;
+        FabsMoveSpeed = NuFabs(MoveSpeed);
+        if (MaxTurn > FabsMoveSpeed) {
             MoveState = 6;
             if (TheDownloadManager != 0) {
                 TheDownloadManager->Toy.toyAnmBeginRun(6);
             }
-        } else if (-f > SideSum) {
+        } else if (-FabsMoveSpeed > MaxTurn) {
             MoveState = 5;
             if (TheDownloadManager != 0) {
                 TheDownloadManager->Toy.toyAnmBeginRun(5);
