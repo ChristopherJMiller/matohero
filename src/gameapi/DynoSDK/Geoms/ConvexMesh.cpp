@@ -147,8 +147,9 @@ void ConvexMesh::Initialise() {
         float max = -3.4028235e38f;
         float min = 3.4028235e38f;
         int NumPoints = Polys[p].NumPoints;
+        int first = Polys[p].IndeciesIndex;
         for (int i = 0; i < NumPoints; i++) {
-            int Index = Indeces[Polys[p].IndeciesIndex + i];
+            int Index = Indeces[first + i];
             VuVec &V = Verts[Index];
             float fDot = Normals[p].x * V.x + V.y * Normals[p].y + V.z * Normals[p].z;
             if (!(max > fDot)) {

@@ -28,58 +28,49 @@ bool IntersectBoxBox(BoxGeom &A, BoxGeom &B, int &MinAxis) {
     VuMtx R;
     VuMtx AbsR;
     float Depths[15];
-    float *r = &R.m[0][0];
-    float *a = &AbsR.m[0][0];
 
     VuVec V = SubFwd(*(VuVec *)&B.Transform->m[3][0], *(VuVec *)&A.Transform->m[3][0]);
     VuVec T;
-    float f0, f1, f2, x0, x1, x2;
     NuVecInvMtxRotate((NUVEC *)&T, (NUVEC *)&V, (NUMTX *)A.Transform);
     float fMagSqr = V.x * V.x + (V.y * V.y + V.z * V.z);
     if (!(fMagSqr > 0.0f)) {
         return false;
     }
     for (int i = 0; i < 3; i++) {
-        NuVecInvMtxRotate((NUVEC *)&r[i * 4], (NUVEC *)&A.Transform->m[i][0], (NUMTX *)B.Transform);
-        f0 = r[i * 4];
-        f1 = r[i * 4 + 1];
-        f2 = r[i * 4 + 2];
-        *(int *)&x0 = *(int *)&f0 & 0x7fffffff;
-        a[i * 4] = x0 + 0.1f;
-        *(int *)&x1 = *(int *)&f1 & 0x7fffffff;
-        a[i * 4 + 1] = x1 + 0.1f;
-        *(int *)&x2 = *(int *)&f2 & 0x7fffffff;
-        a[i * 4 + 2] = x2 + 0.1f;
-        Depths[i] = ((a[i * 4 + 2] * B.Extents.z + AbsR.m[i][1] * B.Extents.y) + AbsR.m[i][0] * B.Extents.x + (&A.Extents.x)[i]) - FabsBits((&T.x)[i]);
-        if (0.0f > Depths[i]) {
+        NuVecInvMtxRotate((NUVEC *)&(&R.m[0][0])[i * 4], (NUVEC *)&A.Transform->m[i][0], (NUMTX *)B.Transform);
+        (&AbsR.m[0][0])[i * 4] = FabsBits((&R.m[0][0])[i * 4]) + 0.1f;
+        (&AbsR.m[0][0])[i * 4 + 1] = FabsBits((&R.m[0][0])[i * 4 + 1]) + 0.1f;
+        (&AbsR.m[0][0])[i * 4 + 2] = FabsBits((&R.m[0][0])[i * 4 + 2]) + 0.1f;
+        Depths[i] = (((&AbsR.m[0][0])[i * 4 + 2] * B.Extents.z + AbsR.m[i][1] * B.Extents.y) + AbsR.m[i][0] * B.Extents.x + (&A.Extents.x)[i]) - FabsBits((&T.x)[i]);
+        if (Depths[i] < 0.0f) {
             return false;
         }
     }
     for (int i = 0; i < 3; i++) {
-        float t = FabsBits(T.z * r[8 + i] + T.y * r[4 + i] + T.x * r[i]);
-        Depths[3 + i] = (((a[4 + i] * A.Extents.y + a[i] * A.Extents.x) + a[8 + i] * A.Extents.z) + (&B.Extents.x)[i]) - t;
+        float t = FabsBits(T.z * (&R.m[0][0])[8 + i] + T.y * (&R.m[0][0])[4 + i] + T.x * (&R.m[0][0])[i]);
+        Depths[3 + i] = ((((&AbsR.m[0][0])[4 + i] * A.Extents.y + (&AbsR.m[0][0])[i] * A.Extents.x) + (&AbsR.m[0][0])[8 + i] * A.Extents.z) + (&B.Extents.x)[i]) - t;
         if (Depths[3 + i] < 0.0f) {
             return false;
         }
     }
     float f;
-    f = ((a[4] * A.Extents.z + a[8] * A.Extents.y) + (a[2] * B.Extents.y + a[1] * B.Extents.z)) - FabsBits(r[4] * T.z - r[8] * T.y);
+    f = (((&AbsR.m[0][0])[4] * A.Extents.z + (&AbsR.m[0][0])[8] * A.Extents.y) + ((&AbsR.m[0][0])[2] * B.Extents.y + (&AbsR.m[0][0])[1] * B.Extents.z)) - FabsBits((&R.m[0][0])[4] * T.z - (&R.m[0][0])[8] * T.y);
     if (f < 0.0f) return false;
-    f = ((a[5] * A.Extents.z + a[9] * A.Extents.y) + (a[2] * B.Extents.x + a[0] * B.Extents.z)) - FabsBits(r[5] * T.z - r[9] * T.y);
+    f = (((&AbsR.m[0][0])[5] * A.Extents.z + (&AbsR.m[0][0])[9] * A.Extents.y) + ((&AbsR.m[0][0])[2] * B.Extents.x + (&AbsR.m[0][0])[0] * B.Extents.z)) - FabsBits((&R.m[0][0])[5] * T.z - (&R.m[0][0])[9] * T.y);
     if (f < 0.0f) return false;
-    f = ((a[0] * B.Extents.y + a[1] * B.Extents.x) + (a[6] * A.Extents.z + a[10] * A.Extents.y)) - FabsBits(r[6] * T.z - r[10] * T.y);
+    f = (((&AbsR.m[0][0])[0] * B.Extents.y + (&AbsR.m[0][0])[1] * B.Extents.x) + ((&AbsR.m[0][0])[6] * A.Extents.z + (&AbsR.m[0][0])[10] * A.Extents.y)) - FabsBits((&R.m[0][0])[6] * T.z - (&R.m[0][0])[10] * T.y);
     if (f < 0.0f) return false;
-    f = ((a[0] * A.Extents.z + a[8] * A.Extents.x) + (a[6] * B.Extents.y + B.Extents.z * a[5])) - FabsBits(r[8] * T.x - r[0] * T.z);
+    f = (((&AbsR.m[0][0])[0] * A.Extents.z + (&AbsR.m[0][0])[8] * A.Extents.x) + ((&AbsR.m[0][0])[6] * B.Extents.y + B.Extents.z * (&AbsR.m[0][0])[5])) - FabsBits((&R.m[0][0])[8] * T.x - (&R.m[0][0])[0] * T.z);
     if (f < 0.0f) return false;
-    f = ((a[1] * A.Extents.z + a[9] * A.Extents.x) + (a[4] * B.Extents.z + a[6] * B.Extents.x)) - FabsBits(r[9] * T.x - r[1] * T.z);
+    f = (((&AbsR.m[0][0])[1] * A.Extents.z + (&AbsR.m[0][0])[9] * A.Extents.x) + ((&AbsR.m[0][0])[4] * B.Extents.z + (&AbsR.m[0][0])[6] * B.Extents.x)) - FabsBits((&R.m[0][0])[9] * T.x - (&R.m[0][0])[1] * T.z);
     if (f < 0.0f) return false;
-    f = ((a[4] * B.Extents.y + a[5] * B.Extents.x) + (a[2] * A.Extents.z + a[10] * A.Extents.x)) - FabsBits(r[10] * T.x - r[2] * T.z);
+    f = (((&AbsR.m[0][0])[4] * B.Extents.y + (&AbsR.m[0][0])[5] * B.Extents.x) + ((&AbsR.m[0][0])[2] * A.Extents.z + (&AbsR.m[0][0])[10] * A.Extents.x)) - FabsBits((&R.m[0][0])[10] * T.x - (&R.m[0][0])[2] * T.z);
     if (f < 0.0f) return false;
-    f = ((a[4] * A.Extents.x + a[0] * A.Extents.y) + (a[10] * B.Extents.y + a[9] * B.Extents.z)) - FabsBits(r[0] * T.y - r[4] * T.x);
+    f = (((&AbsR.m[0][0])[4] * A.Extents.x + (&AbsR.m[0][0])[0] * A.Extents.y) + ((&AbsR.m[0][0])[10] * B.Extents.y + (&AbsR.m[0][0])[9] * B.Extents.z)) - FabsBits((&R.m[0][0])[0] * T.y - (&R.m[0][0])[4] * T.x);
     if (f < 0.0f) return false;
-    f = ((a[1] * A.Extents.y + a[5] * A.Extents.x) + (a[10] * B.Extents.x + a[8] * B.Extents.z)) - FabsBits(r[1] * T.y - r[5] * T.x);
+    f = (((&AbsR.m[0][0])[1] * A.Extents.y + (&AbsR.m[0][0])[5] * A.Extents.x) + ((&AbsR.m[0][0])[10] * B.Extents.x + (&AbsR.m[0][0])[8] * B.Extents.z)) - FabsBits((&R.m[0][0])[1] * T.y - (&R.m[0][0])[5] * T.x);
     if (0.0f > f) return false;
-    f = ((a[8] * B.Extents.y + a[9] * B.Extents.x) + (a[2] * A.Extents.y + a[6] * A.Extents.x)) - FabsBits(r[2] * T.y - r[6] * T.x);
+    f = (((&AbsR.m[0][0])[8] * B.Extents.y + (&AbsR.m[0][0])[9] * B.Extents.x) + ((&AbsR.m[0][0])[2] * A.Extents.y + (&AbsR.m[0][0])[6] * A.Extents.x)) - FabsBits((&R.m[0][0])[2] * T.y - (&R.m[0][0])[6] * T.x);
     if (f < 0.0f) return false;
 
     float MinDepth = FLT_MAX;

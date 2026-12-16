@@ -100,19 +100,15 @@ float RayCastAABB(VuVec &Min, VuVec &Max, VuVec &Origin, VuVec &Dir) {
     float tmin = 0.0f;
     float tmax = FLT_MAX;
     float invDir, t0, t1, t;
-    float *lo = &Min.x;
-    float *hi = &Max.x;
-    float *o = &Origin.x;
-    float *d = &Dir.x;
     for (int i = 0; i < 3; i++) {
-        if (AbsF(d[i]) < 1e-5f) {
-            if (o[i] < lo[i] || o[i] > hi[i]) {
+        if (AbsF((&Dir.x)[i]) < 1e-5f) {
+            if ((&Origin.x)[i] < (&Min.x)[i] || (&Origin.x)[i] > (&Max.x)[i]) {
                 return -1.0f;
             }
         } else {
-            invDir = 1.0f / d[i];
-            t0 = (lo[i] - o[i]) * invDir;
-            t1 = (hi[i] - o[i]) * invDir;
+            invDir = 1.0f / (&Dir.x)[i];
+            t0 = ((&Min.x)[i] - (&Origin.x)[i]) * invDir;
+            t1 = ((&Max.x)[i] - (&Origin.x)[i]) * invDir;
             if (t1 < t0) {
                 t = t0;
                 t0 = t1;
