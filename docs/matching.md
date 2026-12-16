@@ -3956,6 +3956,28 @@ exact; `tools/permute.py` automates some of them.
     - **Dead ends:** the inline Memory::Alloc's two-register form (about fifteen source forms); `<xmmintrin.h>`
       for VuVecMagOut (it builds in MSVC 7.1, but `_mm_cvtss_f32` is missing, and it doesn't reproduce the
       original).
+  - **Round 47 (2026-12-16).** Functions with PS2 signs (a local listed twice, a `this` of another class).
+    - **A repeated PS2 local is not always a lever.** Most repeats come from helpers the PS2 inlines and the PC
+      calls, or from inline vector operators. Check whether the PC calls the helper before acting on the sign.
+    - **Consecutive field stores in the PS2's order.** GCC keeps source order, so the PS2 shows the source order
+      of a group of stores into one struct. MSVC reorders them, but its result depends on the source order. The
+      PS2's (field) order made UpdateMenu exact where the original's x86 order had been a dead end.
+    - **A call per arm can beat a selector variable.** `if (a) f(x); else if (b) f(y); else f(z);` let MSVC merge
+      the tails into the original's shared call where `p = ..; f(p);` did not (RenderCharInst +7). This is the
+      opposite of round 29's note: try both.
+    - **`goto done` to one final return.** Several early `return V;` let MSVC fold the final return. When the
+      original's exits all reach one reload of the slot, jump to a label before the one return
+      (GenericDamage +5).
+    - **A clamp through the PS2's `float result`** (`result = 1.0f > x ? 1.0f : x; x = result;`) reproduces the
+      original's self copy in the keep arm. `r = lo > r ? lo : r` stored back gives a single shared store
+      (edrtlProcFog +2.6).
+    - **Operand order between a product and another product or sum does move code** (DebrisDrawCalculateClipBoxes
+      +3.5, from the PS2's order); between two plain loads it does nothing.
+    - **Flatten an `if` whose `else if` re-tests the complement of its first condition:**
+      `if (a && b == 1 && w && !w->active) ..; else if (b != 1) ..` gives the original's jump from the failed
+      test to the re-test (ButtonWall::Process +1.2).
+    - **reccmp `--verbose ADDR` can print a neighbour's diff** (it did for 0x483570). Check the function name in
+      the output.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

@@ -1479,6 +1479,27 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2832.
 
   6289.
+- **Round 47 (2026-12-16): functions whose PS2 entry lists a local twice or a `this` of another class (three
+  workers, 38 functions).** build/scratch/ps2scan.py found 141 uncounted functions with these signs. The
+  targets were the 38 at 85% or more whose signs looked meaningful.
+  - **The signs were mostly noise.** In most entries the repeated names belong to helpers the PS2 inlines and the
+    PC calls out of line (CalcSplineAndIndx, TriggerLoadingPtl, charbaseGetEntryAnims, SelectNextFog), to inline
+    vector operators, or to block locals our source already scopes. Scoping the repeated counters in
+    edrtlDrawRTLInfo and AmbSfxMgr::Display changed nothing. The gains below came from the usual method.
+  - **One new exact match: UpdateMenu**, 96% -> exact. Its last 24 field stores are in the PS2's order, which is
+    the struct's field order. The original's x86 order had been recorded as a dead end.
+  - **One new effective match: ToyResidentManager::RenderCharInst**, 92% -> 99%. It has one material call per
+    arm, in place of a selector variable followed by one shared call.
+  - **Other gains:**
+    - Creature::GenericDamage, 92% -> 98%: `goto done` to one final return.
+    - DebrisDrawCalculateClipBoxes, 94% -> 98%: the PS2's operand order in three sums, with the grouping kept.
+    - edrtlProcFog, 88% -> 90%: the PS2's `result` local for a clamp.
+    - ButtonWall::Process, 97% -> 98%: a flattened `if` whose else re-tests the complement.
+    - eduiMenuProcess, 92% -> 93%: a local the PS2 doesn't list removed.
+  - **No behaviour differences** were found, and nothing was held.
+  - Smoke passed, with coverage 2833.
+
+  6291.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
