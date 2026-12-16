@@ -662,7 +662,6 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
     int IsFacingZoneMid;
     PUZZLE *Puzzle;
     GUIWindow *Win;
-    VuVec Dir;
     VuMtx Cur;
     VuMtx Draw;
     float Dot;
@@ -726,6 +725,8 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
             }
             for (j = 0; j < 4; j++) {
                 if (InsideSpline(LevelSelectSpline[i][j], &DAT_00652cbc->Pos) != 0) {
+                    VuVec Dir;
+
                     Id = LEVINDX(i) + j;
                     ChosenLevelIndx = Id;
                     ChosenZone = i;
@@ -849,12 +850,13 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
             if (ChosenZone > -1 && ChosenZone < 6 && InsideSpline(ZoneWindowOn, &DAT_00652cbc->Pos) != 0 && *zd != NULL &&
                 DAT_00652cbc->Pos.y > -12.0f) {
                 VuVec ZoneDir;
+                VuVec Dir;
 
                 ZoneDir = *(*zd)->Points;
                 Dir = ZoneDir - DAT_00652cbc->Pos;
                 NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
                 Dir.w = 1.0f;
-                Dot = DAT_00652cbc->TerrMtx().m[2][0] * Dir.x + DAT_00652cbc->TerrMtx().m[2][2] * Dir.z + DAT_00652cbc->TerrMtx().m[2][1] * Dir.y;
+                Dot = (DAT_00652cbc->TerrMtx().m[2][0] * Dir.x + DAT_00652cbc->TerrMtx().m[2][2] * Dir.z) + DAT_00652cbc->TerrMtx().m[2][1] * Dir.y;
                 if (Dot > 0.65f) {
                     IsFacingZoneMid = 1;
                 }
