@@ -3917,54 +3917,55 @@ void edrtlCalculateBurnout(BURNSET *set, float *threshold, float *intensity, flo
 typedef void EDLINEFN(float x0, float y0, float z0, float x1, float y1, float z1, unsigned int colour);
 #define EDLINE ((EDLINEFN *)NuEmptyFolded)
 
+/* RndrDebugLine's body (stded.c), inlined here with the editor's line. */
+static __forceinline void EdDebugLine(NUMTX *mtx, NUVTX_TC1 *p) {
+    _VUVEC p1;
+    _VUVEC p2;
+    _VUMTX *pm0;
+    _VUMTX vmtx;
+
+    p1.v = p[0].pnt;
+    p2.v = p[1].pnt;
+    if (mtx) {
+        pm0 = (_VUMTX *)mtx;
+        if ((unsigned int)pm0 & 15) {
+            vmtx = *pm0;
+            pm0 = &vmtx;
+        }
+        NuVecMtxTransform(&p1.v, &p1.v, &pm0->m);
+        NuVecMtxTransform(&p2.v, &p2.v, &pm0->m);
+    }
+    EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p[0].diffuse);
+}
+
 /* A white cross at the cursor. */
 // FUNCTION: BIONICLE 0x4f24e0
 static void edrtlDrawCursor(void) {
-    {
-        _VUVEC p1, p2;
-        NUMTX *mtx = NULL;
-        p1.x = pcpos.x - cursor_size;
-        p1.y = pcpos.y;
-        p1.z = pcpos.z;
-        p2.x = cursor_size + pcpos.x;
-        p2.y = pcpos.y;
-        p2.z = pcpos.z;
-        if (mtx) {
-            NuVecMtxTransform(&p1.v, &p1.v, mtx);
-            NuVecMtxTransform(&p2.v, &p2.v, mtx);
-        }
-        EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
-    }
-    {
-        _VUVEC p1, p2;
-        NUMTX *mtx = NULL;
-        p1.x = pcpos.x;
-        p1.y = pcpos.y - cursor_size;
-        p1.z = pcpos.z;
-        p2.x = pcpos.x;
-        p2.y = cursor_size + pcpos.y;
-        p2.z = pcpos.z;
-        if (mtx) {
-            NuVecMtxTransform(&p1.v, &p1.v, mtx);
-            NuVecMtxTransform(&p2.v, &p2.v, mtx);
-        }
-        EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
-    }
-    {
-        _VUVEC p1, p2;
-        NUMTX *mtx = NULL;
-        p1.x = pcpos.x;
-        p1.y = pcpos.y;
-        p1.z = pcpos.z - cursor_size;
-        p2.x = pcpos.x;
-        p2.y = pcpos.y;
-        p2.z = cursor_size + pcpos.z;
-        if (mtx) {
-            NuVecMtxTransform(&p1.v, &p1.v, mtx);
-            NuVecMtxTransform(&p2.v, &p2.v, mtx);
-        }
-        EDLINE(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, 0xffffffff);
-    }
+    NUVTX_TC1 p[3];
+
+    p[0].pnt.x = pcpos.x - cursor_size;
+    p[0].pnt.y = pcpos.y;
+    p[0].pnt.z = pcpos.z;
+    p[1].pnt.x = cursor_size + pcpos.x;
+    p[1].pnt.y = pcpos.y;
+    p[1].pnt.z = pcpos.z;
+    p[0].diffuse = 0xffffffff;
+    p[1].diffuse = 0xffffffff;
+    EdDebugLine(NULL, p);
+    p[0].pnt.x = pcpos.x;
+    p[0].pnt.y = pcpos.y - cursor_size;
+    p[0].pnt.z = pcpos.z;
+    p[1].pnt.x = pcpos.x;
+    p[1].pnt.y = cursor_size + pcpos.y;
+    p[1].pnt.z = pcpos.z;
+    EdDebugLine(NULL, p);
+    p[0].pnt.x = pcpos.x;
+    p[0].pnt.y = pcpos.y;
+    p[0].pnt.z = pcpos.z - cursor_size;
+    p[1].pnt.x = pcpos.x;
+    p[1].pnt.y = pcpos.y;
+    p[1].pnt.z = cursor_size + pcpos.z;
+    EdDebugLine(NULL, p);
 }
 
 /* Draws one light: a sphere for its radius (and falloff radius), with a line for the

@@ -1728,12 +1728,12 @@ ACT(Idle) {
         if (nparams > 0) {
             do {
                 if ((c = NuStrIStr(params[i], "mintime")) != NULL) {
-                    mintime = AIParamToFloatEx(ai, processor, c + NuStrLen("mintime") + 1);
+                    mintime = AIParamToFloatEx(ai, processor, c += NuStrLen("mintime") + 1);
                 } else if ((c = NuStrIStr(params[i], "maxtime")) != NULL) {
-                    maxtime = AIParamToFloatEx(ai, processor, c + NuStrLen("maxtime") + 1);
+                    maxtime = AIParamToFloatEx(ai, processor, c += NuStrLen("maxtime") + 1);
                 // STRING: BIONICLE 0x5dac48
                 } else if ((c = NuStrIStr(params[i], "frames")) != NULL) {
-                    frames = (int)AIParamToFloatEx(ai, processor, c + NuStrLen("frames") + 1);
+                    frames = (int)AIParamToFloatEx(ai, processor, c += NuStrLen("frames") + 1);
                 } else {
                     processor->action_timer = AIParamToFloatEx(ai, processor, params[i]);
                 }
@@ -2927,8 +2927,6 @@ ACT(GoToLocator) {
     signed char id;
     AILOCATOR *locator;
     NUVEC dp;
-    NUVEC *src;
-    NUVEC *dst;
     int mode;
     int fl;
 
@@ -2948,15 +2946,15 @@ ACT(GoToLocator) {
                         } else if (NuStrIStr(params[i], "indexed") != NULL) {
                             indexed = 1;
                         } else if ((c = NuStrIStr(params[i], "random")) != NULL) {
-                            random = (int)AIParamToFloatEx(ai, processor, c + NuStrLen("random") + 1);
+                            random = (int)AIParamToFloatEx(ai, processor, c += NuStrLen("random") + 1);
                         } else if ((c = NuStrIStr(params[i], "waittime")) != NULL) {
-                            processor->action_timer = AIParamToFloatEx(ai, processor, c + NuStrLen("waittime") + 1);
+                            processor->action_timer = AIParamToFloatEx(ai, processor, c += NuStrLen("waittime") + 1);
                         } else if ((c = NuStrIStr(params[i], "mintime")) != NULL) {
-                            mintime = AIParamToFloatEx(ai, processor, c + NuStrLen("mintime") + 1);
+                            mintime = AIParamToFloatEx(ai, processor, c += NuStrLen("mintime") + 1);
                         } else if ((c = NuStrIStr(params[i], "maxtime")) != NULL) {
-                            maxtime = AIParamToFloatEx(ai, processor, c + NuStrLen("maxtime") + 1);
+                            maxtime = AIParamToFloatEx(ai, processor, c += NuStrLen("maxtime") + 1);
                         } else if ((c = NuStrIStr(params[i], "goalrange")) != NULL) {
-                            ai->goalrange = AIParamToFloatEx(ai, processor, c + NuStrLen("goalrange") + 1);
+                            ai->goalrange = AIParamToFloatEx(ai, processor, c += NuStrLen("goalrange") + 1);
                         // STRING: BIONICLE 0x5cc260
                         } else if (NuStrICmp(params[i], "on_ground") == 0) {
                             processor->action_data1 |= 1;
@@ -2994,9 +2992,7 @@ ACT(GoToLocator) {
                             if (locator == NULL) {
                                 return 1;
                             }
-                            src = &locator->pos;
-                            dst = &ai->apiobj->pos;
-                            *dst = *src;
+                            ai->apiobj->pos = locator->pos;
                             return 1;
                         }
                     }
