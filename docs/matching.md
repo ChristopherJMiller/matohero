@@ -3698,6 +3698,27 @@ exact; `tools/permute.py` automates some of them.
       GCC computes it straight into the argument register.
     - **A PS2 inline's pointer local is real** (ProcessFire's `v0` for the Dot inline). It keeps the pointer in
       a register across a later call.
+  - **Round 34 (2026-12-16).** Lessons from this round:
+    - **A local the PS2 lists twice is two variables on the PC**, with a slot each (RegisterShootableSingle's
+      IRigidSys). One shared local gave the wrong slot and load order.
+    - **A pointer the PS2 lists as a local is held in a register on the PC** (RigidSys). Where the PS2 lists
+      no local (ICut, Pos), read the field at each use: a stand-in local adds a register copy.
+    - **`if (A && !B) call(x); else if (B) call(y);`** gives the original's shared call tail, where selecting
+      the pointer and calling once does not.
+    - **A search loop that stores NULL after it, with a match jumping over that store,** is a `goto` past an
+      explicit `p = NULL`, not a `break` (the original's `xor edi, edi` after the loop).
+    - **Field store order follows the PS2 even for adjacent fields** (3.5 points in RegisterShootableSingle);
+      where the PC original differs from the PS2 (Min before Max), follow the PC.
+    - **The kept-register lever is rare.** A scan of 6456 calls found two real cases besides ProcessFire, and
+      both callees are inline functions MSVC emits after their callers. A plain `static` copy of a C function
+      with stack arguments becomes a register-argument function; only an `__asm` body (VuVecMagOut) keeps the
+      stack convention. Such a scan is mostly noise: a `push ecx` that reserves a float slot, `lea ecx, [ecx]`
+      padding, register helpers' results, and thunks inside a neighbour's extent.
+    - **Dead initialisers do not create an entry zero register:** MSVC removes them first. The original's
+      `xor edi, edi` after the prologue comes from two or more live zero stores at entry (EngageShootable).
+    - **A zero-fill loop's last element is sometimes stored separately**, from the loop's own zero register
+      (LoadingScreenLoop_NewStatus's [14], MainIntro's [20]). A shorter loop plus an explicit store gets the
+      position but not the register.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

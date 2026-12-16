@@ -1182,6 +1182,27 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2817.
 
   6251, unchanged.
+- **Round 34 (2026-12-16): a scan for registers kept across calls, LoadingScreen.cpp, and two long passes (four
+  workers), plus an audit.** One more function counts, on an assumed declaration.
+  - **LevelManager::RegisterShootableSingle went from 87.1% to 100% (effective).**
+    - The long pass took it to 97.9%: the PS2's locals (RigidSys, and IRigidSys twice as two variables), no
+      stand-in ICut or Pos, the room lookup as two arms MSVC tail-merges, and fields stored in the PS2's order
+      (3.5 points).
+    - What was left was two debug counters, the PS2's AMENDED and AMEND. The original increments each with an
+      adjacent load/inc/store in an arm of its own, where a plain write-only counter is `inc [mem]` in the
+      original too.
+    - An independent Fable audit admitted both as probably volatile, on the standard of the existing probable
+      entries. The function is listed in tools/assumed.csv.
+  - **The kept-register scan** looked at 6456 calls in the 569 uncounted functions and found 2 real leads. Both
+    callees are inline functions MSVC emits after their callers, so the lever does not reach them. Round 33's
+    ProcessFire was a one-off.
+  - **LoadingScreen.cpp and Action_EngageOpponent** did not move.
+    - NewStatus's last zero store, like MainIntro's, is stored separately from the zero-fill loop's register.
+      No source form gets both the position and the register.
+    - EngageOpponent's residue is the original's entry zero register. Dead initialisers can't create it.
+  - Smoke passed, with coverage 2818.
+
+  6252.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
