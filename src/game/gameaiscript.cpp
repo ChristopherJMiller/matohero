@@ -445,14 +445,14 @@ static float Condition_HitTargetHealth(AISYS *aisys, AISCRIPTPROCESS *processor,
 static float Condition_CanReachPlayer(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     AIPATHINFO aipathinfo;
     AIPATHINFO *playerpathinfo;
-    AIPACKET *pai;
 
-    if (ai != NULL && ai->apiobj != NULL && aisys != NULL && aisys->player != NULL && (pai = aisys->player->ai) != NULL) {
+    if (ai != NULL && ai->apiobj != NULL && aisys != NULL && aisys->player != NULL && aisys->player->ai != NULL) {
         aipathinfo = ai->pathinfo;
-        playerpathinfo = &pai->pathinfo;
+        playerpathinfo = &aisys->player->ai->pathinfo;
         if (playerpathinfo->path == NULL || aipathinfo.path == NULL || aipathinfo.path != playerpathinfo->path) {
             memset(&aipathinfo, 0, sizeof(aipathinfo));
             aipathinfo.path = playerpathinfo->path;
+            aipathinfo.nextcheck = 0;
             AISysGetPathPos(aisys, &ai->apiobj->pos, &aipathinfo, playerpathinfo->path, 256);
             if (!aipathinfo.onpath) {
                 return 0.0f;
@@ -2439,16 +2439,17 @@ GAMEACT(SetVezon) {
     int i;
     Creature *cr;
 
-    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
-        if (init) {
-            is_vezon = 1;
-            for (i = 0; i < nparams; i++) {
-                if (NuStrIStr(params[i], "false") != NULL) {
-                    is_vezon = 0;
-                }
+    if (!(ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL)) {
+        return 1;
+    }
+    is_vezon = 1;
+    if (init) {
+        for (i = 0; i < nparams; i++) {
+            if (NuStrIStr(params[i], "false") != NULL) {
+                is_vezon = 0;
             }
-            cr->Vezon = is_vezon;
         }
+        cr->Vezon = is_vezon;
     }
     return 1;
 }

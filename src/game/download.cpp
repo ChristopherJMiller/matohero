@@ -161,7 +161,7 @@ int DownloadManager::BGLoading() {
 }
 
 // FUNCTION: BIONICLE 0x427510
-void DownloadManager::BGPostRequest(int Priority, DOWNLOADINFO *Info) {
+inline void DownloadManager::BGPostRequest(int Priority, DOWNLOADINFO *Info) {
     if (BGDoImmediately != 0) {
         Info->Func(Info);
     } else if (Priority > BGReq_Priority) {
@@ -1188,35 +1188,44 @@ void CharacterResidentManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VA
     }
 }
 
+/* DownloadManager::BGPostRequest(int, int, int, int), which the original expands in UpdatePermCreatures only
+ * (its other callers, e.g. WeaponResidentManager::LoadAll, call 0x429690). */
+static __forceinline void PostRequestInl(DownloadManager *dm, int Priority, int Type, int ParamA, int ParamB) {
+    DOWNLOADINFO DownloadInfo;
+
+    DownloadInfo.Func = DownloadManager::BGPostRequestCallback;
+    DownloadInfo.BGAction = Type;
+    DownloadInfo.BGParamA = ParamA;
+    DownloadInfo.BGParamB = ParamB;
+    dm->BGPostRequest(Priority, &DownloadInfo);
+}
+
 // FUNCTION: BIONICLE 0x4296f0
 void CharacterResidentManager::UpdatePermCreatures() {
-    creaturedata_s *NewCData[2];
-    int AlreadyGot[2];
     int StoreRemap;
     int i;
     int j;
     int k;
-    DOWNLOADINFO Info;
 
     StoreRemap = CURLEV->CanIgnoreCreatureRemaps;
     CURLEV->CanIgnoreCreatureRemaps = 0;
     Game.IgnoreDiffRemap = 0;
     for (i = 0; i < 3; i++) {
-        NewCData[0] = Game.CreatureDiffRemaps[Game.CreatureDiffLevels[TheProfile.CreatureDiffLev][i][0] + i * 6];
-        AlreadyGot[0] = 0;
-        NewCData[1] = Game.CreatureDiffRemaps[Game.CreatureDiffLevels[TheProfile.CreatureDiffLev][i][1] + i * 6];
-        AlreadyGot[1] = 0;
+        creaturedata_s *NewCData[2];
+        int AlreadyGot[2];
+        for (j = 0; j < 2; j++) {
+            NewCData[j] = Game.CreatureDiffRemaps[Game.CreatureDiffLevels[TheProfile.CreatureDiffLev][i][j] + i * 6];
+        }
         for (j = 0; j < 2; j++) {
             PermCre[i][j].NewCData = NULL;
+            AlreadyGot[j] = 0;
         }
         for (k = 0; k < 2; k++) {
-            if (NewCData[k] == PermCre[i][0].CData) {
-                PermCre[i][0].NewCData = NewCData[k];
-                AlreadyGot[k] = 1;
-            }
-            if (NewCData[k] == PermCre[i][1].CData) {
-                PermCre[i][1].NewCData = NewCData[k];
-                AlreadyGot[k] = 1;
+            for (j = 0; j < 2; j++) {
+                if (NewCData[k] == PermCre[i][j].CData) {
+                    PermCre[i][j].NewCData = NewCData[k];
+                    AlreadyGot[k] = 1;
+                }
             }
         }
         for (k = 0; k < 2; k++) {
@@ -1242,19 +1251,7 @@ void CharacterResidentManager::UpdatePermCreatures() {
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 2; j++) {
             if (PermCre[i][j].NewCData != NULL && PermCre[i][j].CData == NULL && PermCre[i][j].NewCData != PermCre[i][j].CData) {
-                Info.Func = DownloadManager::BGPostRequestCallback;
-                Info.BGAction = 6;
-                Info.BGParamA = (int)&PermCre[i][j];
-                Info.BGParamB = 0;
-                /* BGPostRequest(2, &Info), inlined */
-                if (Parent->BGDoImmediately != 0) {
-                    Info.Func(&Info);
-                } else if (2 > Parent->BGReq_Priority) {
-                    Parent->BGReq_Priority = 2;
-                    Parent->BGReq = Info;
-                }
-                BGRequestsPending++;
-                BGRequestsPosted++;
+                PostRequestInl(Parent, 2, 6, (int)&PermCre[i][j], 0);
             }
         }
     }
