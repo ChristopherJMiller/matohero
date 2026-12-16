@@ -882,8 +882,8 @@ typedef struct pcbloomvert_s {
  * parameter is the high-pass threshold-> */
 // FUNCTION: BIONICLE 0x55ade0
 extern "C" void PCRndrBloom(float threshold) {
-    IDirect3DSurface9 *surfaces[5];
-    IDirect3DSurface9 *source;
+    IDirect3DSurface9 *surfaces[5] = {0, 0, 0, 0, 0};
+    IDirect3DSurface9 *source = 0;
     ID3DXEffect *effect;
     PCBLOOMVERT verts[4];
     float gaussian0[4];
@@ -895,14 +895,12 @@ extern "C" void PCRndrBloom(float threshold) {
     float fx;
     float fy;
     float f;
-    unsigned int passes;
+    unsigned int passes = 1;
     unsigned int pass;
     int n;
     int i;
     int k;
 
-    ox = 0.0f;
-    oy = 0.0f;
     d3dSetRenderState(0x89, 0);
     d3dSetRenderState(8, 3);
     d3dSetRenderState(15, 0);
@@ -978,18 +976,19 @@ extern "C" void PCRndrBloom(float threshold) {
             verts[3].x = 1.0f;
             verts[3].y = -1.0f;
             verts[3].z = 1.0f;
-            if (i != 0) {
-                n = 2 << (i - 1);
-            } else {
-                n = 1;
-            }
-            fx = (1.0f / (512.0f / (float)n)) * pc_bloom_scale_x;
-            fx += fx;
             if (i == 0) {
                 n = 1;
             } else {
                 n = 2 << (i - 1);
             }
+            fx = 1.0f / (512.0f / (float)n);
+            if (i == 0) {
+                n = 1;
+            } else {
+                n = 2 << (i - 1);
+            }
+            fx *= pc_bloom_scale_x;
+            fx += fx;
             fy = (1.0f / (512.0f / (float)n)) * pc_bloom_scale_y;
             fy += fy;
             k = 0;
@@ -1005,12 +1004,12 @@ extern "C" void PCRndrBloom(float threshold) {
                 }
                 verts[0].uv[k][0] = ox;
                 verts[0].uv[k][1] = oy;
-                verts[3].uv[k][0] = ox + 1.0f;
                 verts[1].uv[k][0] = ox + 1.0f;
                 verts[1].uv[k][1] = oy;
                 verts[2].uv[k][0] = ox;
-                verts[2].uv[k][1] = oy + 1.0f;
-                verts[3].uv[k][1] = oy + 1.0f;
+                verts[2].uv[k][1] = 1.0f + oy;
+                verts[3].uv[k][0] = ox + 1.0f;
+                verts[3].uv[k][1] = 1.0f + oy;
                 verts[k].colour = 0xff000000;
                 k++;
             }

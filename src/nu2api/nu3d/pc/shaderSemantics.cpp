@@ -11,7 +11,7 @@ extern "C" {
 static __inline bool IsPlain(const NUSHADERDESCBITS &b) {
     return b.plain;
 }
-static __inline int IsExtraPass(const NUSHADERDESCFLAGS &b) {
+static __inline bool IsExtraPass(const NUSHADERDESCFLAGS &b) {
     return b.extra_pass;
 }
 static __inline bool IsF19(const NUSHADERDESCBITS &b) {
@@ -79,9 +79,7 @@ void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, int
     }
     unknown_18 = c;
     if (stage == 0) {
-        if (!(IsExtraPass(d->fb))) {
-            c = c;
-        } else {
+        if (IsExtraPass(d->fb)) {
             c = 2;
         }
     }

@@ -203,12 +203,12 @@ int *nurndr_burst_clip;
 
 /* Resets the renderer's per-frame pools (the body; NuRndrEndScene has its own inlined copy). */
 static __forceinline void NuRndrInitDefaultsBody(void) {
-    memset(nurndr_unk_2bb9718, 0, sizeof(nurndr_unk_2bb9718));
     nurndr_unk_616a30 = 0x1800;
     nurndr_unk_616a34 = 0x4000;
     nurndr_unk_616a38 = 0x2000;
     nurndr_unk_616a44 = 1;
     nurndr_unk_337a294 = 0;
+    memset(nurndr_unk_2bb9718, 0, sizeof(nurndr_unk_2bb9718));
     nurndr_dwa_free = 0xef00;
     nurndr_dwaptr_free = 0x800;
     nurndr_unk_616a78 = 0x2000;
@@ -1891,15 +1891,16 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     if (intensity != NULL) {
         specular_intensity = *intensity;
     }
-    NuVecInvMtxRotate(&sldir, &specular_dir, &global_camera.mtx);
-    NuVecLerp(&sldir, &sldir, &camvec, 0.5f);
-    NuVecMtxRotate(&sldir, &sldir, &global_camera.mtx);
-    NuVecNorm(&sldir, &sldir);
+    NuVecInvMtxRotate(&hv, &specular_dir, &global_camera.mtx);
+    NuVecLerp(&hv, &hv, &camvec, 0.5f);
+    NuVecMtxRotate(&hv, &hv, &global_camera.mtx);
+    NuVecNorm(&hv, &hv);
     NuVecNorm(&lv, &specular_dir);
     cv.x = -global_camera.mtx._20;
     cv.y = -global_camera.mtx._21;
     cv.z = -global_camera.mtx._22;
     dp = NuVecDot(&cv, &lv);
+    sldir = hv;
     md = numtx_identity;
     result = NuFsqrt(sldir.x * sldir.x + sldir.z * sldir.z);
     if (result > 1.17549435e-38f) {
@@ -1927,26 +1928,23 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
         v = v * v;
         v *= v;
         u = 1.0f - v;
-        result = lv.x * v;
-        if (!(lv.x * md._00 + lv.y * md._10 + lv.z * md._20 >= 0.0f)) {
-            md._00 = u * md._00 - result;
-            md._10 = u * md._10 - lv.y * v;
-            md._20 = u * md._20 - lv.z * v;
-        } else {
-            md._00 = u * md._00 + result;
+        if (lv.x * md._00 + lv.y * md._10 + lv.z * md._20 >= 0.0f) {
+            md._00 = u * md._00 + lv.x * v;
             md._10 = u * md._10 + lv.y * v;
             md._20 = u * md._20 + lv.z * v;
-        }
-        hv.x = lv.y * v;
-        v = lv.z * v;
-        if ((lv.y * md._11 + lv.x * md._01) + lv.z * sldir.y >= 0.0f) {
-            md._01 = result + u * md._01;
-            md._11 = md._11 * u + hv.x;
-            md._21 = u * sldir.y + v;
         } else {
-            md._01 = u * md._01 - result;
-            md._11 = md._11 * u - hv.x;
-            md._21 = u * sldir.y - v;
+            md._00 = u * md._00 - lv.x * v;
+            md._10 = u * md._10 - lv.y * v;
+            md._20 = u * md._20 - lv.z * v;
+        }
+        if ((lv.y * md._11 + lv.x * md._01) + lv.z * sldir.y >= 0.0f) {
+            md._01 = lv.x * v + u * md._01;
+            md._11 = md._11 * u + lv.y * v;
+            md._21 = u * sldir.y + lv.z * v;
+        } else {
+            md._01 = u * md._01 - lv.x * v;
+            md._11 = md._11 * u - lv.y * v;
+            md._21 = u * sldir.y - lv.z * v;
         }
     }
     NuRndrSetSpecularMtx(&md);

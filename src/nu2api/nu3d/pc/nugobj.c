@@ -85,8 +85,8 @@ __forceinline void NuGobjDestroy(NUGOBJ *gobj) {
     NUGEOM *next;
     NUFACEONGEOM *faceon;
 
-    faceon = (NUFACEONGEOM *)gobj->faceon_geom;
     geom = gobj->geom;
+    faceon = (NUFACEONGEOM *)gobj->faceon_geom;
     while (geom != NULL) {
         next = geom->next;
         NuPCGeomRelease(geom);
