@@ -7514,7 +7514,6 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
     float alpha;
     NUCOLOUR32 col;
     int scrollText;
-    float charPos;
     int iProgress;
     int isEnd;
     int firstPass;
@@ -7541,7 +7540,6 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
     int colG;
     NUWCHAR wCharBuff[20];
     float y;
-    float fi;
 
     if (NULL == theGuiMaker) {
         return;
@@ -7715,8 +7713,7 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
             if (firstPass == 0) {
                 fProgress = fProgress - CHARSTRANSLETTERS * 0.0009765625f;
             }
-            charPos = fProgress * 1024.0f;
-            iProgress = (int)charPos;
+            iProgress = (int)(fProgress * 1024.0f);
             x = 0.0f;
             y = 0.0f;
             i = 0;
@@ -7738,14 +7735,12 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                             isEnd = 1;
                         } else {
                             fProgress = fProgress - ((float)n / TELEPRINTSPEEDPERCHAR) * 0.0009765625f;
-                            charPos = fProgress * 1024.0f;
-                            iProgress = (int)charPos;
+                            iProgress = (int)(fProgress * 1024.0f);
                             i = i + 2;
                         }
                     }
-                    fi = (float)i;
-                    individualProg = charPos - fi;
-                    if (charPos > CHARSTRANSLETTERS && firstPass == 1) {
+                    individualProg = fProgress * 1024.0f - (float)i;
+                    if (fProgress * 1024.0f > CHARSTRANSLETTERS && firstPass == 1) {
                         individualProg = individualProg - CHARSTRANSLETTERS;
                         if (individualProg < 0.0f) {
                             CurrentUnlockTimer[i] = 1.0f;
@@ -7784,7 +7779,7 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                         y = LINEDISTAPART * 0.5f + y;
                     } else if (buffer[i] == '^') {
                         if (firstPass != 1 && (id = NuAToIW(&buffer[i + 1])) != 0) {
-                            barProgress = (fProgress - fi * 0.0009765625f) * 3.0f;
+                            barProgress = (fProgress - (float)i * 0.0009765625f) * 3.0f;
                             timerD = (float)stringLength * 0.0009765625f;
                             barProgress = SafeDivInline(barProgress, timerD);
                             if (barProgress > 1.0f) {

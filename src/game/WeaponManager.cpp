@@ -1563,17 +1563,16 @@ void WeaponManager::ProcessBullets() {
             Bullet->RequiresReflection = (char)DAT_006517c0->GetReflectionMtx(NewPos, *(VuMtx *)&Bullet->Mtx, Bullet->ReflectionMtx);
             if (Detonate == 0 && Reflected == 0) {
                 VuVec Mom;
-                VuVec Mom2;
                 int j;
 
                 Mom = Bullet->RayDir * Bullet->Speed;
-                Mom2 = Mom * trail_scale;
+                Mom = Mom * trail_scale;
                 j = 0;
                 while (j < Bullet->Def->NumTrailParticles) {
                     if (Bullet->Def->TrailParticle[j] != -1) {
                         AddVariableShotDebrisEffectTimed3(Bullet->Def->TrailParticle[j], (NUVEC *)&NewPos, 0, trail_rate, FRAMETIME, 0, 0);
                         if (Bullet->RequiresReflection) {
-                            AddVariableShotDebrisEffectTimed3(Bullet->Def->TrailParticle[j], (NUVEC *)&Bullet->ReflectionMtx.m[3][0], (NUVEC *)&Mom2, trail_rate, FRAMETIME, 0, 0);
+                            AddVariableShotDebrisEffectTimed3(Bullet->Def->TrailParticle[j], (NUVEC *)&Bullet->ReflectionMtx.m[3][0], (NUVEC *)&Mom, trail_rate, FRAMETIME, 0, 0);
                         }
                     }
                     j++;
