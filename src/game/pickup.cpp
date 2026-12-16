@@ -2148,7 +2148,6 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     float TimeBasePickupTime;
     float fDot;
     float Mag;
-    int i;
     int j;
 
     CanPickup = DAT_00652cbc != NULL && DAT_00652cbc->DeathTime == 0.0f ? 1 : 0;
@@ -2161,13 +2160,16 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     ProcessZamorSpheres();
     FlashCounter += (int)FRAMESCALE2;
     PlayerPos = (VuVec *)((char *)DAT_00652cbc + 0x6e0);
-    for (i = 0; i < 16; i++) {
-        if (DynDebrisBits[i].Life != 0.0f) {
-            DynDebrisBits[i].Life = DynDebrisBits[i].Life - FRAMETIME;
-            if (DynDebrisBits[i].Life < 0.0f) {
-                DynDebrisBits[i].Remove();
-            } else if (DynDebrisBits[i].CharInst != NULL) {
-                charbaseUpdateInst(DynDebrisBits[i].CharInst, FRAMETIME);
+    {
+        int i;
+        for (i = 0; i < 16; i++) {
+            if (DynDebrisBits[i].Life != 0.0f) {
+                DynDebrisBits[i].Life = DynDebrisBits[i].Life - FRAMETIME;
+                if (DynDebrisBits[i].Life < 0.0f) {
+                    DynDebrisBits[i].Remove();
+                } else if (DynDebrisBits[i].CharInst != NULL) {
+                    charbaseUpdateInst(DynDebrisBits[i].CharInst, FRAMETIME);
+                }
             }
         }
     }
@@ -2288,53 +2290,62 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
         }
     }
     MaskPickupPntr = MaskStaticPickups;
-    for (i = 0; i < NumStaticMasks; i++, MaskPickupPntr++) {
-        LegoBlock = *MaskPickupPntr;
-        if (LegoBlock->Type != 0x12 && LegoBlock->Type != 0x13 && LegoBlock->BeenCollected != 0 && LegoBlock->Type != 0x6a) {
-            if (DAT_00652cbc->CharacterDeathTime[LegoBlock->Type - 100] == 0.0f || DAT_00652cbc->CharacterPendingResurrection[LegoBlock->Type - 100] != 0) {
-                LegoBlock->ActiveState = 0;
-            } else {
-                LegoBlock->ActiveState = 1;
+    {
+        int i;
+        for (i = 0; i < NumStaticMasks; i++, MaskPickupPntr++) {
+            LegoBlock = *MaskPickupPntr;
+            if (LegoBlock->Type != 0x12 && LegoBlock->Type != 0x13 && LegoBlock->BeenCollected != 0 && LegoBlock->Type != 0x6a) {
+                if (DAT_00652cbc->CharacterDeathTime[LegoBlock->Type - 100] == 0.0f || DAT_00652cbc->CharacterPendingResurrection[LegoBlock->Type - 100] != 0) {
+                    LegoBlock->ActiveState = 0;
+                } else {
+                    LegoBlock->ActiveState = 1;
+                }
             }
-        }
-        if (theRadar != NULL) {
-            theRadar->AddBlip(*MaskPickupPntr);
+            if (theRadar != NULL) {
+                theRadar->AddBlip(*MaskPickupPntr);
+            }
         }
     }
     if (CanPickup != 0) {
         LegoBlock = StaticPickups;
-        for (i = 0; i < StaticRoomCounts[0]; i++, LegoBlock++) {
-            if (LegoBlock->Hidden == 0) {
-                if (LegoBlock->ActiveState != 0) {
-                    if (VuVecDistSqr(&LegoBlock->Pos, PlayerPos) < STATICPICKRADSQR[LegoBlock->PickRadIndx]) {
-                        PickBlock(LegoBlock);
+        {
+            int i;
+            for (i = 0; i < StaticRoomCounts[0]; i++, LegoBlock++) {
+                if (LegoBlock->Hidden == 0) {
+                    if (LegoBlock->ActiveState != 0) {
+                        if (VuVecDistSqr(&LegoBlock->Pos, PlayerPos) < STATICPICKRADSQR[LegoBlock->PickRadIndx]) {
+                            PickBlock(LegoBlock);
+                        }
+                    } else if (LegoBlock->RespawnTime != 0.0f && Game.LevelTime >= LegoBlock->RespawnTime) {
+                        LegoBlock->RespawnTime = 0.0f;
+                        LegoBlock->ActiveState = 2;
+                        LegoBlock->ForceMtl = TheEffectsManager->EffectMtl[9];
                     }
-                } else if (LegoBlock->RespawnTime != 0.0f && Game.LevelTime >= LegoBlock->RespawnTime) {
-                    LegoBlock->RespawnTime = 0.0f;
-                    LegoBlock->ActiveState = 2;
-                    LegoBlock->ForceMtl = TheEffectsManager->EffectMtl[9];
                 }
             }
         }
-        for (i = 0; i < Game.NumPortalRooms; i++) {
-            if (StaticRoomCounts[i] != StaticRoomCounts[i + 1] && Game.PortalRoomList[0][i] != 0) {
-                LegoBlock = &StaticPickups[StaticRoomCounts[i]];
-                for (j = StaticRoomCounts[i]; j < StaticRoomCounts[i + 1]; j++, LegoBlock++) {
-                    if (LegoBlock->Hidden == 0) {
-                        if (LegoBlock->ActiveState != 0) {
-                            if (VuVecDistSqr(&LegoBlock->Pos, PlayerPos) < STATICPICKRADSQR[LegoBlock->PickRadIndx]) {
-                                if (LegoBlock->Type == 0x6a) {
-                                    SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
-                                    LegoBlock->BeenCollected = 1;
-                                    LegoBlock->ActiveState = 0;
-                                } else {
-                                    PickBlock(LegoBlock);
+        {
+            int i;
+            for (i = 0; i < Game.NumPortalRooms; i++) {
+                if (StaticRoomCounts[i] != StaticRoomCounts[i + 1] && Game.PortalRoomList[0][i] != 0) {
+                    LegoBlock = &StaticPickups[StaticRoomCounts[i]];
+                    for (j = StaticRoomCounts[i]; j < StaticRoomCounts[i + 1]; j++, LegoBlock++) {
+                        if (LegoBlock->Hidden == 0) {
+                            if (LegoBlock->ActiveState != 0) {
+                                if (VuVecDistSqr(&LegoBlock->Pos, PlayerPos) < STATICPICKRADSQR[LegoBlock->PickRadIndx]) {
+                                    if (LegoBlock->Type == 0x6a) {
+                                        SetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "MaskCollected", GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "FenrahkComing", NULL) + 1.0f, NULL);
+                                        LegoBlock->BeenCollected = 1;
+                                        LegoBlock->ActiveState = 0;
+                                    } else {
+                                        PickBlock(LegoBlock);
+                                    }
                                 }
+                            } else if (LegoBlock->RespawnTime != 0.0f && Game.LevelTime >= LegoBlock->RespawnTime) {
+                                LegoBlock->RespawnTime = 0.0f;
+                                LegoBlock->ActiveState = 2;
+                                LegoBlock->ForceMtl = TheEffectsManager->EffectMtl[9];
                             }
-                        } else if (LegoBlock->RespawnTime != 0.0f && Game.LevelTime >= LegoBlock->RespawnTime) {
-                            LegoBlock->RespawnTime = 0.0f;
-                            LegoBlock->ActiveState = 2;
-                            LegoBlock->ForceMtl = TheEffectsManager->EffectMtl[9];
                         }
                     }
                 }
@@ -2342,17 +2353,20 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
         }
     }
     ProcessLegoPickupScreen();
-    for (i = 0; i < 7; i++) {
-        if (TheDownloadManager->Face.CurrentAttrib[i] != NULL) {
-            if (MaskCharInst[i] != NULL) {
-                charbaseSetAnim(MaskCharInst[i], TheDownloadManager->Face.CurrentAttrib[i]->Anim[14], 0);
-                charbaseUpdateInst(MaskCharInst[i], FRAMETIME);
-            } else if (i == 6) {
-                if (TheDownloadManager->Character.BossMaskCharDef != NULL) {
-                    MaskCharInst[6] = charbaseAllocInstByCharDef(TheDownloadManager->Character.BossMaskCharDef);
+    {
+        int i;
+        for (i = 0; i < 7; i++) {
+            if (TheDownloadManager->Face.CurrentAttrib[i] != NULL) {
+                if (MaskCharInst[i] != NULL) {
+                    charbaseSetAnim(MaskCharInst[i], TheDownloadManager->Face.CurrentAttrib[i]->Anim[14], 0);
+                    charbaseUpdateInst(MaskCharInst[i], FRAMETIME);
+                } else if (i == 6) {
+                    if (TheDownloadManager->Character.BossMaskCharDef != NULL) {
+                        MaskCharInst[6] = charbaseAllocInstByCharDef(TheDownloadManager->Character.BossMaskCharDef);
+                    }
+                } else {
+                    MaskCharInst[i] = charbaseAllocInstByCharDef(TheDownloadManager->Face.CurrentAttrib[i]->CharDef);
                 }
-            } else {
-                MaskCharInst[i] = charbaseAllocInstByCharDef(TheDownloadManager->Face.CurrentAttrib[i]->CharDef);
             }
         }
     }
