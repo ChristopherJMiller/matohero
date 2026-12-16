@@ -88,7 +88,7 @@ void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {
     Rad.y = (FabsTransform.m[0][1] * Extents.x + FabsTransform.m[2][1] * Extents.z) + FabsTransform.m[1][1] * Extents.y;
     Rad.z = (FabsTransform.m[0][2] * Extents.x + FabsTransform.m[2][2] * Extents.z) + FabsTransform.m[1][2] * Extents.y;
     min = SubFwd(*(VuVec *)&T->m[3][0], Rad);
-    max = Rad.AddFwd(*(VuVec *)&T->m[3][0]);
+    max = Rad.AddFwd(*(VuVec *)&Transform->m[3][0]);
     for (int i = 0; i < 3; i++) {
         if ((&min.x)[i] > (&max.x)[i]) {
             DbgFileLine(".\\Geoms\\MeshGeom.cpp", 0x68)("Extents(%f,%f,%f)", Extents.x, Extents.y, Extents.z);
@@ -116,12 +116,11 @@ void MeshGeom::Render() {
         VuVec AB = A.AddFwd(B);
         VuVec Sum = AB.AddFwd(C);
         VuVec Mid = ScaleBack(Sum, 1.0f / 3.0f);
-        VuVec Tip;
-        Tip.z = Mid.z + Norm.z;
-        Tip.y = Mid.y + Norm.y;
-        Tip.x = Mid.x + Norm.x;
+        Norm.x = Norm.x + Mid.x;
+        Norm.y = Norm.y + Mid.y;
+        Norm.z = Norm.z + Mid.z;
         RenderTri(A, B, C, -1);
-        RenderLine(Mid, Tip, 0xffff0000);
+        RenderLine(Mid, Norm, 0xffff0000);
     }
 }
 

@@ -354,6 +354,7 @@ void NuPartDrawChunk(void *chunk, PartHeader *hdr, NUMTL *mtl, float ltime, NUMT
 // FUNCTION: BIONICLE 0x54f480
 void NuPartSetRepeatBox(NUVEC *box) {
     NUVEC size;
+    NUVEC origin;
     NUVEC pts[7];
     float minx, miny, minz;
     float maxx, maxy, maxz;
@@ -406,9 +407,10 @@ void NuPartSetRepeatBox(NUVEC *box) {
         i++;
     } while (i < 7);
     debris_box_size = size;
-    debris_box_origin.x = (maxx + minx) * 0.5f - size.x * 0.5f;
-    debris_box_origin.y = (maxy + miny) * 0.5f - 0.5f * size.y;
-    debris_box_origin.z = (maxz + minz) * 0.5f - size.z * 0.5f;
+    origin.x = (maxx + minx) * 0.5f - sx * 0.5f;
+    origin.y = (maxy + miny) * 0.5f - 0.5f * sy;
+    origin.z = (maxz + minz) * 0.5f - sz * 0.5f;
+    debris_box_origin = origin;
     debris_box_invsize.x = 1.0f / debris_box_size.x;
     debris_box_invsize.y = 1.0f / debris_box_size.y;
     debris_box_invsize.z = 1.0f / debris_box_size.z;
@@ -459,12 +461,16 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
     NUVEC pa;
     NUVEC pb;
     NUVEC pc;
+    NUVEC pd;
     NUVEC pos;
     float g;
     float zclip;
     unsigned int colour;
     float dt;
     float dist;
+    float tx;
+    float ty;
+    float tz;
     float u0;
     float v0;
     float u1;
@@ -560,9 +566,12 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
             pos.x = dt * deb->mx + deb->x;
             pos.y = ((debris_gravity_scale * dt) * dt * g + (deb->my * dt)) + deb->y;
             pos.z = dt * deb->mz + deb->z;
-            debris_mtx._30 = pos.x * mtx->_00 + pos.y * mtx->_10 + pos.z * mtx->_20 + mtx->_30;
-            debris_mtx._31 = pos.x * mtx->_01 + pos.y * mtx->_11 + pos.z * mtx->_21 + mtx->_31;
-            debris_mtx._32 = pos.x * mtx->_02 + pos.y * mtx->_12 + pos.z * mtx->_22 + mtx->_32;
+            tx = pos.x * mtx->_00 + pos.y * mtx->_10 + pos.z * mtx->_20;
+            ty = pos.x * mtx->_01 + pos.y * mtx->_11 + pos.z * mtx->_21;
+            tz = pos.x * mtx->_02 + pos.y * mtx->_12 + pos.z * mtx->_22;
+            debris_mtx._30 = tx + mtx->_30;
+            debris_mtx._31 = ty + mtx->_31;
+            debris_mtx._32 = tz + mtx->_32;
             if (mode == 6) {
                 DebrisWrapPosition((NUVEC *)&debris_mtx._30);
             }
@@ -628,9 +637,10 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
                 }
                 debris_nverts++;
                 nverts++;
-                debris_verts[nverts].pos.x = pc.x - pb.x + pa.x;
-                debris_verts[nverts].pos.y = pc.y - pb.y + pa.y;
-                debris_verts[nverts].pos.z = pc.z - pb.z + pa.z;
+                pd.x = pc.x - pb.x + pa.x;
+                pd.y = pc.y - pb.y + pa.y;
+                pd.z = pc.z - pb.z + pa.z;
+                debris_verts[nverts].pos = pd;
                 debris_verts[nverts].diffuse = colour;
                 if (mtl->fxid == 0x82) {
                     debris_verts[nverts].u = 1.0f;

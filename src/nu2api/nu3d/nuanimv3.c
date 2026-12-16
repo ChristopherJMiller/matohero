@@ -498,11 +498,13 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
                     KeyTypes++;
                     Dif = Result - *Results;
                     if (TriXYZ == 1 && (Dif > 3.14159274f || Dif < -3.14159274f)) {
-                        IBlend0 = (int)(10430.3779f * Dif) & 0xffff;
-                        if (IBlend0 > 0x7fff) {
-                            IBlend0 -= 0x10000;
+                        int v;
+
+                        v = (int)(10430.3779f * Dif) & 0xffff;
+                        if (v >= 0x8000) {
+                            v -= 0x10000;
                         }
-                        Dif = (int)IBlend0 * 9.58738019e-05f;
+                        Dif = v * 9.58738019e-05f;
                     }
                     if (Trans1 != NULL) {
                         if (j == 0) {
