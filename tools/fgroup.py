@@ -3,6 +3,7 @@
 
   tools/fgroup.py 0x5aae60 [0x4a3ca0 ...] [--all] [--fresh] [--cache DIR] [--min-ops 2]
   tools/fgroup.py --batch ADDRS.txt [--detail OUT.txt] [--fresh]     one summary line per function
+  tools/fgroup.py ... --products                                     judge float products, not sums
   tools/fgroup.py --selftest                                         (tools/fgroup_test.py)
 
 MSVC 7.1 picks a float sum's grouping itself (docs/matching.md, Floating point), so the source's
@@ -60,6 +61,16 @@ object). Evidence that conflicts within a rule maps nothing; a lower rule never 
 one. A leaf whose slot is not mapped, or whose pointer the code does not determine (a
 flag-dependent value, a join of other values than on the other side), makes the sum UNKNOWN.
 Leaves are never renamed to make two trees equal.
+
+--products. The same pairing rules, applied to products. MSVC 7.1 flattens an unparenthesised chain of
+`*` and `/` and refolds it in x87 rank order (computed value first, then memory operands by rank), so
+`prev * a * b * c` may be multiplied as ((prev * c) * b) * a; a parenthesised subexpression, `(prev * a)
+* b` or `a * (b * c)`, is a unit and keeps its grouping (docs/matching.md, Round 33). The trees already
+carry the grouping; `*` children are sorted (a commuted pair is the same) but not regrouped. Every
+maximal tree of `*` and `/` nodes (joined to each other, not through a sum) with at least two of them (three or more factors) is judged on its own,
+inside whatever sum, store or call argument it feeds. A factor that is itself a sum is part of the tree, so
+a regrouped sum inside a product shows as DIFFERENT too (run without --products to see it as a sum).
+Unpaired products (UNKNOWN) are printed as for sums. Default output is unchanged without the flag.
 
 Output per address: `ADDR: N sums paired, S SAME, D DIFFERENT, a+b unpaired, x+y unparsed`
 (paired = judged by any rule, unpaired = UNKNOWN, original + ours), a breakdown by rule (`weak` =
@@ -403,8 +414,8 @@ class Names:
 class Side:
     """One build's instructions, evaluated. ins: [(address, text, source line)]; pops: {index of a
     call: bytes its callee pops}, None for "every call is cdecl" (the selftests)."""
-    def __init__(self, tag, ins, pops, names):
-        self.tag, self.N = tag, names
+    def __init__(self, tag, ins, pops, names, ftol=False):
+        self.tag, self.N, self.ftol = tag, names, ftol  # ftol: also record what an ftol call converts (--products)
         self.ins = list(ins)
         self.pops = None if pops is None else {int(k): v for k, v in pops.items()}
         self.parse()
@@ -736,6 +747,8 @@ class Side:
             if "ftol" not in ops[0]:
                 st.clear()
             elif st:
+                if self.ftol and not isinstance(st[-1][0], str):  # (int)(expr): the conversion reads the tree
+                    self.record("store", "(int)", st[-1][0], src, i, st[-1][1])
                 st.pop()  # the helper takes st0 and leaves the rest
         elif mn == "fld" and stn(ops[0]) is not None:
             t, s = self.get(stn(ops[0]))
@@ -1185,19 +1198,55 @@ def textkey(x):
     return "[%s%+#x]" % x.fa if getattr(x, "fa", None) else str(x)
 
 
-def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2, keep=None):
+def product_chains(r):
+    """The maximal trees of `*` and `/` nodes with at least two such nodes inside record r, as records
+    of their own (.whole is true for the record's whole tree). A factor that is not a product is
+    searched too, for chains inside it."""
+    out = []
+
+    def nodes(t):  # `*` and `/` nodes joined to t's root by `*` and `/` nodes alone
+        if isinstance(t, str) or t[0] not in "*/":
+            return 0
+        return 1 + sum(nodes(k) for k in t[1:])
+
+    def factors(t):  # the operands of a tree of * and / nodes: whatever is not one
+        if not isinstance(t, str) and t[0] in "*/":
+            return [f for k in t[1:] for f in factors(k)]
+        return [t]
+
+    def walk(t):
+        if isinstance(t, str):
+            return
+        if nodes(t) >= 2:
+            c = Rec(r[0], r[1], t, r[3], r.idx, r.ins, r.addr)
+            c.whole = t is r.tree
+            out.append(c)
+            for f in factors(t):
+                walk(f)
+            return
+        for k in t[1:]:
+            walk(k)
+    walk(r.tree)
+    return out
+
+
+def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2, keep=None, products=False):
     """orig, ours: [(address, text, source line)]; codes: difflib opcodes between the two texts
     (computed when None). Returns the result dict that analyze() documents. keep: which records to
     pair, in place of the --min-ops rule (tools/nanarm.py pairs the compares, whatever their size)."""
     keep = keep or (lambda r: count_ops(r.tree) >= min_ops)
     N = Names()
-    so, sn = Side("o", orig, pops_o, N), Side("n", ours, pops_n, N)
+    so, sn = Side("o", orig, pops_o, N, products), Side("n", ours, pops_n, N, products)
     if codes is None:
         codes = difflib.SequenceMatcher(None, [x[1] for x in orig], [x[1] for x in ours], autojunk=False).get_opcodes()
     eq, rep = align(codes, so, sn)
     mp = Mapping(so, sn, eq, rep)
-    ro = [r for r in so.recs if keep(r)]
-    rn = [r for r in sn.recs if keep(r)]
+    if products:
+        ro = [c for r in so.recs for c in product_chains(r)]
+        rn = [c for r in sn.recs for c in product_chains(r)]
+    else:
+        ro = [r for r in so.recs if keep(r)]
+        rn = [r for r in sn.recs if keep(r)]
     pairs, used = [], set()
 
     def take(a, b, same, how):
@@ -1205,12 +1254,13 @@ def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2, keep=None
         if b[3] and a[3] != b[3]:  # the original has no line numbers of its own: a paired sum takes ours
             a2 = Rec(a[0], a[1], a[2], b[3], a.idx, a.ins, a.addr)
             a2.why, a2.names = a.why, a.names
+            a2.whole = getattr(a, "whole", True)
             a = a2
         pairs.append(Pair(a, b, same, how))
 
-    byidx = {r.idx: r for r in rn}
+    byidx = {r.idx: r for r in rn if getattr(r, "whole", True)}
     for a in ro:  # unchanged: the same instructions, aligned as equal, feed both
-        b = byidx.get(eq.get(a.idx))
+        b = byidx.get(eq.get(a.idx)) if getattr(a, "whole", True) else None
         if b is not None and all(i in eq for i in a.ins) and {eq[i] for i in a.ins} == set(b.ins) \
                 and canon(a.tree) == canon(b.tree):
             take(a, b, True, "unchanged")
@@ -1422,7 +1472,7 @@ def load(addrs, cache, fresh=False):
 SRC = re.compile(r"\s*\t\((\S+?:\d+)(?:, pinned)?\)\s*$")
 
 
-def judge_stream(s, min_ops=2, keep=None):
+def judge_stream(s, min_ops=2, keep=None, products=False):
     orig = [(int(a, 16) if a else None, t, None) for a, t in s["orig"]]
     ours = []
     for a, t in s["ours"]:
@@ -1433,7 +1483,7 @@ def judge_stream(s, min_ops=2, keep=None):
         if tag == "equal":
             for k in range(i2 - i1):
                 orig[i1 + k] = orig[i1 + k][:2] + (ours[j1 + k][2],)
-    r = judge(orig, ours, codes, s["pops_o"], s["pops_n"], min_ops, keep)
+    r = judge(orig, ours, codes, s["pops_o"], s["pops_n"], min_ops, keep, products)
     r["name"] = s["name"]
     return r
 
@@ -1501,6 +1551,7 @@ def main():
     ap.add_argument("--fresh", action="store_true", help="reload from reccmp instead of using the cache")
     ap.add_argument("--cache", default=str(ROOT / "build" / "scratch" / "fg"))
     ap.add_argument("--min-ops", type=int, default=2, help="least add/sub nodes for a sum to count")
+    ap.add_argument("--products", action="store_true", help="judge float products (chains of * and /) instead of sums")
     ap.add_argument("--batch", help="file of addresses (the first word of each line): one summary line each")
     ap.add_argument("--detail", help="with --batch: write every function's full report to this file")
     ap.add_argument("--selftest", action="store_true", help="run tools/fgroup_test.py")
@@ -1508,6 +1559,7 @@ def main():
     if args.selftest:
         import fgroup_test
         return fgroup_test.main()
+    noun = (lambda t: t.replace(" sums paired", " products paired", 1)) if args.products else (lambda t: t)
     label = {}
     if args.batch:
         for ln in Path(args.batch).read_text().splitlines():
@@ -1524,18 +1576,18 @@ def main():
             print(f"{a}: no comparison (not a matched function)")
             continue
         try:
-            r = judge_stream(s, args.min_ops)
+            r = judge_stream(s, args.min_ops, products=args.products)
         except Exception as ex:  # noqa: BLE001
             if a not in label:
                 raise
             print(f"{a} {label[a] or s['name']} | {a}: failed ({type(ex).__name__}: {ex})")
             continue
         if a in label:
-            print(f"{a} {label[a] or s['name']} | {headline(a, r)} | {breakdown(r)}")
+            print(f"{a} {label[a] or s['name']} | {noun(headline(a, r))} | {breakdown(r)}")
             if detail:
                 detail.write(f"## {label[a] or s['name']}\n{report(a, r, args.all)}\n")
         else:
-            print(report(a, r, args.all))
+            print(noun(report(a, r, args.all)))
     return 0
 
 

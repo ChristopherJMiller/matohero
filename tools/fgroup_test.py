@@ -205,6 +205,70 @@ def t_reload_of_stored_sum():
     assert verdicts(r) == [("DIFFERENT", "text")], verdicts(r)
 
 
+# ---- products (--products): FPSPlayer::ProcessMove's AngMomY chain, 0x4957e4-0x495806
+def runp(orig, ours):
+    return fgroup.judge(stream(orig, 0x401000), stream(ours, 0x501000), products=True)
+
+
+def chain(*ops, store="dword ptr [esp]"):
+    return "fld %s; %s; fstp %s" % (ops[0], "; ".join("fmul " + o for o in ops[1:]), store)
+
+
+PM = ["dword ptr [0x6059d8]", "dword ptr [esi + 0x1e7c]", "dword ptr [esp + 0x1c]", "dword ptr [ebx]", "dword ptr [esi + 0x1230]"]
+PM_BEFORE = [PM[0], PM[2], PM[4], PM[3], PM[1]]   # ((prev * Main) * Scale) * Turn: the regrouped chain
+
+
+def t_product_before_fix():
+    """the AngMomY chain as it compiled before the parentheses: the same factors, regrouped"""
+    r = runp(chain(*PM), chain(*PM_BEFORE))
+    assert [(v, h) for v, h in verdicts(r)] == [("DIFFERENT", "text")], verdicts(r)
+
+
+def t_product_after_fix():
+    """the chain with the parentheses written out: the original's grouping"""
+    r = runp(chain(*PM), chain(*PM))
+    assert verdicts(r) == [("SAME", "unchanged")] or verdicts(r) == [("SAME", "text")], verdicts(r)
+
+
+def t_product_commuted_pair():
+    """swapping the two factors of one product is not a regrouping"""
+    a = ["dword ptr [esp + 4]", "dword ptr [esp + 8]", "dword ptr [esp + 0xc]"]
+    r = runp(chain(*a), chain(a[1], a[0], a[2]))
+    assert [v for v, _ in verdicts(r)] == ["SAME"], verdicts(r)
+
+
+def t_product_two_factors_not_judged():
+    """a product of two factors is not a chain: nothing to judge"""
+    r = runp(chain("dword ptr [esp + 4]", "dword ptr [esp + 8]"), chain("dword ptr [esp + 8]", "dword ptr [esp + 4]"))
+    assert r["pairs"] == [], verdicts(r)
+
+
+def t_product_not_judged_as_sum():
+    """without products=True a product chain is not looked at"""
+    a = ["dword ptr [esp + 4]", "dword ptr [esp + 8]", "dword ptr [esp + 0xc]"]
+    r = run(chain(*a), chain(a[2], a[1], a[0]))
+    assert r["pairs"] == [], verdicts(r)
+
+
+def t_product_in_sum():
+    """a product chain inside a sum is judged on its own (one verdict for the chain, none for the sum)"""
+    a = ["dword ptr [esp + 4]", "dword ptr [esp + 8]", "dword ptr [esp + 0xc]"]
+    d = "dword ptr [esp + 0x10]"
+    o = "fld %s; fmul %s; fmul %s; fadd %s; fstp dword ptr [esp]" % (a[0], a[1], a[2], d)
+    n = "fld %s; fmul %s; fmul %s; fadd %s; fstp dword ptr [esp]" % (a[2], a[1], a[0], d)
+    r = runp(o, n)
+    assert verdicts(r)[0][0] == "DIFFERENT" and len(r["pairs"]) == 1, verdicts(r)
+
+
+def t_product_in_int_cast():
+    """(int)(f * a * b): the product feeds an ftol call, not a store; it is judged only with products=True"""
+    a = ["dword ptr [esp + 4]", "dword ptr [esp + 8]", "dword ptr [esp + 0xc]"]
+    o = "fld %s; fmul %s; fmul %s; call __ftol2 (FUNCTION)" % tuple(a)
+    n = "fld %s; fmul %s; fmul %s; call __ftol2 (FUNCTION)" % (a[2], a[1], a[0])
+    assert [v for v, _ in verdicts(runp(o, n))] == ["DIFFERENT"], verdicts(runp(o, n))
+    assert run(o, n)["pairs"] == [] and runp(o, o.replace("[esp + 4]", "[esp + 4]"))["pairs"][0][2]
+
+
 def t_report_format():
     """the lines tools/permbatch.py and tools/explain.py read"""
     import re

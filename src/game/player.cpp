@@ -1552,7 +1552,7 @@ void FPSPlayer::Jump() {
         Time = NuFsqrt(DAT_006059e8 * Sxz * Sxz / ((Sy - Sxz * Ratio) + (Sy - Sxz * Ratio)));
         Ratio = Ratio * Time;
         if (DAT_00652ce8 != 0) {
-            Ratio = Sxz / Time * DAT_006059e8 + Ratio;
+            Ratio = (Sxz / Time) * DAT_006059e8 + Ratio;
         }
         Time = Time / Sxz;
         TerrChar()->Velocity.x = Rel.x * Time;
