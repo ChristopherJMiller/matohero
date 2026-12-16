@@ -544,8 +544,8 @@ void PickupManager::GenerateDynamicEllipse_(VuMtx *Mtx, int Quantity, VuVec *Bas
     Ang = RandomInt(0, 0xffff);
     if (Quantity != 0) {
         NuMtxCopy((NUMTX *)&LocalMtx, &numtx_identity);
-        Radius = Radius * 0.3f;
         MaxQuantity = MAXLAUNCHEDLEGO;
+        Radius = Radius * 0.3f;
         if (Quantity > MaxQuantity) {
             DeltaAng = 0x10000 / MaxQuantity;
         } else {
