@@ -1007,10 +1007,7 @@ void SplineEditor::DrawBezierSpline(int sx, float h, int hilight) {
     a = 0;
     for (i = 0; i < 3; i++) {
         src = &Splines[sx].knots[0].cp[i];
-        pnts[0][i].x = src->x;
-        pnts[0][i].y = src->y;
-        pnts[0][i].z = src->z;
-        pnts[0][i].w = src->w;
+        *(VuVec *)&pnts[0][i] = *src;
         pnts[0][i].y += h;
         if (hilight && i != 1 && (spline->numKnots != 1 || i != 2)) {
             EdDrawCircle((VuVec &)pnts[0][i], 0.2f, cols[i]);
@@ -1021,10 +1018,7 @@ void SplineEditor::DrawBezierSpline(int sx, float h, int hilight) {
         a ^= 1;
         for (i = 0; i < 3; i++) {
             src = &Splines[sx].knots[k].cp[i];
-            pnts[a][i].x = src->x;
-            pnts[a][i].y = src->y;
-            pnts[a][i].z = src->z;
-            pnts[a][i].w = src->w;
+            *(VuVec *)&pnts[a][i] = *src;
             pnts[a][i].y += h;
             if (hilight && (k != spline->numKnots - 1 || i != 2)) {
                 EdDrawCircle((VuVec &)pnts[a][i], 0.2f, cols[i]);

@@ -54,10 +54,7 @@ void CapsuleGeom::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
 
 // FUNCTION: BIONICLE 0x5aa190
 void CapsuleGeom::GetMinMax(VuVec &min, VuVec &max) {
-    VuVec Rad;
-    Rad.z = Radius;
-    Rad.y = Radius;
-    Rad.x = Radius;
+    VuVec Rad(Radius, Radius, Radius);
     VuVec Axis = YAXIS * HalfLength;
     Axis.x = AbsF(Axis.x);
     Rad.x = Axis.x + Rad.x;

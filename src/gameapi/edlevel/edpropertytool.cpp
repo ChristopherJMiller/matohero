@@ -149,7 +149,9 @@ void PropertyTool::ProcessMenu(EdInputContext &Input) {
         if (PropertyMenu->child) {
             theLevelEditor.edCursorActive = 0;
             theLevelEditor.MenuEnabled = 0;
+            MenuPad = *Input.Pad;
         } else {
+            memset(&MenuPad, 0, sizeof(MenuPad));
             theLevelEditor.edCursorActive = 1;
             theLevelEditor.MenuEnabled = 1;
             // STRING: BIONICLE 0x5e009c
