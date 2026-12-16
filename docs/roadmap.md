@@ -1521,6 +1521,30 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2835.
 
   6295.
+- **Round 49 (2026-12-16): functions at 80-90% not in a worker's list since round 40, and larger gameapi
+  functions (four workers, 48 functions, 176 B to 3.7 KB).**
+  - **Three new exact matches:**
+    - Action_Wait (81%): `c += 11` passed to both calls, and one shared zero store for `waittime`.
+    - MenuDrawControlText (90.5%): the partial sums stored into x and y before the backdrop product is added.
+    - VFX_SaveData (93%): a `__forceinline` field-order matrix copy, the PS2's inlined `VuMtx` assignment, in
+      place of 16 hand-permuted stores.
+  - **Other gains:**
+    - Creature::RoodakaMove 83% -> 91%: `VuVec vSource = GetFootPos();` at its declaration, so the call writes
+      the return slot, with a sibling local moved into the block where the PS2 lists it.
+    - ToyResidentManager::WeaponJointFunc 86% -> 89%: the original's sum grouping and the PS2's row pointers.
+    - PickupManager::LaunchDynLegoBlock 84% -> 88%.
+    - GUIMaker::GUIMaker 91% -> 94%: a plain struct copy, dropping overrides that wrote the values it already
+      held.
+    - WithinConnection 84% -> 87%: the first arm's own compare tail.
+    - eduicbProcessSlider 84% -> 86%.
+  - **No behaviour differences.** One worker held VFX_UpdateSystems' float-rounded difference as a behaviour
+    fix. It is value-neutral, since the game runs the x87 in single precision, and it is kept as a shape note
+    (build/scratch/shape/), as is ProcessContextMovement's arm swap to the original's layout (80.8% -> 57.1%).
+  - **The levelmgr.cpp group gained nothing.** In 2.5 hours it worked five functions: a biased walker, merged
+    bitfield stores (all 120 store orders tried), and the arm swap above. Seven were not reached.
+  - Smoke passed, with coverage 2835.
+
+  6298.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

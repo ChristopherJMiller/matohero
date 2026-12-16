@@ -3996,6 +3996,33 @@ exact; `tools/permute.py` automates some of them.
     - **Re-reading a member** in place of the local copied from it by the previous statement gave the original's
       load order (ChooseOpponent +1.6).
     - **MSVC canonicalises a shift's spelling:** `(y+w)<<3`, `(y+w)*8` and `(y<<3)+(w<<3)` all compile alike.
+  - **Round 49 (2026-12-16).** Functions at 80-90%, and larger gameapi functions.
+    - **Hand-permuted field copies that imitate the scheduler can be an inlined copy** written in plain field
+      order (VFX_SaveData exact, with a `__forceinline` helper standing for the PS2's inlined `VuMtx`
+      assignment). Try the helper before keeping a permuted order.
+    - **A struct copy followed by overrides holding the values it already has:** drop the overrides
+      (GUIMaker::GUIMaker +3.4).
+    - **Partial sums stored first:** `x = a + b; x = c*d + x` gave the original's spilled temp, where
+      `c*d + (a + b)` kept it on the x87 stack (MenuDrawControlText exact).
+    - **A pointer advanced once** (`c += 11`) and passed to both calls, in place of `c + 11` at each call, and
+      one `if (n > 0 && t != 0)` sharing the zero store (Action_Wait exact).
+    - **`VuVec v = f();` at the declaration** lets the call write `v` as its return slot with no copy. That alone
+      shifted the frame; moving a sibling local into the block where the PS2 lists it restored it
+      (RoodakaMove +8.6).
+    - **An inlined allocator** that keeps the raw allocation in its own pointer (`mem`) and assigns it to the
+      result afterwards gives the original's holder register (LaunchDynLegoBlock +3.9).
+    - **A row pointer kept across NuVecNorm** for the following `w = 1.0f` store (the PS2's `v0`, `v1`)
+      (WeaponJointFunc).
+    - **Test `g - 1` before decrementing a global** (`if (0 > g - 1) g = 0; else if (--g != 0 ...)`) gives the
+      original's register decrement, with the store only in the non-negative arm (eduicbProcessSlider +1.7).
+    - **An arm can need its own copy of the shared tail** where the original lays it out after that arm, and
+      the PS2 tests in each arm (WithinConnection +3). A copy in every arm, or a goto, cost 8-11 points.
+    - **`(float)(a - b)` in a compare doesn't round through memory in our compiler.** The original's
+      `fstp; fld` pair means a float local, but the rounding changes no value in single precision.
+    - **A closer structure can score far lower:** ProcessContextMovement's arms in the original's order, with
+      only register choice left, scored 57% against 81%.
+    - **A PS2 `MemSize`-style local isn't always kept by the original:** hoisting the repeated product dropped
+      PickupManager::Find from 81% to 60%, because the original recomputes it.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
