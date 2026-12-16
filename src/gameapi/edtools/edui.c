@@ -1461,10 +1461,9 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         return 0;
     }
     if (pad->paddata & 4) {
-        rep_timer--;
-        if (0 > rep_timer) {
+        if (0 > rep_timer - 1) {
             rep_timer = 0;
-        } else if (rep_timer != 0 && !(pad->paddata_db & 4)) {
+        } else if (--rep_timer != 0 && !(pad->paddata_db & 4)) {
             return 0;
         }
         s->actval = MAX(s->start, s->actval - dynascale * s->granularity);
@@ -1476,10 +1475,9 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         scale = (float)(int)(s->actval / (dynascale * s->granularity)) * s->granularity * dynascale;
         s->actval = scale;
     } else if (pad->paddata & 8) {
-        rep_timer--;
-        if (rep_timer < 0) {
+        if (rep_timer - 1 < 0) {
             rep_timer = 0;
-        } else if (rep_timer != 0 && !(pad->paddata_db & 8)) {
+        } else if (--rep_timer != 0 && !(pad->paddata_db & 8)) {
             return 0;
         }
         s->actval = MIN(s->rng + s->start, dynascale * s->granularity + s->actval);
