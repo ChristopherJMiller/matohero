@@ -1452,6 +1452,33 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2829.
 
   6285.
+- **Round 46 (2026-12-16): functions at 95-100% (three workers, 36 functions) and leads from rounds 44-45 (one
+  worker, seven functions).** Same exclusions as round 44.
+  - **A behaviour fix: PCRndrDrawItemInstanced** (95.1% -> 95.7%). The per-matrix alpha now goes to `v[3]`, the
+    fourth float of the vector passed as ALPHAANIMUV. The original initialises that vector to 0, 0, 0, 1.0 and
+    stores the alpha over the 1.0 (0x55a7fc). Ours wrote `v[0]`, so the alpha component stayed at 1.0.
+  - **Three new exact matches:**
+    - **LevelManager::FindEdgeCollision**, 95% -> exact. The PS2 lists `i` twice, so the last loop has its own
+      block-scoped counter, and that sets the original's whole slot layout.
+    - **NuGHGCreateTextures**, 98% -> exact. The texture table is indexed at each use, in place of a walking
+      pointer and a saved start.
+    - **DynoScene::AddAgent**, 90% -> exact (it already counted as effective). This is the PS2's single else-if
+      chain over the two islands.
+  - **Two new effective matches:** BoxGeom::SqrDistance (88%; the PS2's `s` and `D`) and
+    CutSceneController::Process (97%; a store, then the same element read back).
+  - **Other gains:** Action_FollowSpline 96% -> 99% (reference locals declared after the early tests) and
+    GetManifoldSphereEllipse 86% -> 89% (the PS2's `Manifold` and `Depth`).
+  - **The inline Memory::Alloc residue is a source-level dead end.** The original keeps the pool head in eax and
+    the block in ecx. About fifteen forms of Alloc all compile to one register, or move the layout and lose
+    more. It costs RigidBody::SetSpecial, DynoScene::AddShape, CompoundGeom::Clone, GetManifoldSphereEllipse and
+    probably BoxGeom::Clone and SphereGeom::Clone.
+  - **Leads for later:**
+    - LevelManager::CollideAbilityTrigger: the PS2 lists `i` and `j` twice, and block scope was not tried.
+    - SplineEditor::DrawLinearSpline (49%): the frame is 0x6c against 0x68, and the original recomputes
+      `pnts[a]` after the EdDrawCircle call where ours keeps it in edi.
+  - Smoke passed, with coverage 2832.
+
+  6289.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

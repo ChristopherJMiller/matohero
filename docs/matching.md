@@ -3929,6 +3929,33 @@ exact; `tools/permute.py` automates some of them.
       (GUI_DrawTempNeedle +6).
     - **The operand order of a standalone float sum** changed the load order in one function (GUI_DrawHitZone) and
       nothing in its neighbour (GUI_DrawTempNeedle). Try it, but don't expect it.
+  - **Round 46 (2026-12-16).** Functions at 95-100%, and leads.
+    - **A PS2 local listed twice is a second block scope.** A loop counter scoped to the last loop of a big
+      function set the original's whole slot layout (FindEdgeCollision, 95% -> exact).
+    - **A walking pointer with a saved start, beside an index that moves in step,** may be plain `tex[i]` at each
+      use in the original. The giveaway: the original reloads the table base from its slot after the loop
+      (NuGHGCreateTextures exact).
+    - **Arm order from the PS2's branches.** A nested `if (!A) { if (!B) .. else .. } else if (A == B) ..` became
+      the PS2's flat chain (both null, equal, A null, B null, merge), with the same calls in every case
+      (AddAgent exact). Read the PS2's `beq`/`bnez` targets for the order.
+    - **A vector expression's temp can share the slot of a later plain local.** The PS2's `s` (built from the
+      expression) and `D` (written by a call) explain the original's `fstp` into D's slot and a copy into `s`
+      (BoxGeom::SqrDistance 88% -> 99%).
+    - **A PS2 local named like a return value can be the inline allocation's block.** Its `= 0` position decides
+      where `xor ecx, ecx` lands. Declared at the top, it holds a callee-saved register for the whole function
+      (40%). A computed `Depth = RadSum - fMag` before an in-place negation keeps RadSum on the x87 stack
+      (GetManifoldSphereEllipse +3).
+    - **Reference locals to `processor->` fields declared inside the `if`,** after the early tests, move the
+      original's `processor` load after the init test (Action_FollowSpline +1.6). `x -= a + b` schedules
+      differently from `x = x - (a + b)` (+0.4).
+    - **`A[j] = f(); cr = A[j];`** gives the store-then-copy order that `cr = f(); A[j] = cr;` does not
+      (CutSceneController::Process +1.3).
+    - **A wrong-element store into a small local vector** shows up as an `fstp` to a different slot in an
+      otherwise matching diff. Check the slot against the `lea` that passes the vector on (PCRndrDrawItemInstanced:
+      `v[3]`, not `v[0]`).
+    - **Dead ends:** the inline Memory::Alloc's two-register form (about fifteen source forms); `<xmmintrin.h>`
+      for VuVecMagOut (it builds in MSVC 7.1, but `_mm_cvtss_f32` is missing, and it doesn't reproduce the
+      original).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
