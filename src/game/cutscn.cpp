@@ -2228,10 +2228,9 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
 
     csi = info->cutSceneInfo.head;
     scene = NULL;
+    bMemWatch = 0;
     if (Game.MemoryWatchCurrent != NULL && Game.MemoryWatchCurrent->MemUsed == -1) {
         bMemWatch = 1;
-    } else {
-        bMemWatch = 0;
     }
     if (usepakfile != 0) {
         // STRING: BIONICLE 0x5c942c
