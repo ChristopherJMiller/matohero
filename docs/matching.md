@@ -2064,8 +2064,12 @@ exact; `tools/permute.py` automates some of them.
   other use in the function can mean `g` is `volatile`**, where a plain global gives `inc [g]`
   (`RegisterTarget`'s `DAT_0069aacc`, the PS2's `jojojo` breakpoint anchor; `NumPirakaEarth`).
   Probable, not proven: these functions are listed as counted on an assumed declaration
-  (tools/assumed.csv). The pattern alone is the original's usual `g++` elsewhere. The extern and
-  the definition must agree (the decorated name differs).
+  (tools/assumed.csv). The discriminator is that the three instructions are adjacent, in an arm of
+  their own. A plain write-only counter in an arm is `inc [mem]` in the original too (0x490ee7 and
+  seven more, round 34's audit). A global with other uses in the function, or one in a scheduled
+  entry block (RegisterShootableSingle's TESTCOUNT), gives a spread-out load/inc/store from plain
+  source. RegisterShootableSingle's AMENDED and AMEND were admitted in round 34. The extern and the
+  definition must agree (the decorated name differs).
 - **Shrink-wrapped early returns**: declare the pointers a function sets up after its
   `if (x == NULL) { f(); return; }`, or MSVC saves registers up front (`GenerateTargetMtx`).
 - **`fild dword ptr [const]` means the original's int operand was a variable**: a literal
