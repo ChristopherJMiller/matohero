@@ -3868,6 +3868,24 @@ exact; `tools/permute.py` automates some of them.
       their lifetimes become disjoint (GUI_DrawGoldModeBar).
     - **reccmp's score does not always rise as the code gets closer** (HingeJoint::ConnectBodies: more
       instructions in place, 15-20 points lower). Judge by the diff's hunks as well as the score.
+  - **Round 43 (2026-12-16).** Leads from round 42, and functions at 80-85%.
+    - **A stand-in can cost a whole function** even when the residue looks like register choice.
+      LoadFixPirakaMaterialScene's `flags` local, not in the PS2's list, cost 18 points. Without it the
+      function is exact.
+    - **An unthreaded `||` chain.** In the original the failing first test falls into the next one. Re-reading
+      `txt[start]` in place of the cached `c` reproduces that, where MSVC otherwise jump-threads past the later
+      tests. Which tests to re-read is found by trial (FindNextBreak exact, FindNearestBreak +4.7).
+    - **A count the original reuses as the loop counter shares one slot.** `n` counted down with `n + 1 != 0`
+      as the test, where a second `lines = n + 1` local costs 4 frame bytes (GUIText::Draw).
+    - **A walker that doubles as the result pointer.** `for (end = cur;; end++) { if (!*end) { end = NULL;
+      break; } if (match) { *end = 0; break; } }` replaces separate `p` and `end` locals (+8 points).
+    - **A block-scoped named float temp** gives the original's single stored CSE (`k = ratio * 16`, read twice),
+      and its slot is then free for sharing. Written inline, `ratio*16*x` compiles to `(x*ratio)*16`.
+    - **Source order does not steer MSVC's scheduling of independent vector-component stores**
+      (HingeJoint::ConnectBodies, all 24 orders of one vector's stores).
+    - **An arm that duplicates the shared tail statement is cross-jumped** when written
+      `if (!c) { ..; next } else { next }`. The original's order, `if (c == 0) { next } else { ..; next }`,
+      keeps the else-arm's own copy (RenderPuzzle).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

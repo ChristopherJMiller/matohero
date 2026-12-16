@@ -1377,6 +1377,28 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2823.
 
   6266.
+- **Round 43 (2026-12-16): leads from round 42 (one worker, seven functions) and functions at 80-85% not worked
+  since round 32 (three workers, 36 functions).**
+  - **Two new exact matches:**
+    - **ToyResidentManager::LoadFixPirakaMaterialScene**, 82% -> exact. A stand-in `flags` local the PS2
+      doesn't list was removed.
+    - **FindNextBreak**, 83% -> exact. The later tests in the `||` chain re-read `txt[start]`, which stops MSVC
+      jump-threading past them.
+  - **Other gains**, none changing behaviour:
+    - **GUIText::Draw, 75% -> 93%.** Three changes, all from the PS2:
+      - `numlines` counted down, sharing one slot;
+      - the terminator walker doubles as the result pointer;
+      - a block-scoped named `ratio * 16` temp.
+      The frame is now the original's 0x78.
+    - FindNearestBreak, 83% -> 88%.
+    - ConvexMesh::Render, +1.
+  - **The engine group's twelve are unchanged:** loop rotation, a held register value, a count stored after the
+    loop.
+  - **RenderPuzzle and HingeJoint::ConnectBodies stay open.** RenderPuzzle's `while` form coalesces the wrong
+    pair of values. HingeJoint's store order is not set by the source: all 24 orders were tried.
+  - Smoke passed, with coverage 2823.
+
+  6268.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
