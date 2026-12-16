@@ -2418,7 +2418,6 @@ void ToyResidentManager::LoadFixPirakaMaterialScene(VARIPTR *Buffer, VARIPTR End
     NUHSPECIAL Special;
     char Name[128];
     unsigned int shaders[5];
-    unsigned int flags;
 
     if (PirakaScene == NULL) {
         if (RequestPirakaCharacterIndx != 13) {
@@ -2433,11 +2432,9 @@ void ToyResidentManager::LoadFixPirakaMaterialScene(VARIPTR *Buffer, VARIPTR End
         BodyMtl[RequestPirakaCharacterIndx] = NuSpecialGetMtl(&Special, 0);
         BodyMtl[RequestPirakaCharacterIndx]->sort_pri = 0xd2;
         BodyMtl[RequestPirakaCharacterIndx]->attrib.alpha = 1;
-        flags = BodyMtl[RequestPirakaCharacterIndx]->shader_flags;
-        shaders[0] = flags | 0x28000;
-        flags = shaders[0] & 0xffffffdf;
-        shaders[1] = flags | 0x400000;
-        shaders[2] = flags;
+        shaders[0] = BodyMtl[RequestPirakaCharacterIndx]->shader_flags | 0x28000;
+        shaders[1] = (shaders[0] & 0xffffffdf) | 0x400000;
+        shaders[2] = shaders[0] & 0xffffffdf;
         shaders[3] = (BodyMtl[RequestPirakaCharacterIndx]->shader_flags & 0xfffd7fff) | 0x20;
         shaders[4] = BodyMtl[RequestPirakaCharacterIndx]->shader_flags | 0x428020;
         CreateVariants3(BodyMtl[RequestPirakaCharacterIndx], shaders, 5);
