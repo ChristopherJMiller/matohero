@@ -759,14 +759,14 @@ static float CANPICKUPSPREAD = 0.5f;
 static float AUTOPICKUPTIME = 0.75f;
 
 static __inline DynLegoBlock *NewDynLegoBlock() {
-    void *mem = NuMemBlkAlloc(DynLegoBlock::memblk);
+    DynLegoBlock *mem = (DynLegoBlock *)NuMemBlkAlloc(DynLegoBlock::memblk);
     DynLegoBlock *p;
 
     if (mem != NULL) {
         memset(mem, 0, sizeof(DynLegoBlock));
-        p = (DynLegoBlock *)mem;
-        p->next = NULL;
-        p->prev = NULL;
+        mem->next = NULL;
+        mem->prev = NULL;
+        p = mem;
     } else {
         p = NULL;
     }

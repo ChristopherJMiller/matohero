@@ -3774,6 +3774,8 @@ void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data)
     VuVec RegenVecB;
     float UseSeekSpeedRatio;
     float s;
+    VuVec *v0;
+    VuVec *v1;
 
     Indx = (int)Data;
     Joint = &NewWeaponJoint[CurrentWeaponAimType][Indx];
@@ -3810,17 +3812,19 @@ void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data)
         ROW(TempMtx, 2).x = ROW(TempMtx, 2).x * s;
         ROW(TempMtx, 2).y = ROW(TempMtx, 2).y * s;
         ROW(TempMtx, 2).z = ROW(TempMtx, 2).z * s;
-        VuVecScaleAccum(&ROW(TempMtx, 2), &ROW(TempMtx, 1), ScaleVec.y * RegenVecA.y + Joint->RecoilVec.y * RecoilScale + (1.0f - ScaleVec.y) * RegenVecB.y);
-        VuVecScaleAccum(&ROW(TempMtx, 2), &ROW(TempMtx, 0), ScaleVec.x * RegenVecA.x + Joint->RecoilVec.x * RecoilScale + (1.0f - ScaleVec.x) * RegenVecB.x);
+        VuVecScaleAccum(&ROW(TempMtx, 2), &ROW(TempMtx, 1), (1.0f - ScaleVec.y) * RegenVecB.y + Joint->RecoilVec.y * RecoilScale + ScaleVec.y * RegenVecA.y);
+        VuVecScaleAccum(&ROW(TempMtx, 2), &ROW(TempMtx, 0), (1.0f - ScaleVec.x) * RegenVecB.x + Joint->RecoilVec.x * RecoilScale + ScaleVec.x * RegenVecA.x);
         NuVecCross((NUVEC *)&ROW(TempMtx, 0), (NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2));
         NuVecCross((NUVEC *)&ROW(TempMtx, 1), (NUVEC *)&ROW(TempMtx, 2), (NUVEC *)&ROW(TempMtx, 0));
         MtxMul(Mtx, &Joint->InvDirMtx, &TempMtx);
         NuVecNorm((NUVEC *)&Mtx->m[0][0], (NUVEC *)&Mtx->m[0][0]);
         Mtx->m[0][3] = 1.0f;
-        NuVecNorm((NUVEC *)&Mtx->m[1][0], (NUVEC *)&Mtx->m[1][0]);
-        Mtx->m[1][3] = 1.0f;
-        NuVecNorm((NUVEC *)&Mtx->m[2][0], (NUVEC *)&Mtx->m[2][0]);
-        Mtx->m[2][3] = 1.0f;
+        v0 = &ROW(*Mtx, 1);
+        NuVecNorm((NUVEC *)v0, (NUVEC *)v0);
+        v0->w = 1.0f;
+        v1 = &ROW(*Mtx, 2);
+        NuVecNorm((NUVEC *)v1, (NUVEC *)v1);
+        v1->w = 1.0f;
         TidyMtx(Mtx);
     }
 }

@@ -3586,9 +3586,10 @@ GAMEACT(Wait) {
                 // STRING: BIONICLE 0x5cc5d8
                 else if ((c = NuStrIStr(params[i], "healthdrop=")) != NULL) {
                     if (cr != NULL) {
-                        health_drop = AIParamToFloatEx(ai, &ai->processor, c + 11) * (float)cr->MaxHealth;
+                        c += 11;
+                        health_drop = AIParamToFloatEx(ai, &ai->processor, c) * (float)cr->MaxHealth;
                         if (health_drop == 0.0f) {
-                            health_drop = AIParamToFloatEx(ai, processor, c + 11) * (float)cr->MaxHealth;
+                            health_drop = AIParamToFloatEx(ai, processor, c) * (float)cr->MaxHealth;
                         }
                     }
                 } else if ((c = NuStrIStr(params[i], "anim=")) != NULL) {
@@ -3606,11 +3607,9 @@ GAMEACT(Wait) {
                     time = NuRandFloatRange(mintime, maxtime);
                 }
             }
-            if (time != 0.0f) {
-                waittime = Game.LevelTime + time;
-            } else {
-                waittime = 0.0f;
-            }
+        }
+        if (0 < nparams && time != 0.0f) {
+            waittime = Game.LevelTime + time;
         } else {
             waittime = 0.0f;
         }

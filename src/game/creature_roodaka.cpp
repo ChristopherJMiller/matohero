@@ -36,8 +36,6 @@ int Creature::RoodakaMoveAnim() {
 // FUNCTION: BIONICLE 0x414200
 void Creature::RoodakaMove() {
     VuMtx NewMtx;
-    VuVec vSplinePos;
-    VuVec vSource;
 
     DropLegoOnDamage = Invulnerable == 0;
     ((TargetInfo *)Target)->ForceWeaponReflect = Invulnerable;
@@ -55,7 +53,7 @@ void Creature::RoodakaMove() {
         AimUp.y = 1.0f;
         AimUp.z = 0.0f;
         AimUp.w = 1.0f;
-        vSource = GetFootPos();
+        VuVec vSource = GetFootPos();
         if (fJumpDelay > 0.0f) {
             *(VuVec *)&NewMtx.m[3][0] = TERRCHAR(this).OldPos;
             fJumpTime = 0.0f;
@@ -77,6 +75,7 @@ void Creature::RoodakaMove() {
         ((GameAI *)DAT_0064dc80)->GetAllSplinePaths("spathRoodakaCentre", &pCentre, 1);
         if (pCentre != NULL) {
             float fKVal;
+            VuVec vSplinePos;
             fKVal = FindBestSplineKVal3d(pCentre, &vSource);
             FindBestSplinePoint(pCentre, fKVal, &vSplinePos, 0);
             *(VuVec *)&NewMtx.m[2][0] = vSource - vSplinePos;
