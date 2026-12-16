@@ -78,58 +78,51 @@ static __forceinline void RenderLineInl(VuVec &A, VuVec &B, int Colour) {
 
 // FUNCTION: BIONICLE 0x5ae7c0
 void RenderEllipse(VuVec &Pos, float Radius, float YScale, int Colour) {
-    int Fold = 0;
-    int Lat;
-    Lat = 0x7000;
-    do {
+    int lp;
+    for (lp = 0; lp < 8; lp++) {
         float s0;
         int Next;
-        s0 = Lat > 0x3000 ? Radius * LUT(Fold) : Radius * LUT(Lat + 0x1000);
-        if (Lat > 0x4000) {
-            Next = Fold + 0x1000;
+        s0 = lp < 4 ? Radius * LUT(lp * 0x1000) : Radius * LUT((8 - lp) * 0x1000);
+        if (lp < 3) {
+            Next = (lp + 1) * 0x1000;
         } else {
-            Next = Lat;
+            Next = (7 - lp) * 0x1000;
         }
         float s1 = Radius * LUT(Next);
         float h0 = (float)(NuFsqrt(Radius * Radius - s0 * s0) * YScale);
         float h1 = (float)(NuFsqrt(Radius * Radius - s1 * s1) * YScale);
-        if (Lat < 0x3000) {
+        if (lp > 4) {
             h0 = -h0;
         }
-        if (Lat < 0x4000) {
+        if (lp > 3) {
             h1 = -h1;
         }
         h0 = h0 + Pos.y;
         h1 = h1 + Pos.y;
-        int Ang = 0x4000;
-        int Last;
-        do {
+        int lp2;
+        for (lp2 = 0; lp2 < 0x10000; lp2 += 0x1000) {
             VuVec Pb;
             VuVec Qb;
             VuVec Pa;
             VuVec Qa;
-            unsigned int Idx = ((unsigned int)Ang >> 1) & 0x7fff;
-            float *Sn = &NuTrigTable[((Ang - 0x4000) >> 1) & 0x7fff];
-            Pa.x = s0 * NuTrigTable[Idx] + Pos.x;
+            float *Cs = &NuTrigTable[((lp2 + 0x4000) >> 1) & 0x7fff];
+            float *Sn = &NuTrigTable[(lp2 >> 1) & 0x7fff];
+            Pa.x = s0 * *Cs + Pos.x;
             Pa.z = s0 * *Sn + Pos.z;
-            Pb.x = s1 * NuTrigTable[Idx] + Pos.x;
+            Pb.x = s1 * *Cs + Pos.x;
             Pb.z = s1 * *Sn + Pos.z;
             Pa.y = h0;
             Pb.y = h1;
             RenderLineInl(Pa, Pb, Colour);
-            Qa.x = s0 * NuTrigTable[Idx] + Pos.x;
+            Qa.x = s0 * *Cs + Pos.x;
             Qa.z = s0 * *Sn + Pos.z;
-            Qb.x = s0 * NuTrigTable[((Ang + 0x1000) >> 1) & 0x7fff] + Pos.x;
-            Qb.z = s0 * NuTrigTable[((Ang - 0x3000) >> 1) & 0x7fff] + Pos.z;
+            Qb.x = s0 * NuTrigTable[((lp2 + 0x5000) >> 1) & 0x7fff] + Pos.x;
+            Qb.z = s0 * NuTrigTable[((lp2 + 0x1000) >> 1) & 0x7fff] + Pos.z;
             Qa.y = h0;
             Qb.y = h0;
             RenderLineInl(Qa, Qb, Colour);
-            Last = Ang - 0x3000;
-            Ang += 0x1000;
-        } while (Last < 0x10000);
-        Fold = Fold + 0x1000;
-        Lat -= 0x1000;
-    } while (Lat > -0x1000);
+        }
+    }
 }
 
 /* RenderLine with a transform (PS2 0x298c50), inlined into RenderCapsule. */
