@@ -4091,12 +4091,12 @@ void Creature::TargetDamage(int Damage, int DamageType, int HitLocation, TargetI
             InitPickups.Mtx = (VuMtx *)&TERRCHAR(this).Mtx;
             InitPickups.NumRandomLego = iDropAmt;
             InitPickups.Radius = ((TargetInfo *)Target)->Radius;
+            InitPickups.RadiusYScale = ((TargetInfo *)Target)->RadiusYScale;
             InitPickups.BaseTime = DAT_00604a74;
             InitPickups.ImpScaleXZMin = 2.0f;
             InitPickups.ImpScaleXZMax = 4.0f;
             InitPickups.ImpScaleYMin = 3.0f;
             InitPickups.ImpScaleYMax = 5.0f;
-            InitPickups.RadiusYScale = ((TargetInfo *)Target)->RadiusYScale;
             InitPickups.InstantCollect = cdata->InstantCollect;
             ThePickupManager->GenerateDynamicEllipse(&InitPickups);
         }

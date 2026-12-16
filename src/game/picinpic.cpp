@@ -67,19 +67,22 @@ pipwindow_s *PicInPic::FindPipWindow(int Id) {
     pipwindow_s *Window;
     int i;
 
+    Window = &Windows[0];
     if (Id != 0) {
-        Window = &Windows[0];
-        i = 0;
-        do {
+        for (i = 0; i < 8; i++, Window++) {
             if (Window->Active != 0 && Window->UniqueId == Id) {
                 return Window;
             }
-            i++;
-            Window++;
-        } while (i < 8);
-        return NULL;
+        }
+    } else {
+        for (i = 0; i < 8; i++, Window++) {
+            if (Window->Active == 0) {
+                memset(Window, 0, sizeof(pipwindow_s));
+                return Window;
+            }
+        }
     }
-    return GetFreeWindow();
+    return NULL;
 }
 
 /* Drops the windows nobody has asked for lately. */

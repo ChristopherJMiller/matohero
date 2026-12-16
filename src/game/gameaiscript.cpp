@@ -3744,7 +3744,6 @@ GAMEACT(HideFromPlayer) {
     AIPATHNODE *node;
     NUVEC dp;
     Creature *obj = AI_CREATURE(ai);
-    AIPACKET *pai;
 
     if (ai->apiobj != NULL && ai->pathinfo.path != NULL && ai->pathinfo.cnx != NULL) {
         if (init) {
@@ -3778,11 +3777,9 @@ GAMEACT(HideFromPlayer) {
             if (node != NULL) {
                 if (NuVecXZDistSqr(&ai->aipos, &node->p, &dp) > node->r2) {
                     AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, 0.0f);
-                    return 0;
                 }
             } else if (aisys->player != NULL) {
-                pai = aisys->player->ai;
-                AIMoveInstruction(ai, &pai->pathpos, pai->mover, &pai->pathinfo, 2, ai->goalrange);
+                AIMoveInstruction(ai, &aisys->player->ai->pathpos, aisys->player->ai->mover, &aisys->player->ai->pathinfo, 2, ai->goalrange);
             }
         }
         return 0;

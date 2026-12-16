@@ -4160,7 +4160,6 @@ void GUI_DrawHitZone(GUIWindow *caller, GUINamed *param) {
     float tx;
     float ty;
     int j;
-    GUIStyle *style;
 
     sin = NU_SIN_LUT((int)((caller->aangle[0] * 0.0027777778f) * 65536.0f));
     cos = NU_SIN_LUT((int)((caller->aangle[0] * 0.0027777778f) * 65536.0f + 16384.0f));
@@ -4169,9 +4168,9 @@ void GUI_DrawHitZone(GUIWindow *caller, GUINamed *param) {
     rndrUvs[2] = caller->icon->u + caller->icon->w;
     rndrUvs[3] = caller->icon->v;
     rndrUvs[4] = caller->icon->u;
-    rndrUvs[5] = caller->icon->v + caller->icon->h;
+    rndrUvs[5] = caller->icon->h + caller->icon->v;
     rndrUvs[6] = caller->icon->u + caller->icon->w;
-    rndrUvs[7] = caller->icon->v + caller->icon->h;
+    rndrUvs[7] = caller->icon->h + caller->icon->v;
     x[0] = 0.0f;
     y[0] = 0.0f;
     y[1] = 0.0f;
@@ -4193,8 +4192,8 @@ void GUI_DrawHitZone(GUIWindow *caller, GUINamed *param) {
                                       theGuiMaker->PhysToVirtualRatioHeight * 16.0f);
     }
     // STRING: BIONICLE 0x5d0bcc
-    style = theGuiMaker->FindStyle("HITRED");
-    col = (style->bkgColour & 0xffffff) | ((int)(caller->alpha * 128.0f) << 24);
+    col = theGuiMaker->FindStyle("HITRED")->bkgColour & 0xffffff;
+    col |= (int)(caller->alpha * 128.0f) << 24;
     NuRndrTriStrip2di(rndrPoints, rndrUvs, 4, col, (NUMTL *)caller->icon->image->mtl);
 }
 
@@ -8175,10 +8174,10 @@ void GUI_DrawTempNeedle(GUIWindow *caller, GUINamed *param) {
 
     if (theGuiMaker != NULL && DAT_00652cbc != NULL && caller != NULL && caller->icon != NULL &&
         caller->icon->image != NULL && caller->icon->image->mtl != NULL) {
+        temp = DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot]->Temperature;
         H = caller->h;
         W = caller->w;
         rndrUvs[0] = caller->icon->u;
-        temp = DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot]->Temperature;
         rndrUvs[1] = caller->icon->v;
         rndrUvs[2] = caller->icon->u + caller->icon->w;
         rndrUvs[3] = caller->icon->v;

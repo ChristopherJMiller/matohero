@@ -645,15 +645,16 @@ void FPSPlayer::ProcessCharacters(gamepad_s *GamePad) {
                         RequiredSlot = TheHelp->IdealToa;
                         if (DAT_00652cbc->CurrentCharacterSlot == RequiredSlot) {
                             IdealCharacterChangeTimer = CharacterChangeDelay;
-                            RequiredSlot = GetNextCharacterSlot();
+                            SetupCharacterFromSlot(GetNextCharacterSlot());
+                        } else {
+                            SetupCharacterFromSlot(RequiredSlot);
                         }
                     } else {
                         if (IdealCharacterChangeTimer != 0.0f) {
                             IdealCharacterChangeTimer = CharacterChangeDelay;
                         }
-                        RequiredSlot = GetNextCharacterSlot();
+                        SetupCharacterFromSlot(GetNextCharacterSlot());
                     }
-                    SetupCharacterFromSlot(RequiredSlot);
                 }
                 if (GamePad->NextCharacter && (TheDownloadManager->Toy.Anim_State < 0x16 || TheDownloadManager->Toy.Anim_State > 0x19)) {
                     SetupCharacterFromSlot(GetNextCharacterSlot());
