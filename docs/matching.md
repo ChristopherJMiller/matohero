@@ -3719,6 +3719,22 @@ exact; `tools/permute.py` automates some of them.
     - **A zero-fill loop's last element is sometimes stored separately**, from the loop's own zero register
       (LoadingScreenLoop_NewStatus's [14], MainIntro's [20]). A shorter loop plus an explicit store gets the
       position but not the register.
+  - **Round 35 (2026-12-16).** Lessons from this round:
+    - **Run fgroup after any change to a local's scope**, not only after editing a sum. Moving MapRoomStuff's Dir
+      into its blocks regrouped an unparenthesised dot product, `a*x + b*z + c*y`, to `((y + z) + x)`.
+      Parenthesising it back, `(a*x + b*z) + c*y`, restored the original's grouping.
+    - **A VuVec local the PS2 lists only gets a frame slot if it is used.** Using ProcessShootable's Delta for the
+      wobble offset, with the same values, gave the original's frame (`sub esp, 0x44`).
+    - **`flag = (a > b) ? 0 : 1` and `flag = !(a > b)` lay out differently.** The ternary gave ProcessShootable's
+      shared test and the jump into the `je` after the IsFinished call. Both have the same NaN arm.
+    - **Scope a local to its block when the original shares its slot** with another block's local
+      (FPSPlayer::Initialise's Special and Parent, MapRoomStuff's Dir and DownloadInfo).
+    - **The game's main thread runs the x87 at single precision.** Its D3D9 device is created without
+      D3DCREATE_FPU_PRESERVE. A float kept on the x87 stack on one side and stored and reloaded on the other
+      gives the same value there. A product or sum grouped differently still gives a different value.
+    - **`fgroup.py --products` follows the x87 stack through forward jumps** to code reached only by jumps that
+      agree on its depth. A stored and reloaded product is counted again at each reload, so one function can
+      show many unpaired copies of one chain; the product is judged once, at its store.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

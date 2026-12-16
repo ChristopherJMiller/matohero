@@ -1203,6 +1203,26 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2818.
 
   6252.
+- **Round 35 (2026-12-16): the unpaired float products, and three long passes (four workers).** No count change
+  and no behaviour difference.
+  - **Products.** tools/fgroup.py --products now carries the x87 stack through a forward jump. Over the
+    uncounted functions, unparsed products fell from 1245 to 184 and paired ones rose from 894 to 1119. The 587
+    left unpaired in round 33 were paired by a script and by hand, and all have the original's grouping. Only
+    the two held cases differ.
+    - Leads where a product is stored and reloaded on one side only (TerrainCharacter::Move, DynoTri::SqrDistance)
+      do not change values in game. The game creates its D3D9 device without D3DCREATE_FPU_PRESERVE, so D3D runs
+      the x87 at single precision there. A product's grouping still matters.
+  - **Long passes:**
+    - LevelManager::ProcessShootable went from 87.3% to 89.3%: the PS2's Delta local, used, gives the original's
+      frame, and a ternary flag gives its shared branch.
+    - FPSPlayer::Initialise went from 88.0% to 88.8%: two locals scoped to their block, so another block's local
+      shares their slot.
+    - MapRoomStuff::Process went from 85.4% to 85.9%: Dir scoped to its two blocks. The move regrouped a flat
+      sum, which fgroup caught, and it is parenthesised back.
+    - Three changes closer to the PS2 lower MapRoomStuff's score through diff alignment and are held.
+  - Smoke passed, with coverage 2818.
+
+  6252, unchanged.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
