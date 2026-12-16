@@ -1154,6 +1154,34 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2818.
 
   6251, unchanged.
+- **Round 33 (2026-12-16): float product grouping, and three more long passes (four workers).** One behaviour
+  difference fixed, and four functions raised. No count change.
+  - **Product grouping.** MSVC 7.1 flattens an unparenthesised chain of `*` and `/` and multiplies it in x87
+    rank order. A parenthesised subexpression is a unit and keeps its grouping. tools/fgroup.py's new
+    `--products` flag judges each chain of three or more factors, including those under an `(int)` cast. It
+    checked the 569 uncounted functions: 893 products paired, 3 DIFFERENT.
+    - FPSPlayer::Jump is fixed, `(Sxz / Time) * DAT_006059e8` (88.4% to 89.0%).
+    - NuWindUpdateArray's three fixes are held for Chris (they lower its score).
+    - The third is ProcessMove's case, already held.
+    - 587 products could not be paired, because the code around them differs too much. That is a coverage gap.
+  - LoadingScreenLoop_NewStatus went from 87.9% to 99.5%.
+    - The memset of NewStatWindow became a 15-trip loop of NULL stores, which MSVC unrolls into the original's
+      separate stores.
+    - The two backdrop draws became the PS2's RenderLoadingBackground, as a `static __inline` helper with its
+      locals.
+    - The zero stores now follow the PS2's order.
+    - Left: one store the original sinks. dfequiv calls the exchange a conflict.
+  - GenWeapon::ProcessFire went from 87.3% to 96.2%.
+    - VuVecMagOut is defined before ProcessFire, as a static copy of player.cpp's, so MSVC sees which registers
+      it preserves. The original's /OPT:ICF folded the copies; player.cpp's definition keeps the marker.
+    - The PS2's `v0` pointer local.
+    - The normalise written in each arm in place of a goto.
+    - 1/Dist in a block-scope local.
+  - AddVariableShotDebrisEffectTimed5 went from 91.2% to 93.1%. The NuVecAddScale scale is computed into a float
+    local first, as the original's temp slot shows.
+  - Smoke passed, with coverage 2817.
+
+  6251, unchanged.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -5898,6 +5926,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   chain. The original at 0x495815 has `(f * AngMomY) * FRAMETIME`. Parenthesised, the instructions match, but
   DeltaAngY's slot moves and the score falls to 90.8%; a permute run found nothing to recover it. The same
   question as the entries above. The diff is in build/scratch/held/ProcessMove-frametime-grouping.diff.
+  Round 33's product audit found three more in NuWindUpdateArray (0x5640c0): the original multiplies
+  `((sin * 0.5 + 1) * WindVec.x) * _33` at 0x56458f and 0x5645c9, and `(_33 / wind) * d` at 0x56486c. Written
+  that way, the instructions match, but esi and ebp swap in the prologue and the score falls from 88.1% to 85.0%.
+  The diff is in build/scratch/held/NuWindUpdateArray-product.diff.
 - Whether to send reccmp's maintainers the function-local static fix (publishing): the draft is
   build/scratch/r3/lstatic/reccmp-pr-draft.md; until then tools/reccmp_fixes.py applies it locally.
 

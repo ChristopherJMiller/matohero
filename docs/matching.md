@@ -185,7 +185,9 @@ exact; `tools/permute.py` automates some of them.
   `NuCameraBuildClipPlanes` keeps its plane matrices in the PS2's `_VUMTX` (now a 16-byte
   aligned union in `numath/nuvu0.h`).
 - **x87 operand order of sums and products (experiments 2026-11-28, build/scratch/x87order-research/):
-  a sum or product is flattened (grouping and parentheses don't matter); a computed value stays
+  a sum or product is flattened (grouping and parentheses don't matter; corrected for products in round 33:
+  only an unparenthesised chain of `*` and `/` is flattened, and a parenthesised subexpression keeps its
+  grouping, see the Round 33 bullet); a computed value stays
   in st0; of the loads, the highest-ranked is `fld`ed and the rest become memory operands in
   descending rank. Rank, with nothing referenced yet: globals and locals in one expression,
   the last source operand first (`ga + gb` gives `fld gb; fadd ga`; `a + b + c` loads c, b, a);
@@ -3663,6 +3665,35 @@ exact; `tools/permute.py` automates some of them.
       was.
     - **Run permute in one worker at a time.** A 4.6 GB permute run held MemAvailable at tools/jobslot's 6 GB
       gate and stalled every other worker's builds.
+  - **Round 33 (2026-12-16).** Lessons from this round:
+    - **Parentheses make a product a unit.** MSVC 7.1 flattens an unparenthesised chain of `*` and `/` and refolds
+      it left to right in x87 rank order: a computed value first, then memory operands by rank, whatever the
+      source order. Examples: `p * ga * gb * gc` gives `((p * gc) * gb) * ga`, and `a * b / c` gives
+      `(b / c) * a`. A parenthesised subexpression keeps its grouping, so `((a * b) * c) * d` gives the original's
+      left-to-right product. A named local holding a product is one factor. The same holds in an assignment, a
+      call argument, an `(int)` cast and inside a sum. Test functions and output are in build/scratch/prod/.
+      Sums with parentheses were not tested.
+    - **`tools/fgroup.py --products`** judges every chain of three or more factors, `(int)` casts included. Run
+      it on every function you change. An unpaired product is not judged, so read its fld/fmul chain by hand. A
+      product fix can swap a function's register assignment (NuWindUpdateArray lost 3 to 4 points per line),
+      so check the score after each one.
+    - **A small global array the original zeroes with separate stores through a zero register** is a
+      constant-trip `for` loop of `= NULL`, which MSVC unrolls; memset gives `rep stosd`
+      (LoadingScreenLoop_NewStatus, with the stores also in the PS2's initialiser order).
+    - **A PS2 helper that the PC inlines twice is a `static __inline` helper with the PS2's locals.** The call
+      with constant arguments folds (RenderLoadingBackground's 0x80808080).
+    - **A callee defined earlier in the same file gives MSVC its preserved registers.** ProcessFire keeps Target
+      in edx across VuVecMagOut because the original's file defined it first. An `__inline` header definition
+      does not work: its COMDAT is emitted after the caller. Where the original's /OPT:ICF folded the copies,
+      give each caller's file its own static copy, and keep the marker on the copy in the file whose address
+      range holds the exe's one copy. The unmarked copy costs a little score only through reccmp's
+      "Name(2)" naming.
+    - **A float argument the original passes through a temp slot** (`fstp [esp+N]; mov ecx, [esp+N]; push ecx`,
+      where ours does `push ecx; fstp [esp]`) was computed in a statement of its own. A float local holding the
+      value reproduces it (AddVariableShotDebrisEffectTimed5, +1.85). The PS2 stdump can't show such a local:
+      GCC computes it straight into the argument register.
+    - **A PS2 inline's pointer local is real** (ProcessFire's `v0` for the Dot inline). It keeps the pointer in
+      a register across a later call.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
