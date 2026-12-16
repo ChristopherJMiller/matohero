@@ -4279,7 +4279,6 @@ int LevelManager::CalcLevelProgress(VuVec *Pos, int Indx) {
     int Spline;
     VuMtx Mtx;
     int NewIndx;
-    int Cur;
 
     if (LevelProgress.Splines != NULL && LevelProgress.Splines[0] != NULL) {
         for (i = 0; i < LevelProgress.NumExclusions; i++) {
@@ -4290,13 +4289,12 @@ int LevelManager::CalcLevelProgress(VuVec *Pos, int Indx) {
         CalcSplineAndIndx(Indx, &SplIndx, &Spline);
         SplIndx = FindBestSplineIndxForwards(LevelProgress.Splines[Spline], Pos, SplIndx);
         if (SplIndx >= 0) {
-            Cur = Spline;
-            if (LevelProgress.Splines[Spline] != NULL && SplIndx >= LevelProgress.Splines[Spline]->NumPoints - 1 && ++Spline < LevelProgress.NumSplines &&
-                (NewIndx = FindBestSplineIndxForwards(LevelProgress.Splines[Spline], Pos, -1)) >= 0) {
-                Cur = Spline;
+            if (LevelProgress.Splines[Spline] != NULL && SplIndx >= LevelProgress.Splines[Spline]->NumPoints - 1 && Spline + 1 < LevelProgress.NumSplines &&
+                (NewIndx = FindBestSplineIndxForwards(LevelProgress.Splines[Spline + 1], Pos, -1)) >= 0) {
+                Spline++;
                 SplIndx = NewIndx;
             }
-            Indx = CalcIndxFromSplineAndIndx(SplIndx, Cur);
+            Indx = CalcIndxFromSplineAndIndx(SplIndx, Spline);
         }
         if (Game.GenFlags[0xb] != 0 && LevelProgress.Splines[0] != NULL) {
             GetLevelProgressMtx(&Mtx, Indx);

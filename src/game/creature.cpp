@@ -2370,21 +2370,21 @@ void *Creature::FindHiddenNode() {
         float dist;
     } list[4];
     HIDPATH *path = (HIDPATH *)ai_pathinfo[0];
+    HIDPATHNODE *node;
     int cnxix = *((unsigned char *)ai_pathinfo[1] + 0x10);
     int n = 0;
     int i;
     int j;
 
     if (path != NULL) {
-        for (i = 0; i < path->nnodes; i++) {
-            if ((path->nodes[i].appflags & 2) != 0 && path->hidetable[cnxix][i] != -1) {
+        node = path->nodes;
+        for (i = 0; i < path->nnodes; i++, node++) {
+            if ((node->appflags & 2) != 0 && path->hidetable[cnxix][i] != -1) {
                 VuVec dv;
-                VuVec np;
                 float dist;
 
-                np.x = path->nodes[i].p.x;
-                np.y = path->nodes[i].p.y;
-                np.z = path->nodes[i].p.z;
+                VuVec np(&path->nodes[i].p.x);
+
                 dv = np - GetPos();
                 dist = dv.x * dv.x + (dv.y * dv.y + dv.z * dv.z);
                 j = 0;
@@ -2394,21 +2394,19 @@ void *Creature::FindHiddenNode() {
                 if (j < 4) {
                     if (n < 4) {
                         list[n].dist = dist;
-                        list[n].node = &path->nodes[i];
+                        list[n].node = node;
                         n++;
                     } else {
                         if (j < 3) {
                             int k;
                             k = 3;
-                            if (k > j) {
-                                do {
-                                    list[k] = list[k - 1];
-                                    k--;
-                                } while (k > j);
+                            while (k > j) {
+                                list[k] = list[k - 1];
+                                k--;
                             }
                         }
                         list[j].dist = dist;
-                        list[j].node = &path->nodes[i];
+                        list[j].node = node;
                     }
                 }
             }
