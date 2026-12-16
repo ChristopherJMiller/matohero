@@ -1223,6 +1223,22 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2818.
 
   6252, unchanged.
+- **Round 36 (2026-12-16): near misses with few real differences (four workers, 43 functions).**
+  tools/difftriage.py listed 47 uncounted functions at 93-99.5% with six or fewer `other` pairs; 43 were worked
+  with rounds 32-35's levers.
+  - ShaderCompilerBase::CompileEffect is now exact (96.5%). A store before an if/else, written at the head of
+    each arm instead, is hoisted back by MSVC to the original's place.
+  - The other 42 did not move. What is left in them:
+    - register and slot choice;
+    - scheduling;
+    - reccmp naming artefacts;
+    - the static-callee register-parameter choice;
+    - the documented unsolved forms: an `or`/`inc` read-modify-write on memory, and a value loaded into ecx,
+      tested, then copied to eax for a push.
+  - Three are proven equivalent but differ in instruction forms, so they are not counted.
+  - Smoke passed, with coverage 2819.
+
+  6253.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

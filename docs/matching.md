@@ -3735,6 +3735,17 @@ exact; `tools/permute.py` automates some of them.
     - **`fgroup.py --products` follows the x87 stack through forward jumps** to code reached only by jumps that
       agree on its depth. A stored and reloaded product is counted again at each reload, so one function can
       show many unpaired copies of one chain; the product is judged once, at its store.
+  - **Round 36 (2026-12-16).** Lessons from this round:
+    - **A store before an if/else can be written at the head of each arm.** MSVC hoists the common store back,
+      after the this-pointer move, where the original has it. The single store before the `if` came before that
+      move. It also gave the original's zero register for a later compare (ShaderCompilerBase::CompileEffect,
+      exact). This is the per-arm tail lever applied to heads.
+    - **Few `other` pairs is not few causes.** Of 43 uncounted functions at 93-99.5% with six or fewer `other`
+      pairs (tools/difftriage.py), one turned. The rest are register, slot and scheduling choices and reccmp
+      naming artefacts, plus the documented unsolved forms.
+    - **Which parameters of a static function get registers** depends on how its body uses them. Neither
+      parameter order nor any of the 24 orders of eduiDrawDisabled's shifts reached the original's choice.
+    - **Moving a function's exit `return` into its loop loses MSVC's loop rotation** (NuFileExtFind: 38-72%).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
