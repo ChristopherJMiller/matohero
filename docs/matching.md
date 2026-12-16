@@ -3781,6 +3781,28 @@ exact; `tools/permute.py` automates some of them.
     - **Write an early return as `N < 2`.** MSVC folds `!(1 < N)` into the guard of a following
       `for (i = 1; i < N; ...)`, but keeps `N < 2` as its own test.
     - **A memset of adjacent zero fields** gives the original's single `lea` and stores (FindShootable +0.95).
+  - **Round 39 (2026-12-16).** Functions under 50%: each had one specific cause.
+    - **Check that it is the right function first.** At 0x4038b0 our one-parameter handler tail-jumped. The
+      original calls and pops, because the real function, `xChAttribEndCharacter(fp, data)`, has an unused second
+      parameter. The original's command table, read from the exe, shows which entries point at an address.
+    - **A sum through a pointer local** (`v->y += ..`) addresses `[edx+4]`. On the struct field
+      (`rtl->dir.y += ..`) it gives the original's `[eax+0x10]`. This looked like register choice
+      (rtlApplyModifiers, 40% -> exact).
+    - **The CRT `strlen` intrinsic** (`lea r,[eax+1]; loop; sub eax,r`) with its result stored to a slot. A
+      hand-written loop lets MSVC drop the store and the slot (cbEffectRename, exact).
+    - **A dead x87 accumulator loop the original keeps is a global** that is overwritten afterwards. The PS2's
+      `sw $zero` to the global before the loop is the tell (GUI_MoveLvlSel, exact). This resolves the open
+      "dead x87 accumulator loop" item.
+    - **`v.Set(x, y, z)` gives deferred x87 stores**, because its arguments are all evaluated before the stores
+      (Joint::PlaneSpace +25). MSVC then forwards the stored values in registers where the original reloads
+      them. At the game's single precision that is the same value, so it is not a reason to hold the change.
+    - **A frame gap the original never touches can be a block whose used members are passed by address.**
+      MSVC keeps such a block whole, while a dead array is dropped (PCStencilCylinder: a 0x200-byte block of
+      NUVEC4s). This supersedes the notes above that called the gap irreproducible.
+    - **A `// STRING:` annotation must stay on the line of its literal.** Moved, reccmp loses the function
+      from the report.
+    - **A stub's body runs in our build.** A stub at a folded address must return what the original's code
+      there returns (Action_OverrideAnimation, `return 1`).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

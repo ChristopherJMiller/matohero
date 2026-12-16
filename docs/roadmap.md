@@ -1288,6 +1288,30 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2820.
 
   6254, unchanged.
+- **Round 39 (2026-12-16): functions under 50% (three workers, 29 functions) and the stencil frame gap (one
+  worker).**
+  - Four new exact matches:
+    - **xChAttribEndCharacter (0x4038b0), 0% -> exact.** This was the wrong function. It is the PS2's
+      two-parameter config handler, and the original's ENDCHARACTER and END table entries point at it (read
+      from the exe).
+    - **GUI_MoveLvlSel, 42% -> exact.** The dead x87 accumulator loop accumulates into the static LvlSelPos, as
+      in the PS2.
+    - **rtlApplyModifiers, 40% -> exact.** The sums are written on the struct field, not through a pointer
+      local.
+    - **cbEffectRename, 47% -> exact.** It uses the CRT strlen.
+  - Other gains:
+    - **Joint::PlaneSpace, 43% -> 69%.** It now uses the original's arm order and `VuVec::Set` stores. The
+      worker held it for spill rounding; it was applied under round 35's single-precision standard.
+    - **PCStencilCylinder, 48% -> 54%.** The 0x194 frame gap is a 0x200-byte block of NUVEC4s holding the
+      transform vectors, kept whole because its members are passed by address. Its type is unknown, and the
+      source says so. PCStencilEllipsoid's version is held (it lowers that function).
+    - Three smaller rises.
+  - **One behaviour fix, found in review.** The stub Action_OverrideAnimation (0x55baa0) returned 0. The
+    original's code there is `return 1`, which the Print and OverrideAnimation action entries point at. In our
+    build, a 0 holds the script on that action every frame. Hooked runs were never affected.
+  - Smoke passed, with coverage 2820.
+
+  6258.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
