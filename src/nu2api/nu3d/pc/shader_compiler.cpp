@@ -16,16 +16,19 @@ ShaderCompilerBase::ShaderCompilerBase(VirtualStackAllocator &arena, bool owns, 
 ShaderNode *ShaderCompilerBase::ParseFile(const char *data, int length, ShaderCompilerBufferAllocator *buffer, int offset, VirtualStackAllocator *arena) {
     ShaderNode *nodes;
     int i;
+    int len;
 
     if (length < 0) {
-        length = (int)strlen(data);
+        len = (int)strlen(data);
+    } else {
+        len = length;
     }
     buffer->length = 0;
-    if (buffer->capacity < length + offset) {
-        buffer->Resize(length + offset);
+    if (buffer->capacity < len + offset) {
+        buffer->Resize(len + offset);
     }
-    strncpy(buffer->buffer + offset, data, length);
-    buffer->length = length + offset;
+    strncpy(buffer->buffer + offset, data, len);
+    buffer->length = len + offset;
     memset(buffer->buffer, ' ', offset);
     for (i = 0; i < offset; i += 100) {
         buffer->buffer[i] = '\n';
