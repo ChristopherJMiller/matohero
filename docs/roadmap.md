@@ -1500,6 +1500,27 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2833.
 
   6291.
+- **Round 48 (2026-12-16): larger functions at 90-100% not in a worker's list in rounds 44-47 (four workers,
+  46 functions, 432 B to 6.5 KB).** Before the round, Chris approved a plain `nix-collect-garbage`, which took
+  /nix/store from 77% to 27%. The dev shell is rooted by direnv and survived.
+  - **A behaviour fix: FPSPlayer::Process**, 93.5% -> exact.
+    - The silver-canister and Zamor HUD windows open only when `LevelSetSlot[LevSlot] != 8`. The original
+      compares with ebx = 8 (set at 0x4996a2, tested at 0x499765 and 0x49978d), and the PS2 compares with 8 too.
+      Ours compared with 0.
+    - The rest of the gap came from a local the PS2 doesn't list (`Avail`), which had taken the registers the
+      original uses for its constants.
+  - **Two more new exact matches:** RGBtoHSV (93%; the PS2's `delta` local in place of an overwritten `minv`)
+    and EdClass::SerialiseObject (90%; a ternary for the fallback size).
+  - **One new effective match:** DynoScene::LoadFromDynoBlock2 (94%; a for-scoped `i` in each loop, since the
+    PS2 lists `i` twice).
+  - **Other gains:** LoadLevel 94% -> 97% (a call per arm, no `GuiName` local), eduicbProcessTextPick 96% -> 98%
+    (nested ifs in place of a compare ternary) and Creature::ChooseOpponent 93% -> 95%.
+  - **Most of what is left in these functions is slot or register permutation.** Declaration order, block scope
+    and statement order didn't move it. In Action_PlayCutscene the slots moved when the code read a different
+    variable, which suggests use counts drive MSVC's slot order.
+  - Smoke passed, with coverage 2835.
+
+  6295.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

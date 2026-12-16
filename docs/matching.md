@@ -3978,6 +3978,24 @@ exact; `tools/permute.py` automates some of them.
       test to the re-test (ButtonWall::Process +1.2).
     - **reccmp `--verbose ADDR` can print a neighbour's diff** (it did for 0x483570). Check the function name in
       the output.
+  - **Round 48 (2026-12-16).** Larger functions at 90-100%.
+    - **A local that caches a global's pointer** (`Avail = Game.LevelsAvailable`, not in the PS2's list) can take
+      the registers the original uses for hoisted constants. Reading the global at each use, as the original
+      does after each call, restored the whole allocation (FPSPlayer::Process exact, together with a behaviour
+      fix). The same removal lowered other functions (HitTargetElectric's `mp` and `d`, ProcessAbilityTrigger's
+      `Dir`): test each one.
+    - **A PS2 temp in place of an overwritten local:** `delta = maxv - minv` after the early exit, in place of
+      reusing `minv` for the difference, gives the original's copy into a second slot (RGBtoHSV exact).
+    - **A fallback written as a ternary:** `Size = x->Size > 0 ? x->Size : T->Size` in place of an assignment
+      followed by `if (Size <= 0) Size = T->Size;` changed which registers hold which locals
+      (SerialiseObject exact).
+    - **A compare inside a ternary condition** (`if (c ? a > 5 : a > 3)`) can be materialised with `setg`. Nested
+      ifs jump to the shared store as the original does (eduicbProcessTextPick +1.9).
+    - **A for-scoped `i` in each loop** (the PS2 lists `i` twice) moved an EH `new` temp's slot
+      (LoadFromDynoBlock2, 94% -> effective). This is round 46's lever.
+    - **Re-reading a member** in place of the local copied from it by the previous statement gave the original's
+      load order (ChooseOpponent +1.6).
+    - **MSVC canonicalises a shift's spelling:** `(y+w)<<3`, `(y+w)*8` and `(y<<3)+(w<<3)` all compile alike.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
