@@ -3765,6 +3765,22 @@ exact; `tools/permute.py` automates some of them.
     - **`field--; if (field != 0)`** where the original decrements a field and re-tests it. **A `switch`** where
       it has `sub eax,0; dec eax; dec eax`.
     - **Eleven of the 19 are pure register and slot choice**, which no permute run moved.
+  - **Round 38 (2026-12-16).** Stand-in locals, swept by name against the PS2's stdump entries:
+    - **Most locals the PS2 doesn't list are real.** In the original they show as:
+      - a `lea` before a loop or a call, held in edi or ebx (WeaponManager, BulletComplexMove);
+      - separate matrix slots (VFX_UpdateSystems);
+      - PC-only code (GUI_DrawTextTicker's colour bytes).
+      Removing them costs 1 to 50 points. Only pure aliases and copies came out for free, with the same code.
+    - **Names can be swapped between our source and the PS2's.** Match by stdump slot and by which store a
+      variable feeds: Find's PickupRadiusIndx was the PS2's BounceValIndx.
+    - **`1.0f / x` written at each use beats a hoisted reciprocal local**, because MSVC hoists it itself
+      (HitTarget +0.35, Process +0.14).
+    - **The x87 operand order of a product with a global float** doesn't follow the source order. Reading the
+      other operand through a pointer (`pm1->m[2][0] * Scale`) gives the original's `fld mem; fmul global`
+      (DropLegoPickups +4.5).
+    - **Write an early return as `N < 2`.** MSVC folds `!(1 < N)` into the guard of a following
+      `for (i = 1; i < N; ...)`, but keeps `N < 2` as its own test.
+    - **A memset of adjacent zero fields** gives the original's single `lea` and stores (FindShootable +0.95).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

@@ -1263,6 +1263,31 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2820.
 
   6254.
+- **Round 38 (2026-12-16): stand-in locals (three workers, 17 functions), and 50-75% structure (one worker,
+  five).** A scan (build/scratch/standin/scan.py) listed, for functions whose locals mostly match the PS2's,
+  the locals our body has that the PS2 entry lacks: 96 functions.
+  - Most of the listed extras turned out to be real:
+    - hoisted pointers, which the original computes with `lea` before a loop and holds in a register;
+    - the original's separate matrix slots;
+    - PC-only code;
+    - the PS2's locals under other names, now renamed by stdump slot and role.
+    Removing a real one costs 1 to 50 points.
+  - The real stand-ins were pure aliases and copies. Removing them gave the same code, verified by comparing
+    the disassembly before and after.
+  - Gains, none of them new matches:
+
+    | Function | Before | After | Change |
+    |---|---|---|---|
+    | SpineResidentManager::ProcessLink | 57.1% | 65.0% | early return as `N < 2`; offset pointers before the inlined copies |
+    | FPSPlayer::DropLegoPickups | 64.6% | 68.2% | the PS2's `pm1` pointer flips the x87 operand order |
+    | LevelManager::PuzzleSegmentCompleted | 87.5% | 89.7% | |
+    | LevelManager::FindShootable | 80.0% | 81.0% | a memset of the adjacent zero run |
+    | TargetManager::HitTarget | 82.8% | 83.15% | |
+    | PickupManager::Process | 91.9% | 92.1% | `1.0f / x` at each use in place of a hoisted reciprocal |
+  - No behaviour differences.
+  - Smoke passed, with coverage 2820.
+
+  6254, unchanged.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
