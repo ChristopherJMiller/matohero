@@ -518,13 +518,13 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
                 }
                 Hit |= 1;
                 if (TerrSeg->Spline != NULL && TerrSeg->Spline->NotWater) {
+                    Hit |= 4;
                     if (EdgeNormals != NULL) {
                         VuVec tan2;
                         tan2 = TerrSeg->Tan;
                         EdgeNormals[2] = tan2;
                         EdgeHitTimers[2] = 0.0f;
                     }
-                    Hit |= 4;
                     if (CouldWalkWater) {
                         Reject = 1;
                     }

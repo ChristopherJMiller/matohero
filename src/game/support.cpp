@@ -2009,7 +2009,10 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     BestIndx = -1;
     BestDist = 10000.0f;
     for (i = 0; Spline->NumPoints > i; i++) {
-        Dist = (Spline->Points[i].x - Pos->x) * (Spline->Points[i].x - Pos->x) + (Spline->Points[i].y - Pos->y) * (Spline->Points[i].y - Pos->y) + (Spline->Points[i].z - Pos->z) * (Spline->Points[i].z - Pos->z);
+        dx = Spline->Points[i].x - Pos->x;
+        dy = Spline->Points[i].y - Pos->y;
+        dz = Spline->Points[i].z - Pos->z;
+        Dist = dz * dz + dy * dy + dx * dx;
         if (!(Dist < BestDist)) {
             continue;
         }
