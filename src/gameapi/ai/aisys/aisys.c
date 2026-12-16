@@ -1344,7 +1344,6 @@ AIPATHCNX *AIPAthFindPathCnx(AISYS *aisys, AIPATH *path, char *from, char *to, i
 void AIPathNodeUpdatePos(AISYS *aisys, AIPATH *path, AIPATHNODE *node1) {
     int i;
     int ix;
-    int other;
     AIPATHNODE *node2;
     AIPATHCNX *cnx_2;
     NUVEC dp;
@@ -1362,11 +1361,11 @@ void AIPathNodeUpdatePos(AISYS *aisys, AIPATH *path, AIPATHNODE *node1) {
                 node1->flags &= ~4;
                 for (i = 0; i < node1->ncnx; i++) {
                     cnx_2 = node1->cnxs[i];
-                    other = cnx_2->ix[0];
-                    if (other == ix) {
-                        other = cnx_2->ix[1];
+                    if (cnx_2->ix[0] == ix) {
+                        node2 = &path->nodes[cnx_2->ix[1]];
+                    } else {
+                        node2 = &path->nodes[cnx_2->ix[0]];
                     }
-                    node2 = &path->nodes[other];
                     if (!(node2->flags & 4)) {
                         cnx_2->flags[0] &= ~0x10000000;
                         cnx_2->flags[1] &= ~0x10000000;
