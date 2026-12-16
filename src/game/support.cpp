@@ -437,6 +437,7 @@ __inline char *GenSplineGetNameInline(SPLINEHOLDER *Holder) {
 void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines) {
     int Sorted;
     char *NameA;
+    char *NameB;
     SPLINEHOLDER TempSpline;
     int i;
     int j;
@@ -446,11 +447,12 @@ void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines) {
         for (i = 0; i < NumSplines; i++) {
             NameA = GenSplineGetNameInline(&GenSplines[i]);
             for (j = i + 1; j < NumSplines; j++) {
-                if (NuStrICmp(NameA, GenSplineGetNameInline(&GenSplines[j])) > 0) {
-                    TempSpline = GenSplines[i];
-                    GenSplines[i] = GenSplines[j];
-                    GenSplines[j] = TempSpline;
-                    NameA = GenSplineGetNameInline(&GenSplines[i]);
+                NameB = GenSplineGetNameInline(&GenSplines[j]);
+                if (NuStrICmp(NameA, NameB) > 0) {
+                    NameA = NameB;
+                    TempSpline = GenSplines[j];
+                    GenSplines[j] = GenSplines[i];
+                    GenSplines[i] = TempSpline;
                     Sorted = 0;
                 }
             }

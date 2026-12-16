@@ -138,6 +138,7 @@ bool MeshGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec RayNorm;
     Origin = SubFwd(R.Origin, *(VuVec *)&T->m[3][0]);
     VuVec Local = Origin;
+    Origin = Local;
     NuVecInvMtxRotate((NUVEC *)&RayNorm, (NUVEC *)&R.Normal, (NUMTX *)T);
     NuVecInvMtxRotate((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)Transform);
     for (int t = 0; t < NumTris; t++) {
