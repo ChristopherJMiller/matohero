@@ -3622,6 +3622,19 @@ exact; `tools/permute.py` automates some of them.
     - **A stand-in can carry a counted caller.** A static callee's register parameters set how its caller passes
       them, so removing CalculateRightIntersection's dead store also costs CalculateIntersection (counted). Run
       regress on the whole build before calling a stand-in removal free.
+  - **Round 31 (2026-12-16).** Lessons from this round:
+    - **A mechanical argument-count scan finds little.** Counting pushes per call is dominated by false positives:
+      prologue pushes, pushes before a ternary's jump, an outer call's arguments pushed ahead of an inner call, and
+      register-convention helpers. Only sites whose pushes equal their cleanup are reliable, and on those every
+      callee agreed. A merged `add esp, N` is not by itself a prototype difference. It also comes from a
+      callee-cleaned folded helper (InertiaParallelAxis calling MtxMul3), or from the order the original evaluates
+      the arguments in (SetAIMessage's NULL pushed after the nested GetAIMessage call).
+    - **A shared inline constructor's store order binds all its callers.** MemoryBuffer's (lev.h) order suits
+      xCreaturePerm and xGScene; xCutscene's order costs them 7.7 and 5.6 points.
+    - **A bitfield's byte load is not its container type.** Declaring EDUIITEM_TEXTPICK's flags `unsigned char`
+      broke eduiAddTextPickEnt (100% to 82%).
+    - **Permute at 90-98% rarely helps.** One hit in 34 runs: a swap of two independent statements
+      (GenerateDynamicEllipse_).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

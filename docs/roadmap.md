@@ -1119,6 +1119,19 @@ portable platform layer for Linux.
   load-modify-store forms or reccmp naming artifacts.
 
   6251.
+- **Round 31 (2026-12-16): argument counts per call, and three more near-miss passes (four workers, about 80
+  functions reached).** No count change and no behaviour difference.
+  - Argument counts: 27.5k call sites compared on each side. Where the count can be read reliably (the pushes
+    equal the cleanup), every callee takes the same count on both sides, apart from the documented
+    register-convention helpers. DebrisRenderToTarget was a one-off.
+  - Near-miss passes: round 30's 29 leftovers, round 24's and 25's 31, and the top 30 of the 85-90% band.
+    Credits::Process went from 89.2% to 89.7% (campos set member by member in the original's order), and
+    GenerateDynamicEllipse_ from 94.4% to 94.7% (a statement swap permute found).
+  - What blocks them is mostly register and slot permutations; the original reloading `ai` where ours keeps it;
+    MemoryBuffer's constructor store order, which three functions share (reordering it for one costs the
+    others); and value folding (GenericDamage's final return).
+
+  6251, unchanged.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
