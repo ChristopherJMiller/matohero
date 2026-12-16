@@ -6528,6 +6528,7 @@ static int DAT_006517f4;
  * flags and its room. */
 // FUNCTION: BIONICLE 0x47d770
 void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName, PUZZLESEGMENT *Seg, VARIPTR *Buffer, VARIPTR *BufferEnd, SHOOTABLE *Data, VuVec *position) {
+    NUGCUTRIGIDSYS *RigidSys;
     instNUGCUTRIGIDSYS *IRigidSys;
     int i;
     instNUGCUTSCENE *ICut;
@@ -6542,7 +6543,6 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     Rigid *r;
     EditorObject *Obj;
     PUZZLE *puzz;
-    VuVec *Pos;
 
     ShootableCount++;
     DAT_006517ec = DAT_006517ec + 1;
@@ -6568,10 +6568,10 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     Buffer->intaddr = Buffer->intaddr + NuStrLen(Data->Name) + 1;
     if (Seg != NULL) {
         Data->FromPuzzle = Seg->Parent;
-        ICut = Seg->ICut;
-        if (ICut != NULL) {
-            NumBits = ICut->cutscene->rigids->nrigids;
-            IRigidSys = ICut->irigids;
+        if (Seg->ICut != NULL) {
+            RigidSys = Seg->ICut->cutscene->rigids;
+            NumBits = RigidSys->nrigids;
+            IRigidSys = Seg->ICut->irigids;
             if (NumBits > 0) {
                 i = 0;
                 while (i < NumBits) {
@@ -6595,11 +6595,13 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     
     } else {
         if (Data->Init->SplineName != NULL && Data->Init->RebuildCutsceneName != NULL && (ICut = theCutSceneManager->FindCutSceneInst(Data->Init->RebuildCutsceneName)) != NULL) {
-            NumBits = ICut->cutscene->rigids->nrigids;
-            IRigidSys = ICut->irigids;
+            instNUGCUTRIGIDSYS *IRigidSys2;
+            RigidSys = ICut->cutscene->rigids;
+            IRigidSys2 = ICut->irigids;
+            NumBits = RigidSys->nrigids;
             if (NumBits > 0) {
                 for (i = 0; i < NumBits; i++) {
-                    IRigid = &IRigidSys->irigids[i];
+                    IRigid = &IRigidSys2->irigids[i];
                     if (NuSpecialExistsFn(&IRigid->special) == 0) {
                         continue;
                     }
@@ -6692,21 +6694,20 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     if (RigidName != NULL) {
         for (puzz = LEV->LevelControl.PuzzleInit; puzz != NULL; puzz = puzz->Next) {
             if (NuStrICmp(RigidName, puzz->Name) == 0) {
-                break;
+                goto FoundStopPuzzle;
             }
         }
+        puzz = NULL;
+    FoundStopPuzzle:
         Data->StopByPuzzle = puzz;
     }
-    if (Data->NumOriginalObj != 0 || position != NULL) {
-        if (position != NULL) {
-            Pos = position;
-        } else {
-            Pos = (VuVec *)Data->OriginalObj[0]->GetPosition();
-        }
-        Data->RoomId = NuPortalWhichRoom(LEV->Scene, (NUVEC *)Pos);
+    if (Data->NumOriginalObj != 0 && position == NULL) {
+        Data->RoomId = NuPortalWhichRoom(LEV->Scene, (NUVEC *)Data->OriginalObj[0]->GetPosition());
+    } else if (position != NULL) {
+        Data->RoomId = NuPortalWhichRoom(LEV->Scene, (NUVEC *)position);
     }
-    Data->Active = Init->InitialActive;
     Data->Hits = Init->InitialHits;
+    Data->Active = Init->InitialActive;
     Data->Target.type = 3;
     Data->Target.Mtx = &Data->Mtx;
     Data->Target.Velocity = NULL;
@@ -6714,20 +6715,20 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     Radius = Init->CollRadius;
     Data->Target.Radius = Radius;
     Data->Target.RadiusSqr = Radius * Radius;
-    Data->Target.Min = &Data->TargetMin;
     Data->Target.RadiusYScale = Init->CollRadiusYScale;
+    Data->Target.Min = &Data->TargetMin;
+    Data->Target.Max = &Data->TargetMax;
     Data->Target.ContactDamage = Init->ContactDamage;
     Data->Target.ContactDamageAmount = Init->ContactDamageAmount;
-    Data->Target.Max = &Data->TargetMax;
     ShootableUpdateMtx(Data, position);
     Data->Target.DamageFn = ShootableDamageFn;
     Data->Target.DamageFnDataParent = Data;
     Data->Target.SubTargetFn = NULL;
     Data->Target.NumSubTargets = 0;
     Data->Target.SubTargetOffsets = NULL;
-    Data->Target.MaxTargetRange = Init->MaxTargetRange;
     Data->Target.Targetable = Init->Targetable;
     Data->Target.Lockable = Init->Targetable && !Init->NotLockable;
+    Data->Target.MaxTargetRange = Init->MaxTargetRange;
     Data->SmartBomb = Init->SmartBomb;
     Data->ParticleKey = -1;
     Data->Target.LegoTarget = Init->LegoTarget;
