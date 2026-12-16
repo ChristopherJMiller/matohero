@@ -3843,8 +3843,7 @@ void Creature::ChooseOpponent() {
                 OpponentLOSTime = Game.LevelTime;
             }
             if ((m_KnowsAbout & ((unsigned __int64)1 << others[ix]->m_id)) != 0) {
-                float d = ai_opponent == (char *)others[ix] + 0x28 ? dist - opponent_stick_bonus : dist;
-                if (d < nearest_dist) {
+                if ((ai_opponent == (char *)others[ix] + 0x28 ? dist - opponent_stick_bonus : dist) < nearest_dist) {
                     nearest_dist = dist;
                     nearest = others[ix];
                 }

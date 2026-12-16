@@ -1329,7 +1329,6 @@ void PickupManager::Render(int Flags) {
     int Flash[7];
     float Sin;
     short AngX;
-    int HaloIdx;
     DynLegoBlock *p;
     LEGOSTATIC *Static;
     VuMtx FaceMtx;

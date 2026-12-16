@@ -2876,7 +2876,6 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int i;
     int Found;
     int FrontEndFlag;
-    char *name;
 
     GoldModePrice = GetGoldPrice();
     CharacterPlayerScale = 1.0f;
@@ -4229,12 +4228,12 @@ void FPSPlayer::Terrain() {
         } else if (HeroIdle == 0) {
             int Mega = MegaJump;
             Mtx = TerrMtx();
-            VuVec *Move = &TerrChar()->TargetMove;
             if (Mega != 0) {
                 TerrChar()->Velocity.x = MegaJumpVelocity.x;
                 TerrChar()->Velocity.y = MegaJumpVelocity.y;
                 TerrChar()->Velocity.z = MegaJumpVelocity.z;
             }
+            VuVec *Move = &TerrChar()->TargetMove;
             VuVecScaleAccum(Move, &TerrChar()->Velocity, FRAMETIME);
             TerrChar()->EdgeCollision = MegaJump == 0;
             if (TheDownloadManager != 0) {
@@ -4245,9 +4244,7 @@ void FPSPlayer::Terrain() {
                 TheDownloadManager->Toy.RootMove = V000;
             }
             if (ClimbWallMode == 0 && Game.NoAiCreatures == 0) {
-                TerrChar()->TargetMove.x = ((Creature *)((char *)this + 0x10))->PushVel.x + TerrChar()->TargetMove.x;
-                TerrChar()->TargetMove.y = ((Creature *)((char *)this + 0x10))->PushVel.y + TerrChar()->TargetMove.y;
-                TerrChar()->TargetMove.z = ((Creature *)((char *)this + 0x10))->PushVel.z + TerrChar()->TargetMove.z;
+                *Move += ((Creature *)((char *)this + 0x10))->PushVel;
             }
             ((Creature *)((char *)this + 0x10))->PushVel.x = 0.0f;
             ((Creature *)((char *)this + 0x10))->PushVel.y = 0.0f;
