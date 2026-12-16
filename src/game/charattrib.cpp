@@ -1016,6 +1016,12 @@ void DefineCharacterAttribs(NUFPAR *Fp) {
 }
 
 // FUNCTION: BIONICLE 0x4038b0
+void xChAttribEndCharacter(NUFPAR *fp, void *data) {
+    NuFParPopCom(fp);
+}
+
+/* The "CHARACTERATTRIBEND" handler: the original's table points at CShopRoom::End (0x434670), the first copy of this
+   tail-jump body. */
 void fnCharAttribEndCharacter(NUFPAR *fp) {
     NuFParPopCom(fp);
 }
@@ -1038,8 +1044,8 @@ NUFPCOMJMP cfgtab_CharInclude[10] = {
     // STRING: BIONICLE 0x5c7a60
     {"SPINECHAREND", fnCharAttribSpineEnd},
     {"CHARACTER", fnCharAttribCharacter},
-    {"ENDCHARACTER", fnCharAttribEndCharacter},
-    {"END", fnCharAttribEndCharacter},
+    {"ENDCHARACTER", (nufpcomfn *)xChAttribEndCharacter},
+    {"END", (nufpcomfn *)xChAttribEndCharacter},
     {NULL, NULL},
 };
 

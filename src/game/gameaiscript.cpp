@@ -443,21 +443,23 @@ static float Condition_HitTargetHealth(AISYS *aisys, AISCRIPTPROCESS *processor,
 
 // FUNCTION: BIONICLE 0x43d4a0
 static float Condition_CanReachPlayer(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
-    AIPATHINFO pathinfo;
+    AIPATHINFO aipathinfo;
+    AIPATHINFO *playerpathinfo;
     AIPACKET *pai;
 
     if (ai != NULL && ai->apiobj != NULL && aisys != NULL && aisys->player != NULL && (pai = aisys->player->ai) != NULL) {
-        pathinfo = ai->pathinfo;
-        if (pai->pathinfo.path == NULL || pathinfo.path == NULL || pathinfo.path != pai->pathinfo.path) {
-            memset(&pathinfo, 0, sizeof(pathinfo));
-            pathinfo.path = pai->pathinfo.path;
-            AISysGetPathPos(aisys, &ai->apiobj->pos, &pathinfo, pai->pathinfo.path, 256);
-            if (!pathinfo.onpath) {
+        aipathinfo = ai->pathinfo;
+        playerpathinfo = &pai->pathinfo;
+        if (playerpathinfo->path == NULL || aipathinfo.path == NULL || aipathinfo.path != playerpathinfo->path) {
+            memset(&aipathinfo, 0, sizeof(aipathinfo));
+            aipathinfo.path = playerpathinfo->path;
+            AISysGetPathPos(aisys, &ai->apiobj->pos, &aipathinfo, playerpathinfo->path, 256);
+            if (!aipathinfo.onpath) {
                 return 0.0f;
             }
         }
-        if (pathinfo.cnx->ix[0] == pai->pathinfo.cnx->ix[0] ||
-            pathinfo.path->routes[pathinfo.cnx->ix[0]][pai->pathinfo.cnx->ix[0]] != 0xff) {
+        if (aipathinfo.cnx->ix[0] == playerpathinfo->cnx->ix[0] ||
+            aipathinfo.path->routes[aipathinfo.cnx->ix[0]][playerpathinfo->cnx->ix[0]] != 0xff) {
             return 1.0f;
         }
     }
@@ -2437,15 +2439,16 @@ GAMEACT(SetVezon) {
     int i;
     Creature *cr;
 
-    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL && init) {
-        is_vezon = 1;
-        for (i = 0; i < nparams; i++) {
-            if (NuStrIStr(params[i], "false") != NULL) {
-                is_vezon = 0;
+    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
+        if (init) {
+            is_vezon = 1;
+            for (i = 0; i < nparams; i++) {
+                if (NuStrIStr(params[i], "false") != NULL) {
+                    is_vezon = 0;
+                }
             }
+            cr->Vezon = is_vezon;
         }
-        cr->Vezon = is_vezon;
-        return 1;
     }
     return 1;
 }

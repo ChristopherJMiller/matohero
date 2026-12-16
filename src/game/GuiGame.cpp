@@ -2155,7 +2155,6 @@ static float LvlSelSeek;
 // FUNCTION: BIONICLE 0x45bb50
 void GUI_MoveLvlSel(GUIWindow *caller, GUINamed *param) {
     int sel;
-    float yy;
     GUIWindow *p;
 
     if (theGuiMaker != NULL && caller != NULL) {
@@ -2163,9 +2162,9 @@ void GUI_MoveLvlSel(GUIWindow *caller, GUINamed *param) {
         if (caller->state == 1) {
             NewSeekHalfLife(&LvlSelSeek, (float)sel * caller->h, CALCPOW_0_03f);
         }
-        yy = 0.0f;
+        LvlSelPos = 0.0f;
         for (p = caller->parent; p != NULL; p = p->parent) {
-            yy += (int)p->y;
+            LvlSelPos += (int)p->y;
         }
         LvlSelPos = LvlSelSeek + caller->y;
     }

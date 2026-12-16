@@ -2546,8 +2546,9 @@ void Creature::UpdateAiPad() {
 // FUNCTION: BIONICLE 0x409fa0
 void Creature::CheckFeetInWater(NUMTX *poiMtx) {
     VuVec ray;
-    VuVec upPos;
+    VuVec poiPos;
     VuVec hitPos;
+    VuVec upOffset;
     NUMTX WorldPos;
     float tofi;
     KdTerrain *scene;
@@ -2562,9 +2563,11 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
     ray.z = 0.0f;
     ray.w = 1.0f;
     NuMtxMul(&WorldPos, poiMtx, (NUMTX *)&TERRCHAR(this).Mtx);
-    upPos.x = WorldPos._30;
-    upPos.y = WorldPos._31 + 2.0f;
-    upPos.z = WorldPos._32;
+    poiPos.x = WorldPos._30;
+    poiPos.y = WorldPos._31;
+    poiPos.z = WorldPos._32;
+    upOffset = poiPos;
+    upOffset.y += 2.0f;
     tofi = TERRCHAR(this).Radius + 2.5f;
     scene = SceneMgr->GetTerrain();
     if (scene != NULL) {
@@ -2574,16 +2577,15 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
         scene->SetFilterMask(lastMask - 1);
     }
     Ray.Normal = ray;
-    Ray.Origin = upPos;
+    Ray.Origin = upOffset;
     Ray.Length = tofi;
     Ray.MinTime = 0.0f;
     Ray.MaxTime = tofi;
     if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 2) != NULL) {
         NuVecScale((NUVEC *)&hitPos, (NUVEC *)&ray, Result.Tofi);
-        upPos = upPos + hitPos;
+        hitPos = hitPos + upOffset;
         key = -1;
         key2 = -1;
-        hitPos = upPos;
         if (FootWaterFx[0] != -1) {
             AddFiniteShotDebrisEffect(&key, FootWaterFx[0], (NUVEC *)&hitPos, 1);
         }
