@@ -5101,7 +5101,6 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
     int Fire;
     int i;
     int LevSlot;
-    LEVELSAVAIL *Avail;
 
     if (theCutSceneManager != 0 && (theCutSceneManager->CutCameraInUseCount != 0 || theCutSceneManager->CutCameraScene != 0)) {
         return;
@@ -5139,16 +5138,15 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
         ProcessTimer(BlockFireTimer);
     }
     ProcessTimer(IdealCharacterChangeTimer);
-    Avail = Game.LevelsAvailable;
-    LevSlot = Avail->CurrentLevelSlot;
-    if (GamePad->BringOnHud != 0 && theCutSceneManager->CutCameraInUseCount == 0 && DAT_0064dc44 == 0 && Avail->BonusStage[LevSlot] == 0 && LevSlot > -1) {
+    LevSlot = Game.LevelsAvailable->CurrentLevelSlot;
+    if (GamePad->BringOnHud != 0 && theCutSceneManager->CutCameraInUseCount == 0 && DAT_0064dc44 == 0 && Game.LevelsAvailable->BonusStage[LevSlot] == 0 && LevSlot > -1) {
         if (CanistWinGold != 0) {
             CanistWinGold->Activate(1);
         }
-        if (CanistWinSilv != 0 && Avail->LevelTypeSlot[LevSlot] != 3 && Avail->LevelSetSlot[LevSlot] != 0) {
+        if (CanistWinSilv != 0 && Game.LevelsAvailable->LevelTypeSlot[LevSlot] != 3 && Game.LevelsAvailable->LevelSetSlot[LevSlot] != 8) {
             CanistWinSilv->Activate(1);
         }
-        if (ZamorWindow != 0 && Avail->LevelTypeSlot[LevSlot] != 3 && Avail->LevelSetSlot[LevSlot] != 0) {
+        if (ZamorWindow != 0 && Game.LevelsAvailable->LevelTypeSlot[LevSlot] != 3 && Game.LevelsAvailable->LevelSetSlot[LevSlot] != 8) {
             ZamorWindow->Activate(1);
         }
     }
@@ -5314,10 +5312,9 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
             CritterTargetInfo = AbilityTargetInfo;
             DAT_00652cbc->ForcedTargetId = (int)AbilityTargetInfo;
             TheDownloadManager->Toy.toyAnmBeginConstract(MoveState);
-        } else {
-            CritterTargetInfo = 0;
         }
-    } else {
+    }
+    if (Fire == 0) {
         CritterTargetInfo = 0;
     }
     if (AbilityTargetInfo != 0 && AbilityTargetInfo->type == 3 && DAT_00652cbc->CurrentCharacterSlot == 4) {

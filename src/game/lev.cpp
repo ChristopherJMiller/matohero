@@ -3404,7 +3404,6 @@ leveldata_s *LoadLevel(int LevSlot, VARIPTR *Ptr, VARIPTR End) {
     int LastPirakaCharacter;
     int Skydome;
     char *Slash;
-    char *GuiName;
     NUHSPECIAL Special;
     SPLINEHOLDER Holder;
     char FileName[256];
@@ -3453,7 +3452,7 @@ leveldata_s *LoadLevel(int LevSlot, VARIPTR *Ptr, VARIPTR End) {
     LoadLevelProgress = 50.0f;
     if (theGuiMaker != NULL) {
         if (NuLanguageGet() != 12 && NuLanguageGet() != 11) {
-            GuiName = Level->GUIScript;
+            theGuiMaker->LoadDataSet(1, Ptr, &End, Level->GUIScript);
         } else {
             NuStrCpy(GuiFile, Level->GUIScript);
             // STRING: BIONICLE 0x5d37ac
@@ -3461,9 +3460,8 @@ leveldata_s *LoadLevel(int LevSlot, VARIPTR *Ptr, VARIPTR End) {
                 // STRING: BIONICLE 0x5d3798
                 NuStrCpy(GuiFile, "GUI\\frontend_ru.gui");
             }
-            GuiName = GuiFile;
+            theGuiMaker->LoadDataSet(1, Ptr, &End, GuiFile);
         }
-        theGuiMaker->LoadDataSet(1, Ptr, &End, GuiName);
     }
     LoadLevelProgress = 60.0f;
     strcpy(Path, Level->Path);
