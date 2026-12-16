@@ -3565,7 +3565,7 @@ void DebrisRenderToTarget(void) {
     int reserve;
 
     if (debris_initialised) {
-        reserve = NuTexReserveEx(NuTexTypeFlag(debris_rt), 0);
+        reserve = ((int (*)(int))NuTexReserveEx)(((int (*)(int, int))NuTexTypeFlag)(debris_rt, 0));
         if (freedebchkptrg > 0) {
             NuPCEmptyFolded(1);
         }

@@ -10,6 +10,7 @@
 #include "numtx.h"
 #include "nuvu0.h"
 #include "nurndr.h"
+#include "nurndrstencil.h"
 #include "nustring.h"
 #include "nutex.h"
 #include "nutexanim.h"
@@ -437,12 +438,24 @@ void NuGHGBindLayers(NUHGOBJ *hgobj) {
 // GLOBAL: BIONICLE 0x616c44
 int nughg_version;
 
+typedef struct nucollisionhdr_s {
+    int type;
+    void *data;
+} NUCOLLISIONHDR;
+
+typedef struct nucollisiondata_s {
+    unsigned int nitems;
+    NUCOLLISIONHDR *hdrs;
+} NUCOLLISIONDATA;
+
 /* Fixes a loaded .ghp up into an object: allocates it from *ptr, relocates the file's
  * offsets, makes its materials, joints, layers, texture animations, shadow records and
  * buffers. */
 // FUNCTION: BIONICLE 0x545a00
 NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     NUHGOBJ *hgo;
+    NUSHADOWDATA *shad;
+    NUSHADOWMESH *smesh;
     int i;
     int base;
     int *f;
@@ -451,11 +464,10 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     NUMTL *mtl;
     NUMTL *saved_next;
     NULAYERDATA *layer;
-    unsigned int *coll;
+    NUCOLLISIONDATA *coll;
+    NUCOLLISIONHDR *chdr;
     unsigned int u;
     NUTEXANIM *ta;
-    int *shadow;
-    int *sub;
     int nshadow;
     VARIPTR tex;
     VARIPTR buf;
@@ -577,11 +589,12 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     *(int *)&hgo->cylinder_radius = f[0x7c / 4];
     hgo->collision_data = NULL;
     if (f[0x80 / 4] != 0) {
-        coll = (unsigned int *)(f[0x80 / 4] + base);
+        coll = (NUCOLLISIONDATA *)(f[0x80 / 4] + base);
         hgo->collision_data = coll;
-        coll[1] += base;
-        for (u = 0; u < coll[0]; u++) {
-            ((int *)coll[1])[u * 2 + 1] += base;
+        coll->hdrs = (NUCOLLISIONHDR *)((int)coll->hdrs + base);
+        for (u = 0; u < coll->nitems; u++) {
+            chdr = &coll->hdrs[u];
+            chdr->data = (void *)((int)chdr->data + base);
         }
     }
     hgo->numtexanims = f[0x88 / 4];
@@ -611,27 +624,26 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     hgo->shadow_data = NULL;
     hgo->nshadow_data_pc = 0;
     if (f[0x50 / 4] != 0) {
-        hgo->shadow_data = (int *)(f[0x50 / 4] + base);
-        shadow = hgo->shadow_data;
+        shad = hgo->shadow_data = (NUSHADOWDATA *)(f[0x50 / 4] + base);
         nshadow = 0;
-        while (((signed char *)shadow)[0xf] != -1) {
+        while ((signed char)shad->joint != -1) {
             nshadow++;
-            if (((char *)shadow)[0xc] != 0) {
-                shadow[0] += base;
+            if (shad->nellipsoids != 0) {
+                shad->ellipsoids = (NUELLIPSOID *)((int)shad->ellipsoids + base);
             }
-            if (((char *)shadow)[0xd] != 0) {
-                shadow[1] += base;
+            if (shad->ncylinders != 0) {
+                shad->cylinders = (NUCYLINDER *)((int)shad->cylinders + base);
             }
-            if (((char *)shadow)[0xe] != 0) {
-                sub = (int *)(shadow[2] + base);
-                shadow[2] = (int)sub;
-                for (j = 0; j < ((unsigned char *)shadow)[0xe]; j++) {
-                    sub[1] += base;
-                    sub[0] += base;
-                    sub += 2;
+            if (shad->nshadow_meshes != 0) {
+                smesh = (NUSHADOWMESH *)((int)shad->shadow_meshes + base);
+                shad->shadow_meshes = smesh;
+                for (j = 0; j < shad->nshadow_meshes; j++) {
+                    smesh->verts = (NUVEC4 *)((int)smesh->verts + base);
+                    smesh->normals = (NUVEC4 *)((int)smesh->normals + base);
+                    smesh++;
                 }
             }
-            shadow += 4;
+            shad++;
         }
         hgo->nshadow_data_pc = nshadow;
     }

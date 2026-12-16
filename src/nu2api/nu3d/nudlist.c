@@ -748,12 +748,20 @@ int NuDisplayListRndrSpecial(NUHSPECIAL *special, NUMTX *mtx, int skinned, NUMTX
     for (i = 0; i < clip_obj->nclip_items; i++) {
         scene_mtl = ds->mtls[clip_obj->mtls[i]];
         if (nurndr_forced_mtl != NULL || nurndr_forced_mtl_table != NULL) {
-            if (nurndr_forced_mtl_table != NULL && scene_mtl->special_id != 0) {
-                if (nurndr_forced_mtl_table[scene_mtl->special_id] != NULL) {
-                    if (scene_mtl->shader_flags != nurndr_forced_mtl_table[scene_mtl->special_id]->shader_flags) {
-                        scene_mtl = NuMtlGetForcedVariant(scene_mtl, nurndr_forced_mtl_table[scene_mtl->special_id]);
+            if (nurndr_forced_mtl_table != NULL) {
+                if (scene_mtl->special_id != 0) {
+                    if (nurndr_forced_mtl_table[scene_mtl->special_id] != NULL) {
+                        if (scene_mtl->shader_flags != nurndr_forced_mtl_table[scene_mtl->special_id]->shader_flags) {
+                            scene_mtl = NuMtlGetForcedVariant(scene_mtl, nurndr_forced_mtl_table[scene_mtl->special_id]);
+                        } else {
+                            scene_mtl = nurndr_forced_mtl_table[scene_mtl->special_id];
+                        }
+                    }
+                } else if (nurndr_forced_mtl != NULL) {
+                    if (scene_mtl->shader_flags != nurndr_forced_mtl->shader_flags) {
+                        scene_mtl = NuMtlGetForcedVariant(scene_mtl, nurndr_forced_mtl);
                     } else {
-                        scene_mtl = nurndr_forced_mtl_table[scene_mtl->special_id];
+                        scene_mtl = nurndr_forced_mtl;
                     }
                 }
             } else if (nurndr_forced_mtl != NULL) {
