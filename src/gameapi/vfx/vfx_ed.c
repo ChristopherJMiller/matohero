@@ -1096,22 +1096,13 @@ void cbEffectScaleParticleMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
     }
 }
 
-/* A string's length, as the original's inlined copy computes it (name ours). */
-static __inline int StrLen(char *str) {
-    char *p = str + 1;
-
-    while (*str++ != '\0') {
-    }
-    return str - p;
-}
-
 /* Renames the VFX (the text box's entry). */
 // FUNCTION: BIONICLE 0x52f960
 void cbEffectRename(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     int len;
 
     if (editing_vfx != NULL) {
-        len = StrLen(((EDUIITEM_TEXTPICK *)item)->buff);
+        len = strlen(((EDUIITEM_TEXTPICK *)item)->buff);
         if (len != 0) {
             NuStrCpy(editing_vfx->name, ((EDUIITEM_TEXTPICK *)item)->buff);
         }

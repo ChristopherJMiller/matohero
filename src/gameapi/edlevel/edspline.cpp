@@ -876,20 +876,18 @@ void SplineEditor::GenBezierPoints(int ix) {
         pnts[b][1] = Splines[ix].knots[kx].cp[1];
         pnts[b][2] = Splines[ix].knots[kx].cp[2];
         len = BezierLineLength(&pnts[b ^ 1][0], &pnts[b ^ 1][2], &pnts[b][0], &pnts[b][1]);
-        if (dist < len) {
-            do {
-                BezierLinePos(&Pnts[px].pos, &pnts[b ^ 1][0], &pnts[b ^ 1][2], &pnts[b][0], &pnts[b][1], dist);
-                if (theLevelEditor.Settings.SnapTerrain) {
-                    SnapTerrainHeight(&Pnts[px].pos, spline);
-                }
-                spline->numPnts++;
-                px++;
-                if (spline->numPnts >= 256 || px >= MaxPnts) {
-                    full = 1;
-                    break;
-                }
-                dist += spline->step;
-            } while (dist < len);
+        while (dist < len) {
+            BezierLinePos(&Pnts[px].pos, &pnts[b ^ 1][0], &pnts[b ^ 1][2], &pnts[b][0], &pnts[b][1], dist);
+            if (theLevelEditor.Settings.SnapTerrain) {
+                SnapTerrainHeight(&Pnts[px].pos, spline);
+            }
+            spline->numPnts++;
+            px++;
+            if (spline->numPnts >= 256 || px >= MaxPnts) {
+                full = 1;
+                break;
+            }
+            dist += spline->step;
         }
         dist = dist - len;
         if (spline->numPnts >= 256) {

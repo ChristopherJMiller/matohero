@@ -1222,8 +1222,8 @@ static void rtlApplyModifiers(RTL *rtl) {
     if (!(NULL != rtl->owner_array && rtl->next_id != -1)) {
         return;
     }
-    rtl->locol = black;
     rtl->hicol = black;
+    rtl->locol = black;
     v = &rtl->dir;
     v->x = v->y = v->z = 0.0f;
     r = &rtl->owner_array[rtl->next_id];
@@ -1234,9 +1234,9 @@ static void rtlApplyModifiers(RTL *rtl) {
     rtl->locol.r += rmod * r->locol.r;
     rtl->locol.g += rmod * r->locol.g;
     rtl->locol.b += rmod * r->locol.b;
-    v->x += rmod * r->dir.x;
-    v->y += rmod * r->dir.y;
-    v->z += rmod * r->dir.z;
+    rtl->dir.x += rmod * r->dir.x;
+    rtl->dir.y += rmod * r->dir.y;
+    rtl->dir.z += rmod * r->dir.z;
     while (r->next_id != -1) {
         r = &rtl->owner_array[r->next_id];
         rmod = modifiers[r->modifier_id];
@@ -1246,9 +1246,9 @@ static void rtlApplyModifiers(RTL *rtl) {
         rtl->locol.r += rmod * r->locol.r;
         rtl->locol.g += rmod * r->locol.g;
         rtl->locol.b += rmod * r->locol.b;
-        v->x += rmod * r->dir.x;
-        v->y += rmod * r->dir.y;
-        v->z += rmod * r->dir.z;
+        rtl->dir.x += rmod * r->dir.x;
+        rtl->dir.y += rmod * r->dir.y;
+        rtl->dir.z += rmod * r->dir.z;
     }
     NuVecNorm(v, v);
 }
