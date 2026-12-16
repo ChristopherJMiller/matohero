@@ -1622,6 +1622,30 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2838.
 
   6303.
+- **Round 53 (2026-12-16): a stand-in audit.** build/scratch/standins.py compares the locals each uncounted
+  function declares with those its PS2 stdump entry lists. It flags 91 functions that declare more; three
+  workers took the top 54 (65-99%).
+  - **New count:** RayCastAABB 67% -> exact (four pointer locals the PS2 doesn't list), ConvexMesh::Initialise
+    77% -> effective (a field read once before the loop, as the original holds it in a register).
+  - **A behaviour fix: DynoTri::SqrDistance** (87% -> 91%). The squared length it returns is summed
+    (z*z + y*y) + x*x, as the original does; ours summed (x*x + y*y) + z*z, which can round differently. MSVC
+    reverses a source chain of additions, so the emitted order is the check, not the source.
+  - **Other gains, no behaviour difference:**
+    - PlaySfxByIdEx 83% -> 98%: one-expression distance, and a GLOBAL address for a function-local static.
+    - eduicbProcessGradPick 84% -> 95%: ternary clamps, each arm ending on its own.
+    - IntersectBoxBox 77% -> 84%, FPSPlayer::Terrain 93% -> 96%, TextDecode 78% -> 81%.
+  - **The audit is a weak filter.** Most flagged locals are renames, inlined helpers' results, or copies the
+    original keeps too. Removing ChooseOpponent's `known` costs 21 points: the original spills it. Stand-in
+    removals were score-neutral in nine functions.
+  - **Held for Chris:** AIPathNodeUpdatePos would count (effective) with a stand-in dropped, but its raw score
+    falls from 95% to 73% (Needs from Chris).
+  - **A lead:** NuSoundPlayStereoV's two initial sample stores are dropped as dead in ours. The original keeps
+    them (0x573284, 0x573288), and with an empty tag list ours leaves one unwritten.
+  - **/home/dev filled to 100% two minutes into the round**, taken by another project. The workers were
+    stopped and resumed once space came back; nothing was lost.
+  - Smoke passed, with coverage 2838.
+
+  6305.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6305,6 +6329,12 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Needs from Chris
 
+- **Count AIPathNodeUpdatePos at a lower raw score? (2026-12-16, round 53).** Dropping the stand-in `other` (the PS2
+  entry 0x2afe10 lists no such local) and choosing node2 in each arm of `if (cnx->ix[0] == ix)` makes the function
+  a reccmp effective match: counted, 6305 -> 6306 functions, 747 more bytes. Its raw similarity falls from 94.68% to
+  72.80%, which tools/regress.py flags as a drop. The behaviour is the same (the same node on every path). Earlier
+  rounds kept honest drops from stand-in removals; this one is held because it is a regress drop.
+  Diff: build/scratch/held/AIPathNodeUpdatePos.diff.
 - **Count commuted x87 memory operands as the same code? (2026-12-15, strategy audit 3, build/scratch/audit3/report.md
   section 2b).** 19 functions are proven equivalent by tools/dfequiv.py and differ only in one or two pairs like
   `fld [R]; fmul [R+IMM]` against `fld [R+IMM]; fmul [R]`: the two memory operands of a commutative float operation

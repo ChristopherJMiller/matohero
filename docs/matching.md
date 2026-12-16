@@ -4087,6 +4087,25 @@ exact; `tools/permute.py` automates some of them.
       after `path`, +35 with a stand-in dropped).
     - **No source form found for two MSVC folds:** a digit test the original makes with `shr; test` (ours folds
       it to a mask) and a bitfield `>= n` materialised with `setge; test`.
+  - **Round 53 (2026-12-16).** A stand-in audit (locals the PS2 stdump does not list).
+    - **Pointer locals walking a vector or matrix** (`float *lo = &Min.x; lo[i]`) are stand-ins where the PS2
+      lists none: index the object itself (RayCastAABB to exact; IntersectBoxBox +3). A temporary spilled
+      into a dead parameter slot points at them.
+    - **MSVC reverses a chain of float additions:** `a + b + c` can be emitted as `(c + b) + a`. Check the
+      emitted loads against the original's, not the source (DynoTri::SqrDistance, a rounding fix; fgroup left
+      that sum unparsed).
+    - **`VuVec x; ... x = f();` builds a temporary and copies it;** `VuVec x = f();` does not (SqrDistance +3).
+    - **A field read once into a local before a loop** can match an original that holds it in a register
+      (ConvexMesh::Initialise, to effective).
+    - **A function-local static the original addresses directly** needs its `// GLOBAL:` annotation
+      (PlaySfxByIdEx +1.5 of its +16).
+    - **A float clamp held in a CSE temp:** write each arm's clamp as a ternary and give each arm its own tail
+      (eduicbProcessGradPick +12).
+    - **A local the PS2 doesn't list is often real.** ChooseOpponent's copy of a 64-bit member (-21 if
+      removed), FPSPlayer::Initialise's `Health` (the original compares it with itself in memory),
+      NuRndrBurstObjAdd's three pointers.
+    - **reccmp's effective match can come with a much lower raw score** (AIPathNodeUpdatePos 95% -> 73%,
+      effective): tools/progress.py counts it, and tools/regress.py flags the drop.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
