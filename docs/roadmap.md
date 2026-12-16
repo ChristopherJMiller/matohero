@@ -1082,6 +1082,22 @@ portable platform layer for Linux.
     - Joint::PlaneSpace's y-z arm.
 
   6244.
+- **Round 29 (2026-12-16): dfequiv's different-forms functions, calls per arm, struct temps, round 28's loose
+  ends (four workers).** No behaviour difference found.
+  - `LevelManager::FindPuzzles` is exact. GenerateBioSpline is now written in each arm of the `"Closed"` test,
+    where it was called once with a `? 1 : 0` argument. tools/callsets.py found no other callee whose call count
+    differs in this way, and no callee that one side calls and the other does not, apart from inlined helpers.
+  - dfequiv's 42 proven, different-forms functions: none turned. The written product operand order does not move
+    the MtxMul family's `fld`/`fmul` order. About 20 were not reached; most have the same forms.
+  - 15 single-use struct temps folded: none raised the score.
+  - ProcessBullets keeps its one `Result`: the original passes one slot to every cast.
+  - nanarm's 2 UNKNOWN (order) and 14 unparsed compares, decoded by hand: all the same.
+  - eduiRenderGradBox 67.2% to 69.7%.
+  - Lead: CalculateRightIntersection carries a commented dead store, `t = cnx3to2->xzdist`, which steers a register
+    parameter. It is behaviour-neutral (t is overwritten before any read), but it is not the original's form unless
+    the original has the store.
+
+  6245.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

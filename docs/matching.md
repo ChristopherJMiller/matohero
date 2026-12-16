@@ -1991,8 +1991,9 @@ exact; `tools/permute.py` automates some of them.
 - **Chained zeroing `x = y = z = 0` stores the last one first** (descending); separate
   statements store in order (`ShootableManualDraw`).
 - **`NuStrIStr(...) ? 1 : 0` as an argument gives `neg; sbb; neg`, as `!= NULL` and `== NULL ? 0
-  : 1` do.** No form found gives the original's branchy `push 1`/`push 0` (`FindPuzzles`; round 25
-  rechecked it. The "two one-bit fields" bullet further on lists six forms tried).
+  : 1` do.** The original's branchy `push 1`/`push 0` is the whole call written in each arm:
+  `if (NuStrIStr(...)) x = f(.., 1, ..); else x = f(.., 0, ..);`. MSVC merges the two call tails
+  (`FindPuzzles` exact, round 29; the six forms tried before kept one call).
 - **New inline methods in a shared header can shift other functions' inlining** (VuVec.h:
   `GetManifoldTerrainConvex` 95.2% to 94.4% from unused additions): put new inlines in the
   .cpp that uses them.
@@ -2625,9 +2626,10 @@ exact; `tools/permute.py` automates some of them.
 - **Two one-bit fields of different widths compared as `movzx dx, dl; xor edx, ebx; test dx,
   dx`** is `(unsigned short)((unsigned short)a ^ b)`, the same result as `a != b` for 0/1 values
   (`LevelManager::ProcessNoRadarSplines`, 78.8% to exact, 2026-11-29).
-- **`x ? 1 : 0` as a call argument compiles to `neg`/`sbb` here.** None of six forms gave the
-  original's branchy `push 1`/`push 0` (`LevelManager::FindPuzzles`). One form, an `int closed`
-  local, made the function disappear from the report.
+- **`x ? 1 : 0` as a call argument compiles to `neg`/`sbb` here.** None of six forms with one call
+  gave the original's branchy `push 1`/`push 0` (`LevelManager::FindPuzzles`). One form, an `int
+  closed` local, made the function disappear from the report. The call written in each arm does
+  (round 29: exact).
 
 - `dec edi; test edi, edi; jle` is `if (--n <= 0)`; `n < 1` gives `cmp edi, 1; jl`
   (`NuStrNCpy`).
@@ -3578,6 +3580,25 @@ exact; `tools/permute.py` automates some of them.
     - **Before scoping a local, check what reads it after the block.** An automated wrap of ProcessBullets'
       `Result` passed regress, fgroup and nanarm, but its second block read a fresh, uninitialised struct. No
       tool sees a read of an uninitialised struct field.
+  - **Round 29 (2026-12-16).** Lessons from this round:
+    - **A constant `? 1 : 0` argument is a call per arm.** `f(.., g() ? 1 : 0, ..)` compiles to `neg; sbb; neg`.
+      The original's `push 1` / `push 0` in two arms joining at one call is `if (g()) f(.., 1, ..); else f(..,
+      0, ..);`: MSVC merges the call tails (FindPuzzles 89.9% to exact). The form is rare: one site fitted in the
+      uncounted functions. Where the original selects a variable and shares one call (Creature::UpdateAnimState,
+      Action_BohrokLaunch), the call per arm scores lower.
+    - **Read the PC slot before scoping a PS2 repeated local.** ProcessBullets' three PS2 `Result` locals each sit
+      beside a `DynoRay Ray`: two belong to the PS2's inlined SceneManager::RayCast. On PC RayCast is a call, and
+      every cast passes the same `&Result` slot, so one function-level local is the original's form.
+    - **dfequiv's "different instruction forms" mostly have no source lever.** Of 42, none turned. In 3-term
+      product sums held in x/y/z temporaries (the MtxMul family) the written operand order does not move the
+      `fld`/`fmul` order; inlining the temporaries regroups the sum to `a + (b + c)`, which dfequiv rejects. No
+      lever either for a jump-threaded `jmp` against `je`, an unmerged early-return epilogue, `sub` against
+      `add -7`, `lea` against `inc`, or `add esp, 4` against `pop ecx`.
+    - **Struct temps the PS2 does not list are often real.** Folding 15 single-use VuVec temps: 8 gave identical
+      code (temps feeding `__forceinline` SubFwd, AddFwd or ScaleFwd fold away anyway) and 7 scored lower,
+      because the original has the temp. Folding pays only around out-of-line VuVec operators.
+    - **Statement order before a float conversion moves allocation.** eduiRenderGradBox's four independent
+      shifts in the order `w, fw, y, x, h` gained 2.5 points of 60 orders swept.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
