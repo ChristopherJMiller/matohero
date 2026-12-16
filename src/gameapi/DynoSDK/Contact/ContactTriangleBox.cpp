@@ -17,6 +17,15 @@ static __forceinline float FabsBits(float f) {
     return result;
 }
 
+/* -(x, y, z) with w left unset, as VuVec::operator- inlined. */
+static __forceinline VuVec NegXYZ(float x, float y, float z) {
+    VuVec r;
+    r.x = -x;
+    r.y = -y;
+    r.z = -z;
+    return r;
+}
+
 /* The PS2's min and max of three, as macros: the inner ternary is written out twice. */
 #define MAX2GT(a, b) ((a) > (b) ? (a) : (b))
 #define MAX3GT(a, b, c) (MAX2GT(a, b) > (c) ? MAX2GT(a, b) : (c))
@@ -54,7 +63,6 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
 
     /* The box's face normals. */
     VuVec Normal;
-    VuVec W;
     for (int i = 0; i < 3; i++) {
         float NegExt = -(&Db->Extents.x)[i];
         float PosExt = (&Db->Extents.x)[i];
@@ -95,17 +103,15 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
         return;
     }
     if (TriD + BoxRad < MinDepth) {
-        W.x = XF[4] * FaceNorm.y + FaceNorm.x * XF[0] + FaceNorm.z * XF[8];
-        W.y = (FaceNorm.x * XF[1] + FaceNorm.z * XF[9]) + FaceNorm.y * XF[5];
-        W.z = (FaceNorm.x * XF[2] + FaceNorm.z * XF[10]) + FaceNorm.y * XF[6];
-        Normal = -W;
+        Normal = NegXYZ(XF[4] * FaceNorm.y + FaceNorm.x * XF[0] + FaceNorm.z * XF[8],
+                        (FaceNorm.x * XF[1] + FaceNorm.z * XF[9]) + FaceNorm.y * XF[5],
+                        (FaceNorm.x * XF[2] + FaceNorm.z * XF[10]) + FaceNorm.y * XF[6]);
         MinDepth = TriD + BoxRad;
     }
     if (BoxRad - TriD < MinDepth) {
-        W.x = FaceNorm.x * XF[0] + XF[4] * FaceNorm.y + FaceNorm.z * XF[8];
-        W.y = (FaceNorm.x * XF[1] + FaceNorm.z * XF[9]) + FaceNorm.y * XF[5];
-        W.z = (FaceNorm.x * XF[2] + FaceNorm.z * XF[10]) + FaceNorm.y * XF[6];
-        Normal = -W;
+        Normal = NegXYZ(FaceNorm.x * XF[0] + XF[4] * FaceNorm.y + FaceNorm.z * XF[8],
+                        (FaceNorm.x * XF[1] + FaceNorm.z * XF[9]) + FaceNorm.y * XF[5],
+                        (FaceNorm.x * XF[2] + FaceNorm.z * XF[10]) + FaceNorm.y * XF[6]);
         MinDepth = BoxRad - TriD;
     }
 
@@ -143,17 +149,14 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
                     Normal.z = (TestAxis.x * XF[2] + TestAxis.z * XF[10]) + TestAxis.y * XF[6];
                 }
                 float DepthBack = BoxR + TriMax;
-                if (0.0f > DepthBack) {
+                if (DepthBack < 0.0f) {
                     return;
                 }
-                if (MinDepth > DepthBack) {
-                    W.x = TestAxis.x * XF[0] + TestAxis.y * XF[4] + TestAxis.z * XF[8];
-                    float WyPart = TestAxis.z * XF[9] + TestAxis.y * XF[5];
-                    W.y = WyPart + TestAxis.x * XF[1];
-                    float WzPart = TestAxis.z * XF[10] + TestAxis.y * XF[6];
-                    W.z = WzPart + TestAxis.x * XF[2];
-                    Normal = -W;
+                if (DepthBack < MinDepth) {
                     MinDepth = DepthBack;
+                    Normal = NegXYZ(TestAxis.x * XF[0] + TestAxis.y * XF[4] + TestAxis.z * XF[8],
+                                    (TestAxis.z * XF[9] + TestAxis.y * XF[5]) + TestAxis.x * XF[1],
+                                    (TestAxis.z * XF[10] + TestAxis.y * XF[6]) + TestAxis.x * XF[2]);
                 }
             }
         }

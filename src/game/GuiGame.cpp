@@ -7320,6 +7320,7 @@ void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param) {
         barGoldLevel = 0.0f;
         if ((int)param == 1) {
             if (animGoldLevel < 0.5f) {
+                barGoldLevel = 0.0f;
                 barScale = barGoldLevel * caller->w;
                 barHeight = caller->h;
             } else {
