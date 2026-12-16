@@ -2873,8 +2873,6 @@ static float RespawnInvulInit = 3.0f;
 // FUNCTION: BIONICLE 0x497b50
 void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int i;
-    NUHSPECIAL Special;
-    VuMtx Mtx;
     int Found;
     int FrontEndFlag;
     char *name;
@@ -2895,8 +2893,8 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     if (ThePickupManager != 0) {
         ParentData Parent;
 
-        Parent.Type = PARENT_PLAYER;
         Parent.Pntr = this;
+        Parent.Type = PARENT_PLAYER;
         ThePickupManager->RemoveMyDynDebris(&Parent);
     }
     PL_I(0x8e4) = (int)this;
@@ -2954,7 +2952,6 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NuMtxSetIdentity((NUMTX *)&AutoStraffeMtx);
     StrafeOn = 0;
     ForcedTargetId = 0;
-    TurnSpeedScale = 1.0f;
     TargetWidth = 0.2f;
     if (CurrentDeathSlot == -1 || SoftReset != 2) {
         DeathCamAngX = 0;
@@ -2962,6 +2959,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         DeathCamHeightScale = 1.0f;
         DeathTime = 0.0f;
     }
+    TurnSpeedScale = 1.0f;
     AbilityWeaponHeldTimer = 0.0f;
     ErroredInputTimer = 0.0f;
     JustEnteredFreeLook = 0;
@@ -3058,6 +3056,9 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     leveldata_s *Level = (leveldata_s *)DAT_006509e8;
 
     if (Level != 0) {
+        NUHSPECIAL Special;
+        VuMtx Mtx;
+
         if (((DAT_0064dc44 != 0 && FE_I(8) != 0) || Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] != 0)) {
             if (Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] == 0) {
                 FrontEndFlag = 0;
