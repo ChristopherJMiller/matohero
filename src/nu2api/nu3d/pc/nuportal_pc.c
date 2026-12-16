@@ -10,29 +10,30 @@
 unsigned char PortalVisiFlags[625];
 
 /* clipRoomAgainstFrustrum for scenes without a display list. The PS2 has an `instance`
- * pointer local; indexing gsc->instances each time is closer to PC's registers (46%: the
- * original keeps i in ebx and gsc in ebp, the other way round, and tests the flags as a
- * byte). */
+ * pointer local, used here for the stores only: the tests index gsc->instances, which gives the
+ * original's byte test of the flags (85%; reading through the pointer gives a dword load). */
 // FUNCTION: BIONICLE 0x55b3c0
 void clipRoomAgainstFrustrum_nodisplaylist(NUGSCN *gsc, NUROOM *room, NUFRUSTRUM *frust) {
     unsigned int i;
     unsigned int inst;
     int pvis;
+    NUINSTANCE *instance;
 
     for (i = 0; i < room->ninstances; i++) {
         inst = room->instances[i];
+        instance = &gsc->instances[inst];
         if (gsc->instances[inst].anim != NULL || gsc->instances[inst].flags.isspecial) {
-            gsc->instances[inst].flags.visitest = 1;
+            instance->flags.visitest = 1;
         } else if (!gsc->instances[inst].flags.visitest) {
             pvis = clipTestSphere(&gsc->bounds.spheres[inst], frust);
             switch (pvis) {
             case 1:
-                gsc->instances[inst].flags.visitest = 1;
+                instance->flags.visitest = 1;
                 break;
             case 2:
                 if (clipTestBox(&gsc->bounds.boxes[inst * 2], &gsc->bounds.boxes[inst * 2 + 1], frust->planes,
                                 frust->nplanes)) {
-                    gsc->instances[inst].flags.visitest = 1;
+                    instance->flags.visitest = 1;
                 }
                 break;
             }

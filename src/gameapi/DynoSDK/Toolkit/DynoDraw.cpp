@@ -140,17 +140,9 @@ void RenderCapsule(VuMtx &T, float HalfLength, float Radius, int Colour) {
     int Lat = 0;
     do {
         float s0;
-        if (!(Lat < 4)) {
-            s0 = Radius * LUT((8 - Lat) * 0x1000);
-        } else {
-            s0 = Radius * LUT(Lat << 12);
-        }
+        s0 = Lat < 4 ? Radius * LUT(Lat * 0x1000) : Radius * LUT((8 - Lat) * 0x1000);
         float s1;
-        if (Lat < 3) {
-            s1 = Radius * LUT((Lat + 1) * 0x1000);
-        } else {
-            s1 = Radius * LUT((7 - Lat) * 0x1000);
-        }
+        s1 = Lat < 3 ? Radius * LUT((Lat + 1) * 0x1000) : Radius * LUT((7 - Lat) * 0x1000);
         float h0 = (float)NuFsqrt(Radius * Radius - s0 * s0);
         float h1 = (float)NuFsqrt(Radius * Radius - s1 * s1);
         if (Lat > 4) {

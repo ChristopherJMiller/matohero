@@ -193,92 +193,86 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
         token->length = 1;
         return true;
     }
-    if (c != '&') {
-        if (c == '|') {
-            *pos = start + 1;
-            if (*pos < source->length && p[1] == '|') {
-                *pos = start + 2;
-            }
-            token->length = *pos - start;
-            return true;
-        }
-        if (c == '<') {
-            *pos = start + 1;
-            if (*pos < source->length && p[1] == '=') {
-                *pos = start + 2;
-            }
-            token->length = *pos - start;
-            return true;
-        }
-        if (c != '>') {
-            if (c == '=') {
-                *pos = start + 1;
-                if (*pos < source->length && p[1] == '=') {
-                    *pos = start + 2;
-                }
-                token->length = *pos - start;
-                return true;
-            }
-            if (c == ',') {
-                *pos = start + 1;
-                token->length = 1;
-                return true;
-            }
-            if (c != '!') {
-                if (c == '"') {
-                    do {
-                        p++;
-                        (*pos)++;
-                        if (*pos >= source->length) {
-                            break;
-                        }
-                    } while (*p != '"');
-                    token->length = *pos - start;
-                    return true;
-                }
-                if (c != '*') {
-                    if (c == '[') {
-                        *pos = start + 1;
-                        token->length = 1;
-                        return true;
-                    }
-                    if (c != ']') {
-                        return false;
-                    }
-                }
-                *pos = start + 1;
-                token->length = 1;
-                return true;
-            }
-            *pos = start + 1;
-            if (*pos < source->length && p[1] == '=') {
-                *pos = start + 2;
-                token->length = 2;
-                return true;
-            }
-            token->length = *pos - start;
-            return true;
-        }
+    if (c == '&') {
         *pos = start + 1;
-        if (*pos >= source->length) {
-            token->length = *pos - start;
-            return true;
-        }
-        if (p[1] == '=') {
+        if (*pos < source->length && p[1] == '&') {
             *pos = start + 2;
         }
-    } else {
-        *pos = start + 1;
-        if (*pos >= source->length) {
-            token->length = *pos - start;
-            return true;
-        }
-        if (p[1] == '&') {
-            *pos = start + 2;
-        }
+        token->length = *pos - start;
+        return true;
     }
-    token->length = *pos - start;
-    return true;
+    if (c == '|') {
+        *pos = start + 1;
+        if (*pos < source->length && p[1] == '|') {
+            *pos = start + 2;
+        }
+        token->length = *pos - start;
+        return true;
+    }
+    if (c == '<') {
+        *pos = start + 1;
+        if (*pos < source->length && p[1] == '=') {
+            *pos = start + 2;
+        }
+        token->length = *pos - start;
+        return true;
+    }
+    if (c == '>') {
+        *pos = start + 1;
+        if (*pos < source->length && p[1] == '=') {
+            *pos = start + 2;
+        }
+        token->length = *pos - start;
+        return true;
+    }
+    if (c == '=') {
+        *pos = start + 1;
+        if (*pos < source->length && p[1] == '=') {
+            *pos = start + 2;
+        }
+        token->length = *pos - start;
+        return true;
+    }
+    if (c == ',') {
+        *pos = start + 1;
+        token->length = 1;
+        return true;
+    }
+    if (c == '!') {
+        *pos = start + 1;
+        if (*pos < source->length && p[1] == '=') {
+            *pos = start + 2;
+        }
+        token->length = *pos - start;
+        return true;
+    }
+    if (c == '"') {
+        do {
+            p++;
+            (*pos)++;
+            if (*pos >= source->length) {
+                break;
+            }
+        } while (*p != '"');
+        token->length = *pos - start;
+        return true;
+    }
+    if (c == '*') {
+        *pos = start + 1;
+        token->length = 1;
+        return true;
+    }
+    if (c == '[') {
+        *pos = start + 1;
+        token->length = 1;
+        return true;
+    }
+    if (c == ']') {
+        *pos = start + 1;
+        token->length = 1;
+        return true;
+    }
+    return false;
 }
 
 /* The kind of declaration a word names: the semantic keywords of the shader source. */

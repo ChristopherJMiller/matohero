@@ -525,15 +525,24 @@ void DynoScene::LoadTerrainFromGscene(NUGSCN *Gscene) {
     }
 }
 
+/* The PS2 lists an `Island *this` inlined into RemoveAgents: the island's own unlink (the
+ * agent list's Remove on a plain Island pointer), which is what keeps the list's address
+ * folded into the head store. */
+static __forceinline void IslandRemoveAgent(Island *I, Agent *Node) {
+    I->AgentList.Remove(Node);
+}
+
 // FUNCTION: BIONICLE 0x5999a0
 void DynoScene::RemoveAgents(Geom *G) {
     for (int i = 0; i < PairList.NumItems; i++) {
-        if (G == PairList.Data[i].G0 || G == PairList.Data[i].G1) {
+        Geom *G0 = PairList.Data[i].G0;
+        Geom *G1 = PairList.Data[i].G1;
+        if (G == G0 || G == G1) {
             Agent *A = PairList.Data[i].A;
             if (A) {
                 if (A->MyIsland) {
                     A->MyIsland->Subdivide = 1;
-                    A->MyIsland->AgentList.Remove(A);
+                    IslandRemoveAgent(A->MyIsland, A);
                     A->MyIsland = 0;
                 }
                 ContactJoint *J = A->Joints.Head;
