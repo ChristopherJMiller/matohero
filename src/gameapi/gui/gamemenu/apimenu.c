@@ -901,18 +901,20 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
             }
         }
     }
-    menu->j = menu->x;
     menu->menu_time = frametime + menu->menu_time;
-    menu->sfx = sfx;
     menu->i = menu->y;
     menu->item_time = frametime + menu->item_time;
-    menu->LEFT = LEFT;
+    menu->j = menu->x;
     menu->old = old;
-    menu->RIGHT = RIGHT;
-    menu->UP = UP2;
-    menu->DOWN = DOWN2;
     menu->bits = bits;
     menu->bits_db = bits_db;
+    menu->x_count = x_count;
+    menu->y_count = y_count;
+    menu->sfx = sfx;
+    menu->UP = UP2;
+    menu->DOWN = DOWN2;
+    menu->LEFT = LEFT;
+    menu->RIGHT = RIGHT;
     menu->SELECT = SELECT;
     menu->CANCEL = CANCEL;
     menu->FASTUP = FASTUP;
@@ -923,8 +925,6 @@ int UpdateMenu(unsigned int padbits, unsigned int padbits_db, unsigned int l_bit
     menu->SELECTBUTTON = SELECTBUTTON;
     menu->LEFT1 = LEFT1;
     menu->RIGHT1 = RIGHT1;
-    menu->y_count = y_count;
-    menu->x_count = x_count;
     if (MenuInfo[menu->menu].updatefn != NULL) {
         MenuInfo[menu->menu].updatefn(menu);
     }

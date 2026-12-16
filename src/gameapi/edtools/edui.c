@@ -1709,7 +1709,6 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
     EDUIITEM *i;
     int icnt;
     EDUIMENU *parent;
-    float step;
 
     active_menu = NULL;
     if (pad == NULL) {
@@ -1754,14 +1753,10 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
             }
         }
         if ((pad->paddata & 0x8000) && !m->locked) {
-            step = 1500.0f * frametime;
-            step = MAX(1.0f, step);
-            m->x = (int)((float)m->x - step);
+            m->x = (int)((float)m->x - MAX(1.0f, 1500.0f * frametime));
         }
         if ((pad->paddata & 0x2000) && !m->locked) {
-            step = frametime * 1500.0f;
-            step = MAX(1.0f, step);
-            m->x = (int)((float)m->x + step);
+            m->x = (int)((float)m->x + MAX(1.0f, frametime * 1500.0f));
         }
         if (pad->paddata_db & 0x4000) {
             down_pressed = 1;

@@ -3463,6 +3463,7 @@ static int edrtlProcFog(float frametime, NUPAD *ctlpad) {
     // GLOBAL: BIONICLE 0x6c757c
     static int dragging;
     float camscale;
+    float result;
 
     fog_editor_active = 1;
     if (ctlpad->paddata_db & ctl[ctl_ix][4]) {
@@ -3497,7 +3498,8 @@ static int edrtlProcFog(float frametime, NUPAD *ctlpad) {
             edcamMoveEx(ctlpad, frametime);
             edcamGetPosAng(&pcpos, &peax, &peay);
             camscale = camscale_factor * NuFabs(edcamGetDist());
-            camscale = MAX(1.0f, camscale);
+            result = 1.0f > camscale ? 1.0f : camscale;
+            camscale = result;
             if ((menu_cancelled == 0 || ctlpad->paddata == 0)
                 && (menu_cancelled = 0, ed_just_entered == 0 || ctlpad->paddata == 0)) {
                 ed_just_entered = 0;
@@ -3514,9 +3516,7 @@ static int edrtlProcFog(float frametime, NUPAD *ctlpad) {
                     dragstart = pcpos;
                     curr_fog->r = (float)(ctlpad->l_algpad_r - ctlpad->l_algpad_l) * scale_rate * camscale * frametime
                                   + curr_fog->r;
-                    if (min_r > curr_fog->r) {
-                        curr_fog->r = min_r;
-                    }
+                    curr_fog->r = min_r > curr_fog->r ? min_r : curr_fog->r;
                     return 0;
                 }
                 curr_fog = FindNearestFog(&pcpos);

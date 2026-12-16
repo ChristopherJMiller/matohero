@@ -1504,11 +1504,11 @@ void DebrisDrawCalculateClipBoxes(debinftype *dt, debkeydatatype *dk) {
 
     NuMtxCopy(&mtx, &dk->rotmtx);
     NuMtxTranslate(&mtx, (NUVEC *)&dk->x);
-    maxvec.x = dt->variable_emit.x * dt->etime + (dt->ival_on_ran + dt->ival_on) * NuFabs(dt->start_velocity.x) +
+    maxvec.x = (dt->ival_on_ran + dt->ival_on) * NuFabs(dt->start_velocity.x) + dt->variable_emit.x * dt->etime +
                dt->variable_start.x;
-    maxvec.y = (NuFabs(dt->emitmag) + dt->variable_emit.y) * dt->etime +
-               (dt->ival_on_ran + dt->ival_on) * NuFabs(dt->start_velocity.y) + dt->variable_start.y;
-    maxvec.z = dt->variable_emit.z * dt->etime + (dt->ival_on_ran + dt->ival_on) * NuFabs(dt->start_velocity.z) +
+    maxvec.y = (dt->ival_on_ran + dt->ival_on) * NuFabs(dt->start_velocity.y) +
+               (NuFabs(dt->emitmag) + dt->variable_emit.y) * dt->etime + dt->variable_start.y;
+    maxvec.z = (dt->ival_on_ran + dt->ival_on) * NuFabs(dt->start_velocity.z) + dt->variable_emit.z * dt->etime +
                dt->variable_start.z;
     NuVecMtxRotate(&maxvec, &maxvec, &dk->emitrotmtx);
     if (maxvec.x < 0.0f) {
