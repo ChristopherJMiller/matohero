@@ -1387,10 +1387,7 @@ void DynoScene::SolveConstraints() {
                 C.lo() = -f;
             }
             NewLamda = NewLamda + C.Lamda;
-            float t = NewLamda;
-            if (NewLamda > C.hi()) {
-                t = C.hi();
-            }
+            float t = NewLamda > C.hi() ? C.hi() : NewLamda;
             if (t < C.lo()) {
                 NewLamda = C.lo();
             } else if (NewLamda > C.hi()) {
