@@ -3728,9 +3728,9 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
         ContextArea->DisableTargets = 1;
         TheTargetManager->RegisterTarget((TargetInfo *)&TargetH);
     }
-    k = 0;
     int j;
     j = 0;
+    k = 0;
     if (j < Height) {
         do {
             i = 0;

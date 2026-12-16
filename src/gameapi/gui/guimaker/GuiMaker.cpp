@@ -3459,6 +3459,7 @@ void GUIWindow::Draw() {
     if (s != NULL && ((unsigned char *)&s->bkgColour)[3] != 0) {
         stylecol = s->bkgColour;
         col = stylecol;
+        colprev = stylecol;
         if (theGuiMaker->editmode_flashing) {
             col = NuRand(&gui_nurand_6a7ea8);
         }
@@ -3470,8 +3471,6 @@ void GUIWindow::Draw() {
             col &= 0xffffff;
             if (icon == NULL || !icon->solid) {
                 colprev = (a2 << 24) | col;
-            } else {
-                colprev = stylecol;
             }
             col = col | (a1 << 24);
             icon_prev->Draw(0.0f, 0.0f, w, h, angle, pivx, pivy, colprev);

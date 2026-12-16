@@ -5376,8 +5376,8 @@ GAMEACT(FollowSpline) {
             processor->action_data3 = name;
         }
         name = (char *)processor->action_data3;
-        pos = cr->GetFootPos();
-        pos = pos - ((BIOSPLINE *)cr->aispline)->Points[splineix];
+        VuVec dv = cr->GetFootPos();
+        pos = dv - ((BIOSPLINE *)cr->aispline)->Points[splineix];
         if (pos.x * pos.x + pos.y * pos.y + pos.z * pos.z < range * range) {
             splineix++;
             if (splineix >= ((BIOSPLINE *)cr->aispline)->NumPoints) {

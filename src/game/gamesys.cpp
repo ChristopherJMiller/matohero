@@ -1699,7 +1699,7 @@ static void CreateFogEdMenu() {
             eduiMenuAddItem(FogEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdFogNear, 0.0f, 1000.0f, Game.FogNearest, "Fog Near"));
             // STRING: BIONICLE 0x5cccc4
             eduiMenuAddItem(FogEdMenu, eduiItemSliderCreate(1, &DAT_006052ec, 0, cbEdFogFar, 0.1f, 1000.0f, Game.FogFarthest, "Fog Far"));
-            sprintf(buf, "Fog - %d,%d,%d,%d", Game.FogColour & 0xff, (Game.FogColour >> 8) & 0xff, (Game.FogColour >> 16) & 0xff, Game.FogColour >> 24);
+            sprintf(buf, "Fog - %d,%d,%d,%d", Game.FogColour & 0xff, (Game.FogColour >> 8) & 0xff, (unsigned short)(Game.FogColour >> 16) & 0xff, Game.FogColour >> 24);
             NuStrCpy(FogEdMenu->title, buf);
         }
     }

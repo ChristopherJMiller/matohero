@@ -283,12 +283,9 @@ void *NuMemFileAddr(NUFILE fh) {
 
 // FUNCTION: BIONICLE 0x566130
 __inline int NuMemFileWrite(NUFILE fh, void *data, int size) {
-    int left;
-
     fh -= 0x400;
-    left = memfiles[fh].end - memfiles[fh].curr + 1;
-    if (left < size) {
-        size = left;
+    if (memfiles[fh].end - memfiles[fh].curr + 1 < size) {
+        size = memfiles[fh].end - memfiles[fh].curr + 1;
     }
     if (size != 0) {
         memcpy(memfiles[fh].curr, data, size);

@@ -22,7 +22,8 @@ SpecialObj::SpecialObj(NUHSPECIAL SpecialHandle, bool instance) {
     Body = 0;
     VuMtx M;
     NuMtxCopy((NUMTX *)&M, NuSpecialGetDrawMtx(&Handle));
-    Scale[0] = ((VuVec *)&M.m[0][0])->Magnitude();
+    VuVec *row = (VuVec *)&M.m[0][0];
+    Scale[0] = row->Magnitude();
     Scale[1] = ((VuVec *)&M.m[1][0])->Magnitude();
     Scale[2] = ((VuVec *)&M.m[2][0])->Magnitude();
 }
