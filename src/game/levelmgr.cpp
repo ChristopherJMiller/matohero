@@ -6514,14 +6514,17 @@ static void ShootableDamageFn(TargetInfo *Target, int DamageAmount, int DamageTy
 // GLOBAL: BIONICLE 0x604b14
 int DAT_00604b14 = 1;
 
-/* Counts of the shootables registered, of amended ones and of ones with an amend (debug
- * counters, names ours). */
+/* Counts of the shootables registered, of amended ones and of ones with an amend (debug counters; names
+ * and linkage from the PS2: static TESTCOUNT, external AMENDED and AMEND). AMENDED and AMEND are probably
+ * volatile in the original, unproven (tools/volatile-allow.txt, tools/assumed.csv): each is incremented by an
+ * adjacent load/inc/store in an arm of its own, the register dead after (0x47d7f7, 0x47d807), where a plain
+ * write-only counter compiles to inc [mem] in the original too (0x490ee7 and seven more). */
 // GLOBAL: BIONICLE 0x6517ec
-static int DAT_006517ec;
+static int TESTCOUNT;
 // GLOBAL: BIONICLE 0x6517f0
-static int DAT_006517f0;
+volatile int AMENDED;
 // GLOBAL: BIONICLE 0x6517f4
-static int DAT_006517f4;
+volatile int AMEND;
 
 /* Sets up one shootable in Data from its init: the objects it replaces and the ones that
  * replace them (the level's specials by name, or the rigids of a cutscene), its target, its
@@ -6545,12 +6548,12 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     PUZZLE *puzz;
 
     ShootableCount++;
-    DAT_006517ec = DAT_006517ec + 1;
+    TESTCOUNT = TESTCOUNT + 1;
     if (Init->Amended != 0) {
-        DAT_006517f0 = DAT_006517f0 + 1;
+        AMENDED = AMENDED + 1;
     }
     if (Init->Amend != NULL) {
-        DAT_006517f4 = DAT_006517f4 + 1;
+        AMEND = AMEND + 1;
     }
     Data->Init = Init;
     Data->NumOriginalObj = 0;
