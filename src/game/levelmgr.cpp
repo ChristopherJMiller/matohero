@@ -4841,7 +4841,11 @@ void LevelManager::FindPuzzles(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 seg->ConstractCollisionSpline = NULL;
             } else if (GenSplineFind(LEV->Scene, seg->ConstractCollisionSplineName, &Spline) != 0) {
                 // STRING: BIONICLE 0x5d30f8
-                seg->ConstractCollisionSpline = GenerateBioSpline(&Spline, 0, NuStrIStr(seg->ConstractCollisionSplineName, "Closed") ? 1 : 0, 0, 0.0f, Buffer, BufferEnd);
+                if (NuStrIStr(seg->ConstractCollisionSplineName, "Closed")) {
+                    seg->ConstractCollisionSpline = GenerateBioSpline(&Spline, 0, 1, 0, 0.0f, Buffer, BufferEnd);
+                } else {
+                    seg->ConstractCollisionSpline = GenerateBioSpline(&Spline, 0, 0, 0, 0.0f, Buffer, BufferEnd);
+                }
             }
             if (seg->TriggerBoundsName == NULL || GenSplineFind(LEV->Scene, seg->TriggerBoundsName, &Spline) == 0) {
                 seg->TriggerBounds = NULL;
