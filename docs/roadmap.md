@@ -1429,6 +1429,29 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2827.
 
   6277.
+- **Round 45 (2026-12-16): functions at 90-95%, last read by hand in round 30 (four workers, 49 functions).**
+  Same exclusions as round 44.
+  - **Four new exact matches:**
+    - **PicInPic::FindPipWindow**, 91% -> exact: the PS2's one `Window` local, set before the `Id` test, and the
+      free-window search inline (GetFreeWindow's body).
+    - **FPSPlayer::ProcessCharacters**, 91% -> exact: `SetupCharacterFromSlot(GetNextCharacterSlot())` written in
+      each arm that takes the next slot, in place of one shared call after them.
+    - **Action_HideFromPlayer**, 92% -> exact: a local the PS2 doesn't list removed, and an inner `return 0` that
+      falls to the same final return.
+    - **DownloadManager::Initialise**, 91% -> exact: the PS2's inlined FaceResidentManager::InitialiseOnce.
+  - **Four new effective matches:** Creature::TargetDamage (one store's position), GUI_DrawHitZone (a local the
+    PS2 doesn't list), GUI_DrawTempNeedle (one read's position) and LevelEditor::DrawInfoText (the row counted
+    in eighths, as in the sibling DrawButtonText).
+  - **No behaviour differences** were found in the 49 functions, and nothing was held.
+  - **The engine group's thirteen are unchanged:** register choice, `inc mem`, loop rotation and jump-table arm
+    placement.
+  - **Leads for later:**
+    - The inline Memory::Alloc keeps the pool head and the block in one register, where the original uses two.
+      It affects RigidBody::SetSpecial, DynoScene::AddShape, CompoundGeom::Clone and AddAgent.
+    - FPSPlayer::FPSPlayer needs Creature as a real base class (the PS2 declares `FPSPlayer : Thing, Creature`).
+  - Smoke passed, with coverage 2829.
+
+  6285.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

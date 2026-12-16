@@ -3910,6 +3910,25 @@ exact; `tools/permute.py` automates some of them.
       use and a `break` was exact, where a do-while with an `n = i + 1; i = n` copy pair was not.
     - **A constant equal to one of our addresses** is labelled as that symbol by reccmp, which turns exact into
       effective with no source change (LoadFixPirakaGoldMaterialScene's `0x428000`).
+  - **Round 45 (2026-12-16).** Functions at 90-95%.
+    - **Locals the PS2 doesn't list cost 5-8 points each** at this level too (`pai` in HideFromPlayer, `style`
+      in GUI_DrawHitZone, FindPipWindow's call to a helper the PS2 inlines). Check the locals against the PS2
+      first.
+    - **A stdump entry listing `this` of another class with the caller's arguments** (`FaceResidentManager *this,
+      Buffer, _Parent`) is an inlined member: an inline member makes MSVC evaluate the arguments before the store
+      and keeps `this` in a register (DownloadManager::Initialise exact). This is round 44's ProcessAnims lever.
+    - **A shared tail call after arms that reassign its argument:** writing `Setup(GetNext())` in each such arm
+      moves `mov ecx, esi` ahead of the push as the original has it (ProcessCharacters exact).
+    - **An inner `return 0` right before the function's final `return 0`** can go: MSVC then keeps separate
+      tails, and jumps land on the last copy as in the original (HideFromPlayer exact).
+    - **A loop row in the sibling function's units.** A pixel-space `y` stepped by `dy * 8` became a row counted
+      in eighths (`y += dy`, used as `yoff + y * 8`), which gives the original's hoisted `dy << 3` (DrawInfoText
+      +9). The positions are the same.
+    - **A read's position among other reads decides x87 against integer copies:** `temp = ptr->Float` placed
+      before two loads from the same object is copied through integer registers into its slot, as in the original
+      (GUI_DrawTempNeedle +6).
+    - **The operand order of a standalone float sum** changed the load order in one function (GUI_DrawHitZone) and
+      nothing in its neighbour (GUI_DrawTempNeedle). Try it, but don't expect it.
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
