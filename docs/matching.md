@@ -3733,6 +3733,8 @@ exact; `tools/permute.py` automates some of them.
     - **The game's main thread runs the x87 at single precision.** Its D3D9 device is created without
       D3DCREATE_FPU_PRESERVE. A float kept on the x87 stack on one side and stored and reloaded on the other
       gives the same value there. A product or sum grouped differently still gives a different value.
+      **Other threads do not** (round 60): the background loading thread (bgproc_pc.c) keeps the default
+      53-bit precision, and a rounding difference in code it runs changed the smoke run (ConvexMesh::SupportPoint).
     - **`fgroup.py --products` follows the x87 stack through forward jumps** to code reached only by jumps that
       agree on its depth. A stored and reloaded product is counted again at each reload, so one function can
       show many unpaired copies of one chain; the product is judged once, at its store.
@@ -4259,6 +4261,39 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 60 (2026-12-17).** Second looks at low-score functions (30-70%) with earlier passes.
+    - **The x87 precision is per thread.** The main thread runs at single precision (D3D sets it when it creates
+      the device). The background loading thread (bgproc_pc.c's bgThreadMain) keeps Windows' default 53-bit
+      precision. ConvexMesh::SupportPoint's old transform added the translation to the sum on the x87 stack; the
+      original stores the sum and adds it afterwards. That is the same grouping, but a different rounding at 53
+      bits. The smoke run showed it: with the original's form, the level loaded about 9 s sooner and the loading
+      screen's second image was no longer reached (bisected to that commit; a control run of the old code kept
+      the old timing). So a float stored and reloaded on one side only is a behaviour difference in code the
+      loading thread can run (level setup, physics during loading). For a function that runs only on the main
+      thread, it is still value-neutral.
+    - **MSVC 7.1 unrolls small constant-trip `for` loops itself** (4, 8 and 10 trips here). Write the PS2's loop,
+      not a macro or a do/while stand-in, which also hide a test the original repeats per piece
+      (DayNightStuff::Process 60% -> 78%). `while (x >= 100) { x -= 100; n++; }` gives the original's
+      reciprocal-multiply quotient loops where hand-written divisions don't (FPSPlayer::DropLegoPickups).
+    - **`x = a > 15 ? 15 : a;` assigned once gives the register select** (`mov reg, 15; jg; mov reg, other`) that
+      an if/else storing to an array element doesn't (DropLegoPickups 90% -> 93%).
+    - **An inlined VuVec::operator= lets MSVC forward a constant store** (`look.w = 1.0f`) into the copy. A
+      whole-row V128 copy reads the vector back, as the original does (WaterArc::Render 68% -> 83%).
+    - **A loop entered through its own `if`, with the alternative as its `else if`,** gives the flag value the
+      original knows at each exit (StateAnimEvaluate 58% -> 69%).
+    - **The PS2's reuse of its trig locals** for a second line moved the induction variable to the original's
+      (k + 0x6000; EdDrawSphere 57% -> 76%).
+    - **Store an operator result straight into its destination and copy the temporary from it** where the
+      original does (`Bullet->RayDir = -*Mz; Temp = Bullet->RayDir;`), and give a debug block the local the PS2
+      lists for it (WeaponManager::ProcessBullets: frame 0x3d4, as in the original).
+    - **A helper the original calls out of line in some functions and expands in others** brings its buffer into
+      the expanding function's frame (GUI_DrawTextTicker: RemapLevelName's temp[64]). The round 59 lever fixes
+      the call; the frame then shows what else is missing.
+    - **reccmp's diff stops at our function's length,** so code at the end can look missing from ours when both
+      have it (FireBullet's tail).
+    - **Didn't pay:** flipping each product's operands alone (SupportPoint's last two fmuls); declaration orders
+      for a register choice among locals with equal use counts (charbaseInit); a block sized to fill the
+      original's frame (stencil shadows: padding, not done).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns

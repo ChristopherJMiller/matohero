@@ -1864,6 +1864,58 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2846.
 
   6352.
+- **Round 60 (2026-12-17): low-score functions with earlier passes.** These are the 49 uncounted functions at
+  30-70% named three or more times in commit messages (round 59 took those named at most twice). The brief was
+  round 59's behaviour-first, structure-first pass, with each function's history read first. The four workers
+  were split by file:
+  - game code (16): weapons, splines, the FPS player, rooms, the shop, the HUD, day and night, the text ticker;
+  - DynoSDK physics (12): support points, contact manifolds, clipping, joints, GJK;
+  - AI scripts, the editors, cut-scene state animation, 3D text, the character system, VFX and debris (10);
+  - engine code (11): stencil shadows, the shader lexer, lookup and keys, animation curves, the RNC unpacker.
+  - **New count, +2:**
+    - **ShaderLexicalReader::Next, 49.5% -> exact:** the digit-class test as a commented inline on the table
+      entry, `((unsigned)v >> 1) & 1`, gives the original's `movsx; shr; test al, 1`.
+    - **ConvexMesh::SupportPoint, 50.1% -> 95.0%,** counted as proven the same code: its inline vertex transform
+      stores the three sums and adds the translation row afterwards, as the original does.
+  - **SupportPoint's change shows in the smoke run, and it moves ours to the original's behaviour.** The level
+    loads about 9 s sooner (137 s against 146 s), and the loading screen's second image (GUI_GetTextureNow1) is
+    no longer reached. A control run of round 59's code under the same conditions kept the old timing.
+    Bisecting the four merges, then r60d's three commits, isolated the SupportPoint commit. On the main thread,
+    which runs the x87 at single precision, old and new give the same values. The background loading thread
+    (bgproc_pc.c's bgThreadMain) keeps the default 53-bit precision, and there rounding the sum before adding
+    the translation changes the result. The new code's instructions are the original's except for two commuted
+    products and the epilogue order, so the new timing is the original's. docs/matching.md, Round 60, has the
+    rule this qualifies.
+  - **Other gains:** FPSPlayer::DropLegoPickups 68.2% -> 92.7% (the PS2's while loops and a conditional
+    expression in place of hand-written quotients and stand-in locals), DayNightStuff::Process 59.9% -> 78.1%
+    (the PS2's for loops in place of a macro and do/while stand-ins), WaterArc::Render 68.3% -> 82.7%,
+    EdDrawSphere 57.2% -> 75.6% (the PS2's reuse of its trig locals), StateAnimEvaluate 57.8% -> 69.4% (the
+    forward loop wrapped in its own if), Joint::PlaneSpace 68.6% -> 75.0%, PCStencilCylinder 54.4% -> 58.6%
+    (the ring corners in the frame block's slot where the original keeps them), WeaponManager::ProcessBullets
+    64.9% -> 66.9% (frame 0x3d4, as in the original), GUI_DrawHealthIcon 62.6% -> 65.5%, ClipQuadToBoxFace
+    32.8% -> 34.6%.
+  - **No behaviour bug was found by reading.** For NuPPUnpack, NuPCShaderLookup, PCStencilEllipsoid and
+    PCStencilCylinder, random inputs run through the original's bytes and ours under Wine (3000 to 300000 each)
+    found no mismatch.
+  - **Leads:**
+    - **GUI_DrawTextTicker:** the original calls RemapLevelName out of line from it (0x463885), as
+      GUI_GetLevelToUnlock does; only GUI_GetStatusUnlockedLevel expands it. Calling it there takes the frame
+      from 0x30 over to 0x10 under, but the score falls to 57.8% until the original's other 16 bytes of locals
+      are found. Held, with the work in progress.
+    - **ConvexMesh::SupportFeature:** a reference to Normals[i] gives the original's two induction pointers
+      (86.7%), but the original's unrolled body sums (x + z) + y and its tail loop (z + y) + x. Held.
+    - **NuShaderObjectKeyGenerate3:** the original keeps repeated stores to k+0x19 in its unrolled loops, which
+      MSVC deletes from ours.
+    - **Frames:** RenderCapsule is 0x30 short of the original's (the PS2 lists Qb and Rb, which ours lacks);
+      HingeJoint::AddConstraints is 0x10 over (W1 and W2 may share one VuVec); PCStencilEllipsoid and
+      PCStencilCylinder lack blocks that only padding fills so far (held).
+    - TerrainCharacter::Move's slot sharing (mindist2 with move, sum2 with Mag) and jump threading.
+  - **Workers handed back after 26-52 minutes,** and after 2-31 minutes when sent back. A fresh worker on the
+    text ticker and the two largest game functions ran 53 minutes.
+  - Smoke passed twice, with coverage 2845. GUI_GetTextureNow1 is no longer called, since the level loads before
+    the loading screen's second image. One run's route missed the shop door; the rerun entered the shop.
+
+  6319.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
