@@ -1671,11 +1671,12 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
         if (SubName != NULL) {
             SubName += 6;
             Terminator = NuStrIStr(SubName, (char *)L"?");
-            if (Terminator != NULL) {
+            if (Terminator == NULL) {
+                RegenPuzzle = DAT_006517c0->FindPuzzleByName(SubName);
+            } else {
                 NuStrNCpy(RegenPuzzleName, SubName, Terminator - SubName + 1);
-                SubName = RegenPuzzleName;
+                RegenPuzzle = DAT_006517c0->FindPuzzleByName(RegenPuzzleName);
             }
-            RegenPuzzle = DAT_006517c0->FindPuzzleByName(SubName);
             if (Game.GenFlags[0x7f] == 0) {
                 Valid = 0;
             }
@@ -2056,12 +2057,10 @@ void PickupManager::GenerateDynamicEllipse(DYNAMICPICKUPINIT *InitData) {
         }
     }
     if (Game.GenFlags[0x42] == 0) {
-        InitData->NumColLego[0] += InitData->NumZamorSpheres[0];
-        InitData->NumZamorSpheres[0] = 0;
-        InitData->NumColLego[1] += InitData->NumZamorSpheres[1];
-        InitData->NumZamorSpheres[1] = 0;
-        InitData->NumColLego[2] += InitData->NumZamorSpheres[2];
-        InitData->NumZamorSpheres[2] = 0;
+        for (int i = 0; i < 3; i++) {
+            InitData->NumColLego[i] += InitData->NumZamorSpheres[i];
+            InitData->NumZamorSpheres[i] = 0;
+        }
         Temp = InitData->NumRandomLego;
         if (Temp > 15) {
             Temp = 15;

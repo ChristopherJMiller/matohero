@@ -3578,7 +3578,7 @@ void Creature::UpdateAnimState() {
             charbaseRequestJoint(CharInst, cdata->LookJoints[i].JointId, (charjointfn *)Creature::JointLookAtCallback, &LookJoints[i]);
         }
     }
-    if (CharInst->cd->obj->num_joints < 0x200 - DAT_0063fd10) {
+    if (0x200 - DAT_0063fd10 > CharInst->cd->obj->num_joints) {
         EvalMtxArray = &EvalMtxBuffer[DAT_0063fd10];
         DAT_0063fd10 += CharInst->cd->obj->num_joints;
     } else {
