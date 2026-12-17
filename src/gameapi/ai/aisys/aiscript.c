@@ -1071,18 +1071,24 @@ static int AiEvalExpressionNameLoopup(char *varname, float *f, int *i) {
 // FUNCTION: BIONICLE 0x4d28d0
 float AIParamToFloatEx(AIPACKET *ai, AISCRIPTPROCESS *processor, char *param) {
     char *c;
+    int isnumber;
     float val;
 
+    isnumber = 1;
     for (c = param; *c != 0; c++) {
         if (*c < -0x2d || *c > '9' || *c == '/') {
-            AiEvalExpressionProcessor = processor;
-            AiEvalExpressionPacket = ai;
-            val = NuRDPFVar(param, AiEvalExpressionNameLoopup);
-            AiEvalExpressionProcessor = NULL;
-            return val;
+            isnumber = 0;
+            break;
         }
     }
-    return NuAToF(param);
+    if (isnumber) {
+        return NuAToF(param);
+    }
+    AiEvalExpressionProcessor = processor;
+    AiEvalExpressionPacket = ai;
+    val = NuRDPFVar(param, AiEvalExpressionNameLoopup);
+    AiEvalExpressionProcessor = NULL;
+    return val;
 }
 
 typedef union uAlwaysTrue_u {

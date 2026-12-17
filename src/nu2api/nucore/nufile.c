@@ -836,10 +836,13 @@ int NuDatFileLoadBufferLSN(NUDATHDR *ndh, char *fname, void *mem, int buffsize) 
     int flen;
     int uplen;
     int ofs;
+    int offset;
 
     if (nufile_lsn_allowed && ndh->start_lsn && buffsize >= 0x800 && ndh->dfhandle == 0) {
         ix = NuDatFileFindTree(ndh, fname);
         if (ix >= 0) {
+            /* The PS2's `offset` (its stdump entry for this function): read here, used only by the PS2's sector assert. */
+            offset = ndh->finfo[ix].foffset;
             if (ndh->finfo[ix].ppack) {
                 flen = ndh->finfo[ix].flen;
                 uplen = ndh->finfo[ix].uplen;

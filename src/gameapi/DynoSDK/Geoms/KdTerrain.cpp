@@ -88,36 +88,24 @@ void KdTerrain::UpdateMinMax() {
 
 // FUNCTION: BIONICLE 0x59b9f0
 void KdTerrain::CalcualteMinMax() {
-    Min.x = FLT_MAX;
-    Min.y = FLT_MAX;
-    Min.z = FLT_MAX;
-    Min.w = 1.0f;
-    Max.w = 1.0f;
-    Max.x = -FLT_MAX;
-    Max.y = -FLT_MAX;
-    Max.z = -FLT_MAX;
+    Min.Set(FLT_MAX, FLT_MAX, FLT_MAX);
+    Max.Set(-FLT_MAX, -FLT_MAX, -FLT_MAX);
     for (int i = 0; i < NumBuckets; i++) {
         VuVec bmin, bmax;
         bmin = Buckets[i].Min;
         bmax = Buckets[i].Max;
-        Min.x = bmin.x > Min.x ? Min.x : bmin.x;
-        Max.x = Max.x > bmax.x ? Max.x : bmax.x;
-        Min.y = Min.y < bmin.y ? Min.y : bmin.y;
-        Max.y = Max.y > bmax.y ? Max.y : bmax.y;
-        Min.z = Min.z < bmin.z ? Min.z : bmin.z;
-        Max.z = Max.z > bmax.z ? Max.z : bmax.z;
+        Min[0] = bmin[0] > Min[0] ? Min[0] : bmin[0];
+        Max[0] = Max[0] > bmax[0] ? Max[0] : bmax[0];
+        Min[1] = Min[1] < bmin[1] ? Min[1] : bmin[1];
+        Max[1] = Max[1] > bmax[1] ? Max[1] : bmax[1];
+        Min[2] = Min[2] < bmin[2] ? Min[2] : bmin[2];
+        Max[2] = Max[2] > bmax[2] ? Max[2] : bmax[2];
     }
-    if (Max.x - Min.x < 0.001f) {
-        Max.x += 0.001f;
-        Min.x -= 0.001f;
-    }
-    if (Max.y - Min.y < 0.001f) {
-        Max.y += 0.001f;
-        Min.y -= 0.001f;
-    }
-    if (Max.z - Min.z < 0.001f) {
-        Max.z += 0.001f;
-        Min.z -= 0.001f;
+    for (int j = 0; j < 3; j++) {
+        if (Max[j] - Min[j] < 0.001f) {
+            Max[j] += 0.001f;
+            Min[j] -= 0.001f;
+        }
     }
 }
 
