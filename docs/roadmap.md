@@ -1790,6 +1790,40 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2846.
 
   6340.
+- **Round 58 (2026-12-17): functions with little recorded attention.** These are 60 uncounted functions at
+  70% or more, named at most twice in the whole git log's commit messages and not touched in rounds 56-57 (97
+  qualified; the top 15 by score in each area). The four workers were split by file, so none shared one:
+  - the in-game GUI, GUI maker, loading screen and sound manager;
+  - creatures, AI scripts and character code;
+  - the built-in editors and real-time lighting tools;
+  - engine code, with the level manager's shootables and the dynamic pickups.
+  - **New count, +2:**
+    - **EdDrawCube, 97.5% -> exact:** each corner assigned as `VuVec(x, y, z, 0.0f)`, the PS2's form. Its stdump
+      lists no -Radius local, only the inlined constructor's temporaries per point. Each inlined call's
+      parameters are separate values, so MSVC holds -Radius in three registers, as the original does. The
+      worker's first form (three same-valued locals) was turned down as a stand-in.
+    - **eduicbRenderGreyPick, 95.5% -> 98.0% (effective):** through its callee eduiRenderGradBar, 69.9% ->
+      85.4%, written with the original's in-place shift of w and x << 4 at each use. eduicbRenderGradPick
+      +0.7. eduicbRenderSelWithClipColour dropped 96.8% -> 94.0% (approved by Chris; see Decisions).
+  - **Other gains:** SoundVoiceManagerPC::UpdateVoices 93.1% -> 94.7% (a local declared with its zero
+    initialiser in its block), NewStatusAchievements::SubProcess +0.2 (two independent stores in the original's
+    order).
+  - **No behaviour difference in the 60.** In NuRndrBurstObjEnd the original rereads geom->mtl before the
+    specular-matrix call where ours reads it early. Only stores through another pointer and calls lie between
+    the two reads, so the value is the same.
+  - **The kept-live scale stays unsolved** (docs/matching.md, the "Unsolved" bullet). All three functions that
+    show it (ProcessPush, GenerateDynamicEllipse_, NewStatusAchievements::SubProcess) were in this round. Round
+    22's ScaleRow3 helper did not reproduce it. A fourth use of the scale does, but the original has no such use.
+  - **Held:** edppSaveEffects' per-arm name push (89.2% against 91.6%), SetCutscene without its `type` local
+    (the PS2 lists only i and j; 63.2% against 82.5%), and a float temporary in NewStatusAchievements::SubProcess
+    (94.1%, not in the PS2's locals). All three are in build/scratch/held/.
+  - **What is left in most of the 60:** register choice, slot order, block layout and constant-register
+    sharing. permute.py found nothing on about 30 of them.
+  - **Workers handed back after 25-40 minutes** and after 5-22 minutes more when sent back. The pool of
+    least-reviewed functions at 70%+ now yields little: 2 counted from 60.
+  - Smoke passed, with coverage 2846.
+
+  6342.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6511,6 +6545,11 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Decisions
 
+- **2026-12-17 (round 58), asked with the question tool: eduiRenderGradBar's rewrite is merged with one
+  drop.** eduicbRenderSelWithClipColour goes 96.83% -> 94.02% (uncounted either way; its residue is GradBar's
+  register convention). In exchange eduicbRenderGreyPick becomes an effective match (+1 counted), GradBar goes
+  69.9% -> 85.4% and eduicbRenderGradPick +0.7. The values computed are unchanged. Merged with
+  `BH_ALLOW_DROP=0x4f7be0`.
 - **2026-12-17 (round 56), asked with the question tool: CalculateRightIntersection's parameter reorder is
   merged.** The dead store `t = cnx3to2->xzdist` is removed. To keep cnx3to2 in ebx, as the original passes it,
   cnx3to2 is declared sixth rather than in the PS2's third place. MSVC gives the later-declared of two tied

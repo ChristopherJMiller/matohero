@@ -4215,6 +4215,27 @@ exact; `tools/permute.py` automates some of them.
     - **A data symbol named differently in an `lea`** (`sfx_name[1019][0]` against `[1019][8]`) can be the same
       address expression (`sfx_filename - 0x40`) with a different gap between two arrays: check the instruction
       before it before calling it a behaviour difference (fnAudioSample).
+  - **Round 58 (2026-12-17).** First passes over functions named at most twice in commit messages.
+    - **Several registers holding the same value** (-Radius in ecx, esi and edi) can be an inlined constructor
+      or helper called per element: its parameters are separate values. `Points[i] = VuVec(x, y, z, 0.0f)` made
+      EdDrawCube exact. The PS2's stdump shows it: the callee's locals (fx, fy, fz, V128 temporaries) repeat per
+      call. Don't add same-valued locals instead. The 3-argument VuVec constructor and `Set` write w = 1.0f:
+      use the 4-argument form where w stays 0.0f.
+    - **A value converted once into a float local can be converted at each use instead:** `(float)w` after an
+      in-place `w <<= 4` gives the original's `shl [esp+N],4; fild [esp+N]`, and `x << 4` at each use its copy
+      of x (eduiRenderGradBar 69.9% -> 85.4%, and its caller eduicbRenderGreyPick to effective).
+    - **A local declared with its initialiser inside its block** (`LONG volume = 0;`) stores the zero where
+      the original does, after an earlier push, where a function-scope local assigned in the block stores it
+      first (UpdateVoices +1.6).
+    - **A register parameter set by the callee's weighted uses** does not follow statement order, store order
+      or signature order (eduiRenderGradBar: all six orders of x, c0 and c1 tried, with the callers changed to
+      match).
+    - **A bitfield test:** `if (bf)` gives `test byte [m], k`; `0 != bf` loads the whole dword (UpdateAttack).
+      Here the shorter code shifted alignment and lowered the score until the register order is fixed.
+    - **Didn't pay:** the PS2's duplicated tail arm (FindNearbyObject: the prologue's zero register changed),
+      `for (; *p; p++)` for a loop-head reload (CRC_ProcessStringIgnoreCase), an `if (p) do {} while (p)` wrap
+      where the original's null test already goes to the epilogue (rtlApplySetScaleLoop), and per-arm
+      temporaries for a sum stored once after the arms (GUIWindow::Animate, 50.7%).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
@@ -5659,7 +5680,13 @@ exact; `tools/permute.py` automates some of them.
 - **Unsolved: `fld z; fmul st(1); fstp; fstp st(0)` on the last of three scaled components,
   against our in-place `fmul [mem]`** (`CreatureManager::ProcessPush`,
   `PickupManager::GenerateDynamicEllipse_`, `NewStatusAchievements::SubProcess`). A named local,
-  a block-scoped local and an inline in-place helper didn't change it.
+  a block-scoped local and an inline in-place helper didn't change it. Round 58 (all three tried again):
+  round 22's ScaleRow3 and ScaleRow3b out of place, in both operand orders and with the scale expression at
+  the call; a 3-iteration loop; a one-component by-value helper; the VuVec operators; a 4-component helper.
+  None changed it. A fourth use of the scale (`Impulse.w = Temp.w * s`) does give the original's explicit
+  pop (GenerateDynamicEllipse_ 96.81%), but the original stores no w there. The opposite residue, ours keeping
+  the value live where the original ends with `fmul [mem]`, is in GUI_DrawBossHealthIcon (barHeight); inlining
+  barHeight at one or every use did not fix it.
   - Fixing one hunk can shift code size and drop the original's loop-head padding
     (`jmp; lea esp, [esp]`), lowering the score until the other size differences are fixed.
 
