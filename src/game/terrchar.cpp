@@ -782,7 +782,6 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
 // FUNCTION: BIONICLE 0x4aaa70
 int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDir, float MoveMag, int SlideFlags) {
     RayResult Result;
-    VuVec TempDir;
     float ToFi;
     float RemainingToMoveDist;
     int Exit;
@@ -795,7 +794,7 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
     float fMag;
 
     VuVec TempPos = *Pos;
-    TempDir = *MoveDir;
+    VuVec TempDir = *MoveDir;
     RemainingToMoveDist = MoveMag;
     Depth = 3;
     Exit = 0;

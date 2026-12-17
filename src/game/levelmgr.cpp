@@ -1536,6 +1536,14 @@ void LevelManager::FindFaceOns3D(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     }
 }
 
+/* Func_405800 as the inline the PS2 has here and in UpdateSFX. */
+static __forceinline int CinematicInProgress(CutSceneManager *m) {
+    if ((m->Field0ac != NULL && m->Field0ac->cutscene->cameras != NULL) || m->Field0a0 != 0 || m->Field0a4 != NULL) {
+        return 1;
+    }
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x472810
 void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
     short DeltaAngZ;
@@ -1578,22 +1586,24 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
         break;
     case 1:
         cut = (char *)theCutSceneManager->Field0ac;
-        if ((cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0) && theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == 0) {
+        if (CinematicInProgress(theCutSceneManager)) {
+            if (cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0) {
+                dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
+                dot1 = (Rel.z * DAT_00652cbc->UseCamMtx.m[0][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[0][0];
+                dot2 = (Rel.z * DAT_00652cbc->UseCamMtx.m[1][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
+                Temp = NuAtan2D(dot2 + dot1, dot0);
+            } else {
+                cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)(cut + 0x58) + 0x10) + 4) +
+                                        *(char *)(*(char **)(cut + 0x9c) + 9) * 0x50);
+                dot0 = (cutcam.m[2][2] * Rel.z + cutcam.m[2][0] * Rel.x) + cutcam.m[2][1] * Rel.y;
+                dot1 = (cutcam.m[0][2] * Rel.z + cutcam.m[0][0] * Rel.x) + cutcam.m[0][1] * Rel.y;
+                dot2 = (cutcam.m[1][2] * Rel.z + cutcam.m[1][0] * Rel.x) + cutcam.m[1][1] * Rel.y;
+                Temp = NuAtan2D(dot2 + dot1, dot0);
+            }
+        } else {
+            dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
             dot1 = (Rel.z * DAT_00652cbc->UseCamMtx.m[0][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[0][0];
             dot2 = (Rel.y * DAT_00652cbc->UseCamMtx.m[1][1] + Rel.z * DAT_00652cbc->UseCamMtx.m[1][2]) + Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
-            dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
-            Temp = NuAtan2D(dot2 + dot1, dot0);
-        } else if ((cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0)) {
-            dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
-            dot1 = (Rel.z * DAT_00652cbc->UseCamMtx.m[0][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[0][0];
-            dot2 = (Rel.z * DAT_00652cbc->UseCamMtx.m[1][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
-            Temp = NuAtan2D(dot2 + dot1, dot0);
-        } else {
-            cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)(cut + 0x58) + 0x10) + 4) +
-                                    *(char *)(*(char **)(cut + 0x9c) + 9) * 0x50);
-            dot0 = (cutcam.m[2][2] * Rel.z + cutcam.m[2][0] * Rel.x) + cutcam.m[2][1] * Rel.y;
-            dot1 = (cutcam.m[0][2] * Rel.z + cutcam.m[0][0] * Rel.x) + cutcam.m[0][1] * Rel.y;
-            dot2 = (cutcam.m[1][2] * Rel.z + cutcam.m[1][0] * Rel.x) + cutcam.m[1][1] * Rel.y;
             Temp = NuAtan2D(dot2 + dot1, dot0);
         }
         DeltaAngZ = Temp * -2 - FaceOn->Data;
