@@ -2343,7 +2343,8 @@ lever.
       signatures (struct members come through empty, and unions aren't supported).
 - [x] **Library code out of the score.** `tools/progress.py` counts only code below
       the CRT (`0x5b4a34`), and since 2026-12-17 the engine block linked after it (`0x5c4fe0`-`0x5c51d8`);
-      `WinMainCRTStartup` is in reccmp's report ignore list.
+      `WinMainCRTStartup` is in reccmp's report ignore list. Since 2026-12-17 reccmp's library entries
+      (`// LIBRARY:` markers) are left out of both totals wherever they are.
 - [x] **Progress page.** `tools/progress.py` regenerates `docs/progress.md`: functions
       and bytes matched, per original module, with a dated history.
 - [x] **Run the original game under Wine.** `tools/rungame` (setup redoes the
@@ -6586,6 +6587,21 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Decisions
 
+- **2026-12-17 (after round 59), asked with the question tool:**
+  - **Library code leaves the count.** progress.py had excluded library code by address only, so 33 entries
+    with `// LIBRARY:` markers below the CRT were in the totals and 32 counted: 16 linker-made import thunks
+    (D3DX, Direct3D, DirectSound, DirectInput, XInput) and 17 standard-library entries (`std::basic_string`,
+    `std::vector`, `std::logic_error`, `std::fill`, `std::copy_backward`). They now leave both totals, with
+    the three Ghidra fragments inside `std::basic_string::_Copy`: 6352/6828 to 6317/6792 (2126 bytes out of
+    the total, 2021 out of the matched). progress.py prints what it leaves out and warns on a library entry
+    that is neither an import thunk nor `std::` code. A Fable audit found it sound; its fixes are in (the
+    fragments file, the report line, wording, a note under the history table). Open, for a later decision:
+    the D3DX SDK header's inline `D3DXVECTOR4` constructors (`0x585960`, counted; `0x558e40`) and the
+    compiler-generated `` `vector constructor iterator' `` (`0x401090`, counted) carry no library marker
+    but are the same kind of code. Fragments of an uncounted library entry would stay in the total; there
+    are none today.
+  - **The static initialisers stay out.** The about 52 compiler-generated static initialisers and atexit
+    destructors past the EH funclets are generated, not written: not annotated, not counted.
 - **2026-12-17 (after round 58), asked with the question tool: the engine code linked after the CRT is
   counted.** `nugamma.c` and `nudbgprint.c` sit at `0x5c4fe0`-`0x5c51d8`, between the CRT's last function
   (`__strdup`) and the `RtlUnwind` import thunk; all eight functions there were already exact. progress.py's

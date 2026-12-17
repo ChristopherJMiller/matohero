@@ -3,8 +3,8 @@
 
 Counts against the game + engine code only: every function Ghidra found below
 the statically linked CRT or in the engine block linked after it (LATE_ENGINE;
-ghidra/export/functions.csv), plus annotated functions Ghidra
-missed. Functions are grouped into
+ghidra/export/functions.csv), plus annotated functions Ghidra missed; reccmp's library
+entries and their fragments are then left out. Functions are grouped into
 original modules through orig/ps2proto/pc_objects.csv when it exists.
 
   tools/progress.py            run reccmp, rewrite docs/progress.md, print the summary
@@ -164,10 +164,6 @@ def main():
         if a + funcs[a] <= o + our_size:
             status[a] = "effective"
             fragments.append((a, funcs[a], o))
-    if args.list:
-        with open(args.list + ".fragments", "w") as f:
-            for a, n, o in fragments:
-                f.write(f"{a:#x} {n} inside {o:#x}\n")
     # Partial functions tools/dfequiv.py proves to behave the same. Counted as effective when the
     # code is also the same (dfequiv.same_code: only order, naming and register/x87 copies
     # differ): the second audit's recommendation, 2026-12-03, after two Fable audits, a game run
@@ -198,6 +194,30 @@ def main():
                     proven_layout.add(a)
                 elif ok and not same:
                     equivalent.add(a)
+    # reccmp's library entries (`// LIBRARY:` markers: the linker's import thunks and standard-library
+    # header code) are not the project's source, so they leave both totals, with the Ghidra fragments
+    # found inside them (approved by Chris, 2026-12-17; docs/roadmap.md, Decisions). They leave only
+    # here, after the status pass (which skips addresses not in funcs) has given them a status and the
+    # fragment pass has assigned their fragments to them. A removed entry that is neither an import
+    # thunk (`jmp [mem]`, FF 25) nor named std:: is reported, in case a marker is on project code.
+    names = {int(e["address"], 16): e["name"] for e in entries}
+    library_entries = {int(e["address"], 16) for e in entries if e.get("library") and int(e["address"], 16) in funcs}
+    library_fragments = {a for a, n, o in fragments if o in library_entries}
+    library = library_entries | library_fragments
+    library_bytes = sum(funcs[a] for a in library)
+    for a in sorted(library_entries):
+        if orig.read(a, 2) != b"\xff\x25" and "std::" not in names.get(a, ""):
+            print(f"warning: library entry {a:#x} {names.get(a)} is neither an import thunk nor std:: code")
+    for a in library:
+        funcs.pop(a, None)
+        status.pop(a, None)
+    fragments = [f for f in fragments if f[0] not in library]
+    for proven in (equivalent, proven_same, proven_layout):
+        proven -= library
+    if args.list:
+        with open(args.list + ".fragments", "w") as f:
+            for a, n, o in fragments:
+                f.write(f"{a:#x} {n} inside {o:#x}\n")
     excluded, assumed = read_assumed()
     for a in excluded:
         if status.get(a) in ("exact", "effective"):
@@ -231,6 +251,8 @@ def main():
               f"({sum(funcs[a] for a in proven_same)} bytes; {len(proven_layout)} of them up to block "
               f"layout and branch sense); proven equivalent with different "
               f"instruction forms, not counted: {len(equivalent)} ({eq_bytes} bytes)")
+    print(f"left out as library code: {len(library_entries)} reccmp library entries and "
+          f"{len(library_fragments)} fragments inside them ({library_bytes} bytes)")
     if assumed_done or excluded:
         print(f"{len(assumed_done)} counted on an assumed declaration "
               f"({', '.join(f'{a:#x}' for a in assumed_done)}; tools/assumed.csv)"
@@ -272,7 +294,7 @@ def main():
         "Counted on an assumed declaration: " + ("; ".join(f"`{a:#x}` {assumed[a]}" for a in assumed_done) or "none")
         + ". Excluded by hand (`kind=exclude`): " + (", ".join(f"`{a:#x}`" for a in sorted(excluded)) or "none") + ".",
         "",
-        "Excludes the statically linked MSVC CRT (from `0x5b4a34`), the EH funclets and the compiler-generated static initialisers and atexit destructors after it, but counts the engine code linked after the CRT (`0x5c4fe0`-`0x5c51d8`: nugamma.c, nudbgprint.c).",
+        "Excludes the statically linked MSVC CRT (from `0x5b4a34`), the EH funclets and the compiler-generated static initialisers and atexit destructors after it, but counts the engine code linked after the CRT (`0x5c4fe0`-`0x5c51d8`: nugamma.c, nudbgprint.c). Also excludes reccmp's library entries (`// LIBRARY:` markers: import thunks and standard-library header code) and the Ghidra fragments inside them: " + f"{len(library_entries)} entries and {len(library_fragments)} fragments, {library_bytes} bytes.",
         "",
         "## By module",
         "",
@@ -284,7 +306,9 @@ def main():
     ]
     for name, (n, b, dn, db) in sorted(modules.items(), key=lambda kv: (-kv[1][2], -kv[1][0])):
         lines.append(f"| `{name}` | {n} | {dn} | {100 * db / b:.1f}% |")
-    lines += ["", "## History", "", "| Date | Exact | Effective | Partial | Bytes |", "|---|---:|---:|---:|---:|"]
+    lines += ["", "## History", "", "Rows before 2026-12-17 count reccmp's library entries (about 35 functions) and leave out the",
+              "engine code linked after the CRT (8 functions); later rows the reverse.", "",
+              "| Date | Exact | Effective | Partial | Bytes |", "|---|---:|---:|---:|---:|"]
     lines += history
     OUT.write_text("\n".join(lines) + "\n")
     print(f"wrote {OUT.relative_to(ROOT)}")
