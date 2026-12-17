@@ -2315,8 +2315,8 @@ int NewStatusAchievements::SubProcess(int SkipNow) {
             SubAchievementVel.x = SUBACHTOGRIDSPEED * Dir.x;
             SubAchievementVel.y = Dir.y * SUBACHTOGRIDSPEED;
             SubAchievementVel.z = Dir.z * SUBACHTOGRIDSPEED;
-            SubAchievementVelAngY = 0.0f;
             SubStage++;
+            SubAchievementVelAngY = 0.0f;
             SubAchievementVelAngX = DELTAANGX / (fMag / SUBACHTOGRIDSPEED);
         }
         break;
