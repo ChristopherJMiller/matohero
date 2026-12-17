@@ -1271,8 +1271,6 @@ void WeaponManager::ProcessBullets() {
     VuVec Temp;
     VuVec Normal;
     VuVec down;
-    VuVec TempDir;
-    VuVec TempPos;
     int Detonate;
     int Reflected;
     int key;
@@ -1318,10 +1316,7 @@ void WeaponManager::ProcessBullets() {
                 if (Bullet->ETA < ErraticFadeTime) {
                     f = Bullet->ETA < 0.0f ? 0.0f : Bullet->ETA / ErraticFadeTime;
                 }
-                TPos.y = 0.0f;
-                TPos.x = f * Bullet->Def->ErraticDist;
-                TPos.z = -ErraticBackDist;
-                TPos.w = 1.0f;
+                TPos = VuVec(f * Bullet->Def->ErraticDist, 0.0f, -ErraticBackDist, 1.0f);
                 NuVecMtxTransform((NUVEC *)&TPos, (NUVEC *)&TPos, (NUMTX *)&Bullet->ErraticMtx);
                 NuMtxPreRotateZ((NUMTX *)&Bullet->ErraticMtx, (short)(int)(FRAMETIME * Bullet->Def->ErraticSpinSpeed));
                 if (DAT_006a7138 != 0) {
@@ -1376,9 +1371,7 @@ void WeaponManager::ProcessBullets() {
                 }
                 VuVec *Dir = &Bullet->RayDir;
                 C = SceneMgr->RayCast(*(VuVec *)&Bullet->Mtx.m[3][0], *Dir, ToFi, 6, &Result);
-                TempDir = *Dir * ToFi;
-                TempPos = TempDir + *(VuVec *)&Bullet->Mtx.m[3][0];
-                NewPos = TempPos;
+                NewPos = *Dir * ToFi + *(VuVec *)&Bullet->Mtx.m[3][0];
             }
             if (C != 0) {
                 Target = TheTargetManager->GetTargetFromGeom(C);
@@ -1394,9 +1387,7 @@ void WeaponManager::ProcessBullets() {
                 VuVec *Dir = &Bullet->RayDir;
 
                 HitSomething = 1;
-                TempDir = *Dir * ToFi;
-                TempPos = TempDir + *(VuVec *)&Bullet->Mtx.m[3][0];
-                NewPos = TempPos;
+                NewPos = *Dir * ToFi + *(VuVec *)&Bullet->Mtx.m[3][0];
                 if ((Target->ForceWeaponReflect) || (Bullet->Def->Lego != 0 && Target->LegoTarget == 0)) {
                     TPos.x = Target->Mtx->m[3][0];
                     TPos.y = Target->Mtx->m[3][1];

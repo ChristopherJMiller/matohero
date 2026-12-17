@@ -572,19 +572,19 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
     return Hit;
 }
 
+/* The original keeps one slot for the first sense ray's Delta and the second cast's Start (the PS2 lists both;
+ * the PC slot at 0x4a9bb6/0x4a9dd5 is shared), one for AnyHit and the final cast's ToFi (blocks that don't
+ * overlap), another for the loop's ToFi, and a final Down of its own in the temporary pool. */
 // FUNCTION: BIONICLE 0x4a9b20
 void TerrainCharacter::ProcessBegin() {
     VuVec BC;
     VuVec Delta;
-    VuVec Start;
     VuVec Down;
     VuVec Point[3];
     VuVec AB;
     VuVec Norm;
     VuVec Dir;
-    float ToFi;
     int i;
-    int AnyHit;
     VuMtx *pm0;
     RayResult Result;
     RayResult Result2;
@@ -596,7 +596,7 @@ void TerrainCharacter::ProcessBegin() {
         return;
     }
     if (ClimbWallMode) {
-        AnyHit = 0;
+        int AnyHit = 0;
         pm0 = &Mtx;
         Down.x = -Upwards.x;
         Down.y = -Upwards.y;
@@ -613,20 +613,20 @@ void TerrainCharacter::ProcessBegin() {
                 Dir.z = (pm0->m[1][2] * FloorSenseDir[i].y + pm0->m[0][2] * FloorSenseDir[i].x) + pm0->m[2][2] * FloorSenseDir[i].z;
                 Dir.x = pm0->m[1][0] * FloorSenseDir[i].y + pm0->m[2][0] * FloorSenseDir[i].z + FloorSenseDir[i].x * pm0->m[0][0];
                 Dir.y = (pm0->m[1][1] * FloorSenseDir[i].y + pm0->m[0][1] * FloorSenseDir[i].x) + pm0->m[2][1] * FloorSenseDir[i].z;
-                Start = MTXPOS(Mtx);
-                ToFi = FloorSenseScale;
-                if (InlineRayCast(Start, Dir, ToFi, 6, &Result2) == NULL) {
-                    VuVecScaleAccum(&Start, &Down, FloorSenseRayLen);
+                Delta = MTXPOS(Mtx);
+                float ToFi = FloorSenseScale;
+                if (InlineRayCast(Delta, Dir, ToFi, 6, &Result2) == NULL) {
+                    VuVecScaleAccum(&Delta, &Down, FloorSenseRayLen);
                     Dir.x = -Dir.x;
                     Dir.y = -Dir.y;
                     Dir.z = -Dir.z;
                     ToFi = FloorSenseScale;
-                    if (SceneMgr->RayCast(Start, Dir, ToFi, 6, NULL) == NULL && SomeContact != 0) {
+                    if (SceneMgr->RayCast(Delta, Dir, ToFi, 6, NULL) == NULL && SomeContact != 0) {
                         break;
                     }
-                    Point[i] = Start + Dir * ToFi;
+                    Point[i] = Delta + Dir * ToFi;
                 }
-                Point[i] = Start + Dir * ToFi;
+                Point[i] = Delta + Dir * ToFi;
                 if (0 != DrawSenseStuff) {
                     DrawDebugSphere3(&Point[i], 0.3f, 0xff0000, 0, 2, 2500.0f);
                     DrawDebugLine(&MTXPOS(Mtx), &Point[i], 0xffff00, 0, 2, 2500.0f);
@@ -667,10 +667,11 @@ void TerrainCharacter::ProcessBegin() {
         Upwards = V010;
     }
     if (RequiresHeight && OnGround == 0 && SceneMgr != NULL) {
+        VuVec Down;
         Down.x = -Upwards.x;
         Down.y = -Upwards.y;
         Down.z = -Upwards.z;
-        ToFi = FloorHeightCast;
+        float ToFi = FloorHeightCast;
         SceneMgr->RayCast(MTXPOS(Mtx), Down, ToFi, 6, NULL);
         Height = ToFi - RadiusOffset.y;
         if (!(Height < 0.0f)) {

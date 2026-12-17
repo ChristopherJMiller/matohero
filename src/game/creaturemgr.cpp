@@ -1637,18 +1637,17 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
             cinfo = &m_CreatureInfo[i];
             if (aicreat->aitype != 0xff && cinfo->Dead == 0 && cinfo->cr == NULL) {
                 VuVec vPos;
-                vPos.x = aicreat->pos.x;
-                vPos.y = aicreat->pos.y;
-                vPos.z = aicreat->pos.z;
+                vPos = VuVec(&aicreat->pos.x);
                 if (vPos.x > range_min.x && vPos.x < range_max.x && vPos.y > range_min.y &&
                     vPos.y < range_max.y && vPos.z > range_min.z && vPos.z < range_max.z &&
-                    aicreat->aitype >= 0 && (cdata = CData.m_CData[aicreat->aitype]) != NULL) {
+                    (cdata = CData.GetCData(aicreat->aitype)) != NULL) {
                     for (t = 0; t < num_nearby_types; t++) {
                         if (nearby_types[t] == cdata->CharDef) {
+                            t = -1;
                             break;
                         }
                     }
-                    if (t >= num_nearby_types) {
+                    if (t >= 0) {
                         nearby_types[num_nearby_types++] = cdata->CharDef;
                     }
                 }

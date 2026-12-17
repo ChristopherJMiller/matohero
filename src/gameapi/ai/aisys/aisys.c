@@ -1956,8 +1956,11 @@ done:
 
 /* Where the right-hand edges of two connections meeting at node2 cross, rounding the
  * corner for a character of apiobj's size; 1 and *intersection if they do. */
+/* cnx3to2 is declared after node1 (the PS2 declares it third): the original passes it in ebx, and the
+ * later-declared of two tied parameters takes the register (docs/matching.md, register parameters of a
+ * static function). The stack parameters keep the original's order; no dead store of t is needed. */
 // FUNCTION: BIONICLE 0x4ddaa0
-static int CalculateRightIntersection(APIOBJECT *apiobj, AIPATHCNX *cnx1to2, AIPATHCNX *cnx3to2, NUANG ang1to2, NUANG ang3to2, AIPATHNODE *node1, AIPATHNODE *node2, AIPATHNODE *node3, NUVEC *intersection) {
+static int CalculateRightIntersection(APIOBJECT *apiobj, AIPATHCNX *cnx1to2, NUANG ang1to2, NUANG ang3to2, AIPATHNODE *node1, AIPATHCNX *cnx3to2, AIPATHNODE *node2, AIPATHNODE *node3, NUVEC *intersection) {
     NUANG tempang;
     float s;
     float r1;
@@ -1999,14 +2002,9 @@ static int CalculateRightIntersection(APIOBJECT *apiobj, AIPATHCNX *cnx1to2, AIP
     start3to2.x = -r3;
     start3to2.y = 0.0f;
     start3to2.z = 0.0f;
+    end3to2.z = cnx3to2->xzdist;
     end3to2.x = -r3;
     end3to2.y = 0.0f;
-    /* a dead store of t, NOT in the original (no store to t's slot at 0x4ddaa0; the PS2 reads cnx3to2
-     * once): a stand-in kept because the extra reference to cnx3to2 is what makes MSVC take cnx3to2 (not
-     * node1) as the third register parameter, as the original does. Removing it costs 89.7% -> 38.3% here
-     * and the counted caller CalculateIntersection 100% -> 27.7% (held for Chris, round 30) */
-    t = cnx3to2->xzdist;
-    end3to2.z = cnx3to2->xzdist;
     tempang = NuAngSub(ang3to2, NuASin((r2 - r3) / cnx3to2->xzdist));
     NuVecRotateY(&start3to2, &start3to2, tempang);
     NuVecRotateY(&end3to2, &end3to2, tempang);
@@ -2074,8 +2072,8 @@ static int CalculateIntersection(AISYS *aisys, AIPACKET *ai, APIOBJECT *apiobj, 
     if (WithinConnection(aisys, &node3->p, path, cnx1to2, 1, cnx1to2, ai->current_route, apiobj->objid, NULL, 0.0f, 1)) {
         return 0;
     }
-    ai->intersection_left_valid = CalculateRightIntersection(apiobj, cnx1to2, cnx3to2, ang1to2, ang3to2, node1, node2, node3, &ai->intersection_left);
-    ai->intersection_right_valid = CalculateRightIntersection(apiobj, cnx3to2, cnx1to2, ang3to2, ang1to2, node3, node2, node1, &ai->intersection_right);
+    ai->intersection_left_valid = CalculateRightIntersection(apiobj, cnx1to2, ang1to2, ang3to2, node1, cnx3to2, node2, node3, &ai->intersection_left);
+    ai->intersection_right_valid = CalculateRightIntersection(apiobj, cnx3to2, ang3to2, ang1to2, node3, cnx1to2, node2, node1, &ai->intersection_right);
     return ai->intersection_left_valid | ai->intersection_right_valid;
 }
 

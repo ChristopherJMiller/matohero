@@ -84,9 +84,10 @@ void HingeJoint::AddConstraints(Constraint *C) {
         R1.x = (T->m[2][0] * HingeLeverA.z + T->m[1][0] * HingeLeverA.y) + HingeLeverA.x * T->m[0][0];
         R1.y = (T->m[2][1] * HingeLeverA.z + T->m[1][1] * HingeLeverA.y) + T->m[0][1] * HingeLeverA.x;
         T = &Body1->GetTransform();
-        AxisA.x = (T->m[2][0] * HingeAxisA.z + T->m[1][0] * HingeAxisA.y) + T->m[0][0] * HingeAxisA.x;
-        AxisA.y = (T->m[2][1] * HingeAxisA.z + T->m[0][1] * HingeAxisA.x) + T->m[1][1] * HingeAxisA.y;
-        AxisA.z = (T->m[2][2] * HingeAxisA.z + T->m[0][2] * HingeAxisA.x) + T->m[1][2] * HingeAxisA.y;
+        VuVec *Ha = &HingeAxisA;
+        AxisA.x = (T->m[2][0] * Ha->z + T->m[1][0] * Ha->y) + T->m[0][0] * Ha->x;
+        AxisA.y = (T->m[2][1] * Ha->z + T->m[0][1] * Ha->x) + T->m[1][1] * Ha->y;
+        AxisA.z = (T->m[2][2] * Ha->z + T->m[0][2] * Ha->x) + T->m[1][2] * Ha->y;
         VuVec *Com = &Body1->MyRigidMass->WorldCom;
         VuVec W1 = R1.AddFwd(*Com);
         LeverA.x = W1.x;
