@@ -644,11 +644,11 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
         LoadItem++;
     }
     Game.LoadLoadingScreen(Intro.List, Game.LoadingScreenMtl, Game.LoadingScreenTexId, NumStaticScreens, (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, NumStaticScreens << 21, &Game.LoadingScreenBufferStart, &Game.LoadingScreenBufferEnd, &Game.LoadingMasksPntr);
+    DAT_00652558 = total;
     for (i = 0; i < 21; i++) {
         StatWindow[i] = NULL;
     }
     WaitHardware = 1;
-    DAT_00652558 = total;
     LoadDebug = 1.0f;
     Game.Field438 = 1;
     RequestedAutoSave = 0;
