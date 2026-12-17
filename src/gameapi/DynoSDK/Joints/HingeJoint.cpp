@@ -85,16 +85,18 @@ void HingeJoint::AddConstraints(Constraint *C) {
         R1.y = (T->m[2][1] * HingeLeverA.z + T->m[1][1] * HingeLeverA.y) + T->m[0][1] * HingeLeverA.x;
         T = &Body1->GetTransform();
         VuVec *Ha = &HingeAxisA;
-        AxisA.x = (T->m[2][0] * Ha->z + T->m[1][0] * Ha->y) + T->m[0][0] * Ha->x;
-        AxisA.y = (T->m[2][1] * Ha->z + T->m[0][1] * Ha->x) + T->m[1][1] * Ha->y;
-        AxisA.z = (T->m[2][2] * Ha->z + T->m[0][2] * Ha->x) + T->m[1][2] * Ha->y;
+        float ax = (T->m[2][0] * Ha->z + T->m[1][0] * Ha->y) + T->m[0][0] * Ha->x;
+        float ay = (T->m[2][1] * Ha->z + T->m[0][1] * Ha->x) + T->m[1][1] * Ha->y;
+        float az = (T->m[2][2] * Ha->z + T->m[0][2] * Ha->x) + T->m[1][2] * Ha->y;
+        AxisA.z = az;
+        AxisA.x = ax;
+        AxisA.y = ay;
         VuVec *Com = &Body1->MyRigidMass->WorldCom;
         VuVec W1 = R1.AddFwd(*Com);
         LeverA.x = W1.x;
         LeverA.y = W1.y;
         LeverA.z = W1.z;
     }
-    float Bz = LeverB.z;
     VuVec R2;
     if (Body2) {
         VuMtx *T = &Body2->GetTransform();
@@ -102,13 +104,15 @@ void HingeJoint::AddConstraints(Constraint *C) {
         R2.x = (T->m[2][0] * HingeLeverB.z + T->m[1][0] * HingeLeverB.y) + T->m[0][0] * HingeLeverB.x;
         R2.y = (T->m[0][1] * HingeLeverB.x + T->m[2][1] * HingeLeverB.z) + T->m[1][1] * HingeLeverB.y;
         T = &Body2->GetTransform();
-        AxisB.x = (T->m[2][0] * HingeAxisB.z + T->m[1][0] * HingeAxisB.y) + T->m[0][0] * HingeAxisB.x;
-        AxisB.y = (T->m[0][1] * HingeAxisB.x + HingeAxisB.z * T->m[2][1]) + T->m[1][1] * HingeAxisB.y;
-        AxisB.z = (T->m[0][2] * HingeAxisB.x + HingeAxisB.z * T->m[2][2]) + T->m[1][2] * HingeAxisB.y;
+        float bx = (T->m[2][0] * HingeAxisB.z + T->m[1][0] * HingeAxisB.y) + T->m[0][0] * HingeAxisB.x;
+        float by = (T->m[0][1] * HingeAxisB.x + HingeAxisB.z * T->m[2][1]) + T->m[1][1] * HingeAxisB.y;
+        float bz = (T->m[0][2] * HingeAxisB.x + HingeAxisB.z * T->m[2][2]) + T->m[1][2] * HingeAxisB.y;
+        AxisB.z = bz;
+        AxisB.x = bx;
+        AxisB.y = by;
         VuVec *Com = &Body2->MyRigidMass->WorldCom;
         VuVec W2 = R2.AddFwd(*Com);
         LeverB = W2;
-        Bz = W2.z;
     }
     VuVec Diff = SubFwd(LeverB, LeverA);
     VuVec Cross;
@@ -116,8 +120,6 @@ void HingeJoint::AddConstraints(Constraint *C) {
     LinearErp = 0.3f;
     AngularErp = 0.5f;
     Joint::PlaneSpace(AxisA, LeverB, LeverA);
-    RigidMass *M2 = Body2 ? Body2->MyRigidMass : 0;
-    RigidMass *M1 = Body1 ? Body1->MyRigidMass : 0;
 
     C[0].J1l.Set(1.0f, 0.0f, 0.0f);
     C[0].J1a.Set(0.0f, -R1.z, R1.y);
@@ -150,6 +152,8 @@ void HingeJoint::AddConstraints(Constraint *C) {
     C[4].c = -((pa + LeverA.y * Cross.y) * AngularErp);
     C[4].J2a = -LeverA;
 
+    RigidMass *M1 = Body1 ? Body1->MyRigidMass : 0;
+    RigidMass *M2 = Body2 ? Body2->MyRigidMass : 0;
     for (int i = 0; i < 5; i++) {
         C[i].Body1 = M1;
         C[i].Body2 = M2;
