@@ -792,17 +792,24 @@ def main():
     n_trace = len(hooks) if args.trace else 0
     lines += ["PUBLIC _bh_trace_n", f"_bh_trace_n DD {n_trace}",
               "PUBLIC _bh_counts", f"_bh_counts DD {max(n_trace, 1)} DUP (0)",
+              "PUBLIC _bh_offmain", f"_bh_offmain DD {max(n_trace, 1)} DUP (0)",
               "PUBLIC _bh_names", "_bh_names LABEL DWORD"]
     lines += [f"    DD OFFSET tname{i}" for i in range(n_trace)]
     for i in range(n_trace):
         text = display.get(hooks[i][1], hooks[i][1]).replace('"', "'")
         lines.append(f'tname{i} DB "{text}", 0')
-    lines += ["_DATA ENDS", "", "_TEXT SEGMENT"]
+    lines += ["_DATA ENDS", "", "EXTERN _bh_main_tid:DWORD", "ASSUME FS:NOTHING", "_TEXT SEGMENT"]
     for i, s in enumerate(func_syms):
         lines += [f"PUBLIC {s}", f"{s} PROC", f"    jmp DWORD PTR slot{i}", f"{s} ENDP"]
-    for i in range(n_trace):  # lock inc touches only flags, which no call relies on
+    # lock inc and cmp touch only flags, which no call relies on. A call made on any thread but the
+    # main one (fs:[24h] is the thread id; hookmain.c saves the main thread's at attach) is also
+    # counted in _bh_offmain: the background loader and the sound workers keep the default 53-bit x87
+    # precision, where the main thread runs at single precision (docs/matching.md, Round 60).
+    for i in range(n_trace):
         lines += [f"trace{i} PROC", f"    lock inc DWORD PTR _bh_counts+{4 * i}",
-                  f"    jmp {hooks[i][1]}", f"trace{i} ENDP"]
+                  "    push eax", "    mov eax, DWORD PTR fs:[24h]", "    cmp eax, _bh_main_tid", "    pop eax",
+                  f"    je trace{i}_main", f"    lock inc DWORD PTR _bh_offmain+{4 * i}",
+                  f"trace{i}_main:", f"    jmp {hooks[i][1]}", f"trace{i} ENDP"]
     for _, name in hooks:
         lines.append(f"EXTERN {name}:PROC")
     lines += ["_TEXT ENDS", "END", ""]

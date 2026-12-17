@@ -372,6 +372,8 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900)
                PATH=os.path.abspath(shim) + os.pathsep + env["PATH"])
     if os.path.exists(TRACE):
         os.remove(TRACE)
+    if os.path.exists(TRACE.replace("trace.txt", "offmain.txt")):
+        os.remove(TRACE.replace("trace.txt", "offmain.txt"))
     hook = "tools/hook.py --trace --install"
     if also:
         hook += " --also " + also
@@ -392,6 +394,8 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900)
         rc = 124
     if os.path.exists(TRACE):
         shutil.copy(TRACE, os.path.join(out, "trace.txt"))
+        if os.path.exists(TRACE.replace("trace.txt", "offmain.txt")):  # calls off the main thread
+            shutil.copy(TRACE.replace("trace.txt", "offmain.txt"), os.path.join(out, "offmain.txt"))
     return rc
 
 
