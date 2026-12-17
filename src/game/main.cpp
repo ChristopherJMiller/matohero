@@ -1411,8 +1411,8 @@ void MainProcessFrame() {
         NuMtlAnimateSetSpeedScale(1.0f);
     }
     if (DAT_00652cbc != NULL) {
-        NuWindUpdate((NUVEC *)&DAT_00652cbc->Pos);
-        NuFadeObjUpdate((NUVEC *)&DAT_00652cbc->Pos);
+        NuWindUpdate((NUVEC *)&DAT_00652cbc->GetPos());
+        NuFadeObjUpdate((NUVEC *)&DAT_00652cbc->GetPos());
     }
     Game.UpdatePauseFlagAtEndOfFrame();
 }

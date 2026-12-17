@@ -379,9 +379,9 @@ static float Condition_PlayerToShootable(AISYS *aisys, AISCRIPTPROCESS *processo
     VuVec *pd;
 
     if (arg != NULL && DAT_00652cbc != NULL && (shootable = DAT_006517c0->FindShootableByName(arg)) != NULL) {
-        d.x = shootable->Mtx.m[3][0] - DAT_00652cbc->Pos.x;
-        d.y = shootable->Mtx.m[3][1] - DAT_00652cbc->Pos.y;
-        d.z = shootable->Mtx.m[3][2] - DAT_00652cbc->Pos.z;
+        d.x = shootable->Mtx.m[3][0] - DAT_00652cbc->GetPos().x;
+        d.y = shootable->Mtx.m[3][1] - DAT_00652cbc->GetPos().y;
+        d.z = shootable->Mtx.m[3][2] - DAT_00652cbc->GetPos().z;
         pd = &d;
         return VuVecLength(pd);
     }
@@ -2718,7 +2718,7 @@ GAMEACT(PlayerFaceCreature) {
         if (cr != NULL && DAT_00652cbc != NULL) {
             VuVec v;
 
-            dv = cr->GetPos() - DAT_00652cbc->Pos;
+            dv = cr->GetPos() - DAT_00652cbc->GetPos();
             v = dv;
             v.y = 0.0f;
             NuVecNorm((NUVEC *)&v, (NUVEC *)&v);
@@ -4142,7 +4142,7 @@ GAMEACT(SetMessage) {
                 sprintf(pirakaName, "AIPiraka%i", j + 1);
                 PirakaCre = theCreatureManager->FindNamedCreature(pirakaName);
                 if (PirakaCre != NULL) {
-                    distVec = DAT_00652cbc->Pos - PirakaCre->GetPos();
+                    distVec = DAT_00652cbc->GetPos() - PirakaCre->GetPos();
                     fMag = distVec.Magnitude();
                     if (fMag < closest) {
                         closest = fMag;

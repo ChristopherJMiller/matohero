@@ -41,7 +41,7 @@ void RadarManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     if (DAT_00652cbc->CharacterDeathTime[mask_required] == 0.0f) {
         mask_required = -1;
     }
-    pos = &DAT_00652cbc->Pos;
+    pos = &DAT_00652cbc->GetPos();
     map = &radarMap;
     map->SetPosition(pos->x, pos->z, NuAtan2D(DAT_00652cbc->CameraMtx.m[2][0], -DAT_00652cbc->CameraMtx.m[2][2]));
     map->Process();
@@ -147,7 +147,7 @@ RadarBlip *RadarManager::AddBlipInternal(VuVec *vec, int critical) {
     if (suspended) {
         return NULL;
     }
-    v = *vec - DAT_00652cbc->Pos;
+    v = *vec - DAT_00652cbc->GetPos();
     target_pos = v;
     fMagSqr = target_pos.x * target_pos.x + target_pos.z * target_pos.z;
     if (critical != 0 || fMagSqr < RadarFadeEnd * RadarFadeEnd) {

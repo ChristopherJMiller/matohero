@@ -954,10 +954,10 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         }
         remove = cr->ManageAiState();
         clipremove = 0;
-        d2 = VuVecDistSqr(&cr->GetPos(), &DAT_00652cbc->Pos);
+        d2 = VuVecDistSqr(&cr->GetPos(), &DAT_00652cbc->GetPos());
         if (aicreat != NULL) {
             vPos = VuVec(&aicreat->pos.x);
-            d2_spawn = VuVecDistSqr(&vPos, &DAT_00652cbc->Pos);
+            d2_spawn = VuVecDistSqr(&vPos, &DAT_00652cbc->GetPos());
             if (d2_spawn < d2) {
                 d2 = d2_spawn;
             }
@@ -1038,7 +1038,7 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             if (!(cinfo->RoomId >= 0 && Game.PortalRoomList[0][cinfo->RoomId] == 0)) {
             distance_check:
                 vPos = VuVec(&aicreat->pos.x);
-                float d2 = VuVecDistSqr(&vPos, &DAT_00652cbc->Pos);
+                float d2 = VuVecDistSqr(&vPos, &DAT_00652cbc->GetPos());
                 float resume;
                 float rr;
                 resume = (aicreat->set > 0 && (rr = SetResumeRange(this, aicreat->set)) > 0.0f) ? rr * rr : CData.GetCData(aicreat->aitype)->RESUMEDIST2SQR;
@@ -1068,8 +1068,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
                 spawnlist.Add(aicreat, cinfo, i);
             } else {
                 float d2xz;
-                float dx = aicreat->pos.x - DAT_00652cbc->Pos.x;
-                float dz = aicreat->pos.z - DAT_00652cbc->Pos.z;
+                float dx = aicreat->pos.x - DAT_00652cbc->GetPos().x;
+                float dz = aicreat->pos.z - DAT_00652cbc->GetPos().z;
                 d2xz = dx * dx + dz * dz;
                 float range = SetRespawnOffScreenRangeXZ(this, aicreat->set);
                 if (!(d2xz < range * range)) {
@@ -1592,7 +1592,7 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
 
     num_nearby_types = 0;
     {
-        VuVec *P = &DAT_00652cbc->Pos;
+        VuVec *P = &DAT_00652cbc->GetPos();
         VuVec vPos;
         vPos.x = P->x;
         vPos.y = P->y;
@@ -1602,7 +1602,7 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
         range_min.y = vPos.y - creature_sfx_range;
     }
     {
-        VuVec *P = &DAT_00652cbc->Pos;
+        VuVec *P = &DAT_00652cbc->GetPos();
         VuVec vPos;
         vPos.x = P->x;
         vPos.y = P->y;

@@ -12,6 +12,7 @@ extern "C" {
 #include "things.h"
 #include "shootable.h"
 #include "GenWeapon.h"
+#include "creature.h"
 
 /* game/player.cpp: the player (PS2: Bionicle.ps2/player.cpp, FPSPlayer: Thing, Creature).
  * Names are the PS2 prototype's (orig/ps2proto/stdump/types.h); offsets are the PC's. The
@@ -129,33 +130,14 @@ struct PREDICTIONDATA {
 };
 
 // VTABLE: BIONICLE 0x5d5498
-struct FPSPlayer : Thing {
+struct FPSPlayer : Thing, Creature {
+    using Thing::operator new;
+    using Thing::operator delete;
     /* TerrainCharacter.Mtx (0x6b0; its row 3 is Pos, 0x6e0). */
     VuMtx &TerrMtx() { return *(VuMtx *)((char *)this + 0x6b0); }
-    char pad_008[0x30 - 0x8]; /* Thing (vtable, Type), then Creature from 0x10 */
-    /* 0x030 */ struct creaturedata_s *cdata; /* Creature::cdata (Creature is at 0x10) */
-    char pad_034[0x670 - 0x34];
-    /* 0x670 */ int TerrEdgeFlag; /* TerrainCharacter+0x90 (TerrCharMem is at 0x5e0), tested as an int */
-    char pad_674[0x684 - 0x674];
-    /* 0x684 */ int TerrainType; /* TerrainCharacter.TerrainType (0x94) */
-    char pad_688[0x690 - 0x688];
-    unsigned int unk690 : 2;
-    unsigned int ClimbWallMode : 1;
-    unsigned int WalkWaterMode : 1;
-    unsigned int WalkFireMode : 1;
-    char pad_694[0x6e0 - 0x694];
-    VuVec Pos;
-    char pad_6f0[0x734 - 0x6f0];
-    /* 0x734 */ float TerrRadiusVecY; /* TerrainCharacter.RadiusVec.y (TerrainCharacter is at 0x5f0) */
-    char pad_738[0x744 - 0x738];
-    /* 0x744 */ float TerrRadiusOffsetY; /* TerrainCharacter.RadiusOffset.y (TerrainCharacter is at 0x5f0) */
-    char pad_748[0x890 - 0x748];
-    /* 0x890 */ TargetInfo Target;
-    char pad_8e8[0xb10 - 0x8e8];
-    int MaxHealth;
-    char pad_b14[0xf30 - 0xb14];
-    /* 0xf30 */ unsigned int Flags2; /* bit 27 selects the hero idle (PS2 0xf20 is Creature::FrozenVFX) */
-    char pad_f34[0x10e0 - 0xf34];
+    /* The Creature subobject (0x10, up to 0xf50) is where Thing's 8 bytes and the
+     * 16-aligned TerrCharMem leave it; the fields below it are the PS2's plus 0x10. */
+    char pad_f50[0x10e0 - 0xf50];
     /* 0x10e0 */ VuMtx LastSafeMtx;
     char pad_1120[0x1160 - 0x1120];
     PUZZLESEGMENT *CurrentGoldConstraction;
@@ -398,8 +380,6 @@ struct FPSPlayer : Thing {
     /* 0x1f08 */ ANIMMASKDATA ClrAnmMasks[7];
     /* 0x1fb0 */ float mScrollOffset;
 
-    /* Creature::LastHitVec (Creature is at 0x10). */
-    VuVec &LastHitVec() { return *(VuVec *)((char *)this + 0x940); }
     struct TerrainCharacter *TerrChar() { return (struct TerrainCharacter *)((char *)this + 0x5f0); }
     void VortexJump(VuVec *JumpTo);
     void GetPredictedPosition(VuVec &pos, float delay, float amount);

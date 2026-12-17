@@ -303,7 +303,7 @@ void Camera::UpdatePlayerCamera(FPSPlayer *Player, VuMtx *UseCamMtx, float CamDi
         CamDrawMtx.m[2][3] = 0.0f;
         CamDrawMtx.m[3][3] = 1.0f;
     } else {
-        NuMtxCopy((NUMTX *)Mtx, (NUMTX *)((char *)&Player->Pos - 0x30));
+        NuMtxCopy((NUMTX *)Mtx, (NUMTX *)((char *)&Player->GetPos() - 0x30));
         NuMtxPreRotateX((NUMTX *)Mtx, Player->AngOffX + Player->DeathCamAngX + Player->AngX + SHOULDERCAMANGX);
         CamDrawMtx.m[3][0] = CamDrawMtx.m[3][0] + Player->CameraOffset.x;
         CamDrawMtx.m[3][1] = CamDrawMtx.m[3][1] + Player->CameraOffset.y;

@@ -96,7 +96,7 @@ void TidyMtx(VuMtx *Mtx);
 OFFCHK(chk_player_cdata, 0x30, (int)offsetof(FPSPlayer, cdata));
 OFFCHK(chk_player_terrtype, 0x684, (int)offsetof(FPSPlayer, TerrainType));
 OFFCHK(chk_player_radoff, 0x744, (int)offsetof(FPSPlayer, TerrRadiusOffsetY));
-OFFCHK(chk_player_pos, 0x6e0, (int)offsetof(FPSPlayer, Pos));
+OFFCHK(chk_player_pos, 0x6e0, (int)offsetof(FPSPlayer, TerrCharMem) + 0xf0);
 OFFCHK(chk_spine, 0x3070, (int)offsetof(DownloadManager, Spine));
 OFFCHK(chk_face, 0x3bd0, (int)offsetof(DownloadManager, Face));
 OFFCHK(chk_weapon, 0x3e20, (int)offsetof(DownloadManager, Weapon));
@@ -488,7 +488,7 @@ int ToyResidentManager::ProcessCharInst() {
     r1->w = 1.0f;
     NuVecNorm((NUVEC *)&ToyMtx.m[2][0], (NUVEC *)&ToyMtx.m[2][0]);
     ((VuVec *)&ToyMtx.m[2][0])->w = 1.0f;
-    *(VuVec *)&ToyMtx.m[3][0] = DAT_00652cbc->Pos;
+    *(VuVec *)&ToyMtx.m[3][0] = DAT_00652cbc->GetPos();
     ScaleRow((VuVec *)&DrawMtx.m[0][0], r0, DAT_00652cbc->CharacterPlayerScale);
     ScaleRow((VuVec *)&DrawMtx.m[1][0], r1, DAT_00652cbc->CharacterPlayerScale);
     ScaleRow((VuVec *)&DrawMtx.m[2][0], (VuVec *)&ToyMtx.m[2][0], DAT_00652cbc->CharacterPlayerScale);
@@ -2094,7 +2094,7 @@ void ToyResidentManager::toyMoveJump() {
     }
     if (BodyCharInst[Body]->cur_state.cycle_time >= 0.5f) {
         Anim_State = 0x19;
-        PlaySfxById(JumpSfxId[0], (NUVEC *)&DAT_00652cbc->Pos);
+        PlaySfxById(JumpSfxId[0], (NUVEC *)&DAT_00652cbc->GetPos());
         DAT_00652cbc->JumpNow = 1;
     }
 }
@@ -2119,7 +2119,7 @@ void ToyResidentManager::toyAnmBeginLand() {
     int Body;
 
     Anim_State = 0x15;
-    SceneMgr->AddTremor(1.0f, 1.0f, 30.0f, DAT_00652cbc->Pos);
+    SceneMgr->AddTremor(1.0f, 1.0f, 30.0f, DAT_00652cbc->GetPos());
     if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
         Body = 0;
     } else {
@@ -2128,7 +2128,7 @@ void ToyResidentManager::toyAnmBeginLand() {
     if (BodyCharInst[Body]->cur_state.cycle_time == 1.0f && DAT_00652cbc->IsConstracting == 0) {
         Anim_State = 0;
     }
-    PlaySfxById(JumpSfxId[1], (NUVEC *)&DAT_00652cbc->Pos);
+    PlaySfxById(JumpSfxId[1], (NUVEC *)&DAT_00652cbc->GetPos());
 }
 
 // FUNCTION: BIONICLE 0x426f50
@@ -2590,7 +2590,7 @@ void ToyResidentManager::toyAnmBeginVortexJump() {
     IdleTimer = 30.0f;
     Parent->Face.LaserLookOff = 1;
     Parent->Toy.WeaponAimOff = 1;
-    PlaySfxById(JumpSfxId[0], (NUVEC *)&DAT_00652cbc->Pos);
+    PlaySfxById(JumpSfxId[0], (NUVEC *)&DAT_00652cbc->GetPos());
 }
 
 // FUNCTION: BIONICLE 0x426b10
@@ -2849,25 +2849,25 @@ void ToyResidentManager::toyMoveIdle() {
             case 0:
                 // STRING: BIONICLE 0x5c9964
                 Sfx = GetSfxId("screen_tap_idle");
-                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->GetPos());
                 SetBodyAnim(0x1f, 0);
                 break;
             case 1:
                 // STRING: BIONICLE 0x5c9950
                 Sfx = GetSfxId("football_idle_01");
-                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->GetPos());
                 SetBodyAnim(0x26, 0);
                 break;
             case 2:
                 // STRING: BIONICLE 0x5c828c
                 Sfx = GetSfxId("idle_asleep");
-                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->GetPos());
                 SetBodyAnim(0x2d, 0);
                 break;
             case 3:
                 // STRING: BIONICLE 0x5c9944
                 Sfx = GetSfxId("scratching");
-                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->GetPos());
                 SetBodyAnim(0x34, 0);
                 break;
             }
@@ -2925,13 +2925,13 @@ void ToyResidentManager::toyMoveIdle() {
                 break;
             case 2:
                 Sfx = GetSfxId("idle_asleep");
-                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->GetPos());
                 Anim = 0x2d;
                 break;
             case 3:
                 // STRING: BIONICLE 0x5c81f0
                 Sfx = GetSfxId("idle_scratching");
-                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+                PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->GetPos());
                 Anim = 0x34;
                 break;
             default:
@@ -2973,7 +2973,7 @@ void ToyResidentManager::toyMoveIdle() {
             return;
         }
         if (Sfx >= 0 && IdleLoadTimer <= 0.0) {
-            PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->Pos);
+            PlaySfxById(Sfx, (NUVEC *)&DAT_00652cbc->GetPos());
         }
         if (BodyCharInst[Body]->cur_state.cycle_time == 1.0f) {
             IdleTimer = 30.0f;

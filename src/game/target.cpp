@@ -868,7 +868,7 @@ void TargetManager::GenerateTargetScreenCoordsFromLoc(VuVec *Pos, VuMtx *CamMtx,
     float Recip;
 
     if (Pos != NULL) {
-        Diff = DAT_00652cbc->Pos - *Pos;
+        Diff = DAT_00652cbc->GetPos() - *Pos;
         if (Diff.Dot(*(VuVec *)&CamMtx->m[2][0]) > 0.0f) {
             *XPos = 1000.0f;
             *YPos = 1000.0f;

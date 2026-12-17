@@ -1015,6 +1015,6 @@ void GenWeapon::Process(int Current) {
     }
     ProcessFire();
     if (DAT_006517c0 != NULL) {
-        rtlApplySetScale(DAT_006517c0->rtl, &RtlLights, (NUVEC *)&DAT_00652cbc->Pos, NULL, -1, 1.0f);
+        rtlApplySetScale(DAT_006517c0->rtl, &RtlLights, (NUVEC *)&DAT_00652cbc->GetPos(), NULL, -1, 1.0f);
     }
 }

@@ -314,8 +314,8 @@ int DebugSupport::Process(int Paused, NUPAD *PadA, NUPAD *PadB) {
             }
             if ((LatchData & 0x20) != 0 && DebugCam != NULL && DAT_00652cbc != NULL && Game.RecMode == 0) {
                 VuVec vuCamPos((float *)edcamGetPosPointer());
-                *(V128 *)&DAT_00652cbc->Pos = *(V128 *)&vuCamPos;
-                DAT_00652cbc->Pos.w = 1.0f;
+                *(V128 *)&DAT_00652cbc->GetPos() = *(V128 *)&vuCamPos;
+                DAT_00652cbc->GetPos().w = 1.0f;
                 DAT_00652cbc->ResetToMtx((numtx_s *)((char *)DAT_00652cbc + 0x6b0));
             }
             InvOldPadData = ~PadB->paddata;

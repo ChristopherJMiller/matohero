@@ -507,7 +507,7 @@ int LevelManager::InsideAutoPickup(VuVec *Pos) {
     }
     for (i = 0; i < AutoPickupCount; i++) {
         if (InsideSpline(AutoPickupBounds[i], Pos) != 0) {
-            VuVec *Self = &DAT_00652cbc->Pos;
+            VuVec *Self = &DAT_00652cbc->GetPos();
             if (InsideSpline(AutoPickupBounds[i], Self) == 0) {
                 return 1;
             }
@@ -656,7 +656,7 @@ void LevelManager::ProcessNoRadarSplines() {
             return;
         }
     }
-    VuVec Pos = DAT_00652cbc->Pos;
+    VuVec Pos = DAT_00652cbc->GetPos();
     NoRadarSplinesWasInside = NoRadarSplinesInside;
     NoRadarSplinesInside = 0;
     for (i = 0; i < NumNoRadarSplines; i++) {
@@ -724,7 +724,7 @@ void LevelManager::ProcessGUIOffSplines() {
                     continue;
                 }
             }
-            VuVec Pos = DAT_00652cbc->Pos;
+            VuVec Pos = DAT_00652cbc->GetPos();
             GuiOffSplines[i].WasInside = GuiOffSplines[i].Inside;
             GuiOffSplines[i].Inside = 0;
             for (j = 0; j < GuiOffSplines[i].NumSplines; j++) {
@@ -1177,13 +1177,13 @@ void LevelManager::ProcessContextCamera() {
     }
     if (NumContextCamera != 0) {
         if (CurrentContextCameraArea != NULL) {
-            VuVec *Self = &DAT_00652cbc->Pos;
+            VuVec *Self = &DAT_00652cbc->GetPos();
             if (InsideSpline(CurrentContextCameraArea->Bounds, Self) == 0) {
                 CurrentContextCameraAreaId = -1;
             }
         } else {
             NextCheck = &ContextCameraData[NextCheckContextCameraAreaId];
-            VuVec *Self = &DAT_00652cbc->Pos;
+            VuVec *Self = &DAT_00652cbc->GetPos();
             if (InsideSpline(NextCheck->Bounds, Self) != 0) {
                 CurrentContextCameraAreaId = NextCheckContextCameraAreaId;
             }
@@ -1472,13 +1472,13 @@ void LevelManager::ProcessCharDefAreas() {
 
     if (NumCharDefAreas != 0) {
         if (CurrentCharDefArea != NULL) {
-            VuVec *Self = &DAT_00652cbc->Pos;
+            VuVec *Self = &DAT_00652cbc->GetPos();
             if (InsideSpline(CurrentCharDefArea->Bounds, Self) == 0) {
                 CurrentCharDefAreaId = -1;
             }
         } else {
             NextCheck = &CharDefAreaData[NextCheckCharDefAreaId];
-            VuVec *Self = &DAT_00652cbc->Pos;
+            VuVec *Self = &DAT_00652cbc->GetPos();
             if (InsideSpline(NextCheck->Bounds, Self) != 0) {
                 CurrentCharDefAreaId = NextCheckCharDefAreaId;
             }
@@ -2341,7 +2341,7 @@ void DayNightStuff::CheckSplines() {
         if (Game.DemoPan != 0) {
             *(NUVEC *)&Vec = *(NUVEC *)&((BaseCamera *)DAT_0063a2cc)->NuCam->mtx._30;
         } else {
-            Vec = VuVec(DAT_00652cbc->Pos.x, DAT_00652cbc->Pos.y, DAT_00652cbc->Pos.z, DAT_00652cbc->Pos.w);
+            Vec = VuVec(DAT_00652cbc->GetPos().x, DAT_00652cbc->GetPos().y, DAT_00652cbc->GetPos().z, DAT_00652cbc->GetPos().w);
             Vec.y = Vec.y - DAT_00652cbc->TerrRadiusVecY;
         }
         if (LEV->TintSplines[i].InSpline != NULL && LEV->TintSplines[i].OutSpline != NULL) {
@@ -2398,7 +2398,7 @@ void DayNightStuff::Process() {
     unsigned int Active;
 
     if (DAT_00652cbc != NULL && DAT_0064dc44 != NULL) {
-        Vec = VuVec(DAT_00652cbc->Pos.x, DAT_00652cbc->Pos.y, DAT_00652cbc->Pos.z, DAT_00652cbc->Pos.w);
+        Vec = VuVec(DAT_00652cbc->GetPos().x, DAT_00652cbc->GetPos().y, DAT_00652cbc->GetPos().z, DAT_00652cbc->GetPos().w);
         Vec.y = Vec.y - DAT_00652cbc->TerrRadiusVecY;
         Section = State / 2;
         NextSection = (Section + 1) & 3;
@@ -2718,7 +2718,7 @@ void LevelManager::ProcessActions() {
     int i;
 
     if (DAT_00652cbc != NULL) {
-        Pos = &DAT_00652cbc->Pos;
+        Pos = &DAT_00652cbc->GetPos();
         for (i = 0; i < NumActions; i++) {
             if (InsideSpline(Actions[i].Bounds, Pos) != 0) {
                 if (Actions[i].Puzzle == NULL || IsPuzzleCompleted(Actions[i].Puzzle) == 0) {
@@ -3028,7 +3028,7 @@ void LevelManager::ProcessCheckpoints() {
         PL_F(0x12cc + DAT_00652cbc->CurrentCharacterSlot * 4) == 0.0f) {
         for (i = 0; i < NumCheckpoints; i++) {
             NextCheck = &CheckpointData[i];
-            if (InsideSpline(NextCheck->Bounds, &DAT_00652cbc->Pos) != 0) {
+            if (InsideSpline(NextCheck->Bounds, &DAT_00652cbc->GetPos()) != 0) {
                 CurrentCheckpointAreaId = i;
                 if (i > BestCheckpointAreaId) {
                     BestCheckpointAreaId = i;
@@ -4039,7 +4039,7 @@ void LevelManager::RenderSkydome() {
         if (theCutSceneManager != NULL && (theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0)) {
             *(NUVEC *)&mtx.m[3][0] = *(NUVEC *)&theCutSceneManager->CutCamera.NuCam->mtx._30;
         } else {
-            *(V128 *)&mtx.m[3][0] = *(V128 *)&DAT_00652cbc->Pos;
+            *(V128 *)&mtx.m[3][0] = *(V128 *)&DAT_00652cbc->GetPos();
         }
         NuMtxCopy((NUMTX *)&smtx, (NUMTX *)&mtx);
         smtx.m[0][0] = 1.0f;
@@ -4854,7 +4854,7 @@ void LevelManager::ProcessPuzzleSfx() {
                     seg->SfxRequested = 1;
                 } else if (seg->Stage == puzz->Progress || seg->Stage == puzz->Progress + 1) {
                     p = *(VuVec *)&seg->Trigger.Mtx->m[3][0];
-                    range = DAT_00652cbc->Pos - p;
+                    range = DAT_00652cbc->GetPos() - p;
                     v = range;
                     seg_range = AbsCopy(v.x + v.z);
                     if (seg_range < puzzle_sfx_range) {
@@ -4918,7 +4918,7 @@ void LevelManager::ProcessMagnet() {
     if (CurrentCriticalProgressHaloTransition > 0.0f) {
         CurrentCriticalProgressHaloTransition -= FRAMETIME;
     }
-    VuVec Diff = CurrentCriticalProgressPos - DAT_00652cbc->Pos;
+    VuVec Diff = CurrentCriticalProgressPos - DAT_00652cbc->GetPos();
     Diff.y = 0.0f;
     {
         // GLOBAL: BIONICLE 0x65182c
@@ -5042,7 +5042,7 @@ void LevelManager::ProcessPointsOfInterest() {
                     Poi->Visible = 0;
                 }
             }
-            if (Poi->Visible != 0 && Poi->AreaBounds != NULL && InsideSpline(Poi->AreaBounds, &DAT_00652cbc->Pos) == 0) {
+            if (Poi->Visible != 0 && Poi->AreaBounds != NULL && InsideSpline(Poi->AreaBounds, &DAT_00652cbc->GetPos()) == 0) {
                 Poi->Visible = 0;
             }
         }
@@ -5253,7 +5253,7 @@ void LevelManager::ProcessContextMovement() {
         if (CurrentContextMoveArea == NULL) {
             NextCheck = &ContextMoveData[NextCheckContextMoveAreaId];
             CurrentContextMoveAreaFullyEntered = 0.0f;
-            if (NextCheck->Active != 0 && InsideSpline(NextCheck->Bounds, &DAT_00652cbc->Pos) != 0) {
+            if (NextCheck->Active != 0 && InsideSpline(NextCheck->Bounds, &DAT_00652cbc->GetPos()) != 0) {
                 CurrentContextMoveAreaId = NextCheckContextMoveAreaId;
             }
             NextCheckContextMoveAreaId++;
@@ -5261,7 +5261,7 @@ void LevelManager::ProcessContextMovement() {
                 NextCheckContextMoveAreaId = 0;
             }
         } else {
-            if (CurrentContextMoveArea->Active == 0 || InsideSpline(CurrentContextMoveArea->Bounds, &DAT_00652cbc->Pos) == 0) {
+            if (CurrentContextMoveArea->Active == 0 || InsideSpline(CurrentContextMoveArea->Bounds, &DAT_00652cbc->GetPos()) == 0) {
                 CurrentContextMoveAreaId = -1;
             }
         }
@@ -6808,7 +6808,8 @@ void LevelManager::ProcessShootable() {
                 }
                 if (grow != 0) {
                     if (Data->RebuildCutsceneBank == NULL || Data->RebuildCutsceneBank->started != 2) {
-                        if (nextPuzzle != NULL && (VuVecDistSqr(&DAT_00652cbc->Pos, (VuVec *)&nextPuzzle->PuzzleSegment->TriggerMtx.m[3][0]) < 4000.0f ||
+                        /* the player's Pos (GetPos() reorders the call's two address loads) */
+                        if (nextPuzzle != NULL && (VuVecDistSqr((VuVec *)(DAT_00652cbc->TerrCharMem + 0xf0), (VuVec *)&nextPuzzle->PuzzleSegment->TriggerMtx.m[3][0]) < 4000.0f ||
                                                    Data->RebuildCutsceneBank->started == 1)) {
                             if (Data->SpawnTimer < 0.0f) {
                                 Data->SpawnTimer = (Data->Init->RandomTimeMax - Data->Init->RandomTimeMin) * NuRandFloat() + Data->Init->RandomTimeMin;
@@ -7053,7 +7054,7 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
         instNuGCutSceneEnable(seg->ICut);
     }
     if (seg->Automatic == 0) {
-        if (InsideSpline(seg->TriggerBounds, &DAT_00652cbc->Pos) != 0) {
+        if (InsideSpline(seg->TriggerBounds, &DAT_00652cbc->GetPos()) != 0) {
             within_spline = 1;
         }
         if (seg->TriggerBounds != NULL && !within_spline) {
@@ -7105,7 +7106,7 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
             }
         }
         range = *(VuVec *)&seg->Trigger.Mtx->m[3][0];
-        range = DAT_00652cbc->Pos - range;
+        range = DAT_00652cbc->GetPos() - range;
         if (IsGamePadAbility(GamePad, seg, 1) != 0 && CanDo != 0 && VuVecMagnitudeSqr(&range) < seg->TriggerRadius * seg->TriggerRadius) {
             GamePad->SpecialAbilityDB = 0;
             triggered = 1;
@@ -7204,7 +7205,7 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
     }
 done:
     if (seg->ShockwaveName != NULL) {
-        SceneMgr->AddShockWave(seg->ShockwaveName, DAT_00652cbc->Pos, &DAT_00652cbc->Target, 0);
+        SceneMgr->AddShockWave(seg->ShockwaveName, DAT_00652cbc->GetPos(), (TargetInfo *)DAT_00652cbc->Target, 0);
     }
     if (seg->ShockwaveVFX != NULL) {
         VFX_TriggerByName(seg->ShockwaveVFX, (NUMTX *)&seg->TriggerMtx);
@@ -7212,7 +7213,7 @@ done:
     if ((seg->SegColour == 7 || seg->SegColour == 15) && seg->NoGoldShockwave == 0 && seg->Automatic == 0) {
         if (seg->ShockwaveName == NULL) {
             // STRING: BIONICLE 0x5d3ce0
-            SceneMgr->AddShockWave("Goldwave", DAT_00652cbc->Pos, &DAT_00652cbc->Target, 0);
+            SceneMgr->AddShockWave("Goldwave", DAT_00652cbc->GetPos(), (TargetInfo *)DAT_00652cbc->Target, 0);
         }
         if (seg->ShockwaveVFX == NULL) {
             // STRING: BIONICLE 0x5d3cd0

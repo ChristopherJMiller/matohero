@@ -401,7 +401,26 @@ struct Creature {
     /* 0x5cc */ float GlassDisabledTime;
     /* 0x5d0 */ RigidBody *Body;
     char pad_5d4[0x5e0 - 0x5d4];
-    /* 0x5e0 */ __declspec(align(16)) char TerrCharMem[0x210]; /* TerrainCharacter */
+    /* 0x5e0 */ union {
+        __declspec(align(16)) char TerrCharMem[0x210]; /* TerrainCharacter */
+        /* The player's code reads these of it as its own members (FPSPlayer is the only user):
+         * offsets within the TerrainCharacter (the PC's player offsets minus 0x5f0). */
+        struct {
+            char pad_t00[0x80];
+            int TerrEdgeFlag; /* 0x80, tested as an int */
+            char pad_t84[0x94 - 0x84];
+            int TerrainType; /* 0x94 */
+            char pad_t98[0xa0 - 0x98];
+            unsigned int unk690 : 2;
+            unsigned int ClimbWallMode : 1;
+            unsigned int WalkWaterMode : 1;
+            unsigned int WalkFireMode : 1;
+            char pad_t0a4[0x144 - 0xa4];
+            float TerrRadiusVecY; /* RadiusVec.y */
+            char pad_t148[0x154 - 0x148];
+            float TerrRadiusOffsetY; /* RadiusOffset.y */
+        };
+    };
     /* 0x7f0 */ VuMtx FacingMtx;
     /* 0x830 */ float AngVelY;
     /* 0x834 */ short Facing;
@@ -495,38 +514,44 @@ struct Creature {
     char pad_ed4[0xee0 - 0xed4];
     /* 0xee0 */ VuMtx AttachedMtx;
     /* 0xf20 (PS2 0xf10): the flag bits; 0xf24 (PS2 0xf14) */
-    /* 0xf20 */ unsigned int RequiresReflection : 1;
-    unsigned int RequiresHeight : 1;
-    unsigned int RequiresHiddenNode : 1;
-    unsigned int LastHitFlag : 1;
-    unsigned int SeekingVengeance : 1;
-    unsigned int MadeANoise : 1;
-    unsigned int CanLand : 1;
-    unsigned int HasSetAttackMode : 1;
-    unsigned int DestroyImmediately : 1;
-    unsigned int Resurected : 1;
-    unsigned int UnDead : 1;
-    unsigned int Flying : 1;
-    unsigned int Constracting : 1;
-    unsigned int HaloLocator : 1;
-    unsigned int Targetable : 1;
-    unsigned int Pushable : 1;
-    unsigned int JumpFlag : 1;
-    unsigned int CanUseSpline : 1;
-    unsigned int OnResurrectedEnabled : 1;
-    unsigned int OnDeadEnabled : 1;
-    unsigned int OnHitEnabled : 1;
-    unsigned int Ball : 1;
-    unsigned int Invulnerable : 1;
-    unsigned int InvulnerableOneFrame : 1;
-    unsigned int ForceGlassOn : 1;
-    unsigned int ForceGlassOff : 1;
-    unsigned int ForceLookAtOpponent : 1;
-    unsigned int Magnetised : 1;
-    unsigned int WasMagnetised : 1;
-    unsigned int NoShockwaveImpulse : 1;
-    unsigned int DropLegoOnDamage : 1;
-    unsigned int CutsceneControl : 1;
+    union {
+        unsigned int Flags2; /* the first flag word as FPSPlayer reads it */
+        struct {
+        /* 0xf20 */ unsigned int RequiresReflection : 1;
+        unsigned int RequiresHeight : 1;
+        unsigned int RequiresHiddenNode : 1;
+        unsigned int LastHitFlag : 1;
+        unsigned int SeekingVengeance : 1;
+        unsigned int MadeANoise : 1;
+        unsigned int CanLand : 1;
+        unsigned int HasSetAttackMode : 1;
+        unsigned int DestroyImmediately : 1;
+        unsigned int Resurected : 1;
+        unsigned int UnDead : 1;
+        unsigned int Flying : 1;
+        unsigned int Constracting : 1;
+        unsigned int HaloLocator : 1;
+        unsigned int Targetable : 1;
+        unsigned int Pushable : 1;
+        unsigned int JumpFlag : 1;
+        unsigned int CanUseSpline : 1;
+        unsigned int OnResurrectedEnabled : 1;
+        unsigned int OnDeadEnabled : 1;
+        unsigned int OnHitEnabled : 1;
+        unsigned int Ball : 1;
+        unsigned int Invulnerable : 1;
+        unsigned int InvulnerableOneFrame : 1;
+        unsigned int ForceGlassOn : 1;
+        unsigned int ForceGlassOff : 1;
+        unsigned int ForceLookAtOpponent : 1;
+        unsigned int Magnetised : 1;
+        unsigned int WasMagnetised : 1;
+        unsigned int NoShockwaveImpulse : 1;
+        unsigned int DropLegoOnDamage : 1;
+        unsigned int CutsceneControl : 1;
+
+        };
+    };
     /* 0xf24 */ unsigned int IgnoreHitAnim : 1;
     unsigned int AllowedToTurnWhilstAnimLocked : 1;
     unsigned int Boss : 1;

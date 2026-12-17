@@ -680,19 +680,19 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
     MapRoomInfoOn = 0;
     if (LevelSelected == 0) {
         for (i = 0; i < 8; i++) {
-            if (InsideSpline(ZoneSelectSpline[i], &DAT_00652cbc->Pos) != 0) {
+            if (InsideSpline(ZoneSelectSpline[i], &DAT_00652cbc->GetPos()) != 0) {
                 ChosenZone = i;
                 break;
             }
         }
-        if (ChosenZone != -1 && InsideSpline(NoZoneSelectSpline, &DAT_00652cbc->Pos) != 0) {
+        if (ChosenZone != -1 && InsideSpline(NoZoneSelectSpline, &DAT_00652cbc->GetPos()) != 0) {
             ChosenZone = -1;
         }
         ChosenLevelIndx = -1;
         if (CUTINPROGRESS()) {
             DAT_0064dc4c++;
         } else {
-            if (ZoneCutTriggerSpline != NULL && InsideSpline(ZoneCutTriggerSpline, &DAT_00652cbc->Pos) != 0) {
+            if (ZoneCutTriggerSpline != NULL && InsideSpline(ZoneCutTriggerSpline, &DAT_00652cbc->GetPos()) != 0) {
                 for (i = 0; i < 8; i++) {
                     if (TheProfile.PlayedZoneUnlockCutscene[i] == 0 && TheProfile.GetLevelUnlocked(COMPID(LEVINDX(i))) != 0) {
                         TheProfile.PlayedZoneUnlockCutscene[i] = 1;
@@ -704,7 +704,7 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
         }
         Cut = CUTINPROGRESS();
         for (i = 0; i < 8; i++) {
-            if (LevelCutTriggerSpline[i] != NULL && InsideSpline(LevelCutTriggerSpline[i], &DAT_00652cbc->Pos) != 0) {
+            if (LevelCutTriggerSpline[i] != NULL && InsideSpline(LevelCutTriggerSpline[i], &DAT_00652cbc->GetPos()) != 0) {
                 ChosenZone = i;
                 if (Cut == 0) {
                     for (j = 0; j < 4; j++) {
@@ -718,7 +718,7 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                 }
             }
             for (j = 0; j < 4; j++) {
-                if (InsideSpline(LevelSelectSpline[i][j], &DAT_00652cbc->Pos) != 0) {
+                if (InsideSpline(LevelSelectSpline[i][j], &DAT_00652cbc->GetPos()) != 0) {
                     VuVec Dir;
 
                     Id = LEVINDX(i) + j;
@@ -731,7 +731,7 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                         if (NewDoors == NULL || NuSpecialExistsFn(&NewDoors[ChosenZone][j]) == 0) {
                             Facing = -1;
                         } else {
-                            NuVecSub((NUVEC *)&Dir, NuSpecialGetPos(&NewDoors[ChosenZone][j]), (NUVEC *)&DAT_00652cbc->Pos);
+                            NuVecSub((NUVEC *)&Dir, NuSpecialGetPos(&NewDoors[ChosenZone][j]), (NUVEC *)&DAT_00652cbc->GetPos());
                             Dir.y = 0.0f;
                             NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
                             Dir.w = 1.0f;
@@ -841,13 +841,13 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
         IsFacingZoneMid = 0;
         if (ZoneWindowOn != NULL) {
             BIOSPLINE **zd = &ZoneDirections[ChosenZone];
-            if (ChosenZone > -1 && ChosenZone < 6 && InsideSpline(ZoneWindowOn, &DAT_00652cbc->Pos) != 0 && *zd != NULL &&
-                DAT_00652cbc->Pos.y > -12.0f) {
+            if (ChosenZone > -1 && ChosenZone < 6 && InsideSpline(ZoneWindowOn, &DAT_00652cbc->GetPos()) != 0 && *zd != NULL &&
+                DAT_00652cbc->GetPos().y > -12.0f) {
                 VuVec ZoneDir;
                 VuVec Dir;
 
                 ZoneDir = *(*zd)->Points;
-                Dir = ZoneDir - DAT_00652cbc->Pos;
+                Dir = ZoneDir - DAT_00652cbc->GetPos();
                 NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
                 Dir.w = 1.0f;
                 Dot = (DAT_00652cbc->TerrMtx().m[2][0] * Dir.x + DAT_00652cbc->TerrMtx().m[2][2] * Dir.z) + DAT_00652cbc->TerrMtx().m[2][1] * Dir.y;

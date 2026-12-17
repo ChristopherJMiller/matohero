@@ -28,6 +28,8 @@ extern "C" int sprintf(char *buffer, const char *format, ...);
  * function pointers of Creature, formed while it is incomplete (16 bytes each, set by dynamic
  * initialisers), so they are defined after creature.h is included. */
 
+/* player.h (through lev.h) now makes Creature complete first; keep the 16-byte form. */
+#pragma pointers_to_members(full_generality, virtual_inheritance)
 struct Creature;
 struct ATTACKINFO;
 typedef void (Creature::*AttackFn)(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags);
