@@ -1252,12 +1252,9 @@ int NewStatusLegoCount::Process(int Flags) {
         break;
     }
     if (Stage != 0 && NewStatWindow[12] != NULL) {
-        if (BlockLegoCounter == 0 && LegoFinishedCounting != 0) {
-            NewStatWindow[12]->Activate(1);
-            BlockLegoCounter = 0;
-            return Ret;
-        }
-        NewStatWindow[12]->Activate(0);
+        NewStatWindow[12]->Activate(BlockLegoCounter == 0 && LegoFinishedCounting != 0);
+        BlockLegoCounter = 0;
+        return Ret;
     }
     BlockLegoCounter = 0;
     return Ret;

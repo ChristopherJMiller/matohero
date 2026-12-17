@@ -1251,7 +1251,6 @@ void LevelManager::FindLevelProgress(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 int LevelManager::CalcIndxFromSplineAndIndx(int SplIndx, int Spline) {
     int Indx;
     int i;
-    BIOSPLINE **p;
 
     Indx = 0;
     if (SplIndx < 0) {
@@ -1259,14 +1258,12 @@ int LevelManager::CalcIndxFromSplineAndIndx(int SplIndx, int Spline) {
     }
     i = 0;
     if (Spline > 0) {
-        p = LevelProgress.Splines;
         do {
-            if (*p == NULL) {
+            if (LevelProgress.Splines[i] == NULL) {
                 break;
             }
-            Indx += (*p)->NumPoints;
+            Indx += LevelProgress.Splines[i]->NumPoints;
             i++;
-            p++;
         } while (i < Spline);
     }
     return Indx + SplIndx;
@@ -7227,6 +7224,23 @@ static float AbilityTriggerNearSqr = 4.0f;
 // GLOBAL: BIONICLE 0x604ad0
 static float AbilityTriggerHelpSqr = 900.0f;
 
+/* SceneManager::RayCast (0x405840) without its write-back of the hit time, inlined where the original
+ * inlined it (PS2: CollideAbilityTrigger lists the inlined member's SceneManager *this, Ray and Result). */
+static __forceinline Geom *InlineRayCastNoOut(VuVec &Origin, VuVec &Dir, float Tofi, int Flags, RayResult *Result) {
+    RayResult tmp;
+    DynoRay ray;
+
+    if (Result == NULL) {
+        Result = &tmp;
+    }
+    ray.Origin = Origin;
+    ray.Normal = Dir;
+    ray.Length = Tofi;
+    ray.MinTime = 0.0f;
+    ray.MaxTime = ray.Length;
+    return SceneMgr->Scene->RayCast(ray, *Result, (RayFlags)0, (unsigned short)Flags);
+}
+
 // FUNCTION: BIONICLE 0x473230
 ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoints) {
     ABILITYTRIGGER *Trigger;
@@ -7340,17 +7354,10 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
             Dir.z = BestPoints[BestIdx]->z - DAT_00652cbc->UseCamMtx.m[3][2];
             VU_MAGNITUDE(Dir, Dist);
             if (Dist > 1.0f) {
-                DynoRay Ray;
-                RayResult Result;
-                Ray.MinTime = 0.0f;
                 Dir.x = Dir.x * (1.0f / Dist);
                 Dir.y = Dir.y * (1.0f / Dist);
                 Dir.z = Dir.z * (1.0f / Dist);
-                Ray.Origin = *(VuVec *)&DAT_00652cbc->UseCamMtx.m[3][0];
-                Ray.Normal = Dir;
-                Ray.Length = Dist;
-                Ray.MaxTime = Dist;
-                if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) != NULL) {
+                if (InlineRayCastNoOut(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3][0], Dir, Dist, 6, NULL) != NULL) {
                     BestPointVals[BestIdx] = 10000000.0f;
                     continue;
                 }
