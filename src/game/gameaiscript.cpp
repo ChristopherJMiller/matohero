@@ -743,10 +743,12 @@ GAMEACT(PlaySfx) {
 GAMEACT(RequestPirCutScene) {
     char *c;
     int i;
-    int id = init;
+    int id;
 
+    i = 0;
+    id = init;
     if (init) {
-        for (i = 0; i < nparams; i++) {
+        for (; i < nparams; i++) {
             c = NuStrIStr(params[i], "id");
             if (c != NULL) {
                 id = (int)AIParamToFloatEx(ai, &ai->processor, c + 3);

@@ -1611,7 +1611,7 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
         range_max.z = creature_sfx_range + vPos.z;
         range_max.y = creature_sfx_range + vPos.y;
     }
-    for (cr = m_Creatures.head; cr != NULL; cr = cr->next) {
+    for (cr = m_Creatures.head; cr != NULL;) {
         VuVec *p = (VuVec *)((char *)cr + 0x6d0);
 
         if (p->x > range_min.x && p->x < range_max.x && p->y > range_min.y && p->y < range_max.y && p->z > range_min.z &&
@@ -1629,6 +1629,9 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
             if (t >= 0) {
                 nearby_types[num_nearby_types++] = cr->cdata->CharDef;
             }
+        }
+        if (cr != NULL) {
+            cr = cr->next;
         }
     }
     if (aisys != NULL) {
