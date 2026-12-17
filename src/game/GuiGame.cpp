@@ -2484,15 +2484,19 @@ void GUI_GetCurAA(GUIWindow *caller, GUINamed *param) {
 // FUNCTION: BIONICLE 0x45c750
 void GUI_SetAA(GUIWindow *caller, GUINamed *param) {
     GUIWindow *w;
-    GUIButton *button;
     short value;
+    GUIButton *dead;
 
     if (theGuiMaker != NULL && caller != NULL) {
         // STRING: BIONICLE 0x5d0e28
         w = theGuiMaker->FindWindowIncChildren("Antialias");
         if (w != NULL && w->bolt_on_button != NULL) {
-            button = w->bolt_on_button;
-            value = button->slider_value;
+            /* Never read: it stands in for a dead use of the pointer in the original's source (round 64). The
+             * store leaves no code, but it gives the pointer's common subexpression a third use before the
+             * next call, so MSVC loads it into ecx and copies it to eax (mov eax,ecx at 0x45c77b), as the original
+             * does. The PS2 lists no such local. */
+            dead = w->bolt_on_button;
+            value = w->bolt_on_button->slider_value;
             if (PCGetConfigValue(10) != value) {
                 VideoOptionsChanged = 1;
                 PCSetConfigValue(10, value);

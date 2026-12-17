@@ -104,9 +104,15 @@ void AmbSfxMgr::FindSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER Spline;
     int i;
     char name[32];
+    char *dead;
 
     for (i = 1; i < 7; i++) {
         if (LEV->AmbArea[i].Name != NULL) {
+            /* Never read: it stands in for a dead use of the pointer in the original's source (round 64). The
+             * store leaves no code, but it gives the pointer's common subexpression a third use before the
+             * next call, so MSVC loads it into ecx and copies it to eax (mov eax,ecx at 0x4013c5), as the original
+             * does. The PS2 lists no such local. */
+            dead = LEV->AmbArea[i].Name;
             // STRING: BIONICLE 0x5c732c
             sprintf(name, "AMB_%s_IN", LEV->AmbArea[i].Name);
             if (GenSplineFind(LEV->Scene, name, &Spline) != 0) {

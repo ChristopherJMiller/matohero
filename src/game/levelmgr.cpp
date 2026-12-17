@@ -2274,9 +2274,15 @@ void DayNightStuff::FindSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     SPLINEHOLDER Spline;
     char name[32];
     int i;
+    char *dead;
 
     for (i = 1; i < 10; i++) {
         if (LEV->TintSplines[i].Name != NULL) {
+            /* Never read: it stands in for a dead use of the pointer in the original's source (round 64). The
+             * store leaves no code, but it gives the pointer's common subexpression a third use before the
+             * next call, so MSVC loads it into ecx and copies it to eax (mov eax,ecx at 0x46e6a5), as the original
+             * does. The PS2 lists no such local. */
+            dead = LEV->TintSplines[i].Name;
             // STRING: BIONICLE 0x5d3828
             sprintf(name, "TINT_%s_IN", LEV->TintSplines[i].Name);
             if (GenSplineFind(LEV->Scene, name, &Spline) != 0) {
