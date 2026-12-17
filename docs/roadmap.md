@@ -1876,16 +1876,24 @@ portable platform layer for Linux.
     - **ShaderLexicalReader::Next, 49.5% -> exact:** the digit-class test as a commented inline on the table
       entry, `((unsigned)v >> 1) & 1`, gives the original's `movsx; shr; test al, 1`.
     - **ConvexMesh::SupportPoint, 50.1% -> 95.0%,** counted as proven the same code: its inline vertex transform
-      stores the three sums and adds the translation row afterwards, as the original does.
-  - **SupportPoint's change shows in the smoke run, and it moves ours to the original's behaviour.** The level
-    loads about 9 s sooner (137 s against 146 s), and the loading screen's second image (GUI_GetTextureNow1) is
-    no longer reached. A control run of round 59's code under the same conditions kept the old timing.
-    Bisecting the four merges, then r60d's three commits, isolated the SupportPoint commit. On the main thread,
-    which runs the x87 at single precision, old and new give the same values. The background loading thread
-    (bgproc_pc.c's bgThreadMain) keeps the default 53-bit precision, and there rounding the sum before adding
-    the translation changes the result. The new code's instructions are the original's except for two commuted
-    products and the epilogue order, so the new timing is the original's. docs/matching.md, Round 60, has the
-    rule this qualifies.
+      computes the three sums first and adds the translation row afterwards, on the x87 stack, as the original
+      does; its unrolled dot-product loop now has the original's grouping.
+  - **A smoke difference that was not the code.** One run loaded the level about 9 s sooner (137 s against
+    146 s), never drew the loading screen's second image (GUI_GetTextureNow1) and missed the shop door. An
+    earlier version of this entry blamed SupportPoint and the loading thread's x87 precision. That was wrong on
+    two counts:
+    - **The bisect never tested the merges.** tools/hook.py --install builds and hooks the main tree's source
+      whatever tree smoke.py is started from (the game runs from the main tree), so every run that day tested
+      main as it was checked out: round 59's code.
+    - **The cause is the boot route.** Across all eleven runs, the route pressed Return twice at the title
+      menu in the fast runs and three times in the slow ones. Two presses skip most of a loading stage.
+    - The x87 rounding claim did not hold either. fgroup's new `--rounding` check (round 61) finds no rounding
+      point in either SupportPoint form: both add the translation on the x87 stack. The old form's unrolled
+      dot product was grouped unlike the original's in three sums; the new form has the original's grouping.
+    - **The process error:** in rounds 58-60 the smoke test ran before main was fast-forwarded, so each round
+      was pushed having been tested only as the previous round's code. docs/parallel.md has the right order
+      (fast-forward main, then rebuild and smoke in the main tree). Round 60's code then passed on main (coverage
+      2847), and every earlier round's code had passed one round later.
   - **Other gains:** FPSPlayer::DropLegoPickups 68.2% -> 92.7% (the PS2's while loops and a conditional
     expression in place of hand-written quotients and stand-in locals), DayNightStuff::Process 59.9% -> 78.1%
     (the PS2's for loops in place of a macro and do/while stand-ins), WaterArc::Render 68.3% -> 82.7%,
@@ -1912,8 +1920,7 @@ portable platform layer for Linux.
     - TerrainCharacter::Move's slot sharing (mindist2 with move, sum2 with Mag) and jump threading.
   - **Workers handed back after 26-52 minutes,** and after 2-31 minutes when sent back. A fresh worker on the
     text ticker and the two largest game functions ran 53 minutes.
-  - Smoke passed twice, with coverage 2845. GUI_GetTextureNow1 is no longer called, since the level loads before
-    the loading screen's second image. One run's route missed the shop door; the rerun entered the shop.
+  - Smoke passed on main with round 60's code, with coverage 2847.
 
   6319.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
@@ -6663,7 +6670,17 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
     6317/6789. progress.py lists them as approved, so its warning for an unexpected library entry skips them.
   - **Round 61 audits the loading thread.** It finds the functions the background loading thread
     (bgproc_pc.c) can reach, lists the changes earlier rounds accepted there as rounding only, and checks
-    each against the original.
+    each against the original. This was asked on the premise that round 60's smoke difference came from
+    rounding on that thread. That premise was wrong (Round 60, above). The tooling was built anyway:
+    - **The hook trace now counts calls made off the main thread** (bhhook-offmain.txt; smoke.py copies it as
+      offmain.txt).
+    - **fgroup's `--rounding` check.**
+    - **Result:** on the smoke route, 1393 hooked functions run off the main thread, mostly parsing, strings,
+      file reads and the shader compiler. Their 219 paired float sums and 23 products all have the original's
+      grouping and rounding points. The six functions with sums fgroup can't pair are exact (five) or proven
+      the same code (UpdateTotalPtls).
+    - dfequiv models a float store as rounding (an `fst` node, and a versioned load on reload), so its proofs
+      do not hide a rounding point.
 - **2026-12-17 (after round 58), asked with the question tool: the engine code linked after the CRT is
   counted.** `nugamma.c` and `nudbgprint.c` sit at `0x5c4fe0`-`0x5c51d8`, between the CRT's last function
   (`__strdup`) and the `RtlUnwind` import thunk; all eight functions there were already exact. progress.py's

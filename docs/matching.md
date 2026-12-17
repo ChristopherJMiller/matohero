@@ -3733,8 +3733,9 @@ exact; `tools/permute.py` automates some of them.
     - **The game's main thread runs the x87 at single precision.** Its D3D9 device is created without
       D3DCREATE_FPU_PRESERVE. A float kept on the x87 stack on one side and stored and reloaded on the other
       gives the same value there. A product or sum grouped differently still gives a different value.
-      **Other threads do not** (round 60): the background loading thread (bgproc_pc.c) keeps the default
-      53-bit precision, and a rounding difference in code it runs changed the smoke run (ConvexMesh::SupportPoint).
+      D3D does not set the other threads (the background loader in bgproc_pc.c, the sound workers), but the
+      code they run has no rounding-point difference from the original (checked after round 60: the hook
+      trace's offmain.txt and `fgroup.py --rounding`).
     - **`fgroup.py --products` follows the x87 stack through forward jumps** to code reached only by jumps that
       agree on its depth. A stored and reloaded product is counted again at each reload, so one function can
       show many unpaired copies of one chain; the product is judged once, at its store.
@@ -4262,15 +4263,16 @@ exact; `tools/permute.py` automates some of them.
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
   - **Round 60 (2026-12-17).** Second looks at low-score functions (30-70%) with earlier passes.
-    - **The x87 precision is per thread.** The main thread runs at single precision (D3D sets it when it creates
-      the device). The background loading thread (bgproc_pc.c's bgThreadMain) keeps Windows' default 53-bit
-      precision. ConvexMesh::SupportPoint's old transform added the translation to the sum on the x87 stack; the
-      original stores the sum and adds it afterwards. That is the same grouping, but a different rounding at 53
-      bits. The smoke run showed it: with the original's form, the level loaded about 9 s sooner and the loading
-      screen's second image was no longer reached (bisected to that commit; a control run of the old code kept
-      the old timing). So a float stored and reloaded on one side only is a behaviour difference in code the
-      loading thread can run (level setup, physics during loading). For a function that runs only on the main
-      thread, it is still value-neutral.
+    - **Smoke runs test the main tree.** tools/hook.py --install builds and hooks the main tree's source, whatever
+      tree smoke.py is started from, so fast-forward main before the smoke test (docs/parallel.md). A bisect
+      run from workspaces tested main every time and blamed an innocent change.
+    - **The route's boot is not deterministic.** It presses Return two or three times at the title menu. With
+      two presses the level loads about 9 s sooner and the loading screen's second image (GUI_GetTextureNow1)
+      is never drawn, so coverage drops by one. Before blaming code for a smoke difference, compare the boot
+      lines of steps.log.
+    - **`fgroup.py --rounding`** reports a sum that has the same grouping on both sides but an intermediate
+      rounded through memory on one side only. The hook trace's offmain.txt lists the functions called off the
+      main thread.
     - **MSVC 7.1 unrolls small constant-trip `for` loops itself** (4, 8 and 10 trips here). Write the PS2's loop,
       not a macro or a do/while stand-in, which also hide a test the original repeats per piece
       (DayNightStuff::Process 60% -> 78%). `while (x >= 100) { x -= 100; n++; }` gives the original's
