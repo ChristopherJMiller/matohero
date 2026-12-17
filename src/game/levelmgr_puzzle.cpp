@@ -95,6 +95,7 @@ PUZZLE *LevelManager::CreateInstPuzzleByName(char *szPuzzleName, VuVec *pos, SHO
         buff->intaddr = ((buff->intaddr + 15) & ~15) + sizeof(PUZZLESEGMENT);
         NuMemMove(newSeg, seg, sizeof(PUZZLESEGMENT));
         newSeg->Parent = puzz;
+        puzz->MovedToRoot = 0;
         if (oldnewSeg != NULL) {
             oldnewSeg->Next = seg;
             newSeg->Prev = oldnewSeg;
@@ -120,7 +121,6 @@ PUZZLE *LevelManager::CreateInstPuzzleByName(char *szPuzzleName, VuVec *pos, SHO
         newSeg->HaloPos.x = vec.x + newSeg->HaloPos.x;
         newSeg->HaloPos.y = vec.y + newSeg->HaloPos.y;
         newSeg->HaloPos.z = vec.z + newSeg->HaloPos.z;
-        puzz->MovedToRoot = 0;
         newSeg->Trigger.Mtx = &newSeg->TriggerMtx;
         newSeg->ICut = newSeg->InstCutScenes->RefCuts[0];
         instNuGCutSceneReset(newSeg->ICut);

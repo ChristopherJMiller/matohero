@@ -2111,11 +2111,11 @@ int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &Reflectio
         do {
             if (Pos.x > vmin[i].x && Pos.x < vmax[i].x && Pos.y > vmin[i].y && Pos.y < vmax[i].y &&
                 Pos.z > vmin[i].z && Pos.z < vmax[i].z) {
-                FloorHeight = vmin[i].y;
                 MTX_COPY(ReflectionMtx, WorldMtx);
-                ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
+                FloorHeight = vmin[i].y;
                 ReflectionMtx.m[0][1] = ReflectionMtx.m[0][1] * -1.0f;
                 ReflectionMtx.m[1][1] = ReflectionMtx.m[1][1] * -1.0f;
+                ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
                 ReflectionMtx.m[3][1] = FloorHeight - (ReflectionMtx.m[3][1] - FloorHeight);
                 return 1;
             }
@@ -3036,9 +3036,11 @@ void LevelManager::ProcessCheckpoints() {
 
     bContextBlocked = PL_I(0x1444);
     if (bContextBlocked != 0 && CurrentContextMoveArea != NULL && CurrentContextMoveArea->Init->AllowCheckpoint != 0) {
+        CurrentCheckpointAreaId = -1;
         bContextBlocked = 0;
+    } else {
+        CurrentCheckpointAreaId = -1;
     }
-    CurrentCheckpointAreaId = -1;
     if (NumCheckpoints != 0 && bContextBlocked == 0 && (PL_I(0xf30) & 0x10000000) == 0 && PL_F(0x1480) == 0.0f &&
         PL_F(0x12cc + DAT_00652cbc->CurrentCharacterSlot * 4) == 0.0f) {
         for (i = 0; i < NumCheckpoints; i++) {
@@ -5626,19 +5628,19 @@ void LevelManager::FindContextMovement(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 TargetH->Radius = 1.0f;
                 TargetH->RadiusSqr = 1.0f;
                 TargetH->RadiusYScale = 1.0f;
-                TargetH->MaxTargetRange = 160.0f;
-                TargetH->NumSubTargets = 0;
-                TargetH->pMax = &TargetH->Max;
-                TargetH->Mtx = &TargetH->Mtx0;
                 TargetH->Targetable = 1;
                 TargetH->Pickup = 1;
                 TargetH->ContextInterest = 1;
-                TargetH->DamageFn = NULL;
-                TargetH->Min.x = Point->x - v111.x;
-                TargetH->DamageFnDataParent = NULL;
                 TargetH->Min.y = Point->y - v111.y;
+                TargetH->Min.x = Point->x - v111.x;
+                TargetH->NumSubTargets = 0;
                 TargetH->pMin = &TargetH->Min;
+                TargetH->MaxTargetRange = 160.0f;
+                TargetH->pMax = &TargetH->Max;
+                TargetH->DamageFn = NULL;
                 TargetH->Min.z = Point->z - v111.z;
+                TargetH->Mtx = &TargetH->Mtx0;
+                TargetH->DamageFnDataParent = NULL;
                 TargetH->pMax->x = v111.x + Point->x;
                 TargetH->pMax->y = v111.y + Point->y;
                 TargetH->pMax->z = v111.z + Point->z;
