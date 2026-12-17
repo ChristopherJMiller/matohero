@@ -212,7 +212,7 @@ void WaterArc::Render() {
     VuVec look = m_VisiblePoints[m_VisibleCount - 1] - m_VisiblePoints[0];
     NuVecNorm((NUVEC *)&look, (NUVEC *)&look);
     look.w = 1.0f;
-    *(VuVec *)&mtx.m[2][0] = look;
+    *(V128 *)&mtx.m[2][0] = *(V128 *)&look;
     *(VuVec *)&mtx.m[1][0] = V010;
     NuVecCross((NUVEC *)&mtx.m[0][0], (NUVEC *)&mtx.m[1][0], (NUVEC *)&mtx.m[2][0]);
     NuVecNorm((NUVEC *)&mtx.m[0][0], (NUVEC *)&mtx.m[0][0]);

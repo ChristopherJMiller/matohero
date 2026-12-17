@@ -2414,9 +2414,8 @@ void DayNightStuff::Process() {
                 LEV->TintSplines[i].Alphas[0] = 1.0f;
             }
         }
-        i = 0;
         avgBurn = 0.0f;
-        while (i < 10) {
+        for (i = 0; i < 10; i++) {
             if (NULL == LEV->TintSplines[i].Name) {
                 break;
             }
@@ -2434,36 +2433,17 @@ void DayNightStuff::Process() {
                 }
             }
             Active = LEV->TintSplines[i].Active;
-#define TINT_BURN(j) \
-    if (LEV->TintSplines[i].Alphas[j] > 0.0f) { \
-        if (i == 0) { \
-            if (LEV->TintSplines[0].TintColour[j] != NULL) { \
-                avgBurn += (1.0f - Transition) * LEV->TintSplines[0].TintColour[j]->Burn * LEV->TintSplines[0].Alphas[j]; \
-            } \
-        } else if (LEV->TintSplines[i].TintColour[j] != NULL) { \
-            avgBurn += Transition * LEV->TintSplines[i].TintColour[j]->Burn * LEV->TintSplines[i].Alphas[j]; \
-        } \
-    }
-            do {
-                if (Active == 0) {
-                    break;
+            for (j = 0; j < 4; j++) {
+                if (Active != 0 && LEV->TintSplines[i].Alphas[j] > 0.0f) {
+                    if (i == 0) {
+                        if (LEV->TintSplines[0].TintColour[j] != NULL) {
+                            avgBurn += (1.0f - Transition) * LEV->TintSplines[0].TintColour[j]->Burn * LEV->TintSplines[0].Alphas[j];
+                        }
+                    } else if (LEV->TintSplines[i].TintColour[j] != NULL) {
+                        avgBurn += Transition * LEV->TintSplines[i].TintColour[j]->Burn * LEV->TintSplines[i].Alphas[j];
+                    }
                 }
-                TINT_BURN(0)
-                if (Active == 0) {
-                    break;
-                }
-                TINT_BURN(1)
-                if (Active == 0) {
-                    break;
-                }
-                TINT_BURN(2)
-                if (Active == 0) {
-                    break;
-                }
-                TINT_BURN(3)
-            } while (0);
-#undef TINT_BURN
-            i++;
+            }
         }
         if (LEV->TintSplines[0].Name != NULL) {
             Game.BurnoutIntensity = avgBurn;
@@ -2471,10 +2451,8 @@ void DayNightStuff::Process() {
         if (StateTimers[State] != -1.0f && ProcessTimer(StateTimers[State]) != 0) {
             State = (State + 1) & 7;
             if (State == 0) {
-                i = 0;
-                while (i < 8) {
-                    StateTimers[i] = LEV->DayTransitions[i];
-                    i++;
+                for (j = 0; j < 8; j++) {
+                    StateTimers[j] = LEV->DayTransitions[j];
                 }
             }
         }

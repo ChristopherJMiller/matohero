@@ -6950,7 +6950,7 @@ void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
             PulseHeartInline((int)param - 1, 1.0f);
         } else if (heartTop - 10.0f <= PrevHealth[(int)param - 1] && playerHealth < heartTop - 10.0f) {
             PulseHeartInline((int)param - 1, 0.5f);
-        } else if (heartTop - 10.0f > PrevHealth[(int)param - 1] && playerHealth >= heartTop - 10.0f) {
+        } else if (PrevHealth[(int)param - 1] < heartTop - 10.0f && heartTop - 10.0f <= playerHealth) {
             PulseHeartInline((int)param - 1, 1.0f);
         } else if (heartTop - 20.0f > PrevHealth[(int)param - 1] && playerHealth >= heartTop - 20.0f) {
             PulseHeartInline((int)param - 1, 0.5f);

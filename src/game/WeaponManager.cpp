@@ -1352,12 +1352,13 @@ void WeaponManager::ProcessBullets() {
                 Bullet->Mtx.m[1][3] = 0.0f;
                 Bullet->Mtx.m[2][3] = 0.0f;
                 Bullet->Mtx.m[3][3] = 1.0f;
-                Temp = -*Mz;
-                Bullet->RayDir = Temp;
+                Bullet->RayDir = -*Mz;
+                Temp = Bullet->RayDir;
                 Bullet->ETA = Bullet->ETA - FRAMETIME;
                 if (DAT_006a7138 != 0 && Bullet->Target != 0 && Bullet->Target->Mtx != 0) {
-                    TPos = *(VuVec *)&Bullet->Target->Mtx->m[3][0];
-                    DrawDebugSphere2(&TPos, 4.0f, 0xffffff, 0, 2, 2500.0f);
+                    VuVec targetpos;
+                    targetpos = *(VuVec *)&Bullet->Target->Mtx->m[3][0];
+                    DrawDebugSphere2(&targetpos, 4.0f, 0xffffff, 0, 2, 2500.0f);
                 }
             }
             if (Bullet->Def->Motion == 1) {
@@ -1518,8 +1519,8 @@ void WeaponManager::ProcessBullets() {
                     Dir->w = 1.0f;
                     Bullet->GroundY = Bullet->Mtx.m[3][1] - ToFi;
                     VuVec *Mx = (VuVec *)&Bullet->Mtx.m[0][0];
-                    Temp = -*Dir;
-                    *(VuVec *)&Bullet->Mtx.m[2][0] = Temp;
+                    *(VuVec *)&Bullet->Mtx.m[2][0] = -*Dir;
+                    Temp = *(VuVec *)&Bullet->Mtx.m[2][0];
                     NuVecCross((NUVEC *)Mx, (NUVEC *)&Bullet->Mtx.m[1][0], (NUVEC *)&Bullet->Mtx.m[2][0]);
                     NuVecNorm((NUVEC *)Mx, (NUVEC *)Mx);
                     Mx->w = 1.0f;

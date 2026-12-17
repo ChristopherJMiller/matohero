@@ -2158,10 +2158,7 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     VuMtx *pm1;
     int Zamors[3];
     int i;
-    int Ones;
-    unsigned int n;
 
-    i = 0;
     if (GoldMode != 0 || CanGoGold != 0) {
         ZamorWindowActivate();
     }
@@ -2173,43 +2170,33 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     Impulse.z = pm1->m[2][2] * DropImpulseScale;
     Zamors[2] = 0;
     Zamors[1] = 0;
-    Ones = 15;
-    if (ZamorQuantity <= 15) {
-        Ones = ZamorQuantity;
+    Zamors[0] = 0;
+    Zamors[0] = ZamorQuantity > 15 ? 15 : ZamorQuantity;
+    ZamorQuantity -= Zamors[0];
+    while (ZamorQuantity >= 100) {
+        ZamorQuantity -= 100;
+        Zamors[2]++;
     }
-    ZamorQuantity -= Ones;
-    if (ZamorQuantity >= 100) {
-        n = (unsigned int)ZamorQuantity / 100;
-        ZamorQuantity -= 100 * n;
-        do {
-            i++;
-            n--;
-        } while (0 != n);
-        Zamors[2] = i;
+    while (ZamorQuantity >= 10) {
+        ZamorQuantity -= 10;
+        Zamors[1]++;
     }
-    if (ZamorQuantity >= 10) {
-        n = (unsigned int)ZamorQuantity / 10;
-        ZamorQuantity -= n * 10;
-        do {
-            Zamors[1]++;
-            n--;
-        } while (n != 0);
-    }
+    Zamors[0] += ZamorQuantity;
     memset(&Init, 0, sizeof(Init));
     Init.NumRandomLego = Quantity;
     Init.Mtx = (VuMtx *)&TerrMtx();
     Init.BaseImpulse = &Impulse;
+    Init.Radius = Target.Radius;
     Init.RadiusYScale = Target.RadiusYScale;
     Init.InstantCollect = 0;
     Init.ImpScaleXZMin = 0.3f;
     Init.ImpScaleXZMax = 0.5f;
     Init.ImpScaleYMin = 3.0f;
     Init.ImpScaleYMax = 3.0f;
-    Init.NumZamorSpheres[2] = Zamors[2];
-    Init.NumZamorSpheres[1] = Zamors[1];
     Init.BaseTime = 0.8f * TimeTakesToDie;
-    Init.NumZamorSpheres[0] = Ones + ZamorQuantity;
-    Init.Radius = Target.Radius;
+    for (i = 0; i < 3; i++) {
+        Init.NumZamorSpheres[i] = Zamors[i];
+    }
     ThePickupManager->GenerateDynamicEllipse(&Init);
 }
 
