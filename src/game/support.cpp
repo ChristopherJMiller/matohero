@@ -1875,6 +1875,19 @@ int CollDrawLinesOnly = 1;
 #define DrawDebugQuad ((void (*)(VuVec *, VuVec *, VuVec *, VuVec *, int, int, int, float))NuEmptyFolded)
 #define DrawDebugArrow ((void (*)(VuVec *, VuVec *, float, int, int, int, float))NuEmptyFolded)
 
+/* VuVecAddScale's body (0x4a35f0), inlined: DrawSpline's original builds C and D through two such R
+ * temporaries (its frame, 0x84, and the x87 spills at 0x4a4b77 and 0x4a4bbd); the PS2 calls VuVecAddScale. */
+static __forceinline void AddScaleInl(VuVec *Dest, VuVec *A, VuVec *B, float Scale) {
+    VuVec R;
+
+    R.x = Scale * B->x;
+    R.y = Scale * B->y;
+    R.z = Scale * B->z;
+    Dest->x = R.x + A->x;
+    Dest->y = R.y + A->y;
+    Dest->z = R.z + A->z;
+}
+
 // FUNCTION: BIONICLE 0x4a4ae0
 void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags) {
     VuVec Temp;
@@ -1892,14 +1905,9 @@ void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNo
             Rel.z = Spline->Points[j + 1].z - Spline->Points[j].z;
             NuVecCross((NUVEC *)&Temp, (NUVEC *)&Rel, (NUVEC *)&Spline->SegTan[j]);
             NuVecNorm((NUVEC *)&Temp, (NUVEC *)&Temp);
-            DrawNorm.x = CollDrawNormScale * Temp.x;
             Temp.w = 1.0f;
-            C.x = DrawNorm.x + Spline->Points[j + 1].x;
-            C.y = Temp.y * CollDrawNormScale + Spline->Points[j + 1].y;
-            C.z = Temp.z * CollDrawNormScale + Spline->Points[j + 1].z;
-            D.x = DrawNorm.x + Spline->Points[j].x;
-            D.y = Temp.y * CollDrawNormScale + Spline->Points[j].y;
-            D.z = Temp.z * CollDrawNormScale + Spline->Points[j].z;
+            AddScaleInl(&C, &Spline->Points[j + 1], &Temp, CollDrawNormScale);
+            AddScaleInl(&D, &Spline->Points[j], &Temp, CollDrawNormScale);
             if (CollDrawLinesOnly != 0) {
                 DrawDebugLine(&Spline->Points[j], &Spline->Points[j + 1], ColA, DrawNow, DrawFlags, CollDrawViewDistSqr);
             } else {

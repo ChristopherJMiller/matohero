@@ -88,18 +88,24 @@ Geom *BoxGeom::Clone() {
 // FUNCTION: BIONICLE 0x59f330
 void BoxGeom::UpdateMinMax() {
     VuMtx F;
+    float a01;
+    float a02;
+    float a11;
+    float a12;
+    float a21;
+    float a22;
     F.m[0][0] = AbsF(Transform->m[0][0]);
-    F.m[0][1] = AbsF(Transform->m[0][1]);
-    F.m[0][2] = AbsF(Transform->m[0][2]);
+    a01 = AbsF(Transform->m[0][1]);
+    a02 = AbsF(Transform->m[0][2]);
     F.m[1][0] = AbsF(Transform->m[1][0]);
-    F.m[1][1] = AbsF(Transform->m[1][1]);
-    F.m[1][2] = AbsF(Transform->m[1][2]);
+    a11 = AbsF(Transform->m[1][1]);
+    a12 = AbsF(Transform->m[1][2]);
     F.m[2][0] = AbsF(Transform->m[2][0]);
-    F.m[2][1] = AbsF(Transform->m[2][1]);
-    F.m[2][2] = AbsF(Transform->m[2][2]);
+    a21 = AbsF(Transform->m[2][1]);
+    a22 = AbsF(Transform->m[2][2]);
     Radius.x = (F.m[2][0] * Extents.z + F.m[1][0] * Extents.y) + F.m[0][0] * Extents.x;
-    Radius.y = (F.m[2][1] * Extents.z + F.m[1][1] * Extents.y) + F.m[0][1] * Extents.x;
-    Radius.z = (F.m[2][2] * Extents.z + F.m[1][2] * Extents.y) + F.m[0][2] * Extents.x;
+    Radius.y = (a21 * Extents.z + a11 * Extents.y) + a01 * Extents.x;
+    Radius.z = (a22 * Extents.z + a12 * Extents.y) + a02 * Extents.x;
     VuVec Min = Position() - Radius;
     VuVec Max = AddPosRadius(Position(), Radius);
     if (Proxy) {

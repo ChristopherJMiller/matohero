@@ -122,19 +122,25 @@ void ConvexMesh::UpdateMinMax() {
 // FUNCTION: BIONICLE 0x5abd80
 void ConvexMesh::GetMinMax(VuVec &min, VuVec &max) {
     VuMtx FabsTransform;
+    float a01;
+    float a02;
+    float a11;
+    float a12;
+    float a21;
+    float a22;
     VuVec Rad;
     FabsTransform.m[0][0] = AbsF(Transform->m[0][0]);
-    FabsTransform.m[0][1] = AbsF(Transform->m[0][1]);
-    FabsTransform.m[0][2] = AbsF(Transform->m[0][2]);
+    a01 = AbsF(Transform->m[0][1]);
+    a02 = AbsF(Transform->m[0][2]);
     FabsTransform.m[1][0] = AbsF(Transform->m[1][0]);
-    FabsTransform.m[1][1] = AbsF(Transform->m[1][1]);
-    FabsTransform.m[1][2] = AbsF(Transform->m[1][2]);
+    a11 = AbsF(Transform->m[1][1]);
+    a12 = AbsF(Transform->m[1][2]);
     FabsTransform.m[2][0] = AbsF(Transform->m[2][0]);
-    FabsTransform.m[2][1] = AbsF(Transform->m[2][1]);
-    FabsTransform.m[2][2] = AbsF(Transform->m[2][2]);
+    a21 = AbsF(Transform->m[2][1]);
+    a22 = AbsF(Transform->m[2][2]);
     Rad.x = (FabsTransform.m[0][0] * Extents.x + FabsTransform.m[1][0] * Extents.y) + FabsTransform.m[2][0] * Extents.z;
-    Rad.y = (FabsTransform.m[0][1] * Extents.x + FabsTransform.m[2][1] * Extents.z) + FabsTransform.m[1][1] * Extents.y;
-    Rad.z = (FabsTransform.m[0][2] * Extents.x + FabsTransform.m[2][2] * Extents.z) + FabsTransform.m[1][2] * Extents.y;
+    Rad.y = (a01 * Extents.x + a21 * Extents.z) + a11 * Extents.y;
+    Rad.z = (a02 * Extents.x + a22 * Extents.z) + a12 * Extents.y;
     min = Position() - Rad;
     max = Rad + Position();
 }
