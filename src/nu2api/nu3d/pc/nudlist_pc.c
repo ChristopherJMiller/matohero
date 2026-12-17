@@ -222,7 +222,7 @@ void NuRndrStreamInit(int streambuffersize, VARIPTR *buff) {
     } else {
         render_buffer_a = (buff->intaddr + 0x1f) & ~0x1f;
         b = (render_buffer_a + streambuffersize + 0x1f) & ~0x1f;
-        buff->intaddr = b + streambuffersize;
+        buff->intaddr = ((render_buffer_a + streambuffersize + 0x1f) & ~0x1f) + streambuffersize;
     }
     memset((void *)render_buffer_a, 0, streambuffersize);
     memset((void *)(render_buffer_b = b), 0, streambuffersize);

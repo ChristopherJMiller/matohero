@@ -309,13 +309,13 @@ static __inline int Greater(int a, int b) {
     r = a > b;
     return r;
 }
-static __inline bool Stage0SpecularUV(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
+static __inline int Stage0SpecularUV(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
     if (f->stage == 0) {
         return Greater(f->desc->unknown_038[4], f->parameter);
     }
     return false;
 }
-static __inline bool Stage0UVSets(PC_SHADER_MATERIAL_FILTER_VIEW *f, int n) {
+static __inline int Stage0UVSets(PC_SHADER_MATERIAL_FILTER_VIEW *f, int n) {
     if (f->stage == 0) {
         return BitsUVSets(f->desc->bits, n);
     }
