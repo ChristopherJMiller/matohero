@@ -129,8 +129,8 @@ int ClipQuadToBoxFace(BoxGeom &Box, char BoxFace, VuVec *Quad, VuVec *Result) {
                 VuVec &Q = (i != InSetSize) ? Pp[1] : InSet[0];
                 if (sign * P[A] < E) {
                     OutSetSize++;
-                    *Out = P;
-                    Out++;
+                    VuVec *Dst = Out++;
+                    *Dst = P;
                 }
                 if ((sign * P[A] < E) ^ (sign * Q[A] < E)) {
                     OutSetSize++;
