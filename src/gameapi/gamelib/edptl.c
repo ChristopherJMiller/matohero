@@ -2211,30 +2211,33 @@ void edptlcbCancelDetailMenu(EDUIMENU *menu, EDUIMENU *parent) {
 /* Sets the maximum thinning and which detail levels the current instance is drawn at. */
 // FUNCTION: BIONICLE 0x511dc0
 void edptlcbDetailMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
+    debinftype *dt;
+
     // STRING: BIONICLE 0x5dce0c
     edptl_detail_menu = eduiMenuCreate(70, 70, 250, 250, ed_fnt, edptlcbCancelDetailMenu, "Detail Level Settings");
     if (NULL != edptl_detail_menu) {
         if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
+            dt = CURR_DEBINFO;
             eduiMenuAddItem(edptl_detail_menu,
                             eduiItemSliderCreate(0, &edblack, 0, edptlcbSetMaxThin, 1.0f, 9.0f,
                                                  // STRING: BIONICLE 0x5dcdf8
-                                                 CURR_DEBINFO->maxthin, "Maximum Thinning"));
+                                                 dt->maxthin, "Maximum Thinning"));
             eduiMenuAddItem(edptl_detail_menu,
-                            eduiItemToggleCreate(4, &edblack, ((unsigned char)edpp_ptls[edpp_curr].detail_levels & 4) >> 2, 1,
+                            eduiItemToggleCreate(4, &edblack, (edpp_ptls[edpp_curr].detail_levels & 4) != 0, 1,
                                                  edptlcbSetDetail, "High Detail"));
             eduiMenuAddItem(edptl_detail_menu,
-                            eduiItemToggleCreate(2, &edblack, ((unsigned char)edpp_ptls[edpp_curr].detail_levels & 2) >> 1, 2,
+                            eduiItemToggleCreate(2, &edblack, (edpp_ptls[edpp_curr].detail_levels & 2) != 0, 2,
                                                  edptlcbSetDetail, "Medium Detail"));
             eduiMenuAddItem(edptl_detail_menu,
-                            eduiItemToggleCreate(1, &edblack, (unsigned char)edpp_ptls[edpp_curr].detail_levels & 1, 3,
+                            eduiItemToggleCreate(1, &edblack, (edpp_ptls[edpp_curr].detail_levels & 1) != 0, 3,
                                                  edptlcbSetDetail, "Low Detail"));
             eduiMenuAddItem(edptl_detail_menu,
                             // STRING: BIONICLE 0x5dcde0
                             eduiItemSelCreate(1, &edblack, 0, 0, edptlcbTestDetailMenu, "Detail Level Test..."));
         }
         eduiMenuAttach(menu, edptl_detail_menu);
-        edptl_detail_menu->y = menu->y + 40;
         edptl_detail_menu->x = menu->x + 10;
+        edptl_detail_menu->y = menu->y + 40;
     }
 }
 

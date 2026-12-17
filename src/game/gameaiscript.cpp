@@ -449,7 +449,7 @@ static float Condition_CanReachPlayer(AISYS *aisys, AISCRIPTPROCESS *processor, 
     if (ai != NULL && ai->apiobj != NULL && aisys != NULL && aisys->player != NULL && aisys->player->ai != NULL) {
         aipathinfo = ai->pathinfo;
         playerpathinfo = &aisys->player->ai->pathinfo;
-        if (playerpathinfo->path == NULL || aipathinfo.path == NULL || aipathinfo.path != playerpathinfo->path) {
+        if (playerpathinfo->path == NULL || aipathinfo.path == NULL || playerpathinfo->path != aipathinfo.path) {
             memset(&aipathinfo, 0, sizeof(aipathinfo));
             aipathinfo.path = playerpathinfo->path;
             aipathinfo.nextcheck = 0;
@@ -2414,17 +2414,17 @@ GAMEACT(SetRadarFriendly) {
     int i;
     Creature *cr;
 
-    if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
-        friendly = 1;
-        if (init) {
-            for (i = 0; i < nparams; i++) {
-                if (NuStrIStr(params[i], "false") != NULL) {
-                    friendly = 0;
-                }
+    if (!(ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL)) {
+        return 1;
+    }
+    friendly = 1;
+    if (init) {
+        for (i = 0; i < nparams; i++) {
+            if (NuStrIStr(params[i], "false") != NULL) {
+                friendly = 0;
             }
-            cr->cdata->IsFriendly = friendly;
-            return 1;
         }
+        cr->cdata->IsFriendly = friendly;
     }
     return 1;
 }
