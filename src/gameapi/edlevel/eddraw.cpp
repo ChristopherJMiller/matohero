@@ -59,46 +59,17 @@ void EdDrawCircle(VuVec &Pos, float Radius, int Colour) {
 // FUNCTION: BIONICLE 0x502b60
 void EdDrawCube(VuMtx &Mtx, float Radius, int Colour) {
     VuVec Points[9];
-    float nr;
     int i;
 
-    nr = -Radius;
-    Points[0].x = Radius;
-    Points[0].y = Radius;
-    Points[0].z = nr;
-    Points[0].w = 0.0f;
-    Points[1].x = Radius;
-    Points[1].y = Radius;
-    Points[1].z = Radius;
-    Points[1].w = 0.0f;
-    Points[2].x = nr;
-    Points[2].y = Radius;
-    Points[2].z = Radius;
-    Points[2].w = 0.0f;
-    Points[3].x = nr;
-    Points[3].y = Radius;
-    Points[3].z = nr;
-    Points[3].w = 0.0f;
-    Points[4].x = Radius;
-    Points[4].y = nr;
-    Points[4].z = nr;
-    Points[4].w = 0.0f;
-    Points[5].x = Radius;
-    Points[5].y = nr;
-    Points[5].z = Radius;
-    Points[5].w = 0.0f;
-    Points[6].x = nr;
-    Points[6].y = nr;
-    Points[6].z = Radius;
-    Points[6].w = 0.0f;
-    Points[7].x = nr;
-    Points[7].y = nr;
-    Points[7].z = nr;
-    Points[7].w = 0.0f;
-    Points[8].x = 0.0f;
-    Points[8].y = 0.0f;
-    Points[8].z = Radius;
-    Points[8].w = 0.0f;
+    Points[0] = VuVec(Radius, Radius, -Radius, 0.0f);
+    Points[1] = VuVec(Radius, Radius, Radius, 0.0f);
+    Points[2] = VuVec(-Radius, Radius, Radius, 0.0f);
+    Points[3] = VuVec(-Radius, Radius, -Radius, 0.0f);
+    Points[4] = VuVec(Radius, -Radius, -Radius, 0.0f);
+    Points[5] = VuVec(Radius, -Radius, Radius, 0.0f);
+    Points[6] = VuVec(-Radius, -Radius, Radius, 0.0f);
+    Points[7] = VuVec(-Radius, -Radius, -Radius, 0.0f);
+    Points[8] = VuVec(0.0f, 0.0f, Radius, 0.0f);
     for (i = 0; i < 9; i++) {
         NuVecMtxTransform((NUVEC *)&Points[i], (NUVEC *)&Points[i], (NUMTX *)&Mtx);
     }

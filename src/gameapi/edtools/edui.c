@@ -205,7 +205,6 @@ static void HSVtoRGB(float h, float s, float v, float *r, float *g, float *b) {
 // FUNCTION: BIONICLE 0x4f6fc0
 static void eduiRenderGradBar(int x, int y, int w, int h, float a0, float a1, NUCOLOUR32 c0, NUCOLOUR32 c1) {
     NUCOLOUR32 col[4];
-    float fw;
     int x1;
     int x2;
 
@@ -214,10 +213,8 @@ static void eduiRenderGradBar(int x, int y, int w, int h, float a0, float a1, NU
     col[2] = c0;
     col[3] = c1;
     w <<= 4;
-    fw = (float)w;
-    x <<= 4;
-    x1 = (int)(fw * a0) + x;
-    x2 = (int)(fw * a1) + x;
+    x1 = (int)((float)w * a0) + (x << 4);
+    x2 = (int)((float)w * a1) + (x << 4);
     NuRndrGradRect2di(x1, y << 3, x2 - x1, h << 3, col, uimtls[ui_bgmtl]);
 }
 
