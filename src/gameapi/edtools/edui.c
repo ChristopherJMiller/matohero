@@ -2360,7 +2360,6 @@ void eduiCreateMessageMenu(EDUIMENU *menu, char *message, int flag) {
 // FUNCTION: BIONICLE 0x4fc050
 static void eduiAddGradPickCFG(EDUIITEM *i, EDUIMENU *m) {
     EDUIITEM *cp;
-    EDUIGRADSTAGE *gs;
 
     // STRING: BIONICLE 0x5dbbc8
     gpcfg = eduiMenuCreate(m->x + 10, m->y + 40, 180, 250, m->fnt, (eduimcb *)eduiMenuDestroy, "GradPick Adjust");
@@ -2383,9 +2382,9 @@ static void eduiAddGradPickCFG(EDUIITEM *i, EDUIMENU *m) {
             cp = eduiItemColourPickCreate((unsigned int)i, &ed_attr, cbgpcfgCPPress, "Colourpick");
             break;
         }
-        gs = ((EDUIITEM_GRADPICK *)i)->pick;
-        if (gs) {
-            eduiItemColourPickSetHSV(cp, gs->h, gs->s, gs->v);
+        if (((EDUIITEM_GRADPICK *)i)->pick) {
+            eduiItemColourPickSetHSV(cp, ((EDUIITEM_GRADPICK *)i)->pick->h, ((EDUIITEM_GRADPICK *)i)->pick->s,
+                                     ((EDUIITEM_GRADPICK *)i)->pick->v);
         }
     add:
         eduiMenuAddItem(gpcfg, cp);
@@ -2408,7 +2407,6 @@ static void eduiAddGradPickCFG(EDUIITEM *i, EDUIMENU *m) {
 // FUNCTION: BIONICLE 0x4fc2d0
 static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float frametime, NUPAD *pad) {
     EDUIGRADSTAGE *gs;
-    EDUIGRADSTAGE *sel;
     float minval;
     float maxval;
     int ladj;
@@ -2429,15 +2427,13 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
         return 0;
     }
     if (pad->paddata_db & 0x8000) {
-        sel = gs->prev;
-        if (sel) {
-            ((EDUIITEM_GRADPICK *)item)->pick = sel;
+        if (gs->prev) {
+            ((EDUIITEM_GRADPICK *)item)->pick = gs->prev;
         }
         return 1;
     } else if (pad->paddata_db & 0x2000) {
-        sel = gs->succ;
-        if (sel) {
-            ((EDUIITEM_GRADPICK *)item)->pick = sel;
+        if (gs->succ) {
+            ((EDUIITEM_GRADPICK *)item)->pick = gs->succ;
         }
         return 1;
     } else {

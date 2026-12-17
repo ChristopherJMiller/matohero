@@ -3072,7 +3072,6 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     int Done;
     int Exit;
     float OutroTimer;
-    LoadingBgFn *Fn;
     int Already;
     NEWUNLOCK NewUnlock;
     int Hold;
@@ -3104,7 +3103,6 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     LoadingLinkUpStageB = 0;
     DAT_00651918 = Game.GenFlags[0x4c];
     Game.GenFlags[0x4c] = 0;
-    Fn = (LoadingBgFn *)dofn;
     Exit = 0;
     Done = 0;
     int AlmostFinished;
@@ -3333,7 +3331,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
     if (StatWindow[9] != NULL) {
         StatWindow[9]->Activate(1);
     }
-    bgPostRequest((bgprocdofn *)Fn, (bgprocackfn *)LoadingScreenAck, NULL, 0);
+    bgPostRequest((bgprocdofn *)dofn, (bgprocackfn *)LoadingScreenAck, NULL, 0);
     if (UnlockType != 0) {
         // STRING: BIONICLE 0x5d4680
         theGuiMaker->ActivateWindow("esrb", 1);

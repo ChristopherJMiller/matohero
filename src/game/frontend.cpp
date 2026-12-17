@@ -3598,7 +3598,6 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
     char *Name;
     float OffX;
     float OffZ;
-    float Zero;
     float OffY;
     float fX;
     int i;
@@ -3668,7 +3667,6 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
     if (DAT_006517c0 != NULL) {
         rtlApplySetScale(*(void **)((char *)DAT_006517c0 + 8), &RtlLights, (NUVEC *)&Centre.m[3][0], NULL, -1, 1.0f);
     }
-    Zero = 0.0f;
     if (Current != 0) {
         if (MenuDepth == 1 && !MainInfoWindow->active && ContextArea->InterestSpline != NULL && DAT_006517c0->CurrentContextMoveArea == ContextArea) {
             if (GamePad->MenuLeft) {

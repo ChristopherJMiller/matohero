@@ -3443,7 +3443,6 @@ void GUI_DrawBoughtHint(GUIWindow *caller, void *destination, int param) {
 
 // FUNCTION: BIONICLE 0x45f4f0
 void GUI_GetBoughtCheatText(GUIWindow *caller, void *destination, int param) {
-    int piraka;
 
     if (theGuiMaker != NULL && TheFrontEnd != NULL) {
         if (caller->bolt_on_text != NULL) {
@@ -3452,8 +3451,7 @@ void GUI_GetBoughtCheatText(GUIWindow *caller, void *destination, int param) {
         *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
         NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetById(TheFrontEnd->ShopRoom.GetHintTextDesc()));
         if (TheFrontEnd->ShopRoom.curRow == 1) {
-            piraka = CShopRoom::CheatText[TheFrontEnd->ShopRoom.CurSelection[1]].piraka;
-            if (piraka) {
+            if (CShopRoom::CheatText[TheFrontEnd->ShopRoom.CurSelection[1]].piraka) {
                 // STRING: BIONICLE 0x5d0fa0
                 NuStrCatW(*(NUWCHAR **)destination, NuStringTableGetByName("CR"));
                 NuStrCatW(*(NUWCHAR **)destination, NuStringTableGetByName("PIRAKABEACH"));
