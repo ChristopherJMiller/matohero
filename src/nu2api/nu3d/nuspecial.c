@@ -313,20 +313,20 @@ void NuSpecialForceMtl(NUMTL *mtl) {
 // FUNCTION: BIONICLE 0x53e960
 void NuSpecialSetVisibility(NUHSPECIAL *spec, int visibility) {
     NUSPECIALOBJECT *sob;
-    NUINSTANCE *inst;
+    unsigned int f;
 
     if (spec == NULL || spec->scene == NULL) {
         return;
     }
     if (spec->special != NULL) {
-        inst = spec->special->instance;
-        if (inst != NULL) {
-            inst->flags.visible = visibility;
+        if (spec->special->instance != NULL) {
+            spec->special->instance->flags.visible = visibility;
         }
+        f = spec->special->flags;
         if (visibility) {
-            spec->special->flags |= 0x200;
+            spec->special->flags = f | 0x200;
         } else {
-            spec->special->flags &= ~0x200;
+            spec->special->flags = f & ~0x200;
         }
         return;
     }

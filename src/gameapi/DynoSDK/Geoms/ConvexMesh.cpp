@@ -340,12 +340,14 @@ bool ConvexMesh::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
         VuVec NewPos = EllipseRay.Origin.AddFwd(ScaleFwd(Result.Tofi, R.Normal));
-        Tri.SqrDistance(NewPos, Result.HitPoint);
-        Result.HitNormal = SubFwd(NewPos, Result.HitPoint);
+        VuVec *V = &Result.HitPoint;
+        Tri.SqrDistance(NewPos, *V);
+        Result.HitNormal = SubFwd(NewPos, *V);
+        V = &Result.HitNormal;
         Result.HitPoint.y = Result.HitPoint.y * R.YScale;
         Result.HitNormal.y = Result.HitNormal.y / R.YScale;
-        NuVecNorm((NUVEC *)&Result.HitNormal, (NUVEC *)&Result.HitNormal);
-        Result.HitNormal.w = 1.0f;
+        NuVecNorm((NUVEC *)V, (NUVEC *)V);
+        V->w = 1.0f;
         Result.TerrainType = 0;
         Result.FilterType = 0;
     }

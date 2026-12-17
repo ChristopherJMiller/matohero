@@ -370,14 +370,13 @@ void ShaderCompilerDictionary::AddDefinition(const char *name, const char *value
 
     def = FindDefinition(name);
     if (def != NULL) {
-        if (value == NULL) {
-            def->value = NULL;
-            def->show = show;
-            return;
+        if (value != NULL) {
+            v = ArenaStringInline(value, &arena_a);
+        } else {
+            v = NULL;
         }
-        v = ArenaStringInline(value, &arena_a);
-        def->show = show;
         def->value = v;
+        def->show = show;
         return;
     }
     n = ArenaStringInline(name, &arena_a);

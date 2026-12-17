@@ -169,19 +169,18 @@ bool MeshGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     Result.Tofi = R.Length;
     for (int i = 0; i < NumTris; i++) {
         DynoTri Tri;
-        VuVec E1;
+        VuVec E[2];
         RayResult TempResult;
-        VuVec E2;
         NuVecMtxTransform((NUVEC *)&Tri.Verts[0], (NUVEC *)&Verts[Indeces[i + 2]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[1], (NUVEC *)&Verts[Indeces[i + 1]], (NUMTX *)Transform);
         NuVecMtxTransform((NUVEC *)&Tri.Verts[2], (NUVEC *)&Verts[Indeces[i]], (NUMTX *)Transform);
-        E1.x = Tri.Verts[1].x - Tri.Verts[0].x;
-        E1.y = Tri.Verts[1].y - Tri.Verts[0].y;
-        E1.z = Tri.Verts[1].z - Tri.Verts[0].z;
-        E2.x = Tri.Verts[2].x - Tri.Verts[0].x;
-        E2.y = Tri.Verts[2].y - Tri.Verts[0].y;
-        E2.z = Tri.Verts[2].z - Tri.Verts[0].z;
-        NuVecCross((NUVEC *)&Tri.Normal, (NUVEC *)&E1, (NUVEC *)&E2);
+        E[0].x = Tri.Verts[1].x - Tri.Verts[0].x;
+        E[0].y = Tri.Verts[1].y - Tri.Verts[0].y;
+        E[0].z = Tri.Verts[1].z - Tri.Verts[0].z;
+        E[1].x = Tri.Verts[2].x - Tri.Verts[0].x;
+        E[1].y = Tri.Verts[2].y - Tri.Verts[0].y;
+        E[1].z = Tri.Verts[2].z - Tri.Verts[0].z;
+        NuVecCross((NUVEC *)&Tri.Normal, (NUVEC *)&E[0], (NUVEC *)&E[1]);
         NuVecNorm((NUVEC *)&Tri.Normal, (NUVEC *)&Tri.Normal);
         Tri.Normal.w = 1.0f;
         bool Hit = Tri.SphereCast(R, TempResult, Flags);
@@ -237,12 +236,14 @@ bool MeshGeom::EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         Tri.Verts[1].y = Tri.Verts[1].y * InvScale;
         Tri.Verts[2].y = Tri.Verts[2].y * InvScale;
         VuVec NewPos = EllipseRay.Origin.AddFwd(ScaleFwd(Result.Tofi, R.Normal));
-        Tri.SqrDistance(NewPos, Result.HitPoint);
-        Result.HitNormal = SubFwd(NewPos, Result.HitPoint);
+        VuVec *V = &Result.HitPoint;
+        Tri.SqrDistance(NewPos, *V);
+        Result.HitNormal = SubFwd(NewPos, *V);
+        V = &Result.HitNormal;
         Result.HitPoint.y = Result.HitPoint.y * R.YScale;
         Result.HitNormal.y = Result.HitNormal.y / R.YScale;
-        NuVecNorm((NUVEC *)&Result.HitNormal, (NUVEC *)&Result.HitNormal);
-        Result.HitNormal.w = 1.0f;
+        NuVecNorm((NUVEC *)V, (NUVEC *)V);
+        V->w = 1.0f;
         Result.TerrainType = 0;
         Result.FilterType = 0;
     }
