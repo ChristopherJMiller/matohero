@@ -3627,7 +3627,8 @@ exact; `tools/permute.py` automates some of them.
       name. Read the bytes before chasing these.
     - **A stand-in can carry a counted caller.** A static callee's register parameters set how its caller passes
       them, so removing CalculateRightIntersection's dead store also costs CalculateIntersection (counted). Run
-      regress on the whole build before calling a stand-in removal free.
+      regress on the whole build before calling a stand-in removal free. (Round 56 replaced that store with a
+      parameter reorder, by Chris's decision: see the register-parameter rule below.)
   - **Round 31 (2026-12-16).** Lessons from this round:
     - **A mechanical argument-count scan finds little.** Counting pushes per call is dominated by false positives:
       prologue pushes, pushes before a ternary's jump, an outer call's arguments pushed ahead of an inner call, and
@@ -4151,6 +4152,43 @@ exact; `tools/permute.py` automates some of them.
     - **A value-neutral copy can be the original's:** `Origin = Local` right after `VuVec Local = Origin` (the
       original copies the result to Local and back, MeshGeom::RayCast +0.7), and `x = 0.0f` again where x already
       holds 0.0, as the original loads 0.0 afresh (GUI_DrawGoldModeBar +1).
+  - **Round 56 (2026-12-17).** Round 55's levers searched for, and frame differences.
+    - **A field loaded into a register before a row's stores and stored back unchanged** is an inlined helper
+      taking the row by value: `static __forceinline void SetRow(float *r, float x, float y, float z, float w)`,
+      called with the row's own w. It reproduces the self-copy MSVC drops when written as `x = x`, and in
+      VuMtxSetRotY a 4-byte argument slot. Rows with no w store stay plain stores (VuMtxSetRotY(1),
+      VuMtxSetRotateX, VuMtxSetRotateY2, all to exact). Keep such a helper above the marker's doc comment.
+    - **An original frame 0x20 bigger, with two x87 spill slots, can be two inlined helper temporaries.**
+      DrawSpline builds C and D through an inlined copy of VuVecAddScale's body, whose `VuVec R` holds the
+      products (59% -> 68%). The component-wise form did not reproduce them. The build is /Ob1, so only
+      functions marked inline are inlined.
+    - **A by-value return written straight into a local:** where the original passes the local's own address as
+      the return slot (`lea eax,[esp+N]; push eax; call`), declare it at the call (`VuVec pos = f();`), and
+      for a later call use `pos.VuVec::VuVec(f())` rather than `pos = f()`, which copies through a temporary
+      (Action_StrafeAttack 71% -> 88%). Check the call site first: GetPosition returns a pointer, and an
+      operator- result's temporary is real.
+    - **A search loop that ends `t = -1; break;`, tested with `if (t >= 0)`** reproduces the original's dead
+      `test; jl` and its threaded match jump. Here it also changed the register allocation and gave the original's
+      extra 0x10 of frame (ProcessCreatureSFX 57% -> 96.5%). A frame difference can come from control flow,
+      not a missing local.
+    - **An inline accessor with an int parameter** (`CData.GetCData(int id)`, NULL for a negative id) gives the
+      original's `movsx; test; jl` where a hand-written `id >= 0 && table[id]` does not.
+    - **Locals the PS2 keeps separate can share one PC slot:** merge them or give them block scope
+      (TerrainCharacter::ProcessBegin: Start into Delta; AnyHit, ToFi and Down in their blocks; 67% -> 90%,
+      frame exact). Several were needed together: one scope change moves the frame by a whole slot.
+    - **A local dead after a loop can be the later temporary** (NuWindUpdateArray's closestdist2 after the
+      nearest-player search, +1.7). The slot roles show it; check that it is reset before every search.
+    - **Loop counters:** `while (--n != 0)`, with the pointer advances before it, gives the original's `dec;
+      jne` with no test. A separate tail counter gives a register live across the whole function
+      (NuVecMtxTransformArrayPC 65% -> 71%).
+    - **The xor of two side tests** (`(a < E) ^ (b < E)`) gives the original's `xor; je` in place of `cmp`
+      (ClipQuadToBoxFace +0.5).
+    - **A pointer to a member held through a block** (`VuVec *Ha = &HingeAxisA;`, the original's `lea ebx`)
+      helped for one body of HingeJoint::AddConstraints and lowered the score for the other: try each site.
+    - **Making a frame exact can still lower the score** when the slot order shifts (ProcessBullets'
+      drawpos and its Temp copies). Compare slot tables, not only frame sizes.
+    - **Didn't pay:** function-scope arrays where the slots already match (seven functions), and the four-float
+      constructor where the original shows no dead temporary (lower in both tries).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
@@ -4828,6 +4866,10 @@ exact; `tools/permute.py` automates some of them.
       put the 3-side stores in the original's order but scored 66.7% against 89.7% for the
       committed dead store of `t` (`build/scratch/rp/cri-candidate.patch`); the dead store stays
       until the original's weight difference is found.
+      **Exception, round 56 (Chris's decision, 2026-12-17):** the reordered signature (cnx3to2 sixth)
+      is merged in place of the dead store: 91.8%, the caller still exact, the 3-side stores in the
+      original's order. It goes against the rule above and the PS2's a2. The weight difference in the
+      original is still unfound; if it turns up, restore the PS2's order.
     - Not explained: `AIScriptCheckReferenceScripts` (the original gives `ebx` to `ai`, a register
       parameter; ours hoists the constant 1 into `ebx` and leaves `ai` on the stack; moving `ai` in
       the declaration changes nothing, so it is not a tie), and loop weights (not measured).

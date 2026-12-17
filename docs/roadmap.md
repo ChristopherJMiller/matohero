@@ -1707,6 +1707,54 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2842.
 
   6330.
+- **Round 56 (2026-12-17): round 55's levers searched for, the frame differences left, and an honest form for
+  CalculateRightIntersection.** build/scratch/levers56.py found 69 uncounted functions with one of round 55's
+  shapes: abs() into a matrix, an array declared in an inner block, a four-component field copy, or an original
+  frame bigger than ours. Four workers took four sets:
+  - abs() matrices and frames 0x8-0x24 larger;
+  - inner-block arrays and four-component copies;
+  - round 55's hard cases, with CalculateRightIntersection;
+  - functions near counting whose frame is 4-8 bytes larger.
+  - **New count, +4:**
+    - **VuMtxSetRotY(1), VuMtxSetRotateX and VuMtxSetRotateY2, to exact.** Each original builds rows 1 and 2
+      through an inlined helper that takes the row by value: it loads the row's w into a register before the
+      stores and stores it back. In VuMtxSetRotY this shows as a 4-byte argument slot. A file-static inline
+      `SetRow(r, x, y, z, w)` reproduces it, including the self-copy MSVC drops when written as `x = x`.
+      EdEffectsEnter gained through the two it calls.
+    - **ConvexMesh::GetMinMax 73% -> 92.5% (counted, proven the same code):** round 55's matrix lever. BoxGeom::
+      UpdateMinMax took the same form, 63% -> 86%.
+  - **CalculateRightIntersection: the dead store is gone (89.7% -> 91.8%; Chris's decision, see Decisions).**
+    cnx3to2 is declared sixth rather than third: of two tied parameters, MSVC gives the later-declared the
+    register, and the original passes cnx3to2 in ebx. The stack parameters keep their order, and the counted
+    caller CalculateIntersection stays exact. The PS2 declares cnx3to2 third.
+  - **Large gains, not yet counted:**
+    - ProcessCreatureSFX 57% -> 96.5%, frame exact. The nearby-type search is written `t = -1; break;` with
+      `if (t >= 0)` after the loop, the form of the function's first search. The CData lookup goes through the
+      inline `GetCData(int)`.
+    - TerrainCharacter::ProcessBegin 67% -> 90%, frame exact. Locals the PS2 keeps separate share slots in the
+      PC original: Start merged into Delta, and AnyHit, two ToFi and the final Down moved into their blocks.
+    - Action_StrafeAttack 71% -> 88%. A by-value return written straight into the local
+      (`VuVec pos = f();`, then `pos.VuVec::VuVec(f())`), as the original passes the local's own address.
+    - DrawSpline 59% -> 68%. C and D are built through an inlined copy of VuVecAddScale's body; its two R
+      temporaries are the original's extra 0x20 of frame.
+    - NuWindUpdateArray 85% -> 88%, with round 55's product fix kept (fgroup --products 30/30 SAME). The
+      squared-length temporaries after the nearest-player search reuse closestdist2, which is reset for every
+      object. The original's slot roles show this; the PS2 names the two locals separately.
+    - NuVecMtxTransformArrayPC 65% -> 71%: the counters decrement in the loop condition, and the tail loop has
+      its own counter.
+    - Smaller: HingeJoint::AddConstraints +1.2 (the axis read through the pointer the original holds in ebx),
+      ClipQuadToBoxFace +0.5, ProcessBullets +0.3.
+  - **No behaviour difference found.**
+  - **Levers that did not pay:**
+    - The [C] lever applied nowhere: in all seven functions the array slots already matched the original's.
+    - The four-float constructor lowered two copies whose originals show no dead temporary.
+    - Most of the 4-8-byte frame differences are register spills that no source form moved (GUI_DrawMaskCan,
+      GUIMaker::GUIMaker, GUI_DrawHealthIcon, GUI_WordWrap, ReadSplineSet).
+  - **Workers again handed back early,** after 8-45 minutes. Sent back once each with specific forms, three of
+    the four found more on the second pass: DrawSpline, ProcessCreatureSFX, and the two vfx_ed.c setters.
+  - Smoke passed, with coverage 2843.
+
+  6334.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6428,6 +6476,12 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Decisions
 
+- **2026-12-17 (round 56), asked with the question tool: CalculateRightIntersection's parameter reorder is
+  merged.** The dead store `t = cnx3to2->xzdist` is removed. To keep cnx3to2 in ebx, as the original passes it,
+  cnx3to2 is declared sixth rather than in the PS2's third place. MSVC gives the later-declared of two tied
+  parameters the register. The binary cannot tell the two orders apart: the register parameter leaves the stack
+  order unchanged. The function went 89.7% -> 91.8%, and its counted caller CalculateIntersection stays exact.
+  This replaces the round 55 decision to keep the stand-in.
 - **2026-12-16 (round 55), asked with the question tool:**
   - **Count commuted x87 memory operands: yes.** A function dfequiv proves equivalent, whose instructions differ
     only by the two memory operands of a commutative fadd/fmul being exchanged (`fld [R]; fmul [R+IMM]` against
