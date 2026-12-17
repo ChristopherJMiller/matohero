@@ -421,7 +421,7 @@ int ShaderConditionPrecedence(const char *op) {
 
 /* Adds an operand to a condition's operator: the left one first. */
 // FUNCTION: BIONICLE 0x5915a0
-__inline ShaderExprNode *ShaderExprNode::AppendOperand(ShaderExprNode *operand) {
+ShaderExprNode *ShaderExprNode::AppendOperand(ShaderExprNode *operand) {
     if (left != NULL) {
         if (right != NULL) {
             return NULL;
@@ -430,6 +430,20 @@ __inline ShaderExprNode *ShaderExprNode::AppendOperand(ShaderExprNode *operand) 
         return operand;
     }
     left = operand;
+    return operand;
+}
+
+/* The copy ParseExpression expands where an operand is pushed: the original calls the
+ * member at the precedence test and expands it here only. */
+static __forceinline ShaderExprNode *AppendOperandInline(ShaderExprNode *node, ShaderExprNode *operand) {
+    if (node->left != NULL) {
+        if (node->right != NULL) {
+            return NULL;
+        }
+        node->right = operand;
+        return operand;
+    }
+    node->left = operand;
     return operand;
 }
 
@@ -457,9 +471,10 @@ ShaderExprNode *ShaderCompilerParser::ParseExpression(ShaderCompilerBufferAlloca
         }
         // STRING: BIONICLE 0x5f0bc4
         if (strcmp(text, "(") == 0) {
-            goto push;
-        }
-        if (strcmp(text, ")") == 0) {
+            stack[count++] = prev;
+            prev = AppendOperandInline(prev, cur);
+            continue;
+        } else if (strcmp(text, ")") == 0) {
             do {
                 if (strcmp(prev->text, "(") == 0) {
                     break;
@@ -472,8 +487,7 @@ ShaderExprNode *ShaderCompilerParser::ParseExpression(ShaderCompilerBufferAlloca
             } while (prev != NULL);
             prev->text[0] = '\x80';
             continue;
-        }
-        if (SHADER_IS_SPECIAL(text)) {
+        } else if (SHADER_IS_SPECIAL(text)) {
             if (strcmp(prev->text, "(") == 0) {
                 stack[count++] = prev;
                 continue;
@@ -499,11 +513,12 @@ ShaderExprNode *ShaderCompilerParser::ParseExpression(ShaderCompilerBufferAlloca
             }
             cur->left = prev;
             goto assign;
-        }
-        if (strcmp(prev->text, "(") == 0 || SHADER_IS_SPECIAL(prev->text)) {
-        push:
+        } else if (strcmp(prev->text, "(") == 0) {
             stack[count++] = prev;
-            prev = prev->AppendOperand(cur);
+            prev = AppendOperandInline(prev, cur);
+        } else if (SHADER_IS_SPECIAL(prev->text)) {
+            stack[count++] = prev;
+            prev = AppendOperandInline(prev, cur);
         }
         continue;
     assign:
