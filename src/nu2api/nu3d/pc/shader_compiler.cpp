@@ -315,6 +315,11 @@ static __inline int Stage0SpecularUV(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
     }
     return false;
 }
+/* The filter's pass bit, as an inline on the loaded flags (the original's shr; test al, 1). */
+static __inline bool FilterPassBit(int v) {
+    return ((unsigned)v >> 6) & 1;
+}
+
 static __inline int Stage0UVSets(PC_SHADER_MATERIAL_FILTER_VIEW *f, int n) {
     if (f->stage == 0) {
         return BitsUVSets(f->desc->bits, n);
@@ -744,7 +749,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             // STRING: BIONICLE 0x5efe88
             "PACKED_BITANGENT", NULL, 0);
     }
-    int pass = (filter->flags >> 6) & 1;
+    int pass = FilterPassBit(filter->flags);
     if (!pass) {
         return;
     }
