@@ -13,6 +13,11 @@ signed char shader_lexical_table[128];
 
 #define SHADER_CLASS(c) (shader_lexical_table[(c)])
 
+/* The class bit for a digit, as an inline on the table entry (the original's movsx; shr; test al, 1). */
+static __inline bool IsDigitClass(int v) {
+    return ((unsigned)v >> 1) & 1;
+}
+
 // FUNCTION: BIONICLE 0x594060
 void ShaderLexicalClassesInit(void) {
     if (SHADER_CLASS('A') == 0) {
@@ -163,8 +168,8 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
         return false;
     }
     token->text = p;
-    start = *pos;
     token->length = 0;
+    start = *pos;
     if (SHADER_CLASS(source->text[start]) & 1) {
         do {
             p++;
@@ -177,14 +182,14 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
         return true;
     }
     c = *p;
-    if (SHADER_CLASS(c) >> 1 & 1) {
+    if (IsDigitClass(SHADER_CLASS(c))) {
         do {
             p++;
             (*pos)++;
             if (*pos >= source->length) {
                 break;
             }
-        } while (SHADER_CLASS(*p) >> 1 & 1);
+        } while (IsDigitClass(SHADER_CLASS(*p)));
         token->length = *pos - start;
         return true;
     }
@@ -196,7 +201,7 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
     if (c == '&') {
         *pos = start + 1;
         if (*pos < source->length && p[1] == '&') {
-            *pos = start + 2;
+            (*pos)++;
         }
         token->length = *pos - start;
         return true;
@@ -204,7 +209,7 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
     if (c == '|') {
         *pos = start + 1;
         if (*pos < source->length && p[1] == '|') {
-            *pos = start + 2;
+            (*pos)++;
         }
         token->length = *pos - start;
         return true;
@@ -212,7 +217,7 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
     if (c == '<') {
         *pos = start + 1;
         if (*pos < source->length && p[1] == '=') {
-            *pos = start + 2;
+            (*pos)++;
         }
         token->length = *pos - start;
         return true;
@@ -220,7 +225,7 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
     if (c == '>') {
         *pos = start + 1;
         if (*pos < source->length && p[1] == '=') {
-            *pos = start + 2;
+            (*pos)++;
         }
         token->length = *pos - start;
         return true;
@@ -228,7 +233,7 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
     if (c == '=') {
         *pos = start + 1;
         if (*pos < source->length && p[1] == '=') {
-            *pos = start + 2;
+            (*pos)++;
         }
         token->length = *pos - start;
         return true;
@@ -241,7 +246,7 @@ bool ShaderLexicalReader::Next(ShaderLexicalSlice *source, int *pos, ShaderLexic
     if (c == '!') {
         *pos = start + 1;
         if (*pos < source->length && p[1] == '=') {
-            *pos = start + 2;
+            (*pos)++;
         }
         token->length = *pos - start;
         return true;

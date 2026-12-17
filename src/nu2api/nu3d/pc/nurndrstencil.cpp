@@ -143,7 +143,9 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
     /* The original keeps c4, ax, ay and az in one 0x200-byte block of its frame (+0x40, +0, +0x10, +0x20; the
      * rest is never touched), kept whole because its members are passed by address. The block's real type is
      * unknown: an int array viewed as NUVEC4s, like PCStencilPols' VU0 scratch, is a reconstruction from the
-     * frame. About 0x34 bytes of scalars above c are still missing. */
+     * frame. About 0x34 bytes of scalars above c are still missing.
+     * The ring corners p and q of each step live in the az slot (+0x20; the original stores them at 0xdc-0xf0 in
+     * the 0x556c88 copies once az has been used for d), as two NUVECs. */
     int buf[0x80];
     NUVEC4 *vq = (NUVEC4 *)buf;
     NUVEC4 c;
@@ -207,7 +209,7 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
         k = NuFsqrt(t0 * t0 + t1 * t1);
         vc = pc_stencil_vertex_count;
         for (i = 0; i < 10; i++) {
-            NUVEC4 p, q;
+            NUVEC &p = *(NUVEC *)&vq[2], &q = *((NUVEC *)&vq[2] + 1);
 
             pc_stencil_stat += 2;
             switch (i) {
@@ -368,7 +370,7 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
         o.z = n.z * k;
         vc = pc_stencil_vertex_count;
         for (i = 0; i < 4; i++) {
-            NUVEC4 p, q;
+            NUVEC &p = *(NUVEC *)&vq[2], &q = *((NUVEC *)&vq[2] + 1);
 
             switch (i) {
             case 0:
