@@ -2077,6 +2077,33 @@ portable platform layer for Linux.
   - Workers ran 16-38 minutes; three were sent back once and found the dead-store use on the second pass.
   - **Smoke passed on main** with round 64's code (coverage 2853); the four new exact functions are hooked, and
     TextDecode (2870 calls) and DayNightStuff::FindSplines ran ours.
+- **Round 65 (2026-12-17): a mixed round.** Chris chose four tasks: a sweep for round 64's rules, FPSPlayer's
+  class model, and first passes over little-reviewed functions at 70-85% (two lists of 8, then a third of 6 when
+  the sweep ran dry).
+  - **New count, +9 (6330 -> 6339 of 6789; exact 5936 -> 5944):**
+    - **FPSPlayer's class model:** FPSPlayer derives from Thing and Creature, as the PS2 declares; Creature's
+      16-aligned TerrCharMem places the base at 0x10, so every offset is unchanged. The constructor and destructor
+      (93.6%, 67.5%) became exact through the original's subobject construction and unwind states, and
+      LevelManager::ProcessCheckpoints exact as a side effect (with ManageAICreatures, ProcessPointsOfInterest,
+      PuzzleSegmentWaitingToStart and MapRoomStuff::Process raised). FPSPlayer's padded copies of Creature's
+      fields became Creature's own: Pos is GetPos(), Flags2 a union over Creature's flag word, the terrain
+      fields FPSPlayer reads an anonymous struct overlaid on TerrCharMem (reading them through TerrChar() changed
+      code). FPSPlayer's other members are not explained by the layout.
+    - **The heap's SetSize as two statements** (`size &= INUSE; size |= v;`, the original's two reads):
+      SplitFreeBlock and NuHeapAllocAlignedNamed exact, NuHeapFree 80% -> 97.1% (effective).
+    - **The PS2's locals:** AIParamToFloatEx (its `isnumber` flag, with the numeric return before the
+      evaluator), NuDatFileLoadBufferLSN (its `offset`, read and never used on the PC, which stops a shared
+      address), KdTerrain::CalcualteMinMax (VuVec::Set and operator[], the PS2's forms).
+  - **The rules sweep found no candidate:** every ecx-copy site in the uncounted functions already matches or
+    belongs to another target; removing a tail-repeating arm the original also has lowers the score. One held
+    exception raises ANI_SimpleAni3PlayerV4Joint_Blend 64.8% -> 74.0% by removing an arm the original has, so it
+    stays held (a form is a lever only where the original shows it).
+  - **The 70-85% first passes found no behaviour bug** in 22 functions; most of what is left is register roles and
+    slot order that neither use counts nor permute.py move (Action_SetBossHits, Action_FaceDirection: pure swaps).
+  - Held: SpineResidentManager::DrawLinks (the original's store order moves the pointer bases),
+    ShaderGenWriteVertexOutput (the byte-2 flag test), SfxBit (16-bit form), the Blend arm, FrontEnd::Process.
+  - **Smoke passed on main** with round 65's code (coverage 2857): FPSPlayer's constructor ran ours and the level
+    played on it; ProcessCheckpoints (15264 calls) and AIParamToFloatEx (21380) ran ours.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6837,6 +6864,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-17 (after round 64), asked with the question tool: round 65 is a mixed round** (a rules sweep,
+  FPSPlayer's class model with approval to change it, little-reviewed 70-85% first passes).
 - **2026-12-17 (round 64), asked with the question tool: a never-read local is accepted where the original shows
   the ecx load and copy.** It stands in for a use that left no code (round 64, above), carries a comment at each
   store, and is not to be used for other register or slot choices without asking.

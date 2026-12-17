@@ -4262,6 +4262,28 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 65 (2026-12-17).** A mixed round.
+    - **A real base class gives the original's constructor and destructor:** FPSPlayer : Thing, Creature (the
+      PS2's declaration) produced the subobject construction and unwind states with no extra source. Fields a
+      padded layout had copied must become the base's own members, read directly: reading them through a
+      pointer accessor (TerrChar(), GetPos()) stopped bitfield-store merging and reordered argument loads, so an
+      overlay struct inside the base kept the direct form. A base placed second lands where its first aligned
+      member puts it. Completing a class earlier changes member-function pointers formed against it: keep their
+      representation with `#pragma pointers_to_members` (check the object compiles identically).
+    - **`f = (f & MASK) | v` shares the load of f with an earlier read; the original's `f &= MASK; f |= v;`
+      reloads it** (the heap's SetSize: three functions).
+    - **A PS2 local the PC never reads can still be the original's source:** a dead read of
+      `finfo[ix].foffset` stops MSVC sharing `&finfo[ix]` (NuDatFileLoadBufferLSN exact). Read the PS2's locals
+      for dead ones too.
+    - **`if (cond) return call(x);` before the fall-through code gives `call; add esp,4; ret`;** the same return
+      as the function's last statement gave `pop ecx` (AIParamToFloatEx). gameapi builds with /Op, which
+      tools/msvctest.py leaves out: add it when testing float returns there.
+    - **Stores through VuVec's operator[] stop MSVC hoisting a member pointer out of a loop;** VuVec::Set changes
+      which register holds 1.0f (KdTerrain::CalcualteMinMax exact).
+    - **MSVC narrows `flags & MASK` to a byte test only for bytes 0 and 1:** the original's `test byte [p+0x22]`
+      means `(flags >> 16) & 1`. A `__forceinline` helper inside `#pragma inline_depth(0)` stays a call.
+    - **Register swaps with equal use counts** (Action_SetBossHits, Action_FaceDirection, NuAnimBuffEvaluateX_3)
+      are not moved by declaration order or permute.py: the weighted-use rule does not decide them.
   - **Round 64 (2026-12-17).** Causes behind held forms.
     - **`mov ecx,[x]; test ecx,ecx; je; mov eax,ecx` means three or more uses of x's common subexpression before
       the next call** (two uses load into eax). Uses after a call don't count; `(void)p`, `p && p`, `p ? p : 0`,
