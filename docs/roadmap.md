@@ -1824,6 +1824,46 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2846.
 
   6342.
+- **Round 59 (2026-12-17): low-score functions with little recorded attention.** These are 41 uncounted
+  functions at 30-70%, named at most twice in the whole git log's commit messages (42 qualified;
+  GameSystem::MemWatchStop is waiting on a decision). Most have no PS2 counterpart. The brief put each
+  function's structural cause first (calls, frame, block outline, types, convention). The four workers were split
+  by file, so none shared one:
+  - game AI script actions, the debug sphere, cut-scene characters, creatures and the GUI word wrap;
+  - physics, character data and game objects;
+  - the built-in editors;
+  - engine code: the shader compiler, the heap, memory blocks, hierarchical geometry, materials and Bink.
+  - **New count, +2:**
+    - **eduiRenderGradBox, 69.7% -> exact, with a behaviour fix.** After each row the original copies the
+      row's bottom colours to the next row's top (0x4f7287-0x4f72a4). Ours never did, so every row restarted
+      from the box's top colours.
+    - **GjkConvex::TimeOfImpact, 66.7% -> exact:** -Direction passed straight to GjkRayCast, in place of the
+      negated vector written back into the local.
+  - **A second behaviour fix:** eduicbRenderColourPick (59.2% -> 83.0%) packed its swatch colours with red and
+    blue swapped. The original packs HSVtoRGB's esi output first (0x4f931e; the PS2 too). Both fixes are in
+    editor code, which the smoke route does not reach.
+  - **Other gains:** NuGHGCreateBuffers 61.8% -> 93.4% (a walker pointer per loop), ParseExpression 56.2% ->
+    69.5% (AppendOperand expanded at the push sites only, through a commented `__forceinline` copy, with the
+    member no longer `__inline`), LoadLoadingMasks 47.1% -> 56.3% (the original's arm order), DrawSphere_Now
+    +0.6.
+  - **Leads:**
+    - **FPSPlayer::~FPSPlayer:** the original's EH states (1 at entry, 0 before ~Creature at 0x49890a) make
+      Creature a real subobject of FPSPlayer. Ours calls ~Creature() explicitly on a padded layout. This is a
+      class-model change.
+    - **SpecialInstance::~SpecialInstance:** the original null-checks `this` and stores only the base vtables:
+      also a class-model question.
+    - **SplitFreeBlock's register parameters:** the original takes block in ecx and used in eax, ours the
+      reverse; NuHeapAllocAlignedNamed follows it. One body form moved the convention, so it can be steered
+      from the body.
+  - **What is left in most of the 41:** whole register roles swapped (DrawLinearSpline, GenBezierPoints,
+    cbCreateBitFlagList, Action_SetRadarFriendly), zero registers the usual forms fold away, slot layouts of
+    inlined temporaries, and the documented bit-test folds.
+  - **Workers handed back after 30-45 minutes** and after 5-23 minutes more when sent back. The low band's
+    untouched functions gave 2 counted and 2 behaviour fixes from 41, as against 2 and none from round 58's 60
+    least-reviewed functions at 70%+.
+  - Smoke passed, with coverage 2846.
+
+  6352.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

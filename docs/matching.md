@@ -4236,6 +4236,29 @@ exact; `tools/permute.py` automates some of them.
       `for (; *p; p++)` for a loop-head reload (CRC_ProcessStringIgnoreCase), an `if (p) do {} while (p)` wrap
       where the original's null test already goes to the epilogue (rtlApplySetScaleLoop), and per-arm
       temporaries for a sum stored once after the arms (GUIWindow::Animate, 50.7%).
+  - **Round 59 (2026-12-17).** First passes over low-score functions (30-70%).
+    - **A row-by-row fill can carry state between rows.** In eduiRenderGradBox the original copies each row's
+      bottom colours to the next row's top; ours never did. Read every store in the loop body before calling
+      a low score scheduling.
+    - **Packed colour channels follow the order the original reads its outputs.** Check which out-parameter
+      the original loads first after the call (eduicbRenderColourPick: HSVtoRGB's esi output, our `bl`).
+    - **An operator result passed straight to a call** (`f(VuVec(0, 0, 0), -v, t)`), in place of the negated
+      vector written back into a local, made GjkConvex::TimeOfImpact exact.
+    - **A member the original expands at some call sites and calls at others:** take `__inline` off the member
+      (check that it stays exact) and give the expanding sites a commented `static __forceinline` copy. Writing
+      the expanded call once per arm keeps MSVC's cross-jump; a shared `goto` label loses it (ParseExpression
+      56% -> 69%). Splitting an `||` into two arms with the same body matched the original's two jump targets.
+    - **Loops over different arrays get a walker pointer each** where the original keeps one per loop
+      (NuGHGCreateBuffers 62% -> 93%).
+    - **A destructor's EH state changes show its subobjects:** state 1 at entry and 0 before a base destructor
+      means the base is a real subobject. An explicit `~Base()` call on a padded layout keeps state 0
+      (FPSPlayer::~FPSPlayer).
+    - **permute.py scores a reduced translation unit,** which can disagree with the full build (CheckFeetInWater:
+      54.9% there, 48.5% built). Check a permute gain with a full build before applying it.
+    - **Didn't pay:** non-folding zero forms (`x ^ x`, `x - x`, `x * 0`, a later reassignment) for a zero
+      register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
+      `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
+      PS2's one-loop form where the PC original is unrolled (NuMtlInit).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
