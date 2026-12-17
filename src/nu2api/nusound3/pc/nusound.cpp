@@ -1039,7 +1039,6 @@ void SoundVoiceManagerPC::UpdateVoices(void) {
     int i;
     DWORD status;
     int elapsed;
-    LONG volume;
     int level;
     IDirectSoundBuffer *buf;
 
@@ -1058,7 +1057,7 @@ void SoundVoiceManagerPC::UpdateVoices(void) {
                 }
                 voices[i].unknown_19 = elapsed > voices[i].hold_time;
                 if (voices[i].unknown_19 != 0) {
-                    volume = 0;
+                    LONG volume = 0;
                     voices[i].voice->GetVolume(&volume);
                     volume += (int)(nuapi.last_frame_time * -3500.0f);
                     if (volume < -7000) {
