@@ -2302,7 +2302,8 @@ lever.
       plate comments); `tools/reccmp ghidra-import` applies matched functions' names and
       signatures (struct members come through empty, and unions aren't supported).
 - [x] **Library code out of the score.** `tools/progress.py` counts only code below
-      the CRT (`0x5b4a34`); `WinMainCRTStartup` is in reccmp's report ignore list.
+      the CRT (`0x5b4a34`), and since 2026-12-17 the engine block linked after it (`0x5c4fe0`-`0x5c51d8`);
+      `WinMainCRTStartup` is in reccmp's report ignore list.
 - [x] **Progress page.** `tools/progress.py` regenerates `docs/progress.md`: functions
       and bytes matched, per original module, with a dated history.
 - [x] **Run the original game under Wine.** `tools/rungame` (setup redoes the
@@ -6545,6 +6546,16 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Decisions
 
+- **2026-12-17 (after round 58), asked with the question tool: the engine code linked after the CRT is
+  counted.** `nugamma.c` and `nudbgprint.c` sit at `0x5c4fe0`-`0x5c51d8`, between the CRT's last function
+  (`__strdup`) and the `RtlUnwind` import thunk; all eight functions there were already exact. progress.py's
+  `LATE_ENGINE` region adds them: 6342 to 6350 (+475 bytes in both totals). A Fable audit checked the
+  boundaries against the original's bytes, the sizes of the two functions Ghidra missed (112 bytes each), the
+  sizing loop and the totals (sound; its wording fixes are in). Left open: the eight show as `(unplaced)` in
+  the module table (tools/ps2names.py skips addresses past `0x5b4a34`), and tools/dfequiv.py does not size
+  missed functions in that block (an undercount only if one of them falls below 100%). About 52
+  compiler-generated static initialisers and atexit destructors past the funclets (`~0x5c66f0`-`0x5c6d24`)
+  are not annotated or counted; counting them would be a separate decision.
 - **2026-12-17 (round 58), asked with the question tool: eduiRenderGradBar's rewrite is merged with one
   drop.** eduicbRenderSelWithClipColour goes 96.83% -> 94.02% (uncounted either way; its residue is GradBar's
   register convention). In exchange eduicbRenderGreyPick becomes an effective match (+1 counted), GradBar goes

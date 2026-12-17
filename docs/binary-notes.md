@@ -117,8 +117,12 @@ compiling candidate functions and comparing.
 |-------|----------|
 | `0x401000`–`~0x535000` | game code (`main.cpp` ≈ `0x4897c0`, `charsys\`, `edtools\edui.c`, `gui\`) |
 | `~0x535000`–`~0x5b4a00` | Nu2 engine (`nucamera_gen.c`, `nufile.c`, `pc\nurndr.c`, `pc\nusound.cpp`, `d3dCalls.cpp`, `Geoms\MeshGeom.cpp`), probably linked as a static library |
-| `0x5b4a34`–`0x5c4000` | statically linked MSVC 7.1 CRT (`operator new`, `_sprintf`, …; matched by Ghidra's function ID database) |
-| `0x5c4000`–end | compiler-generated EH `Unwind@`/`Catch@` funclets |
+| `0x5b4a34`–`0x5c4fe0` | statically linked MSVC 7.1 CRT (`operator new`, `_sprintf`, …, ending with `__strdup`; matched by Ghidra's function ID database) |
+| `0x5c4fe0`–`0x5c51d8` | Nu2 engine code linked after the CRT: `nugamma.c` (`NuBuildGammaTable`, `PCInitUnknown5c5060`) and `nudbgprint.c` (`NuErrorPrint` … `NuWarningBox`); counted by `tools/progress.py` (`LATE_ENGINE`) |
+| `0x5c51d8` | the `RtlUnwind` import thunk (`jmp [0x5c7178]`) |
+| `0x5c51e0`–`~0x5c66f0` | compiler-generated EH `Unwind@`/`Catch@` funclets |
+| `~0x5c66f0`–`0x5c6d24` | about 52 compiler-generated static initialisers (33 listed in the initialiser table at `0x5f9008`–`0x5f9088`; they call game and engine constructors and register destructors through `0x5b54eb`) and atexit destructors (`0x5c6cc0`–`0x5c6d1a`); not annotated, not counted |
+| `0x5c6d24`–`0x5c7000` | zero fill to the end of `.text` |
 
 Source-file hints come from `tools/ghidra_scripts/ExportOverview.java`, which writes
 `ghidra/export/source_hints.csv`. Boundaries are approximate.

@@ -2,7 +2,8 @@
 """Regenerate docs/progress.md from a reccmp run.
 
 Counts against the game + engine code only: every function Ghidra found below
-the statically linked CRT (ghidra/export/functions.csv), plus annotated functions Ghidra
+the statically linked CRT or in the engine block linked after it (LATE_ENGINE;
+ghidra/export/functions.csv), plus annotated functions Ghidra
 missed. Functions are grouped into
 original modules through orig/ps2proto/pc_objects.csv when it exists.
 
@@ -27,6 +28,21 @@ REPORT = ROOT / "build" / "report.json"
 OUT = ROOT / "docs" / "progress.md"
 ASSUMED = ROOT / "tools" / "assumed.csv"
 LIBRARY_START = 0x5B4A34  # MSVC CRT and EH funclets (docs/binary-notes.md)
+# Engine code the linker placed after the CRT (nugamma.c, nudbgprint.c): from 0x5c4fe0, after
+# __strdup (the CRT's last function), to the RtlUnwind import thunk at 0x5c51d8, which precedes the
+# EH funclets (docs/binary-notes.md). Counted with the game (approved by Chris, 2026-12-17; see
+# docs/roadmap.md, Decisions).
+LATE_ENGINE = (0x5C4FE0, 0x5C51D8)
+
+
+def in_game(a):
+    """Game and engine code: below the CRT, or the engine block linked after it."""
+    return a < LIBRARY_START or LATE_ENGINE[0] <= a < LATE_ENGINE[1]
+
+
+def region_end(a):
+    """The end of the code region holding a, which bounds the size of a function Ghidra missed."""
+    return LIBRARY_START if a < LIBRARY_START else LATE_ENGINE[1]
 
 
 def module_of(obj):
@@ -69,7 +85,7 @@ def main():
     funcs = {}
     for row in csv.DictReader(open(FUNCS)):
         a = int(row["address"], 16)
-        if a < LIBRARY_START:  # thunks too: single-jump functions such as NuLstAlloc
+        if in_game(a):  # thunks too: single-jump functions such as NuLstAlloc
             funcs[a] = int(row["size"])
     placed = {}
     if OBJECTS.exists():
@@ -82,15 +98,15 @@ def main():
     entries = json.load(open(REPORT))["data"]
     # Functions Ghidra missed (small callbacks reached only through tables, statics after
     # data) that we've annotated: none fall inside a function Ghidra found, so each one is
-    # added with the bytes up to the next known function start, less trailing int3/nop
+    # added with the bytes up to the next known function start or the end of its region, less trailing int3/nop
     # alignment padding.
     import offsetmatch
     orig = offsetmatch.Image(offsetmatch.ORIG)
     starts = sorted(set(funcs) | {int(e["address"], 16) for e in entries
-                                  if int(e["address"], 16) < LIBRARY_START})
+                                  if in_game(int(e["address"], 16))})
     for i, a in enumerate(starts):
         if a not in funcs:
-            size = (starts[i + 1] if i + 1 < len(starts) else LIBRARY_START) - a
+            size = min(starts[i + 1] if i + 1 < len(starts) else region_end(a), region_end(a)) - a
             code = orig.read(a, size)
             funcs[a] = len(code.rstrip(b"\xcc\x90")) or size
     # Identical code that reccmp scores below 100% because it can't name an address
@@ -256,7 +272,7 @@ def main():
         "Counted on an assumed declaration: " + ("; ".join(f"`{a:#x}` {assumed[a]}" for a in assumed_done) or "none")
         + ". Excluded by hand (`kind=exclude`): " + (", ".join(f"`{a:#x}`" for a in sorted(excluded)) or "none") + ".",
         "",
-        "Excludes the statically linked MSVC CRT and EH funclets (from `0x5b4a34`).",
+        "Excludes the statically linked MSVC CRT (from `0x5b4a34`), the EH funclets and the compiler-generated static initialisers and atexit destructors after it, but counts the engine code linked after the CRT (`0x5c4fe0`-`0x5c51d8`: nugamma.c, nudbgprint.c).",
         "",
         "## By module",
         "",
