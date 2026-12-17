@@ -3882,8 +3882,7 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
         }
         switch (Trigger->Type) {
         case 6:
-            fDot = TerrMtx().m[2][0] * Trigger->Mtx.m[2][0] +
-                   (TerrMtx().m[2][1] * Trigger->Mtx.m[2][1] + TerrMtx().m[2][2] * Trigger->Mtx.m[2][2]);
+            fDot = ((VuVec *)&TerrMtx().m[2][0])->Dot(*(VuVec *)&Trigger->Mtx.m[2][0]);
             Facing = fDot > 0.0f;
             if (CanDo != 0 && (ClimbWallModeEnterTimer != 0.0f || (GamePad->SpecialAbility != 0 && Facing != 0))) {
                 ClimbAbilityTrigger = Trigger;
