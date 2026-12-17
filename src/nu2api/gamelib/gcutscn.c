@@ -1787,24 +1787,27 @@ static instNUGCUTTRIGGERSYS *instNuCGutTriggerSysCreate(NUGCUTSCENE *cutscene, s
 static int StateAnimEvaluate(NUSTATEANIM *stateanim, unsigned char *lastix, unsigned char *newstate, float frame) {
     int statechanged;
 
+    /* The forward loop is entered through its own test and the backward search is its else
+     * arm: the flag is known at each exit (the original returns a register holding 1, or the
+     * zero from the entry). Written as one loop and a later test on the flag, the original's
+     * registers move (57.8% against 69.4%). */
     statechanged = 0;
-    while (*lastix < stateanim->nchanges && frame >= stateanim->frames[*lastix]) {
-        *newstate = stateanim->states[*lastix];
-        (*lastix)++;
-        statechanged = 1;
-    }
-    if (!statechanged) {
-        if (*lastix != 0 && frame < stateanim->frames[*lastix - 1]) {
-            do {
-                (*lastix)--;
-                if (*lastix != 0) {
-                    *newstate = stateanim->states[*lastix - 1];
-                } else {
-                    *newstate = stateanim->states[0];
-                }
-                statechanged = 1;
-            } while (*lastix != 0 && frame < stateanim->frames[*lastix - 1]);
+    if (*lastix < stateanim->nchanges && frame >= stateanim->frames[*lastix]) {
+        while (*lastix < stateanim->nchanges && frame >= stateanim->frames[*lastix]) {
+            *newstate = stateanim->states[*lastix];
+            (*lastix)++;
+            statechanged = 1;
         }
+    } else if (*lastix != 0 && frame < stateanim->frames[*lastix - 1]) {
+        do {
+            (*lastix)--;
+            if (*lastix != 0) {
+                *newstate = stateanim->states[*lastix - 1];
+            } else {
+                *newstate = stateanim->states[0];
+            }
+            statechanged = 1;
+        } while (*lastix != 0 && frame < stateanim->frames[*lastix - 1]);
     }
     return statechanged;
 }
