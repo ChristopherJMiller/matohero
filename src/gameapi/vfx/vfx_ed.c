@@ -1278,6 +1278,13 @@ static void VuMtxSetRotateY(NUMTX *m, NUANG a) {
     m->_33 = numtx_identity._33;
 }
 
+static __inline void SetRotRow(float *r, float x, float y, float z, float w) {
+    r[0] = x;
+    r[1] = y;
+    r[2] = z;
+    r[3] = w;
+}
+
 /* A rotation about X (VuMtx::SetRotateX; the last column of the matrix stays as it was). */
 // FUNCTION: BIONICLE 0x52d610
 static void VuMtxSetRotateX(NUMTX *m, NUANG a) {
@@ -1287,14 +1294,8 @@ static void VuMtxSetRotateX(NUMTX *m, NUANG a) {
     m->_00 = 1.0f;
     m->_01 = 0.0f;
     m->_02 = 0.0f;
-    m->_10 = 0.0f;
-    m->_13 = m->_13;
-    m->_11 = cosx;
-    m->_12 = sinx;
-    m->_20 = 0.0f;
-    m->_21 = -sinx;
-    m->_22 = cosx;
-    m->_23 = m->_23;
+    SetRotRow(&m->_10, 0.0f, cosx, sinx, m->_13);
+    SetRotRow(&m->_20, 0.0f, -sinx, cosx, m->_23);
 }
 
 /* A rotation about Y that leaves the last column and the translation alone. */
@@ -1306,14 +1307,8 @@ static void VuMtxSetRotateY2(NUMTX *m, NUANG a) {
     m->_02 = -sinx;
     m->_00 = cosx;
     m->_01 = 0.0f;
-    m->_10 = 0.0f;
-    m->_12 = 0.0f;
-    m->_13 = m->_13;
-    m->_11 = 1.0f;
-    m->_21 = 0.0f;
-    m->_23 = m->_23;
-    m->_20 = sinx;
-    m->_22 = cosx;
+    SetRotRow(&m->_10, 0.0f, 1.0f, 0.0f, m->_13);
+    SetRotRow(&m->_20, sinx, 0.0f, cosx, m->_23);
 }
 
 /* out = a * b for the rotation and translation parts (VuMtx::Mult; the result goes through a

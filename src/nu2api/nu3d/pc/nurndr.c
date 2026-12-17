@@ -1256,6 +1256,7 @@ NUMTX *NuCameraGetViewMtxPC(NUMTX *mtx) {
 void NuVecMtxTransformArrayPC(float *dst, float *src, float *m, int n) {
     unsigned int blocks;
     int i = 0;
+    int rest;
 
     if (n >= 4) {
         blocks = ((unsigned int)(n - 4) >> 2) + 1;
@@ -1273,21 +1274,19 @@ void NuVecMtxTransformArrayPC(float *dst, float *src, float *m, int n) {
             dst[9] = ((m[8] * src[11] + src[10] * m[4]) + src[9] * m[0]) + m[0xc];
             dst[10] = ((m[9] * src[11] + m[5] * src[10]) + src[9] * m[1]) + m[0xd];
             dst[11] = ((src[9] * m[2] + m[10] * src[11]) + m[6] * src[10]) + m[0xe];
-            src += 12;
-            blocks--;
             dst += 12;
-        } while (blocks != 0);
+            src += 12;
+        } while (--blocks != 0);
     }
     if (i < n) {
-        n -= i;
+        rest = n - i;
         do {
-            n--;
             dst[0] = ((src[0] * m[0] + m[8] * src[2]) + src[1] * m[4]) + m[0xc];
             dst[1] = ((src[0] * m[1] + m[9] * src[2]) + m[5] * src[1]) + m[0xd];
             dst[2] = ((src[0] * m[2] + m[10] * src[2]) + m[6] * src[1]) + m[0xe];
-            src += 3;
             dst += 3;
-        } while (n != 0);
+            src += 3;
+        } while (--rest != 0);
     }
 }
 

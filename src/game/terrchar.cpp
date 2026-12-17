@@ -283,6 +283,13 @@ void TerrainCharacter::SetPos(VuVec &pos) {
     }
 }
 
+static __forceinline void SetRow(float *r, float x, float y, float z, float w) {
+    r[0] = x;
+    r[1] = y;
+    r[2] = z;
+    r[3] = w;
+}
+
 /* Sets a Y rotation, leaving the matrix's last column alone (register arguments: the
  * matrix in eax, the angle in ecx). */
 // FUNCTION: BIONICLE 0x4053d0
@@ -292,14 +299,8 @@ static void VuMtxSetRotY(VuMtx *M, int a) {
     M->m[0][1] = 0.0f;
     M->m[0][0] = c;
     M->m[0][2] = -s;
-    M->m[1][0] = 0.0f;
-    M->m[1][3] = M->m[1][3];
-    M->m[1][2] = 0.0f;
-    M->m[1][1] = 1.0f;
-    M->m[2][0] = s;
-    M->m[2][1] = 0.0f;
-    M->m[2][2] = c;
-    M->m[2][3] = M->m[2][3];
+    SetRow(M->m[1], 0.0f, 1.0f, 0.0f, M->m[1][3]);
+    SetRow(M->m[2], s, 0.0f, c, M->m[2][3]);
 }
 
 // FUNCTION: BIONICLE 0x4a9900
