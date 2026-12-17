@@ -223,18 +223,16 @@ static void eduiRenderGradBar(int x, int y, int w, int h, float a0, float a1, NU
 // FUNCTION: BIONICLE 0x4f7050
 static void eduiRenderGradBox(int x, int y, int w, int h, float a0, float a1, NUCOLOUR32 c0, NUCOLOUR32 c1, NUCOLOUR32 c2, NUCOLOUR32 c3, int n) {
     EDUICOL col[4];
-    float fw;
     int x1;
     int x2;
     int i;
 
-    w <<= 4;
-    fw = (float)w;
-    y <<= 3;
     x <<= 4;
+    y <<= 3;
+    w <<= 4;
     h <<= 3;
-    x1 = (int)(fw * a0) + x;
-    x2 = (int)(fw * a1) + x;
+    x1 = (int)((float)w * a0) + x;
+    x2 = (int)((float)w * a1) + x;
     col[0].all = c0;
     col[1].all = c1;
     for (i = 0; i < n; i++) {
@@ -247,6 +245,8 @@ static void eduiRenderGradBox(int x, int y, int w, int h, float a0, float a1, NU
         col[3].comp[2] = ((unsigned char *)&c1)[2] + i * (((unsigned char *)&c3)[2] - ((unsigned char *)&c1)[2]) / n;
         col[3].comp[3] = ((unsigned char *)&c1)[3] + i * (((unsigned char *)&c3)[3] - ((unsigned char *)&c1)[3]) / n;
         NuRndrGradRect2di(x1, y + i * h / n, x2 - x1, h / n, (NUCOLOUR32 *)col, uimtls[ui_bgmtl]);
+        col[0].all = col[2].all;
+        col[1].all = col[3].all;
     }
 }
 
@@ -1197,35 +1197,36 @@ static int eduicbRenderColourPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, 
     eduiRenderGradBox(x, y, w, h, 0.5f, 0.6666667f, 0x80000000, 0x80000000, 0x80ffff00, 0x80ff0000, 8);
     eduiRenderGradBox(x, y, w, h, 0.6666667f, 0.8333333f, 0x80000000, 0x80000000, 0x80ff0000, 0x80ff00ff, 8);
     eduiRenderGradBox(x, y, w, h, 0.8333333f, 1.0f, 0x80000000, 0x80000000, 0x80ff00ff, 0x800000ff, 8);
-    NuRndrLine2di(x << 4, (int)((float)h * cp->y + (float)y) << 3, ((x + w) << 4) - 16,
+    NuRndrLine2di(x << 4, (int)((float)(int)(float)h * cp->y + (float)y) << 3, ((x + w) << 4) - 16,
                   (int)((float)h * cp->y + (float)y) << 3, 0x80ffffff, uimtls[UIMTL_SOLID]);
+    h += y;
     NuRndrLine2di((int)((float)w * cp->x + (float)x) << 4, y << 3, (int)((float)w * cp->x + (float)x) << 4,
-                  ((y + h) << 3) - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
+                  (h << 3) - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
     h8 = w / 8;
     HSVtoRGB(cp->h, 1.0f, cp->v, &r, &g, &bl);
-    col1 = ((((((char)0x80 << 8) + (int)(r * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(bl * 255.0f);
+    col1 = ((((((char)0x80 << 8) + (int)(bl * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(r * 255.0f);
     HSVtoRGB(cp->h, 0.0f, cp->v, &r, &g, &bl);
-    col0 = ((((((char)0x80 << 8) + (int)(r * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(bl * 255.0f);
-    eduiRenderGradBar(x, y + h, w, h8, 0.0f, 1.0f, col0, col1);
-    b = (h8 & ~1) + (y + h) * 2;
-    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, (y + h) << 3,
+    col0 = ((((((char)0x80 << 8) + (int)(bl * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(r * 255.0f);
+    eduiRenderGradBar(x, h, w, h8, 0.0f, 1.0f, col0, col1);
+    b = (h8 & ~1) + h * 2;
+    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, h << 3,
                   (int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, 4 * b - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
-    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)x) << 4, (y + h) << 3,
+    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)x) << 4, h << 3,
                   (int)((float)(w - 2) * cp->s + (float)x) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
-    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, (y + h) << 3,
+    NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, h << 3,
                   (int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, b * 4 - 8, 0x80ffffff, uimtls[UIMTL_SOLID]);
     NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, b * 4,
-                  (int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, ((y + h + h8) << 3) - 8, 0x80000000,
+                  (int)((float)(w - 2) * cp->s + (float)(x + 1)) << 4, ((h + h8) << 3) - 8, 0x80000000,
                   uimtls[UIMTL_SOLID]);
     NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)x) << 4, b * 4,
-                  (int)((float)(w - 2) * cp->s + (float)x) << 4, ((y + h + h8) << 3) - 8, 0x80000000,
+                  (int)((float)(w - 2) * cp->s + (float)x) << 4, ((h + h8) << 3) - 8, 0x80000000,
                   uimtls[UIMTL_SOLID]);
     NuRndrLine2di((int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, b * 4,
-                  (int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, ((y + h + h8) << 3) - 8, 0x80000000,
+                  (int)((float)(w - 2) * cp->s + (float)(x - 1)) << 4, ((h + h8) << 3) - 8, 0x80000000,
                   uimtls[UIMTL_SOLID]);
     HSVtoRGB(cp->h, cp->s, cp->v, &r, &g, &bl);
-    col0 = ((((((char)0x80 << 8) + (int)(r * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(bl * 255.0f);
-    eduiRenderGradBar(x, y + (h + h8), w, h8, 0.0f, 1.0f, col0, col0);
+    col0 = ((((((char)0x80 << 8) + (int)(bl * 255.0f)) << 8) + (int)(g * 255.0f)) << 8) + (int)(r * 255.0f);
+    eduiRenderGradBar(x, h + h8, w, h8, 0.0f, 1.0f, col0, col0);
     return w;
 }
 
