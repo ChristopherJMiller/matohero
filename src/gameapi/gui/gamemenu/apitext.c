@@ -158,9 +158,6 @@ void TextDecode(unsigned char *txtin, unsigned char *txtout) {
                         NuStrCpy(txtout + j, s);
                         j += NuStrLen(s);
                     }
-                } else {
-                    p++;
-                    continue;
                 }
             } else {
                 txtout[j++] = *p;
