@@ -2299,83 +2299,73 @@ int Profile::GetAllAchievements(char *unlocks) {
         if (LevelCompletePending < 26) {
             new_achievements[LevelCompletePending - 1] = LevelCompletePendingState;
         }
-        numAchievments = PendingCreatureKills[0] + CreatureKills[0];
-        if (numAchievments >= 100) {
+        if ((PendingCreatureKills[0] + CreatureKills[0]) >= 100) {
             new_achievements[28] = 4;
         }
-        if (numAchievments >= 500) {
+        if ((PendingCreatureKills[0] + CreatureKills[0]) >= 500) {
             new_achievements[29] = 4;
         }
-        if (numAchievments >= 1000) {
+        if ((PendingCreatureKills[0] + CreatureKills[0]) >= 1000) {
             new_achievements[30] = 4;
         }
-        numAchievments = PendingCreatureKills[1] + CreatureKills[1];
-        if (numAchievments >= 100) {
+        if ((PendingCreatureKills[1] + CreatureKills[1]) >= 100) {
             new_achievements[25] = 4;
         }
-        if (numAchievments >= 500) {
+        if ((PendingCreatureKills[1] + CreatureKills[1]) >= 500) {
             new_achievements[26] = 4;
         }
-        if (numAchievments >= 1000) {
+        if ((PendingCreatureKills[1] + CreatureKills[1]) >= 1000) {
             new_achievements[27] = 4;
         }
-        numAchievments = PendingCreatureKills[2] + CreatureKills[2];
-        if (numAchievments >= 50) {
+        if ((PendingCreatureKills[2] + CreatureKills[2]) >= 50) {
             new_achievements[31] = 4;
         }
-        if (numAchievments >= 250) {
+        if ((PendingCreatureKills[2] + CreatureKills[2]) >= 250) {
             new_achievements[32] = 4;
         }
-        if (numAchievments >= 500) {
+        if ((PendingCreatureKills[2] + CreatureKills[2]) >= 500) {
             new_achievements[33] = 4;
         }
-        numAchievments = PendingCreatureWeaponKills[0] + TotalCreatureWeaponKills[0];
-        if (numAchievments >= 100) {
+        if ((PendingCreatureWeaponKills[0] + TotalCreatureWeaponKills[0]) >= 100) {
             new_achievements[34] = 4;
         }
-        if (numAchievments >= 250) {
+        if ((PendingCreatureWeaponKills[0] + TotalCreatureWeaponKills[0]) >= 250) {
             new_achievements[35] = 4;
         }
-        numAchievments = PendingCreatureWeaponKills[2] + TotalCreatureWeaponKills[2];
-        if (numAchievments >= 100) {
+        if ((PendingCreatureWeaponKills[2] + TotalCreatureWeaponKills[2]) >= 100) {
             new_achievements[36] = 4;
         }
-        if (numAchievments >= 250) {
+        if ((PendingCreatureWeaponKills[2] + TotalCreatureWeaponKills[2]) >= 250) {
             new_achievements[37] = 4;
         }
-        numAchievments = PendingCreatureWeaponKills[4] + TotalCreatureWeaponKills[4];
-        if (numAchievments >= 100) {
+        if ((PendingCreatureWeaponKills[4] + TotalCreatureWeaponKills[4]) >= 100) {
             new_achievements[38] = 4;
         }
-        if (numAchievments >= 250) {
+        if ((PendingCreatureWeaponKills[4] + TotalCreatureWeaponKills[4]) >= 250) {
             new_achievements[39] = 4;
         }
-        numAchievments = PendingCreatureWeaponKills[5] + TotalCreatureWeaponKills[5];
-        if (numAchievments >= 50) {
+        if ((PendingCreatureWeaponKills[5] + TotalCreatureWeaponKills[5]) >= 50) {
             new_achievements[40] = 4;
         }
-        if (numAchievments >= 150) {
+        if ((PendingCreatureWeaponKills[5] + TotalCreatureWeaponKills[5]) >= 150) {
             new_achievements[41] = 4;
         }
-        numAchievments = PendingCreatureWeaponKills[1] + TotalCreatureWeaponKills[1];
-        if (numAchievments >= 100) {
+        if ((PendingCreatureWeaponKills[1] + TotalCreatureWeaponKills[1]) >= 100) {
             new_achievements[42] = 4;
         }
-        if (numAchievments >= 200) {
+        if ((PendingCreatureWeaponKills[1] + TotalCreatureWeaponKills[1]) >= 200) {
             new_achievements[43] = 4;
         }
-        numAchievments = PendingCreatureWeaponKills[3] + TotalCreatureWeaponKills[3];
-        if (numAchievments >= 50) {
+        if ((PendingCreatureWeaponKills[3] + TotalCreatureWeaponKills[3]) >= 50) {
             new_achievements[44] = 4;
         }
-        if (numAchievments >= 150) {
+        if ((PendingCreatureWeaponKills[3] + TotalCreatureWeaponKills[3]) >= 150) {
             new_achievements[45] = 4;
         }
-        numAchievments = PendingLegoCollected + TotalLegoCollected;
-        if (numAchievments >= 250000) {
+        if ((PendingLegoCollected + TotalLegoCollected) >= 250000) {
             new_achievements[46] = 4;
         }
-        if (numAchievments >= 500000) {
+        if ((PendingLegoCollected + TotalLegoCollected) >= 500000) {
             new_achievements[47] = 4;
         }
         TheProfile.CalcGamePendingCompletion(0);

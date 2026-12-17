@@ -109,10 +109,11 @@ void ShaderCompilerParser::LoadSourceLines(ShaderCompilerBufferAllocator *source
     int n;
     int i;
     int hash;
+    char c;
 
 top:
     for (;;) {
-        if (source->length <= pos) {
+        if (pos >= source->length) {
             break;
         }
         end = source->buffer + source->length;
@@ -128,18 +129,19 @@ top:
         line.AppendBytes(source->buffer + pos, n);
         pos = pos + n;
         hash = 0;
+        c = 0;
         for (i = 0; i < line.length; i++) {
-            char c = line.buffer[i];
+            c = line.buffer[i];
 
             if (c != ' ' && c != '\t') {
-                if (c == '#') {
-                    hash = i + 1;
-                    ProcessDirective(&line, &hash);
-                    line.length = 0;
-                    goto top;
-                }
                 break;
             }
+        }
+        if (c == '#') {
+            hash = i + 1;
+            ProcessDirective(&line, &hash);
+            line.length = 0;
+            goto top;
         }
         if (emit) {
             text.AppendBytes(line.buffer, line.length);
