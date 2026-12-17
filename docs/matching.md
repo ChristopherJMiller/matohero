@@ -4262,6 +4262,29 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 64 (2026-12-17).** Causes behind held forms.
+    - **`mov ecx,[x]; test ecx,ecx; je; mov eax,ecx` means three or more uses of x's common subexpression before
+      the next call** (two uses load into eax). Uses after a call don't count; `(void)p`, `p && p`, `p ? p : 0`,
+      casts and an empty call fold away first. A dead store counts: `dead = p;` (never read) right after the
+      test made AmbSfxMgr::FindSplines, DayNightStuff::FindSplines and GUI_SetAA exact. Chris accepted the form
+      only where the original shows this pattern, with a comment at the store (docs/roadmap.md, Decisions).
+    - **An arm that repeats the shared tail is an extra use of its variable:** `else { p++; continue; }` in a
+      do-while whose tail does `p++` (TextDecode exact once removed).
+    - **Loop-head reloads:** a global read in the loop condition stays at the head (entered by a jmp) only if every
+      path to the back-edge has a call or a store through a pointer; with a kill-free path MSVC loads it in the
+      preheader and reloads it at the tail. Stores to other named globals don't kill it. A guarded do-while
+      gives the preheader form; a plain for or while gives the head load.
+    - **Inlining is declined under five or more dominating conditions** (an early return and each `&&` operand
+      count): an `inline` member called there stays a call (PuzzleSegmentCompleted's VuVec::operator=; four
+      conditions inline in a model). `__forceinline` gets the copy but folds a reference argument into
+      `[base+N]` where the original keeps the pointer.
+    - **Block order follows the flow graph, not the source's wording**: flipped arms, goto, nested ifs, split
+      `&&`, switch all compiled identically. A call written once per arm merges only if the arms' known argument
+      values are identical (GUI_WaitForKeyPress' kind==7 arm pushed 7: 94.6% -> 85.3%). Which return copies merge
+      follows each path's saved registers in reproductions.
+    - **Where the weighted-use rule fails:** one register shared by variables with disjoint live ranges
+      (SmartTextEx's esi), and the volatile pair eax/ecx (NuPCShaderLookup: only `short n` moved it, with a
+      movsx). LoadScenes: a tie goes to the first use, and reading `info->...head` early swaps info and this.
   - **Round 63 (2026-12-17).** A sweep of all uncounted functions for rounds 60-62's shapes.
     - **MAX/MIN on the expression** again (eduicbProcessSlider 85.9% -> 94.7%): the second function where a
       stand-in local fed an evaluate-twice macro.

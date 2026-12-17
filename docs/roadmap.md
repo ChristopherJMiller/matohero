@@ -2049,6 +2049,34 @@ portable platform layer for Linux.
   - **Smoke passed on main** (coverage 2850). The smoke hooks only counted functions, so it ran none of round
     63's changes, all in uncounted functions. GUI_GetTextureNow1 was not called even with three Returns at the
     title menu, which corrects round 60's explanation (above).
+- **Round 64 (2026-12-17): held-diff causes.** Chris chose to chase the causes behind held forms (forms that give
+  the original's code in one place but score lower because something else moves), one cause per worker: scratch
+  registers, callee-saved registers, a loop's global reload, block order.
+  - **New count, +4 (6326 -> 6330 of 6789; exact 5932 -> 5936):**
+    - **AmbSfxMgr::FindSplines, DayNightStuff::FindSplines (94.05%) and GUI_SetAA (71.70%) -> exact.** MSVC loads a
+      tested pointer into ecx and copies it to eax (`mov eax,ecx`) when its common subexpression has three or more
+      uses before the next call; these show two in code. A local assigned the pointer and never read supplies the
+      third use and leaves no code. The PS2 lists no such local; Chris accepted the form, commented, where the
+      original shows the ecx load and copy (Decisions, below).
+    - **TextDecode 80.62% -> exact:** an `else { p++; continue; }` arm repeating the loop's shared tail was an extra
+      use of p; without it txtout and p take the original's registers (the weighted-use rule).
+  - **Rules found, no source form yet:**
+    - **A loop's global is reloaded at the head** (the original's form) only when every path from the head to the
+      back-edge has a call or a store through a pointer; otherwise MSVC promotes it to a preheader load and a
+      tail reload. NuRndrQueueGobjEx stays promoted in every loop form. A guarded do-while gives the preheader
+      form; a plain for or while gives the head load (held: FrontEnd::Process, LevelManager::RenderPuzzle).
+    - **MSVC declines to inline an inline member at a site under five or more conditions** (an early return and
+      each `&&` operand count): why PuzzleSegmentCompleted calls VuVec::operator= where the original copies.
+    - **Block order is rebuilt from the flow graph:** rewordings of the same flow (flipped arms, goto, nested ifs,
+      switch) compile identically. GUI_WaitForKeyPress's cold arm and Action_PlayCutscene's shared return copy
+      are not explained; return merging in reproductions follows each path's saved registers.
+    - **The weighted-use rule fails** where the original shares a register among variables with disjoint live
+      ranges (SmartTextEx), and for the volatile eax/ecx pair (NuPCShaderLookup, where only a type changes it).
+  - **Unsolved:** a call's arguments in swapped registers (Creature::UpdateAttack, GenericDamage: AnimSet in eax,
+    the priority in ecx), PCSoundSampleWorker's third read of samples[i], LoadScenes' half use of `this`.
+  - Workers ran 16-38 minutes; three were sent back once and found the dead-store use on the second pass.
+  - **Smoke passed on main** with round 64's code (coverage 2853); the four new exact functions are hooked, and
+    TextDecode (2870 calls) and DayNightStuff::FindSplines ran ours.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6809,6 +6837,11 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-17 (round 64), asked with the question tool: a never-read local is accepted where the original shows
+  the ecx load and copy.** It stands in for a use that left no code (round 64, above), carries a comment at each
+  store, and is not to be used for other register or slot choices without asking.
+- **2026-12-17 (after round 63), asked with the question tool: round 64 chases the held-diff causes,** rather than
+  FPSPlayer's class model or the little-reviewed 70-85% band.
 - **2026-12-17 (after round 62), asked with the question tool: round 63 is a lever sweep** over all the
   uncounted functions, rather than FPSPlayer's class model or the little-reviewed 70-85% band (Round 63, above).
 - **2026-12-17 (after round 61), asked with the question tool: round 62 takes the structural leads** (the x87
