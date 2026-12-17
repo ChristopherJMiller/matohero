@@ -149,17 +149,20 @@ bool MeshGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
             Result.HitNormal = Local;
         }
     }
-    if (!(Result.Tofi >= R.Length)) {
-        float x = Result.HitNormal.x;
-        VuMtx *M = Transform;
-        float y = Result.HitNormal.y;
-        float z = Result.HitNormal.z;
-        Result.HitNormal.x = M->m[0][0] * x + M->m[1][0] * y + M->m[2][0] * z;
-        Result.HitNormal.z = M->m[0][2] * x + M->m[1][2] * y + M->m[2][2] * z;
-        Result.HitNormal.y = M->m[0][1] * x + M->m[1][1] * y + M->m[2][1] * z;
-        return true;
+    if (Result.Tofi >= R.Length) {
+        return false;
     }
-    return false;
+    VuMtx *M = Transform;
+    float nx = M->m[2][0] * Result.HitNormal.z + M->m[1][0] * Result.HitNormal.y;
+    nx = nx + M->m[0][0] * Result.HitNormal.x;
+    float ny = M->m[2][1] * Result.HitNormal.z + M->m[1][1] * Result.HitNormal.y;
+    ny = ny + M->m[0][1] * Result.HitNormal.x;
+    float nz = M->m[2][2] * Result.HitNormal.z + M->m[1][2] * Result.HitNormal.y;
+    nz = nz + M->m[0][2] * Result.HitNormal.x;
+    Result.HitNormal.z = nz;
+    Result.HitNormal.x = nx;
+    Result.HitNormal.y = ny;
+    return true;
 }
 
 // FUNCTION: BIONICLE 0x5b0b20
