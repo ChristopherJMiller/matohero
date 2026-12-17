@@ -1885,8 +1885,10 @@ portable platform layer for Linux.
     - **The bisect never tested the merges.** tools/hook.py --install builds and hooks the main tree's source
       whatever tree smoke.py is started from (the game runs from the main tree), so every run that day tested
       main as it was checked out: round 59's code.
-    - **The cause is the boot route.** Across all eleven runs, the route pressed Return twice at the title
-      menu in the fast runs and three times in the slow ones. Two presses skip most of a loading stage.
+    - **The boot route only correlated with it.** Across those eleven runs, the route pressed Return twice at the
+      title menu in the fast runs and three times in the slow ones. Round 63's run then took the fast path with
+      three presses (189 ProcessBuildInfoStage calls against about 1800, no GUI_GetTextureNow1) while none of its
+      changed functions was hooked: the load's pace varies from run to run, and code is not the cause.
     - The x87 rounding claim did not hold either. fgroup's new `--rounding` check (round 61) finds no rounding
       point in either SupportPoint form: both add the translation on the x87 stack. The old form's unrolled
       dot product was grouped unlike the original's in three sums; the new form has the original's grouping.
@@ -2016,6 +2018,37 @@ portable platform layer for Linux.
     - GUI_DrawTextTicker (with RemapLevelName out of line, ours shares spill slots the original keeps apart).
   - Workers ran 18-42 minutes; three stopped on context after long experiments. No behaviour bug was found.
   - Smoke passed on main with round 62's code (coverage 2851; three Returns at the title menu).
+- **Round 63 (2026-12-17): lever sweep.** Chris chose to search all 463 uncounted functions for the shapes rounds
+  60-62 turned into exact matches, rather than work a score band. Four workers, each claiming a function before
+  changing it (an atomic mkdir under the worktrees' .claims directory):
+  - expression shapes;
+  - call and loop shapes;
+  - locals the PS2 does not list, in the 403 functions whose frame matches the original's;
+  - the 57 functions whose frame differs.
+  - **No new count (6326 of 6789).** Gains: eduicbProcessSlider 85.9% -> 94.7% (MAX and MIN on the expression
+    instead of a stand-in), MeshGeom::RayCast 45.6% -> 63.4% (the miss test as an early exit; the hit normal's
+    rotation in two statements per component, stored z, x, y), DynoScene::SolveConstraints 82.2% -> 84.2% (the
+    InertiaMul inline computes three components and stores them z, x, y; the clamp's stand-in gone). Five more
+    stand-in locals went with no change to any score.
+  - **What the sweep showed:**
+    - **The shapes were nearly used up.** The call and loop shapes found no candidate: the original's
+      linked-list double test occurs in no uncounted function.
+    - **The PS2's local list is a weak guide on the PC.** Of 14 removals of a local the PS2 lacks, 9 dropped
+      sharply (float and pointer temporaries the original keeps across calls); only aliases and dead stores
+      were neutral.
+    - **The frame sweep found one lever** in 57 functions.
+  - **Held,** each giving the original's test or order but shifting call-argument registers, in
+    build/scratch/held/r63*:
+    - Creature::UpdateAttack and GenericDamage (`if (bitfield)` gives the original's `test byte`);
+    - NuPCShaderLookup (the tangent before the binormal);
+    - PCSoundSampleWorker;
+    - FrontEnd::Process (a plain for loop gives the original's loop head);
+    - PuzzleSegmentCompleted (an inline VuVec copy).
+  - **A loop-reload pattern:** the original reloads a global at the loop's back-edge target, entered by a jmp
+    (FrontEnd::Process, NuRndrQueueGobjEx); ours loads it before the loop and again at the tail.
+  - **Smoke passed on main** (coverage 2850). The smoke hooks only counted functions, so it ran none of round
+    63's changes, all in uncounted functions. GUI_GetTextureNow1 was not called even with three Returns at the
+    title menu, which corrects round 60's explanation (above).
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6776,6 +6809,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-17 (after round 62), asked with the question tool: round 63 is a lever sweep** over all the
+  uncounted functions, rather than FPSPlayer's class model or the little-reviewed 70-85% band (Round 63, above).
 - **2026-12-17 (after round 61), asked with the question tool: round 62 takes the structural leads** (the x87
   scalar lifetime, exits and tails, inlined members, the held frames) rather than FPSPlayer's class model or
   the little-reviewed 70-85% band (Round 62, above).

@@ -4262,6 +4262,22 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 63 (2026-12-17).** A sweep of all uncounted functions for rounds 60-62's shapes.
+    - **MAX/MIN on the expression** again (eduicbProcessSlider 85.9% -> 94.7%): the second function where a
+      stand-in local fed an evaluate-twice macro.
+    - **Two statements per component** for a three-term sum the original groups (A + B) + C: a single
+      expression was regrouped (A + C) + B for two of three components (MeshGeom::RayCast); check with fgroup.
+    - **An inline that writes three floats through a reference** finishes each row separately; computing three
+      locals and storing z, x, y gives the original's `fstp; fxch; fstp; fstp` (SolveConstraints' InertiaMul).
+    - **Removing a local the PS2 lacks is safe only for aliases and dead stores:** 9 of 14 such removals dropped
+      sharply, where the original keeps the value across calls or copies a struct through a temporary.
+    - **A bitfield test as `if (bf)`** gives the original's `test byte [m], k` (UpdateAttack, GenericDamage) but
+      shifted call-argument registers there; held.
+    - **The original reloads a global at the loop's back-edge target** (entered by a jmp) where ours loads it
+      before the loop and at the tail (FrontEnd::Process, NuRndrQueueGobjEx); a plain for loop fixes the head
+      in FrontEnd::Process but costs the block order.
+    - **llvm-objdump prints AT&T syntax unless given --x86-asm-syntax=intel:** patterns written for Intel syntax
+      silently find nothing.
   - **Round 62 (2026-12-17).** Structural leads, one cause per worker.
     - **A macro on the expression, not on a local:** `cp->v = MAX(0.0f, cp->v - x);` gives the original's
       common-subexpression temporary and a select through eax with a return tail per arm; a local the PS2 does
@@ -4306,10 +4322,12 @@ exact; `tools/permute.py` automates some of them.
     - **Smoke runs test the main tree.** tools/hook.py --install builds and hooks the main tree's source, whatever
       tree smoke.py is started from, so fast-forward main before the smoke test (docs/parallel.md). A bisect
       run from workspaces tested main every time and blamed an innocent change.
-    - **The route's boot is not deterministic.** It presses Return two or three times at the title menu. With
-      two presses the level loads about 9 s sooner and the loading screen's second image (GUI_GetTextureNow1)
-      is never drawn, so coverage drops by one. Before blaming code for a smoke difference, compare the boot
-      lines of steps.log.
+    - **The load's pace is not deterministic.** Some runs skip most of a loading stage (about 190
+      ProcessBuildInfoStage calls against about 1800) and never draw the loading screen's second image
+      (GUI_GetTextureNow1), so coverage drops by one. It happened with two Returns at the title menu in round 60
+      and with three in round 63, when none of the round's changes was hooked. Before blaming code for a smoke
+      difference, check whether the changed functions are in the trace at all (an unhooked function runs the
+      original's code) and compare the load-stage counts.
     - **`fgroup.py --rounding`** reports a sum that has the same grouping on both sides but an intermediate
       rounded through memory on one side only. The hook trace's offmain.txt lists the functions called off the
       main thread.
