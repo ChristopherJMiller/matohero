@@ -23,8 +23,11 @@ static __inline void SetFree(NUHEAPBLOCK *hb) {
     hb->size &= 0x7fffffff;
 }
 
+/* Two statements: the original reloads hb->size for the mask instead of sharing the load GetSize(hb)
+ * made (as `(hb->size & INUSE) | size` did). */
 static __inline void SetSize(NUHEAPBLOCK *hb, unsigned int size) {
-    hb->size = (hb->size & INUSE) | size;
+    hb->size &= INUSE;
+    hb->size |= size;
 }
 
 static __inline void SetFooter(NUHEAPBLOCK *hb) {
