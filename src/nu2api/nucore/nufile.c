@@ -565,6 +565,7 @@ static FILEEXTINFO *NuFileExtFind(char *in, int len) {
     int flen;
     char *fext;
     char *ext;
+    int match;
 
     if (len == 0) {
         len = NuStrLen(in);
@@ -574,15 +575,17 @@ static FILEEXTINFO *NuFileExtFind(char *in, int len) {
         fext = si->extension;
         flen = len;
         ext = endptr;
+        match = 1;
         while (*fext != '\0') {
             ext--;
             if (flen == 0 || *fext != (char)NuToLower(*ext)) {
+                match = 0;
                 break;
             }
             fext++;
             flen--;
         }
-        if (*fext == '\0') {
+        if (match) {
             return si;
         }
     }

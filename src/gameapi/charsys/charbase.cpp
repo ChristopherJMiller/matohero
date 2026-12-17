@@ -563,7 +563,6 @@ static void xAnimEntry(NUFPAR *fp) {
     NuFParGetWord(fp);
     cur_anim_entry->name = (short)(charbaseStringAlloc(fp->wbuff) - cur_char_def->text_base);
     cur_anim_entry->rate = cur_character_default_rate;
-    cur_anim_entry->backwards = 0;
     cur_anim_entry->anim = -1;
     cur_anim_entry->bsa = -1;
     cur_anim_entry->ratecontrol_id = -1;
@@ -571,8 +570,9 @@ static void xAnimEntry(NUFPAR *fp) {
     cur_anim_entry->ratecontrol_y = 0;
     cur_anim_entry->ratecontrol_z = 0;
     cur_anim_entry->speedrate_cycle = 0;
-    cur_anim_entry->blend_time = cur_character_default_blend_time;
     cur_anim_entry->track_root = 0;
+    cur_anim_entry->blend_time = cur_character_default_blend_time;
+    cur_anim_entry->backwards = 0;
     cur_anim_entry->ratecontrol_min = -3.4028235e+38f;
     cur_anim_entry->ratecontrol_max = 3.4028235e+38f;
     cur_anim_entry->speedrate = 0.0f;
