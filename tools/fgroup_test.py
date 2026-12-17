@@ -281,6 +281,110 @@ def t_product_through_jump():
     assert run(o, same)["pairs"] == []
 
 
+# ---- rounding (--rounding): a float store and its reload is a rounding point; the stack keeps 53 bits
+def runr(orig, ours, **kw):
+    return fgroup.judge(stream(orig, 0x401000), stream(ours, 0x501000), rounding=True, **kw)
+
+
+# ConvexMesh::SupportPoint: three sums, then the translation row added to each
+SP_X = "fld dword ptr [esi]; fmul dword ptr [esp + 0x10]; fld dword ptr [esi + 4]; fmul dword ptr [esp + 0x14]; faddp st(1); " \
+       "fld dword ptr [esi + 8]; fmul dword ptr [esp + 0x18]; faddp st(1)"
+
+
+def t_rounding_stored_sum_then_translation():
+    """the original rounds the sum to float before adding the translation, the old form adds on the stack"""
+    orig = SP_X + "; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x30]; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    ours = SP_X + "; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    r = runr(orig, ours)
+    assert verdicts(r) == [("SAME", "text")], verdicts(r)
+    assert len(r["rounding"]) == 1, r["rounding"]
+    p, lo, ln = r["rounding"][0]
+    assert [x[0] for x in lo] == ["round32"] and ln == [], (lo, ln)
+    assert lo[0][1] == 0x401000 + 4 * 8 and lo[0][2] == 0x401000 + 4 * 9, lo
+    rep = fgroup.report("0x401000", r)
+    assert "ROUNDING-DIFFERENT" in rep and "orig only: round32" in rep and "1 ROUNDING-DIFFERENT" in rep, rep
+
+
+def t_rounding_same_points_agree():
+    """both sides store and reload at different slots and addresses: the same rounding point"""
+    orig = SP_X + "; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x30]; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    ours = SP_X + "; fstp dword ptr [esp + 0x48]; nop; fld dword ptr [esp + 0x48]; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    r = runr(orig, ours)
+    assert r["rounding"] == [] and all(v == ("SAME", "text") for v in verdicts(r)), (verdicts(r), r["rounding"])
+
+
+def t_rounding_double_slot_differs_from_float_slot():
+    """a qword temporary rounds to double, a dword one to float"""
+    orig = SP_X + "; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x30]; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    ours = SP_X + "; fstp qword ptr [esp + 0x30]; fld qword ptr [esp + 0x30]; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    r = runr(orig, ours)
+    assert len(r["rounding"]) == 1, r["rounding"]
+    p, lo, ln = r["rounding"][0]
+    assert [x[0] for x in lo] == ["round32"] and [x[0] for x in ln] == ["round64"], (lo, ln)
+
+
+def t_rounding_final_store_is_not_a_point():
+    """a sum stored and reloaded only to be stored again: the final store rounds on both sides"""
+    orig = SP_X + "; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x30]; fstp dword ptr [edi]"
+    ours = SP_X + "; fstp dword ptr [edi]"
+    r = runr(orig, ours)
+    assert r["rounding"] == [], r["rounding"]
+
+
+def t_rounding_constant_and_load_are_exact():
+    """a float constant, or a float loaded from memory and spilled, is exact: no rounding node"""
+    orig = ("fld1; fstp dword ptr [esp + 0x30]; fld dword ptr [esi]; fadd dword ptr [esi + 4]; fadd dword ptr [esp + 0x30]; "
+            "fstp dword ptr [edi]")
+    ours = "fld1; fld dword ptr [esi]; fadd dword ptr [esi + 4]; faddp st(1); fstp dword ptr [edi]"
+    ours = "fld dword ptr [esi]; fadd dword ptr [esi + 4]; fadd dword ptr [0x600000]; fstp dword ptr [edi]"
+    orig = ("fld dword ptr [esi]; fstp dword ptr [esp + 0x30]; fld dword ptr [esi + 4]; fadd dword ptr [esp + 0x30]; "
+            "fadd dword ptr [0x600000]; fstp dword ptr [edi]")
+    assert runr(orig, ours)["rounding"] == []
+
+
+def t_rounding_stack_value_is_not_rounded():
+    """fst (not fstp) leaves the value on the stack; using the stack copy is not a rounding point"""
+    orig = SP_X + "; fst dword ptr [esp + 0x30]; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    ours = SP_X + "; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    assert runr(orig, ours)["rounding"] == []
+
+
+def t_rounding_fist_fild():
+    """a value rounded to an integer by fistp and read back by fild is a rounding point"""
+    orig = ("fld dword ptr [esi]; fadd dword ptr [esi + 4]; fistp dword ptr [esp + 0x30]; fild dword ptr [esp + 0x30]; "
+            "fadd dword ptr [esi + 8]; fadd dword ptr [esi + 12]; fstp dword ptr [edi]")
+    r = runr(orig, orig, min_ops=1)
+    assert r["rounding"] == [] and [v for v, _ in verdicts(r)] == ["SAME"], (verdicts(r), r["rounding"])
+    side = fgroup.judge(stream(orig, 0x401000), stream(orig, 0x501000), rounding=True, min_ops=1)["sides"][0]
+    node = fgroup.rtree(side.recs[0].tree)
+    assert [n[0] for n in fgroup.rnodes(node)] == ["roundint"] and fgroup.rnodes(node)[0].rl == 0x401000 + 4 * 3, node
+    # the same function with the fild reading a slot that no fist wrote: no rounding point
+    plain = orig.replace("fistp dword ptr [esp + 0x30]", "fstp st(0)")
+    side = fgroup.judge(stream(plain, 0x401000), stream(plain, 0x501000), rounding=True, min_ops=1)["sides"][0]
+    assert fgroup.rnodes(fgroup.rtree(side.recs[0].tree)) == []
+
+
+def t_rounding_off_changes_nothing():
+    """without the flag no node appears and no key is added"""
+    orig = SP_X + "; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x30]; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    ours = SP_X + "; fadd dword ptr [esi + 0x20]; fstp dword ptr [edi]"
+    r = run(orig, ours)
+    assert "rounding" not in r and verdicts(r) == [("SAME", "text")]
+    assert "ROUNDING" not in fgroup.report("0x401000", r, True)
+
+
+def t_rounding_with_products():
+    """--products and --rounding together: a stored and reloaded partial product is a point"""
+    orig = ("fld dword ptr [esi]; fmul dword ptr [esi + 4]; fstp dword ptr [esp + 0x30]; fld dword ptr [esp + 0x30]; "
+            "fmul dword ptr [esi + 8]; fmul dword ptr [esi + 12]; fstp dword ptr [edi]")
+    ours = ("fld dword ptr [esi]; fmul dword ptr [esi + 4]; fmul dword ptr [esi + 8]; fmul dword ptr [esi + 12]; "
+            "fstp dword ptr [edi]")
+    r = runr(orig, ours, products=True)
+    assert len(r["rounding"]) == 1, (verdicts(r), r["rounding"])
+    r = runr(ours, ours, products=True)
+    assert r["rounding"] == []
+
+
 def t_report_format():
     """the lines tools/permbatch.py and tools/explain.py read"""
     import re

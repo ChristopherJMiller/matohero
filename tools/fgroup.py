@@ -4,6 +4,7 @@
   tools/fgroup.py 0x5aae60 [0x4a3ca0 ...] [--all] [--fresh] [--cache DIR] [--min-ops 2]
   tools/fgroup.py --batch ADDRS.txt [--detail OUT.txt] [--fresh]     one summary line per function
   tools/fgroup.py ... --products                                     judge float products, not sums
+  tools/fgroup.py ... --rounding                                     also judge where each side rounds (below)
   tools/fgroup.py --selftest                                         (tools/fgroup_test.py)
 
 MSVC 7.1 picks a float sum's grouping itself (docs/matching.md, Floating point), so the source's
@@ -78,6 +79,27 @@ how many of the verdicts rest on `text only` or on an `offset` mapping), then th
 DIFFERENT sums with both groupings (and the instruction address of the original's store), the
 SAME ones with --all, and the unpaired ones. The source line is the last `(file.cpp:N)` reccmp
 printed before the store, so it can be one statement early.
+
+--rounding. The game's x87 runs at single precision on the main thread (D3D sets it), but a thread that
+did not create the device (the loader, the sound workers) keeps Windows' 53-bit default, so there a value
+kept on the x87 stack and the same value stored to a float slot and reloaded are not the same number. With
+the flag, a value stored by `fst`/`fstp` to a dword or qword stack slot and reloaded (`fld`, or a memory
+operand of `fadd`/`fmul`/..., or a copy through an integer register) gets a rounding node `round32(x)` or
+`round64(x)` at the reload; a value stored by `fist`/`fistp` and read back by `fild` gets `roundint(x)`. A
+leaf (a float loaded from memory, a constant `fld1`/`fld dword [pool]`) is exact and is never wrapped; a
+value kept on the stack (`fst` then use of the stack copy, `fld st(n)`) is not rounded. The grouping rules
+above judge the tree with the nodes taken out, so verdicts are the ones without the flag. Then every pair
+judged SAME (except `unchanged`, whose feeding instructions are the same on both sides) is compared with the
+nodes in, the operands named as for the pairing (a root's own rounding is the final store's, the same on both
+sides, and is ignored; a compare's operands are not roots). A pair that differs is reported as
+`ROUNDING-DIFFERENT`, with both trees, and the rounding nodes found on one side only with the address of the
+store and of the reload; the headline gains `, N ROUNDING-DIFFERENT`. Works with --products and --min-ops.
+Only pairs that get a verdict are compared, so a sum of one add needs --min-ops 1. Default output is
+unchanged without the flag. What it cannot see: a value stored to a member, a global or a pointer target and
+read back (only stack slots read back as their tree), a float passed to or returned by a call (the call's result
+is a fresh leaf), a spill that the other side keeps in a different place from the one the operands name, an
+fist/fild pair joined across branches (fist values are tracked on the straight line only), and a store that
+is a whole different shape (a pair that is DIFFERENT is not looked at).
 
 Limits:
   - the x87 stack is followed straight through (`jcc` keeps it, `jmp`/`ret` clear it);
@@ -160,6 +182,49 @@ class Pair(tuple):
         p = tuple.__new__(cls, (a, b, same, a.idx))
         p.how = how
         return p
+
+
+class RNode(tuple):
+    """--rounding: a rounding point in a tree, ("round32", x) / ("round64", x) for a value stored to a
+    float / double slot and reloaded, ("roundint", x) for one stored by fist and reloaded by fild
+    (leaf: the fild's own leaf, which is what the grouping tree keeps). st, rl: the addresses of the
+    store and of the reload. Equal when kind and child are: the addresses are for the report."""
+    def __new__(cls, kind, child, st=None, rl=None, leaf=None):
+        r = tuple.__new__(cls, (kind, child))
+        r.st, r.rl, r.leaf = st, rl, leaf
+        return r
+
+
+ORIG = {}  # id(stripped tree) -> (stripped tree, the tree with its rounding nodes), for --rounding
+
+
+def strip(t):
+    """t without its rounding nodes (the grouping tree every rule judges); the tree with them stays
+    reachable through ORIG. Trees without a rounding node come back as they are."""
+    if isinstance(t, str):
+        return t
+    if isinstance(t, RNode):
+        out = t.leaf if t[0] == "roundint" else strip(t[1])
+        # a copy: the same subtree may be used raw elsewhere, where it has no rounding node above it
+        out = Leaf(out, out.name, out.fa, out.at) if isinstance(out, Leaf) else \
+            out if id(out) in ORIG else tuple(out)
+    else:
+        kids = [strip(c) for c in t[1:]]
+        if all(a is b for a, b in zip(kids, t[1:])):
+            return t
+        out = (t[0],) + tuple(kids)
+    ORIG[id(out)] = (out, t)
+    return out
+
+
+def rtree(t):
+    return ORIG[id(t)][1] if id(t) in ORIG else t
+
+
+def rnodes(t):
+    if isinstance(t, str):
+        return []
+    return ([t] if isinstance(t, RNode) else []) + [x for c in t[1:] for x in rnodes(c)]
 
 
 # A tree is a leaf (str) or (op, left, right) / (op, child).
@@ -414,9 +479,10 @@ class Names:
 class Side:
     """One build's instructions, evaluated. ins: [(address, text, source line)]; pops: {index of a
     call: bytes its callee pops}, None for "every call is cdecl" (the selftests)."""
-    def __init__(self, tag, ins, pops, names, ftol=False):
-        self.tag, self.N, self.ftol = tag, names, ftol  # ftol: also record what an ftol call converts (--products)
+    def __init__(self, tag, ins, pops, names, ftol=False, rnd=False):
+        self.tag, self.N, self.ftol, self.rnd = tag, names, ftol, rnd  # ftol: also record what an ftol call converts (--products)
         self.ins = list(ins)
+        self.fist = {}
         self.pops = None if pops is None else {int(k): v for k, v in pops.items()}
         self.parse()
         self.prepass()
@@ -657,6 +723,7 @@ class Side:
         """size bytes were written at address a: what was tracked there is gone."""
         self.spill.pop(a, None)
         self.slot.pop(a, None)
+        self.fist.pop(a, None)
         fa = self.N.frame(a)
         if fa is None or size == 4:
             return
@@ -733,17 +800,29 @@ class Side:
         a = self.addr(parse_mem(op), i)
         if a in self.spill:
             t, s = self.spill[a]
+            if isinstance(t, RNode) and t[0] != "roundint":  # --rounding: this is where the value is rounded
+                t = RNode(t[0], t[1], t.st, self.ins[i][0])
             return t, s | {i}
         fa = self.N.frame(a)
         if fa and a in self.slot and self.N.tag(self.slot[a]) in ("M", "arg"):
             return Leaf(mem(op), self.slot[a], fa, i), frozenset([i])  # a float copied as a dword: named by its source
         return Leaf(mem(op), self.stored(a), fa, i), frozenset([i])
 
+    def rounded(self, t, size, i):
+        """--rounding: t as it is in memory after an x87 store of that size: float, double or (tbyte, which
+        keeps all 64 bits) as it is. A leaf is already a float or a double read from memory."""
+        kind = {"dword": "round32", "qword": "round64", None: "round32"}.get(size)
+        if kind is None or isinstance(t, str):
+            return t
+        if isinstance(t, RNode) and (t[0] == "round32" or t[0] == kind):  # already rounded that coarsely
+            return t
+        return RNode(kind, t, self.ins[i][0])
+
     def record(self, kind, target, tree, src, i, ins):
         if "?" in "".join(leaves(tree)):
             self.bad += 1
         else:
-            self.recs.append(Rec(kind, target, tree, src, i, ins | {i}, self.ins[i][0]))
+            self.recs.append(Rec(kind, target, strip(tree) if self.rnd else tree, src, i, ins | {i}, self.ins[i][0]))
 
     def x87(self, i, mn, ops, src):
         st, N = self.st, self.N
@@ -775,7 +854,10 @@ class Side:
             st.append((Leaf(CONSTS[mn], (N(("k", CONSTS[mn])), 0), None, i), frozenset([i])))
         elif mn == "fild":
             a = self.addr(parse_mem(ops[0]), i)
-            st.append((Leaf("int" + mem(ops[0]), (N(("int", self.stored(a))), 0), None, i), frozenset([i])))
+            leaf = Leaf("int" + mem(ops[0]), (N(("int", self.stored(a))), 0), None, i)
+            if self.rnd and a in self.fist:  # rounded to an integer by the fist, read back here
+                leaf = RNode("roundint", self.fist[a][0], self.fist[a][1], self.ins[i][0], leaf)
+            st.append((leaf, frozenset([i])))
         elif mn == "fxch":
             n = stn(ops[0]) if ops else 1
             (ta, sa), (tb, sb) = self.get(n), self.get(0)
@@ -791,14 +873,17 @@ class Side:
                 self.forget(a)
                 fa = N.frame(a)
                 if fa:  # only a stack slot reads back as the tree: a member or a global is a new operand
-                    self.spill[a] = (t, s | {i})
+                    self.spill[a] = (self.rounded(t, parse_mem(ops[0])[0], i) if self.rnd else t, s | {i})
                 if fa and not self.is_arg(fa):
-                    self.fstores.append((fa, t))
+                    self.fstores.append((fa, strip(t) if self.rnd else t))
             if mn == "fstp":
                 self.pop()
         elif mn in ("fist", "fistp"):
-            self.get(0)
-            self.forget(self.addr(parse_mem(ops[0]), i))
+            t, _ = self.get(0)
+            a = self.addr(parse_mem(ops[0]), i)
+            self.forget(a)
+            if self.rnd and not isinstance(t, str):
+                self.fist[a] = (t, self.ins[i][0])
             if mn == "fistp":
                 self.pop()
         elif mn == "ftst":  # st0 against zero (tools/nanarm.py reads the branch that follows)
@@ -963,7 +1048,7 @@ class Side:
                 if v in self.ftree:  # a float temporary copied as a dword keeps its tree
                     self.spill[a] = self.ftree[v]
                     if not self.is_arg(N.frame(a)):
-                        self.fstores.append((N.frame(a), self.ftree[v][0]))
+                        self.fstores.append((N.frame(a), strip(self.ftree[v][0]) if self.rnd else self.ftree[v][0]))
                 elif not self.is_arg(N.frame(a)):
                     self.istores.append((N.frame(a), v))
             return None
@@ -1010,6 +1095,7 @@ class Side:
         self.reg = {r: (N(("in", r)), 0) for r in REGS if r != "esp"}
         self.regdef = {r: -1 for r in REGS}
         self.slot, self.slotgen, self.spill, self.ftree = {}, {}, {}, {}
+        self.fist = {}
         self.taken, self.calls, self.istores, self.fstores = set(), [], [], []
         self.addrs, self.vals = {}, {}
         self.ncall, self.nphi = collections.Counter(), collections.Counter()
@@ -1247,13 +1333,13 @@ def product_chains(r):
     return out
 
 
-def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2, keep=None, products=False):
+def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2, keep=None, products=False, rounding=False):
     """orig, ours: [(address, text, source line)]; codes: difflib opcodes between the two texts
     (computed when None). Returns the result dict that analyze() documents. keep: which records to
     pair, in place of the --min-ops rule (tools/nanarm.py pairs the compares, whatever their size)."""
     keep = keep or (lambda r: count_ops(r.tree) >= min_ops)
     N = Names()
-    so, sn = Side("o", orig, pops_o, N, products), Side("n", ours, pops_n, N, products)
+    so, sn = Side("o", orig, pops_o, N, products, rounding), Side("n", ours, pops_n, N, products, rounding)
     if codes is None:
         codes = difflib.SequenceMatcher(None, [x[1] for x in orig], [x[1] for x in ours], autojunk=False).get_opcodes()
     eq, rep = align(codes, so, sn)
@@ -1340,8 +1426,53 @@ def judge(orig, ours, codes=None, pops_o=None, pops_n=None, min_ops=2, keep=None
             b = left[k].pop(0)
             a.why += "; by shape alone (stack operands relative to the sum's lowest) it is %s ours at %s" % (
                 "the SAME as" if ca == shape(b)[1] else "DIFFERENT from", "line %d" % b.idx if b.addr is None else "%#x" % b.addr)
-    return dict(pairs=pairs, unpaired_orig=ua, unpaired_ours=ub, bad_orig=so.bad, bad_ours=sn.bad,
-                total=(len(ro), len(rn)), sides=(so, sn), mapping=mp, align=(eq, rep))
+    res = dict(pairs=pairs, unpaired_orig=ua, unpaired_ours=ub, bad_orig=so.bad, bad_ours=sn.bad,
+               total=(len(ro), len(rn)), sides=(so, sn), mapping=mp, align=(eq, rep))
+    if rounding:
+        res["rounding"] = rounding_diffs(pairs, mp)
+    return res
+
+
+def rounding_diffs(pairs, mp):
+    """--rounding: for each pair whose grouping is SAME, compare the trees with their rounding nodes
+    (a root's own rounding is the store's, the same on both sides). Returns [(pair, [orig-only nodes],
+    [our-only nodes])], each node as (kind, store address, reload address, text of the value)."""
+    def key(d, named):
+        def k(x):
+            if not named:
+                return textkey(x)
+            nm = mp.name(x.name, d)
+            return "?" + textkey(x) if nm is None else repr(nm if d == 0 else x.name)
+        return k
+
+    def root(t):
+        while isinstance(t, RNode) and t[0] != "roundint":
+            t = t[1]
+        return t
+
+    out = []
+    for p in pairs:
+        a, b, same, _ = p
+        if not same or p.how == "unchanged":  # unchanged: the same instructions feed both, rounding included
+            continue
+        named = not p.how.startswith("text only")
+        ka, kb = key(0, named), key(1, named)
+        ta, tb = root(rtree(a.tree)), root(rtree(b.tree))
+        if canon(ta, ka) == canon(tb, kb):
+            continue
+        na = [(canon(n, ka), n) for n in rnodes(ta)]
+        nb = [(canon(n, kb), n) for n in rnodes(tb)]
+        ca, cb = collections.Counter(c for c, _ in na), collections.Counter(c for c, _ in nb)
+        lo, ln = [], []
+        for lst, ns, other in ((lo, na, cb), (ln, nb, ca)):
+            left = collections.Counter(other)
+            for c, n in ns:
+                if left[c] > 0:
+                    left[c] -= 1
+                else:
+                    lst.append((n[0], n.st, n.rl, render(n[1])))
+        out.append((p, lo, ln))
+    return out
 
 
 # ---------------------------------------------------------------- loading through reccmp
@@ -1489,7 +1620,7 @@ def load(addrs, cache, fresh=False):
 SRC = re.compile(r"\s*\t\((\S+?:\d+)(?:, pinned)?\)\s*$")
 
 
-def judge_stream(s, min_ops=2, keep=None, products=False):
+def judge_stream(s, min_ops=2, keep=None, products=False, rounding=False):
     orig = [(int(a, 16) if a else None, t, None) for a, t in s["orig"]]
     ours = []
     for a, t in s["ours"]:
@@ -1500,7 +1631,7 @@ def judge_stream(s, min_ops=2, keep=None, products=False):
         if tag == "equal":
             for k in range(i2 - i1):
                 orig[i1 + k] = orig[i1 + k][:2] + (ours[j1 + k][2],)
-    r = judge(orig, ours, codes, s["pops_o"], s["pops_n"], min_ops, keep, products)
+    r = judge(orig, ours, codes, s["pops_o"], s["pops_n"], min_ops, keep, products, rounding)
     r["name"] = s["name"]
     return r
 
@@ -1525,7 +1656,8 @@ def counts(r):
 def headline(a, r):
     same = sum(p[2] for p in r["pairs"])
     return (f"{a}: {len(r['pairs'])} sums paired, {same} SAME, {len(r['pairs']) - same} DIFFERENT, "
-            f"{len(r['unpaired_orig'])}+{len(r['unpaired_ours'])} unpaired, {r['bad_orig']}+{r['bad_ours']} unparsed")
+            f"{len(r['unpaired_orig'])}+{len(r['unpaired_ours'])} unpaired, {r['bad_orig']}+{r['bad_ours']} unparsed"
+            + (f", {len(r['rounding'])} ROUNDING-DIFFERENT" if "rounding" in r else ""))
 
 
 def breakdown(r):
@@ -1552,6 +1684,17 @@ def report(a, r, show_all=False):
             theirs = {rn.names[id(x)]: x for x in leaves(rn[2])}
             m = sorted({f"{x} = {theirs[ro.names[id(x)]]}" for x in leaves(ro[2]) if str(theirs[ro.names[id(x)]]) != x})
             out.append(f"    operands, orig = ours: {'; '.join(m)}")
+    for p, lo, ln in r.get("rounding", ()):
+        ro, rn = p[0], p[1]
+        out.append(f"  ROUNDING-DIFFERENT {ro[1]} ({ro[3] or '?'}; ours {rn[3] or '?'}) [{p.how}"
+                   f"{'' if ro.addr is None else ', %#x' % ro.addr}]: same grouping, other rounding points")
+        out.append(f"    orig: {render(rtree(ro[2]))}")
+        out.append(f"    ours: {render(rtree(rn[2]))}")
+        fmt = lambda x: "%s of %s (stored %s, reloaded %s)" % (x[0], x[3], "?" if x[1] is None else "%#x" % x[1],  # noqa: E731
+                                                              "?" if x[2] is None else "%#x" % x[2])
+        for tag, lst in (("orig only", lo), ("ours only", ln)):
+            for x in lst:
+                out.append(f"    {tag}: {fmt(x)}")
     for side, lst in (("orig", r["unpaired_orig"]), ("ours", r["unpaired_ours"])):
         for rec in lst:
             out.append(f"  unpaired {side} {rec[1]} ({rec[3] or '?'}): {render(rec[2])}")
@@ -1569,6 +1712,7 @@ def main():
     ap.add_argument("--cache", default=str(ROOT / "build" / "scratch" / "fg"))
     ap.add_argument("--min-ops", type=int, default=2, help="least add/sub nodes for a sum to count")
     ap.add_argument("--products", action="store_true", help="judge float products (chains of * and /) instead of sums")
+    ap.add_argument("--rounding", action="store_true", help="also report same-grouping sums whose rounding points (a float store and its reload) differ")
     ap.add_argument("--batch", help="file of addresses (the first word of each line): one summary line each")
     ap.add_argument("--detail", help="with --batch: write every function's full report to this file")
     ap.add_argument("--selftest", action="store_true", help="run tools/fgroup_test.py")
@@ -1593,7 +1737,7 @@ def main():
             print(f"{a}: no comparison (not a matched function)")
             continue
         try:
-            r = judge_stream(s, args.min_ops, products=args.products)
+            r = judge_stream(s, args.min_ops, products=args.products, rounding=args.rounding)
         except Exception as ex:  # noqa: BLE001
             if a not in label:
                 raise
