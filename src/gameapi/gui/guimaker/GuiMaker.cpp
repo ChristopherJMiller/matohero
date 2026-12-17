@@ -3050,7 +3050,6 @@ void GUIWindow::Animate(float dt) {
     float t;
     int start;
     int end;
-    float g;
 
     age = dt + age;
     if (timeout > 0.0f && age > timeout && animdir >= 0.0f) {
@@ -3106,18 +3105,17 @@ void GUIWindow::Animate(float dt) {
         if (theGuiMaker->m_Backing_Out) {
             end = 2;
         }
-        g = 1.0f - t;
         if (animtype == JUDDER) {
-            x = NuRandFloat() * g * 40.0f + (g * ax[end] + t * ax[start]);
-            y = NuRandFloat() * g * 40.0f + (g * ay[end] + t * ay[start]);
+            x = NuRandFloat() * (1.0f - t) * 40.0f + ((1.0f - t) * ax[end] + t * ax[start]);
+            y = NuRandFloat() * (1.0f - t) * 40.0f + ((1.0f - t) * ay[end] + t * ay[start]);
         } else {
-            x = g * ax[end] + t * ax[start];
-            y = g * ay[end] + t * ay[start];
+            x = (1.0f - t) * ax[end] + t * ax[start];
+            y = (1.0f - t) * ay[end] + t * ay[start];
         }
-        w = g * aw[end] + t * aw[start];
-        h = g * ah[end] + t * ah[start];
-        alpha = g * aalpha[end] + t * aalpha[start];
-        angle = g * aangle[end] + t * aangle[start];
+        w = (1.0f - t) * aw[end] + t * aw[start];
+        h = (1.0f - t) * ah[end] + t * ah[start];
+        alpha = (1.0f - t) * aalpha[end] + t * aalpha[start];
+        angle = (1.0f - t) * aangle[end] + t * aangle[start];
     } else if (animdir < 0.0f) {
         dt = dt + time;
         time = dt;
@@ -3141,13 +3139,12 @@ void GUIWindow::Animate(float dt) {
         if (theGuiMaker->m_Backing_Out) {
             end = 1;
         }
-        g = 1.0f - t;
-        x = g * ax[end] + t * ax[0];
-        y = g * ay[end] + t * ay[0];
-        w = g * aw[end] + t * aw[0];
-        h = g * ah[end] + t * ah[0];
-        alpha = g * aalpha[end] + t * aalpha[0];
-        angle = g * aangle[end] + t * aangle[0];
+        x = (1.0f - t) * ax[end] + t * ax[0];
+        y = (1.0f - t) * ay[end] + t * ay[0];
+        w = (1.0f - t) * aw[end] + t * aw[0];
+        h = (1.0f - t) * ah[end] + t * ah[0];
+        alpha = (1.0f - t) * aalpha[end] + t * aalpha[0];
+        angle = (1.0f - t) * aangle[end] + t * aangle[0];
     } else {
         x = ax[0];
         y = ay[0];

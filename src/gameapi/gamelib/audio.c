@@ -124,7 +124,8 @@ unsigned int CRC_ProcessStringIgnoreCase(char *ptr) {
 
     while (*ptr != '\0') {
         top = reg >> 24;
-        c = *ptr++;
+        ptr++;
+        c = ptr[-1];
         if (c >= 'a' && c <= 'z') {
             c -= 0x20;
         }

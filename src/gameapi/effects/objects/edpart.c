@@ -3201,7 +3201,7 @@ void edpartInstanceFlagsMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
             eduiMenuAddItem(edpart_instanceflags_menu,
                             eduiItemToggleCreate(0x10000, &edblack, (unsigned char)(edpart_nearest_type->flags >> 16) & 1,
                                                  // STRING: BIONICLE 0x5dc7d4
-                                                 ix + 1, edpartSetFlag, "Can Damage Owner"));
+                                                 ix++ + 1, edpartSetFlag, "Can Damage Owner"));
         }
         eduiMenuAttach(menu, edpart_instanceflags_menu);
         edpart_instanceflags_menu->x = menu->x + 10;
