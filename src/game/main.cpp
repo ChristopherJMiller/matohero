@@ -470,9 +470,7 @@ void ProcessInputs() {
             theCutSceneManager->Skip(theCutSceneManager->Field0a4);
         }
     }
-    if (theCutSceneManager == NULL ||
-        !((theCutSceneManager->Field0ac != NULL && theCutSceneManager->Field0ac->cutscene->cameras != NULL) ||
-          theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL)) {
+    if (theCutSceneManager == NULL || !CinematicInProgress(theCutSceneManager)) {
         if (Game.Field3c0 == 0 && (jpad[0]->paddata_db & 0x800) != 0 && Game.Field438 == 0 && Game.DemoPan == 0 &&
             DAT_00648c40 == 0 && gui_input_blocked_65251c == 0 && Game.Paused() == 0 && Game.CanPause() != 0 &&
             Game.Field43c != 0 && theGuiMaker != NULL) {

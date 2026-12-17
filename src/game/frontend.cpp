@@ -638,12 +638,6 @@ void MapRoomStuff::Render() {
 
 #define LEVINDX(z) (Game.LevelsAvailable->LevelSet[(z) + 2].Indx)
 #define COMPID(i) (Game.LevelsAvailable->CompletionId[i])
-static __forceinline int CinematicInProgress(CutSceneManager *m) {
-    if ((m->Field0ac != NULL && m->Field0ac->cutscene->cameras != NULL) || m->Field0a0 != 0 || m->Field0a4 != NULL) {
-        return 1;
-    }
-    return 0;
-}
 #define CUTINPROGRESS() CinematicInProgress(theCutSceneManager)
 
 /* The map room's per-frame work: which zone and level the player stands in (their splines),
@@ -3322,7 +3316,7 @@ AfterDesc:
         }
     }
     if (CreatNameWin != NULL && CreatNameWin->active && theCutSceneManager != NULL) {
-        if ((theCutSceneManager->Field0ac != NULL && theCutSceneManager->Field0ac->cutscene->cameras != NULL) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != NULL) {
+        if (CinematicInProgress(theCutSceneManager)) {
             CreatNameWin->Activate(0);
         }
     }

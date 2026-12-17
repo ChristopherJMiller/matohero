@@ -2116,14 +2116,6 @@ static int FREEZEDYNTIME;
 extern float FRAMESCALE2;
 extern char *DAT_0064dc80;
 
-/* The cutscene camera is on (the PS2 inlines it). */
-static __forceinline int PickupCutCamActive(CutSceneManager *m) {
-    if (m->CutCameraInUseCount != 0 || m->CutCameraScene != NULL) {
-        return 1;
-    }
-    return 0;
-}
-
 // FUNCTION: BIONICLE 0x48df50
 void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     float fMag;
@@ -2170,7 +2162,7 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     }
     p = DynamicList.Head;
     TimeBasePickupTime = FRAMETIME;
-    if (((PickupCutCamActive(theCutSceneManager) != 0) && theCutSceneManager->m_CamPanning != 0) || FREEZEDYNTIME != 0) {
+    if (((CutCameraActive(theCutSceneManager) != 0) && theCutSceneManager->m_CamPanning != 0) || FREEZEDYNTIME != 0) {
         TimeBasePickupTime = 0.0f;
     }
     for (; p != NULL; p = Next) {

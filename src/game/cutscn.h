@@ -406,6 +406,24 @@ struct CutSceneManager : Thing {
     virtual void Reset();
 };
 
+/* CutSceneManager::CinematicInProgress as the inline the PS2 has in UpdateSFX,
+ * ProcessHealthPulse, ProcessFaceOn3D, MusicChangeAllowed and the boss files; the original's
+ * out-of-line copy is Func_405800 (0x405800). */
+static __forceinline int CinematicInProgress(CutSceneManager *m) {
+    if ((m->Field0ac != NULL && m->Field0ac->cutscene->cameras != NULL) || m->Field0a0 != 0 || m->Field0a4 != NULL) {
+        return 1;
+    }
+    return 0;
+}
+
+/* The cutscene camera is on (the PS2 inlines it: PickupManager::Process, ChooseOpponent). */
+static __forceinline int CutCameraActive(CutSceneManager *m) {
+    if (m->CutCameraInUseCount != 0 || m->CutCameraScene != NULL) {
+        return 1;
+    }
+    return 0;
+}
+
 /* cutscn.cpp (PS2 name; was DAT_00648c50). */
 extern CutSceneManager *theCutSceneManager;
 

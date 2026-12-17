@@ -758,12 +758,6 @@ void SoundManager::ResetLevelMusic() {
     m_MusicState = 2;
 }
 
-static __forceinline int CinematicInProgress(CutSceneManager *m) {
-    if ((m->Field0ac != NULL && m->Field0ac->cutscene->cameras != NULL) || m->Field0a0 != 0 || m->Field0a4 != NULL) {
-        return 1;
-    }
-    return 0;
-}
 
 // FUNCTION: BIONICLE 0x4a0b70
 int SoundManager::MusicChangeAllowed() {

@@ -436,8 +436,7 @@ void LevelManager::SetLights(NUCOLOUR3 *vCOL0, NUVEC *vDIR0, NUCOLOUR3 *vCOL1, N
 
 // FUNCTION: BIONICLE 0x46fe40
 int LevelManager::LevelComplete(VuVec *Vec, int FromPlayer, int IgnoreCinematic) {
-    if (IgnoreCinematic == 0 && theCutSceneManager != NULL &&
-        ((theCutSceneManager->Field0ac != NULL && *(int *)(*(char **)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) != 0) || theCutSceneManager->Field0a0 != 0 || theCutSceneManager->Field0a4 != 0)) {
+    if (IgnoreCinematic == 0 && theCutSceneManager != NULL && CinematicInProgress(theCutSceneManager)) {
         if (theCutSceneManager->Func_46df70() != 0) {
             if (CutscenePendingSafetyTimer < 4.0f) {
                 CutscenePendingSafetyTimer += FRAMETIME;
@@ -1536,13 +1535,6 @@ void LevelManager::FindFaceOns3D(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     }
 }
 
-/* Func_405800 as the inline the PS2 has here and in UpdateSFX. */
-static __forceinline int CinematicInProgress(CutSceneManager *m) {
-    if ((m->Field0ac != NULL && m->Field0ac->cutscene->cameras != NULL) || m->Field0a0 != 0 || m->Field0a4 != NULL) {
-        return 1;
-    }
-    return 0;
-}
 
 // FUNCTION: BIONICLE 0x472810
 void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
@@ -3047,9 +3039,7 @@ void LevelManager::ProcessCheckpoints() {
     } else {
         CurrentCheckpointArea = &CheckpointData[CurrentCheckpointAreaId];
     }
-    if (m_RequestCheckPointWindow != 0 &&
-        (theCutSceneManager->Field0ac == NULL || *(int *)(*(char **)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) == 0) && theCutSceneManager->Field0a0 == 0 &&
-        theCutSceneManager->Field0a4 == 0) {
+    if (m_RequestCheckPointWindow != 0 && !CinematicInProgress(theCutSceneManager)) {
         m_RequestCheckPointWindow = 0;
         theGuiMaker->ActivateWindow("CheckPoint", 1);
         if (DAT_00652cbc != NULL) {
@@ -4956,10 +4946,7 @@ void LevelManager::RenderHalo(VuMtx &HaloMtx, float HaloAlpha, int HaloIndx) {
     VuMtx TempMtx;
     float Scale;
 
-    if ((theCutSceneManager == NULL ||
-         ((theCutSceneManager->Field0ac == NULL || *(int *)(*(char **)((char *)theCutSceneManager->Field0ac + 0x58) + 0x10) == 0) && theCutSceneManager->Field0a0 == 0 &&
-          theCutSceneManager->Field0a4 == 0)) &&
-        HaloAlpha > 0.0f) {
+    if ((theCutSceneManager == NULL || !CinematicInProgress(theCutSceneManager)) && HaloAlpha > 0.0f) {
         if (NuSpecialExistsFn(&m_NewHaloObj[HaloIndx][0]) != 0 && NuSpecialExistsFn(&m_NewHaloObj[HaloIndx][1]) != 0) {
             NuMtxCopy((NUMTX *)&TempMtx, (NUMTX *)&HaloMtx);
             TempMtx.m[2][0] = DAT_00652cbc->UseCamMtx.m[3][0] - HaloMtx.m[3][0];

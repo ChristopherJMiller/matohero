@@ -140,13 +140,6 @@ int CutSceneManager::Func_405800() {
     return 0;
 }
 
-/* Func_405800 as the inline the PS2 has in UpdateSFX. */
-static __forceinline int CinematicInProgress(CutSceneManager *m) {
-    if ((m->Field0ac != NULL && m->Field0ac->cutscene->cameras != NULL) || m->Field0a0 != 0 || m->Field0a4 != NULL) {
-        return 1;
-    }
-    return 0;
-}
 
 /* NuMtxCopy as the original has it inlined in some callers (ProcessBegin) rather than
  * called: a second copy, forced inline. */
@@ -3857,7 +3850,7 @@ void Creature::ChooseOpponent() {
             nearest = NULL;
         }
     }
-    if (((theCutSceneManager->Field0a0 == 0 && theCutSceneManager->Field0a4 == NULL) || theCutSceneManager->m_CamPanning == 0) && nearest != NULL) {
+    if ((!CutCameraActive(theCutSceneManager) || theCutSceneManager->m_CamPanning == 0) && nearest != NULL) {
         ai_opponent_rng = nearest_dist;
         ai_flags |= 0x800;
         ai_opponent = (char *)nearest + 0x28;

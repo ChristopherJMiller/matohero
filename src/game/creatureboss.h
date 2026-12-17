@@ -67,14 +67,7 @@ __inline float BossVecMagnitude(VuVec *v) {
 
 #define TERRCHAR(c) (*(TerrainCharacter *)((c)->TerrCharMem))
 
-/* The cutscene manager's CinematicInProgress, inline (PS2: the same test in UpdateSFX). */
-static __forceinline int BossCinematic(CutSceneManager *m) {
-    if ((m->Field0ac != NULL && m->Field0ac->cutscene->cameras != NULL) || m->Field0a0 != 0 || m->Field0a4 != NULL) {
-        return 1;
-    }
-    return 0;
-}
-#define BOSS_CINEMATIC(m) BossCinematic(m)
+#define BOSS_CINEMATIC(m) CinematicInProgress(m)
 
 /* PS2: Brutaka_/Rahkshi_/... IncrementDamageMessage, one per boss file; the PC's linker folded
  * them into this one function (creatureboss.cpp). */
