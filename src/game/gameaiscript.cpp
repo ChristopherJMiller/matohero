@@ -6407,12 +6407,11 @@ GAMEACT(StrafeAttack) {
     int i;
     char *c;
     int fire;
-    VuVec pos;
     VuVec p0;
     VuVec p1;
-    VuVec junk;
     float d0;
     float d1;
+    char buf[5];
 
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
@@ -6463,14 +6462,14 @@ GAMEACT(StrafeAttack) {
     if (spline == NULL) {
         return 0;
     }
-    pos = cr->GetFootPos();
-    junk = ((Creature *)((char *)DAT_00652cbc + 0x10))->GetFootPos();
+    VuVec pos = cr->GetFootPos();
+    VuVec junk = ((Creature *)((char *)DAT_00652cbc + 0x10))->GetFootPos();
     processor->action_data4 = FindBestSplineKVal3d(spline, &pos);
     FindBestSplinePoint(spline, processor->action_data4, &pos, 0);
     DrawDebugSphere3(&pos, 1.0f, -1, 0, 2, 2500.0f);
     FindBestSplinePoint(spline, 0.0f, &p0, 0);
     FindBestSplinePoint(spline, (float)spline->NumPoints, &p1, 0);
-    pos = cr->GetFootPos();
+    pos.VuVec::VuVec(cr->GetFootPos());
     d0 = VuVecDistSqr(&pos, &p0);
     d1 = VuVecDistSqr(&pos, &p1);
     if (StrafeDir == -1) {
@@ -6494,15 +6493,12 @@ GAMEACT(StrafeAttack) {
         DrawDebugSphere3(&p0, 1.0f, 0xff0000ff, 0, 2, 2500.0f);
     }
     ai->facepos = (NUVEC *)((char *)DAT_00652cbc + 0x4c);
-    {
-        char buf[5];
-        sprintf(buf, "once");
-    }
+    sprintf(buf, "once");
     if (fire) {
         switch (StrafeAttackType) {
         case 0:
             cr->CPad.attacks = 1;
-            return 0;
+            break;
         case 1:
             cr->CPad.attacks = 2;
             return 0;
