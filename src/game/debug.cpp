@@ -201,9 +201,9 @@ static void DrawSphere_Now(VuVec *pos, float radius, float y_scale, int Colour, 
         for (j = 0; j < 0x10000; j += 0x2000) {
             CosXRot = NU_COS_LUT(j);
             SinXRot = NU_SIN_LUT(j);
-            P0.x = tr * CosXRot + pos->x;
             P0.y = ty;
             P0.z = tr * SinXRot + pos->z;
+            P0.x = tr * CosXRot + pos->x;
             P0.w = 1.0f;
             P1.x = tr2 * CosXRot + pos->x;
             P1.y = ty2;
