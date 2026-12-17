@@ -4109,9 +4109,8 @@ void GUIMaker::Render() {
 // SYNTHETIC: BIONICLE 0x4b9930
 // GUIMaker::`scalar deleting destructor'
 
-// FUNCTION: BIONICLE 0x4b9950
-GUIMaker::~GUIMaker() {
-}
+// SYNTHETIC: BIONICLE 0x4b9950
+// GUIMaker::~GUIMaker
 
 // FUNCTION: BIONICLE 0x4b9290
 GUIMaker::GUIMaker() {

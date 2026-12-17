@@ -308,7 +308,6 @@ public:
     int visible;
 
     SpecialInstance() throw();
-    virtual ~SpecialInstance();
 };
 
 /* The list of the special instances (PS2: SpecialInstanceList : CSListHeader<SpecialInstance>). */

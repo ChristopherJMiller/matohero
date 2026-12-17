@@ -809,7 +809,6 @@ struct GuiStringFile {
 class GUIMaker : public MemoryPoolAllocator {
 public:
     GUIMaker();
-    virtual ~GUIMaker();
     unsigned int gridColour;
     unsigned int solidBGColour;
     int clear_requested : 1;

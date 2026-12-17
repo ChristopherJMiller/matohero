@@ -206,11 +206,6 @@ SpecialObjectManager::SpecialObjectManager() {
 // SYNTHETIC: BIONICLE 0x502190
 // SpecialObjectManager::~SpecialObjectManager
 
-/* The instance's destructor as the header defines it: inline here, so Initialise's scratch
- * instance needs no call (game/editor.cpp has the out-of-line copy). */
-__inline SpecialInstance::~SpecialInstance() {
-}
-
 // FUNCTION: BIONICLE 0x5025b0
 void SpecialObjectManager::Initialise(VARIPTR &mem, VARIPTR &end, int editmode) {
     SpecialInstance Template;

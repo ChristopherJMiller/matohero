@@ -175,9 +175,8 @@ void EditorObject::RenderAt(NUMTX *Mtx) {
 // SYNTHETIC: BIONICLE 0x502590
 // SpecialInstance::`scalar deleting destructor'
 
-// FUNCTION: BIONICLE 0x42bab0
-__inline SpecialInstance::~SpecialInstance() {
-}
+// SYNTHETIC: BIONICLE 0x42bab0
+// SpecialInstance::~SpecialInstance
 
 /* The message control: picks an AI message's name. */
 // FUNCTION: BIONICLE 0x42bae0
