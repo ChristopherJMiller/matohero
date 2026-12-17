@@ -6654,6 +6654,16 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
     are none today.
   - **The static initialisers stay out.** The about 52 compiler-generated static initialisers and atexit
     destructors past the EH funclets are generated, not written: not annotated, not counted.
+- **2026-12-17 (after round 60), asked with the question tool:**
+  - **The SDK header and compiler-helper entries are library code too.** The library audit found three
+    entries of the kind just excluded, without library markers: the D3DX SDK header's inline D3DXVECTOR4
+    constructors (`0x585960`, counted; `0x558e40`, 13%) and the compiler-generated `` `vector constructor
+    iterator' `` (`0x401090`, counted). They are now `// LIBRARY:` markers, named by symbol: a library marker
+    takes a name line, and one placed on a function body drops the entry from reccmp's report. 6319/6792 to
+    6317/6789. progress.py lists them as approved, so its warning for an unexpected library entry skips them.
+  - **Round 61 audits the loading thread.** It finds the functions the background loading thread
+    (bgproc_pc.c) can reach, lists the changes earlier rounds accepted there as rounding only, and checks
+    each against the original.
 - **2026-12-17 (after round 58), asked with the question tool: the engine code linked after the CRT is
   counted.** `nugamma.c` and `nudbgprint.c` sit at `0x5c4fe0`-`0x5c51d8`, between the CRT's last function
   (`__strdup`) and the `RtlUnwind` import thunk; all eight functions there were already exact. progress.py's

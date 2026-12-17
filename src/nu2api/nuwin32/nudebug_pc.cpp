@@ -40,7 +40,8 @@ PC_NATIVE_DEBUG_STATE::PC_NATIVE_DEBUG_STATE(void) {
 // SYNTHETIC: BIONICLE 0x585940
 // PC_NATIVE_DEBUG_VERTEX::PC_NATIVE_DEBUG_VERTEX
 
-// SYNTHETIC: BIONICLE 0x401090
+/* The compiler's own helper, not project code: a library entry, left out of the count. */
+// LIBRARY: BIONICLE 0x401090
 // `vector constructor iterator'
 
 // FUNCTION: BIONICLE 0x585970

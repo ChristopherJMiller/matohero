@@ -10,9 +10,17 @@ typedef D3DMATRIX D3DXMATRIX;
 
 /* d3dx9math.h's 4D vector. Its constructors are inline (d3dx9math.inl), so each object that
  * uses one compiles a copy and the linker keeps the first: the exe's 4-float one is from an
- * optimized file. */
+ * optimized file.
+ * The constructors are SDK header code, so they are library entries, left out of the count, named
+ * here by symbol (a library marker takes a name, not a body). */
+
+// LIBRARY: BIONICLE 0x585960 SYMBOL
+// ??0D3DXVECTOR4@@QAE@XZ
+
+// LIBRARY: BIONICLE 0x558e40 SYMBOL
+// ??0D3DXVECTOR4@@QAE@MMMM@Z
+
 struct D3DXVECTOR4 {
-    // FUNCTION: BIONICLE 0x585960
     D3DXVECTOR4() {
     }
     D3DXVECTOR4(float fx, float fy, float fz, float fw);
@@ -20,7 +28,6 @@ struct D3DXVECTOR4 {
     float x, y, z, w;
 };
 
-// FUNCTION: BIONICLE 0x558e40
 inline D3DXVECTOR4::D3DXVECTOR4(float fx, float fy, float fz, float fw) {
     x = fx;
     y = fy;

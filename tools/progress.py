@@ -205,8 +205,11 @@ def main():
     library_fragments = {a for a, n, o in fragments if o in library_entries}
     library = library_entries | library_fragments
     library_bytes = sum(funcs[a] for a in library)
+    # Library entries of other kinds that Chris approved (2026-12-17): the D3DX SDK header's inline
+    # D3DXVECTOR4 constructors and the compiler's `vector constructor iterator'. Only the warning skips them.
+    approved_library = {0x401090, 0x558E40, 0x585960}
     for a in sorted(library_entries):
-        if orig.read(a, 2) != b"\xff\x25" and "std::" not in names.get(a, ""):
+        if orig.read(a, 2) != b"\xff\x25" and "std::" not in names.get(a, "") and a not in approved_library:
             print(f"warning: library entry {a:#x} {names.get(a)} is neither an import thunk nor std:: code")
     for a in library:
         funcs.pop(a, None)
@@ -294,7 +297,7 @@ def main():
         "Counted on an assumed declaration: " + ("; ".join(f"`{a:#x}` {assumed[a]}" for a in assumed_done) or "none")
         + ". Excluded by hand (`kind=exclude`): " + (", ".join(f"`{a:#x}`" for a in sorted(excluded)) or "none") + ".",
         "",
-        "Excludes the statically linked MSVC CRT (from `0x5b4a34`), the EH funclets and the compiler-generated static initialisers and atexit destructors after it, but counts the engine code linked after the CRT (`0x5c4fe0`-`0x5c51d8`: nugamma.c, nudbgprint.c). Also excludes reccmp's library entries (`// LIBRARY:` markers: import thunks and standard-library header code) and the Ghidra fragments inside them: " + f"{len(library_entries)} entries and {len(library_fragments)} fragments, {library_bytes} bytes.",
+        "Excludes the statically linked MSVC CRT (from `0x5b4a34`), the EH funclets and the compiler-generated static initialisers and atexit destructors after it, but counts the engine code linked after the CRT (`0x5c4fe0`-`0x5c51d8`: nugamma.c, nudbgprint.c). Also excludes reccmp's library entries (`// LIBRARY:` markers: import thunks, standard-library and D3DX header code, and the compiler's vector constructor iterator) and the Ghidra fragments inside them: " + f"{len(library_entries)} entries and {len(library_fragments)} fragments, {library_bytes} bytes.",
         "",
         "## By module",
         "",
