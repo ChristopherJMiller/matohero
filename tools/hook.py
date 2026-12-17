@@ -227,6 +227,9 @@ def decode_code(img, relocs, starts):
     return insns, branches, tables, labels, problems
 
 
+STUB_JMP = 30  # offset of a trace stub's final jmp (see the stub layout in main)
+
+
 def count_internal_calls(dll, reloc_dll, map_path, display):
     """Send the trace DLL's own calls to hooked functions through their trace stubs.
 
@@ -237,8 +240,8 @@ def count_internal_calls(dll, reloc_dll, map_path, display):
     so is every `jmp rel32`/`jcc rel32` to one from another function (tail calls), and
     every relocated pointer to one (function pointers in our code and data; found in
     reloc_dll, the same link without /FIXED, whose sections must be the same bytes).
-    The stub only changes the arithmetic flags (lock inc: not CF, not DF) before jumping
-    on, and no MSVC convention passes anything in flags, so the callee sees the call as
+    The stub only changes the arithmetic flags (lock inc and cmp; not DF; eax is saved and
+    restored) before jumping on, and no MSVC convention passes anything in flags, so the callee sees the call as
     it was made; registers and the stack, a static's private register convention too,
     pass untouched.
 
@@ -270,9 +273,10 @@ def count_internal_calls(dll, reloc_dll, map_path, display):
     while img.u32(hooks_at):
         stub = img.u32(hooks_at + 4)
         o = img.off(stub)
-        if img.data[o:o + 3] != b"\xf0\xff\x05" or img.data[o + 7] != 0xe9:
+        if (img.data[o:o + 3] != b"\xf0\xff\x05" or img.data[o + 7:o + 14] != b"\x50\x64\xa1\x24\0\0\0"
+                or img.data[o + 20:o + 26] != b"\x58\x74\x07\xf0\xff\x05" or img.data[o + STUB_JMP] != 0xe9):
             sys.exit(f"hook table entry {img.u32(hooks_at):#x}: {stub:#x} isn't a trace stub")
-        func = (stub + 12 + struct.unpack_from("<i", img.data, o + 8)[0]) & 0xffffffff
+        func = (stub + STUB_JMP + 5 + struct.unpack_from("<i", img.data, o + STUB_JMP + 1)[0]) & 0xffffffff
         stubs[stub] = func
         if func in stub_of:
             shared += 1  # two originals on one of our functions: its calls count for the first
@@ -291,7 +295,7 @@ def count_internal_calls(dll, reloc_dll, map_path, display):
     counts = collections.Counter()
     sites, listing = {}, []  # address of the dword -> (old, new)
     for addr, (mn, target, relo) in sorted(branches.items()):
-        if target not in stub_of or addr - 7 in stubs:  # (a stub's own jump stays)
+        if target not in stub_of or addr - STUB_JMP in stubs:  # (a stub's own jump stays)
             continue
         kind = "call" if mn == "call" else "jmp" if mn == "jmp" else "jcc"
         if kind != "call" and owner(addr)[0] == target:
@@ -798,18 +802,20 @@ def main():
     for i in range(n_trace):
         text = display.get(hooks[i][1], hooks[i][1]).replace('"', "'")
         lines.append(f'tname{i} DB "{text}", 0')
-    lines += ["_DATA ENDS", "", "EXTERN _bh_main_tid:DWORD", "ASSUME FS:NOTHING", "_TEXT SEGMENT"]
+    lines += ["_DATA ENDS", "", "EXTERN _bh_main_tid:DWORD", "_TEXT SEGMENT"]
     for i, s in enumerate(func_syms):
         lines += [f"PUBLIC {s}", f"{s} PROC", f"    jmp DWORD PTR slot{i}", f"{s} ENDP"]
-    # lock inc and cmp touch only flags, which no call relies on. A call made on any thread but the
-    # main one (fs:[24h] is the thread id; hookmain.c saves the main thread's at attach) is also
-    # counted in _bh_offmain: the background loader and the sound workers keep the default 53-bit x87
-    # precision, where the main thread runs at single precision (docs/matching.md, Round 60).
+    # Each stub counts the call, then counts it again in _bh_offmain when it is made on a thread
+    # other than the main one (fs:[24h] is the thread id; hookmain.c saves the main thread's at
+    # attach): the background loader and the sound workers. The layout is fixed, so that
+    # count_internal_calls can find the final jmp at STUB_JMP: lock inc (7), push eax (1),
+    # mov eax, fs:[24h] (6, as bytes), cmp eax, [_bh_main_tid] (6), pop eax (1), je short +7 (2,
+    # as bytes), lock inc (7), jmp rel32. Only flags change, which no convention passes.
     for i in range(n_trace):
         lines += [f"trace{i} PROC", f"    lock inc DWORD PTR _bh_counts+{4 * i}",
-                  "    push eax", "    mov eax, DWORD PTR fs:[24h]", "    cmp eax, _bh_main_tid", "    pop eax",
-                  f"    je trace{i}_main", f"    lock inc DWORD PTR _bh_offmain+{4 * i}",
-                  f"trace{i}_main:", f"    jmp {hooks[i][1]}", f"trace{i} ENDP"]
+                  "    push eax", "    DB 64h, 0A1h, 24h, 0, 0, 0", "    cmp eax, DWORD PTR _bh_main_tid", "    pop eax",
+                  "    DB 74h, 7", f"    lock inc DWORD PTR _bh_offmain+{4 * i}",
+                  f"    jmp {hooks[i][1]}", f"trace{i} ENDP"]
     for _, name in hooks:
         lines.append(f"EXTERN {name}:PROC")
     lines += ["_TEXT ENDS", "END", ""]
