@@ -2501,13 +2501,14 @@ void GameSystem::LoadLoadingMasks(int a5, VARIPTR *Pntr, int Size) {
     sprintf(files[4], "unlock\\imgs\\char_%i.pnt", Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed] + 1);
     Table[4] = files[4];
     CannisterChar = Game.LevelsAvailable->UnlockCharId[Game.LastLevelPlayed];
-    if (CannisterChar == -1) {
+    if (CannisterChar != -1) {
+        sprintf(files[5], "unlock\\imgs\\char_%i.pnt", CannisterChar + 1);
+        Table[5] = files[5];
+    } else {
         // STRING: BIONICLE 0x5cad2c
         sprintf(files[5], " ");
-    } else {
-        sprintf(files[5], "unlock\\imgs\\char_%i.pnt", CannisterChar + 1);
+        Table[5] = files[5];
     }
-    Table[5] = files[5];
     LoadLoadingScreen(Table, LoadingMasksMtl, LoadingMasksTexId, 6, a5, Pntr, Size, &LoadingMasksStart, &LoadingMasksEnd, &LoadingMasksPntr);
 }
 

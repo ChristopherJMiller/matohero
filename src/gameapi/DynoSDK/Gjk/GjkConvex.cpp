@@ -389,8 +389,7 @@ bool GjkConvex::TimeOfImpact(GjkConvex &A, GjkConvex &B, VuVec &VelA, VuVec &Vel
     Direction = VelA - VelB;
     MinkowskiDiff MDiff(&A, &B);
 
-    Direction = VuVec(-Direction.x, -Direction.y, -Direction.z);
-    return MDiff.GjkRayCast(VuVec(0.0f, 0.0f, 0.0f), Direction, Tofi);
+    return MDiff.GjkRayCast(VuVec(0.0f, 0.0f, 0.0f), -Direction, Tofi);
 }
 
 // FUNCTION: BIONICLE 0x5a9a10
