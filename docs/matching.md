@@ -4262,6 +4262,27 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 61 (2026-12-17).** First passes at little-reviewed functions at 85% or more.
+    - **An inlined member written out by hand:** where the PS2 lists an inlined `CutSceneManager *this` (or
+      another member's `this` and locals), write the call through a static __forceinline copy of the member
+      (CinematicInProgress, as creature.cpp has it; SceneManager::RayCast as InlineRayCastNoOut when the
+      original stores nothing back). Nesting arms under the inline's result gave ProcessFaceOn3D the
+      original's block order (85% -> 99.6%).
+    - **A call whose argument is a condition:** `Activate(a == 0 && b != 0)` with the shared tail inside the
+      block gives the original's two call sites with `mov eax, 1; push eax` / `xor eax, eax; push eax`; a local
+      selector does not.
+    - **Where a loop advances:** `if (p != NULL) p = p->next;` at the end of the body, where the original
+      tests the pointer again before the step (ProcessCreatureSFX); `ptr++; c = ptr[-1];` keeps a loop-head
+      re-read that `c = *ptr++` lets MSVC drop (CRC_ProcessStringIgnoreCase).
+    - **The last use of a counter:** `ix + 1`, `++ix` and `ix++ + 1` schedule an argument differently; try all
+      three.
+    - **A bit test from a loaded value** needs a bool-returning inline, `((unsigned)v >> N) & 1`: the int and
+      signed forms keep `test byte, mask` (Configure). Small predicate helpers returning int against bool
+      changed the setcc pattern too.
+    - **Copy-initialise a struct local where it is declared** when the original copies it through a register
+      at entry (SimpleTerrCast's TempDir, like TempPos).
+    - **MSVC cross-jumps identical arms:** merging two if-arms that compute the same thing into one test made
+      MSVC share their tails (ProcessFaceOn3D 84.3%); keep the original's arm structure.
   - **Round 60 (2026-12-17).** Second looks at low-score functions (30-70%) with earlier passes.
     - **Smoke runs test the main tree.** tools/hook.py --install builds and hooks the main tree's source, whatever
       tree smoke.py is started from, so fast-forward main before the smoke test (docs/parallel.md). A bisect

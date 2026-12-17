@@ -1921,8 +1921,62 @@ portable platform layer for Linux.
   - **Workers handed back after 26-52 minutes,** and after 2-31 minutes when sent back. A fresh worker on the
     text ticker and the two largest game functions ran 53 minutes.
   - Smoke passed on main with round 60's code, with coverage 2847.
-
-  6319.
+  - **Count:** 6317 -> 6319 (of 6792).
+- **Round 61 (2026-12-17): little-reviewed functions near counting.** These are the 109 uncounted functions at
+  85% or more named at most twice in commit messages. The brief was round 60's behaviour-first,
+  structure-first pass. The four workers were split by area:
+  - the level manager and smaller game files (30);
+  - the GUI, AI script actions, pickups, the FPS player and creatures (31);
+  - the editors, the GUI library, AI and the runtime library (25);
+  - engine code and the DynoSDK physics (23).
+  - **New count, +7 (6317 -> 6324 of 6789; exact 5926 -> 5930):**
+    - **CreatureManager::ProcessCreatureSFX, 96.5% -> exact:** the loop advances with
+      `if (cr != NULL) cr = cr->next;` at the end of its body, as the original (0x41bbd5) and the PS2 (0x410ec4)
+      do, in place of the for-increment.
+    - **NewStatusLegoCount::Process, 95.1% -> exact:** one virtual Activate call whose argument is the condition
+      (the original's `mov eax, 1; push eax` / `xor eax, eax; push eax`), with the shared tail inside the block.
+    - **CRC_ProcessStringIgnoreCase, 85.7% -> exact:** the pointer steps before the character is read
+      (`ptr++; c = ptr[-1];`), which keeps the original's re-read of `*ptr` at the loop head.
+    - **edpartInstanceFlagsMenu, 97.7% -> exact:** the last toggle's id as `ix++ + 1` (`++ix` and `ix + 1`
+      schedule differently).
+    - **LevelManager::ProcessFaceOn3D, 85.4% -> 99.6% (effective):** the cutscene test through the inlined
+      CutSceneManager check the PS2 lists (three inlined `this` locals), as the static __forceinline
+      CinematicInProgress, with the camera arms nested under it in the original's block order.
+    - **NuRndrStreamInit, 88.5% -> 98.1% (effective):** the buffer advance written from the aligned expression,
+      as the original computes it.
+    - **SoundManager::MusicChangeAllowed, 86.0% -> 94.6%,** proven the same code by dfequiv: the same inlined
+      CinematicInProgress check.
+  - **Other gains:** ShaderCompilerBase::Configure 87.4% -> 92.8% (the Stage0 helpers return int; the pass bit
+    through a bool inline, `((unsigned)v >> 6) & 1`, as round 60's ShaderLexicalReader::Next),
+    LevelManager::CollideAbilityTrigger 95.5% -> 97.2% (SceneManager::RayCast inlined without its hit-time
+    write-back: the original stores nothing after the call at 0x4736c3), TerrainCharacter::SimpleTerrCast
+    88.7% -> 92.0% (TempDir copy-initialised like TempPos), Action_RequestPirCutScene 97.5% -> 98.2%.
+  - **No behaviour bug was found** in the 109. One form that scored higher on eduicbProcessGreyPick (96.3%) was
+    rejected because it sends NaN to the other arm (nanarm).
+  - **Leads:**
+    - **FPSPlayer's class model:** the original's constructor stores Thing's vtable (0x49895e), calls
+      Creature::Creature for the subobject at this+0x10, then stores FPSPlayer's vtable (0x498975) and sets an
+      EH state (0x4989a5). Ours stores FPSPlayer's vtable first and has no EH state. With round 59's finding,
+      this points to FPSPlayer deriving from Thing with a real Creature subobject.
+    - **Held, structure matched but scoring lower:** Creature::UpdateAnimState's per-arm PushRaw calls (the
+      original's merged tails; 89.7% -> 87.3%) and LaunchDynLegoBlock's if/else AUTOPICKUPTIME store
+      (88.1% -> 83.3%), in build/scratch/held/r61b_*.
+    - **x87 scalar lifetime:** in ProcessPush, GenerateDynamicEllipse_ and GUI_DrawBossHealthIcon the original
+      keeps a scalar in st(1) until a later `fstp st(0)`, where ours consumes it with `fmul [mem]`; the PS2
+      lists it as an inlined callee's local.
+    - **Shared epilogues:** Condition_NearestPlayerToLocator's one return block (`fld [esp]` after the pops)
+      against our three; eduicbProcessGreyPick's MAX arm (the original's select through eax with its own tail).
+    - **CinematicInProgress now has copies in five files** (creature, frontend, player, soundmgr, levelmgr):
+      gather them into cutscn.h, checking regress.
+    - eduiDrawDisabled's register parameters (h, y, w in eax, edx, ecx) are still unreached.
+  - **Workers ran out of context** after 32-53 minutes by printing whole reccmp reports and long disassembly;
+    the brief now says to redirect outputs and read only the lines needed. Second passes went to fresh workers
+    (r61a, r61b, r61c) or a send-back (r61d). Once, a resumed first worker and a fresh one ran in the same
+    workspace (r61a): the first one's `git checkout src` removed two uncommitted edits, which the second redid
+    and rebuilt before measuring.
+  - Smoke passed on main with round 61's code (coverage 2851; the boot's three Returns); the changed functions
+    that are hooked were called (ProcessFaceOn3D 1,396,401 times, ProcessCreatureSFX 26,195,
+    CRC_ProcessStringIgnoreCase 2,529).
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6681,6 +6735,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       the same code (UpdateTotalPtls).
     - dfequiv models a float store as rounding (an `fst` node, and a versioned load on reload), so its proofs
       do not hide a rounding point.
+    - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
+      round 61 (Round 61, above).
 - **2026-12-17 (after round 58), asked with the question tool: the engine code linked after the CRT is
   counted.** `nugamma.c` and `nudbgprint.c` sit at `0x5c4fe0`-`0x5c51d8`, between the CRT's last function
   (`__strdup`) and the `RtlUnwind` import thunk; all eight functions there were already exact. progress.py's
