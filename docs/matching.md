@@ -4262,6 +4262,29 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 66 (2026-12-17).** A mixed round.
+    - **A destructor that null-checks `this` and stores only its bases' vtables, with no store of its own, is
+      the compiler-generated one:** delete the empty `virtual ~X()` (and any definition) and mark the address
+      `// SYNTHETIC`; it stays virtual through the bases (SpecialInstance exact, GUIMaker::~GUIMaker effective).
+    - **An `__inline` out-of-class destructor is emitted standalone only if its translation unit names it**
+      (an explicit `p->X::~X()`, a derived destructor); the scalar deleting destructor's own expansion does not
+      count (Geom: open).
+    - **`mov eax,[a]; mov ecx,[b]; add eax,ecx` where ours folds `add eax,[b]`:** the original repeats the sum in
+      each test; a stored sum has one use and folds the memory operand (GetAllAchievements exact). A scan of the
+      uncounted functions' diffs found the shape in three others only.
+    - **`(x & 4) != 0` gives `and r,4; shr r,2`;** `(x & 4) >> 2` and `(x >> 2) & 1` both fold to `shr; and`
+      (edptlcbDetailMenu exact; EdRefRigid::GetMemberData has the same form).
+    - **Pushes after the guards, with early exits that skip the pops,** are an early-return guard and one
+      trailing return; a guard nesting the body pushes at entry (Action_SetRadarFriendly exact, from its exact
+      sibling SetVezon).
+    - **A test after a loop that the loop's normal exits must skip:** a flag set at the `break`, or a variable
+      set before the loop and read after it, lets MSVC thread those exits past the test (NuFileExtFind exact,
+      LoadSourceLines +10); `goto` and an in-loop return lose the rotation.
+    - **Operand order of an int or pointer compare follows the source** (`a != b` against `b != a`,
+      `pos >= len` against `len <= pos`): CanReachPlayer +1.1, LoadSourceLines +0.9. permute.py's compare flip
+      finds it.
+    - **Explicit `return 0`s merge into the first-emitted epilogue; a return that falls out of the code gets
+      its own copy** (msvctest skeletons; Action_MoveToRandomNode's layout not reproduced).
   - **Round 65 (2026-12-17).** A mixed round.
     - **A real base class gives the original's constructor and destructor:** FPSPlayer : Thing, Creature (the
       PS2's declaration) produced the subobject construction and unwind states with no extra source. Fields a

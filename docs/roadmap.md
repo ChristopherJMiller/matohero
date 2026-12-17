@@ -2104,6 +2104,29 @@ portable platform layer for Linux.
     ShaderGenWriteVertexOutput (the byte-2 flag test), SfxBit (16-bit form), the Blend arm, FrontEnd::Process.
   - **Smoke passed on main** with round 65's code (coverage 2857): FPSPlayer's constructor ran ours and the level
     played on it; ProcessCheckpoints (15264 calls) and AIParamToFloatEx (21380) ran ours.
+- **Round 66 (2026-12-17): a mixed round.** One worker on class models (the constructors and destructors left
+  after FPSPlayer's), three on first passes over 21 of the least-reviewed uncounted functions in any band.
+  - **New count, +6 (6339 -> 6345 of 6789; exact 5944 -> 5949):**
+    - **Implicit destructors:** SpecialInstance::~SpecialInstance 60% -> exact and GUIMaker::~GUIMaker 91.5% ->
+      93.1% (effective). Both originals null-check `this` and store only their bases' vtables, with no store of
+      their own: the compiler-generated destructor. The empty declarations go and the markers become SYNTHETIC;
+      every base declares a virtual destructor, so the vtables are unchanged.
+    - **First passes, 5 of 21:** Profile::GetAllAchievements (each threshold test repeats its sum, as the
+      original's register loads show), edptlcbDetailMenu (`(x & N) != 0` and the PS2's `dt`),
+      Action_SetRadarFriendly (an early-return guard, the form of its exact sibling Action_SetVezon), NuFileExtFind
+      (a match flag set at the break); LoadSourceLines 67.3% -> 78.5%, xAnimEntry and Condition_CanReachPlayer +1.
+  - **No behaviour difference** in the 21 first passes; the rest is register roles, epilogue placement and slot
+    order (Action_MoveToRandomNode, Action_SetInvulnerable, GjkConvex::Distance, ReadVertexBuffers,
+    NuMemBlkCreateEx, Action_MoveAwayFromNode, KdTerrain::GetTrisNearVerticalLine, RenderMyTri).
+  - **Class models left open:** Creature::Creature (an early load of a flag word with no other bit changed: a
+    scheduling hoist, not a merged bitfield), Geom's scalar deleting destructor (an `__inline` ~Geom makes it
+    exact but stops ~Geom being emitted, and nothing in the original's Geom.cpp names ~Geom; held),
+    GUIMaker::GUIMaker (the original keeps its NUTEX apart from the GUIDisplay copy, 8 bytes of frame, which the
+    PS2 overlaps).
+  - Held: Geom's destructor pair, SplineEditor::DeletePoint (the original's `kx < numKnots` compare scores
+    63.5% against 65.9%), SetCutscene (unchanged).
+  - **Smoke passed on main** with round 66's code (coverage 2859): SpecialInstance's implicit destructor ran
+    ours (8 calls) and NuFileExtFind (1832, mostly off the main thread).
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6864,6 +6887,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-17 (after round 65), asked with the question tool: round 66 is a mixed round again** (the
+  remaining class-model constructors and destructors, first passes over the least-reviewed uncounted functions).
 - **2026-12-17 (after round 64), asked with the question tool: round 65 is a mixed round** (a rules sweep,
   FPSPlayer's class model with approval to change it, little-reviewed 70-85% first passes).
 - **2026-12-17 (round 64), asked with the question tool: a never-read local is accepted where the original shows
