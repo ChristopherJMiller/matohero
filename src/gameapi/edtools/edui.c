@@ -1144,7 +1144,6 @@ static unsigned int eduicbProcessGreyPick(EDUIMENU *m, EDUIITEM *item, float fra
     EDUIITEM_COLOURPICK *cp;
     int ladj;
     int radj;
-    float v;
 
     cp = (EDUIITEM_COLOURPICK *)item;
     ladj = pad->l2_alg;
@@ -1156,13 +1155,11 @@ static unsigned int eduicbProcessGreyPick(EDUIMENU *m, EDUIITEM *item, float fra
         radj = pad->r1_alg;
     }
     if (ladj) {
-        v = cp->v - (float)ladj / 4192.0f;
-        cp->v = MAX(0.0f, v);
+        cp->v = MAX(0.0f, cp->v - (float)ladj / 4192.0f);
         return 1;
     }
     if (radj) {
-        v = (float)radj / 4192.0f + cp->v;
-        cp->v = MIN(1.0f, v);
+        cp->v = MIN(1.0f, (float)radj / 4192.0f + cp->v);
         return 1;
     }
     cp->s = 0.0f;

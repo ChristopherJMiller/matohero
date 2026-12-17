@@ -1618,9 +1618,7 @@ COND(NearestPlayerToLocator) {
                         nearest = nearest2;
                     }
                 }
-                if (nearest != FLT_MAX) {
-                    nearest = NuFsqrt(nearest);
-                }
+                nearest = (nearest == FLT_MAX) ? nearest : NuFsqrt(nearest);
             }
         }
     }
