@@ -1299,9 +1299,12 @@ static __forceinline void AddInto(VuVec *D, const VuVec &S) {
 }
 
 static __forceinline void InertiaMul(VuVec &r, const float *W, const VuVec &J) {
-    r.x = (W[4] * J.y + W[8] * J.z) + W[0] * J.x;
-    r.y = (W[9] * J.z + W[1] * J.x) + W[5] * J.y;
-    r.z = (W[10] * J.z + W[2] * J.x) + W[6] * J.y;
+    float x = (W[4] * J.y + W[8] * J.z) + W[0] * J.x;
+    float y = (W[9] * J.z + W[1] * J.x) + W[5] * J.y;
+    float z = (W[10] * J.z + W[2] * J.x) + W[6] * J.y;
+    r.z = z;
+    r.x = x;
+    r.y = y;
 }
 
 static __forceinline float MaskFabs(float f) {
@@ -1396,8 +1399,7 @@ void DynoScene::SolveConstraints() {
                 C.lo() = -f;
             }
             NewLamda = NewLamda + C.Lamda;
-            float t = NewLamda > C.hi() ? C.hi() : NewLamda;
-            if (t < C.lo()) {
+            if ((NewLamda > C.hi() ? C.hi() : NewLamda) < C.lo()) {
                 NewLamda = C.lo();
             } else if (NewLamda > C.hi()) {
                 NewLamda = C.hi();

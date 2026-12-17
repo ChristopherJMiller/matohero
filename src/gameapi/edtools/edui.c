@@ -1487,22 +1487,18 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         if (pad->l2_alg) {
             if (pad->paddata & 0x20) {
                 accel = accel * 1.05;
-                scale = s->val - (float)pad->l2_alg * frametime / slider_acceleration * accel;
-                s->val = MAX(0.0f, scale);
+                s->val = MAX(0.0f, s->val - (float)pad->l2_alg * frametime / slider_acceleration * accel);
             } else {
                 accel = 1.6276043e-07f;
-                scale = s->val - (float)pad->l2_alg * frametime / slider_acceleration * 1.6276043e-05f;
-                s->val = MAX(0.0f, scale);
+                s->val = MAX(0.0f, s->val - (float)pad->l2_alg * frametime / slider_acceleration * 1.6276043e-05f);
             }
         } else if (pad->r2_alg) {
             if (pad->paddata & 0x20) {
                 accel = 1.05 * accel;
-                scale = (float)pad->r2_alg * frametime / slider_acceleration * accel + s->val;
-                s->val = MIN(1.0f, scale);
+                s->val = MIN(1.0f, (float)pad->r2_alg * frametime / slider_acceleration * accel + s->val);
             } else {
                 accel = 1.6276043e-07f;
-                scale = (float)pad->r2_alg * frametime / slider_acceleration * 1.6276043e-05f + s->val;
-                s->val = MIN(1.0f, scale);
+                s->val = MIN(1.0f, (float)pad->r2_alg * frametime / slider_acceleration * 1.6276043e-05f + s->val);
             }
         } else {
             accel = 1.6276043e-07f;
