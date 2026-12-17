@@ -4262,6 +4262,25 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 62 (2026-12-17).** Structural leads, one cause per worker.
+    - **A macro on the expression, not on a local:** `cp->v = MAX(0.0f, cp->v - x);` gives the original's
+      common-subexpression temporary and a select through eax with a return tail per arm; a local the PS2 does
+      not list (`v`) was a stand-in (eduicbProcessGreyPick exact).
+    - **A guard as a ternary on the kept value** gives a float return's single shared exit with the load after
+      the pops: `x = (x == C) ? x : f(x);`, where `if (x != C) x = f(x);` gives an exit per path
+      (Condition_NearestPlayerToLocator exact).
+    - **Read a pointer where the original reads it:** a value read early and used after a long block takes a
+      spill slot (HingeJoint::AddConstraints' RigidMass reads: frame 0x10 over until moved before the loop).
+    - **Three components the original keeps on the x87 stack and stores z, x, y** are three locals computed
+      first, then stored in that order.
+    - **Unrolled loops:** MSVC reverses and flattens a sum's chain in the unrolled copies but keeps the source
+      tree (commuting operands only) in the tail loop (ConvexMesh::SupportFeature).
+    - **The PS2's inlined `this` is not proof for the PC:** check the original for a call to the member first
+      (GUI_DrawHealthBar, Action_EngageOpponent, about 14 SceneManager::RayCast users).
+    - **Slots in functions that push arguments:** subtract the pushes made at that point from esp offsets
+      before comparing slots between the two executables.
+    - **MSVC reuses a dead parameter's home slot** for a local (nearest2 in Condition_NearestPlayerToLocator,
+      a local in Action_PlayCutscene's processor slot): not a stand-in.
   - **Round 61 (2026-12-17).** First passes at little-reviewed functions at 85% or more.
     - **An inlined member written out by hand:** where the PS2 lists an inlined `CutSceneManager *this` (or
       another member's `this` and locals), write the call through a static __forceinline copy of the member

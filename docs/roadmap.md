@@ -1977,6 +1977,45 @@ portable platform layer for Linux.
   - Smoke passed on main with round 61's code (coverage 2851; the boot's three Returns); the changed functions
     that are hooked were called (ProcessFaceOn3D 1,396,401 times, ProcessCreatureSFX 26,195,
     CRC_ProcessStringIgnoreCase 2,529).
+- **Round 62 (2026-12-17): structural leads, one cause per worker.** Chris chose the causes earlier rounds found
+  but could not turn into source:
+  - the x87 scalar kept in st(1) (5 functions);
+  - exits, shared tails and arm layout (6);
+  - inlined members written out by hand (the CinematicInProgress copies and a hunt for more);
+  - frames in four low-scoring functions held since round 60.
+  - **New count, +2 (6324 -> 6326 of 6789; exact 5930 -> 5932):**
+    - **eduicbProcessGreyPick, 87.8% -> exact:** MAX and MIN take the expression itself, without a v local the
+      PS2 does not list; the macro's two evaluations fold into one temporary and each arm gets its own return
+      tail, as in the original (0x4f9055-0x4f906d). NaN takes the same arm as before.
+    - **Condition_NearestPlayerToLocator, 91.7% -> exact:** the square-root guard as a ternary on the kept
+      value, `nearest = (nearest == FLT_MAX) ? nearest : NuFsqrt(nearest);`, gives the single shared exit with
+      the float loaded after the pops (0x4d369b).
+  - **Other gains:** HingeJoint::AddConstraints 55.5% -> 71.0% (the two RigidMass reads just before the loop
+    that stores them, as the original has them at 0x5ae085, which brings the frame to the original's 0x94; the
+    axes computed whole and stored z, x, y; a dead local gone), FPSPlayer::ProcessAbilityTrigger 90.3% -> 91.8%
+    (the facing dot product through the inline VuVec::Dot, which loads the trigger's row first).
+  - **One CinematicInProgress:** the six copies (five files and creatureboss.h's BossCinematic) are one inline
+    in cutscn.h, with CutCameraActive for pickup.cpp's camera test; nine more functions that wrote the test
+    out use them. All 7087 report entries keep their scores to full precision.
+  - **Not found:**
+    - **The x87 scalar's lifetime.** A snippet harness built with the project's flags reproduces ours exactly.
+      In it, no dead or unreachable use, by-value helper or named local keeps the scalar in st(1); only a real
+      use in a later block does.
+    - **SceneManager::RayCast's ray constants.** The original stores them after the argument pushes and
+      loads Scene first. No inline form tried does that.
+    - **GUI_WaitForKeyPress and Action_PlayCutscene's block order.** Every rewording of the same flow compiled
+      identically.
+  - **The PS2's inlined `this` is not proof for the PC:** in GUI_DrawHealthBar, Action_EngageOpponent and
+    about 14 SceneManager::RayCast users the PC original calls the member out of line.
+  - **Held as leads,** structure closer but score lower, in build/scratch/held/r62c_* and r62d_*:
+    - CheckFeetInWater, FireBullet, PuzzleSegmentCompleted (an inline VuVec::operator=), ProcessContextMovement
+      (the Area arm order);
+    - ConvexMesh::SupportFeature (96 forms; the best has the unrolled copies' groupings but not the tail
+      loop's);
+    - RenderCapsule (the PS2's Qb and Rb, and a Height built without w);
+    - GUI_DrawTextTicker (with RemapLevelName out of line, ours shares spill slots the original keeps apart).
+  - Workers ran 18-42 minutes; three stopped on context after long experiments. No behaviour bug was found.
+  - Smoke passed on main with round 62's code (coverage 2851; three Returns at the title menu).
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6737,6 +6776,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-17 (after round 61), asked with the question tool: round 62 takes the structural leads** (the x87
+  scalar lifetime, exits and tails, inlined members, the held frames) rather than FPSPlayer's class model or
+  the little-reviewed 70-85% band (Round 62, above).
 - **2026-12-17 (after round 58), asked with the question tool: the engine code linked after the CRT is
   counted.** `nugamma.c` and `nudbgprint.c` sit at `0x5c4fe0`-`0x5c51d8`, between the CRT's last function
   (`__strdup`) and the `RtlUnwind` import thunk; all eight functions there were already exact. progress.py's
