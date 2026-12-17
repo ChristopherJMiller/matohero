@@ -1755,6 +1755,41 @@ portable platform layer for Linux.
   - Smoke passed, with coverage 2843.
 
   6334.
+- **Round 57 (2026-12-17): functions with no recorded pass.** These are 54 uncounted functions at 70% or more
+  whose names no commit message mentions (47; seven more named only once). The proxy was a search over the
+  whole git log. Each worker gave each function a full first pass, behaviour first. The four workers were split
+  by file, so none shared one:
+  - the level manager;
+  - the player, pickups and creatures;
+  - AI script actions, the GUI and the loading screen;
+  - engine code.
+  - **New count, +6:**
+    - **MeshGeom::SphereCast, exact:** the triangle's two edges as one `VuVec E[2]`. Two named locals took the
+      opposite slots in all 23 declaration orders.
+    - **MeshGeom::EllipseCast and ConvexMesh::EllipseCast, exact:** one pointer local, first to the hit point
+      and then to the normal, as the original holds a single `lea ebx` for both.
+    - **ShaderCompilerDictionary::AddDefinition, 72% -> exact:** one tail local set in both arms, in place of
+      two early returns that each stored.
+    - **NuSpecialSetVisibility, exact:** the instance read through the pointer chain twice, as the original does,
+      and the flags word read once into a local.
+    - **LevelManager::CreateInstPuzzleByName (effective):** a flag cleared where the original clears it.
+  - **Other gains:** ProcessCheckpoints 86.5% -> 98.4%, through a steering form. The store is written in both
+    arms, and MSVC merges it into the original's single store and takes the original's registers. Also
+    GenerateDynamicEllipse 97.9% -> 99.3% (the PS2's 3-iteration loop), LoadingScreenLoop_MainIntro 88% -> 93%
+    (a global stored before a loop, as the original does), GetReflectionMtx +0.8, UpdateAnimState +0.7,
+    PickupManager::Find +0.4, FindContextMovement +0.3.
+  - **No behaviour difference in the 54.** The functions nobody had reviewed held no bugs. One apparent
+    difference in fnAudioSample was data layout: our linker leaves 8 bytes between sfx_name and sfx_filename.
+  - **Held:** VFX_Process in what is probably the original's case order (the jump table at 0x4d117c), 77.1%
+    against 79.1%, with the key-pointer and type registers swapped. CreatureRoomStuff::Process in the
+    original's store order, 82.8% against 83.7%. Both are in
+    build/scratch/held/.
+  - **What is left in most of the 54:** register or induction-variable choice, slot order, the documented
+    Memory::Alloc residue, and two "bool helper kept as setcc" cases (UpdatePlatforms, HasNoVariantAndFlag).
+  - **Workers handed back after 24-65 minutes.** The two sent back found one more small gain (Find +0.4).
+  - Smoke passed, with coverage 2846.
+
+  6340.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

@@ -4189,6 +4189,32 @@ exact; `tools/permute.py` automates some of them.
       drawpos and its Temp copies). Compare slot tables, not only frame sizes.
     - **Didn't pay:** function-scope arrays where the slots already match (seven functions), and the four-float
       constructor where the original shows no dead temporary (lower in both tries).
+  - **Round 57 (2026-12-17).** First passes over functions with no recorded pass.
+    - **Two named locals can take the opposite slots whatever their declaration order;** an array of them
+      (`VuVec E[2]`) gives the original's order (MeshGeom::SphereCast, to exact; 23 orders tried first).
+    - **One pointer local reassigned** (`VuVec *V = &a; ...; V = &b;`) gives the original's single register
+      where one `lea ebx` serves two members in turn (MeshGeom::EllipseCast and ConvexMesh::EllipseCast, to
+      exact).
+    - **Two early returns that each store** can be one tail: set a local in both arms and store once
+      (`v = value ? copy : NULL; def->value = v; def->show = show;`). It kept the first arm's value in eax
+      and saved ebp only on the other path (ShaderCompilerDictionary::AddDefinition 72% -> exact).
+    - **A pointer chain read twice where ours held a local** (`spec->special->instance`), and a flags word
+      read once into a local and written back in each arm (`f = x->flags; x->flags = c ? f | m : f & ~m`)
+      (NuSpecialSetVisibility, to exact). permute.py's arm-swap lead pointed at the flags word.
+    - **A store written in both arms** of an if/else can give the original's registers even though MSVC
+      merges the two into the single store the original has. ProcessCheckpoints went 86.5% -> 98.4% with
+      `CurrentCheckpointAreaId = -1` in each arm; the original has one store after the test (0x4722b0). This is
+      a steering form, not the original's source shape: say so in the commit.
+    - **A loop the PS2 writes as a loop** (three iterations) unrolls into the original's straight code where
+      the hand-unrolled form does not (GenerateDynamicEllipse 97.9% -> 99.3%).
+    - **The order of a run of independent stores** moves the score a lot (FindContextMovement: 66% to 91%
+      over 24 orders). Where the original's order shows in its code, use it.
+    - **reccmp sizes the original's range from ours.** If ours is a few bytes shorter, the original's last
+      instruction (a `ret 4`) falls outside the range and shows as an extra line on our side. This goes away
+      once the bodies match; it is not a separate difference.
+    - **A data symbol named differently in an `lea`** (`sfx_name[1019][0]` against `[1019][8]`) can be the same
+      address expression (`sfx_filename - 0x40`) with a different gap between two arrays: check the instruction
+      before it before calling it a behaviour difference (fnAudioSample).
 - **Big-function passes (2026-12-03): what moved 2-6 KB functions.** One long pass on a single
   function did better than ten-minute slots.
   - **Redundant flag resets.** A `Flag = 0;` the flow already guarantees (each block returns
