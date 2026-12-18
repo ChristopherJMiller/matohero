@@ -2288,6 +2288,29 @@ portable platform layer for Linux.
   - **The held forms Chris then accepted** (Decisions, after round 71) counted 2 more: 6454 -> 6456 (95.10%),
     reccmp exact 6028 -> 6030 (PickupManager::Render and Slot30). Smoke passed again (coverage 2905);
     Render ran 26940 times.
+- **Round 72 (2026-12-18): one Fable researcher on stack slots and callee-saved registers.** Chris approved a
+  single Fable worker on the residue of most remaining near-misses: 28 functions where the frame slots are a
+  permutation of the original's, or a variable or constant sits in another callee-saved register, and no
+  source or declaration order moves it. 48 minutes; it stopped when its experiments filled its context.
+  - **New count, +2 (6456 -> 6458 of 6789, 95.12%; reccmp exact 6030 unchanged):** AIPathNodeDistanceToPathNode
+    (96.7% -> effective) and GUI_DrawMaskCan (98.0% -> 99.3%, effective).
+  - **Rules** (docs/matching.md: the stack-slot, callee-saved and hoisted-constant entries, and the Round 72
+    bullet): the slot count is taken before tail merging (source copies of a merged block each count), shared
+    slots sort by their heaviest occupant, parameter homes are reused first, and an address-taken local keeps
+    its own slot unless its callees are in the same file. Register weights measured (an arm about 0.58, nesting
+    multiplies, a definition counts, a block-local life gets a block-local save), and when a constant takes a
+    register (four or more integer stores of it with calls between; float zero stores don't count).
+  - **AIPathNodeDistanceToPathNode:** the reduced-route range failure joins the `cnxix == 255` test, as the PS2
+    does (its warning there is stripped on the PC). **GUI_DrawMaskCan:** the status icon queries take the PS2's
+    `VARIPTR destination`, through the PS2's tempVp and tempVp2 locals.
+  - **Tools:** tools/slotnames.py (names the slots slots.py prints, from a `/FA` listing) and tools/slotprobe.py
+    (measures the count each of our locals sorts by). The experiments are kept in build/scratch/r72-experiments/.
+  - **Open:** Action_PlayCutscene's icut and GUI_DrawRadar's rad (one more reference in the original than
+    its code shows), Profile::SetRequirement's held ecx, SetCutscene's edi against ebp, Action_CreateCreatures'
+    constant 1 in esi. Held: SetCutscene without its type local (the original's double evaluation, 63%).
+  - **Lead:** 125 GUI query functions take `void *destination` where the PS2 has `VARIPTR destination`;
+    GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them.
+  - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

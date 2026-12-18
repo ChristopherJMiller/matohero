@@ -319,11 +319,18 @@ exact; `tools/permute.py` automates some of them.
   weighted use count, heaviest first; declaration order, parameter vs local and pointer vs int
   don't matter.** A use counts 1 in straight-line code (push, compare, base address, store
   alike), 0.5 inside an `if`/`else` arm, about 2 anywhere in a loop (nesting doesn't multiply
-  it); dead uses don't count; a variable used once gets no callee-saved register; ties go to
+  it; corrected in round 72, below: it does); dead uses don't count; a variable used once gets no callee-saved register; ties go to
   the first use in emitted order (call arguments push right to left). A strength-reduced loop
   pointer counts in every loop that uses it. To move a variable's register, add, remove or
   move (into/out of a loop or `if`) a real use of it or its rivals (`fnAudioSample`'s f/p
   rotation is one use apart; unsolved because the original's extra use leaves no code).
+  **Measured in round 72** (build/scratch/r72-experiments/r10.py and others): a use in an `if` or `else` arm
+  weighs about 0.58, not 0.5; in an `if` inside an `if` about 0.33-0.4; in a `for` body 1.0-1.17; in an `if`
+  in a loop 1.33-1.5; in a loop in a loop 2.7-3.3, so nesting does multiply. A computed local's definition
+  counts as one use; a stack parameter's load does not. A local whose whole life is inside one `if` arm is not
+  discounted and gets a block-local save (`push reg ... pop reg` inside the block): a block-local save in the
+  original marks a value live only in that block and across a call there. Live-range length does not matter
+  in straight-line code. No single formula fits the arm and block-local tables yet.
 - **Applying the register rule: a loop index initialised at entry (`int i = 0;`) can outrank a
   parameter; moving `i = 0` into the `if` arm that holds the loop halves that use's weight**
   (`Action_FaceOpponent` 86% to exact). A value updated in place (`Column = id / 1000; ...;
@@ -663,6 +670,13 @@ exact; `tools/permute.py` automates some of them.
   adds weight to every path through it (keep it in its own block). Bisect by inserting
   `return;` after labels** (`Help::ProcessHints` 74% to 84%). **Two flags the original keeps in one
   register are one variable** (same function, +2).
+  **When a constant gets a callee-saved register (round 72):** four or more integer stores of the same constant
+  with calls between them (0, 1, 3 and 1000 alike; dword, short, byte and pointer stores; a byte store forces
+  ebx); stores inside their own `if` count in full, the same store in both arms twice; a compare with a non-zero
+  constant and `x += 1` count. Not counted: float `0.0f` stores (although the instruction is the same `mov
+  [mem], 0`), `push 0`, `return 0`/`1`, compares with zero. With no call between the stores a scratch register
+  serves. Where ours hoists zero and the original does not, look for an int field of ours the original stores
+  as a float, or store copies the original has once.
 - **A position copied with `fld`/`fstp` for x, y, z but an integer register for w, with a store past
   the local, is a by-value `VuVec` return (a forceinline copy helper), not `Vec = Pos`**
   (`DayNightStuff::Process`'s frame). **One extra by-value level costs 0x10: aim at the exact
@@ -1087,6 +1101,22 @@ exact; `tools/permute.py` automates some of them.
   tables mean the `[esp+N]` differences come from scheduling (`add esp` after a call, a
   `lea`/`push` landing before or after a store), not slots; for all but one of the 11
   near-misses the permuter couldn't move, that was the case.
+  **Refined in round 72 (experiments: build/scratch/r72-experiments/; tools/slotprobe.py measures the count
+  each of our locals sorts by, tools/slotnames.py names the slots from a `/FA` listing):** (S1) the count is
+  taken after CSE but before tail merging: N source copies of a block that the final code merges count N times
+  (AIPathNodeDistanceToPathNode: one pdist failure block fewer gives the original's order; a local lower in the
+  original than its code's references justify means its source had more copies of a block, often a stripped
+  warning path that joins another test, visible in the PS2). `inc [mem]` and `x += ..` count 2. Dead
+  initialisers, overwritten stores and uses under `if (0)` count nothing; loops and arms do not weight it.
+  (S2) Slot sharing is a second pass: locals sorted by count descending (ties by last reference) each take the
+  newest open slot whose occupants' lifetimes are disjoint, else open the next slot up; a shared slot sorts by
+  its heaviest occupant, so slots.py's `n=` for a shared slot is a sum, and different sums on the two sides
+  mean different sharing. (S3) Parameter homes are reused first: the heaviest spilled locals take the homes of
+  parameters that are referenced and dead by then, in parameter order (Action_PlayCutscene's icut/rate swap).
+  (S4) A function-scope address-taken local gets a slot of its own unless every function its address reaches
+  is defined in the same file and does not let the pointer escape; then it shares like any spilled local. A
+  frame 4 bytes off with an address-taken local alone on one side is the sign: check the callee's file and the
+  PS2's parameter type (GUI_DrawMaskCan: the callees take the PS2's `VARIPTR destination` by value, frame 0x14).
 - **A call-set difference where one side repeats the same call is tail merging (cross-jumping) in
   one build and not the other, not missing code.** Reordering two statements before a shared
   tail can stop or force the merge (`toyMoveIdle` 88% to 93%); a `goto` into the shared tail of
@@ -4263,6 +4293,18 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 72 (2026-12-18).** One Fable researcher on where stack slots and callee-saved registers depart from
+    the documented rules: four slot inputs (S1-S4, in the stack-slot entry), measured register weights (the
+    callee-saved entry) and when a constant gets a register (the hoisted-constant entry).
+    AIPathNodeDistanceToPathNode effective (S1), GUI_DrawMaskCan 98.0% to 99.3% (S4). Method: compile the one
+    file with `/FA` (about 2 s) to read every local's frame offset, and grid source variants on the real
+    function before any build. Open: the original's extra references in Action_PlayCutscene (icut) and
+    GUI_DrawRadar (rad); what holds ecx in Profile::SetRequirement (a use of Requirement after UpdateState that
+    leaves no code would give the block-local save); edi against ebp in CutSceneController::SetCutscene; why
+    the original's constant 1 wins esi in Action_CreateCreatures; whether a non-inlined `__inline` callee gives
+    its caller the no-escape knowledge (rtlApplySetScaleLoop). Lead: 125 GUI query functions in GuiGame.cpp take
+    `void *destination` where the PS2 has `VARIPTR destination` (GUI_DrawTextTicker, 62.5%, passes `&tempBuff` to
+    seven of them).
   - **Round 71 (2026-12-18).** A Sonnet sweep of round 70's rules. Rules found or extended:
     - **An unannotated string literal** shows as `push 0x5f....` in the original against ours naming the
       string; a call with two literals needs a `// STRING:` above each (ShaderCompilerBase::Configure,
