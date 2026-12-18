@@ -3781,9 +3781,10 @@ void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data)
         UseSeekSpeedRatio = Joint->SeekSpeedRatio;
     }
     s = WeaponAimScale;
-    ScaleVec.x = s * Joint->RatioVec.x;
-    ScaleVec.y = s * Joint->RatioVec.y;
-    ScaleVec.z = s * Joint->RatioVec.z;
+    // Set, not three field stores: the group itself compiles the same (MSVC drops Set's dead w store; the
+    // original has none), but the later products' registers and slots follow the original (0x4266f4-0x42670c).
+    // The JointMtx store still comes before the group in ours, after it in the original (0x42654b).
+    ScaleVec.Set(s * Joint->RatioVec.x, s * Joint->RatioVec.y, s * Joint->RatioVec.z);
     Joint->JointMtx = Mtx;
     if (RECALCJOINTS != 0) {
         NuMtxSetRotationY((NUMTX *)&Joint->DirMtx, Joint->BaseAngY);
