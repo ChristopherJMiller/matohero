@@ -97,9 +97,17 @@ void MeshGeom::GetMinMax(VuVec &min, VuVec &max) {
     max = Rad.AddFwd(*(VuVec *)&Transform->m[3][0]);
     for (int i = 0; i < 3; i++) {
         if ((&min.x)[i] > (&max.x)[i]) {
-            DbgFileLine(".\\Geoms\\MeshGeom.cpp", 0x68)("Extents(%f,%f,%f)", Extents.x, Extents.y, Extents.z);
-            DbgFileLine(".\\Geoms\\MeshGeom.cpp", 0x69)("Rad(%f,%f,%f)", Rad.x, Rad.y, Rad.z);
-            DbgFileLine2(".\\Geoms\\MeshGeom.cpp", 0x6a)("Jobs Fucked Gov Min(%f,%f,%f) Max(%f,%f,%f)", min.x, min.y, min.z, max.x, max.y, max.z);
+            DbgFileLine(
+                // STRING: BIONICLE 0x5f1284
+                ".\\Geoms\\MeshGeom.cpp", 0x68)(
+                // STRING: BIONICLE 0x5f129c
+                "Extents(%f,%f,%f)", Extents.x, Extents.y, Extents.z);
+            DbgFileLine(".\\Geoms\\MeshGeom.cpp", 0x69)(
+                // STRING: BIONICLE 0x5f1274
+                "Rad(%f,%f,%f)", Rad.x, Rad.y, Rad.z);
+            DbgFileLine2(".\\Geoms\\MeshGeom.cpp", 0x6a)(
+                // STRING: BIONICLE 0x5f1248
+                "Jobs Fucked Gov Min(%f,%f,%f) Max(%f,%f,%f)", min.x, min.y, min.z, max.x, max.y, max.z);
         }
     }
 }
