@@ -257,7 +257,7 @@ void ShaderCompilerParser::EndIf(void) {
 }
 
 // FUNCTION: BIONICLE 0x591fc0
-void ShaderCompilerParser::SetShowDefinitions(char show) {
+void ShaderCompilerParser::SetShowDefinitions(int show) {
     ShaderNodeShow *node;
 
     FlushText();

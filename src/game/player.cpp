@@ -18,6 +18,7 @@
 #include "debug.h"
 #include "creature.h"
 #include "scenemgr.h"
+#include "scenemgr_raycast.h"
 #include "numtx.h"
 #include "target.h"
 
@@ -4072,8 +4073,8 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
                 }
                 if (NumValidPoints >= 0) {
                     if (NumValidPoints != 0) {
-                        AngAccumF = 0.0f;
                         CountF = 0.0f;
+                        AngAccumF = 0.0f;
                         if (NumValidPoints > 0) {
                             for (i = 0; i < NumValidPoints; i++) {
                                 float Right, Up, Fwd;

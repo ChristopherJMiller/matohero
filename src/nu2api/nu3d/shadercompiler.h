@@ -287,7 +287,7 @@ struct ShaderCompilerParser {
     void BeginElse(void);
     void BeginElseIf(ShaderExprNode *condition);
     void EndIf(void);
-    void SetShowDefinitions(char show);
+    void SetShowDefinitions(int show);
     void UseDeclaration(int flags, int depth, const char *name);
     void AddDeclaration(int a, int b, int c, const char *name, int d, const char *semantic, int e);
     void EmitDeclarations(int flags);

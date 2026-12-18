@@ -39,6 +39,7 @@ extern "C" {
 #include "pickup.h"
 #include "aicreat.h"
 #include "scenemgr.h"
+#include "scenemgr_raycast.h"
 #include "cutscn.h"
 #include "lev.h"
 #include "terrchar.h"
@@ -2128,24 +2129,6 @@ void Creature::UpdateWeapon() {
             AttackInfo[i].Attack = 0;
         }
     }
-}
-
-// FUNCTION: BIONICLE 0x405840
-Geom *SceneManager::RayCast(VuVec &Origin, VuVec &Dir, float &Tofi, int Flags, RayResult *Result) {
-    RayResult tmp;
-    DynoRay ray;
-
-    if (Result == NULL) {
-        Result = &tmp;
-    }
-    ray.Origin = Origin;
-    ray.Normal = Dir;
-    ray.Length = Tofi;
-    ray.MinTime = 0.0f;
-    ray.MaxTime = ray.Length;
-    Geom *g = Scene->RayCast(ray, *Result, (RayFlags)0, (unsigned short)Flags);
-    Tofi = Result->Tofi;
-    return g;
 }
 
 // FUNCTION: BIONICLE 0x40ec50

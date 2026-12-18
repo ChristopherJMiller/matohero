@@ -9,6 +9,7 @@
 #include "gui/guimaker/guimaker.h"
 #include "cutscn.h"
 #include "scenemgr.h"
+#include "scenemgr_raycast.h"
 #include "target.h"
 #include "creature.h"
 #include "pickup.h"

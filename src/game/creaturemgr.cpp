@@ -19,6 +19,7 @@ int LookupDebrisEffectPage(char *name, char pageid);
 #include "terrchar.h"
 #include "gameai.h"
 #include "scenemgr.h"
+#include "scenemgr_raycast.h"
 #include "support.h"
 #include "Engine/DynoScene.h"
 #include "Geoms/KdTerrain.h"

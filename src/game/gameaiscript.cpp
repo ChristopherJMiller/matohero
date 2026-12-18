@@ -4332,9 +4332,9 @@ GAMEACT(FaceDirection) {
 /* PART4 */
 /* The AI actions' tuning floats (0x6009dc-0x600a04, in .data right after PirakaSetC). */
 // GLOBAL: BIONICLE 0x6009dc
-float AIFloat_6009dc = 5.0f;
+static float AIFloat_6009dc = 5.0f;
 // GLOBAL: BIONICLE 0x6009e0
-float AIFloat_6009e0 = 1.5f;
+static float AIFloat_6009e0 = 1.5f;
 // GLOBAL: BIONICLE 0x6009e4
 float AIFloat_6009e4 = 5.0f;
 // GLOBAL: BIONICLE 0x6009e8
@@ -6069,7 +6069,9 @@ GAMEACT(EngageShootable) {
     NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&shootable->Mtx.m[3][0], (NUMTX *)&TERRCHAR(cr)->Mtx);
     az = FAbsCopy(LocalPos.z);
     fof = 1;
-    if ((LocalPos.x > 0.0f && LocalPos.x > az) || -az > LocalPos.x) {
+    if (LocalPos.x > 0.0f && LocalPos.x > az) {
+        fof = 0;
+    } else if (-az > LocalPos.x) {
         fof = 0;
     }
     goalrange = ai->goalrange;
