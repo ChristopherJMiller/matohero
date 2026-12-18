@@ -66,7 +66,10 @@ def analyze(path,a,ours=False):
             return "[S%d]"%(depth-int(mo.group(1),0))
         o2=re.sub(r"\[esp \+ (0x[0-9a-f]+|\d+)\]",sl,o)
         o2=re.sub(r"\[esp\]",lambda mo:"[S%d]"%depth,o2)
-        for r in re.finditer(r"\[S(-?\d+)\]",o2):
+        # `lea esp, [esp]` (8d 64 24 00, 8d a4 24 00 00 00 00) is MSVC's alignment pad before a loop head,
+        # not a reference to a slot (round 74: it showed as a lea'd temporary on one side only).
+        pad = m=="lea" and o in ("esp, [esp]","esp, [esp + 0]")
+        for r in ([] if pad else re.finditer(r"\[S(-?\d+)\]",o2)):
             s=int(r.group(1))
             if s<=0: continue
             sz=4
