@@ -1148,6 +1148,22 @@ exact; `tools/permute.py` automates some of them.
   and `t` share 0x0(sp) on the PS2 but not on the PC, whose frame has an unreferenced 8 bytes more than ours.
   tools/slots.py reads past a short function's end (NuRndrLineRect2di shows a neighbour's table) and invents
   slots where pushes move esp inside a switch arm (GUI_DrawTextTicker's eight `buffer` leas at 0x56c).
+  **Applied in round 74 (the S4 sign scanned over every uncounted function):** a second inline body,
+  SceneManager::SphereCast's YScale overload (0x4029d0, among camera.cpp's functions, not SceneMgr's), in a
+  header camera.cpp and terrchar.cpp include (src/game/scenemgr_spherecast.h): SimpleTerrCast 92.0% to 98.8%.
+  The evidence that a callee was an inline is its out-of-line copy's address among another file's functions
+  (RayCast among VuVec's header inlines, SphereCast in camera.cpp's run); a copy among its own class's
+  functions is no evidence (GameAI::GetAllSplinePaths 0x439ca0: its body in view gives RoodakaMove the
+  original's slot sharing but costs registers, 91.3% to 72.3%, held). Block scope is the other lever: an
+  address-taken local declared in the block that passes its address can share a slot even when the callee is
+  out of view (CheckFeetInWater's key and key2, as the PS2 lists them with the inlined cast's locals;
+  StrafeAttack's `buf` for sprintf matches the original's table but swaps esi and edi, held); a block-scoped
+  local whose callee can let it escape still keeps its own slot (RoodakaMove's pCentre). Not S4: a lone
+  slot that is a compiler temporary for `x + 1` the original stores back into x's own slot
+  (CalcLevelProgress, with its callee CalcSplineAndIndx in the same file); an inline operator called through
+  a pointer to member, which escapes (ProcessBullets: a direct call is inlined where the original calls it).
+  **tools/slots.py counted MSVC's loop-head pad `lea esp, [esp]` as a lea'd slot** until round 74; five of the
+  engine list's eight hits were pads (fixed: the pad is skipped).
 - **A call-set difference where one side repeats the same call is tail merging (cross-jumping) in
   one build and not the other, not missing code.** Reordering two statements before a shared
   tail can stop or force the merge (`toyMoveIdle` 88% to 93%); a `goto` into the shared tail of
@@ -4324,6 +4340,18 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 74 (2026-12-18).** Two Sonnet workers on the functions where an address-taken local has its own
+    slot in ours and shares one in the original (a tools/slots.py scan over every uncounted function): no new
+    count; SimpleTerrCast 92.0% to 98.8% (SceneManager::SphereCast's body in view), DebugSimpleTerrCast,
+    CheckFeetInWater (block scope) and PCRndrBloom raised (the stack-slot entry's "Applied in round 74").
+    - **A value the original computes once and stores to two members through a stack slot** is a chained
+      assignment, `a = b = x + 1.0f;` (PCRndrBloom 93.5% to 94.1%); the slot copy itself (`fst [t]; mov edi,
+      [t]`) did not appear with a chain or a float local.
+    - **The scan's first list was half pads:** slots.py counted `lea esp, [esp]` as a lea'd slot (fixed).
+    - **Candidates left** (members defined outside their class's file, with uncounted callers):
+      CutSceneManager::Func_405800 (0x405800, in creature.cpp beside RayCast among VuVec's inlines; FrontEnd::
+      Process 86%, GUI_DrawHealthBar 87%) and SceneManager::SphereCast's other overload (0x489f80, in
+      pickup.cpp; PickupManager::Process 92%, Camera::CalcPlayerCamera 78%, BulletComplexMove 83%).
   - **Round 73 (2026-12-18).** Three Sonnet workers applied round 72's rules to near-misses, about eight
     functions each: Action_EngageShootable and ShaderGenWriteVertexOutput exact, ProcessPointsOfInterest
     effective, five more raised (the stack-slot entry's and the hoisted-constant entry's "Applied in round 73").

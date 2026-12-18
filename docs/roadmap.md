@@ -2312,6 +2312,22 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 74 (2026-12-18): two Sonnet workers, an inline-body audit.** I scanned every uncounted function with
+  tools/slots.py for round 73's sign (an address-taken local alone in its slot in ours, sharing one in the
+  original) and gave the 18 hits to two workers: r74a game code (10), r74b engine and front end (8). 9-18
+  minutes each, with one send-back.
+  - **No new count (6461 of 6789, 95.17%; reccmp exact 6032).** Raised: TerrainCharacter::SimpleTerrCast
+    92.0% -> 98.8% and DebugSimpleTerrCast 76.2% -> 81.7% (SceneManager::SphereCast's body in
+    src/game/scenemgr_spherecast.h: its copy 0x4029d0 sits among camera.cpp's functions), CheckFeetInWater
+    57.1% -> 59.1% (key and key2 in the PS2's block), PCRndrBloom 93.5% -> 94.1% (a chained store, on the
+    send-back).
+  - **Half the scan was a tool artefact:** tools/slots.py counted MSVC's `lea esp, [esp]` loop-head pad as a
+    lea'd slot; five of r74b's eight hits and three of r74a's were pads. Fixed on main (the pad is skipped).
+  - **Held, lower:** RoodakaMove with GameAI::GetAllSplinePaths in view (72.3%; weak evidence: the copy sits
+    in its own file), StrafeAttack with `buf` block-scoped (85.4%).
+  - **Next candidates:** two class members defined outside their class's file with uncounted callers,
+    CutSceneManager::Func_405800 and SphereCast's other overload (docs/matching.md, the Round 74 bullet).
+  - **Smoke passed on main** (coverage 2908); SphereCast ran 107141 times.
 - **Round 73 (2026-12-18): three Sonnet workers apply round 72's rules.** Short lists (seven or eight functions
   each) so the workers could finish them: r73a stack slots (S1-S4), r73b callee-saved registers and constants
   (R1-R5), r73c the GUI, with GUI_DrawTextTicker's VARIPTR queries first. 14-35 minutes each; every target
@@ -7097,6 +7113,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-18 (after round 73), asked with the question tool, Chris chose an inline-body audit with
+  Sonnet** (round 74): two workers on the functions a scan flags for an address-taken local that has its own
+  slot in ours and shares one in the original, applying round 73's RayCast fix where the callee was an inline.
 - **2026-12-18 (after round 72), asked with the question tool, Chris chose to apply round 72's rules with
   Sonnet:** three workers with short lists, two on the slot and register near-misses with the new tools, one
   on the GUI functions where an uncounted caller needs the PS2's VARIPTR destination (round 73).
