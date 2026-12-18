@@ -722,7 +722,7 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
         return controller;
     }
     if (tonode == NULL) {
-        return controller;
+        goto end;
     }
     if (objname == NULL) {
         if (cutscenename == NULL) {

@@ -1133,6 +1133,7 @@ BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, in
         for (i = 0; i < NumSegs; i++) {
             VuVec *p = &Dest->Points[i];
             VuVec *d = &Dest->SegDir[i];
+            VuVec *t;
 
             d->x = p[1].x - p->x;
             d->y = p[1].y - p->y;
@@ -1142,8 +1143,9 @@ BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, in
             Dest->SegTan[i].x = -Dest->SegDir[i].z;
             Dest->SegTan[i].y = 0.0f;
             Dest->SegTan[i].z = Dest->SegDir[i].x;
-            NuVecNorm((NUVEC *)&Dest->SegTan[i], (NUVEC *)&Dest->SegTan[i]);
-            Dest->SegTan[i].w = 1.0f;
+            t = &Dest->SegTan[i];
+            NuVecNorm((NUVEC *)t, (NUVEC *)t);
+            t->w = 1.0f;
         }
     }
     return Dest;
