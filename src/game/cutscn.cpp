@@ -1513,19 +1513,17 @@ static void CUT_FindCharacters(NUGCUTSCENE *cutscene) {
     CUTCHARPROXY *p;
     NUHGOBJ *obj;
     CHARDEF *cd;
-    char *name;
     int isChar;
 
     charsys = cutscene->chars;
     for (i = 0; i < charsys->nchars; i++) {
         cutchar = &charsys->chars[i];
-        name = cutchar->name;
         isChar = cutchar->flags & 2;
         if (((theCutSceneManager->LevelCutInfo == NULL || theCutSceneManager->LevelCutInfo->loaded == 0) ||
-             (obj = theCutSceneManager->LevelCutInfo->FindCharacter(name)) == NULL) &&
+             (obj = theCutSceneManager->LevelCutInfo->FindCharacter(cutchar->name)) == NULL) &&
             ((CutSceneManager::WeaponCutInfo == NULL || CutSceneManager::WeaponCutInfo->loaded == 0) ||
-             (obj = CutSceneManager::WeaponCutInfo->FindCharacter(name)) == NULL)) {
-            if (isChar == 0 || (cd = charbaseFindCharDef(name)) == NULL) {
+             (obj = CutSceneManager::WeaponCutInfo->FindCharacter(cutchar->name)) == NULL)) {
+            if (isChar == 0 || (cd = charbaseFindCharDef(cutchar->name)) == NULL) {
                 obj = NULL;
             } else {
                 obj = cd->obj;
