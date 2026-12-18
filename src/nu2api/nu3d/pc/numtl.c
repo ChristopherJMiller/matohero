@@ -886,21 +886,26 @@ NUMTL *NuMtlCreateBuff(int cnt, VARIPTR *buff, VARIPTR buffend) {
 /* Clears the store and the render plane lists (destroying what's left on a second
  * call), restores the render plane order and makes the default materials. 59%: the
  * original zeroes smlist from a fresh register where ours reuses the memset's eax
- * (docs/matching.md, open questions). */
+ * (docs/matching.md, open questions). Round 69: the second loop's counter is zeroed
+ * before the first loop, which has its own counter (the PS2 has one loop and one n):
+ * eax stays live from 0x542192 to 0x5422d0, so both zero stores take fresh registers
+ * (xor ecx,ecx; xor edx,edx at 0x5421a0). */
 // FUNCTION: BIONICLE 0x542180
 void NuMtlInit(void) {
     int n;
+    int i;
 
     if (initialised) {
         NuMtlRelease();
     }
     memset(mtl_store, 0, sizeof(mtl_store));
-    for (n = 0; n < NUMTL_RENDERPLANES; n++) {
-        smtime[n] = 0.0f;
-        smlist[n] = NULL;
+    n = 0;
+    for (i = 0; i < NUMTL_RENDERPLANES; i++) {
+        smlist[i] = NULL;
+        smtime[i] = 0.0f;
     }
     numtl_nmtls = 0;
-    for (n = 0; n < NUMTL_RENDERPLANES; n++) {
+    for (; n < NUMTL_RENDERPLANES; n++) {
         render_plane_order[n] = n;
         render_plane_ix[n] = n;
     }
