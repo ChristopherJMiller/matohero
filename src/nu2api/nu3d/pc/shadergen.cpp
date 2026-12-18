@@ -365,7 +365,7 @@ static __forceinline char *ShaderGenAppendPlain(const char *decl, int index) {
  * interpolators there will be). Notes in the shared flags what the shaders after it must write. */
 // FUNCTION: BIONICLE 0x58a100
 int ShaderGenWriteVertexOutput(PCEFFECTINFO *info, char *buf) {
-    int index = 0;
+    int index;
     int uvs = 0;
     int lights = 0;
     int count = 0;
@@ -402,23 +402,23 @@ int ShaderGenWriteVertexOutput(PCEFFECTINFO *info, char *buf) {
             lights = 3;
         }
         if (info->flags & SHADERGEN_EMBM) {
-            binormal = (info->flags >> 19) & 1;
             tangent = 1;
+            binormal = (info->flags >> 19) & 1;
             incident = 1;
         }
     }
     if (info->flags & SHADERGEN_LEGO) {
         count += 2;
-        shadergen_flags_b4 |= 3;
         lego = 1;
+        shadergen_flags_b4 |= 3;
     }
     if (info->flags & SHADERGEN_SHADOWS) {
         shadows = 2;
         count += 2;
     }
     if (info->flags & (SHADERGEN_REFRACTION | SHADERGEN_REFRACTION2)) {
-        shadergen_flags_b4 |= 1;
         refraction = 1;
+        shadergen_flags_b4 |= 1;
         count++;
     }
     if (info->flags & SHADERGEN_SPECULAR) {
@@ -436,18 +436,19 @@ int ShaderGenWriteVertexOutput(PCEFFECTINFO *info, char *buf) {
         hdr = 1;
     }
     if (info->flags & SHADERGEN_ENVMAP) {
-        shadergen_flags_b4 |= 1;
         uvs = 1;
         shadergen_flags_b8 = 1;
         envmap = 1;
-    }
-    if (info->flags & 0x10000) {
         shadergen_flags_b4 |= 1;
+    }
+    if ((info->flags >> 16) & 1) {
         envmap = 1;
+        shadergen_flags_b4 |= 1;
     }
     if (!buf) {
         return count + lights;
     }
+    index = 0;
 
     // STRING: BIONICLE 0x5eed6c
     NuStrCpy(buf, "struct VSOUT\n");
