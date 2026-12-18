@@ -827,7 +827,10 @@ void Creature::ProcessBegin() {
         JitterVec.y = NuRandFloatRange(-amount, amount);
         JitterVec.z = NuRandFloatRange(-amount, amount);
         JitterVec.w = 0.0f;
-        *(VuVec *)&RenderMtx.m[3][0] += JitterVec;
+        /* A pointer for the position (no lea in the original): it loads the destination's x first,
+         * 0x40c985 fld [esi+0x4a0]; fadd [esi+0x4b0]. */
+        VuVec *rp = (VuVec *)&RenderMtx.m[3][0];
+        *rp += JitterVec;
     }
     if (DAT_006517c0->GetReflectionMtx(*(VuVec *)&TERRCHAR(this).Mtx.m[3][0], RenderMtx, ReflectionMtx) != 0) {
         RequiresReflection = 1;
@@ -1743,6 +1746,9 @@ void Creature::EvalAnimRoot(NUMTX *mtx, NUVEC *_t0, NUVEC *_t1, NUVEC *loc_off, 
 
 // FUNCTION: BIONICLE 0x4082a0
 void Creature::UpdateGlass() {
+    /* The original computes the variant's flags into eax with the material in ecx and pushes both
+     * afterwards (0x4083ee-0x4083ff, 0x4084bc-0x4084cd, 0x408599-0x4085aa). */
+    unsigned int flags;
     int i;
     int on;
     NUMTL *vm;
@@ -1767,7 +1773,8 @@ void Creature::UpdateGlass() {
                         GlassMtl[i]->diffuse.g = cdata->GlassColG;
                         GlassMtl[i]->diffuse.b = cdata->GlassColB;
                         GlassMtl[i]->desc[(0xcc - 0xb8) / 4] = ((((int)(cdata->GlassColB * 255.0f) | 0xffffff00) << 8 | ((int)(cdata->GlassColG * 255.0f) & 0xff)) << 8) | ((int)(cdata->GlassColR * 255.0f) & 0xff);
-                        vm = NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20);
+                        flags = GlassMtl[i]->shader_flags | 0x20;
+                        vm = NuMtlGetVariant(GlassMtl[i], flags);
                         vm->desc[(0xcc - 0xb8) / 4] = GlassMtl[i]->desc[(0xcc - 0xb8) / 4];
                         NuMtlUpdate(GlassMtl[i]);
                     }
@@ -1783,7 +1790,8 @@ void Creature::UpdateGlass() {
                         }
                         GlassMtl[i]->alpha = GlassAlpha;
                         GlassMtl[i]->power = GlassAlpha * 0.0625f;
-                        vm = NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20);
+                        flags = GlassMtl[i]->shader_flags | 0x20;
+                        vm = NuMtlGetVariant(GlassMtl[i], flags);
                         vm->power = GlassMtl[i]->power;
                         NuMtlUpdate(GlassMtl[i]);
                     }
@@ -1804,7 +1812,8 @@ void Creature::UpdateGlass() {
                     } else {
                         GlassMtl[i]->alpha = GlassAlpha;
                         GlassMtl[i]->power = GlassAlpha * 0.0625f;
-                        vm = NuMtlGetVariant(GlassMtl[i], GlassMtl[i]->shader_flags | 0x20);
+                        flags = GlassMtl[i]->shader_flags | 0x20;
+                        vm = NuMtlGetVariant(GlassMtl[i], flags);
                         vm->power = GlassMtl[i]->power;
                         NuMtlUpdate(GlassMtl[i]);
                     }
@@ -4010,7 +4019,10 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
             TheTargetManager->RegisterTargetDamage((TargetInfo *)LastHitBy->Target, mul, mul, 0);
         }
         if (DeadThisFrame != 0) {
-            if (sub == NULL && Resurected == 0 && NuRandFloat() < cdata->RESURECTION) {
+            /* The original loads this->cdata after the call (0x409659 call, 0x40965e mov ecx,[esi+0x20]);
+             * with the call as an operand of the compare MSVC loads the pointer before it. */
+            float r;
+            if (sub == NULL && Resurected == 0 && (r = NuRandFloat()) < cdata->RESURECTION) {
                 ApiDead = 0;
                 DeadThisFrame = 0;
                 Health = (int)cdata->RESURECTIONHEALTH;

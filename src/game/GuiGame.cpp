@@ -2283,8 +2283,10 @@ void GUI_GetHealthUpgradeText(GUIWindow *caller, void *destination, int param) {
     if (theGuiMaker != NULL && TheFrontEnd != NULL) {
         *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
         if (TheFrontEnd->ShopRoom.GetToaLevel(0) < 10) {
-            NuSPrintfW(*(NUWCHAR **)destination, NuStringTableGetByName("PURCHASE_ARMOURA"),
-                       TheProfile.ToaStrengthLevel[TheFrontEnd->ShopRoom.GetCurSelectedToa()] + 1);
+            /* The level as a local: the original loads *destination after pushing the format string
+             * (0x45c100-0x45c103). */
+            int lvl = TheProfile.ToaStrengthLevel[TheFrontEnd->ShopRoom.GetCurSelectedToa()] + 1;
+            NuSPrintfW(*(NUWCHAR **)destination, NuStringTableGetByName("PURCHASE_ARMOURA"), lvl);
         } else {
             NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetByName("PURCHASE_ARMOURB"));
             NuStrCatW(*(NUWCHAR **)destination, NuStringTableGetById(TheFrontEnd->ShopRoom.GetAttribName()));
@@ -6833,8 +6835,12 @@ void GUI_GetLevelInfo(GUIWindow *caller, void *destination, int param) {
         total = 0;
         i = Game.LevelsAvailable->LevelSet[zone + 2].Indx;
         for (numItems = 0; numItems < 4; numItems++) {
-            for (j = 0; j < 4; j++) {
-                id = Game.LevelsAvailable->GoldCanisterMask[i + numItems][j];
+            /* A char counter (the PS2 has int): the original keeps one running offset for both loops
+             * and two down-counters (0x461242-0x4612a4), which MSVC gives when x cannot index directly. */
+            char x;
+
+            for (x = 0; x < 4; x++) {
+                id = Game.LevelsAvailable->GoldCanisterMask[i + numItems][x];
                 if (id != -1) {
                     lockItem = TheProfile.GetLockItem(0, id / 10, id - id / 10 * 10);
                     if (lockItem->Locked == 0) {
@@ -7013,7 +7019,8 @@ extern float CALCPOW_0_2f;
 void GUI_DrawBossHealthIcon(GUIWindow *caller, GUINamed *param) {
     int Invulnerable;
     float BossHealth;
-    float timeSin;
+    float timeSin = 0.0f; /* dead: the original has no store for it; with it MSVC folds timeSin into
+                             * fmul [esp+0x4c] (0x45751c, 0x45752a) as the original does */
     float barsize;
     float barHeight;
     int i;
