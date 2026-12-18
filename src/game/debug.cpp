@@ -122,6 +122,10 @@ static float VIEW2DCLIPMAXX = 10240.0f;
 static float VIEW2DCLIPMINY = 0.0f;
 // GLOBAL: BIONICLE 0x5fa4a8
 static float VIEW2DCLIPMAXY = 3840.0f;
+// GLOBAL: BIONICLE 0x5fa4ac
+static float DEBUGCAMSHOLDERSCALE = 0.5f;
+// GLOBAL: BIONICLE 0x5fa4b0
+static float DEBUGCAMMOVESCALE = 16.0f;
 
 /* A debug line, in the world (View & 2) and/or the 2D view (View & 1); not drawn when both
  * ends are further than DrawDistSqr from the camera (register arguments: P1 comes in edi). */

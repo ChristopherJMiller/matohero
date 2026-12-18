@@ -211,10 +211,9 @@ void ConvexMesh::Render() {
             NuVecMtxTransform((NUVEC *)&A, (NUVEC *)&Verts[Indeces[first + i]], (NUMTX *)Transform);
             NuVecMtxTransform((NUVEC *)&B, (NUVEC *)vb, (NUMTX *)Transform);
             VuVec N;
-            VuMtx *T = Transform;
-            N.z = (T->m[0][2] * Normals[p].x + T->m[2][2] * Normals[p].z) + T->m[1][2] * Normals[p].y;
-            N.x = T->m[0][0] * Normals[p].x + T->m[1][0] * Normals[p].y + T->m[2][0] * Normals[p].z;
-            N.y = (Normals[p].x * T->m[0][1] + T->m[2][1] * Normals[p].z) + T->m[1][1] * Normals[p].y;
+            N.z = (Transform->m[0][2] * Normals[p].x + Transform->m[2][2] * Normals[p].z) + Transform->m[1][2] * Normals[p].y;
+            N.x = Transform->m[0][0] * Normals[p].x + Transform->m[1][0] * Normals[p].y + Transform->m[2][0] * Normals[p].z;
+            N.y = (Normals[p].x * Transform->m[0][1] + Transform->m[2][1] * Normals[p].z) + Transform->m[1][1] * Normals[p].y;
             A += ScaleBack(N, GetRadius());
             B += ScaleBack(N, GetRadius());
             RenderLine(A, B, -1);
