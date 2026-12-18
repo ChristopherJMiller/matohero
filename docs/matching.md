@@ -32,7 +32,8 @@ exact; `tools/permute.py` automates some of them.
     original's `(x + y) + z` loads x before the preceding call's `add esp`, so the grouping
     follows where the first `fld` lands against the call cleanup.
   - A chained `ltime = dtime = X` compiles like two statements. It doesn't reach the
-    original's `fst local; fstp member` (`NuGScnUpdate`).
+    original's `fst local; fstp member` (`NuGScnUpdate`). Answered in round 70: the original
+    is `ltime += dt * tfactor; dtime = ltime;` (NuGScnUpdate exact).
   - The engine's "reorder + at most 4 instructions" functions (2026-11-29, 14 tried, 0 raised)
     were register roles, caching against reloading, and scheduling, with no source lead.
 
@@ -4262,6 +4263,58 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 70 (2026-12-18).** Fable on the uncounted functions, seven areas. Rules found:
+    - **A 12- or 16-byte copy through a copied pointer with one temp register is an aggregate assignment of
+      `_VUVEC`,** not VuVec::operator= (which alternates registers): FindSplineMtx, FindSplineMtx_90, CalcFaceMtx
+      exact.
+    - **A PS2 out-of-line function can be a PC inline:** when the PS2 lists a callee's locals among the
+      caller's, expand it (edrtlResetBurnset in edrtlBurnoutFileLoad, exact).
+    - **VuVec::Set and `operator+=` hold later stores back;** written on the fields, MSVC hoists a following
+      constant or flag store in front of the group (ResetDynamicCreature exact, ProcessBegin 77% to 98.5%).
+      Field groups go in the PS2's store order. Conditional expressions for two colours put `this` back in
+      ebx (AddEdgeCollisionToTerrSeg 77% to 99%).
+    - **Where a return's epilogue lives:** MSVC keeps one shared `return X` block that conditional jumps
+      target, and replaces every unconditional jump to it with a copy of the epilogue. A second copy in the
+      original means one path falls out of its braces to the function's last statement. Write that value as
+      the last statement and the conditional exits as nesting; a block ending `if (!c) return 0; return 1;`
+      gives [ret 0][ret 1] in that order (Action_MoveToRandomNode, Action_GoToLocator exact). Return placement
+      also decides where callee-saved registers are pushed (six AI actions exact).
+    - **A pointer set after a loop's entry test is the compiler's own:** where the original has `jle`/`jbe`
+      and then `mov reg, base`, write `base[i]`, not a walking pointer (NuGHGCreateBuffers, ReadVertexBuffers,
+      PCRndrDrawItemInstanced exact). A plain `for` where the original tests `cmp [n], reg; jle` before the
+      loop; `i = n; if (0 < i) do {} while (--i != 0);` where it tests the count twice.
+    - **The PS2's local list is the source shape:** no reference or pointer locals it lacks, one vector per
+      PS2 name rather than one reused (ContactJoint::AddConstraints +12), per-branch locals with repeated
+      tails that MSVC merges (DynoScene::LoadFromSpecialObjects exact). Where the PS2 lists a pointer, naming
+      it can change MSVC's float grouping: run fgroup before trusting the score (SupportFeature, held).
+    - **A product after the join, not in each arm:** when the original duplicates a level and joins every arm
+      at one `fmul`, constant arms included, write the multiply once after the if/else; in each arm MSVC folds
+      the constants (GUI_DrawGoldModeBar 79% to 98%).
+    - **One statement against two shows in store/reload pairs:** an arm with no `fstp; fld` of the variable
+      between two operations is one expression (GUIText::Draw 93% to 98.6%, GUIList::Render).
+    - **`fst local; fstp member` is `member += x; local = member;`.** `fstp slot; mov eax, slot; push eax`
+      before a call means the float argument was assigned to a local first (NuGScnUpdate exact).
+    - **`xor eax,eax; mov al; shr; and 1; test eax,eax` on a bitfield is an inlined accessor returning int**
+      (GUI_GetBoughtCheatText exact). Two one-bit fields joined by `||` merge into one mask test; a two-bit
+      field gives `setne` (HasNoVariantAndFlag exact). The filter view's tests are bool inlines
+      `return stage != 0 ? false : (expr);` (Initialize, GetVertexFlags exact).
+    - **A file-local static's parameter order decides its caller's argument evaluation,** even with the
+      static's own code unchanged (ShaderParameterDefault exact).
+    - **A local read from a parameter's stack slot on a path that never assigns it is uninitialised** in the
+      source, not a stand-in copied from that parameter (three AI actions exact; C4700 as before).
+    - **Loop headers place counters:** `for (j = 0, k = 0; ...; i++, k++)` gives the zero-store order and k's
+      increment after i's (ButtonWall::Render 93% to 99.4%). `A[n] = ..; B[n] = ..; n++` stores through the old
+      count. A file static stored before a load through `this` in the original is not `static`.
+    - **Regions that each return their own value,** not an if/else chain to one tail (ClosestPointOnTriangle
+      74% to 97%, DynoTri::SqrDistance). A condition's form (`^` against `!=`) can regroup float sums computed
+      earlier in the same block.
+    - **A function in its own file by the original's layout** changes its caller's register reuse
+      (ClosestPointOnLine into GeometryFuncs.cpp; GetManifoldSphereCapsule 56% to 92%).
+    - **reccmp artefact:** a layout shift can make an untouched exact function read "identical apart from
+      unnamed addresses" when an immediate equals one of our function addresses (0x425670, `or edx, imm`).
+    - **Negative:** operand order of float products and sums is canonicalised (8 permutations, 8 declaration
+      orders identical); loop-head alignment is not steered by loop form; MSVC does not merge
+      source-duplicated test tails into the earliest copy.
   - **Round 69 (2026-12-18).** All open questions in parallel, five on Fable. Rules found:
     - **The kept-live scale:** MSVC's default for the last of three scaled components is `fld z; fmul st(1);
       fstp; fstp st(0)`. Ours folded it to `fmul [mem]` because the function referenced the same field of the
@@ -4356,7 +4409,8 @@ exact; `tools/permute.py` automates some of them.
       `pos >= len` against `len <= pos`): CanReachPlayer +1.1, LoadSourceLines +0.9. permute.py's compare flip
       finds it.
     - **Explicit `return 0`s merge into the first-emitted epilogue; a return that falls out of the code gets
-      its own copy** (msvctest skeletons; Action_MoveToRandomNode's layout not reproduced).
+      its own copy** (msvctest skeletons; Action_MoveToRandomNode's layout not reproduced). Corrected in round
+      70: see "Where a return's epilogue lives" in the Round 70 bullet (Action_MoveToRandomNode exact).
   - **Round 65 (2026-12-17).** A mixed round.
     - **A real base class gives the original's constructor and destructor:** FPSPlayer : Thing, Creature (the
       PS2's declaration) produced the subobject construction and unwind states with no extra source. Fields a

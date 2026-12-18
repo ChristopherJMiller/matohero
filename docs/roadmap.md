@@ -2202,6 +2202,54 @@ portable platform layer for Linux.
   - **Smoke passed on main** with round 69's code (coverage 2880, up from 2862): NuMtlRenderSorted ran ours 3.2
     million times, BinkPlayerUpdate 24452, AIScriptProcess and AIScriptCheckReferenceScripts 17976 each,
     UpdateAttack 8489, NuMtlInit once.
+- **Round 70 (2026-12-18): Fable on the uncounted functions.** Seven Fable workers, one per area: pickups,
+  splines and the editor (r70g), the level manager (r70b), creatures and players (r70d), the GUI (r70f), the AI
+  (r70c), the PC renderer (r70a), DynoSDK physics (r70e). All seven merged; none dropped a function.
+  - **New count, +74 (6370 -> 6444 of 6789, 94.92%; reccmp exact 5969 -> 6021, 52 more).** By area: the AI
+    18, all exact (MidSpecialMove, AIScriptOpenFile, Action_Idle, Action_MoveAwayFromNode,
+    Action_ResetToCheckpoint, Action_FaceDirection, Action_GoToLocator, Action_MoveToRandomNode and ten more);
+    DynoSDK 16, 8 exact (BoxGeom::RayCast and SphereCast, HingeJoint::ConnectBodies, LoadFromSpecialObjects,
+    UpdatePlatforms, RenderMyTri, SupportPoint, GetManifoldBoxEllipse) and 8 effective (ClipQuadToBoxFace from
+    35%, MeshGeom::RayCast from 63%, GetManifoldSphereCapsule from 56%, Joint::PlaneSpace, RigidBody::Reset and
+    three more); the PC renderer 10, 9 exact (NuGScnUpdate, NuGHGCreateBuffers, ReadVertexBuffers,
+    PCRndrDrawItemInstanced and Morph, ShaderParameterDefault, the shader filter view's Initialize,
+    GetVertexFlags and HasNoVariantAndFlag) and NuGHGFixupGobj; the level manager 9, 8 exact (SortRoomInfo from
+    40%, GetReflectionMtx/Pos, RegisterShootable, ResetShootable and more) and CollideAbilityTrigger; pickups,
+    splines and the editor 9 (CalcFaceMtx, FindSplineMtx, FindSplineMtx_90, GenerateDynamicEllipse,
+    edrtlBurnoutFileLoad, eduicbProcessGradPick exact; PickBlock, GenerateDynamicEllipse_, eduicbProcessSlider);
+    creatures 6 (ResetDynamicCreature, FPSPlayer::Jump, RotateMasksTo exact; ProcessBegin, UpdateAnimState,
+    DropLegoPickups); the GUI 6 (GUI_GetBoughtCheatText exact; ButtonWall::Process and Render,
+    GUI_DrawGoldModeBar from 79%, GUI_DrawMaskIcons, GUIText::Draw). GUIList::Render (95.6%) is not counted.
+  - **Gains:** ClipPolyToPlanes 63 -> 96, ClosestPointOnTriangle 74 -> 97, AddEdgeCollisionToTerrSeg 77 -> 99, FindShootable 81 -> 97, ShaderCompilerBase::Configure 93 -> 99,
+    AIPathCnxControllerCreate 87 -> 96.5, NuGHGFixupGobj 83 -> 93.5, DropLegoPickups 92.7 -> 99.1.
+  - **Rules found** (docs/matching.md, Round 70 bullet): where a return's epilogue lives (corrects round 64's
+    note), a pointer set after a loop's entry test is the compiler's, the PS2's local list as the source shape,
+    the `_VUVEC` aggregate copy, VuVec::Set and `+=` holding later stores back, the product after the join,
+    inline accessors returning int, a static's parameter order steering its caller. The Fable workers made 52
+    functions exact in one round, against 11 in round 69. The open `fst local; fstp
+    member` question is answered (NuGScnUpdate).
+  - **Behaviour fixes:** eduicbProcessSlider's snapped value is `(steps * dynascale) * granularity` as in the
+    original (ours multiplied by the granularity first; reccmp had called it effective);
+    EllipseGeom::SupportPoint returns the position's w, as the original does.
+  - **Accepted at review as faithful structure:** three uninitialised locals in AI actions (the original reads a
+    parameter's shared slot on the path that never assigns them; the stand-ins copied the same parameter),
+    NuGHGFixupGobj's cursor copy of its parameter (the original stores the copy to its own slot, 0x545717),
+    DynoScene::UpdatePlatforms' collision flag set and tested twice, CShopRoom::IsPirakaHint as an inline
+    accessor (the original's code is the accessor's), ClosestPointOnLine moved into GeometryFuncs.cpp (its
+    file by the original's layout).
+  - **Held for Chris:** named locals the PS2 lacks (GenericDamage 98.88 -> 100, UpdateGlass 85.5 -> 100,
+    GUI_GetHealthUpgradeText -> exact), GUI_GetLevelInfo's `char` loop variable (99.72), GUI_DrawBossHealthIcon's
+    dead initialiser (99.51), ProcessBegin's pointer with no `lea` (+0.7), GUIMaker::Create's inline helper (88),
+    two register-only locals (ParseFile, Expand). Held as rounding changes: NuVecMtxTransformArrayPC as a plain
+    loop, ClipPolyToPlanes' `^` test, SupportFeature's reference, GUIWindow::Animate's `(double)` cast.
+  - **reccmp artefact:** ToyResidentManager::LoadFixPirakaGoldMaterialScene reads 98.53% ("identical apart from
+    unnamed addresses"): an `or edx, imm` whose constant now equals Creature::LimitTrajectory's address in our
+    build. Its code is unchanged; it stays counted, and it hides one exact in reccmp's count.
+  - **r70f re-ran tools/ps2dump by mistake,** regenerating orig/ps2proto/stdump; seven lines checked at their
+    recorded line numbers are unchanged.
+  - **Smoke passed on main** with round 70's code (coverage 2900, up from 2880): 30 of the new functions ran,
+    GUIText::Draw 99502 times, PCRndrDrawItemInstanced 59501, DynoScene::UpdatePlatforms and NuGScnUpdate
+    about 25770 each, MeshGeom::RayCast 15381, MidSpecialMove and Creature::ProcessBegin 14448 each.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6962,6 +7010,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-18 (during round 70), Chris: launch all seven Fable workers despite low disk** (another session
+  freed /home/dev). After the round, Chris asked for care with Fable from here on: from round 71 workers run
+  on Sonnet by default, and a Fable worker is asked for first.
 - **2026-12-18 (after round 68), Chris: round 69 works every open question in parallel, with Fable on the
   hardest; Nix garbage collection approved (23.9 GiB freed).** Asked with the question tool during round 69,
   Chris accepted four forms that the original's code needs but its binary does not show directly, each with no
