@@ -2127,6 +2127,31 @@ portable platform layer for Linux.
     63.5% against 65.9%), SetCutscene (unchanged).
   - **Smoke passed on main** with round 66's code (coverage 2859): SpecialInstance's implicit destructor ran
     ours (8 calls) and NuFileExtFind (1832, mostly off the main thread).
+- **Round 67 (2026-12-17/18): sibling-led first passes.** 28 little-reviewed uncounted functions, each listed with
+  the exact functions in its file whose source is closest (token similarity), four workers; a fifth took the
+  callers and functions the round's merges unblocked.
+  - **New count, +7 (6345 -> 6352 of 6789; exact 5949 -> 5956):**
+    - **eduiRenderGradBar exact, with three callers:** its exact sibling eduiRenderGradBox shifts every parameter
+      in place at the top (`x <<= 4; ...`). Written that way, the register convention its callers pass (x, c0,
+      c1 in edx, ecx, eax), which matching.md had left as out of reach after six argument orders, comes out;
+      eduicbRenderSelWithClipColour, eduicbRenderGreyPick and eduicbRenderGradPick (after a read-order swap)
+      became exact with it.
+    - **NuFileSeek** (its sibling NuMemFileSeek's `break` and one return), **Action_SetHealth** (a store after
+      the first block, the loop under `if (init)` alone), **NuPortalWhichRoom** (permute.py: a guarded
+      do-while, found where the hand passes stopped).
+  - **Raised:** Action_GoToOrigin 81.7% -> 95.7% (`c += NuStrLen("x") + 1` at the argument, the file's form),
+    Action_BohrokLaunch 89.4% -> 97.4% (reccmp calls it effective; not counted), GUI_WordWrap +10,
+    Creature::GetShieldMtx +9 (Align is the original's GetPos() temporary).
+  - **Yield by worker:** the sibling method paid where the target and sibling share a whole idiom (a parameter
+    prologue, a switch's exits, a length's roles): 8 of 32 functions gained, 7 counted. One worker found nothing
+    in 7 (register roles in all; permute.py about 16,000 variants). The pointer-advance form applies nowhere else
+    (the other ACT functions already have it).
+  - **No behaviour difference** in any target. Not solved: Action_SetCreatureState (a tail-duplicated return),
+    Action_RequestAnim (ours cross-jumps two `jne` tails), eduicbRenderColourPick (register roles),
+    DisplayListPrintItems (an int flag copied to ebx before a byte test, like the ecx-copy shape; the dead-local
+    exception covers only that shape, so not taken).
+  - **Smoke passed on main** with round 67's code (coverage 2861): NuPortalWhichRoom ran ours 41515 times,
+    NuFileSeek 141.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6887,6 +6912,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-17 (after round 66), asked with the question tool: round 67 is sibling-led first passes** (the
+  least-reviewed uncounted functions that have a close exact sibling in the same file).
 - **2026-12-17 (after round 65), asked with the question tool: round 66 is a mixed round again** (the
   remaining class-model constructors and destructors, first passes over the least-reviewed uncounted functions).
 - **2026-12-17 (after round 64), asked with the question tool: round 65 is a mixed round** (a rules sweep,

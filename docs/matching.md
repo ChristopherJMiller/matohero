@@ -4262,6 +4262,29 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 67 (2026-12-17/18).** Sibling-led first passes.
+    - **An exact sibling in the same file is the best guide to a register convention or a prologue:**
+      eduiRenderGradBar's x, c0 and c1 arrive in edx, ecx and eax, which six argument orders had not given; its
+      sibling eduiRenderGradBox's in-place shifts of every parameter at the top (`x <<= 4; y <<= 3; ...`) did,
+      and three callers went exact with it. Compare the target's original with the sibling's original where they
+      do the same thing; the sibling's source form is then the lever.
+    - **`case`s that `break` to one `return x->f` after the switch** load operands differently from a `return`
+      in each case (NuFileSeek, from NuMemFileSeek).
+    - **A pointer advanced at the argument** (`f(..., c += NuStrLen("x") + 1)`) where ours had
+      `c + NuStrLen("x") + 1` moved the registers of a whole parameter loop (Action_GoToOrigin +14).
+    - **An early return against if/else:** `if (c == 0) { ...; return 1; }` stays inline; the same flow as
+      `if (c != 0) { rest } else { ...; return 1; }` puts the return block out of line, as the original does
+      (Action_BohrokLaunch). A ternary call argument against two calls in the arms: the two calls give the
+      original's shared pushes, a per-arm push and one call.
+    - **A guard on a loop the loop's own test repeats** (`if (init && 0 < nparams) for (...; i < nparams; ...)`)
+      moves the counter's store; the original has `if (init)` alone (Action_SetHealth exact).
+    - **A loop entered through its guard as a do-while** gave NuPortalWhichRoom's spill slots (found by
+      permute.py, after hand passes); the reduced unit permute.py builds can differ from the full build in
+      statement order, so rewrite the find by hand and check it in a full build.
+    - **A temporary the original keeps at a local's slot** may be that local reused (GetShieldMtx: Align holds
+      GetPos() before Align is next written); a separate local grew the frame.
+    - **A single-use float local's load is deferred to its use whatever the statement order;** an original that
+      loads it early and ends with `fstp st(0)` gives it a second use (GUI_WordWrap: open).
   - **Round 66 (2026-12-17).** A mixed round.
     - **A destructor that null-checks `this` and stores only its bases' vtables, with no store of its own, is
       the compiler-generated one:** delete the empty `virtual ~X()` (and any definition) and mark the address
