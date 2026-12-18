@@ -743,12 +743,12 @@ GAMEACT(PlaySfx) {
 GAMEACT(RequestPirCutScene) {
     char *c;
     int i;
+    /* Not initialised in the original: with no id parameter it is whatever its slot holds,
+     * which MSVC made init's (0x440606: mov ebp,[esp+0x20], apart from the test's own load). */
     int id;
 
-    i = 0;
-    id = init;
     if (init) {
-        for (; i < nparams; i++) {
+        for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "id");
             if (c != NULL) {
                 id = (int)AIParamToFloatEx(ai, &ai->processor, c + 3);
@@ -1040,12 +1040,10 @@ GAMEACT(SetInvulnerable) {
         return 1;
     }
     invul = 1.0f;
-    cr = NULL;
-    if (ai->apiobj != NULL) {
+    /* cr is not initialised when there is no object, in the original as on the PS2 (0x3dc870:
+     * movn s3,v0,v0 and nothing else): MSVC reads it from ai's slot there (0x4429e9). */
+    if (ai->apiobj != NULL && ai->apiobj->objptr != NULL) {
         cr = AI_CREATURE(ai);
-    }
-    if (cr == NULL) {
-        cr = (Creature *)ai;
     }
     if (init) {
         for (i = 0; i < nparams; i++) {
@@ -1232,7 +1230,9 @@ GAMEACT(GoToLevelPath) {
             ai->pathinfo.path != aisys->aipathsys->levelpath) {
             AISysCharacterSetPath(ai, aisys->aipathsys->levelpath);
             AISysGetCharacterPathPos(aisys, ai->apiobj, ai, 255, 1);
+            return 1;
         }
+        return 1;
     }
     return 1;
 }
@@ -1490,9 +1490,6 @@ GAMEACT(SetCreatureState) {
     if (init) {
         Name = NULL;
         State = NULL;
-        if (nparams <= 0) {
-            return 1;
-        }
         for (i = 0; i < nparams; i++) {
             c = NuStrIStr(params[i], "name=");
             if (c != NULL) {
@@ -1511,7 +1508,6 @@ GAMEACT(SetCreatureState) {
                                 FRAMETIME);
             }
         }
-        return 1;
     }
     return 1;
 }
@@ -1573,35 +1569,32 @@ GAMEACT(DestroyShootable) {
     char *c;
     SHOOTABLE *shootable;
 
-    i = 0;
-    if (nparams > 0) {
-        for (; i < nparams; i++) {
-            c = NuStrIStr(params[i], "name=");
-            if (c != NULL) {
-                c += NuStrLen("name=");
-                name = c;
-            }
-            // STRING: BIONICLE 0x5cc73c
-            c = NuStrIStr(params[i], "withreward");
-            if (c != NULL) {
-                give_reward = 1;
-            }
+    for (i = 0; i < nparams; i++) {
+        c = NuStrIStr(params[i], "name=");
+        if (c != NULL) {
+            c += NuStrLen("name=");
+            name = c;
         }
-        if (name != NULL) {
-            shootable = DAT_006517c0->FindShootableByName(name);
-            if (shootable != NULL && shootable->Triggered == 0) {
-                if (!give_reward) {
-                    shootable->Init->MinLegoPickups = 0;
-                    shootable->Init->MaxLegoPickups = 0;
-                    shootable->Init->HealthPickupChance = 0.0f;
-                    shootable->Init->NumZamorspheres[0] = 0;
-                    shootable->Init->NumZamorspheres[1] = 0;
-                    shootable->Init->NumZamorspheres[2] = 0;
-                    shootable->Init->NumCanisters[0] = 0;
-                    shootable->Init->NumCanisters[1] = 0;
-                }
-                DAT_006517c0->TriggerShootable(shootable, NULL);
+        // STRING: BIONICLE 0x5cc73c
+        c = NuStrIStr(params[i], "withreward");
+        if (c != NULL) {
+            give_reward = 1;
+        }
+    }
+    if (name != NULL) {
+        shootable = DAT_006517c0->FindShootableByName(name);
+        if (shootable != NULL && shootable->Triggered == 0) {
+            if (!give_reward) {
+                shootable->Init->MinLegoPickups = 0;
+                shootable->Init->MaxLegoPickups = 0;
+                shootable->Init->HealthPickupChance = 0.0f;
+                shootable->Init->NumZamorspheres[0] = 0;
+                shootable->Init->NumZamorspheres[1] = 0;
+                shootable->Init->NumZamorspheres[2] = 0;
+                shootable->Init->NumCanisters[0] = 0;
+                shootable->Init->NumCanisters[1] = 0;
             }
+            DAT_006517c0->TriggerShootable(shootable, NULL);
         }
         return 1;
     }
@@ -2009,7 +2002,9 @@ GAMEACT(ForceLookAtOpponent) {
 
 // FUNCTION: BIONICLE 0x449dc0
 GAMEACT(ResetToCheckpoint) {
-    char *name = (char *)nparams;
+    /* Not initialised in the original: with no name parameter it passes whatever its slot holds,
+     * which MSVC made nparams' (0x449dc5: mov ebx,[esp+0x18]). */
+    char *name;
     int keepMasks = 0;
     int i;
 
@@ -2140,8 +2135,8 @@ GAMEACT(RenameShootableIfTriggered) {
             if (NuStrLen(from) == NuStrLen(to) && (shoot = DAT_006517c0->FindShootableByName(from)) != NULL && shoot->Active == 0) {
                 NuStrCpy(shoot->Name, to);
             }
+            return 1;
         }
-        return 1;
     }
     return 1;
 }
@@ -2213,7 +2208,6 @@ GAMEACT(SetBossHits) {
             cr->MaxHealth = BossHits[CurrentBossHit++];
             cr->MinHealth = BossHits[CurrentBossHit];
         }
-        return 1;
     }
     return 1;
 }
@@ -3461,12 +3455,16 @@ GAMEACT(RequestAnim) {
         } else {
             if (cr->CharInst->next_state.state != processor->action_data2) {
                 if (cr->AnimQueue.Exists(processor->action_data2) == 0) {
-                    return 1;
+                    goto one;
                 }
             }
         }
     }
     return 0;
+one:
+    // The original's Exists arm branches to the first `return 1` epilogue (0x440b15: je 0x440af2)
+    // and falls into `return 0`; written as a return, MSVC cross-jumps it onto the cycle arm's jne.
+    return 1;
 }
 // FUNCTION: BIONICLE 0x447d00
 GAMEACT(MsgController) {
@@ -3724,9 +3722,9 @@ GAMEACT(MoveToRandomNode) {
                     processor->action_pathinfo.dir = 0;
                     processor->action_pathinfo.width = 0.0f;
                     AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, ai->goalrange);
-                    return 0;
+                } else {
+                    return 1;
                 }
-                return 1;
             }
         }
     } else {
@@ -3736,9 +3734,10 @@ GAMEACT(MoveToRandomNode) {
         }
         dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
         AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, 1, ai->goalrange);
-        if (dist < node->r2) {
-            return 1;
+        if (!(dist < node->r2)) {
+            return 0;
         }
+        return 1;
     }
     return 0;
 }
@@ -4248,7 +4247,6 @@ GAMEACT(FaceDirection) {
     VuVec v;
     Creature *cr;
 
-    i = 0;
     if (ai == NULL || processor == NULL) {
         return 1;
     }
@@ -4257,46 +4255,43 @@ GAMEACT(FaceDirection) {
         maxtime = 0.0f;
         at_opponent = 0;
         immediate = 0;
-        if (0 < nparams) {
-            do {
-                c = NuStrIStr(params[i], "mintime");
+        for (i = 0; i < nparams; i++) {
+            c = NuStrIStr(params[i], "mintime");
+            if (c != NULL) {
+                mintime = AIParamToFloatEx(ai, processor, (c += 1 + NuStrLen("mintime")));
+            } else {
+                c = NuStrIStr(params[i], "maxtime");
                 if (c != NULL) {
-                    mintime = AIParamToFloatEx(ai, processor, (c += 1 + NuStrLen("mintime")));
+                    maxtime = AIParamToFloatEx(ai, processor, (c += 1 + NuStrLen("maxtime")));
                 } else {
-                    c = NuStrIStr(params[i], "maxtime");
+                    c = NuStrIStr(params[i], "time");
                     if (c != NULL) {
                         maxtime = AIParamToFloatEx(ai, processor, (c += 1 + NuStrLen("maxtime")));
+                        mintime = maxtime;
+                    }
+                    // STRING: BIONICLE 0x5cc6b0
+                    else if (NuStrIStr(params[i], "immediate") != NULL) {
+                        immediate = 1;
+                    } else if (NuStrIStr(params[i], "opponent") != NULL) {
+                        at_opponent = 1;
                     } else {
-                        c = NuStrIStr(params[i], "time");
-                        if (c != NULL) {
-                            maxtime = AIParamToFloatEx(ai, processor, (c += 1 + NuStrLen("maxtime")));
-                            mintime = maxtime;
-                        }
-                        // STRING: BIONICLE 0x5cc6b0
-                        else if (NuStrIStr(params[i], "immediate") != NULL) {
-                            immediate = 1;
-                        } else if (NuStrIStr(params[i], "opponent") != NULL) {
-                            at_opponent = 1;
-                        } else {
-                            processor->action_data4 = AIParamToFloatEx(ai, processor, params[i]);
-                        }
+                        processor->action_data4 = AIParamToFloatEx(ai, processor, params[i]);
                     }
                 }
-                i++;
-            } while (i < nparams);
-            if (immediate && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
-                if (!at_opponent) {
-                    return 1;
-                }
-                if (cr->Opponent == NULL) {
-                    return 1;
-                }
-                v = cr->GetPos() - cr->Opponent->GetPos();
-                v.y = 0.0f;
-                v.Normalise();
-                NuMtxAlignZ((NUMTX *)&TC_ROW(TERRCHAR(cr), 0), (NUVEC *)&v);
+            }
+        }
+        if (immediate && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
+            if (!at_opponent) {
                 return 1;
             }
+            if (cr->Opponent == NULL) {
+                return 1;
+            }
+            v = cr->GetPos() - cr->Opponent->GetPos();
+            v.y = 0.0f;
+            v.Normalise();
+            NuMtxAlignZ((NUMTX *)&TC_ROW(TERRCHAR(cr), 0), (NUVEC *)&v);
+            return 1;
         }
         if (processor->action_timer == 0.0f && mintime != 0.0f && maxtime != 0.0f) {
             processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
@@ -5633,8 +5628,13 @@ GAMEACT(CreateSplineCreatures) {
         if (nsplines != 0 && ntypes != 0 && groupsize > 0) {
             spline = splines[NuRandInt() % nsplines];
             type = types[NuRand(NULL) % ntypes];
-            for (i = groupsize; i >= 1; i--) {
-                theCreatureManager->AddDynamicSplineCreature(type, scriptname, NULL, spline, &offset);
+            // The original tests the count again before the loop (0x444d16: test esi,esi; jle) and
+            // ends it on `dec esi; jne` (0x444d40): a do-while entered through its own guard.
+            i = groupsize;
+            if (0 < i) {
+                do {
+                    theCreatureManager->AddDynamicSplineCreature(type, scriptname, NULL, spline, &offset);
+                } while (--i != 0);
             }
         }
         return 1;

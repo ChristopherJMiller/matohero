@@ -1512,10 +1512,10 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
         vec.z = p->z - node1->p.z;
         result = vec.x * vec.x + vec.z * vec.z;
         d = r1 * r1;
-        if (d >= result) {
-            WC_FOUND();
+        if (!(d >= result)) {
+            return 0;
         }
-        return 0;
+        WC_FOUND();
     } else {
         if (rotdp.x < 0.0f) {
             if (-rotdp.x > r1 && -rotdp.x > r2) {

@@ -587,12 +587,14 @@ static NUFPAR *AIScriptOpenFile(void *pakfile, char *name, char *path) {
                 NuFilePakGetItemInfo(pakfile, hndl, &addr, &size);
                 fh = NuMemFileOpen(addr, size, 0);
                 if (fh != 0) {
-                    return NuFParOpen(fh);
+                    fp = NuFParOpen(fh);
+                    goto end;
                 }
             }
         }
         fp = NuFParCreate(tbuf);
     }
+end:
     return fp;
 }
 
@@ -1722,34 +1724,28 @@ ACT(ResetTimer) {
 
 // FUNCTION: BIONICLE 0x4d3900
 ACT(Idle) {
-    int i = 0;
+    int i;
     int frames = 0;
     float mintime = 0.0f;
     float maxtime = 0.0f;
     char *c;
 
     if (init) {
-        if (nparams > 0) {
-            do {
-                if ((c = NuStrIStr(params[i], "mintime")) != NULL) {
-                    mintime = AIParamToFloatEx(ai, processor, c += NuStrLen("mintime") + 1);
-                } else if ((c = NuStrIStr(params[i], "maxtime")) != NULL) {
-                    maxtime = AIParamToFloatEx(ai, processor, c += NuStrLen("maxtime") + 1);
-                // STRING: BIONICLE 0x5dac48
-                } else if ((c = NuStrIStr(params[i], "frames")) != NULL) {
-                    frames = (int)AIParamToFloatEx(ai, processor, c += NuStrLen("frames") + 1);
-                } else {
-                    processor->action_timer = AIParamToFloatEx(ai, processor, params[i]);
-                }
-                i++;
-            } while (i < nparams);
-            if (frames != 0) {
-                if (frames < 0) {
-                    return processor->action_data1 = 0;
-                }
-                processor->action_data1 = (unsigned char)(frames > 0xff ? 0xff : frames);
-                return 0;
+        for (i = 0; i < nparams; i++) {
+            if ((c = NuStrIStr(params[i], "mintime")) != NULL) {
+                mintime = AIParamToFloatEx(ai, processor, c += NuStrLen("mintime") + 1);
+            } else if ((c = NuStrIStr(params[i], "maxtime")) != NULL) {
+                maxtime = AIParamToFloatEx(ai, processor, c += NuStrLen("maxtime") + 1);
+            // STRING: BIONICLE 0x5dac48
+            } else if ((c = NuStrIStr(params[i], "frames")) != NULL) {
+                frames = (int)AIParamToFloatEx(ai, processor, c += NuStrLen("frames") + 1);
+            } else {
+                processor->action_timer = AIParamToFloatEx(ai, processor, params[i]);
             }
+        }
+        if (frames != 0) {
+            processor->action_data1 = (unsigned char)(frames < 0 ? 0 : frames > 0xff ? 0xff : frames);
+            return 0;
         }
         if (processor->action_timer == 0.0f && maxtime > mintime) {
             processor->action_timer = (maxtime - mintime) * NuRandFloat() + mintime;
@@ -1762,13 +1758,13 @@ ACT(Idle) {
                 return 1;
             }
         } else if (processor->action_timer > 0.0f) {
-            dt = processor->action_timer - dt;
-            processor->action_timer = dt;
-            if (dt <= 0.0f) {
+            processor->action_timer -= dt;
+            if (processor->action_timer <= 0.0f) {
                 processor->action_timer = 0.0f;
                 return 1;
             }
         }
+        return 0;
     }
     return 0;
 }
@@ -2770,7 +2766,6 @@ ACT(GoToOrigin) {
     float goalrange;
     NUVEC *v;
     maxtime = 0.0f;
-    i = 0;
 
     if (ai == NULL || ai->apiobj == NULL || ai->pathinfo.path == NULL || ai->pathinfo.cnx == NULL ||
         (ai->apiobj->flags & 0x400) == 0 || ai->creatdataix == 0xff) {
@@ -2780,7 +2775,7 @@ ACT(GoToOrigin) {
     if (init) {
         ai->goalrange = 0.2f;
         if (nparams != 0) {
-            for (; i < nparams; i++) {
+            for (i = 0; i < nparams; i++) {
                 if (AIActionParseSpeedFn == NULL || !AIActionParseSpeedFn(params[i], &ai->speed)) {
                     // STRING: BIONICLE 0x5cc284
                     if ((c = NuStrIStr(params[i], "waittime")) != NULL) {
@@ -3022,7 +3017,8 @@ ACT(GoToLocator) {
             processor->action_pos.z = 1.0f;
             NuVecRotateY(&processor->action_pos, &processor->action_pos, locator->roty);
             NuVecAdd(&processor->action_pos, &processor->action_pos, &locator->pos);
-            return 0;
+        } else {
+            return 1;
         }
     } else {
         locator = (AILOCATOR *)processor->action_data3;
@@ -3036,40 +3032,34 @@ ACT(GoToLocator) {
                 ai->facepos = &ai->opponent->pos;
             }
             fl = processor->action_data1;
-            if ((fl & 1) && ai->apiobj->ground == 0) {
-                return 0;
-            }
-            dist = (fl & 2) != 0 ? NuVecXZDistSqr(&ai->aipos, &locator->pos, &dp) : NuVecDistSqr(&ai->aipos, &locator->pos, &dp);
-            r = ai_moveradius + ai->goalrange;
-            r = dt * ai->apiobj->xz_vel + r;
-            if (r * r > dist) {
-                if ((processor->action_data1 & 4) == 0 || ai->opponent == NULL) {
-                    ai->facepos = &processor->action_pos;
-                }
-                if (processor->action_timer > 0.0f) {
-                    processor->action_timer -= dt;
-                    if (processor->action_timer < 0.0f) {
-                        processor->action_timer = 0.0f;
+            if (!((fl & 1) && ai->apiobj->ground == 0)) {
+                dist = (fl & 2) != 0 ? NuVecXZDistSqr(&ai->aipos, &locator->pos, &dp) : NuVecDistSqr(&ai->aipos, &locator->pos, &dp);
+                r = ai_moveradius + ai->goalrange;
+                r = dt * ai->apiobj->xz_vel + r;
+                if (r * r > dist) {
+                    if ((processor->action_data1 & 4) == 0 || ai->opponent == NULL) {
+                        ai->facepos = &processor->action_pos;
                     }
-                    return 0;
-                }
-            } else {
-                if (!ai->stuck_path_cnx_blocked) {
-                    return 0;
-                }
-                if ((processor->action_data1 & 0x10) == 0) {
-                    return 0;
-                }
-                if (AIBigJumpToDestinationFn == NULL) {
-                    return 0;
-                }
-                if (AIBigJumpToDestinationFn(ai->apiobj, &locator->pos) == 0) {
-                    return 0;
+                    if (processor->action_timer > 0.0f) {
+                        processor->action_timer -= dt;
+                        if (processor->action_timer < 0.0f) {
+                            processor->action_timer = 0.0f;
+                        }
+                    } else {
+                        return 1;
+                    }
+                } else {
+                    if (ai->stuck_path_cnx_blocked && (processor->action_data1 & 0x10) != 0 && AIBigJumpToDestinationFn != NULL &&
+                        AIBigJumpToDestinationFn(ai->apiobj, &locator->pos) != 0) {
+                        return 1;
+                    }
                 }
             }
+        } else {
+            return 1;
         }
     }
-    return 1;
+    return 0;
 }
 
 // FUNCTION: BIONICLE 0x4d6740
@@ -3115,8 +3105,6 @@ ACT(FollowPath) {
 // FUNCTION: BIONICLE 0x4d68f0
 ACT(MoveAwayFromNode) {
     AIPATHNODE *node;
-    AIPATHNODE *nodes;
-    NUVEC *p;
     NUVEC dp;
     float dist;
     int ix;
@@ -3137,8 +3125,7 @@ ACT(MoveAwayFromNode) {
         node = AIPathFindNode(aisys, ai->pathinfo.path, params[0]);
         processor->action_data3 = node;
         if (node != NULL && node->ncnx != 0) {
-            nodes = ai->pathinfo.path->nodes;
-            ix = node - nodes;
+            ix = node - ai->pathinfo.path->nodes;
             AISysCharacterSetPath(ai, ai->pathinfo.path);
             processor->action_pathinfo.cnx = node->cnxs[0];
             if (processor->action_pathinfo.cnx->ix[0] == ix) {
@@ -3149,7 +3136,7 @@ ACT(MoveAwayFromNode) {
             processor->action_pathinfo.onpath |= 1;
             processor->action_pathinfo.dir = 0;
             processor->action_pathinfo.width = 0.0f;
-            p = &node->p;
+            AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_RETREAT, ai->goalrange);
         } else {
             return 1;
         }
@@ -3158,13 +3145,12 @@ ACT(MoveAwayFromNode) {
         if (node == NULL) {
             return 1;
         }
-        p = &node->p;
-        dist = NuVecXZDistSqr(&ai->aipos, p, &dp);
+        dist = NuVecXZDistSqr(&ai->aipos, &node->p, &dp);
         if (dist < node->r2) {
             return 1;
         }
+        AIMoveInstruction(ai, &node->p, 0.0f, &processor->action_pathinfo, AIMOVE_RETREAT, ai->goalrange);
     }
-    AIMoveInstruction(ai, p, 0.0f, &processor->action_pathinfo, AIMOVE_RETREAT, ai->goalrange);
     return 0;
 }
 
