@@ -40,7 +40,7 @@ extern int *DAT_0064dc44;
 extern char DAT_00651eb0[128];
 extern char DAT_00651e28[128];
 extern int DAT_006518f4;
-extern CHARACTERATTRIB DAT_0063a7c0[6];
+extern CHARACTERATTRIB DAT_0063a7c0[13];
 extern FPSPlayer *DAT_00652cbc;
 extern PickupManager *ThePickupManager;
 extern LevelManager *DAT_006517c0;

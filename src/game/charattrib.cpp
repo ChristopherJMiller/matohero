@@ -18,7 +18,7 @@ extern NAMEID ToyAnimNames[];
 extern NAMEID CharNames[];
 extern VARIPTR *ParseBufferPtr;
 extern TOYATTRIB DAT_0063a2f8[2];
-extern CHARACTERATTRIB DAT_0063a7c0[6];
+extern CHARACTERATTRIB DAT_0063a7c0[13];
 
 /* The toy attributes the character definition being read goes to. */
 // GLOBAL: BIONICLE 0x63a7ac

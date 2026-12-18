@@ -36,7 +36,7 @@ extern "C" unsigned int NuRandInt(void);
 extern int *DAT_0064dc44;
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
-extern CHARACTERATTRIB DAT_0063a7c0[6];
+extern CHARACTERATTRIB DAT_0063a7c0[13];
 extern "C" int sprintf(char *buffer, const char *format, ...);
 extern "C" {
 void VFX_RequestCutscenes(int vfx_id, char force_reload);

@@ -36,6 +36,15 @@ void EllipseGeom::Render() {
     RenderEllipse(Position(), Radius, YScale, 0xffff0000);
 }
 
+/* VuVec::operator= expanded: the original inlines it for RayCast's first result and calls the
+ * out-of-line copy (0x41d8d0) for the second (0x5aab62). */
+static __forceinline void CopyVec(VuVec &d, const VuVec &v) {
+    d.x = v.x;
+    d.y = v.y;
+    d.z = v.z;
+    d.w = v.w;
+}
+
 // FUNCTION: BIONICLE 0x5aa980
 bool EllipseGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec PminusC;
@@ -72,7 +81,7 @@ bool EllipseGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         }
     }
     if (Flags & RAY_NORMAL) {
-        Result.HitPoint = R.Normal * mint;
+        CopyVec(Result.HitPoint, R.Normal * mint);
         Result.HitNormal = Result.HitPoint - Position();
     }
     return true;

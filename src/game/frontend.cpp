@@ -77,7 +77,7 @@ extern float DAT_00605970;
 /* A debug switch of the front end's: draw the scenes' bounds once (PS2: DrawSceneBounds?). */
 extern int DAT_0064dc40;
 extern TargetManager *TheTargetManager;
-extern CHARACTERATTRIB DAT_0063a7c0[6];
+extern CHARACTERATTRIB DAT_0063a7c0[13];
 
 /* The PS2 calls it with three arguments (the declared fourth is unused). */
 typedef void NUMTLCREATEVARIANTS3(NUMTL *forced, unsigned int *shaders, int n);

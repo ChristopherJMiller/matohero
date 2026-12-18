@@ -703,7 +703,7 @@ struct CUTSCENELIST {
 extern "C" float instNuGCutSceneTotalTime(struct instNUGCUTSCENE_s *icutscene);
 int ChangeLevel(int NextSlot, int FEndStart);
 
-extern CHARACTERATTRIB DAT_0063a7c0[6];
+extern CHARACTERATTRIB DAT_0063a7c0[13];
 extern NAMEID ColourList[];
 extern int DAT_0065250c;
 extern unsigned int DAT_0064eccc;
