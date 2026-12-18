@@ -1518,6 +1518,8 @@ void FPSPlayer::Jump() {
     float Time;
     float Sxz;
     float Ratio;
+    float Uxz;
+    float Uy;
     VuVec Rel;
 
     TargetId = AbilityTargetId;
@@ -1544,23 +1546,26 @@ void FPSPlayer::Jump() {
         if (DAT_00652ce8 != 0) {
             Rel.x = -Rel.x;
             Rel.z = -Rel.z;
-            Sxz = -Sxz;
             Ratio = -Ratio;
+            Sxz = -Sxz;
             Sy = Ratio;
         } else {
             Sy = Rel.y;
         }
         Time = NuFsqrt(DAT_006059e8 * Sxz * Sxz / ((Sy - Sxz * Ratio) + (Sy - Sxz * Ratio)));
-        Ratio = Ratio * Time;
+        Uy = Ratio * Time;
         if (DAT_00652ce8 != 0) {
-            Ratio = (Sxz / Time) * DAT_006059e8 + Ratio;
+            Uy = (Sxz / Time) * DAT_006059e8 + Uy;
         }
-        Time = Time / Sxz;
-        TerrChar()->Velocity.x = Rel.x * Time;
-        TerrChar()->Velocity.y = 0.0f * Time;
-        TerrChar()->Velocity.z = Time * Rel.z;
+        Uxz = Time / Sxz;
+        /* The original holds the velocity's address in edi from here (0x492cb5 lea edi,[esi+0x720]) and
+         * stores the three components through it (0x492cc1, 0x492ccb, 0x492cd2) before passing it on. */
+        VuVec *Vel = &TerrChar()->Velocity;
+        Vel->x = Rel.x * Uxz;
+        Vel->y = 0.0f * Uxz;
+        Vel->z = Uxz * Rel.z;
         MegaJumpVelocity = TerrChar()->Velocity;
-        VuVecScaleAccum(&TerrChar()->Velocity, (VuVec *)&v010, Ratio);
+        VuVecScaleAccum(Vel, (VuVec *)&v010, Uy);
         MegaJumpVelocity = TerrChar()->Velocity;
         ForcedVelocityScale = 0.0f;
         ForcedVelocity = *(VuVec *)&v000;
@@ -1685,14 +1690,12 @@ int MaskCount;
 void FPSPlayer::RotateMasksTo(int Character) {
     int NewMasks[7];
     int NumMasks;
-    int Indx;
     int i;
     int OldCount;
     int Count;
     int Position;
 
     Position = -1;
-    NumMasks = 0;
     Count = 0;
     for (i = 0; i < 7; i++) {
         if (Character == TheMasks[i].character) {
@@ -1700,18 +1703,18 @@ void FPSPlayer::RotateMasksTo(int Character) {
             break;
         }
     }
-    Indx = Position;
-    if (Indx >= 7) {
-        Indx -= 7;
+    NumMasks = 0;
+    if (Position >= 7) {
+        Position -= 7;
     }
     for (i = 0; i < 7; i++) {
-        if (TheMasks[Indx].character != -1 && CharacterDeathTime[TheMasks[Indx].character] == 0.0f) {
-            NewMasks[NumMasks] = TheMasks[Indx].character;
+        if (TheMasks[Position].character != -1 && CharacterDeathTime[TheMasks[Position].character] == 0.0f) {
+            NewMasks[NumMasks] = TheMasks[Position].character;
             NumMasks++;
         }
-        Indx++;
-        if (Indx >= 7) {
-            Indx -= 7;
+        Position++;
+        if (Position >= 7) {
+            Position -= 7;
         }
     }
     for (i = 0; i < NumMasks; i++) {
@@ -2183,17 +2186,17 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     }
     Zamors[0] += ZamorQuantity;
     memset(&Init, 0, sizeof(Init));
-    Init.NumRandomLego = Quantity;
     Init.Mtx = (VuMtx *)&TerrMtx();
-    Init.BaseImpulse = &Impulse;
+    Init.NumRandomLego = Quantity;
     Init.Radius = ((TargetInfo *)Target)->Radius;
     Init.RadiusYScale = ((TargetInfo *)Target)->RadiusYScale;
+    Init.BaseTime = 0.8f * TimeTakesToDie;
     Init.InstantCollect = 0;
     Init.ImpScaleXZMin = 0.3f;
     Init.ImpScaleXZMax = 0.5f;
     Init.ImpScaleYMin = 3.0f;
     Init.ImpScaleYMax = 3.0f;
-    Init.BaseTime = 0.8f * TimeTakesToDie;
+    Init.BaseImpulse = &Impulse;
     for (i = 0; i < 3; i++) {
         Init.NumZamorSpheres[i] = Zamors[i];
     }
@@ -2943,19 +2946,10 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     JustEnteredFreeLook = 0;
     InsideContext = 0;
     ForcedDirectionScale = 0.0f;
-    ForcedDirection.w = 1.0f;
-    ForcedDirection.x = 0.0f;
-    ForcedDirection.y = 0.0f;
-    ForcedDirection.z = 0.0f;
+    ForcedDirection.Set(0.0f, 0.0f, 0.0f);
     ForcedVelocityScale = 0.0f;
-    ForcedVelocity.w = 1.0f;
-    ForcedVelocity.x = 0.0f;
-    ForcedVelocity.y = 0.0f;
-    ForcedVelocity.z = 0.0f;
-    Resolved.w = 1.0f;
-    Resolved.x = 0.0f;
-    Resolved.y = 0.0f;
-    Resolved.z = 0.0f;
+    ForcedVelocity.Set(0.0f, 0.0f, 0.0f);
+    Resolved.Set(0.0f, 0.0f, 0.0f);
     TerrChar()->EdgeCollision = 1;
     JustJumpHeld = 0;
     CrouchAimMode = 0;

@@ -144,9 +144,9 @@ inline VuVec &VuVec::operator=(const VuVec &v) {
 
 // FUNCTION: BIONICLE 0x4056e0
 inline VuVec &VuVec::operator+=(const VuVec &b) {
-    x = b.x + x;
-    y = b.y + y;
-    z = b.z + z;
+    x += b.x;
+    y += b.y;
+    z += b.z;
     return *this;
 }
 

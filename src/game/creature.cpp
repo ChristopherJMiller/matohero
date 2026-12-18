@@ -793,17 +793,15 @@ void Creature::ProcessBegin() {
     }
     TERRCHAR(this).ProcessBegin();
     UpdateApiObject();
-    CPad.movedir.x = 0.0f;
-    CPad.movedir.y = 0.0f;
-    CPad.movedir.z = 0.0f;
-    CPad.movedir.w = 1.0f;
+    CPad.movedir.Set(0.0f, 0.0f, 0.0f);
     CPad.speed = 0.0f;
     CPad.attacks = 0;
     RequiresReflection = 0;
     MadeANoise = 0;
-    NuMtxCopyInline((NUMTX *)&RenderMtx, (NUMTX *)&TERRCHAR(this).Mtx);
-    ((VuVec *)&RenderMtx.m[3][0])->VuVec::VuVec(GetFootPos());
-    RenderMtx.m[3][3] = 1.0f;
+    VuMtx *rm = &RenderMtx;
+    NuMtxCopyInline((NUMTX *)rm, (NUMTX *)&TERRCHAR(this).Mtx);
+    ((VuVec *)&rm->m[3][0])->VuVec::VuVec(GetFootPos());
+    rm->m[3][3] = 1.0f;
     *(VuVec *)&RenderMtx.m[0][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[1][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[2][0] *= cdata->SCALE;
@@ -829,9 +827,7 @@ void Creature::ProcessBegin() {
         JitterVec.y = NuRandFloatRange(-amount, amount);
         JitterVec.z = NuRandFloatRange(-amount, amount);
         JitterVec.w = 0.0f;
-        RenderMtx.m[3][0] += JitterVec.x;
-        RenderMtx.m[3][1] += JitterVec.y;
-        RenderMtx.m[3][2] += JitterVec.z;
+        *(VuVec *)&RenderMtx.m[3][0] += JitterVec;
     }
     if (DAT_006517c0->GetReflectionMtx(*(VuVec *)&TERRCHAR(this).Mtx.m[3][0], RenderMtx, ReflectionMtx) != 0) {
         RequiresReflection = 1;
@@ -2239,7 +2235,6 @@ struct DYNPATHINFO {
 void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, char creature_set) {
     void *aisys;
     aisys = *(void **)(DAT_0064dc80 + 0x10);
-    VuVec v;
     DYNROW *row;
 
     ApiFlags0 |= 0x400;
@@ -2292,40 +2287,25 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
         }
     }
     Set = creature_set;
-    v.x = TERRCHAR(this).RadiusOffset.x + pos.x;
-    v.y = TERRCHAR(this).RadiusOffset.y + pos.y;
-    v.z = TERRCHAR(this).RadiusOffset.z + pos.z;
-    VuVec NewPos = v;
+    VuVec NewPos = pos + TERRCHAR(this).RadiusOffset;
     TERRCHAR(this).SetPos(NewPos, yrot);
     field_424 = 0;
     room_id = (short)NuPortalWhichRoom(*(NUGSCN **)(DAT_006509e8 + 0xc), &ApiPos);
     on_screen = 1;
-    RootMove.x = 0.0f;
-    RootMove.y = 0.0f;
-    RootMove.z = 0.0f;
-    RootMove.w = 1.0f;
-    RootOldPos[0].x = 0.0f;
-    RootOldPos[0].y = 0.0f;
-    RootOldPos[0].z = 0.0f;
-    RootOldPos[0].w = 1.0f;
-    RootOldPos[1].x = 0.0f;
-    RootOldPos[1].y = 0.0f;
-    RootOldPos[1].z = 0.0f;
-    RootOldPos[1].w = 1.0f;
+    RootMove.Set(0.0f, 0.0f, 0.0f);
+    RootOldPos[0].Set(0.0f, 0.0f, 0.0f);
+    RootOldPos[1].Set(0.0f, 0.0f, 0.0f);
     RootAnimState[0] = -1;
     RootAnimState[1] = -1;
     RootAnimTime[0] = 0.0f;
     AnimSetAuto = -1;
     RootAnimTime[1] = 0.0f;
     AnimSet = 0;
-    TERRCHAR(this).Velocity.x = 0.0f;
-    TERRCHAR(this).Velocity.y = 0.0f;
-    TERRCHAR(this).Velocity.z = 0.0f;
-    TERRCHAR(this).Velocity.w = 1.0f;
-    DeathAnimState = -1;
+    TERRCHAR(this).Velocity.Set(0.0f, 0.0f, 0.0f);
     Facing = (short)yrot;
-    Health = MaxHealth;
     LastHitFlag = 0;
+    DeathAnimState = -1;
+    Health = MaxHealth;
     LastHitBy = NULL;
     TimeLastHit = 0.0f;
     DeathTime = 0.0f;
@@ -2333,18 +2313,15 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     AIGravityAccel = -19.6f;
     CruisingHeight = 0.0f;
     MovementMode = 0;
-    FollowingSpline = NULL;
     AimUp = *(VuVec *)&v010;
+    FollowingSpline = NULL;
     ContactDamage = NULL;
     ContactDamageTime = 0.0f;
     ClampTurnSpeed = 0.0f;
     FireCount = 0;
     HiddenNode = NULL;
     DestroyImmediately = 0;
-    CPad.facedir.x = 0.0f;
-    CPad.facedir.y = 0.0f;
-    CPad.facedir.z = 1.0f;
-    CPad.facedir.w = 1.0f;
+    CPad.facedir.Set(0.0f, 0.0f, 1.0f);
     theCreatureManager->m_SharedInfo[cdata->id].NumActive++;
 }
 
@@ -3575,19 +3552,18 @@ void Creature::UpdateAnimState() {
 
         if (ApiDead != 0) {
             if (Flying != 0 && TERRCHAR(this).OnGround == 0 && DeathFallMode >= 0) {
-                id = DeathFallMode;
+                PushStateInl(&AnimQueue, DeathFallMode, 10, 2, 0.5f, -1);
             } else {
-                id = DeathAnimState;
+                PushStateInl(&AnimQueue, DeathAnimState, 10, 2, 0.5f, -1);
             }
-            AnimQueue.PushRaw(1, 0, id, 2, 0.5f, CreatureData::m_Anims[10].priority);
         }
-        if (Constracting == 0) {
+        if (Constracting != 0) {
+            PushAnimInl(&AnimQueue, 0, 0x14, 2, 0.5f, -1);
+        } else {
             if (Magnetised != 0 || ContextMove != 0 || (id = (this->*(*(MoveAnimFn *)cdata->MoveAnimFn))()) == -1) {
                 id = 1;
             }
-            AnimQueue.PushRaw(0, AnimSet, id, 0, 0.5f, AnimPriority(id));
-        } else {
-            AnimQueue.PushRaw(0, 0, 0x14, 2, 0.5f, CreatureData::m_Anims[0x14].priority);
+            PushAnimInl(&AnimQueue, AnimSet, id, 0, 0.5f, -1);
         }
     }
     AnimQueue.Process(cdata, CharInst);
@@ -3756,9 +3732,7 @@ void Creature::UpdateTerrChar() {
     *(VuVec *)&RenderMtx.m[0][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[1][0] *= cdata->SCALE;
     *(VuVec *)&RenderMtx.m[2][0] *= cdata->SCALE;
-    RenderMtx.m[3][0] += JitterVec.x;
-    RenderMtx.m[3][1] = JitterVec.y + RenderMtx.m[3][1];
-    RenderMtx.m[3][2] = JitterVec.z + RenderMtx.m[3][2];
+    *(VuVec *)&RenderMtx.m[3][0] += JitterVec;
     RenderMtx.m[0][3] = 0.0f;
     RenderMtx.m[1][3] = 0.0f;
     RenderMtx.m[2][3] = 0.0f;
@@ -3879,9 +3853,9 @@ void Creature::ChooseOpponent() {
         }
     }
     if ((!CutCameraActive(theCutSceneManager) || theCutSceneManager->m_CamPanning == 0) && nearest != NULL) {
+        ai_opponent = (char *)nearest + 0x28;
         ai_opponent_rng = nearest_dist;
         ai_flags |= 0x800;
-        ai_opponent = (char *)nearest + 0x28;
         Opponent = nearest;
         if ((theCreatureManager->m_LOSTable[m_id] & ((unsigned __int64)1 << nearest->m_id)) != 0) {
             AimTime = FRAMETIME + AimTime;
