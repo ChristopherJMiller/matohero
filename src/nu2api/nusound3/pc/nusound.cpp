@@ -1511,67 +1511,67 @@ int SoundQueue::FillBuffer(int bytes, int flags) {
         }
         hr = buffer->Lock(write_position, bytes, &p1, &n1, &p2, &n2, 0);
     }
-    if (hr < 0) {
-        return bytes;
-    }
-    if (n1 < (DWORD)bytes) {
-        buffer->Unlock(p1, 0, p2, 0);
-    } else {
-        if ((flags & 1) != 0) {
-            done = 0;
-        } else if (done != 0) {
-            hr = reader->Read(p1, done, &got);
-            if (hr < 0) {
-                read_position = reader->GetSize();
+    if (hr >= 0) {
+        if (n1 < (DWORD)bytes) {
+            buffer->Unlock(p1, 0, p2, 0);
+        } else {
+            if ((flags & 1) != 0) {
                 done = 0;
-                hr = buffer->Stop();
-                if (hr >= 0) {
-                    state = 0;
-                }
-            } else if (got != (DWORD)done) {
-                read_position = reader->GetSize();
-                done = 0;
-                hr = buffer->Stop();
-                if (hr >= 0) {
-                    state = 0;
+            } else if (done != 0) {
+                hr = reader->Read(p1, done, &got);
+                if (hr < 0) {
+                    read_position = reader->GetSize();
+                    done = 0;
+                    hr = buffer->Stop();
+                    if (hr >= 0) {
+                        state = 0;
+                    }
+                } else if (got != (DWORD)done) {
+                    read_position = reader->GetSize();
+                    done = 0;
+                    hr = buffer->Stop();
+                    if (hr >= 0) {
+                        state = 0;
+                    }
                 }
             }
-        }
-        if ((this->flags & 1) != 0) {
-            if (done < bytes) {
-                do {
-                    if (reader->file != NULL) {
-                        reader->current_sample = reader->start_sample;
-                    }
-                    read_position = 0;
-                    chunk = PCMIN(bytes - done, reader->GetSize() - read_position);
-                    hr = reader->Read((char *)p1 + done, chunk, &got);
-                    if (hr < 0 || got != (DWORD)chunk) {
-                        read_position = reader->GetSize();
-                        memset(p1, 0, bytes);
-                        if (buffer->Stop() >= 0) {
-                            state = 0;
+            if ((this->flags & 1) != 0) {
+                if (done < bytes) {
+                    do {
+                        if (reader->file != NULL) {
+                            reader->current_sample = reader->start_sample;
                         }
-                        done = chunk;
-                        break;
-                    }
-                    done += chunk;
-                    if (done >= bytes) {
-                        done = chunk;
-                        break;
-                    }
-                } while (1);
+                        read_position = 0;
+                        chunk = PCMIN(bytes - done, reader->GetSize() - read_position);
+                        hr = reader->Read((char *)p1 + done, chunk, &got);
+                        if (hr < 0 || got != (DWORD)chunk) {
+                            read_position = reader->GetSize();
+                            memset(p1, 0, bytes);
+                            if (buffer->Stop() >= 0) {
+                                state = 0;
+                            }
+                            done = chunk;
+                            break;
+                        }
+                        done += chunk;
+                        if (done >= bytes) {
+                            done = chunk;
+                            break;
+                        }
+                    } while (1);
+                }
+            } else if (done < bytes) {
+                memset((char *)p1 + done, 0, bytes - done);
             }
-        } else if (done < bytes) {
-            memset((char *)p1 + done, 0, bytes - done);
+            buffer->Unlock(p1, bytes, p2, 0);
         }
-        buffer->Unlock(p1, bytes, p2, 0);
+        EnterCriticalSection(&queue_lock);
+        read_position += done;
+        write_position = (write_position + bytes) % (sections * (int)format.nAvgBytesPerSec);
+        LeaveCriticalSection(&queue_lock);
+        return 1;
     }
-    EnterCriticalSection(&queue_lock);
-    read_position += done;
-    write_position = (write_position + bytes) % (sections * (int)format.nAvgBytesPerSec);
-    LeaveCriticalSection(&queue_lock);
-    return 1;
+    return bytes;
 }
 
 /* The stream thread: refills the ring buffer when its notifications fire and carries out

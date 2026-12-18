@@ -923,7 +923,7 @@ void SplineEditor::GenLinearPoints(int ix) {
     px = numPnts;
     for (kx = 0; kx < spline->numKnots; kx++) {
         knot = &Splines[ix].knots[kx];
-        Pnts[px].pos = knot->cp[0];
+        *(_VUVEC *)&Pnts[px].pos = *(_VUVEC *)&knot->cp[0]; // PS2's _VUVEC copy, as the original (0x52c3e3-0x52c403)
         if (theLevelEditor.Settings.SnapTerrain) {
             SnapTerrainHeight(&Pnts[px].pos, spline);
         }

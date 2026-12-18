@@ -182,7 +182,7 @@ void NuRainProcess(int paused) {
                     dist = NuWindRand() / scale * 3.0517578e-05f;
                     dist = (NU_COS_LUT(NuCamAngxEx) * 0.25f + 0.75f) * ((dist + 8.0f) * dist);
                     yoff = dist * 0.25f + 1.0f + NU_SIN_LUT(NuCamAngxEx);
-                    deb->mx = NU_COS_LUT(NuCamAngx) * 3.0f + NuWindRand() * 7.6295109e-06f - 0.25f;
+                    deb->mx = (NU_COS_LUT(NuCamAngx) * 3.0f + NuWindRand() * 7.6295109e-06f) - 0.25f;
                     deb->my = -15.0f;
                     deb->mz = NU_COS_LUT(NuCamAngx) * 3.0f + NuWindRand() * 7.6295109e-06f - 0.25f;
                     deb->x = global_camera.mtx._30 + NU_SIN_LUT(NuCamAngy + cone) * dist -

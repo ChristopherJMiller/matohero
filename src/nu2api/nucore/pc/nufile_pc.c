@@ -88,7 +88,7 @@ int NuPSFileOpen(char *filename, int flag) {
     char *mode;
     int fd;
 
-    mode = (char *)flag;
+    /* mode is left unset on the default path, as the original (0x56b634 reads the flag's own slot) */
     switch (flag) {
     case 0:
         // STRING: BIONICLE 0x5df464
