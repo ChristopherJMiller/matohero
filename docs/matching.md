@@ -4262,6 +4262,21 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 68 (2026-12-18).** Callee-first chains.
+    - **A stub array declared too short moves a loop's end bound to the next symbol:** the original's
+      `cmp edi,0x63cf20` (`&DAT_0063a7c0[6]`) printed as `DAT_0063fd10` in ours. Check an array's size against
+      the gap to the next global (0x63a7c0 + 13 * 0x690 = 0x63fd10). A diff line where the original has a plain
+      address and ours a different symbol is the sign; a scan of all diffs found four more, in game code.
+    - **A static's register convention is usually not what separates a caller:** of nine helpers whose entry
+      register reads looked different, six had the original's convention once read instruction by instruction
+      (a write of eax by `or eax,-1`, a `push ecx` that reserves a slot). Read the first instructions before
+      briefing a chain.
+    - **Which parameters a static gets in registers is not decided by parameter order, shift form, `const`,
+      `__restrict`, `noinline`, references or definition placement** (eduiDrawDisabled, MtxAdd: open). With
+      `(A, B, Out)` MSVC gave the last two registers; the original's three-register MtxAdd is not reached.
+    - **An unrolled loop's copies can group the same sum differently from each other** in the original
+      (FindBestSplineKVal: (y+x)+z in one copy, (y+z)+x in the others); no one source grouping gives them all.
+    - **`pgrep -f NAME` in a wait loop matches the loop itself and never ends:** wait on a pid or an output file.
   - **Round 67 (2026-12-17/18).** Sibling-led first passes.
     - **An exact sibling in the same file is the best guide to a register convention or a prologue:**
       eduiRenderGradBar's x, c0 and c1 arrive in edx, ecx and eax, which six argument orders had not given; its

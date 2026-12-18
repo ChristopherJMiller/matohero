@@ -2153,6 +2153,31 @@ portable platform layer for Linux.
     exception covers only that shape, so not taken).
   - **Smoke passed on main** with round 67's code (coverage 2861): NuPortalWhichRoom ran ours 41515 times,
     NuFileSeek 141.
+- **Round 68 (2026-12-18): callee-first chains.** Three workers took static helpers and their uncounted callers,
+  helper first (a static's register convention, chosen by MSVC from its body, decides every caller's argument
+  setup); a fourth took sibling-led first passes.
+  - **New count, +1 (6352 -> 6353 of 6789; exact 5956 -> 5958):** all from the sibling-led worker.
+    - **DAT_0063a7c0 holds 13 CHARACTERATTRIB entries, not 6:** 0x63a7c0 + 13 * 0x690 is 0x63fd10, the next
+      global, and 13 is the "no character" slot the code tests. A loop's end bound `&DAT_0063a7c0[6]` had
+      resolved to the next symbol in our link, and indices 6-12 ran past the array in a standalone build.
+      WeaponResidentManager::LoadAll and FaceResidentManager::LoadAll exact (both counted before as
+      effective), ProcessEvenWhenPaused effective.
+    - EllipseGeom::RayCast 80.8% -> 85.3% (the original inlines VuVec::operator= at one of its two sites).
+  - **The chains did not carry:** the convention scan's candidates mostly had the original's convention already
+    (FindNearestRTL, FindNearestFog, RefreshUI, charbaseDrawCylinder, drawSquare, eduiAddGradPickCFG); their
+    differences are local (temporary slots, store order). The real mismatches resisted: eduiDrawDisabled (the
+    original passes w, y, h in ecx, edx, eax and item, x on the stack; 24 parameter orders, 65 shift forms, the
+    PS2's types), MtxAdd (the original's third register parameter: noinline removed, placement, references,
+    const, restrict), AIScriptCheckReferenceScripts (ai in ebx and processor in esi, unsaved).
+  - **No behaviour difference** in any target, apart from the array's size. Held: FindBestSplineKVal (the
+    original's unrolled copies group one dot product differently from each other).
+  - **eduiDrawDisabled's parameters are not in the PS2's order** (ours `(item, x, w, h, y)`, the PS2
+    `(item, x, y, w, h)`): a November worker reordered them for score (93.92% against 91.71%), and the order
+    does not reproduce the original's register parameters either. A scan of all functions against the PS2
+    found three other deviations: CalculateRightIntersection (approved in round 56), AIScriptLoadAll (exact: the
+    PC callers push our order) and eduiAddGradPickCFG (both on the stack; the original's caller pushes our order).
+  - **Smoke passed on main** with round 68's code (coverage 2862): ProcessEvenWhenPaused ran ours 29462 times,
+    both LoadAll functions once.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6913,6 +6938,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-18 (after round 67), asked with the question tool: round 68 is callee-first chains**, with a
+  sibling-led worker; **the dead-local exception stays narrow** (not extended to an int flag copied to a second
+  register before a byte test, DisplayListPrintItems).
 - **2026-12-17 (after round 66), asked with the question tool: round 67 is sibling-led first passes** (the
   least-reviewed uncounted functions that have a close exact sibling in the same file).
 - **2026-12-17 (after round 65), asked with the question tool: round 66 is a mixed round again** (the
