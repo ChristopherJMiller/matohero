@@ -393,10 +393,10 @@ int ShaderGenWriteVertexOutput(PCEFFECTINFO *info, char *buf) {
         count = 1;
     }
     if ((info->flags & SHADERGEN_BUMPMAP) || (info->flags & SHADERGEN_EMBM)) {
+        uvs = (info->flags & 0x40000) ? 2 : 1;
         shadergen_flags_b8 = 1;
         count = 1;
         lights = 0;
-        uvs = (info->flags & 0x40000) ? 2 : 1;
         shadergen_flags_b4 |= 3;
         if (info->flags & 0x81) {
             lights = 3;
@@ -841,21 +841,21 @@ void ShaderGenWritePixelShader(char *buf, PCEFFECTINFO *info) {
         NuStrCat(buf, "\t//\tTexture pixel\n");
         // STRING: BIONICLE 0x5ef650
         NuStrCat(buf, "\tfloat2 wuv = pinput.UV01.xy;\n\tpoutput.Color[0] = tex2D(samplerWater, wuv);");
-        goto pixel_end;
+        NuStrCat(buf, "\n\n");
     } else if (!((info->flags & 0x104000) && water)) {
         if (info->flags & SHADERGEN_TEXTURES) {
             // STRING: BIONICLE 0x5ef634
             NuStrCat(buf, "\t//\tApply diffuse texture\n");
             // STRING: BIONICLE 0x5ef5c0
             NuStrCat(buf, "\tfloat2 duv = pinput.UV01.xy;\n\tpoutput.Color[0] = saturate((tex2D(samplerDiffuse, duv) * pinput.Color[0]) * 2.0f);");
+            NuStrCat(buf, "\n\n");
         } else {
             // STRING: BIONICLE 0x5ef5a0
             NuStrCat(buf, "\t//\tApply plain diffuse colour\n");
             // STRING: BIONICLE 0x5ef578
             NuStrCat(buf, "\tpoutput.Color[0] = pinput.Color[0];");
+            NuStrCat(buf, "\n\n");
         }
-    pixel_end:
-        NuStrCat(buf, "\n\n");
     }
     if (info->flags & SHADERGEN_MRT) {
         // STRING: BIONICLE 0x5eef38

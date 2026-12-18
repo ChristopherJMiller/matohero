@@ -226,11 +226,11 @@ void NuGScnUpdate(NUGSCN *scn, float dt) {
                 if (animdata != NULL) {
                     AnimEndTime = NuAnimEndFrameOld(animdata);
                     if (instanim->playing) {
-                        dtime = instanim->ltime + dt * instanim->tfactor;
-                        instanim->ltime = dtime;
+                        instanim->ltime += dt * instanim->tfactor;
+                        dtime = instanim->ltime;
                         if (instanim->waiting && dtime >= instanim->tfirst) {
                             instanim->waiting = 0;
-                            instanim->ltime = dtime - (instanim->tfirst - 1.0f);
+                            instanim->ltime -= instanim->tfirst - 1.0f;
                         }
                         if (instanim->waiting) {
                             goto eval;
@@ -238,7 +238,8 @@ void NuGScnUpdate(NUGSCN *scn, float dt) {
                         dtime = AnimEndTime + instanim->tinterval;
                         if (instanim->ltime >= dtime) {
                             if (instanim->repeating) {
-                                instanim->ltime -= NuFloor((instanim->ltime - 1.0f) / (dtime - 1.0f)) * (AnimEndTime + instanim->tinterval - 1.0f);
+                                dtime = (instanim->ltime - 1.0f) / (dtime - 1.0f);
+                                instanim->ltime -= NuFloor(dtime) * (AnimEndTime + instanim->tinterval - 1.0f);
                                 ltime = instanim->ltime;
                             } else {
                                 instanim->playing = 0;
@@ -752,29 +753,25 @@ void ReadVertexBuffers(NUFILE fh) {
     vbdata = base + hdr.vbdata;
     ibdata = base + hdr.ibdata;
     gscene->nvbs = hdr.nvbs;
-    if (hdr.nvbs == 0) {
-        gscene->vbs = NULL;
-    } else {
-        gscene->vbs = NuGScnBufferAllocAligned(hdr.nvbs * sizeof(void *), 4);
-    }
-    for (i = 0; i < hdr.nvbs; i++, vbdesc++) {
+    gscene->vbs = hdr.nvbs != 0 ? NuGScnBufferAllocAligned(hdr.nvbs * sizeof(void *), 4) : NULL;
+    for (i = 0; i < hdr.nvbs; i++) {
         PCFrameLock();
-        if (vbdesc->size != 0) {
-            d3dCreateVertexBuffer(vbdesc->size, 0, 0, 1, &gscene->vbs[i]);
+        if (vbdesc[i].size != 0) {
+            d3dCreateVertexBuffer(vbdesc[i].size, 0, 0, 1, &gscene->vbs[i]);
             ((NUGSCNBUFOBJ *)gscene->vbs[i])->lpVtbl->Lock(gscene->vbs[i], 0, 0, &vblock, 0);
-            memcpy(vblock, vbdata + vbdesc->offset, vbdesc->size);
+            memcpy(vblock, vbdata + vbdesc[i].offset, vbdesc[i].size);
             ((NUGSCNBUFOBJ *)gscene->vbs[i])->lpVtbl->Unlock(gscene->vbs[i]);
         }
         PCFrameUnlock();
     }
     gscene->nibs = hdr.nibs;
     gscene->ibs = hdr.nibs != 0 ? NuGScnBufferAllocAligned(hdr.nibs * sizeof(void *), 4) : NULL;
-    for (i = 0; i < hdr.nibs; i++, ibdesc++) {
+    for (i = 0; i < hdr.nibs; i++) {
         PCFrameLock();
-        if (ibdesc->size != 0) {
-            d3dCreateIndexBuffer(ibdesc->size, 0, 0x65, 1, &gscene->ibs[i], NULL); /* D3DFMT_INDEX16 */
+        if (ibdesc[i].size != 0) {
+            d3dCreateIndexBuffer(ibdesc[i].size, 0, 0x65, 1, &gscene->ibs[i], NULL); /* D3DFMT_INDEX16 */
             ((NUGSCNBUFOBJ *)gscene->ibs[i])->lpVtbl->Lock(gscene->ibs[i], 0, 0, &iblock, 0);
-            memcpy(iblock, ibdata + ibdesc->offset, ibdesc->size);
+            memcpy(iblock, ibdata + ibdesc[i].offset, ibdesc[i].size);
             ((NUGSCNBUFOBJ *)gscene->ibs[i])->lpVtbl->Unlock(gscene->ibs[i]);
         }
         PCFrameUnlock();

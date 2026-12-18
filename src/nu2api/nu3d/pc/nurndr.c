@@ -998,7 +998,6 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
     int mtx_done;
     int skin_render;
     NUMTX *skin_mtx;
-    NUMTX *m;
     int clip;
 
     skin_mtx = NULL;
@@ -1058,10 +1057,9 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
             layer_dwa = NULL;
         }
         if (hgobj->layers[layer].gobjs != NULL) {
-            m = mtx_array;
-            for (j = 0; j < hgobj->num_joints; j++, m++) {
+            for (j = 0; j < hgobj->num_joints; j++) {
                 if (hgobj->layers[layer].gobjs[j] != NULL) {
-                    NuMtxMulVU0(&mtx, m, wm);
+                    NuMtxMulVU0(&mtx, &mtx_array[j], wm);
                     clip = NuRndrGScnObjClipFlag((NUGOBJ *)hgobj->layers[layer].gobjs[j], &mtx, 0);
                     if (clip > 1) {
                         clip = 1;
@@ -1071,10 +1069,9 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
             }
         }
         if (hgobj->layers[layer].blend_gobjs != NULL) {
-            m = mtx_array;
-            for (j = 0; j < hgobj->num_joints; j++, m++) {
+            for (j = 0; j < hgobj->num_joints; j++) {
                 if (hgobj->layers[layer].blend_gobjs[j] != NULL) {
-                    NuMtxMulVU0(&mtx, m, wm);
+                    NuMtxMulVU0(&mtx, &mtx_array[j], wm);
                     clip = NuRndrGScnObjClipFlag((NUGOBJ *)hgobj->layers[layer].blend_gobjs[j], &mtx, 0);
                     if (clip > 1) {
                         clip = 1;
@@ -1905,6 +1902,7 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     if (result > 1.17549435e-38f) {
         md._01 = 0.0f;
         u = 1.0f / result;
+        md._21 = sldir.y;
         md._22 = sldir.z;
         md._00 = sldir.z * u;
         md._10 = sldir.y * u * sldir.x;
@@ -1916,8 +1914,8 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
         result = sldir.y;
         md._22 = 0.0f;
         md._11 = 0.0f;
+        md._21 = sldir.y;
     }
-    md._21 = sldir.y;
     md._30 = 0.5f;
     md._12 = -result;
     md._31 = 0.5f;

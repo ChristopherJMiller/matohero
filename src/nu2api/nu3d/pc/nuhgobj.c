@@ -251,7 +251,6 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
     void *vblock;
     void *iblock;
     int i;
-    NUGHGBUFPC *p;
 
     hdr = pptr->s32;
     vbdesc = (NUGHGBUFPC *)((char *)hdr + hdr[3]);
@@ -260,33 +259,27 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
     ibdata = (char *)hdr + hdr[7];
     hgobj->vertex_buffers = (void **)vbdesc;
     hgobj->num_vertex_buffers = hdr[0];
-    i = 0;
-    p = vbdesc;
-    while (i < hdr[0]) {
+    for (i = 0; i < hdr[0]; i++) {
         PCFrameLock();
-        if (p->size != 0) {
-            desc = *p;
+        if (vbdesc[i].size != 0) {
+            desc = vbdesc[i];
             d3dCreateVertexBuffer(desc.size, 0, 0, 1, &hgobj->vertex_buffers[i]);
             ((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Lock(hgobj->vertex_buffers[i], 0, 0, &vblock, 0);
             memcpy(vblock, vbdata + desc.offset, desc.size);
             ((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Unlock(hgobj->vertex_buffers[i]);
         }
         PCFrameUnlock();
-        i++, p++;
     }
-    i = 0;
-    p = ibdesc;
-    while (i < hdr[1]) {
+    for (i = 0; i < hdr[1]; i++) {
         PCFrameLock();
-        if (0 != p->size) {
-            desc = *p;
+        if (0 != ibdesc[i].size) {
+            desc = ibdesc[i];
             d3dCreateIndexBuffer(desc.size, 0, 0x65, 1, &hgobj->index_buffer, NULL); /* D3DFMT_INDEX16 */
             ((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Lock(hgobj->index_buffer, 0, 0, &iblock, 0);
             memcpy(iblock, ibdata + desc.offset, desc.size);
             ((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Unlock(hgobj->index_buffer);
         }
         PCFrameUnlock();
-        i++, p++;
     }
 }
 
@@ -295,6 +288,7 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
  * (nu3d/ps2/nuhgobj.c). */
 // FUNCTION: BIONICLE 0x545710
 void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
+    NUGOBJPC *g;
     NUGEOMPC *geom;
     NUPRIMPC *prim;
     NUPRIMPC *p;
@@ -303,13 +297,14 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
     int i;
     int *offp;
 
-    if (gobj == NULL) {
+    g = gobj;
+    if (g == NULL) {
         return;
     }
     do {
-        if (gobj->geoms != NULL) {
-            geom = (NUGEOMPC *)((char *)gobj->geoms + start.intaddr);
-            gobj->geoms = geom;
+        if (g->geoms != NULL) {
+            g->geoms = (NUGEOMPC *)((char *)g->geoms + start.intaddr);
+            geom = g->geoms;
             if (geom != NULL) {
                 do {
                     geom->mtl = hgo->mtls[geom->mtl_id];
@@ -347,9 +342,9 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
                 } while (geom != NULL);
             }
         }
-        if (gobj->faceongeoms != NULL) {
-            fg = (NUFACEONGEOMPC *)((char *)gobj->faceongeoms + start.intaddr);
-            gobj->faceongeoms = fg;
+        if (g->faceongeoms != NULL) {
+            g->faceongeoms = (NUFACEONGEOMPC *)((char *)g->faceongeoms + start.intaddr);
+            fg = g->faceongeoms;
             if (fg != NULL) {
                 do {
                     fg->mtl = hgo->mtls[fg->mtl_id];
@@ -362,12 +357,12 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
                 } while (fg != NULL);
             }
         }
-        if (gobj->next == NULL) {
+        if (g->next == NULL) {
             return;
         }
-        gobj->next = (NUGOBJPC *)((char *)gobj->next + start.intaddr);
-        gobj = gobj->next;
-    } while (gobj != NULL);
+        g->next = (NUGOBJPC *)((char *)g->next + start.intaddr);
+        g = g->next;
+    } while (g != NULL);
 }
 
 /* Points a geometry object chain's geometries at the object's Direct3D vertex buffers and

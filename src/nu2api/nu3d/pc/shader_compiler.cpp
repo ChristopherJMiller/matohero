@@ -27,8 +27,8 @@ ShaderNode *ShaderCompilerBase::ParseFile(const char *data, int length, ShaderCo
     if (buffer->capacity < len + offset) {
         buffer->Resize(len + offset);
     }
-    strncpy(buffer->buffer + offset, data, len);
     buffer->length = len + offset;
+    strncpy(buffer->buffer + offset, data, len);
     memset(buffer->buffer, ' ', offset);
     for (i = 0; i < offset; i += 100) {
         buffer->buffer[i] = '\n';
@@ -113,7 +113,7 @@ static void ShaderFormatFloat(char *dst, float v) {
 }
 
 // FUNCTION: BIONICLE 0x58e0f0
-static void ShaderFormatFloat2(const float *v, char *dst) {
+static void ShaderFormatFloat2(char *dst, const float *v) {
     // STRING: BIONICLE 0x5efe34
     sprintf(dst, "float2(%f, %f)", v[0], v[1]);
 }
@@ -218,16 +218,16 @@ void ShaderCompilerBase::ShaderParameterDefault(NUSHADERMTLDESC *desc, int id, c
         ShaderFormatFloat(out, DESC_FLOAT(desc, 0x9c));
         break;
     case 0x50:
-        ShaderFormatFloat2(desc->layer_uv[0], out);
+        ShaderFormatFloat2(out, desc->layer_uv[0]);
         break;
     case 0x51:
-        ShaderFormatFloat2(desc->layer_uv[1], out);
+        ShaderFormatFloat2(out, desc->layer_uv[1]);
         break;
     case 0x52:
-        ShaderFormatFloat2(desc->layer_uv[2], out);
+        ShaderFormatFloat2(out, desc->layer_uv[2]);
         break;
     case 0x53:
-        ShaderFormatFloat2(desc->layer_uv[3], out);
+        ShaderFormatFloat2(out, desc->layer_uv[3]);
         break;
     }
 }
@@ -253,10 +253,12 @@ STAGE0_FLAG(14, b14)
 STAGE0_FLAG(17, b17)
 STAGE0_FLAG(18, b18)
 STAGE0_FLAG(19, extra_pass)
-/* The same test where the original's chain leaves no result temporary. */
+/* The same test where the original's chain leaves no result temporary: the bool form of
+ * HasNoVariantAndFlag, which shifts and masks the bit (shr ecx, 0x11; and ecx, 1 at
+ * 0x58f171) where `stage == 0 && bit` tests the mask in place. */
 #define STAGE0_FLAG_AND(N, FIELD) \
-    static __inline int Stage0Flag##N##And(PC_SHADER_MATERIAL_FILTER_VIEW *f) { \
-        return f->stage == 0 && f->desc->fb.FIELD; \
+    static __inline bool Stage0Flag##N##And(PC_SHADER_MATERIAL_FILTER_VIEW *f) { \
+        return f->stage != 0 ? false : f->desc->fb.FIELD; \
     }
 STAGE0_FLAG_AND(17, b17)
 STAGE0_FLAG_AND(9, b9)
@@ -268,7 +270,7 @@ static __inline int NoVariantAndFlag(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
     if (f->stage != 0) {
         return 0;
     }
-    if (f->desc->bits.group_b) {
+    if (f->desc->bits.flag6 || f->desc->bits.flag7) {
         return 1;
     }
     return 0;
@@ -309,22 +311,16 @@ static __inline int Greater(int a, int b) {
     r = a > b;
     return r;
 }
-static __inline int Stage0SpecularUV(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
-    if (f->stage == 0) {
-        return Greater(f->desc->unknown_038[4], f->parameter);
-    }
-    return false;
+static __inline bool Stage0SpecularUV(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
+    return f->stage != 0 ? false : (f->desc->unknown_038[4] > f->parameter);
 }
 /* The filter's pass bit, as an inline on the loaded flags (the original's shr; test al, 1). */
 static __inline bool FilterPassBit(int v) {
     return ((unsigned)v >> 6) & 1;
 }
 
-static __inline int Stage0UVSets(PC_SHADER_MATERIAL_FILTER_VIEW *f, int n) {
-    if (f->stage == 0) {
-        return BitsUVSets(f->desc->bits, n);
-    }
-    return false;
+static __inline bool Stage0UVSets(PC_SHADER_MATERIAL_FILTER_VIEW *f, int n) {
+    return f->stage != 0 ? false : ((int)f->desc->bits.uvsets >= n);
 }
 
 /* Adds the definitions a shader of the filter view needs: the shader model, the vertex
@@ -653,7 +649,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         }
     }
     if (env || Stage0Flag3(filter) || Stage0Flag10(filter)) {
-        if (Flag2(desc->fb)) {
+        if (Flag2(filter->desc->fb)) {
             // STRING: BIONICLE 0x5efff0
             definitions->AddDefinition("FRESNEL_STAGE", NULL, 0);
         }
@@ -727,7 +723,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     definitions->AddDefinition(
         // STRING: BIONICLE 0x5efee0
         "BIONICLE_WARM_COLOR_HACK", NULL, 0);
-    if (!BitsPlain(desc->bits) && filter->stage == 0 && model != 1) {
+    if (!BitsPlain(filter->desc->bits) && filter->stage == 0 && model != 1) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5efebc
             "FOG_STAGE",
@@ -744,7 +740,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             // STRING: BIONICLE 0x5efe9c
             "PACKED_TANGENT", NULL, 0);
     }
-    if ((signed char)desc->unknown_100 < 0) {
+    if (desc->bits.flag7) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5efe88
             "PACKED_BITANGENT", NULL, 0);

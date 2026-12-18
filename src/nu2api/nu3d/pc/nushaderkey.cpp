@@ -51,10 +51,7 @@ static __inline int Greater(int a, int b) {
 }
 
 static __inline bool Stage0Greater(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
-    if (f->stage == 0) {
-        return Greater(f->desc->unknown_038[4], f->parameter);
-    }
-    return false;
+    return f->stage != 0 ? false : (f->desc->unknown_038[4] > f->parameter);
 }
 
 #define DESC_BYTE(d, off) (((unsigned char *)(d))[off])
@@ -73,7 +70,7 @@ void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIE
     desc = filter->desc;
     memset(k, 0, sizeof(k));
     k[0xc] = 1;
-    if (filter->stage == 0 && desc->bits.group_b) {
+    if (filter->stage == 0 && (desc->bits.flag6 || desc->bits.flag7)) {
         k[0x18] = (DESC_BYTE(desc, 0x47) != 0) + 1;
     } else {
         k[0x18] = 0;

@@ -23,23 +23,24 @@ static __inline bool IsF24(const NUSHADERDESCBITS &b) {
 static __inline bool IsSkin0(const NUSHADERDESCBITS &b) {
     return b.skin0;
 }
-static __inline int HasUVSets(const NUSHADERDESCBITS &b, int n) {
-    int r;
+/* Whether a plain pass's description has n UV sets: the same `stage != 0 ? false : (...)` as
+ * HasNoVariantAndFlag, which gives the original's 32-bit result tested as a byte (xor ebx, ebx;
+ * setge bl; test bl, bl at 0x58de57). */
+static __inline bool HasUVSets(PC_SHADER_MATERIAL_FILTER_VIEW *v, int n) {
+    return v->stage != 0 ? false : ((int)v->desc->bits.uvsets >= n);
+}
 
-    r = (int)b.uvsets >= n;
-    return r;
+/* The extra-pass bit of a plain pass's description, as an int (the original's `and eax, 1` at
+ * 0x58dce6 where a bool gives `test al, 1`; it reads the view's own stage and desc, as
+ * shader_compiler.cpp's Stage0Flag16 does). */
+static __inline int Stage0ExtraPass(PC_SHADER_MATERIAL_FILTER_VIEW *v) {
+    return v->stage == 0 ? v->desc->fb.extra_pass : 0;
 }
 
 /* True for the plain pass of a description with one of the flags in bits 6 and 7. */
 // FUNCTION: BIONICLE 0x58cd20
 bool PC_SHADER_MATERIAL_FILTER_VIEW::HasNoVariantAndFlag(void) {
-    if (stage != 0) {
-        return false;
-    }
-    if (desc->bits.group_b) {
-        return true;
-    }
-    return false;
+    return stage != 0 ? false : (desc->bits.flag6 || desc->bits.flag7);
 }
 
 /* True if the vertex format has skin weights (bits 16 and 17) and the alternative skin
@@ -57,37 +58,20 @@ bool PC_SHADER_MATERIAL_FILTER_VIEW::HasVertexSkinAlt(void) {
  * the shader needs from them. */
 // FUNCTION: BIONICLE 0x58dc50
 void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, int material, unsigned int f, int param) {
-    int a;
-    int c;
     unsigned int extra;
-    int b;
 
     unknown_04 = material;
+    desc = d;
     flags = f;
     parameter = param;
-    extra = f & 0x10;
     stage = f & 3;
-    desc = d;
-    a = extra && (d->bits.group_a || d->fb.blend) && !IsPlain(d->bits);
-    unknown_10 = a;
-    b = (f & 0x20) && !IsPlain(d->bits);
-    c = stage == 0;
-    unknown_18 = c;
-    unknown_14 = b;
-    if (extra || a) {
-        c = 2;
-    }
-    unknown_18 = c;
-    if (stage == 0) {
-        if (IsExtraPass(d->fb)) {
-            c = 2;
-        }
-    }
-    unknown_18 = c;
-    if (b) {
-        c = 3;
-    }
-    unknown_18 = c;
+    extra = f & 0x10;
+    unknown_10 = extra && (d->bits.group_a || d->fb.blend) && !IsPlain(d->bits);
+    unknown_14 = (f & 0x20) && !IsPlain(d->bits);
+    unknown_18 = stage == 0;
+    unknown_18 = (extra || unknown_10) ? 2 : unknown_18;
+    unknown_18 = Stage0ExtraPass(this) ? 2 : unknown_18;
+    unknown_18 = unknown_14 ? 3 : unknown_18;
 }
 
 /* True if layer 0 to 3 of the description is in use (layer 0 unless its bit 15 is set; the
@@ -148,16 +132,16 @@ int PC_SHADER_MATERIAL_FILTER_VIEW::GetVertexFlags(void) {
     if ((skin || f.skin1) && !f.skin_alt) {
         r |= 2;
     }
-    if (stage == 0 && HasUVSets(f, 1)) {
+    if (HasUVSets(this, 1)) {
         r |= 4;
     }
-    if (stage == 0 && HasUVSets(f, 2)) {
+    if (HasUVSets(this, 2)) {
         r |= 8;
     }
-    if (stage == 0 && HasUVSets(f, 3)) {
+    if (HasUVSets(this, 3)) {
         r |= 0x10;
     }
-    if (stage == 0 && f.group_b) {
+    if (stage == 0 && (f.flag6 || f.flag7)) {
         r |= 0x20;
     }
     if ((skin || f.skin1) && f.skin_alt) {

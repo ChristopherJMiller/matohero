@@ -485,7 +485,6 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
     unsigned int passes;
     int n;
     unsigned int i;
-    int offset;
     PCEFFECT *fx;
     ID3DXEffect *effect;
     NUGEOMPRIM *prim;
@@ -516,11 +515,10 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
         if (item->unknown_20->nverts != 0) {
             effect = pc_effects[item->effect].effect;
             effect->Begin(&passes, 1);
-            offset = 0;
             for (n = 0; n < item->unknown_30; n++) {
                 fx = &pc_effects[item->effect];
                 fx->effect->SetMatrix(fx->params[PCFX_MTXWORLD].handle,
-                                      (D3DMATRIX *)((char *)item->unknown_1c + offset));
+                                      (D3DMATRIX *)&((NUMTX *)item->unknown_1c)[n]);
                 if (alphas != NULL) {
                     v[3] = alphas[n];
                 }
@@ -532,7 +530,6 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
                                             prim->primcount);
                     effect->EndPass();
                 }
-                offset += 0x40;
             }
             effect->End();
             PCEffectEnd(item, NULL, NULL);
@@ -591,11 +588,11 @@ extern "C" void PCRndrDrawItemMorph(NURNDRITEM *item) {
         d3dSetIndices((void *)item->unknown_20->ib);
     }
     if (PCEffectBegin(item, NULL, NULL) != 2) {
+        effect = pc_effects[item->effect].effect;
         prim = item->unknown_20->prim;
-        fx = &pc_effects[item->effect];
-        effect = fx->effect;
         blend = MORPH(item)->blend;
-        if (effect->SetFloatArray(fx->params[PCFX_MORPHBLENDFACTOR].handle, blend, n) != 0) {
+        fx = &pc_effects[item->effect];
+        if (fx->effect->SetFloatArray(fx->params[PCFX_MORPHBLENDFACTOR].handle, blend, n) != 0) {
             fx->effect->SetFloatArray(fx->params[PCFX_MORPHBLENDFACTOR].handle, blend, n);
         }
         fx = &pc_effects[item->effect];

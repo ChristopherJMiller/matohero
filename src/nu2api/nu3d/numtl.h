@@ -206,7 +206,8 @@ typedef struct NUSHADERDESCBITS {
     unsigned int f0 : 2;
     unsigned int group_a : 2;
     unsigned int f4 : 2;
-    unsigned int group_b : 2;
+    unsigned int flag6 : 1; /* the two tested together are `flag6 || flag7` in the original */
+    unsigned int flag7 : 1;
     unsigned int f8 : 1;
     unsigned int uvsets : 2;
     unsigned int f11 : 5;
