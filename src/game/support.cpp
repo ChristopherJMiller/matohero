@@ -259,9 +259,7 @@ __inline void GenSplineGetPointInline(void *Source, splinetype Type, int AllPoin
         case SPLINE_STANDARD: {
             NUVEC *p = &((NUVEC *)((NUGSPLINE *)Source)->pts)[Indx];
 
-            Point->x = p->x;
-            Point->y = p->y;
-            Point->z = p->z;
+            *(NUVEC *)Point = *p;
             Point->w = 0.0f;
             return;
         }
@@ -995,7 +993,7 @@ void FindSplineMtx(BIOSPLINE *Spline, float KVal, VuVec *Upwards, VuMtx *Mtx, in
     VuVec Dir;
 
     FindSplineDirection(Spline, KVal, &Dir, Linear);
-    *MROW(1) = *Upwards;
+    *(_VUVEC *)MROW(1) = *(_VUVEC *)Upwards;
     NuVecCross((NUVEC *)MROW(0), (NUVEC *)MROW(1), (NUVEC *)&Dir);
     NuVecNorm((NUVEC *)MROW(0), (NUVEC *)MROW(0));
     MROW(0)->w = 1.0f;
@@ -1010,24 +1008,23 @@ void FindSplineMtx(BIOSPLINE *Spline, float KVal, VuVec *Upwards, VuMtx *Mtx, in
 // FUNCTION: BIONICLE 0x4a59e0
 void FindSplineMtx_90(BIOSPLINE *Spline, float KVal, VuVec *Upwards, VuMtx *Mtx, int Linear) {
     VuVec Dir;
-    VuVec *Row0;
-    VuVec *Row1;
-    VuVec *Row2;
+    VuVec *v0;
 
     FindSplineDirection(Spline, KVal, &Dir, Linear);
-    Row0 = (VuVec *)Mtx->m[0];
-    Row1 = (VuVec *)Mtx->m[1];
-    Row2 = (VuVec *)Mtx->m[2];
     Dir.x = -Dir.x;
     Dir.y = -Dir.y;
     Dir.z = -Dir.z;
-    *Row1 = *Upwards;
-    NuVecCross((NUVEC *)Row2, (NUVEC *)&Dir, (NUVEC *)Row1);
-    NuVecNorm((NUVEC *)Row2, (NUVEC *)Row2);
-    Row2->w = 1.0f;
-    NuVecCross((NUVEC *)Row0, (NUVEC *)Row1, (NUVEC *)Row2);
+    *(_VUVEC *)MROW(1) = *(_VUVEC *)Upwards;
+    NuVecCross((NUVEC *)MROW(2), (NUVEC *)&Dir, (NUVEC *)MROW(1));
+    v0 = MROW(2);
+    NuVecNorm((NUVEC *)v0, (NUVEC *)v0);
+    v0->w = 1.0f;
+    NuVecCross((NUVEC *)MROW(0), (NUVEC *)MROW(1), (NUVEC *)MROW(2));
     FindBestSplinePoint(Spline, KVal, (VuVec *)Mtx->m[3], Linear);
-    TidyMtx(Mtx);
+    Mtx->m[0][3] = 0.0f;
+    Mtx->m[1][3] = 0.0f;
+    Mtx->m[2][3] = 0.0f;
+    Mtx->m[3][3] = 1.0f;
 }
 
 /* The point count through the holder alone (a NULL Data falls into the inner function's own

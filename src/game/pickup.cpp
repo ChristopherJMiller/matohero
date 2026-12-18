@@ -11,6 +11,7 @@
 #include "gui/guimaker/guimaker.h"
 extern "C" {
 #include "gamelib/audio.h"
+#include "nuvu0.h"
 }
 
 extern "C" {
@@ -426,8 +427,10 @@ void PickupManager::AddLegoCount(VuMtx *Mtx, VuVec *Vel, NUHSPECIAL *Obj, NUMTL 
     }
 }
 
+/* A plain 16-byte copy (the PS2's _VUVEC), not VuVec::operator=: the original copies the source pointer to
+ * a second register and moves the four words through one (0x48c973). */
 static __inline void SetTrans(VuMtx *m, VuVec &v) {
-    *(VuVec *)&m->m[3][0] = v;
+    *(_VUVEC *)&m->m[3][0] = *(_VUVEC *)&v;
 }
 
 // FUNCTION: BIONICLE 0x48c8f0
@@ -534,6 +537,7 @@ void PickupManager::GenerateDynamicEllipse_(VuMtx *Mtx, int Quantity, VuVec *Bas
     VuMtx LocalMtx;
     VuVec Impulse;
     VuVec Temp;
+    VuVec AngVel;
     int Type;
     int MaxQuantity;
     float fx, fy, fz, fMag, s;
@@ -616,7 +620,7 @@ void PickupManager::GenerateDynamicEllipse_(VuMtx *Mtx, int Quantity, VuVec *Bas
                 LocalMtx.m[2][2] = LocalMtx.m[2][2] * MASKLAUNCHSCALE;
             }
             if (i < MaxQuantity) {
-                LaunchDynLegoBlock(Type, &LocalMtx, Impulse, Impulse, NuRandFloat() + BaseTime - 1.0f, 0, InstantCollect, Unique);
+                LaunchDynLegoBlock(Type, &LocalMtx, Impulse, AngVel, NuRandFloat() + BaseTime - 1.0f, 0, InstantCollect, Unique);
             } else {
                 AddLegoCount(&LocalMtx, &Impulse, &TheEffectsManager->LegoObj[Type], TheEffectsManager->EffectMtl[0], Type, Unique);
             }
@@ -1263,23 +1267,24 @@ void PickupManager::CalcFaceMtx(VuMtx *DestMtx, VuMtx *SourceMtx, int ScaleIt) {
     NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
     VuVec *Row2;
     Row2 = (VuVec *)&DestMtx->m[2][0];
-    *Row2 = VuVec(Dir.x, Dir.y, Dir.z);
+    Dir.w = 1.0f;
+    *(_VUVEC *)Row2 = *(_VUVEC *)&Dir;
     Row1 = (VuVec *)&DestMtx->m[1][0];
-    *Row1 = *(VuVec *)&v010;
+    *(_VUVEC *)Row1 = *(_VUVEC *)&v010;
     NuVecCross((NUVEC *)DestMtx, (NUVEC *)Row1, (NUVEC *)Row2);
     VuMtxMul(DestMtx, &LegoStaticDrawMtx[0], DestMtx);
     if (ScaleIt != 0) {
         DestMtx->m[0][0] = MASKSCALEVAL * DestMtx->m[0][0];
         DestMtx->m[0][1] = MASKSCALEVAL * DestMtx->m[0][1];
         DestMtx->m[0][2] = MASKSCALEVAL * DestMtx->m[0][2];
-        DestMtx->m[1][1] = DestMtx->m[1][1] * MASKSCALEVAL;
-        DestMtx->m[1][2] = MASKSCALEVAL * DestMtx->m[1][2];
         DestMtx->m[1][0] = MASKSCALEVAL * DestMtx->m[1][0];
-        DestMtx->m[2][0] = MASKSCALEVAL * DestMtx->m[2][0];
-        DestMtx->m[2][1] = MASKSCALEVAL * DestMtx->m[2][1];
-        DestMtx->m[2][2] = MASKSCALEVAL * DestMtx->m[2][2];
+        DestMtx->m[1][1] = MASKSCALEVAL * DestMtx->m[1][1];
+        DestMtx->m[1][2] = MASKSCALEVAL * DestMtx->m[1][2];
+        Row2->x = MASKSCALEVAL * Row2->x;
+        Row2->y = MASKSCALEVAL * Row2->y;
+        Row2->z = MASKSCALEVAL * Row2->z;
     }
-    *(VuVec *)&DestMtx->m[3][0] = *SrcPos;
+    *(_VUVEC *)&DestMtx->m[3][0] = *(_VUVEC *)SrcPos;
     DestMtx->m[0][3] = 0.0f;
     DestMtx->m[1][3] = 0.0f;
     DestMtx->m[2][3] = 0.0f;
@@ -2014,7 +2019,6 @@ extern int LegoAmount[3];
 void PickupManager::GenerateDynamicEllipse(DYNAMICPICKUPINIT *InitData) {
     int InstantCollect;
     int Temp;
-    int Health, Gold;
 
 #define CLAMP100(field) \
     Temp = (field); \
@@ -2030,18 +2034,10 @@ void PickupManager::GenerateDynamicEllipse(DYNAMICPICKUPINIT *InitData) {
     CLAMP100(InitData->NumZamorSpheres[1])
     CLAMP100(InitData->NumZamorSpheres[2])
 #undef CLAMP100
-    Health = 100;
-    if (InitData->NumHealth <= 100) {
-        Health = InitData->NumHealth;
-    }
-    Gold = InitData->NumGoldHealth;
-    InitData->NumHealth = Health;
-    if (Gold > 100) {
-        Gold = 100;
-    }
-    InitData->NumGoldHealth = Gold;
-    if (Gold != 0 && DAT_00652cbc->PlayerHealth > 30.0f) {
-        InitData->NumHealth = Gold + Health;
+    InitData->NumHealth = InitData->NumHealth > 100 ? 100 : InitData->NumHealth;
+    InitData->NumGoldHealth = InitData->NumGoldHealth > 100 ? 100 : InitData->NumGoldHealth;
+    if (InitData->NumGoldHealth != 0 && DAT_00652cbc->PlayerHealth > 30.0f) {
+        InitData->NumHealth += InitData->NumGoldHealth;
         InitData->NumGoldHealth = 0;
     }
     if (DAT_00652cbc->PlayerHealth > 50.0f) {

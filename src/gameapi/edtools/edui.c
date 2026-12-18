@@ -1439,16 +1439,18 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
     if ((pad->paddata & 4) && (pad->paddata & 8)) {
         if (s->start <= 0.0f && s->rng + s->start >= 0.0f) {
             s->actval = 0.0f;
+            s->timer = 60;
+            s->val = (s->actval - s->start) / s->rng;
+            if (s->OnChange) {
+                s->OnChange(m, item, pad->paddata);
+            }
         } else if (s->start <= 1.0 && s->rng + s->start >= 1.0) {
             s->actval = 1.0f;
-        } else {
-            rep_timer = 30;
-            return 0;
-        }
-        s->timer = 60;
-        s->val = (s->actval - s->start) / s->rng;
-        if (s->OnChange) {
-            s->OnChange(m, item, pad->paddata);
+            s->timer = 60;
+            s->val = (s->actval - s->start) / s->rng;
+            if (s->OnChange) {
+                s->OnChange(m, item, pad->paddata);
+            }
         }
         rep_timer = 30;
         return 0;
@@ -1465,7 +1467,7 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         } else {
             s->actval = s->actval - dynascale * s->granularity / 2.0;
         }
-        scale = (float)(int)(s->actval / (dynascale * s->granularity)) * s->granularity * dynascale;
+        scale = ((float)(int)(s->actval / (dynascale * s->granularity)) * dynascale) * ((EDUIITEM_SLIDER *)item)->granularity;
         s->actval = scale;
     } else if (pad->paddata & 8) {
         if (rep_timer - 1 < 0) {
@@ -1479,7 +1481,7 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
         } else {
             s->actval = s->actval - dynascale * s->granularity / 2.0;
         }
-        scale = (float)(int)(s->actval / (dynascale * s->granularity)) * s->granularity * dynascale;
+        scale = ((float)(int)(s->actval / (dynascale * s->granularity)) * dynascale) * ((EDUIITEM_SLIDER *)item)->granularity;
         s->actval = scale;
     } else {
         rep_timer = 30;
@@ -2052,7 +2054,11 @@ static unsigned int eduicbProcessTextPick(EDUIMENU *m, EDUIITEM *item, float fra
         if (up_pressed) {
             tp->y--;
             if (tp->y < 0) {
-                tp->y = tp->clipbuffer ? 5 : 3;
+                if (tp->clipbuffer) {
+                    tp->y = 5;
+                } else {
+                    tp->y = 3;
+                }
             }
         }
         if (left_pressed && tp->y < 4) {
@@ -2354,7 +2360,7 @@ void eduiCreateMessageMenu(EDUIMENU *menu, char *message, int flag) {
 /* Opens the gradient picker's menu: the colour (or an edit button), add, delete, copy and
  * paste. */
 // FUNCTION: BIONICLE 0x4fc050
-static void eduiAddGradPickCFG(EDUIITEM *i, EDUIMENU *m) {
+static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
     EDUIITEM *cp;
 
     // STRING: BIONICLE 0x5dbbc8
@@ -2412,61 +2418,60 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
         ((EDUIITEM_GRADPICK *)item)->cbOnChange(m, item, pad->paddata);
     }
     if (pad->paddata_db & 0x40) {
-        eduiAddGradPickCFG(item, m);
+        eduiAddGradPickCFG(m, item);
         return 0;
     }
     if (((EDUIITEM_GRADPICK *)item)->pick == NULL) {
         ((EDUIITEM_GRADPICK *)item)->pick = ((EDUIITEM_GRADPICK *)item)->stages;
     }
     gs = ((EDUIITEM_GRADPICK *)item)->pick;
-    if (gs == NULL) {
-        return 0;
-    }
-    if (pad->paddata_db & 0x8000) {
-        if (gs->prev) {
-            ((EDUIITEM_GRADPICK *)item)->pick = gs->prev;
-        }
-        return 1;
-    } else if (pad->paddata_db & 0x2000) {
-        if (gs->succ) {
-            ((EDUIITEM_GRADPICK *)item)->pick = gs->succ;
-        }
-        return 1;
-    } else {
-        {
-            if (pad->paddata & 0xa000) {
-                return 1;
-            }
-            minval = 0.0f;
-            maxval = 1.0f;
+    if (gs != NULL) {
+        if (pad->paddata_db & 0x8000) {
             if (gs->prev) {
-                minval = gs->prev->pos;
+                ((EDUIITEM_GRADPICK *)item)->pick = gs->prev;
             }
+            return 1;
+        } else if (pad->paddata_db & 0x2000) {
             if (gs->succ) {
-                maxval = gs->succ->pos;
+                ((EDUIITEM_GRADPICK *)item)->pick = gs->succ;
             }
-            ladj = pad->l2_alg;
-            radj = pad->r2_alg;
-            if (pad->l1_alg) {
-                ladj = pad->l1_alg;
-            }
-            if (pad->r1_alg) {
-                radj = pad->r1_alg;
-            }
-            if (ladj != 0) {
-                gs->pos = minval > gs->pos - (float)ladj / 15360.0f ? minval : gs->pos - (float)ladj / 15360.0f;
-                ((EDUIITEM_GRADPICK *)item)->timer = 60;
-                return 0;
-            } else {
-                if (radj == 0) {
-                    return 0;
+            return 1;
+        } else {
+            {
+                if (pad->paddata & 0xa000) {
+                    return 1;
                 }
-                gs->pos = maxval < (float)radj / 15360.0f + gs->pos ? maxval : (float)radj / 15360.0f + gs->pos;
-                ((EDUIITEM_GRADPICK *)item)->timer = 60;
-                return 0;
+                minval = 0.0f;
+                maxval = 1.0f;
+                if (gs->prev) {
+                    minval = gs->prev->pos;
+                }
+                if (gs->succ) {
+                    maxval = gs->succ->pos;
+                }
+                ladj = pad->l2_alg;
+                radj = pad->r2_alg;
+                if (pad->l1_alg) {
+                    ladj = pad->l1_alg;
+                }
+                if (pad->r1_alg) {
+                    radj = pad->r1_alg;
+                }
+                if (ladj != 0) {
+                    gs->pos = minval > gs->pos - (float)ladj / 15360.0f ? minval : gs->pos - (float)ladj / 15360.0f;
+                    ((EDUIITEM_GRADPICK *)item)->timer = 60;
+                    return 0;
+                } else {
+                    if (radj == 0) {
+                        return 0;
+                    }
+                    gs->pos = maxval < (float)radj / 15360.0f + gs->pos ? maxval : (float)radj / 15360.0f + gs->pos;
+                    ((EDUIITEM_GRADPICK *)item)->timer = 60;
+                }
             }
         }
     }
+    return 0;
 }
 
 /* A gradient picker item. */

@@ -2593,6 +2593,21 @@ int edrtlAddBurnout(NUVEC *pos) {
     return -1;
 }
 
+/* Clears a burnout set's burns. The PS2 has this out of line (0x2daa00, before edrtlRemoveBurnout); the PC
+ * has no copy and expands it in edrtlBurnoutFileLoad (0x4f52cb), where the PS2's entry lists its `set` and
+ * `i` as locals. */
+__inline void edrtlResetBurnset(BURNSET *set) {
+    int i;
+
+    if (set != NULL) {
+        for (i = 0; i < 32; i++) {
+            set->burn[i].active = 0;
+        }
+        set->burns_used = 0;
+        set->nearest_burn = -1;
+    }
+}
+
 // FUNCTION: BIONICLE 0x4efd70
 void edrtlRemoveBurnout(int ix) {
     if (edrtl_edit_burnset->burn[ix].active) {
@@ -3568,8 +3583,6 @@ void edrtlBurnoutFileLoad(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
     char level_save_directory[256];
     char level_save_name[256];
     char level_save_extension[256];
-    BURNSET *set;
-    int i;
 
     if (edbits_level_save_directory[0] == '\0') {
         sprintf(level_save_directory, ".");
@@ -3587,14 +3600,7 @@ void edrtlBurnoutFileLoad(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
         strcpy(level_save_extension, edbits_level_save_extension);
     }
     sprintf(fullname, "%s\\%s.%s", level_save_directory, level_save_name, level_save_extension);
-    set = edrtl_edit_burnset;
-    if (set != NULL) {
-        for (i = 0; i < 32; i++) {
-            set->burn[i].active = 0;
-        }
-        set->burns_used = 0;
-        set->nearest_burn = -1;
-    }
+    edrtlResetBurnset(edrtl_edit_burnset);
     if (NuFileExists(fullname)) {
         edrtlBurnoutLoadSet(fullname, edrtl_edit_burnset);
     }
