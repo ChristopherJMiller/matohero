@@ -2585,7 +2585,9 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
         scene->SetFilterMask(lastMask - 1);
     }
     Ray.Normal = ray;
-    Ray.Origin = upOffset;
+    /* A plain 16-byte copy (the PS2's _VUVEC), not VuVec::operator=: the original copies upOffset through three rotating
+     * registers at 0x40a075-0x40a0b7. */
+    *(_VUVEC *)&Ray.Origin = *(_VUVEC *)&upOffset;
     Ray.Length = tofi;
     Ray.MinTime = 0.0f;
     Ray.MaxTime = tofi;

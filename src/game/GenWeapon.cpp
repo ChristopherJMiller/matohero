@@ -465,7 +465,9 @@ void GenWeapon::Render() {
     ProcessPoiTrackingEffects();
     if (gui_input_blocked_65251c != 0 && CharInst != NULL) {
         vuTemp.Set(CharInst->mtx._30, CharInst->mtx._31, CharInst->mtx._32);
-        vuCam = *(VuVec *)(DAT_0063a2cc + 0x140);
+        /* A plain 16-byte copy (the PS2's _VUVEC), not VuVec::operator=: the original loads the source fields through
+         * the pointer register (the DAT_0063a2cc copy at 0x454220-0x454257). */
+        *(_VUVEC *)&vuCam = *(_VUVEC *)(DAT_0063a2cc + 0x140);
         ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)(&vuTemp, 0.1f, 0x800000ff, 1, 2, 2500.0f);
         ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)(&vuCam, 0.2f, 0x80ff0000, 1, 2, 2500.0f);
     }
