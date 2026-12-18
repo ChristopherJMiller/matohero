@@ -1327,7 +1327,7 @@ void PickupManager::Render(int Flags) {
     int i, j;
     int Flash[7];
     float Sin;
-    short AngX;
+    short AngX[1]; /* an array: the original keeps the PS2's short in a word slot (mov word [esp+0xc], 0x48c05b/0x48c076) */
     DynLegoBlock *p;
     LEGOSTATIC *Static;
     VuMtx FaceMtx;
@@ -1349,10 +1349,10 @@ void PickupManager::Render(int Flags) {
     NuMtxSetRotationY((NUMTX *)&LegoStaticDrawMtx[0], NewDrawAngY[0]);
     NuMtxRotateX((NUMTX *)&LegoStaticDrawMtx[0], 0x71c);
     NuMtxRotateY((NUMTX *)&LegoStaticDrawMtx[0], -NewDrawAngY[0]);
-    AngX = (short)(Sin * 1820.0f);
+    AngX[0] = (short)(Sin * 1820.0f);
     for (i = 1; i < 5; i++) {
-        NewDrawAngX[i] = AngX;
-        NuMtxSetRotationX((NUMTX *)&LegoStaticDrawMtx[i], AngX);
+        NewDrawAngX[i] = AngX[0];
+        NuMtxSetRotationX((NUMTX *)&LegoStaticDrawMtx[i], AngX[0]);
         NuMtxRotateY((NUMTX *)&LegoStaticDrawMtx[i], NewDrawAngY[i]);
     }
     for (i = 0; i < 32; i++) {
@@ -1863,7 +1863,7 @@ void PickupManager::Slot30() {
     int i, j;
     int Flash[7];
     float Sin;
-    short AngX;
+    short AngX[1]; /* an array: the original keeps the PS2's short in a word slot (mov word [esp+0xc], 0x48c05b/0x48c076) */
     DynLegoBlock *p;
     LEGOSTATIC *Static;
     VuMtx FaceMtx;
@@ -1879,10 +1879,10 @@ void PickupManager::Slot30() {
     NuMtxSetRotationY((NUMTX *)&LegoStaticDrawMtx[0], NewDrawAngY[0]);
     NuMtxRotateX((NUMTX *)&LegoStaticDrawMtx[0], 0x71c);
     NuMtxRotateY((NUMTX *)&LegoStaticDrawMtx[0], -NewDrawAngY[0]);
-    AngX = (short)(Sin * 1820.0f);
+    AngX[0] = (short)(Sin * 1820.0f);
     for (i = 1; i < 5; i++) {
-        NewDrawAngX[i] = AngX;
-        NuMtxSetRotationX((NUMTX *)&LegoStaticDrawMtx[i], AngX);
+        NewDrawAngX[i] = AngX[0];
+        NuMtxSetRotationX((NUMTX *)&LegoStaticDrawMtx[i], AngX[0]);
         NuMtxRotateY((NUMTX *)&LegoStaticDrawMtx[i], NewDrawAngY[i]);
     }
     for (i = 0; i < 32; i++) {

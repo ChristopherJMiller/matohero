@@ -3272,8 +3272,10 @@ void Creature::GenerateLegoParts() {
     InitPickups.NumZamorSpheres[0] = cdata->NumZamorspheres[i];
     InitPickups.NumZamorSpheres[1] = cdata->NumZamorspheres[i + 1];
     InitPickups.NumZamorSpheres[2] = cdata->NumZamorspheres[i + 2];
-    if (cdata->LegoMaskPickup != 0) {
-        InitPickups.MaskType = cdata->LegoMaskPickup + 99;
+    /* The original loads the field once into esi, tests it, then adds (0x40d8ad, 0x40d8bf). */
+    int lm = cdata->LegoMaskPickup;
+    if (lm != 0) {
+        InitPickups.MaskType = lm + 99;
         if (DAT_00652cbc != NULL && InitPickups.MaskType == 0x6a && DAT_006517c0->FinalBossPositionsActive != 0) {
             InitPickups.Mtx = &DAT_006517c0->FinalBossPositions[1];
             DAT_00652cbc->SetPlayerToFinalPosition();
