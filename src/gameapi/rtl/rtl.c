@@ -3484,15 +3484,15 @@ static int edrtlProcFog(float frametime, NUPAD *ctlpad) {
             }
             if (ctl[ctl_ix][7] & ctlpad->paddata_db) {
                 curr_fog = SelectNextFog();
-            } else {
-                if ((ctl[ctl_ix][6] & ctlpad->paddata_db) == 0) {
+                if (curr_fog != NULL) {
+                    edcamSetPos(&curr_fog->pos);
                     return 0;
                 }
+            } else if (ctl[ctl_ix][6] & ctlpad->paddata_db) {
                 curr_fog = SelectPrevFog();
-            }
-            if (curr_fog != NULL) {
-                edcamSetPos(&curr_fog->pos);
-                return 0;
+                if (curr_fog != NULL) {
+                    edcamSetPos(&curr_fog->pos);
+                }
             }
         } else {
             edcamMoveEx(ctlpad, frametime);

@@ -52,7 +52,10 @@ void NuPPUnpack(char *paddr, char *waddr) {
     XA0.bP += 4;
     /* The header's first word goes on the work stack under a 0 count, which the loop at
      * the end pops. The count is always 0, so MSVC drops the loop and the header store.
-     * The original also keeps the 0 store (and so `work`), which this doesn't. */
+     * The original keeps the 0 store (lea eax, [esp+0x8e]; mov word ptr [eax], 0 at
+     * 0x56d33e) and so `work` and the cookie: the stack pointer is moved as an integer
+     * (`XSP.l -= 2`, the 68000's subq), which hides where it points; `*--XSP.hP = 0` is
+     * dropped as a dead store into `work`. */
     XSP.bP = work + 128;
     XD0.l = XA0.bP[0];
     XD1.l = XA0.bP[1];
@@ -65,7 +68,8 @@ void NuPPUnpack(char *paddr, char *waddr) {
     XD0.l |= TEMP.l;
     XD0.l |= EXT.l;
     *XSP.lP = XD0.l;
-    *--XSP.hP = 0;
+    XSP.l -= 2;
+    *XSP.hP = 0;
     INPUT.bP = XA0.bP + 14;
     EXT.l = 1;
     REFILL();

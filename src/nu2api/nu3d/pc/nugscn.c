@@ -855,6 +855,12 @@ void FixDisplayListBuffers(NUDISPLAYSCENE *ds) {
         case 0x82:
             FixGeomCallBuffers(item->next);
             break;
+        case 0x8f:
+            /* Nothing to fix. A second case that leaves by `continue` gives the original's
+             * `movzx eax, al; sub eax, 0x82; jne` (0x549ba0); one case alone, or extra cases
+             * that `break`, give `cmp al, 0x82`. Which type the original names is not known:
+             * 0x8f is FixDisplayScene's third case. */
+            continue;
         }
     }
 }

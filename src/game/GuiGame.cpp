@@ -6412,22 +6412,25 @@ void RadarManager::AddBlip(DynLegoBlock *mask) {
             if (Game.LevelsAvailable->LevelTypeSlot[index] == 0) {
                 blip->type = 0xc;
                 switch (Zone) {
-                case 8:
-                    colour = 5;
-                    break;
-                case 7:
-                    colour = 2;
-                    break;
-                case 6:
-                    colour = 3;
-                    break;
-                case 5:
-                    colour = 4;
+                case 3:
+                    colour = 0;
                     break;
                 case 4:
                     colour = 1;
                     break;
-                case 3:
+                case 5:
+                    colour = 4;
+                    break;
+                case 6:
+                    colour = 3;
+                    break;
+                case 7:
+                    colour = 2;
+                    break;
+                case 8:
+                    colour = 5;
+                    break;
+                default:
                     colour = 0;
                     break;
                 }
@@ -6443,38 +6446,44 @@ void RadarManager::AddBlip(DynLegoBlock *mask) {
                 case 4:
                     colour = 3;
                     break;
+                case 5:
+                    colour = 1;
+                    break;
                 case 6:
                     colour = 2;
+                    break;
+                case 7:
+                    colour = 0;
                     break;
                 case 8:
                     colour = 3;
                     break;
-                case 5:
-                    colour = 1;
-                    break;
-                case 7:
+                default:
                     colour = 0;
                     break;
                 }
             } else if (3 == Game.LevelsAvailable->LevelTypeSlot[index]) {
                 blip->type = 0xc;
                 switch (Zone) {
-                case 8:
-                    colour = 5;
-                    break;
-                case 7:
-                    colour = 2;
-                    break;
-                case 6:
-                    colour = 3;
-                    break;
-                case 5:
-                    colour = 4;
+                case 3:
+                    colour = 0;
                     break;
                 case 4:
                     colour = 1;
                     break;
-                case 3:
+                case 5:
+                    colour = 4;
+                    break;
+                case 6:
+                    colour = 3;
+                    break;
+                case 7:
+                    colour = 2;
+                    break;
+                case 8:
+                    colour = 5;
+                    break;
+                default:
                     colour = 0;
                     break;
                 }

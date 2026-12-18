@@ -517,26 +517,15 @@ void AiLocatorGroupSys::Reset(AISYS_s *aisys) {
     int i;
     int j;
     AiLocatorGroup *group;
-    LOCATORGROUPDEF *def;
 
     memset(this, 0, sizeof(*this) - 4);
     ngroups = 0;
-    i = 0;
-    if (LocatorGroupDefs->names != NULL) {
-        def = LocatorGroupDefs;
-        do {
-            LocatorGroupDefs[i].id = ngroups;
-            group = CreateLocatorGroup(def->names[0]);
-            j = 0;
-            if (def->names[0] != NULL) {
-                do {
-                    group->AddLocators(aisys, def->names[j]);
-                    j++;
-                } while (def->names[j] != NULL);
-            }
-            i++;
-            def = &LocatorGroupDefs[i];
-        } while (def->names != NULL);
+    for (i = 0; LocatorGroupDefs[i].names != NULL; i++) {
+        LocatorGroupDefs[i].id = ngroups;
+        group = CreateLocatorGroup(LocatorGroupDefs[i].names[0]);
+        for (j = 0; LocatorGroupDefs[i].names[j] != NULL; j++) {
+            group->AddLocators(aisys, LocatorGroupDefs[i].names[j]);
+        }
     }
 }
 
