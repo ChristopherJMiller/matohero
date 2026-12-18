@@ -1175,13 +1175,14 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
                 }
                 return FLT_MAX;
             }
-            if (sroute->remap_full2reduced[nodeix] >= sroute->nnodes || sroute->remap_full2reduced[toix] >= sroute->nnodes) {
-                if (pdist != NULL) {
-                    *pdist = FLT_MAX;
-                }
-                return FLT_MAX;
+            /* The PS2 build warns here (NuWarning at 0x2af9f8), sets cnxix to 255 and joins the test below
+             * (0x2afb18), so this failure has no result-pointer block of its own; the original's slot order
+             * (dist below pdist, 0x4db353/0x4db357) counts one block fewer than a separate return gives. */
+            if (sroute->remap_full2reduced[nodeix] < sroute->nnodes && sroute->remap_full2reduced[toix] < sroute->nnodes) {
+                cnxix = sroute->routes[sroute->remap_full2reduced[nodeix]][sroute->remap_full2reduced[toix]];
+            } else {
+                cnxix = 255;
             }
-            cnxix = sroute->routes[sroute->remap_full2reduced[nodeix]][sroute->remap_full2reduced[toix]];
         } else {
             cnxix = path->routes[nodeix][toix];
         }

@@ -1086,7 +1086,7 @@ void InitGuiGame() {
 
 /* The status screen's completion medal for the level just played (the pending completion state). */
 // FUNCTION: BIONICLE 0x456bb0
-void GUI_GetStatusCompleteIcon(GUIWindow *caller, void *destination, int param) {
+void GUI_GetStatusCompleteIcon(GUIWindow *caller, VARIPTR destination, int param) {
     int c;
 
     if (theGuiMaker != NULL && Game.LevelsAvailable != NULL) {
@@ -1096,19 +1096,19 @@ void GUI_GetStatusCompleteIcon(GUIWindow *caller, void *destination, int param) 
         }
         switch (c) {
         case 1:
-            *(GUIIcon **)destination = Icon_disc_blue;
+            *(GUIIcon **)destination.voidptr = Icon_disc_blue;
             break;
         case 2:
-            *(GUIIcon **)destination = Icon_disc_bronze;
+            *(GUIIcon **)destination.voidptr = Icon_disc_bronze;
             break;
         case 3:
-            *(GUIIcon **)destination = Icon_disc_silver;
+            *(GUIIcon **)destination.voidptr = Icon_disc_silver;
             break;
         case 4:
-            *(GUIIcon **)destination = Icon_disc_gold;
+            *(GUIIcon **)destination.voidptr = Icon_disc_gold;
             break;
         default:
-            *(GUIIcon **)destination = Icon_disc_blue;
+            *(GUIIcon **)destination.voidptr = Icon_disc_blue;
             break;
         }
     }
@@ -1119,23 +1119,23 @@ void GUI_GetStatusCompleteIcon(GUIWindow *caller, void *destination, int param) 
 static int StatusLastComplete = -1;
 
 // FUNCTION: BIONICLE 0x456c40
-void GUI_GetStatusLastCompleteIcon(GUIWindow *caller, void *destination, int param) {
+void GUI_GetStatusLastCompleteIcon(GUIWindow *caller, VARIPTR destination, int param) {
     if (theGuiMaker != NULL && Game.LevelsAvailable != NULL && StatusLastComplete >= 0) {
         switch (StatusLastComplete) {
         case 1:
-            *(GUIIcon **)destination = Icon_disc_blue;
+            *(GUIIcon **)destination.voidptr = Icon_disc_blue;
             break;
         case 2:
-            *(GUIIcon **)destination = Icon_disc_bronze;
+            *(GUIIcon **)destination.voidptr = Icon_disc_bronze;
             break;
         case 3:
-            *(GUIIcon **)destination = Icon_disc_silver;
+            *(GUIIcon **)destination.voidptr = Icon_disc_silver;
             break;
         case 4:
-            *(GUIIcon **)destination = Icon_disc_gold;
+            *(GUIIcon **)destination.voidptr = Icon_disc_gold;
             break;
         default:
-            *(GUIIcon **)destination = NULL;
+            *(GUIIcon **)destination.voidptr = NULL;
             break;
         }
     }
@@ -4684,6 +4684,7 @@ void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param) {
     int Indx;
     int Option;
     NUCOLOUR32 col;
+    VARIPTR tempVp;
 
     if (theGuiMaker == NULL || caller == NULL) {
         return;
@@ -4698,7 +4699,8 @@ void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param) {
     } else if (Indx < 10) {
         icon = Icon_acheiveStar;
     } else if (Indx < 12) {
-        GUI_GetStatusCompleteIcon(NULL, &tempBuff, 0);
+        tempVp.voidptr = &tempBuff;
+        GUI_GetStatusCompleteIcon(NULL, tempVp, 0);
         icon = tempBuff;
     }
     if (MaskCans[Indx].state == 7) {
@@ -4834,10 +4836,12 @@ void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param) {
             }
         }
         if (Indx <= 11) {
+            VARIPTR tempVp2;
             GUIIcon *tempBuff2;
 
             tempBuff2 = NULL;
-            GUI_GetStatusLastCompleteIcon(NULL, &tempBuff2, 0);
+            tempVp2.voidptr = &tempBuff2;
+            GUI_GetStatusLastCompleteIcon(NULL, tempVp2, 0);
             if (tempBuff2 == NULL) {
                 theGuiMaker->DrawBox(0.0f, 0.0f, caller->w, caller->h, 0.0f, 0.0f, 0.0f, 0x20000000,
                                      icon->image->mtl);
@@ -8404,9 +8408,9 @@ void GUI_AddGameSpecificQueries(GUIMaker *pGUIMaker) {
     // STRING: BIONICLE 0x5d1a54
     list->NewQuery("GetStatusComplete", GUI_GetStatusComplete);
     // STRING: BIONICLE 0x5d1a3c
-    list->NewQuery("GetStatusCompleteIcon", GUI_GetStatusCompleteIcon);
+    list->NewQuery("GetStatusCompleteIcon", (GUIQUERYFN *)GUI_GetStatusCompleteIcon);
     // STRING: BIONICLE 0x5d1a20
-    list->NewQuery("GetStatusLastCompleteIcon", GUI_GetStatusLastCompleteIcon);
+    list->NewQuery("GetStatusLastCompleteIcon", (GUIQUERYFN *)GUI_GetStatusLastCompleteIcon);
     // STRING: BIONICLE 0x5d1a10
     list->NewQuery("MemActiveSlot", GUI_MemActiveSlot);
     // STRING: BIONICLE 0x5d19fc
