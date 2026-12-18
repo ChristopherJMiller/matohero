@@ -1404,7 +1404,7 @@ void CreatureManager::ProcessPush() {
             if (h1 + ppos.y > cpos.y - h2 && ppos.y - h1 < h2 + cpos.y) {
                 dv = ppos - cpos;
                 dv.y = 0.0f;
-                d2 = dv.x * dv.x + dv.z * dv.z;
+                d2 = dv[0] * dv[0] + dv[2] * dv[2];
                 mindist = ctc->Radius + ptc->Radius;
                 mindist += mindist;
                 if (d2 < mindist * mindist) {
@@ -1416,7 +1416,7 @@ void CreatureManager::ProcessPush() {
                     if (player->ApiPushPriority < creature1->ApiPushPriority) {
                         total_vel = ptc->Velocity + ctc->Velocity;
                         total_rspeed = total_vel.Magnitude();
-                        if (0.0f < total_rspeed) {
+                        if (total_rspeed > 0.0f) {
                             total_rspeed = 1.0f / total_rspeed;
                         }
                         float pmag = ptc->Velocity.Magnitude();
@@ -1450,7 +1450,7 @@ void CreatureManager::ProcessPush() {
                 if (h1 + creature1->GetPos().y > creature2->GetPos().y - h2 && creature1->GetPos().y - h1 < h2 + creature2->GetPos().y) {
                     dv = creature1->GetPos() - creature2->GetPos();
                     dv.y = 0.0f;
-                    d2 = dv.x * dv.x + dv.z * dv.z;
+                    d2 = dv[0] * dv[0] + dv[2] * dv[2];
                     mindist = ((TerrainCharacter *)creature2->TerrCharMem)->Radius + ((TerrainCharacter *)creature1->TerrCharMem)->Radius;
                     mindist += mindist;
                     if (d2 < mindist * mindist) {

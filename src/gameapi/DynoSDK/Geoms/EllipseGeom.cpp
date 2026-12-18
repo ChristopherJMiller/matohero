@@ -37,12 +37,20 @@ void EllipseGeom::Render() {
 }
 
 /* VuVec::operator= expanded: the original inlines it for RayCast's first result and calls the
- * out-of-line copy (0x41d8d0) for the second (0x5aab62). */
+ * out-of-line copy (0x41d8d0) for the second (0x5aab62). The inlined copy goes through a
+ * vector temporary: the original keeps its x and y on the x87 stack (fld at 0x5aab25 and
+ * 0x5aab2a) and stores its z and w to the stack (0x5aab32, 0x5aab4f), in the slot the
+ * subtraction's result then reuses. */
 static __forceinline void CopyVec(VuVec &d, const VuVec &v) {
-    d.x = v.x;
-    d.y = v.y;
-    d.z = v.z;
-    d.w = v.w;
+    VuVec t;
+    t.x = v.x;
+    t.y = v.y;
+    t.z = v.z;
+    t.w = v.w;
+    d.x = t.x;
+    d.y = t.y;
+    d.z = t.z;
+    d.w = t.w;
 }
 
 // FUNCTION: BIONICLE 0x5aa980

@@ -553,15 +553,12 @@ void PickupManager::GenerateDynamicEllipse_(VuMtx *Mtx, int Quantity, VuVec *Bas
         }
         for (i = 0; i < Quantity; i++) {
             if (LEGORINGMODE != 0) {
-                Temp.x = 0.0f;
-                Temp.y = 0.0f;
-                Temp.z = Radius;
-                Temp.w = 1.0f;
+                Temp.Set(0.0f, 0.0f, Radius);
                 NuVecRotateY((NUVEC *)&Temp, (NUVEC *)&Temp, Ang);
-                LocalMtx.m[3][0] = Temp.x + Mtx->m[3][0];
+                LocalMtx.m[3][0] = Temp[0] + Mtx->m[3][0];
                 Ang += DeltaAng;
-                LocalMtx.m[3][1] = Temp.y + Mtx->m[3][1];
-                LocalMtx.m[3][2] = Temp.z + Mtx->m[3][2];
+                LocalMtx.m[3][1] = Temp[1] + Mtx->m[3][1];
+                LocalMtx.m[3][2] = Temp[2] + Mtx->m[3][2];
                 s = RandomFloat(ImpScaleXZMin, ImpScaleXZMax) / Radius;
                 Impulse.x = Temp.x * s;
                 Impulse.y = Temp.y * s;
@@ -572,10 +569,7 @@ void PickupManager::GenerateDynamicEllipse_(VuMtx *Mtx, int Quantity, VuVec *Bas
                 fx = NuRandFloat() * 2.0f - 1.0f;
                 fy = NuRandFloat() * 2.0f - 1.0f;
                 fz = NuRandFloat() * 2.0f - 1.0f;
-                Temp.x = fz;
-                Temp.y = fy;
-                Temp.z = fx;
-                Temp.w = 1.0f;
+                Temp.Set(fz, fy, fx);
                 VU_MAGNITUDE(Temp, fMag);
                 if (fMag != 0.0f) {
                     s = Radius / fMag * NuRandFloat();
