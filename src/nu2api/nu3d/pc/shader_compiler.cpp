@@ -620,19 +620,26 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     env = false;
     if (Stage0Flag5(filter) && Stage0Flag17And(filter)) {
         env = true;
-        // STRING: BIONICLE 0x5f0048
-        definitions->AddDefinition("ENVMAP_STAGE", "ENVMAP_SPHERE", 0);
+        definitions->AddDefinition(
+            // STRING: BIONICLE 0x5f0048
+            "ENVMAP_STAGE",
+            // STRING: BIONICLE 0x5f0058
+            "ENVMAP_SPHERE", 0);
     } else {
         if (Stage0Flag5(filter) || ((Stage0Flag16(filter) || Stage0Flag18(filter)) && model != 1)) {
             env = true;
-            definitions->AddDefinition("ENVMAP_STAGE", "ENVMAP_CUBE", 0);
+            definitions->AddDefinition("ENVMAP_STAGE",
+                // STRING: BIONICLE 0x5f003c
+                "ENVMAP_CUBE", 0);
             if (Stage0Flag18(filter) && model != 1) {
                 definitions->AddDefinition("SPECULAR_STAGE", "SPECULAR_PHONG", 0);
             }
         }
         if (Stage0Flag17(filter)) {
             env = true;
-            definitions->AddDefinition("ENVMAP_STAGE", "PS2_SHINEMAP", 0);
+            definitions->AddDefinition("ENVMAP_STAGE",
+                // STRING: BIONICLE 0x5f002c
+                "PS2_SHINEMAP", 0);
         }
     }
     if (env || Stage0Flag3(filter)) {
@@ -658,12 +665,19 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     /* The refraction. */
     if (Stage0Flag10(filter)) {
         if (Stage0Flag9And(filter)) {
-            // STRING: BIONICLE 0x5effc8
-            definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_WATER", 0);
+            definitions->AddDefinition(
+                // STRING: BIONICLE 0x5effc8
+                "REFRACTION_STAGE",
+                // STRING: BIONICLE 0x5effdc
+                "REFRACTION_WATER", 0);
         } else if (Stage0Flag18And(filter)) {
-            definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_GLASS", 0);
+            definitions->AddDefinition("REFRACTION_STAGE",
+                // STRING: BIONICLE 0x5effb4
+                "REFRACTION_GLASS", 0);
         } else {
-            definitions->AddDefinition("REFRACTION_STAGE", "REFRACTION_DEFAULT", 0);
+            definitions->AddDefinition("REFRACTION_STAGE",
+                // STRING: BIONICLE 0x5effa0
+                "REFRACTION_DEFAULT", 0);
         }
     } else if (filter->stage != 0) {
         // STRING: BIONICLE 0x5eff90
