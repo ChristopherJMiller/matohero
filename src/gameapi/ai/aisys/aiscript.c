@@ -2784,18 +2784,18 @@ ACT(GoToOrigin) {
                 if (AIActionParseSpeedFn == NULL || !AIActionParseSpeedFn(params[i], &ai->speed)) {
                     // STRING: BIONICLE 0x5cc284
                     if ((c = NuStrIStr(params[i], "waittime")) != NULL) {
-                        processor->action_timer = AIParamToFloatEx(ai, processor, c + NuStrLen("waittime") + 1);
+                        processor->action_timer = AIParamToFloatEx(ai, processor, (c += NuStrLen("waittime") + 1));
                     } else if ((c = NuStrIStr(params[i], "mintime")) != NULL) {
-                        mintime = AIParamToFloatEx(ai, processor, c + NuStrLen("mintime") + 1);
+                        mintime = AIParamToFloatEx(ai, processor, (c += NuStrLen("mintime") + 1));
                     } else if ((c = NuStrIStr(params[i], "maxtime")) != NULL) {
-                        maxtime = AIParamToFloatEx(ai, processor, c + NuStrLen("maxtime") + 1);
+                        maxtime = AIParamToFloatEx(ai, processor, (c += NuStrLen("maxtime") + 1));
                     // STRING: BIONICLE 0x5cc250
                     } else if (NuStrICmp(params[i], "xz_rangecheck") == 0) {
                         processor->action_data2 = 1;
                     } else {
                         // STRING: BIONICLE 0x5dace4
                         if ((c = NuStrIStr(params[i], "goalrange")) != NULL) {
-                            ai->goalrange = AIParamToFloatEx(ai, processor, c + NuStrLen("goalrange") + 1);
+                            ai->goalrange = AIParamToFloatEx(ai, processor, (c += NuStrLen("goalrange") + 1));
                         } else {
                             ai->goalrange = AIParamToFloatEx(ai, processor, params[i]);
                         }
