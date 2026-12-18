@@ -7919,15 +7919,14 @@ void GUI_WordWrap(GUIWindow *caller, GUINamed *param) {
             q->fn(caller, &caller->bolt_on_text->wtext, 0);
             NuStrCpyW(OrigString, caller->bolt_on_text->wtext);
         }
-        strLen = NuStrLenW(caller->bolt_on_text->wtext);
-        OrigStrLen = strLen;
+        strLen = OrigStrLen = NuStrLenW(caller->bolt_on_text->wtext);
         lastLineEnd = 0;
-        while (OrigStrLen > MAXCHARSPERLINE) {
+        while (strLen > MAXCHARSPERLINE) {
             curNumPerLine = MAXCHARSPERLINE;
             for (i = MAXCHARSPERLINE; i > 0; i--) {
                 if (OrigString[lastLineEnd + i] == ' ') {
                     curNumPerLine = i;
-                    OrigStrLen -= i;
+                    strLen -= i;
                     break;
                 }
             }
@@ -7935,7 +7934,8 @@ void GUI_WordWrap(GUIWindow *caller, GUINamed *param) {
             numLines++;
             lastLineEnd = curNumPerLine;
         }
-        charsinLine[numLines] = OrigStrLen;
+        charsinLine[numLines] = strLen;
+        strLen = OrigStrLen;
         numLines++;
         for (j = numLines - 1; j >= 0; j--) {
             strLen -= charsinLine[j];

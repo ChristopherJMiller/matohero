@@ -762,14 +762,15 @@ __inline int NuFileSeek(NUFILE fh, int offset, int origin) {
         switch (origin) {
         case 1:
             info->read_pos += offset;
-            return info->read_pos;
+            break;
         case 2:
             info->read_pos = info->file_length - offset;
-            return info->read_pos;
+            break;
         default:
             info->read_pos = offset;
-            return offset;
+            break;
         }
+        return info->read_pos;
     }
     return NuPSFileLSeek(fh, offset, origin);
 }

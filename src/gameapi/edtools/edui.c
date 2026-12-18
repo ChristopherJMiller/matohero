@@ -208,14 +208,17 @@ static void eduiRenderGradBar(int x, int y, int w, int h, float a0, float a1, NU
     int x1;
     int x2;
 
-    col[0] = c0;
-    col[1] = c1;
     col[2] = c0;
+    col[0] = c0;
     col[3] = c1;
+    col[1] = c1;
+    x <<= 4;
+    y <<= 3;
     w <<= 4;
-    x1 = (int)((float)w * a0) + (x << 4);
-    x2 = (int)((float)w * a1) + (x << 4);
-    NuRndrGradRect2di(x1, y << 3, x2 - x1, h << 3, col, uimtls[ui_bgmtl]);
+    h <<= 3;
+    x1 = (int)((float)w * a0) + x;
+    x2 = (int)((float)w * a1) + x;
+    NuRndrGradRect2di(x1, y, x2 - x1, h, col, uimtls[ui_bgmtl]);
 }
 
 /* A gradient box between four corner colours (the left and right edges are interpolated
