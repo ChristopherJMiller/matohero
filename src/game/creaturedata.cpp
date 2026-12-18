@@ -1740,6 +1740,13 @@ static void xGlass(NUFPAR *Fp) {
     parCData->GlassColB = NuFParGetFloat(Fp);
 }
 
+/* A count incremented through a reference: the original has `inc dword ptr [mem]` (0x418770)
+ * next to another access through the same base register. Written on the field itself, MSVC
+ * splits it into load/inc/store and interleaves it with the neighbouring access. */
+static __forceinline void xIncCount(int &n) {
+    n++;
+}
+
 // FUNCTION: BIONICLE 0x4185b0
 static void xJumpAnim(NUFPAR *Fp) {
     JUMPDATA *jump;
@@ -1774,7 +1781,7 @@ static void xJumpAnim(NUFPAR *Fp) {
         parCData->Jumps[parCData->NumJumps]->Flags = 3;
     }
     parCData->ABILITIES |= 7;
-    parCData->NumJumps++;
+    xIncCount(parCData->NumJumps);
 }
 
 // FUNCTION: BIONICLE 0x418780

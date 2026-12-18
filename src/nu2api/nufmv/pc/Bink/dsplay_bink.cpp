@@ -595,8 +595,14 @@ void BinkPlayerUpdate(BINKPLAYER *player) {
             bink_muted = 0;
         }
         if (!BinkWait(player->bink)) {
-            BinkPlayerBlit(player, player->textures, 3);
-            BinkPlayerRender(player);
+            /* Both arms are the same call: MSVC merges them and drops the test, but the
+             * branch makes it pop the blit's three arguments before the render's push, as
+             * the original does (0x55c68f `add esp, 0xc`, 0x55c6a0 `add esp, 4`). */
+            if (!BinkPlayerBlit(player, player->textures, 3)) {
+                BinkPlayerRender(player);
+            } else {
+                BinkPlayerRender(player);
+            }
             if (player->bink->FrameNum == player->bink->Frames) {
                 player->playing = 0;
                 return;

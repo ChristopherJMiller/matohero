@@ -123,6 +123,13 @@ void JiggyManager::RemoveJiggy(PUZZLESEGMENT *PuzzleSegment) {
     }
 }
 
+/* A count incremented through a reference: the original has `inc dword ptr [mem]` (0x4674f4)
+ * next to another access through the same base register. Written on the field itself, MSVC
+ * splits it into load/inc/store and interleaves it with the neighbouring access. */
+static __forceinline void JiggyIncCount(int &n) {
+    n++;
+}
+
 // FUNCTION: BIONICLE 0x4673a0
 void JiggyManager::AddJiggy(PUZZLESEGMENT *PuzzleSegment, float HowMuch) {
     int NumBits;
@@ -163,7 +170,7 @@ void JiggyManager::AddJiggy(PUZZLESEGMENT *PuzzleSegment, float HowMuch) {
                             NuStrNICmp("NoJib", NuSpecialGetName(&IRigid->special), -1) != 0) {
                             JiggyBit = GetFreeBit();
                             if (JiggyBit != NULL) {
-                                Jiggy->NumBits++;
+                                JiggyIncCount(Jiggy->NumBits);
                                 JiggyBit->Next = Jiggy->Bit;
                                 Jiggy->Bit = JiggyBit;
                                 if (Rigid->flags & CUTRIGID_IS_INSTANCE) {
