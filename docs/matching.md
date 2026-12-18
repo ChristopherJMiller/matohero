@@ -3284,8 +3284,8 @@ exact; `tools/permute.py` automates some of them.
     `toyMoveIdle`: the rest of the function's register allocation then diverges. Judge the layout from the
     diff; keep the score's verdict.
   - **Read-modify-write to memory.** `Jiggy->NumBits++` (`AddJiggy`) and `i->loopcnt++`
-    (`charbaseUpdateInst`) are `inc dword ptr [m]` in the original and load/inc/store in ours; no source
-    form found (`++x`, `+= 1`, other positions).
+    (`charbaseUpdateInst`) are `inc dword ptr [m]` in the original and load/inc/store in ours; answered in round 69: a field
+    reached through a pointer or reference keeps `inc [m]` (an inline taking `int &`, accepted by Chris).
   - **Kept stores.** `LoadLevel`'s consecutive `LoadLevelProgress` stores (10 then 20; 90, a pointer store,
     then 100) are kept by the original and merged by ours; cause not found.
   - **Round 2 (2026-12-15): 8 exact of 28 untouched PS2-backed functions.** The same reading of the PS2,
@@ -4262,6 +4262,40 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 69 (2026-12-18).** All open questions in parallel, five on Fable. Rules found:
+    - **The kept-live scale:** MSVC's default for the last of three scaled components is `fld z; fmul st(1);
+      fstp; fstp st(0)`. Ours folded it to `fmul [mem]` because the function referenced the same field of the
+      local directly earlier (a load or store anywhere textually before). References through a pointer (the
+      PS2's `float &operator[]`, an inline's `this`) do not trigger the fold (ProcessPush exact).
+    - **A parameter with one use gets no register:** remove locals the PS2 lacks and write the expression at
+      each use before trying parameter orders (eduiDrawDisabled exact in the PS2's order).
+    - **A static called straight from a function with a 16-byte-aligned frame gets at most two register
+      parameters;** through an inlined function it gets three (MtxAdd, as the PS2 lists an inline there).
+    - **A shared `goto` tail removes per-loop uses** of what it reads; written in each loop, MSVC still merges
+      the copies (AIScriptCheckReferenceScripts 43% to exact).
+    - **Swapped registers on a call's arguments can be an inlined wrapper:** the original expands
+      CreatureAnimQueue::PushAnim and PushState in creature.cpp (three functions exact).
+    - **`inc`/`or dword ptr [mem]` next to another access through the same base** is a field reached through a
+      pointer or reference; direct field syntax is split into load/op/store (xJumpAnim exact).
+    - **A split `add esp` between two calls** comes from a branch on the first call's result that MSVC folds
+      after placing the cleanup; labels, loops, switches, comma operators and inline wrappers do not split it
+      (BinkPlayerUpdate exact, with an if/else of the same call that Chris accepted).
+    - **An arm after the epilogue with a jump back** is a tail merge keeping the first copy: each arm holds its
+      tail, the first returning inside its `if` (edrtlProcFog).
+    - **A switch whose index register overwrites a zeroed variable, with the out-of-range jump on an `xor`,**
+      has `default: v = 0;`; with it ascending cases give the original's block order (AddBlip +11).
+    - **A pointer local that only aliases a member or array element** (`VuMtx *T = Transform`, `def`) costs the
+      original's reloads; the PS2 lists none (ConvexMesh::Render +9, AiLocatorGroupSys::Reset exact).
+    - **A single-use local's computation sinks to its use, across calls;** an original that computes early has
+      a second use (BinkTexturesCreateTiled, held).
+    - **A field's declared type against the PS2's** (`char` for `unsigned char`) can be the whole residue.
+    - **MSVC drops a caller's stores to an address-taken local** when the callee is in the same file and never
+      reads through it (NuMtlGetForcedVariant: the original's caller was in another file).
+    - **Our .bss order of statics depends on their names,** not declaration order; unreferenced initialised
+      statics stay in .data (debug.cpp: two PS2 statics fill debug.obj's data block).
+    - **Tools:** tools/msvctest.py snippets and `permute.py --try FILE` batches of hand-written bodies (about a
+      second each) found most of these; compiling one file with the project's flags takes 5 s against 35 s for a
+      build and reccmp. permute's random search found nothing this round.
   - **Round 68 (2026-12-18).** Callee-first chains.
     - **A stub array declared too short moves a loop's end bound to the next symbol:** the original's
       `cmp edi,0x63cf20` (`&DAT_0063a7c0[6]`) printed as `DAT_0063fd10` in ours. Check an array's size against
@@ -5901,7 +5935,7 @@ exact; `tools/permute.py` automates some of them.
   - Its `-TC_ROW(...)` was read through `operator-`'s returned pointer:
     `const VuVec *n = &(-x);`, an MSVC extension that the GCC port must replace. A
     `const VuVec &n` reads the stack copy.
-- **Unsolved: `fld z; fmul st(1); fstp; fstp st(0)` on the last of three scaled components,
+- **Answered in round 69 (the rule is in the Round 69 bullet): `fld z; fmul st(1); fstp; fstp st(0)` on the last of three scaled components,
   against our in-place `fmul [mem]`** (`CreatureManager::ProcessPush`,
   `PickupManager::GenerateDynamicEllipse_`, `NewStatusAchievements::SubProcess`). A named local,
   a block-scoped local and an inline in-place helper didn't change it. Round 58 (all three tried again):
@@ -6594,14 +6628,14 @@ exact; `tools/permute.py` automates some of them.
 
 ## Open questions
 
-- **`NuPPUnpack` (46%) keeps a dead store that MSVC removes from ours.** The work
+- **`NuPPUnpack` (46%) keeps a dead store that MSVC removes from ours.** **Answered in round 69:** the work stack pointer is stepped as an unsigned integer (`XSP.l -= 2; *XSP.hP = 0;`, the 68000's subq), which hides the target from dead-store removal; the pointer forms are dropped. The frame and registers still differ. The work
   buffer, the 0 count stored in it, and the PS2's header push and chunk-end loop are
   all dead on PC, because the loop always reads 0. Ours loses all of them. The original
   keeps the buffer, the cookie frame and the 0 store, through a pointer in `eax` (`lea
   eax, [esp+0x8e]; mov word ptr [eax], 0`). A `volatile` store keeps them but isn't
   the original's spelling. The `REG` unions alone don't stop the elimination.
 
-- **A one-case byte switch as `movzx eax, al; sub eax, 0x82; jne`.**
+- **A one-case byte switch as `movzx eax, al; sub eax, 0x82; jne`.** **Answered in round 69:** a switch with a second case above 0x82 that leaves by `continue` (FixDisplayListBuffers exact). The second value leaves no trace; extra cases that `break` give `cmp al, 0x82`.
   `FixDisplayListBuffers` (74%) tests a display list item's type that way; ours
   narrows to `cmp al, 0x82`. Casts to `int`/`unsigned`, `& 0xff`, a local `int type`,
   extra empty cases, `default:` and an inlined helper with an `int` parameter all
@@ -6632,7 +6666,7 @@ exact; `tools/permute.py` automates some of them.
   do). Limit: only copies with address-free code (no relative calls or globals inside)
   are recognised.
 
-- **`ANI_Ani3ExtractAllNodeCurves` (61%): `AHdr` and `CurveScalesMins` swap registers.**
+- **`ANI_Ani3ExtractAllNodeCurves` (61%): `AHdr` and `CurveScalesMins` swap registers.** **Answered in round 69:** the exact sibling's macro converts IValue0 once per arm, which leaves it in its slot and frees a register; the setup block's statement order gives the slots (87%).
   - Control flow and every expression match. The original keeps `CurveScalesMins` in
     `ebx` throughout and `AHdr` in `edi`, reloaded after the type-6 decoder. It puts
     `CurveFlags` in the dead `Frame` parameter slot and counts the node-skip loop down
@@ -6661,13 +6695,13 @@ exact; `tools/permute.py` automates some of them.
     sites. The sites that match are the ones where our build also reloads a register
     between the call and the store (`call; mov esi, [..]; fstp; add`).
 
-- **Mask before shift.** `NuMtlRenderSorted` (95.5%) passes context bit 2 as `xor eax, eax;
+- **Mask before shift.** **Answered in round 69:** the PS2 declares NUMTL's `context` as `char`. A signed char operand with `(x & 4) != 0` keeps `and; shr`; an unsigned char or int operand folds every spelling to `shr; and 1` (NuMtlRenderSorted 94% to 98.5%). `NuMtlRenderSorted` (95.5%) passes context bit 2 as `xor eax, eax;
   mov al, [ctx]; and eax, edi; shr eax, 2`, with the 4 in `edi` that it also compares
   item types against. Every form we tried compiled to `shr eax, 2; and eax, 1`: `>> 2`,
   `/ 4`, `!= 0`, `? 1 : 0`, `== 4`, int, unsigned and char casts, and a temporary
   (`tools/permute.py --try`, 18 forms).
 
-- **Which parameters a static gets in registers, with one caller.**
+- **Which parameters a static gets in registers, with one caller.** **Answered in round 69:** a parameter with one use gets no register (a stand-in local had taken its uses: eduiDrawDisabled exact in the PS2's order); a static called straight from a function with a 16-byte-aligned frame gets at most two (MtxAdd gets its three through an inline, as the PS2 lists); a shared `goto` tail removes per-loop uses (AIScriptCheckReferenceScripts exact). DisplayListPrintItems: `((char)flags & 2)` gives the copy then byte test.
   `DisplayListPrintItems` (63%) takes `item` in `ecx` and `flags` in `eax` in the
   original; ours puts `item` and `fh` in registers (the three end up in the same
   callee-saved registers, with `flags` and `fh` swapped). Parameter orders, a `follow`
@@ -6708,7 +6742,7 @@ exact; `tools/permute.py` automates some of them.
   `add_item` that ours does as load/add/store. The permuter and batches of hand variants
   (index forms, increment forms, wind test forms) changed nothing.
 
-- **`StateAnimEvaluate`: an argument the original keeps on the stack.** MSVC passes a
+- **`StateAnimEvaluate`: an argument the original keeps on the stack.** **Round 69:** its convention matches; 28 loop forms did not give the original's fully rotated forward loop (the index kept in bl and extended twice at the bottom). MSVC passes a
   static's arguments in the registers its allocator picks for them inside the function.
   `ebp` is never used for an argument, so a parameter allocated to `ebp` stays on the
   stack and is loaded at entry. Callers don't decide this. In the original, `newstate` gets
@@ -6718,14 +6752,14 @@ exact; `tools/permute.py` automates some of them.
   (40–50% before). The function itself is 41%: the original rotates its loops further.
   So one mismatched callee convention can cost every caller; fix the convention first.
 
-- **`NuMtlGetForcedVariant` (83%): an address-taken loop variable.** The original
+- **`NuMtlGetForcedVariant` (83%): an address-taken loop variable.** **Cause found in round 69:** MSVC 7.1 drops a caller's stores to an address-taken local when the callee is in the same file, before or after, and never reads through that parameter. The original's stores mean its caller did not see NuMtlCreateVariants' body. Held: build/scratch/held/r69c_NuMtlGetForcedVariant.diff. The original
   keeps its list cursor in its stack slot as well as `eax` (a `mov [esp+8], eax` after
   each `NuLstGetNext`), because the slot's address goes to `NuMtlCreateVariants` after
   the loop. Ours never stores it and passes the address of an unwritten slot. A
   `NULNKHDR *` cursor, a `while` loop, a union, a `VARIPTR`, and defining the caller
   first changed nothing (`volatile` is much worse).
 
-- **`NuMtlInit` (59%): a zero register.** After `memset(mtl_store, 0, …)` the original
+- **`NuMtlInit` (59%): a zero register.** **Answered in round 69:** `n = 0` before the clearing loop, which runs on its own counter, keeps the memset's eax live, so each zero store takes a fresh `xor` (effective; Chris accepted the second counter). After `memset(mtl_store, 0, …)` the original
   clears `smtime[n]` and `smlist[n]` (a 24-iteration loop MSVC unrolls fully) from two
   fresh zero registers, `ecx` and `edx`, and keeps `eax` (still 0) for the next loop's
   counter. Ours reuses `eax` for `smlist`. Statement order, `0` vs `NULL`/`0.0f`, and

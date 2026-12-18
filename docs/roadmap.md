@@ -2178,6 +2178,30 @@ portable platform layer for Linux.
     PC callers push our order) and eduiAddGradPickCFG (both on the stack; the original's caller pushes our order).
   - **Smoke passed on main** with round 68's code (coverage 2862): ProcessEvenWhenPaused ran ours 29462 times,
     both LoadAll functions once.
+- **Round 69 (2026-12-18): all open questions in parallel.** Chris asked for every open question at once, with
+  Fable on the hardest: five Fable workers (argument registers, x87 forms, register choice, block layout, calls
+  and frames) and two Sonnet (data layout with sibling passes, first passes). The session restarted mid-round;
+  all seven were resumed from their transcripts with their work intact.
+  - **New count, +17 (6353 -> 6370 of 6789; exact 5958 -> 5969).** Exact: eduiDrawDisabled, eduiItemRender,
+    MtxAdd, AIScriptCheckReferenceScripts, Creature::UpdateAttack, CreatureManager::ProcessPush,
+    AiLocatorGroupSys::Reset, FixDisplayListBuffers, xJumpAnim, BinkPlayerUpdate (and Creature::SetCharInst, already
+    counted). Effective: AIScriptProcess, DisplayListPrintItems, CompoundGeom::GetInertiaTensor, NuMtlInit,
+    NuMtlRenderSorted, SplineEditor::DeletePoint, JiggyManager::AddJiggy.
+  - **Gains:** ANI_Ani3ExtractAllNodeCurves 61 -> 87, AddBlip(DynLegoBlock*) 71 -> 82, ConvexMesh::Render 78 -> 87,
+    EllipseGeom::RayCast 85 -> 89, GenerateDynamicEllipse_ 95 -> 98, edrtlProcFog, GenericDamage, smaller ones.
+  - **Open questions answered** (docs/matching.md, Round 69 bullet and the open-question entries): the kept-live
+    scale, which parameters a static gets in registers, swapped call-argument registers, `inc [mem]`, mask before
+    shift, the one-case byte switch, NuPPUnpack's dead store, NuMtlInit's zero register; NuMtlGetForcedVariant's
+    cause found. Fable workers made every exact function of the round; the Sonnet workers gained 9 and 0.7 points.
+  - **eduiDrawDisabled is in the PS2's parameter order again** and exact: the November reorder's stand-in local
+    was the cause.
+  - **Fixed to the PS2:** NUMTL's `context` is `char`; debug.cpp has the PS2's two camera scale statics.
+  - **Held:** UpdateHitTargets (the original's store order, 56.4% -> 55.0%), BinkTexturesCreateTiled,
+    NuMtlGetForcedVariant, NewStatusBoss3D::Process, GenerateDynamicEllipse_ (an artificial argument cast, 99.7%),
+    DisplayListPrintItems' loop test.
+  - **Smoke passed on main** with round 69's code (coverage 2880, up from 2862): NuMtlRenderSorted ran ours 3.2
+    million times, BinkPlayerUpdate 24452, AIScriptProcess and AIScriptCheckReferenceScripts 17976 each,
+    UpdateAttack 8489, NuMtlInit once.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -6938,6 +6962,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-18 (after round 68), Chris: round 69 works every open question in parallel, with Fable on the
+  hardest; Nix garbage collection approved (23.9 GiB freed).** Asked with the question tool during round 69,
+  Chris accepted four forms that the original's code needs but its binary does not show directly, each with no
+  behaviour change: an if/else whose arms are the same call (BinkPlayerUpdate), a file-local `__forceinline`
+  increment through `int &` (xJumpAnim, AddJiggy), a second loop counter with `n = 0` set early (NuMtlInit,
+  PC-only code), and a switch case whose value leaves no trace (FixDisplayListBuffers, `case 0x8f` a guess).
+  Round 70: Fable workers on the uncounted functions.
 - **2026-12-18 (after round 67), asked with the question tool: round 68 is callee-first chains**, with a
   sibling-led worker; **the dead-local exception stays narrow** (not extended to an int flag copied to a second
   register before a byte test, DisplayListPrintItems).
