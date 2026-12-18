@@ -2546,8 +2546,6 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
     unsigned short lastMask;
     DynoRay Ray;
     RayResult Result;
-    int key;
-    int key2;
 
     ray.x = 0.0f;
     ray.y = -1.0f;
@@ -2577,6 +2575,10 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
     if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 2) != NULL) {
         NuVecScale((NUVEC *)&hitPos, (NUVEC *)&ray, Result.Tofi);
         hitPos = hitPos + upOffset;
+        /* Block-scoped: the original's key2 shares a stack slot with another local (0x409fa0 frame, slot
+         * with refs w r w a), which a function-scope address-taken local never does. */
+        int key;
+        int key2;
         key = -1;
         key2 = -1;
         if (FootWaterFx[0] != -1) {

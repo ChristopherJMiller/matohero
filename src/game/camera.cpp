@@ -96,28 +96,7 @@ static short InfoScreenAngY;
 // GLOBAL: BIONICLE 0x63a2e8
 static float IdleCamTween;
 
-// FUNCTION: BIONICLE 0x4029d0
-Geom *SceneManager::SphereCast(VuVec &Origin, VuVec &Dir, float Radius, float YScale, float &Tofi, RayResult *Result) {
-    DynoRay Ray;
-    RayResult Local;
-
-    if (Result == NULL) {
-        Result = &Local;
-    }
-    Ray.Origin = Origin;
-    Ray.Length = Tofi;
-    Ray.Normal = Dir;
-    Ray.MinTime = 0.0f;
-    Ray.MaxTime = Ray.Length;
-    Ray.Radius = Radius;
-    Ray.YScale = YScale;
-    Geom *C = Scene->BionicleCast(Ray, *Result, RAY_PENDEPTH, 0xffff);
-    if (Result->Tofi < 0.0f) {
-        Result->Tofi = 0.0f;
-    }
-    Tofi = Result->Tofi;
-    return C;
-}
+#include "scenemgr_spherecast.h"
 
 // SYNTHETIC: BIONICLE 0x4033b0
 // BaseCamera::`scalar deleting destructor'

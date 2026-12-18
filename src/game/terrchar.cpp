@@ -32,6 +32,7 @@ extern float CALCPOW_0_3f;
 
 #include "scenemgr.h"
 #include "scenemgr_raycast.h"
+#include "scenemgr_spherecast.h"
 
 /* The debug draw calls (empty on PC, folded into 0x5af030). */
 #define DrawDebugSphere3 ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
