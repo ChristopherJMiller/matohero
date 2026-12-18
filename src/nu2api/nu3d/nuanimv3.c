@@ -125,15 +125,15 @@ void ANI_Ani3ExtractAllNodeCurves(ANI3_ANIMHEADER *AHdr, float Frame, float *Res
         }
     }
     IFrame = Frame;
-    IKeyBlock = IFrame / 4;
     FrameFrac = Frame - IFrame;
     ISubKey = IFrame & 3;
     CurveSize = AHdr->CurveGroupSize;
-    ShortArray = (short *)AHdr->Constants;
+    CurveFlags = (unsigned char *)(AHdr->KeyTypes + AHdr->NumNodes * NumCurves);
     KeyTypes = AHdr->KeyTypes;
-    CurveFlags = (unsigned char *)(KeyTypes + AHdr->NumNodes * NumCurves);
-    Constants = AHdr->Constants + AHdr->NumShortIntegers - 16;
     CurveScalesMins = AHdr->CurveScalesMins;
+    ShortArray = (short *)AHdr->Constants;
+    Constants = AHdr->Constants + AHdr->NumShortIntegers - 16;
+    IKeyBlock = IFrame / 4;
     Keys = (unsigned char *)AHdr->Keys + IKeyBlock * CurveSize;
     for (a = 0; a < NodeNum; a++) {
         for (b = 0; b < NumCurves; b++) {
@@ -181,17 +181,18 @@ void ANI_Ani3ExtractAllNodeCurves(ANI3_ANIMHEADER *AHdr, float Frame, float *Res
         }
         switch (KeyType) {
         case 6:
+            IBlend0 = *(unsigned int *)Keys >> 8;
             IValue0 = *(unsigned int *)Keys & 0xff;
-            IBlend0 = (*(unsigned int *)Keys >> 8 >> (ISubKey * 6)) & 0x3f;
             IValue1 = *(unsigned int *)(Keys + CurveSize) & 0xff;
-            Blend = IBlend0 * 0.0158730205f;
+            Blend = ((IBlend0 >> (ISubKey * 6)) & 0x3f) * 0.0158730205f;
             if (ISubKey < 3) {
-                Blend = (((*(unsigned int *)Keys >> 8 >> ((ISubKey + 1) * 6)) & 0x3f) * 0.0158730205f - Blend) * FF + Blend;
-                *Results = (((float)IValue1 - (float)IValue0) * Blend + (float)IValue0) * CurveScalesMins->Scale + CurveScalesMins->Min;
+                Value0 = (float)IValue0;
+                *Results = (((float)IValue1 - Value0) * ((((IBlend0 >> ((ISubKey + 1) * 6)) & 0x3f) * 0.0158730205f - Blend) * FF + Blend) + Value0) * CurveScalesMins->Scale + CurveScalesMins->Min;
             } else {
-                Value0 = ((float)IValue1 - (float)IValue0) * Blend + (float)IValue0;
-                Value1 = ((float)(*(unsigned int *)(Keys + CurveSize * 2) & 0xff) - (float)IValue1) * (((*(unsigned int *)(Keys + CurveSize) >> 8) & 0x3f) * 0.0158730205f) + (float)IValue1;
-                *Results = ((Value1 - Value0) * FF + Value0) * CurveScalesMins->Scale + CurveScalesMins->Min;
+                Value1 = (float)IValue1;
+                Value0 = (float)IValue0;
+                Value0 = (Value1 - Value0) * Blend + Value0;
+                *Results = (((((float)(*(unsigned int *)(Keys + CurveSize * 2) & 0xff) - Value1) * ((float)((*(unsigned int *)(Keys + CurveSize) >> 8) & 0x3f) * 0.0158730205f) + Value1) - Value0) * FF + Value0) * CurveScalesMins->Scale + CurveScalesMins->Min;
             }
             Keys += 4;
             CurveScalesMins++;

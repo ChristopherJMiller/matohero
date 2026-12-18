@@ -710,7 +710,9 @@ void NuMtlSetRenderStates(NUMTL *mtl) {
  * test, z writes from bit 2) or 1 (its alpha test, z writes on); the rest draw with
  * their alpha test, then again for the pixels that failed it (name ours). 95%: the
  * original masks bit 2 before shifting it down, where ours shifts then masks
- * (docs/matching.md, open questions). */
+ * (docs/matching.md, open questions). Round 69: a signed char operand with `!= 0`
+ * keeps the mask first (`and eax,edi; shr eax,2` at 0x541d96); what is left is three
+ * `and r,0x700000` that reccmp names as an address. */
 // FUNCTION: BIONICLE 0x541d00
 void NuMtlRenderSorted(int first, int last) {
     NUMTLRENDERITEM *item;
@@ -732,7 +734,7 @@ void NuMtlRenderSorted(int first, int last) {
                     NuTexSetMtl(item->mtl);
                     d3dSetRenderState(15, 0); /* D3DRS_ALPHATESTENABLE */
                     d3dGetRenderState(14, &saved); /* D3DRS_ZWRITEENABLE */
-                    d3dSetRenderState(14, (item->mtl->context & 4) >> 2);
+                    d3dSetRenderState(14, (item->mtl->context & 4) != 0);
                     NuRndrItem(item->item);
                     d3dSetRenderState(14, saved);
                     continue;

@@ -140,7 +140,7 @@ struct numtl_s {
     float su;
     float sv;
     int unknown_94[(0x9c - 0x94) / 4];
-    unsigned char context;
+    char context;
     unsigned char fxid; /* the shader effect: 0x81 and 0x85 are specular */
     unsigned char special_id; /* index into nurndr_forced_mtl_table */
     unsigned char unknown_9f;
