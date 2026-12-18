@@ -1046,8 +1046,8 @@ static int eduicbRenderGradPick(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
         lastcol = gs->col;
         for (gs = gs->succ; gs; gs = gs->succ) {
             eduiRenderGradBar(x, y + (h >> 1), w, h >> 1, lastpos, gs->pos, lastcol, gs->col);
-            lastcol = gs->col;
             lastpos = gs->pos;
+            lastcol = gs->col;
         }
     }
     for (gs = gp->stages; gs; gs = gs->succ) {
