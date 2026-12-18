@@ -2247,6 +2247,9 @@ portable platform layer for Linux.
     build. Its code is unchanged; it stays counted, and it hides one exact in reccmp's count.
   - **r70f re-ran tools/ps2dump by mistake,** regenerating orig/ps2proto/stdump; seven lines checked at their
     recorded line numbers are unchanged.
+  - **The held forms Chris then accepted** (Decisions, after round 70) counted 5 more: 6444 -> 6449 (94.99%),
+    reccmp exact 6021 -> 6024 (UpdateGlass, GenericDamage, GUI_GetHealthUpgradeText). Smoke passed again on
+    main (coverage 2901); UpdateGlass and ProcessBegin ran 15225 times each.
   - **Smoke passed on main** with round 70's code (coverage 2900, up from 2880): 30 of the new functions ran,
     GUIText::Draw 99502 times, PCRndrDrawItemInstanced 59501, DynoScene::UpdatePlatforms and NuGScnUpdate
     about 25770 each, MeshGeom::RayCast 15381, MidSpecialMove and Creature::ProcessBegin 14448 each.
@@ -7010,6 +7013,13 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-18 (after round 70), asked with the question tool, Chris accepted four more kinds of form**, each
+  with no behaviour change and commented at the source: named value locals the PS2 does not list (a call
+  result or argument: GenericDamage, UpdateGlass, GUI_GetHealthUpgradeText, each exact), a `char` loop
+  variable where the PS2 has int (GUI_GetLevelInfo), a dead initialiser that only changes MSVC's folding
+  (GUI_DrawBossHealthIcon), a pointer local where the original shows no `lea` (Creature::ProcessBegin). Not
+  accepted: locals that only swap scratch registers (ParseFile, Expand stay held), and never a rounding change.
+  Round 71: Sonnet workers sweep round 70's rules over the uncounted functions.
 - **2026-12-18 (during round 70), Chris: launch all seven Fable workers despite low disk** (another session
   freed /home/dev). After the round, Chris asked for care with Fable from here on: from round 71 workers run
   on Sonnet by default, and a Fable worker is asked for first.
