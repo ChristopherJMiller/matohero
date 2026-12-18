@@ -306,9 +306,10 @@ short NuPortalWhichRoom(NUGSCN *gsc, NUVEC *campos) {
     short k;
     short p1;
     short room_list[2];
-    short room_cnt = 0;
+    short room_cnt;
     NUVEC4 *pln;
     float test_sign;
+    room_cnt = 0;
 
     if (gsc == NULL || campos == NULL) {
         return -1;
@@ -339,21 +340,23 @@ short NuPortalWhichRoom(NUGSCN *gsc, NUVEC *campos) {
     if (room_cnt != 0) {
 
         /* In two rooms: decide by the side of their shared portal. */
-        room0 = &p->rooms[room_list[0]];
         j = 0;
-        while (j < room0->nportals) {
-            p1 = room0->portals[j];
-            for (k = 0; k < p->rooms[room_list[1]].nportals; k++) {
-                if (p1 == p->rooms[room_list[1]].portals[k]) {
-                    pln = &p->portals[p1].plane_eqn;
-                    test_sign = pln->y * campos->y + pln->x * campos->x + pln->z * campos->z + pln->w;
-                    if (test_sign < 0.0f) {
-                        return p->portals[p1].left_room;
+        room0 = &p->rooms[room_list[0]];
+        if (j < room0->nportals) {
+            do {
+                p1 = room0->portals[j];
+                for (k = 0; k < p->rooms[room_list[1]].nportals; k++) {
+                    if (p1 == p->rooms[room_list[1]].portals[k]) {
+                        pln = &p->portals[p1].plane_eqn;
+                        test_sign = pln->y * campos->y + pln->x * campos->x + campos->z * pln->z + pln->w;
+                        if (test_sign < 0.0f) {
+                            return p->portals[p1].left_room;
+                        }
+                        return p->portals[p1].right_room;
                     }
-                    return p->portals[p1].right_room;
                 }
-            }
-            j++;
+                j++;
+            } while (j < room0->nportals);
         }
     }
     return -1;

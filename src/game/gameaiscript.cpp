@@ -3120,7 +3120,7 @@ GAMEACT(SetHealth) {
     int i;
     int iVal;
     int iPrevVal;
-    int iNoDisplay = 0;
+    int iNoDisplay;
     char *pC;
     Creature *pObj = NULL;
 
@@ -3129,7 +3129,8 @@ GAMEACT(SetHealth) {
         iPrevVal = pObj->Health;
         iVal = pObj->MaxHealth;
     }
-    if (init && 0 < nparams) {
+    iNoDisplay = 0;
+    if (init) {
         for (i = 0; i < nparams; i++) {
             pC = NuStrIStr(params[i], "creature=");
             if (pC != NULL) {
@@ -5060,26 +5061,31 @@ GAMEACT(BohrokLaunch) {
         }
     }
     if (tc->HitFlags > 0) {
-        dot = tc->HitNormal.x * tc->Velocity.x + tc->HitNormal.y * tc->Velocity.y + tc->HitNormal.z * tc->Velocity.z;
-        if (processor->action_data7 == 0) {
+        dot = tc->HitNormal.Dot(tc->Velocity);
+        if (processor->action_data7 != 0) {
+            if (dot < 0.0f) {
+                t = tc->HitNormal * dot;
+                tc->Velocity += t * processor->action_data4;
+                cr->JumpFlag = 1;
+                cr->JumpTime = Game.LevelTime + 0.25f;
+                if (processor->action_data6 > 0 && tc->OnGround != 0) {
+                    processor->action_data6 = processor->action_data6 - 1;
+                }
+                if (0 == processor->action_data6 && dot > AIFloat_6009f8) {
+                    processor->action_data7 = 0;
+                }
+                PlaySfxById(cr->cdata->BounceSFX.Id, (NUVEC *)&TC_ROW(tc, 3));
+            }
+        } else {
             ai->facepos = NULL;
             return 1;
         }
-        if (dot < 0.0f) {
-            t = tc->HitNormal * dot;
-            tc->Velocity += t * processor->action_data4;
-            cr->JumpFlag = 1;
-            cr->JumpTime = Game.LevelTime + 0.25f;
-            if (processor->action_data6 > 0 && tc->OnGround != 0) {
-                processor->action_data6 = processor->action_data6 - 1;
-            }
-            if (0 == processor->action_data6 && dot > AIFloat_6009f8) {
-                processor->action_data7 = 0;
-            }
-            PlaySfxById(cr->cdata->BounceSFX.Id, (NUVEC *)&TC_ROW(tc, 3));
-        }
     }
-    cr->AnimQueue.PushState(processor->action_data7 == 0 ? processor->action_data2 : processor->action_data1, 0xd, 0, 0.5f, -1);
+    if (processor->action_data7 != 0) {
+        cr->AnimQueue.PushState(processor->action_data1, 0xd, 0, 0.5f, -1);
+    } else {
+        cr->AnimQueue.PushState(processor->action_data2, 0xd, 0, 0.5f, -1);
+    }
     *facepos = *(NUVEC *)&(TC_ROW(tc, 3) + tc->Velocity);
     ai->facepos = facepos;
     return 0;
