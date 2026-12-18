@@ -2309,8 +2309,34 @@ portable platform layer for Linux.
     its code shows), Profile::SetRequirement's held ecx, SetCutscene's edi against ebp, Action_CreateCreatures'
     constant 1 in esi. Held: SetCutscene without its type local (the original's double evaluation, 63%).
   - **Lead:** 125 GUI query functions take `void *destination` where the PS2 has `VARIPTR destination`;
-    GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them.
+    GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
+    ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 73 (2026-12-18): three Sonnet workers apply round 72's rules.** Short lists (seven or eight functions
+  each) so the workers could finish them: r73a stack slots (S1-S4), r73b callee-saved registers and constants
+  (R1-R5), r73c the GUI, with GUI_DrawTextTicker's VARIPTR queries first. 14-35 minutes each; every target
+  worked and reported with the rule checked.
+  - **New count, +3 (6458 -> 6461 of 6789, 95.17%; reccmp exact 6030 -> 6032):** Action_EngageShootable and
+    ShaderGenWriteVertexOutput (71.9%) exact, LevelManager::ProcessPointsOfInterest (96.9% -> 99.0%,
+    effective). Raised: CreatureManager::ProcessNodeLOS 81.0% -> 94.6%, FPSPlayer::ProcessAutoLook 93.7% ->
+    99.0%, ShaderCompilerParser::ParseDeclaration 89.4% -> 91.3%, PuzzleSegmentCompleted, and
+    TerrainCharacter::ProcessBegin.
+  - **SceneManager::RayCast's body is visible to its callers** (src/game/scenemgr_raycast.h): the original's
+    0x405840 is a COMDAT, and ProcessAutoLook's address-taken Tofi shares a slot only with the callee's body
+    in view (S4). Five files include the header; target.cpp, WeaponArc.cpp and WeaponManager.cpp don't, since
+    there MSVC would inline calls the original makes (WaterArc::FindTargets would drop from exact).
+  - **ShaderGenWriteVertexOutput:** `index = 0` after the early return (one register for it and the hoisted
+    zero), the global flag's `|=` after each block's local stores, `(flags >> 16) & 1` for the byte test.
+    **Action_EngageShootable:** `fof = 0` in two arms, and the two AI tuning floats `static`.
+    **ParseDeclaration:** SetShowDefinitions (PC-only, still exact) takes int.
+  - **r73c committed nothing:** the VARIPTR lead does not apply to GUI_DrawTextTicker (the PS2 lists no
+    VARIPTR local there), and the six other GUI functions ended in causes with no source form. A second pass
+    on the PS2's shared block offsets (GUIMaker::GUIMaker's tex and t, the ticker's arrays) did not change
+    either frame.
+  - **Held, lower:** GUI_DrawTextTicker's direct NuStrCpyW calls (58.6%, the original's tempBuff slot),
+    CUT_FindCharacters, UpdatePermCreatures, ProcessDeath (build/scratch/held/r73*).
+  - **Smoke passed on main** (coverage 2908); SceneManager::RayCast ran 112202 times, ShaderGenWriteVertexOutput
+    3.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -7071,6 +7097,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-18 (after round 72), asked with the question tool, Chris chose to apply round 72's rules with
+  Sonnet:** three workers with short lists, two on the slot and register near-misses with the new tools, one
+  on the GUI functions where an uncounted caller needs the PS2's VARIPTR destination (round 73).
 - **2026-12-18 (after round 71), asked with the question tool, Chris accepted two more kinds of form**, each
   with no behaviour change and commented at the source: a one-element array for a scalar the original keeps in
   a narrow stack slot (`short AngX[1]`: PickupManager::Render and Slot30 exact), and a value local for a field

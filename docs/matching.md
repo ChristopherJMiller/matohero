@@ -677,6 +677,17 @@ exact; `tools/permute.py` automates some of them.
   [mem], 0`), `push 0`, `return 0`/`1`, compares with zero. With no call between the stores a scratch register
   serves. Where ours hoists zero and the original does not, look for an int field of ours the original stores
   as a float, or store copies the original has once.
+  **Applied in round 73 (ShaderGenWriteVertexOutput 71.9% to exact):** a variable initialised to 0 at its
+  declaration and a hoisted zero can take two registers (edx and ebx) where the original has one; declaring it
+  without an initialiser and assigning 0 where the original's code first sets it (after an early return) makes
+  one register both, which frees the other for the next constant (3 in edx). Look for where the original's
+  `xor reg, reg` for the variable sits. A global's `|=` compiles to `or [g], reg` when it is the last store of
+  its block; the original's `mov eax, [g]; or eax, k; ...local stores...; mov [g], eax` means the `|=` comes
+  after the local stores in the source. Seen but not steered: CUT_FindCharacters hoists zero with the same
+  four zero stores the original has (without `proxys[n].c = NULL` no zero is hoisted, so the count rule is not
+  the whole cause); PcCtlClearDuplicates' original keeps a zero local live in edx where ours folds it to the
+  constant; two loop-invariant loads tied in weight take registers in the creation order of the compiler's
+  inline-operator temporaries, which declaration order does not move (GlobalCharacterRender).
 - **A position copied with `fld`/`fstp` for x, y, z but an integer register for w, with a store past
   the local, is a by-value `VuVec` return (a forceinline copy helper), not `Vec = Pos`**
   (`DayNightStuff::Process`'s frame). **One extra by-value level costs 0x10: aim at the exact
@@ -1117,6 +1128,26 @@ exact; `tools/permute.py` automates some of them.
   is defined in the same file and does not let the pointer escape; then it shares like any spilled local. A
   frame 4 bytes off with an address-taken local alone on one side is the sign: check the callee's file and the
   PS2's parameter type (GUI_DrawMaskCan: the callees take the PS2's `VARIPTR destination` by value, frame 0x14).
+  **Applied in round 73:** (S4) "defined in the same file" means the body is visible in the caller's
+  translation unit: a callee the original has as a COMDAT (an inline definition) counts, so a caller in another
+  file that shares an address-taken local's slot had the inline body in view (FPSPlayer::ProcessAutoLook's
+  `Tofi`, passed to SceneManager::RayCast at 0x405840: 93.7% to 99.0%; ProcessNodeLOS 81.0% to 94.6% with it).
+  Where only some files' functions match with the body in view, put it in a header that only those files
+  include (src/game/scenemgr_raycast.h; VuMtx::SetTrans in camera.cpp is the same pattern): included
+  everywhere, MSVC inlines it at sites the original calls (WaterArc::FindTargets fell from exact). A body in the
+  same file is not always enough: rtlApplySetScaleLoop's `bucket_ix` stays alone with rtlNextLight exact
+  above it in the same file, as plain, `static` or `/Ob2` (open). (S1) A `char` parameter lets MSVC fold a
+  byte stored to a local into the argument (`push 1`), losing the dword read back from the slot; where the
+  original pushes that read, the callee takes `int` (ParseDeclaration's array_size, SetShowDefinitions).
+  (S2) Two separate stores of the same value in one slot's events are two source stores: `if (A && B) x = 0;
+  else if (C) x = 0;`, not `if ((A && B) || C)`; it changes which local the heavier shared slot goes to
+  (Action_EngageShootable, exact). Seen but not steered: the original reloads a float local after `lp = nlp`
+  in a loop test where ours forwards `nlp` (NuLgtArcLaserDraw, one reference each way; BezierLineLength's tail);
+  block scopes did not make MSVC share GUI_DrawTextTicker's `wCharBuff[20]` with the inlined RemapLevelName's
+  `temp[64]`, which the PS2 shares and the original's 48-byte-smaller frame needs; GUIMaker::GUIMaker's `tex`
+  and `t` share 0x0(sp) on the PS2 but not on the PC, whose frame has an unreferenced 8 bytes more than ours.
+  tools/slots.py reads past a short function's end (NuRndrLineRect2di shows a neighbour's table) and invents
+  slots where pushes move esp inside a switch arm (GUI_DrawTextTicker's eight `buffer` leas at 0x56c).
 - **A call-set difference where one side repeats the same call is tail merging (cross-jumping) in
   one build and not the other, not missing code.** Reordering two statements before a shared
   tail can stop or force the merge (`toyMoveIdle` 88% to 93%); a `goto` into the shared tail of
@@ -4293,6 +4324,25 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 73 (2026-12-18).** Three Sonnet workers applied round 72's rules to near-misses, about eight
+    functions each: Action_EngageShootable and ShaderGenWriteVertexOutput exact, ProcessPointsOfInterest
+    effective, five more raised (the stack-slot entry's and the hoisted-constant entry's "Applied in round 73").
+    - **A callee the original has as a COMDAT was an inline body its callers saw (S4):** SceneManager::RayCast
+      in a header that only the matching files include (ProcessAutoLook 93.7% to 99.0%, ProcessNodeLOS 81.0% to
+      94.6%).
+    - **Two stores of the same value in one slot are two source stores** (`if .. x = 0; else if .. x = 0;`),
+      which changes the slot sharing (Action_EngageShootable).
+    - **A variable's zero assigned where the original first sets it, not at its declaration,** shares the
+      hoisted zero's register (ShaderGenWriteVertexOutput).
+    - **The VARIPTR lead does not apply to GUI_DrawTextTicker:** the PS2 lists no VARIPTR local there
+      (`tempBuff` is a `NUWCHAR *`). Converting its seven callees keeps them exact but costs the ticker
+      (62.5% to 61.7%). Its string-table cases call NuStrCpyW on NuStringTableGetByName directly
+      (0x4636c4-0x4637bc), which gives tempBuff the original's slot but scores 58.6% (held:
+      build/scratch/held/r73c_GUI_DrawTextTicker_direct.diff).
+    - **Open:** rtlApplySetScaleLoop's bucket_ix (S4 with the callee in the same file, not shared);
+      GUIMaker::GUIMaker's unreferenced 8 bytes; the ticker's wCharBuff and temp[64] not sharing;
+      NuLgtArcLaserDraw's reloaded lp. Held lower: CUT_FindCharacters, UpdatePermCreatures, ProcessDeath
+      (build/scratch/held/r73b_*.diff).
   - **Round 72 (2026-12-18).** One Fable researcher on where stack slots and callee-saved registers depart from
     the documented rules: four slot inputs (S1-S4, in the stack-slot entry), measured register weights (the
     callee-saved entry) and when a constant gets a register (the hoisted-constant entry).
