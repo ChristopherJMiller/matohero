@@ -958,7 +958,7 @@ void LegoPickupScreen::Process() {
     Pos = (VuVec *)&Mtx.m[3][0];
     Rel.x = Target->x - Pos->x;
     Rel.y = Target->y - Pos->y;
-    Rel.z = Target->z - Pos->z;
+    Rel[2] = Target->z - Pos->z;
     RelXY.x = Rel.x;
     RelXY.y = Rel.y;
     RelXY.z = 0.0f;
@@ -992,7 +992,7 @@ void LegoPickupScreen::Process() {
         Close = 1;
     }
     if (Close) {
-        if (CounterType == 5 && Mtx.m[2][2] * ThePickupManager->MaskScreenMtx.m[2][2] + Mtx.m[2][1] * ThePickupManager->MaskScreenMtx.m[2][1] + Mtx.m[2][0] * ThePickupManager->MaskScreenMtx.m[2][0] < LOCALPICKUPFACING) {
+        if (CounterType == 5 && ThePickupManager->MaskScreenMtx[2].Dot(Mtx[2]) < LOCALPICKUPFACING) {
             Locked = 1;
             VelSeekScale = 0.0f;
             Close = 0;
@@ -1369,10 +1369,9 @@ void PickupManager::Render(int Flags) {
     }
     for (j = 0; j < Game.NumPortalRooms; j++) {
         if (Game.PortalRoomList[0][j] != 0) {
-            if (StaticRoomCounts[j + 1] != StaticRoomCounts[j]) {
-                i = StaticRoomCounts[j];
-                Static = StaticPickups + i;
-                for (; i < (int)StaticRoomCounts[j + 1]; i++, Static++) {
+            if (StaticRoomCounts[j] != StaticRoomCounts[j + 1]) {
+                Static = StaticPickups + StaticRoomCounts[j];
+                for (i = StaticRoomCounts[j]; i < (int)StaticRoomCounts[j + 1]; i++, Static++) {
                     if (Static->ActiveState != 0 && Static->Hidden == 0) {
                         RenderStaticLegoBlock(Static);
                     }
@@ -1900,11 +1899,9 @@ void PickupManager::Slot30() {
     }
     for (j = 0; j < Game.NumPortalRooms; j++) {
         if (Game.PortalRoomList[0][j] != 0) {
-            unsigned short *rc = &StaticRoomCounts[j];
-            if (rc[0] != rc[1]) {
-                i = rc[0];
-                Static = StaticPickups + i;
-                for (; i < (int)StaticRoomCounts[j + 1]; i++, Static++) {
+            if (StaticRoomCounts[j] != StaticRoomCounts[j + 1]) {
+                Static = StaticPickups + StaticRoomCounts[j];
+                for (i = StaticRoomCounts[j]; i < (int)StaticRoomCounts[j + 1]; i++, Static++) {
                     if (Static->ActiveState != 0 && Static->Hidden == 0) {
                         RenderStaticLegoBlock(Static);
                     }

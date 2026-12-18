@@ -5244,7 +5244,11 @@ void LevelManager::ProcessContextMovement() {
     int i;
 
     if (NumContextMove != 0) {
-        if (CurrentContextMoveArea == NULL) {
+        if (CurrentContextMoveArea != NULL) {
+            if (CurrentContextMoveArea->Active == 0 || InsideSpline(CurrentContextMoveArea->Bounds, &DAT_00652cbc->GetPos()) == 0) {
+                CurrentContextMoveAreaId = -1;
+            }
+        } else {
             NextCheck = &ContextMoveData[NextCheckContextMoveAreaId];
             CurrentContextMoveAreaFullyEntered = 0.0f;
             if (NextCheck->Active != 0 && InsideSpline(NextCheck->Bounds, &DAT_00652cbc->GetPos()) != 0) {
@@ -5253,10 +5257,6 @@ void LevelManager::ProcessContextMovement() {
             NextCheckContextMoveAreaId++;
             if (NextCheckContextMoveAreaId >= NumContextMove) {
                 NextCheckContextMoveAreaId = 0;
-            }
-        } else {
-            if (CurrentContextMoveArea->Active == 0 || InsideSpline(CurrentContextMoveArea->Bounds, &DAT_00652cbc->GetPos()) == 0) {
-                CurrentContextMoveAreaId = -1;
             }
         }
         if (CurrentContextMoveAreaId == -1) {
@@ -5304,13 +5304,14 @@ void LevelManager::ProcessContextMovement() {
         CurrentContextMoveArea->ConditionsMetTimer = 0.0f;
     }
     if (CurrentContextMoveArea->Init->SetMessageName != NULL) {
-        if (Valid == 0) {
+        if (Valid != 0) {
+            SetAIMessage(AISYS, CurrentContextMoveArea->Init->SetMessageName, (float)CurrentContextMoveArea->Init->SetMessageVal, CurrentContextMoveArea->SetMessage);
+        } else {
             SetAIMessage(AISYS, CurrentContextMoveArea->Init->SetMessageName, 0.0f, CurrentContextMoveArea->SetMessage);
             return;
         }
-        SetAIMessage(AISYS, CurrentContextMoveArea->Init->SetMessageName, (float)CurrentContextMoveArea->Init->SetMessageVal, CurrentContextMoveArea->SetMessage);
     }
-    if (Valid != 0 && CurrentContextMoveArea->TargetHolder != NULL && CurrentContextMoveArea->DisableTargets == 0 && 0 < CurrentContextMoveArea->NumTargets) {
+    if (Valid != 0 && CurrentContextMoveArea->TargetHolder != NULL && CurrentContextMoveArea->DisableTargets == 0) {
         for (i = 0; i < CurrentContextMoveArea->NumTargets; i++) {
             TheTargetManager->RegisterTarget((TargetInfo *)((char *)CurrentContextMoveArea->TargetHolder + i * 0xc0));
             DrawDebugSphere((VuVec *)((char *)CurrentContextMoveArea->TargetHolder + 0xb0 + i * 0xc0), 1.0f, 0xffffff, 0, 2, 2500.0f);

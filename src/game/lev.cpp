@@ -1482,11 +1482,11 @@ void xPuzzleRepeat(NUFPAR *Fp) {
 
     count = NuFParGetInt(Fp);
     if (count != 0) {
-        PuzzleInit->RepeatCount = PuzzleInit->RepeatCountInit = count;
+        PuzzleInit->RepeatCountInit = count;
     } else {
         PuzzleInit->RepeatCountInit = -1;
-        PuzzleInit->RepeatCount = PuzzleInit->RepeatCountInit;
     }
+    PuzzleInit->RepeatCount = PuzzleInit->RepeatCountInit;
 }
 
 // FUNCTION: BIONICLE 0x46ba40
