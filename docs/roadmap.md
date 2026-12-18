@@ -2130,7 +2130,8 @@ portable platform layer for Linux.
 - **Round 67 (2026-12-17/18): sibling-led first passes.** 28 little-reviewed uncounted functions, each listed with
   the exact functions in its file whose source is closest (token similarity), four workers; a fifth took the
   callers and functions the round's merges unblocked.
-  - **New count, +7 (6345 -> 6352 of 6789; exact 5949 -> 5956):**
+  - **New count, +7 (6345 -> 6352 of 6789; exact 5949 -> 5956): six newly counted exact functions and
+    Action_BohrokLaunch (effective); eduicbRenderGreyPick, counted as effective before, is now exact.**
     - **eduiRenderGradBar exact, with three callers:** its exact sibling eduiRenderGradBox shifts every parameter
       in place at the top (`x <<= 4; ...`). Written that way, the register convention its callers pass (x, c0,
       c1 in edx, ecx, eax), which matching.md had left as out of reach after six argument orders, comes out;
@@ -2140,10 +2141,10 @@ portable platform layer for Linux.
       the first block, the loop under `if (init)` alone), **NuPortalWhichRoom** (permute.py: a guarded
       do-while, found where the hand passes stopped).
   - **Raised:** Action_GoToOrigin 81.7% -> 95.7% (`c += NuStrLen("x") + 1` at the argument, the file's form),
-    Action_BohrokLaunch 89.4% -> 97.4% (reccmp calls it effective; not counted), GUI_WordWrap +10,
+    Action_BohrokLaunch 89.4% -> 97.4% (effective: counted), GUI_WordWrap +10,
     Creature::GetShieldMtx +9 (Align is the original's GetPos() temporary).
   - **Yield by worker:** the sibling method paid where the target and sibling share a whole idiom (a parameter
-    prologue, a switch's exits, a length's roles): 8 of 32 functions gained, 7 counted. One worker found nothing
+    prologue, a switch's exits, a length's roles): 10 of 32 functions gained, 7 newly counted. One worker found nothing
     in 7 (register roles in all; permute.py about 16,000 variants). The pointer-advance form applies nowhere else
     (the other ACT functions already have it).
   - **No behaviour difference** in any target. Not solved: Action_SetCreatureState (a tail-duplicated return),
