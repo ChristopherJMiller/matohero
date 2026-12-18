@@ -470,7 +470,7 @@ RigidMass::RigidMass(float mass, VuVec &Extents) {
 
 /* The sum of two matrices. */
 // FUNCTION: BIONICLE 0x5ab120
-__declspec(noinline) static void MtxAdd(VuMtx *Out, VuMtx *A, VuMtx *B) {
+static void MtxAdd(VuMtx *Out, VuMtx *A, VuMtx *B) {
     Out->m[0][0] = A->m[0][0] + B->m[0][0];
     Out->m[0][1] = A->m[0][1] + B->m[0][1];
     Out->m[0][2] = A->m[0][2] + B->m[0][2];
@@ -487,6 +487,13 @@ __declspec(noinline) static void MtxAdd(VuMtx *Out, VuMtx *A, VuMtx *B) {
     Out->m[3][1] = A->m[3][1] + B->m[3][1];
     Out->m[3][2] = A->m[3][2] + B->m[3][2];
     Out->m[3][3] = A->m[3][3] + B->m[3][3];
+}
+
+/* The PS2 lists an inlined VuMtx member here (`this`, then MtxAdd's `pm1` and `pm0`). The call
+ * has to come through an inline: called straight from a function whose frame is aligned for
+ * a VuMtx local, MSVC gives MtxAdd two register parameters, not the original's three. */
+static __forceinline void MtxAddTo(VuMtx *This, VuMtx &M) {
+    MtxAdd(This, This, &M);
 }
 
 /* CompoundGeom::GetInertiaTensor lives here because it calls this object's static helpers
@@ -508,7 +515,7 @@ void CompoundGeom::GetInertiaTensor(float Mass, VuMtx &I) {
         Ic.m[2][0] = Ic.m[0][2];
         Ic.m[2][1] = Ic.m[1][2];
         InertiaParallelAxis(Ic, m, *(VuVec *)&LocalTransforms[i].m[3][0]);
-        MtxAdd(&I, &I, &Ic);
+        MtxAddTo(&I, Ic);
     }
 }
 

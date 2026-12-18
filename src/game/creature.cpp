@@ -741,6 +741,30 @@ void Creature::EvalAnimRootCallback(NUMTX *mtx, void *data, NUVEC *trans1, NUVEC
     ((Creature *)data)->EvalAnimRoot(mtx, trans1, trans2, loc_off, blend);
 }
 
+/* CreatureAnimQueue::PushAnim and PushState as the original expands them in this file's
+ * callers (it also keeps the out-of-line copies above, which gameaiscript.cpp calls). */
+static __forceinline void PushAnimInl(CreatureAnimQueue *q, int set, int id, int flags, float expires, int priority) {
+    if (priority < 0) {
+        if (id >= 0) {
+            priority = CreatureData::m_Anims[id].priority;
+        } else {
+            priority = 0;
+        }
+    }
+    q->PushRaw(0, set, id, flags, expires, priority);
+}
+
+static __forceinline void PushStateInl(CreatureAnimQueue *q, int state, int id, int flags, float expires, int priority) {
+    if (priority < 0) {
+        if (id >= 0) {
+            priority = CreatureData::m_Anims[id].priority;
+        } else {
+            priority = 0;
+        }
+    }
+    q->PushRaw(1, 0, state, flags, expires, priority);
+}
+
 // FUNCTION: BIONICLE 0x40c080
 CHARINST *Creature::SetCharInst() {
     if (cdata->CharDef != NULL) {
@@ -750,7 +774,7 @@ CHARINST *Creature::SetCharInst() {
             CharInst->rootdata = this;
             CharInst->poi_channel_data = this;
             CharInst->sem_data = this;
-            AnimQueue.PushRaw(0, AnimSet, 1, 0, 0.5f, CreatureData::m_Anims[1].priority);
+            PushAnimInl(&AnimQueue, AnimSet, 1, 0, 0.5f, -1);
         }
     }
     return CharInst;
@@ -1010,8 +1034,8 @@ void Creature::UpdateJump() {
 void Creature::UpdateAttack() {
     int i;
 
-    if (0 != CPad.defend) {
-        AnimQueue.PushRaw(0, AnimSet, 8, 2, 0.5f, AnimPriority(8));
+    if (CPad.defend) {
+        PushAnimInl(&AnimQueue, AnimSet, 8, 2, 0.5f, -1);
     }
     CPad.defend = 0;
     if (TheWeaponManager != NULL && CPad.attacks != 0) {
@@ -1021,7 +1045,7 @@ void Creature::UpdateAttack() {
                     AnimSetAuto = AnimSet;
                     AnimSet = cdata->Attacks[i].AnimSet;
                 } else if (cdata->Attacks[i].Anim >= 0) {
-                    AnimQueue.PushRaw(1, 0, cdata->Attacks[i].Anim, 0, 10.0f, AnimPriority(11));
+                    PushStateInl(&AnimQueue, cdata->Attacks[i].Anim, 11, 0, 10.0f, -1);
                 } else {
                     AttackInfo[i].Attack = 1;
                     AttackInfo[i].Initialise = 1;
@@ -3994,13 +4018,13 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
         } else if (Game.LevelTime > NextHitTime) {
             NextHitTime = Game.LevelTime + cdata->HITDELAYTIME;
             if (sub != NULL && sub->HitAnim >= 0) {
-                AnimQueue.PushRaw(1, 0, sub->HitAnim, 6, 0.5f, CreatureData::m_Anims[9].priority);
+                PushStateInl(&AnimQueue, sub->HitAnim, 9, 6, 0.5f, -1);
             } else {
                 anim = GetHitAnim(DamageType);
                 if (anim >= 0 && IgnoreHitAnim == 0) {
-                    AnimQueue.PushRaw(1, 0, anim, 6, 0.5f, CreatureData::m_Anims[9].priority);
-                } else if (0 == IgnoreHitAnim) {
-                    AnimQueue.PushRaw(0, AnimSet, 9, 6, 0.5f, CreatureData::m_Anims[9].priority);
+                    PushStateInl(&AnimQueue, anim, 9, 6, 0.5f, -1);
+                } else if (!IgnoreHitAnim) {
+                    PushAnimInl(&AnimQueue, AnimSet, 9, 6, 0.5f, -1);
                 }
             }
         }

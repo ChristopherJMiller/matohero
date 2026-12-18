@@ -991,7 +991,7 @@ static void DisplayListPrintItems(NUDISPLAYLISTITEM *item, int flags, int nfilte
     if (item == NULL) {
         return;
     }
-    type = (flags & 2) ? 0x84 : 0x8e;
+    type = ((char)flags & 2) ? 0x84 : 0x8e;
     do {
         DisplayListPrintItem(item, id, nfilter, filter, fh);
         if ((flags & 1) && item->id - 1 == 0) {

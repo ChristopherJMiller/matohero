@@ -4103,7 +4103,11 @@ static int AIScriptCheckReferenceScripts(AISYS *aisys, APIOBJECT *apiobj, AIPACK
                 aicondition = AIScriptProcessStateConditions(aisys, &refscript->script->base->conditions, apiobj, ai,
                                                              processor, dt, 0);
                 if (aicondition != NULL && aicondition->nextstate != refscript->script->base) {
-                    goto activate;
+                    processor->active_refscripts[processor->nactive_refscripts] = refscript;
+                    processor->nactive_refscripts++;
+                    AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0, refscript->script,
+                                          aicondition->nextstate);
+                    return 1;
                 }
             }
         }
@@ -4121,19 +4125,17 @@ static int AIScriptCheckReferenceScripts(AISYS *aisys, APIOBJECT *apiobj, AIPACK
                     aicondition = AIScriptProcessStateConditions(aisys, &refscript->script->base->conditions, apiobj, ai,
                                                                  processor, dt, 0);
                     if (aicondition != NULL && aicondition->nextstate != refscript->script->base) {
-                        goto activate;
+                        processor->active_refscripts[processor->nactive_refscripts] = refscript;
+                        processor->nactive_refscripts++;
+                        AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0, refscript->script,
+                                              aicondition->nextstate);
+                        return 1;
                     }
                 }
             }
         }
     }
     return 0;
-activate:
-    processor->active_refscripts[processor->nactive_refscripts] = refscript;
-    processor->nactive_refscripts++;
-    AIScriptProcessorInit(aisys, ai, processor, NULL, NULL, NULL, 0, refscript->script,
-                          aicondition->nextstate);
-    return 1;
 }
 
 // FUNCTION: BIONICLE 0x4d8b40
@@ -4199,74 +4201,68 @@ void AIScriptProcess(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *ai, AISCRIPTPROC
         processor->paramstack[0].firsttimestate = 1;
         AIScriptNextAction(processor);
         processor->new_aistate = NULL;
-    have_state:
-        if (processor->aistate == NULL) {
-            goto check_refs;
-        }
-    } else {
-        if (processor->aistate == NULL) {
-            aistate = (AISTATE *)NuListGetHead(&processor->aiscript->states);
-            if (aistate != NULL) {
-                processor->aistate = aistate;
-                processor->aiactionlnk = NULL;
-                processor->new_aistate = NULL;
-                processor->paramstack[0].firsttimestate = 1;
-                AIScriptNextAction(processor);
-            }
-            goto have_state;
+    } else if (processor->aistate == NULL) {
+        aistate = (AISTATE *)NuListGetHead(&processor->aiscript->states);
+        if (aistate != NULL) {
+            processor->aistate = aistate;
+            processor->aiactionlnk = NULL;
+            processor->new_aistate = NULL;
+            processor->paramstack[0].firsttimestate = 1;
+            AIScriptNextAction(processor);
         }
     }
-    while (processor->aiactionlnk != NULL) {
-        aiaction = (AIACTION *)processor->aiactionlnk;
-        if (aiaction->actiondef == NULL || aiaction->actiondef->fn == NULL) {
-            processor->firsttimeaction = 0;
-        } else {
-            if (processor->firsttimeaction) {
-                processor->action_data1 = 0;
-                processor->action_data2 = 0;
-                processor->action_data3 = NULL;
-                processor->action_data4 = 0.0f;
-                processor->action_data5 = 0.0f;
-                processor->action_data6 = 0;
-                processor->action_data7 = 0;
-                processor->action_timer = 0.0f;
-                processor->action_pos.z = 0.0f;
-                processor->action_pos.y = 0.0f;
-                processor->action_pos.x = 0.0f;
-                memset(&processor->action_pathinfo, 0, sizeof(AIPATHINFO));
-                if (ai != NULL) {
-                    ai->speed = 0;
-                    ai->goalnode = NULL;
-                    ai->goalrange = 0.0f;
-                    ai->facepos = NULL;
-                    if (ScriptProcessFirstTimeActionFn != NULL) {
-                        ScriptProcessFirstTimeActionFn(aisys, ai, processor);
-                    }
-                }
-                firsttimeaction = 1;
+    if (processor->aistate != NULL) {
+        while (processor->aiactionlnk != NULL) {
+            aiaction = (AIACTION *)processor->aiactionlnk;
+            if (aiaction->actiondef == NULL || aiaction->actiondef->fn == NULL) {
                 processor->firsttimeaction = 0;
             } else {
-                firsttimeaction = 0;
+                if (processor->firsttimeaction) {
+                    processor->action_data1 = 0;
+                    processor->action_data2 = 0;
+                    processor->action_data3 = NULL;
+                    processor->action_data4 = 0.0f;
+                    processor->action_data5 = 0.0f;
+                    processor->action_data6 = 0;
+                    processor->action_data7 = 0;
+                    processor->action_timer = 0.0f;
+                    processor->action_pos.z = 0.0f;
+                    processor->action_pos.y = 0.0f;
+                    processor->action_pos.x = 0.0f;
+                    memset(&processor->action_pathinfo, 0, sizeof(AIPATHINFO));
+                    if (ai != NULL) {
+                        ai->speed = 0;
+                        ai->goalnode = NULL;
+                        ai->goalrange = 0.0f;
+                        ai->facepos = NULL;
+                        if (ScriptProcessFirstTimeActionFn != NULL) {
+                            ScriptProcessFirstTimeActionFn(aisys, ai, processor);
+                        }
+                    }
+                    firsttimeaction = 1;
+                    processor->firsttimeaction = 0;
+                } else {
+                    firsttimeaction = 0;
+                }
+                if (!aiaction->actiondef->fn(aisys, processor, ai, aiaction->params, aiaction->nparams, firsttimeaction, dt)) {
+                    break;
+                }
             }
-            if (!aiaction->actiondef->fn(aisys, processor, ai, aiaction->params, aiaction->nparams, firsttimeaction, dt)) {
-                break;
-            }
-        }
-        if (!processor->firsttimeaction) {
-            if (processor->aiactionlnk != NULL) {
-                newlink = NuListGetNext(&processor->aistate->actions, processor->aiactionlnk);
-            } else {
-                newlink = NuListGetHead(&processor->aistate->actions);
-            }
-            if (newlink != NULL) {
-                processor->aiactionlnk = newlink;
-                processor->firsttimeaction |= 1;
-            } else {
-                processor->aiactionlnk = NULL;
+            if (!processor->firsttimeaction) {
+                if (processor->aiactionlnk != NULL) {
+                    newlink = NuListGetNext(&processor->aistate->actions, processor->aiactionlnk);
+                } else {
+                    newlink = NuListGetHead(&processor->aistate->actions);
+                }
+                if (newlink != NULL) {
+                    processor->aiactionlnk = newlink;
+                    processor->firsttimeaction |= 1;
+                } else {
+                    processor->aiactionlnk = NULL;
+                }
             }
         }
     }
-check_refs:
     if (!AIScriptCheckReferenceScripts(aisys, apiobj, ai, processor, dt)) {
         fOldTime = processor->interrupt_timer;
         if (processor->interrupt_timer > 0.0f) {

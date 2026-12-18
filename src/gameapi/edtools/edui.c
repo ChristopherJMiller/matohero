@@ -589,19 +589,16 @@ static unsigned int eduicbProcessSel(EDUIMENU *m, EDUIITEM *item, float frametim
 
 /* Hatches a disabled item with four diagonal lines (x in 1/16 pixels, y in 1/8). */
 // FUNCTION: BIONICLE 0x4f7990
-static void eduiDrawDisabled(EDUIITEM *item, int x, int w, int h, int y) {
-    int bottom;
-
+static void eduiDrawDisabled(EDUIITEM *item, int x, int y, int w, int h) {
     if (item->disabled) {
         x <<= 4;
         y <<= 3;
         w <<= 4;
         h <<= 3;
-        bottom = y + h;
-        NuRndrLine2di(x, y, x + w / 4, bottom, item->attr.acol[0], uimtls[ui_bgmtl]);
-        NuRndrLine2di(x + w / 4, y, x + w / 2, bottom, item->attr.acol[0], uimtls[ui_bgmtl]);
-        NuRndrLine2di(x + w / 2, y, x + w * 3 / 4, bottom, item->attr.acol[0], uimtls[ui_bgmtl]);
-        NuRndrLine2di(x + w * 3 / 4, y, x + w, bottom, item->attr.acol[0], uimtls[ui_bgmtl]);
+        NuRndrLine2di(x, y, x + w / 4, y + h, item->attr.acol[0], uimtls[ui_bgmtl]);
+        NuRndrLine2di(x + w / 4, y, x + w / 2, y + h, item->attr.acol[0], uimtls[ui_bgmtl]);
+        NuRndrLine2di(x + w / 2, y, x + w * 3 / 4, y + h, item->attr.acol[0], uimtls[ui_bgmtl]);
+        NuRndrLine2di(x + w * 3 / 4, y, x + w, y + h, item->attr.acol[0], uimtls[ui_bgmtl]);
     }
 }
 
@@ -1609,7 +1606,7 @@ int eduiItemRender(EDUIITEM *item, EDUIMENU *menu, int x, int y, int w, int sel)
         NuRndrLineRect2di((x + 1) << 4, y << 3, (item_width << 4) - 16, h * 8 - 8, 0x80ffffff,
                           uimtls[UIMTL_SOLID]);
     }
-    eduiDrawDisabled(item, x, w, h, y);
+    eduiDrawDisabled(item, x, y, w, h);
     return h;
 }
 
