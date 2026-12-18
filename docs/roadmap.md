@@ -2285,6 +2285,9 @@ portable platform layer for Linux.
     the original keeps only in scratch registers, and block-local saves (`push ebx ... pop ebx`).
   - **Smoke passed on main** (coverage 2904): NuRainProcess ran 26973 times, LegoPickupScreen::Process 1085,
     NuPSFileOpen once.
+  - **The held forms Chris then accepted** (Decisions, after round 71) counted 2 more: 6454 -> 6456 (95.10%),
+    reccmp exact 6028 -> 6030 (PickupManager::Render and Slot30). Smoke passed again (coverage 2905);
+    Render ran 26940 times.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original
@@ -7045,6 +7048,11 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-18 (after round 71), asked with the question tool, Chris accepted two more kinds of form**, each
+  with no behaviour change and commented at the source: a one-element array for a scalar the original keeps in
+  a narrow stack slot (`short AngX[1]`: PickupManager::Render and Slot30 exact), and a value local for a field
+  the original loads once and tests before use (Creature::GenerateLegoParts). Round 72: one Fable researcher
+  on how MSVC 7.1 chooses stack slots and callee-saved registers, the residue of most remaining functions.
 - **2026-12-18 (after round 70), asked with the question tool, Chris accepted four more kinds of form**, each
   with no behaviour change and commented at the source: named value locals the PS2 does not list (a call
   result or argument: GenericDamage, UpdateGlass, GUI_GetHealthUpgradeText, each exact), a `char` loop
