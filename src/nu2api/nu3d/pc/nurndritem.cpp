@@ -1001,11 +1001,11 @@ extern "C" void PCRndrBloom(float threshold) {
                 }
                 verts[0].uv[k][0] = ox;
                 verts[0].uv[k][1] = oy;
-                verts[1].uv[k][0] = ox + 1.0f;
+                /* The original computes ox + 1.0f once and stores it to both (0x55b2c3-0x55b2f3). */
+                verts[1].uv[k][0] = verts[3].uv[k][0] = ox + 1.0f;
                 verts[1].uv[k][1] = oy;
                 verts[2].uv[k][0] = ox;
                 verts[2].uv[k][1] = 1.0f + oy;
-                verts[3].uv[k][0] = ox + 1.0f;
                 verts[3].uv[k][1] = 1.0f + oy;
                 verts[k].colour = 0xff000000;
                 k++;
