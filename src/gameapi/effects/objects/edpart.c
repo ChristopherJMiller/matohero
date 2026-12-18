@@ -142,7 +142,7 @@ EDUIMENU *edpart_worldinstance_menu;
 EDUIMENU *edpart_thingsinstance_menu;
 
 // GLOBAL: BIONICLE 0x6c80fc
-EDUIITEM *edpart_nullobject_highlight;
+static EDUIITEM *edpart_nullobject_highlight; // original: not extern-visible, store scheduled after the listid load (0x507d59-0x507d6d)
 
 // GLOBAL: BIONICLE 0x6c8008
 EDUIMENU *edpart_instance_menu;
