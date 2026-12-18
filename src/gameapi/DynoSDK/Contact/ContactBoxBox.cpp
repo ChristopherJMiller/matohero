@@ -120,26 +120,19 @@ int ClipQuadToBoxFace(BoxGeom &Box, char BoxFace, VuVec *Quad, VuVec *Result) {
         float E;
         E = Box.Extents[A];
         for (float sign = 1.0f; sign >= -1.0f; sign -= 2.0f) {
-            VuVec *Out;
-            Out = OutSet;
-            VuVec *Pp = InSet;
-            for (int i = 0; i < InSetSize; Pp++) {
-                VuVec &P = *Pp;
-                i++;
-                VuVec &Q = (i != InSetSize) ? Pp[1] : InSet[0];
+            /* Indexed, as the PS2's locals have it (i and P, no output pointer): the original
+             * keeps the count in memory and steps the output slot beside it (0x5a6b2a-0x5a6b37),
+             * and addresses P's fields off the P[A] pointer (lea ecx, [edx+esi]; neg edx at
+             * 0x5a6b01). The sum is the operators' (six vector slots, sub esp, 0x194). */
+            for (int i = 0; i < InSetSize; i++) {
+                VuVec &P = InSet[i];
+                VuVec &Q = (i + 1 != InSetSize) ? InSet[i + 1] : InSet[0];
                 if (sign * P[A] < E) {
-                    OutSetSize++;
-                    VuVec *Dst = Out++;
-                    *Dst = P;
+                    OutSet[OutSetSize++] = P;
                 }
                 if ((sign * P[A] < E) ^ (sign * Q[A] < E)) {
-                    OutSetSize++;
                     float lamda = (E * sign - P[A]) / (Q[A] - P[A]);
-                    VuVec Delta = SubFwd(Q, P);
-                    VuVec Scaled = ScaleBack(Delta, lamda);
-                    VuVec Sum = Scaled.AddFwd(P);
-                    *Out = Sum;
-                    Out++;
+                    OutSet[OutSetSize++] = P + (Q - P) * lamda;
                 }
             }
             if (OutSet == Result) {

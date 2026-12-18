@@ -127,3 +127,19 @@ float RayCastAABB(VuVec &Min, VuVec &Max, VuVec &Origin, VuVec &Dir) {
     }
     return tmin;
 }
+
+/* The point of the segment A-B nearest to P (called only from GetManifoldSphereCapsule; the
+ * original has it here, after RayCastAABB and before EndPointList.cpp's functions). */
+// FUNCTION: BIONICLE 0x5af630
+void ClosestPointOnLine(VuVec &P, VuVec &A, VuVec &B, VuVec &Out) {
+    VuVec AB = B - A;
+    VuVec AP = P - A;
+    float t = AP.Dot(AB) / AB.Dot(AB);
+    if (t < 0.0f) {
+        t = 0.0f;
+    } else if (t > 1.0f) {
+        t = 1.0f;
+    }
+    VuVec v = AB * t;
+    Out = A + v;
+}

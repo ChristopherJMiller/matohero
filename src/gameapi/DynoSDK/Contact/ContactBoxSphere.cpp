@@ -46,7 +46,9 @@ ContactPoint2 *GetManifoldBoxSphere(Geom *Box, Geom *Sphere) {
             D -= (((VuVec *)&M[8])->*Mul)(B->Extents.z);
         }
     }
-    float Depth = D.x * D.x + D.y * D.y + D.z * D.z;
+    /* D's z through the index operator keeps the normal's scale live, as in
+     * GetManifoldBoxEllipse (fld [esp+0x18]; fmul st(1) at 0x5a5b14, fstp st(0) at 0x5a5b30). */
+    float Depth = D.x * D.x + D.y * D.y + D[2] * D[2];
     if (Depth < ((SphereGeom *)Sphere)->SqrRadius) {
         Depth = sqrtf(Depth);
         float inv = -1.0f / Depth;

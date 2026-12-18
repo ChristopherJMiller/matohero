@@ -133,20 +133,25 @@ void MeshGeom::Render() {
 // FUNCTION: BIONICLE 0x5b0960
 bool MeshGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec Origin;
-    Result.Tofi = R.Length;
-    VuMtx *T = Transform;
     VuVec RayNorm;
-    Origin = SubFwd(R.Origin, *(VuVec *)&T->m[3][0]);
-    VuVec Local = Origin;
-    Origin = Local;
-    NuVecInvMtxRotate((NUVEC *)&RayNorm, (NUVEC *)&R.Normal, (NUMTX *)T);
+    Result.Tofi = R.Length;
+    Origin = R.Origin - Position();
+    NuVecInvMtxRotate((NUVEC *)&RayNorm, (NUVEC *)&R.Normal, (NUMTX *)Transform);
     NuVecInvMtxRotate((NUVEC *)&Origin, (NUVEC *)&Origin, (NUMTX *)Transform);
+    /* The PS2's locals: t, i, TriNorm and s, the origin through operator- (its result and
+     * Origin share [esp+0x20], the copy between them and TriNorm [esp+0x10]: sub esp, 0x34).
+     * The three vertices are named before the call: the original has their addresses in eax,
+     * ecx and edx before it pushes the three locals (0x5b0a14-0x5b0a45). */
     for (int t = 0; t < NumTris; t++) {
-        float d = RayCastTri(Verts[Indeces[t * 3 + 2]], Verts[Indeces[t * 3 + 1]], Verts[Indeces[t * 3]], Origin,
-                             RayNorm, Local);
-        if (d >= 0.0f && d <= Result.Tofi) {
-            Result.Tofi = d;
-            Result.HitNormal = Local;
+        int i = t * 3;
+        VuVec TriNorm;
+        VuVec &A = Verts[Indeces[i]];
+        VuVec &B = Verts[Indeces[i + 1]];
+        VuVec &C = Verts[Indeces[i + 2]];
+        float s = RayCastTri(C, B, A, Origin, RayNorm, TriNorm);
+        if (s >= 0.0f && s <= Result.Tofi) {
+            Result.Tofi = s;
+            Result.HitNormal = TriNorm;
         }
     }
     if (Result.Tofi >= R.Length) {

@@ -4,28 +4,26 @@
 /* PS2: gameapi/DynoSDK/Joints/Joint.cpp. */
 
 static __forceinline float Abs(float f) {
-    *(int *)&f = *(int *)&f & 0x7fffffff;
-    return f;
+    float r;
+
+    *(int *)&r = *(int *)&f & 0x7fffffff;
+    return r;
 }
 
-/* P and Q: two unit vectors perpendicular to N and to each other. */
+/* P and Q: two unit vectors perpendicular to N and to each other. The components go through the
+ * index operator and Set, whose arguments are evaluated last to first: the original computes
+ * P's z before its y (0x5ad718, 0x5ad71b) and stores the zero and w between them (0x5ad722). */
 // FUNCTION: BIONICLE 0x5ad6c0
 void Joint::PlaneSpace(VuVec &N, VuVec &P, VuVec &Q) {
-    if (Abs(N.z) > 0.70710677f) {
-        float a = N.y * N.y + N.z * N.z;
+    if (Abs(N[2]) > 0.70710677f) {
+        float a = N[1] * N[1] + N[2] * N[2];
         float k = 1.0f / (float)sqrt(a);
-        P.x = 0.0f;
-        P.y = -(k * N.z);
-        P.z = k * N.y;
-        P.w = 1.0f;
-        Q.Set(k * a, -(N.x * P.z), P.y * N.x);
+        P.Set(0.0f, -N[2] * k, N[1] * k);
+        Q.Set(a * k, -N[0] * P[2], N[0] * P[1]);
     } else {
-        float a = N.x * N.x + N.y * N.y;
+        float a = N[0] * N[0] + N[1] * N[1];
         float k = 1.0f / (float)sqrt(a);
-        P.x = -(k * N.y);
-        P.y = N.x * k;
-        P.z = 0.0f;
-        P.w = 1.0f;
-        Q.Set(-(N.z * P.y), P.x * N.z, a * k);
+        P.Set(-N[1] * k, N[0] * k, 0.0f);
+        Q.Set(-N[2] * P[1], N[2] * P[0], a * k);
     }
 }

@@ -28,32 +28,24 @@ void HingeJoint::ConnectBodies(RigidBody *A, RigidBody *B, VuVec &Point, VuVec &
     Body2 = B;
     VuVec N = Axis;
     NuVecNorm((NUVEC *)&N, (NUVEC *)&N);
-    HingeAxisA.x = N.x;
-    HingeAxisA.y = N.y;
-    HingeAxisA.w = 1.0f;
-    HingeAxisA.z = N.z;
-    HingeAxisB.x = N.x;
-    HingeAxisB.y = N.y;
-    HingeAxisB.z = N.z;
-    HingeAxisB.w = 1.0f;
-    HingeLeverB = Point;
+    HingeAxisA.Set(N.x, N.y, N.z);
+    HingeAxisB.Set(N.x, N.y, N.z);
     HingeLeverA = Point;
+    HingeLeverB = Point;
     N.w = 1.0f;
     if (A) {
-        NuVecInvMtxRotate((NUVEC *)&HingeAxisA, (NUVEC *)&N, (NUMTX *)&A->GetTransform());
-        HingeLeverA = Point - *(VuVec *)A->MyRigidMass;
-        NuVecInvMtxRotate((NUVEC *)&HingeLeverA, (NUVEC *)&HingeLeverA, (NUMTX *)&A->GetTransform());
+        NuVecInvMtxRotate((NUVEC *)&HingeAxisA, (NUVEC *)&N, (NUMTX *)&Body1->GetTransform());
+        HingeLeverA = Point - *(VuVec *)Body1->MyRigidMass;
+        NuVecInvMtxRotate((NUVEC *)&HingeLeverA, (NUVEC *)&HingeLeverA, (NUMTX *)&Body1->GetTransform());
     }
     if (B) {
-        NuVecInvMtxRotate((NUVEC *)&HingeAxisB, (NUVEC *)&N, (NUMTX *)&B->GetTransform());
-        HingeLeverB = Point - *(VuVec *)B->MyRigidMass;
-        NuVecInvMtxRotate((NUVEC *)&HingeLeverB, (NUVEC *)&HingeLeverB, (NUMTX *)&B->GetTransform());
+        NuVecInvMtxRotate((NUVEC *)&HingeAxisB, (NUVEC *)&N, (NUMTX *)&Body2->GetTransform());
+        HingeLeverB = Point - *(VuVec *)Body2->MyRigidMass;
+        NuVecInvMtxRotate((NUVEC *)&HingeLeverB, (NUVEC *)&HingeLeverB, (NUMTX *)&Body2->GetTransform());
     }
-    Lamdas[0] = 0.0f;
-    Lamdas[1] = 0.0f;
-    Lamdas[2] = 0.0f;
-    Lamdas[3] = 0.0f;
-    Lamdas[4] = 0.0f;
+    for (int i = 0; i < 5; i++) {
+        Lamdas[i] = 0.0f;
+    }
     Enabled = true;
 }
 

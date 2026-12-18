@@ -65,7 +65,10 @@ ContactPoint2 *GetManifoldBoxEllipse(Geom *Box, Geom *Ellipse) {
                 { VuVec t = ScaleFwd(B->Extents.z, *(VuVec *)&M[8]); D -= t; }
             }
         }
-        float Depth = D.x * D.x + D.y * D.y + D.z * D.z;
+        /* D's z through the index operator: a direct D.z here lets MSVC fold the normal's last
+         * scale to `fmul [D.z]`, where the original keeps the scale live (fld [esp+0x18];
+         * fmul st(1) at 0x5a6289, fstp st(0) at 0x5a62a5). */
+        float Depth = D.x * D.x + D.y * D.y + D[2] * D[2];
         if (Depth < E->SqrRadius) {
             Depth = sqrtf(Depth);
             float inv = -1.0f / Depth;

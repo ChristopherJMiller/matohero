@@ -60,10 +60,13 @@ bool EllipseGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec Normal = R.Normal;
     VuVec SpherePos = Position();
     Origin.y *= 1.0f / YScale;
-    Normal.y *= 1.0f / YScale;
+    Normal[1] *= 1.0f / YScale;
     SpherePos.y *= 1.0f / YScale;
     PminusC = Origin - SpherePos;
-    float c = PminusC.x * Normal.x + Normal.z * PminusC.z + Normal.y * PminusC.y;
+    /* The ray normal's y and z by index (and its y scaled by index above): the original loads
+     * them first in their products (fld [esp+0x28]; fmul [esp+0x18] at 0x5aaa44, and
+     * 0x5aaa54), the difference's x first in the third (0x5aaa62). */
+    float c = PminusC.x * Normal.x + Normal[2] * PminusC.z + Normal[1] * PminusC.y;
     float d = c * c - (PminusC.z * PminusC.z + PminusC.y * PminusC.y + PminusC.x * PminusC.x - SqrRadius);
     if (d < 0.0f) {
         return false;
@@ -121,7 +124,8 @@ VuVec EllipseGeom::SupportPoint(VuVec &v) {
     VuVec Pos;
     Pos = v * f;
     Pos.y = Pos.y * YScale;
-    return Position() + Pos;
+    Pos += Position();
+    return Pos;
 }
 
 // FUNCTION: BIONICLE 0x5aade0

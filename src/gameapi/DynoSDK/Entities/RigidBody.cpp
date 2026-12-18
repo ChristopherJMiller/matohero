@@ -233,7 +233,10 @@ void RigidBody::Reset() {
     SpecialObj *sp = MySpecial;
     if (sp && !sp->Instance) {
         VuMtx T;
-        NuMtxCopy((NUMTX *)&T, NuSpecialGetMtx(&sp->Handle));
+        /* The copy's destination through the row operator (the PS2 lists an inlined VuMtx
+         * member with `_VUMTX *pm0` here): with a plain &T, MSVC keeps ecx across the static
+         * NuMtxCopy; the original reloads it (lea ecx, [esp+0x10] at 0x59b6aa and 0x59b6b3). */
+        NuMtxCopy((NUMTX *)&T[0], NuSpecialGetMtx(&sp->Handle));
         sp->SetTransform(&T);
         VuMtx S;
         MySpecial->GetTransform(S);

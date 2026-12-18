@@ -282,8 +282,10 @@ void ConvexMesh::SupportFeature(VuVec &Normal, GjkFeature &Feature) {
     Feature.ReverseWinding = false;
     dynoPolygon *P = &Polys[Best];
     for (int j = 0; j < P->NumPoints; j++) {
-        VuVec &V = Verts[Indeces[P->IndeciesIndex + j]];
+        /* The matrix is fetched before the vertex is named: 0x5ac9a7 loads it ahead of the
+         * index arithmetic. */
         T = Transform;
+        VuVec &V = Verts[Indeces[P->IndeciesIndex + j]];
         VuVec &Out = Feature.Points[Feature.NumPoints];
         float px = T->m[0][0] * V.x + T->m[1][0] * V.y + T->m[2][0] * V.z;
         float py = (T->m[0][1] * V.x + T->m[2][1] * V.z) + T->m[1][1] * V.y;

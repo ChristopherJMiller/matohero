@@ -660,17 +660,14 @@ bool KdTerrain::BionicleCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
 // FUNCTION: BIONICLE 0x59c500
 void RenderMyTri(VuVec &A, VuVec &B, VuVec &C, int Colour) {
     VuVec FaceNorm;
-    VuVec Edge0 = SubFwd(B, A);
-    VuVec Edge1;
-    Edge1 = SubFwd(C, A);
-    VuVec Mid = A + B + C;
-    Mid = Mid * (1.0f / 3.0f);
-    FaceNorm = Mid;
+    VuVec Edge0 = B - A;
+    VuVec Edge1 = C - A;
+    VuVec Mid = (A + B + C) * (1.0f / 3.0f);
     NuVecCross((NUVEC *)&FaceNorm, (NUVEC *)&Edge0, (NUVEC *)&Edge1);
     NuVecNorm((NUVEC *)&FaceNorm, (NUVEC *)&FaceNorm);
     FaceNorm.w = 1.0f;
-    VuVec Tip = FaceNorm.AddFwd(Mid);
-    RenderLine(Mid, Tip, 0xfffffff);
+    VuVec Q = FaceNorm + Mid;
+    RenderLine(Mid, Q, 0xfffffff);
     RenderTri(A, B, C, Colour);
 }
 

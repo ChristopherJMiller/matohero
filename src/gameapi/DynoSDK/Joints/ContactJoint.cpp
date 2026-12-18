@@ -39,21 +39,20 @@ void ContactJoint::Update(VuVec &P, VuVec &N, float Depth) {
 
 // FUNCTION: BIONICLE 0x5b4120
 int ContactJoint::AddConstraints(Constraint *C) {
-    float Depth = Point.w;
-    VuVec R = Point;
-    VuVec P2 = Normal * Depth + Point;
-    VuVec RA;
+    VuVec LeverA;
+    VuVec LeverB;
+    float depth = Point.w;
+    VuVec PointA = Point;
+    VuVec PointB = Normal * depth + Point;
     if (BodyA) {
-        R = R - BodyA->WorldCom;
-        RA = R;
+        LeverA = PointA - BodyA->WorldCom;
     }
-    VuVec RB;
     if (BodyB) {
-        R = P2 - BodyB->WorldCom;
-        RB = R;
+        LeverB = PointB - BodyB->WorldCom;
     }
-    VuVec T;
-    Joint::PlaneSpace(Normal, P2, T);
+    VuVec u;
+    VuVec v;
+    Joint::PlaneSpace(Normal, u, v);
     float Slop = Point.w - 0.02f;
     if (Slop < 0.0f) {
         Slop = 0.0f;
@@ -62,8 +61,8 @@ int ContactJoint::AddConstraints(Constraint *C) {
     C[0].Body2 = BodyB;
     C[0].J1l = Normal;
     C[0].J2l = -Normal;
-    NuVecCross((NUVEC *)&C[0].J1a, (NUVEC *)&Normal, (NUVEC *)&RA);
-    NuVecCross((NUVEC *)&C[0].J2a, (NUVEC *)&RB, (NUVEC *)&Normal);
+    NuVecCross((NUVEC *)&C[0].J1a, (NUVEC *)&Normal, (NUVEC *)&LeverA);
+    NuVecCross((NUVEC *)&C[0].J2a, (NUVEC *)&LeverB, (NUVEC *)&Normal);
     C[0].c = 0.5f * Slop;
     C[0].friction() = Normal.w;
     C[0].lo() = 0.0f;
@@ -73,10 +72,10 @@ int ContactJoint::AddConstraints(Constraint *C) {
 
     C[1].Body1 = BodyA;
     C[1].Body2 = BodyB;
-    C[1].J1l = P2;
-    NuVecCross((NUVEC *)&C[1].J1a, (NUVEC *)&C[1].J1l, (NUVEC *)&RA);
-    C[1].J2l = -P2;
-    NuVecCross((NUVEC *)&C[1].J2a, (NUVEC *)&C[1].J2l, (NUVEC *)&RB);
+    C[1].J1l = u;
+    NuVecCross((NUVEC *)&C[1].J1a, (NUVEC *)&C[1].J1l, (NUVEC *)&LeverA);
+    C[1].J2l = -u;
+    NuVecCross((NUVEC *)&C[1].J2a, (NUVEC *)&C[1].J2l, (NUVEC *)&LeverB);
     C[1].Dependency = &C[0];
     C[1].Lamda = Lamda[1];
     C[1].c = 0.0f;
@@ -86,10 +85,10 @@ int ContactJoint::AddConstraints(Constraint *C) {
 
     C[2].Body1 = BodyA;
     C[2].Body2 = BodyB;
-    C[2].J1l = T;
-    NuVecCross((NUVEC *)&C[2].J1a, (NUVEC *)&C[2].J1l, (NUVEC *)&RA);
-    C[2].J2l = -T;
-    NuVecCross((NUVEC *)&C[2].J2a, (NUVEC *)&C[2].J2l, (NUVEC *)&RB);
+    C[2].J1l = v;
+    NuVecCross((NUVEC *)&C[2].J1a, (NUVEC *)&C[2].J1l, (NUVEC *)&LeverA);
+    C[2].J2l = -v;
+    NuVecCross((NUVEC *)&C[2].J2a, (NUVEC *)&C[2].J2l, (NUVEC *)&LeverB);
     C[2].Dependency = &C[0];
     C[2].Lamda = Lamda[2];
     C[2].c = 0.0f;

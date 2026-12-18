@@ -18,4 +18,7 @@ float RayCastSphere(VuVec &Origin, VuVec &Direction, VuVec &SpherePos, float Rad
 /* The ray's distance to a capsule from C0 to C1 (0x5af1d0). */
 float RayCastCapsule(VuVec &Origin, VuVec &Norm, VuVec &C0, VuVec &C1, float Radius);
 
+/* The point of the segment A-B nearest to P (0x5af630). */
+void ClosestPointOnLine(VuVec &P, VuVec &A, VuVec &B, VuVec &Out);
+
 #endif

@@ -45,32 +45,37 @@ float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
         ClosestPoint.w = C.w;
         return cp.x * cp.x + cp.y * cp.y + cp.z * cp.z;
     }
+    /* Each edge region returns its own distance, as in ClosestPointOnTriangle (0x5b1ed0, the
+     * same code): the original has no shared subtraction after the chain. */
     float vc = d4 * d1 - d3 * d2;
-    VuVec (VuVec::*Mul)(float) = &VuVec::operator*;
     if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
         float v = d1 / (d1 - d3);
-        ClosestPoint = A + (ab.*Mul)(v);
-    } else if ((vb = d5 * d2 - d6 * d1) <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
-        float w = d2 / (d2 - d6);
-        ClosestPoint = A + (ac.*Mul)(w);
-    } else {
-        va = d3 * d6 - d4 * d5;
-        VuVec bc = SubFwd(C, B);
-        if (va <= 0.0f && d4 - d3 >= 0.0f && d5 - d6 >= 0.0f) {
-            float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
-            ClosestPoint = B + (bc.*Mul)(w);
-        } else {
-            float denom = 1.0f / (va + vb + vc);
-            float v = vb * denom;
-            float w = vc * denom;
-            VuVec Q = A + ab * v + ac * w;
-            ClosestPoint = Q;
-            VuVec D = P - ClosestPoint;
-            return D.y * D.y + D.z * D.z + D.x * D.x;
-        }
+        ClosestPoint = A + ab * v;
+        VuVec D = P - ClosestPoint;
+        return D.x * D.x + D.y * D.y + D.z * D.z;
     }
+    vb = d5 * d2 - d6 * d1;
+    if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
+        float w = d2 / (d2 - d6);
+        ClosestPoint = A + ac * w;
+        VuVec D = P - ClosestPoint;
+        return D.x * D.x + D.y * D.y + D.z * D.z;
+    }
+    va = d3 * d6 - d4 * d5;
+    VuVec bc = SubFwd(C, B);
+    if (va <= 0.0f && d4 - d3 >= 0.0f && d5 - d6 >= 0.0f) {
+        float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        ClosestPoint = B + bc * w;
+        VuVec D = P - ClosestPoint;
+        return D.x * D.x + D.y * D.y + D.z * D.z;
+    }
+    float denom = 1.0f / (va + vb + vc);
+    float v = vb * denom;
+    float w = vc * denom;
+    VuVec Q = A + ab * v + ac * w;
+    ClosestPoint = Q;
     VuVec D = P - ClosestPoint;
-    return D.x * D.x + D.y * D.y + D.z * D.z;
+    return D.y * D.y + D.z * D.z + D.x * D.x;
 }
 
 // FUNCTION: BIONICLE 0x5a21e0

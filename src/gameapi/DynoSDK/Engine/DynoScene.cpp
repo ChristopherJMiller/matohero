@@ -667,12 +667,14 @@ static __inline bool PlatformCollides(RigidBody *B) {
 // FUNCTION: BIONICLE 0x59a930
 void DynoScene::UpdatePlatforms() {
     for (Platform *P = Platforms.Head; P; P = P->Next) {
-        if (!PlatformCollides(P->Body)) {
-            if (P->Body->InScene) {
-                RemoveBody(P->Body);
-                return;
-            }
-        } else if (!P->Body->InScene) {
+        /* The helper's result is a bool the original materialises and tests (setg al; test al,
+         * al; jne at 0x59a954): it has two uses. A single test of it folds to a plain jg. */
+        bool c = PlatformCollides(P->Body);
+        if (!c && P->Body->InScene) {
+            RemoveBody(P->Body);
+            return;
+        }
+        if (c && !P->Body->InScene) {
             AddBody(P->Body);
         }
         P->Body->IntegrateKeyFramed(invdt);
@@ -1024,42 +1026,40 @@ void DynoScene::LoadFromSpecialObjects(NUGSCN *Gscene) {
             v.x *= ((VuVec *)VMtx.m[0])->Magnitude();
             v.y *= ((VuVec *)VMtx.m[1])->Magnitude();
             v.z *= ((VuVec *)VMtx.m[2])->Magnitude();
-            RigidBody *Body;
             // STRING: BIONICLE 0x5f0d40
             if (NuStrIStr(Name, "DYNO_SphereMesh_")) {
                 // STRING: BIONICLE 0x5f0d2c
                 if (!NuStrIStr(Name, "DYNO_SphereMesh_2")) {
                     NuSpecialSetVisibility(&Specials[i], 0);
                 }
-            } else {
-                // STRING: BIONICLE 0x5f0d20
-                if (NuStrIStr(Name, "DYNO_Box_") ||
-                    // STRING: BIONICLE 0x5f0d14
-                    NuStrIStr(Name, "DYNO_Hinge_") ||
-                    // STRING: BIONICLE 0x5f0d04
-                    NuStrIStr(Name, "DYNO_seesaw_1")) {
-                    Body = CreateBox(5.0f, v);
-                    if (!Body) {
-                        continue;
-                    }
-                } else {
-                    // STRING: BIONICLE 0x5f0cf4
-                    if (NuStrIStr(Name, "DYNO_Sphere_51")) {
-                        NuSpecialSetVisibility(&Specials[i], 0);
-                        Body = CreateEllipseY(5.0f, 1.0f, 1.5f);
-                    // STRING: BIONICLE 0x5f0ce4
-                    } else if (NuStrIStr(Name, "DYNO_Sphere_")) {
-                        Body = CreateSphere(5.0f, v.x);
-                    } else {
-                        continue;
-                    }
-                    if (!Body) {
-                        continue;
-                    }
-                    NuSpecialSetDrawMtx(&Specials[i], NuSpecialGetMtx(&Specials[i]));
+            // STRING: BIONICLE 0x5f0d20
+            } else if (NuStrIStr(Name, "DYNO_Box_") ||
+                       // STRING: BIONICLE 0x5f0d14
+                       NuStrIStr(Name, "DYNO_Hinge_") ||
+                       // STRING: BIONICLE 0x5f0d04
+                       NuStrIStr(Name, "DYNO_seesaw_1")) {
+                RigidBody *Box = CreateBox(5.0f, v);
+                if (Box) {
+                    Box->SetSpecial(Specials[i], false);
+                    AddBody(Box);
                 }
-                Body->SetSpecial(Specials[i], false);
-                AddBody(Body);
+            // STRING: BIONICLE 0x5f0cf4
+            } else if (NuStrIStr(Name, "DYNO_Sphere_51")) {
+                NuSpecialSetVisibility(&Specials[i], 0);
+                RigidBody *Sphere = CreateEllipseY(5.0f, 1.0f, 1.5f);
+                if (Sphere) {
+                    NuSpecialSetDrawMtx(&Specials[i], NuSpecialGetMtx(&Specials[i]));
+                    Sphere->SetSpecial(Specials[i], false);
+                    AddBody(Sphere);
+                }
+            // STRING: BIONICLE 0x5f0ce4
+            } else if (NuStrIStr(Name, "DYNO_Sphere_")) {
+                RigidBody *Sphere = CreateSphere(5.0f, v.x);
+                if (Sphere) {
+                    NuSpecialSetDrawMtx(&Specials[i], NuSpecialGetMtx(&Specials[i]));
+                    Sphere->SetSpecial(Specials[i], false);
+                    AddBody(Sphere);
+                }
             }
         }
     }
@@ -1431,33 +1431,31 @@ Geom *CreateShape(int RigidIndex, DynoSetData *Set) {
     int TransformIndex[20];
     int SpecialIndex = Set->Bodies[RigidIndex].specialIndex;
     int NumShapes = 0;
+    /* Set->Geoms[i] each time and each case storing its own shape (the PS2 has no shape or
+     * geom local): the original reloads Set->Geoms after the extents' copy (0x599ec8-0x599eda)
+     * and keeps SpecialIndex on the stack (cmp ecx, [esp+0x28] at 0x599eab). MSVC merges the
+     * three stores (0x59a03f). */
     for (i = 0; i < Set->NumGeoms; i++) {
-        dynoGeom &G = Set->Geoms[i];
-        if (G.specialIndex == SpecialIndex) {
-            Geom *Shape;
+        if (Set->Geoms[i].specialIndex == SpecialIndex) {
             VuVec Extents;
-            Extents = VuVec(G.Extents);
-            TransformIndex[NumShapes] = G.TransformIndex;
-            switch (G.Type) {
+            Extents = VuVec(Set->Geoms[i].Extents);
+            TransformIndex[NumShapes] = Set->Geoms[i].TransformIndex;
+            switch (Set->Geoms[i].Type) {
             case 1: {
                 float SphereRadius = Extents.x;
-                Shape = new SphereGeom(SphereRadius);
+                CompoundBuffer[NumShapes++] = new SphereGeom(SphereRadius);
                 break;
             }
             case 2: {
                 float Radius = Extents.x > Extents.z ? Extents.x : Extents.z;
                 float Length = (Extents.y - Radius) + (Extents.y - Radius);
-                Shape = (Geom *)new CapsuleGeom(Radius, Length);
+                CompoundBuffer[NumShapes++] = (Geom *)new CapsuleGeom(Radius, Length);
                 break;
             }
             case 3:
-                Shape = new BoxGeom(Extents);
+                CompoundBuffer[NumShapes++] = new BoxGeom(Extents);
                 break;
-            default:
-                continue;
             }
-            CompoundBuffer[NumShapes] = Shape;
-            NumShapes++;
         }
     }
     i = 0;

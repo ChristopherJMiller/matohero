@@ -107,14 +107,16 @@ ContactPoint2 *GetManifoldCapsuleCapsule(Geom *CapsuleA, Geom *CapsuleB) {
     PointB = PointB.AddFwd(Q0);
     VuVec Normal = SubFwd(PointA, PointB);
     float RadSum = B->Radius + A->Radius;
-    float SqrZY = Normal.y * Normal.y + Normal.z * Normal.z;
+    /* z by index here and in the scaling below: the original keeps 1/length on the FPU stack
+     * for the third product (fld [esp+0x2c]; fmul st(1) at 0x5a4908, and again at 0x5a4942). */
+    float SqrZY = Normal.y * Normal.y + Normal[2] * Normal[2];
     float Sqr = SqrZY + Normal.x * Normal.x;
     if (Sqr != 0.0f && !(RadSum * RadSum < Sqr)) {
         float Depth = RadSum - sqrtf(Sqr);
         float inv = 1.0f / sqrtf(Sqr);
-        Normal.x = Normal.x * inv;
-        Normal.y = Normal.y * inv;
-        Normal.z = Normal.z * inv;
+        Normal[0] = Normal[0] * inv;
+        Normal[1] = Normal[1] * inv;
+        Normal[2] = Normal[2] * inv;
         VuVec Point = ScaleFwd(A->Radius, Normal);
         VuVec Point1 = SubFwd(PointA, Point);
         ContactPoint2 *Cp = new ContactPoint2(Point1, Normal, Depth, 0, CapsuleA->MyMaterial, CapsuleB->MyMaterial, 0);

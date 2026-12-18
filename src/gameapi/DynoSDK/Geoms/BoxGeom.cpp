@@ -103,9 +103,15 @@ void BoxGeom::UpdateMinMax() {
     F.m[2][0] = AbsF(Transform->m[2][0]);
     a21 = AbsF(Transform->m[2][1]);
     a22 = AbsF(Transform->m[2][2]);
-    Radius.x = (F.m[2][0] * Extents.z + F.m[1][0] * Extents.y) + F.m[0][0] * Extents.x;
-    Radius.y = (a21 * Extents.z + a11 * Extents.y) + a01 * Extents.x;
-    Radius.z = (a22 * Extents.z + a12 * Extents.y) + a02 * Extents.x;
+    /* The original holds x and y on the x87 stack and stores z first (fstp [ecx+0x38] at
+     * 0x59f42a, then fxch; fstp [ecx+0x30]; fstp [ecx+0x34]), and reloads Transform after the
+     * stores (mov eax, [ecx+8] at 0x59f435), which stores through the index operator give. */
+    float x = (F.m[2][0] * Extents[2] + F.m[1][0] * Extents[1]) + F.m[0][0] * Extents[0];
+    float y = (a21 * Extents[2] + a11 * Extents[1]) + a01 * Extents[0];
+    float z = (a22 * Extents[2] + a12 * Extents[1]) + a02 * Extents[0];
+    Radius[2] = z;
+    Radius[0] = x;
+    Radius[1] = y;
     VuVec Min = Position() - Radius;
     VuVec Max = AddPosRadius(Position(), Radius);
     if (Proxy) {
@@ -178,24 +184,23 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     float tmin = -3.4028235e38f;
     VuVec *N;
     {
-        VuVec O = R.Origin - *(VuVec *)T->m[3];
+        VuVec O = R.Origin - Position();
         VuVec D;
         NuVecInvMtxRotate((NUVEC *)&O, (NUVEC *)&O, (NUMTX *)T);
         N = &R.Normal;
         NuVecInvMtxRotate((NUVEC *)&D, (NUVEC *)N, (NUMTX *)Transform);
-        float *e = &Extents.x;
-        for (int i = 0; i < 3; i++, e++) {
+        for (int i = 0; i < 3; i++) {
             if (AbsF(D[i]) < 0.001f) {
-                if (O[i] < -*e) {
+                if (O[i] < -Extents[i]) {
                     return false;
                 }
-                if (O[i] > *e) {
+                if (O[i] > Extents[i]) {
                     return false;
                 }
             } else {
                 float invDir = 1.0f / D[i];
-                float t0 = (-*e - O[i]) * invDir;
-                float t1 = (*e - O[i]) * invDir;
+                float t0 = (-Extents[i] - O[i]) * invDir;
+                float t1 = (Extents[i] - O[i]) * invDir;
                 if (t0 > t1) {
                     float t = t0;
                     t0 = t1;
@@ -225,7 +230,7 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     if (Flags != 0) {
         VuVec *Row = (VuVec *)((char *)Transform + axis * 16);
         Result.HitNormal = *Row;
-        if (Result.HitNormal.Dot(*N) > 0.0f) {
+        if (R.Normal.Dot(Result.HitNormal) > 0.0f) {
             Result.HitNormal.x = Result.HitNormal.x * -1.0f;
             Result.HitNormal.y = Result.HitNormal.y * -1.0f;
             Result.HitNormal.z = Result.HitNormal.z * -1.0f;
@@ -242,13 +247,15 @@ bool BoxGeom::SphereCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     if (Rel.x * R.Normal.x + Rel.y * R.Normal.y + Rel.z * R.Normal.z > 0.0f) {
         return false;
     }
-    Extents.x += R.Radius;
-    Extents.y += R.Radius;
-    Extents.z += R.Radius;
+    /* The components through the index operator: the original loads the radius first for
+     * each sum (fld [edi+0x2c]; fadd [esi+0x20] at 0x59fb69). */
+    Extents[0] += R.Radius;
+    Extents[1] += R.Radius;
+    Extents[2] += R.Radius;
     bool hit = RayCast(R, Result, Flags);
-    Extents.x -= R.Radius;
-    Extents.y -= R.Radius;
-    Extents.z -= R.Radius;
+    Extents[0] -= R.Radius;
+    Extents[1] -= R.Radius;
+    Extents[2] -= R.Radius;
     if (!hit) {
         return false;
     }
