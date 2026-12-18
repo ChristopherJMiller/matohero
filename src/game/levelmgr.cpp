@@ -296,13 +296,18 @@ void SortRoomInfo(void *ObjListVoid, int ObjSize, short *RoomInfo, int NumObj, u
     int MemSize;
     int i;
 
-    MemSize = ((((TempBuffer.intaddr + 15) & ~15) + ObjSize * NumObj + 3) & ~3) + NumObj * 2;
+    MemSize = ObjSize * NumObj;
     BackupObjListVoid = (char *)((TempBuffer.intaddr + 15) & ~15);
-    BackupRoomInfo = (short *)(((int)BackupObjListVoid + ObjSize * NumObj + 3) & ~3);
-    NuMemMove(BackupObjListVoid, ObjListVoid, ObjSize * NumObj);
+    TempBuffer.intaddr = (TempBuffer.intaddr + 15) & ~15;
+    TempBuffer.intaddr += MemSize;
+    BackupRoomInfo = (short *)((TempBuffer.intaddr + 3) & ~3);
+    TempBuffer.intaddr = (TempBuffer.intaddr + 3) & ~3;
+    TempBuffer.intaddr += NumObj * 2;
+    NuMemMove(BackupObjListVoid, ObjListVoid, MemSize);
     for (i = 0; i < 61; i++) {
-        RoomList[i] = (short *)((MemSize + 3) & ~3);
-        MemSize = ((MemSize + 3) & ~3) + 2000;
+        RoomList[i] = (short *)((TempBuffer.intaddr + 3) & ~3);
+        TempBuffer.intaddr = (TempBuffer.intaddr + 3) & ~3;
+        TempBuffer.intaddr += 2000;
     }
     NuMemMove(BackupRoomInfo, RoomInfo, NumObj * 2);
     for (i = 0; i < Game.NumPortalRooms + 1; i++) {
@@ -316,17 +321,9 @@ void SortRoomInfo(void *ObjListVoid, int ObjSize, short *RoomInfo, int NumObj, u
     Count = 0;
     Dst = (char *)ObjListVoid;
     for (i = 0; i < Game.NumPortalRooms + 1; i++) {
-        Indx = NumInRoom[i];
-        if (Indx > 0) {
-            short *p = RoomList[i];
-            do {
-                NuMemMove(Dst, BackupObjListVoid + *p * ObjSize, ObjSize);
-                RoomInfo[Count] = BackupRoomInfo[*p];
-                p++;
-                Dst += ObjSize;
-                Count++;
-                Indx--;
-            } while (Indx != 0);
+        for (Indx = 0; Indx < NumInRoom[i]; Indx++, Count++, Dst += ObjSize) {
+            NuMemMove(Dst, BackupObjListVoid + RoomList[i][Indx] * ObjSize, ObjSize);
+            RoomInfo[Count] = BackupRoomInfo[RoomList[i][Indx]];
         }
         RoomIndexList[i] = (unsigned short)Count;
     }
@@ -1255,15 +1252,11 @@ int LevelManager::CalcIndxFromSplineAndIndx(int SplIndx, int Spline) {
     if (SplIndx < 0) {
         return -1;
     }
-    i = 0;
-    if (Spline > 0) {
-        do {
-            if (LevelProgress.Splines[i] == NULL) {
-                break;
-            }
-            Indx += LevelProgress.Splines[i]->NumPoints;
-            i++;
-        } while (i < Spline);
+    for (i = 0; i < Spline; i++) {
+        if (LevelProgress.Splines[i] == NULL) {
+            return Indx + SplIndx;
+        }
+        Indx += LevelProgress.Splines[i]->NumPoints;
     }
     return Indx + SplIndx;
 }
@@ -1796,25 +1789,18 @@ int LevelManager::CountSplineGrowables() {
 int LevelManager::CollideAbilityTriggerExit(VuVec *Pos, int Type) {
     int i;
     char *Name;
-    char *SplName;
 
     if (Type == 6 || Type == 2 || Type == 1) {
         for (i = 0; i < NumAbilityExitSplines; i++) {
             if (AbilityExitSpline[i] != NULL && InsideSpline(AbilityExitSpline[i], Pos) != 0) {
-                SplName = AbilityExitSpline[i]->Name;
-                if (Type == 6) {
+                Name = AbilityExitSpline[i]->Name;
+                if (
                     // STRING: BIONICLE 0x5d38c4
-                    Name = "Climb";
-                } else if (Type == 2) {
+                    (Type == 6 && NuStrIStr(Name, "Climb") != NULL) ||
                     // STRING: BIONICLE 0x5d3484
-                    Name = "Water";
-                } else if (Type == 1) {
+                    (Type == 2 && NuStrIStr(Name, "Water") != NULL) ||
                     // STRING: BIONICLE 0x5d38cc
-                    Name = "Fire";
-                } else {
-                    continue;
-                }
-                if (NuStrIStr(SplName, Name) != NULL) {
+                    (Type == 1 && NuStrIStr(Name, "Fire") != NULL)) {
                     return Type;
                 }
             }
@@ -2096,30 +2082,36 @@ void LevelManager::FindReflectionBoxes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     }
 }
 
+/* The box test both reflection lookups inline: the PS2 lists its v0, vmin, vmax and clip in
+ * GetReflectionMtx and GetReflectionPos (a VU compare there). Strictly inside on all three axes. */
+static __forceinline int VuVecInsideBox(VuVec *v0, VuVec *vmin, VuVec *vmax) {
+    int clip = 0;
+
+    if (v0->x > vmin->x && v0->x < vmax->x && v0->y > vmin->y && v0->y < vmax->y && v0->z > vmin->z && v0->z < vmax->z) {
+        clip = 1;
+    }
+    return clip;
+}
+
 // FUNCTION: BIONICLE 0x476000
 int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &ReflectionMtx) {
     int i;
     float FloorHeight;
-    VuVec *vmin;
-    VuVec *vmax;
 
-    i = 0;
-    if (0 < NumReflectionBoxes) {
-        vmax = ReflectionAAMax;
-        vmin = ReflectionAAMin;
-        do {
-            if (Pos.x > vmin[i].x && Pos.x < vmax[i].x && Pos.y > vmin[i].y && Pos.y < vmax[i].y &&
-                Pos.z > vmin[i].z && Pos.z < vmax[i].z) {
-                MTX_COPY(ReflectionMtx, WorldMtx);
-                FloorHeight = vmin[i].y;
-                ReflectionMtx.m[0][1] = ReflectionMtx.m[0][1] * -1.0f;
-                ReflectionMtx.m[1][1] = ReflectionMtx.m[1][1] * -1.0f;
-                ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
-                ReflectionMtx.m[3][1] = FloorHeight - (ReflectionMtx.m[3][1] - FloorHeight);
-                return 1;
-            }
-            i++;
-        } while (i < NumReflectionBoxes);
+    for (i = 0; i < NumReflectionBoxes; i++) {
+        if (VuVecInsideBox(&Pos, &ReflectionAAMin[i], &ReflectionAAMax[i])) {
+            FloorHeight = ReflectionAAMin[i].y;
+            /* The PS2's member-wise VuMtx::operator= (mIn, pm0, pm1): four row copies here. */
+            *(VuVec *)&ReflectionMtx.m[0][0] = *(VuVec *)&WorldMtx.m[0][0];
+            *(VuVec *)&ReflectionMtx.m[1][0] = *(VuVec *)&WorldMtx.m[1][0];
+            *(VuVec *)&ReflectionMtx.m[2][0] = *(VuVec *)&WorldMtx.m[2][0];
+            *(VuVec *)&ReflectionMtx.m[3][0] = *(VuVec *)&WorldMtx.m[3][0];
+            ReflectionMtx.m[0][1] = ReflectionMtx.m[0][1] * -1.0f;
+            ReflectionMtx.m[1][1] = ReflectionMtx.m[1][1] * -1.0f;
+            ReflectionMtx.m[2][1] = ReflectionMtx.m[2][1] * -1.0f;
+            ReflectionMtx.m[3][1] = FloorHeight - (ReflectionMtx.m[3][1] - FloorHeight);
+            return 1;
+        }
     }
     return 0;
 }
@@ -2128,23 +2120,16 @@ int LevelManager::GetReflectionMtx(VuVec &Pos, VuMtx &WorldMtx, VuMtx &Reflectio
 int LevelManager::GetReflectionPos(VuVec &Pos, VuVec &ReflectionPos) {
     int i;
     float FloorHeight;
-    VuVec *vmin;
-    VuVec *vmax;
 
-    i = 0;
-    if (0 < NumReflectionBoxes) {
-        vmax = ReflectionAAMax;
-        vmin = ReflectionAAMin;
-        do {
-            if (Pos.x > vmin[i].x && Pos.x < vmax[i].x && Pos.y > vmin[i].y && Pos.y < vmax[i].y &&
-                Pos.z > vmin[i].z && Pos.z < vmax[i].z) {
-                ReflectionPos = Pos;
-                FloorHeight = vmin[i].y;
-                ReflectionPos.y = FloorHeight - (ReflectionPos.y - FloorHeight);
-                return 1;
-            }
-            i++;
-        } while (i < NumReflectionBoxes);
+    for (i = 0; i < NumReflectionBoxes; i++) {
+        if (VuVecInsideBox(&Pos, &ReflectionAAMin[i], &ReflectionAAMax[i])) {
+            FloorHeight = ReflectionAAMin[i].y;
+            ReflectionPos = Pos;
+            /* Through the PS2's float &operator[] (its VuVec *this after the copy's): a direct .y lets MSVC
+             * start the sum before the copy's last store (0x4761f1-0x4761f4 in the original). */
+            ReflectionPos[1] = FloorHeight - (ReflectionPos[1] - FloorHeight);
+            return 1;
+        }
     }
     return 0;
 }
@@ -4294,12 +4279,12 @@ void LevelManager::ShootableResetDrawPos(SHOOTABLE *Data) {
     int i;
     EditorObject *Obj;
     NUVEC *Pos;
-    VuVec DrawPos;
 
     for (i = 0; i < Data->NumOriginalObj; i++) {
         Obj = Data->OriginalObj[i];
         if (Obj != NULL) {
             Pos = Obj->GetPosition();
+            VuVec DrawPos;
             DrawPos = VuVec(Pos->x, Pos->y, Pos->z);
             Obj->SetDrawPosition((NUVEC *)&DrawPos);
         }
@@ -4445,6 +4430,7 @@ void LevelManager::FindCheckpoints(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 void LevelManager::ResetShootable(SHOOTABLE *Data) {
     NUHSPECIAL Special;
     int i;
+    char *dead;
 
     if (Data->Init != NULL) {
         ShootableSetManualDraw(Data, 0);
@@ -4493,8 +4479,16 @@ void LevelManager::ResetShootable(SHOOTABLE *Data) {
             }
         }
         ShootableResetDrawPos(Data);
-        if (Data->Active != 0 && Data->Init->ForceFieldName != NULL && NuSpecialFind(LEV->Scene, &Special, Data->Init->ForceFieldName, 0) != 0) {
-            NuSpecialSetVisibility(&Special, 1);
+        if (Data->Active != 0 && Data->Init->ForceFieldName != NULL) {
+            /* Never read: it stands in for a dead use of the pointer in the original's source (round 64's
+             * form, as in AmbSfxMgr::FindSplines). The store leaves no code, but it gives the pointer's common
+             * subexpression a third use before the next call, so MSVC loads it into ecx and copies it to eax
+             * (mov ecx,[eax+0xf4] at 0x478f60; cmp ecx,ebx with ebx zero; je; mov eax,ecx at 0x478f70), as the
+             * original does. The PS2 lists no such local. */
+            dead = Data->Init->ForceFieldName;
+            if (NuSpecialFind(LEV->Scene, &Special, Data->Init->ForceFieldName, 0) != 0) {
+                NuSpecialSetVisibility(&Special, 1);
+            }
         }
         Data->SpecialCase = !(Data->ReadyToGrow == 0 && (Data->Init->Vulnerable & 0x7f) != 8 && Data->RebuildCutscene == NULL && (Data->ToPuzzle == NULL || Data->S2CLoop != 0));
     }
@@ -5388,6 +5382,14 @@ void LevelManager::ProcessPuzzles(gamepad_s *GamePad) {
     }
 }
 
+/* The PS2 lists an inline's `NUMTX &mIn` at each of ResetPuzzleSegmentLocators' three matrix copies (a
+ * VuMtx assignment from an NUMTX). As an inline that copies through its destination pointer MSVC computes
+ * the source first and takes the destination from the still-live segment register (mov eax,[ebx]; add
+ * eax,edi; lea edi,[esi+0x60]; mov esi,eax at 0x478247); a plain struct assignment reloads the segment. */
+static __forceinline void VuMtxSetNuMtx(VuMtx *d, NUMTX &mIn) {
+    memcpy(d, &mIn, sizeof(NUMTX));
+}
+
 // FUNCTION: BIONICLE 0x478110
 void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
     NUGCUTLOCATORSYS *locs;
@@ -5423,21 +5425,21 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
             }
             for (j = 0; j < locs->nlocators; j++) {
                 if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "puzzleTrigger") != NULL) {
-                    *(NUMTX *)&seg->TriggerMtx = locs->locators[j].mtx;
+                    VuMtxSetNuMtx(&seg->TriggerMtx, locs->locators[j].mtx);
                     seg->TargetLocIx = (char)j;
                 } else {
                     // STRING: BIONICLE 0x5c9440
                     if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "aiQuery") != NULL) {
                         cutScnControl = theCutSceneManager->FindController(seg->ICut);
                         if (cutScnControl != NULL) {
-                            *(NUMTX *)&cutScnControl->AIQueryMtx = locs->locators[j].mtx;
+                            VuMtxSetNuMtx(&cutScnControl->AIQueryMtx, locs->locators[j].mtx);
                             cutScnControl->AIQueryLocIx = (short)j;
                         }
                     } else {
                         // STRING: BIONICLE 0x5c937c
                         if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "playerLock") != NULL) {
                             if (seg->NoMagnet == 0) {
-                                *(NUMTX *)&seg->MagnetMtx = locs->locators[j].mtx;
+                                VuMtxSetNuMtx(&seg->MagnetMtx, locs->locators[j].mtx);
                                 seg->MagnetLocIx = (char)j;
                             }
                         } else {
@@ -5651,6 +5653,7 @@ void LevelManager::FindShootable(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int j;
     int cnt;
     SHOOTABLE *Shoot;
+    SHOOTABLE *UnusedShoot;
     char *Name;
 
     OrganisePuzzleList();
@@ -5772,9 +5775,11 @@ counted:
             edShootableInit = (SHOOTABLEINIT *)edShootableHelper.GetNextObject(edShootableInit);
         } while (edShootableInit != NULL);
     }
+    UnusedShoot = Data;
     memset(ShootableLists, 0, sizeof(ShootableLists));
-    for (i = 0; i < NumShootable; i++) {
-        if (ShootableData[i].Init != NULL && ShootableData[i].Init->AiTarget) {
+    Shoot = ShootableData;
+    for (i = 0; i < NumShootable; i++, Shoot++) {
+        if (Shoot->Init != NULL && Shoot->Init->AiTarget) {
             ShootableLists[0].Size++;
         }
     }
@@ -5790,20 +5795,18 @@ counted:
         Buffer->intaddr += ShootableLists[1].Size * 4;
         ShootableLists[1].Size = 0;
     }
-    Init = NULL;
     Shoot = ShootableData;
     for (i = 0; i < NumShootable; i++, Shoot++) {
         if (Shoot->Init != NULL && Shoot->Init->AiTarget) {
             ShootableLists[0].Shootables[ShootableLists[0].Size] = Shoot;
             ShootableLists[0].Size++;
         }
-        if (Shoot->Init != NULL && Shoot->Init->SpawnPuzzleName != NULL) {
-            char *Name = Shoot->Init->SpawnPuzzleName;
+        if (Shoot->Init != NULL && (Name = Shoot->Init->SpawnPuzzleName) != NULL) {
             VuVec pos;
             *(NUVEC *)&pos = *(NUVEC *)&Shoot->Mtx.m[3][0];
             if (GF(0x6c) == 0) {
-                Shoot->ToPuzzle = CreateInstPuzzleByName(Name, &pos, Shoot, Buffer, BufferEnd, Data);
-                Data++;
+                Shoot->ToPuzzle = CreateInstPuzzleByName(Name, &pos, Shoot, Buffer, BufferEnd, UnusedShoot);
+                UnusedShoot++;
             }
         }
     }
@@ -5895,7 +5898,7 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 NumPts = GenSplineGetNumPoints(&GenSplines[j], 0);
                 for (k = 0; k < NumPts; k++) {
                     GenSplineGetPoint(&GenSplines[j], 0, k, &AbilityHelpPoints[i][NumAbilityHelpPoints[i]]);
-                    *(int *)&AbilityHelpPoints[i][NumAbilityHelpPoints[i]].w = NuPortalWhichRoom(LEV->Scene, (NUVEC *)&AbilityHelpPoints[i][NumAbilityHelpPoints[i]]);
+                    *(int *)&AbilityHelpPoints[i][NumAbilityHelpPoints[i]][3] = NuPortalWhichRoom(LEV->Scene, (NUVEC *)&AbilityHelpPoints[i][NumAbilityHelpPoints[i]]);
                     NumAbilityHelpPoints[i]++;
                 }
             }
@@ -5917,12 +5920,12 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
         TriggerFound = 0;
         Valid = 1;
         if (i < NumAbilityTriggerObj) {
-            Trigger->Bounds = NULL;
-            *(NUMTX *)&Trigger->Mtx = *NuSpecialGetMtx(&TempObj[i]);
-            NuMtxPreRotateY((NUMTX *)&Trigger->Mtx, 0x8000);
-            Trigger->Name = NuSpecialGetName(&TempObj[i]);
-            Trigger->Type = GetAbilityType(Trigger->Name);
             Obj = &TempObj[i];
+            Trigger->Bounds = NULL;
+            *(NUMTX *)&Trigger->Mtx = *NuSpecialGetMtx(Obj);
+            NuMtxPreRotateY((NUMTX *)&Trigger->Mtx, 0x8000);
+            Trigger->Name = NuSpecialGetName(Obj);
+            Trigger->Type = GetAbilityType(Trigger->Name);
         } else {
             Spline = GenSplines[i - NumAbilityTriggerObj];
             Trigger->Name = GenSplineGetName(&Spline);
@@ -6728,9 +6731,9 @@ SHOOTABLE *LevelManager::RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer,
     }
     Init->CutTriggerVal = (char)Num;
     Init->CutTriggerCount = 0;
-    for (Count = 0; Count < Num; Count++) {
+    for (Count = 0; Count < Num; Count++, Data++) {
         if (ShootableCount >= NumShootable) {
-            return Data;
+            break;
         }
         AmendMatch = NULL;
         if (Init->Amended != 0) {
@@ -6744,7 +6747,6 @@ SHOOTABLE *LevelManager::RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer,
         if (AmendMatch == NULL) {
             RegisterShootableSingle(Init, WCMatchNames[Count], NULL, Buffer, BufferEnd, Data, NULL);
         }
-        Data++;
     }
     return Data;
 }
@@ -7078,8 +7080,8 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
     } else if (&seg->Trigger == DAT_00652cbc->AbilityTargetInfo && seg->NoPressButton == 0) {
         CanDo = 1;
         m_NewHaloOn[0] = 1;
-        m_NewHaloScaleY[0] = seg->HaloY;
         m_NewHaloScaleX[0] = seg->HaloX;
+        m_NewHaloScaleY[0] = seg->HaloY;
         ((VuMtxAt *)&m_NewHaloMtx[0])->SetIdentityAt(seg->HaloPos);
         if (seg->SegColour >= 14) {
             if (DAT_00652cbc->CharacterDeathTime[6] != 0.0f || DAT_00652cbc->CurrentCharacterSlot != 6 || TheDownloadManager->Toy.PirakaCharacterIndx != 12) {
@@ -7353,14 +7355,18 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
             if (BestIdx == -1) {
                 break;
             }
-            Dir.x = BestPoints[BestIdx]->x - DAT_00652cbc->UseCamMtx.m[3][0];
-            Dir.y = BestPoints[BestIdx]->y - DAT_00652cbc->UseCamMtx.m[3][1];
-            Dir.z = BestPoints[BestIdx]->z - DAT_00652cbc->UseCamMtx.m[3][2];
+            /* Through the PS2's float &operator[]: with direct .x/.y/.z stores here MSVC folds the last scaled
+             * component below to fmul [mem] (round 69's kept-live scale; the original has fld; fmul st(2); fstp
+             * for y and z and pops the scale at 0x47366b). */
+            Dir[0] = BestPoints[BestIdx]->x - DAT_00652cbc->UseCamMtx.m[3][0];
+            Dir[1] = BestPoints[BestIdx]->y - DAT_00652cbc->UseCamMtx.m[3][1];
+            Dir[2] = BestPoints[BestIdx]->z - DAT_00652cbc->UseCamMtx.m[3][2];
             VU_MAGNITUDE(Dir, Dist);
             if (Dist > 1.0f) {
-                Dir.x = Dir.x * (1.0f / Dist);
-                Dir.y = Dir.y * (1.0f / Dist);
-                Dir.z = Dir.z * (1.0f / Dist);
+                float Inv = 1.0f / Dist;
+                Dir.x *= Inv;
+                Dir.y *= Inv;
+                Dir.z *= Inv;
                 if (InlineRayCastNoOut(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3][0], Dir, Dist, 6, NULL) != NULL) {
                     BestPointVals[BestIdx] = 10000000.0f;
                     continue;
@@ -7393,7 +7399,7 @@ SHOOTABLE *LevelManager::FindSplineGrowables(char *SplineName, SHOOTABLE *Data, 
     GenSplineFind(LEV->Scene, SplineName, &GrowSpline);
     CurSplineData = (char *)GrowSpline.Data;
     if (CurSplineData != NULL && cutscene != NULL) {
-        for (i = 0; i < *(int *)(CurSplineData + 0x24); i++) {
+        for (i = 0; i < *(int *)(CurSplineData + 0x24); i++, Data++) {
             if (rebuildBank == NULL) {
                 rebuildBank = (SPLINEGROWABLE *)buff->voidptr;
                 buff->intaddr += sizeof(SPLINEGROWABLE);
@@ -7432,7 +7438,6 @@ SHOOTABLE *LevelManager::FindSplineGrowables(char *SplineName, SHOOTABLE *Data, 
             RegisterShootableSingle(init, NULL, NULL, buff, buffEnd, Data, &Pos);
             Data->SpawnTimer = -1.0f;
             Data->RebuildCutsceneBank = rebuildBank;
-            Data++;
         }
     }
     return Data;
@@ -7513,10 +7518,7 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
                     if (k >= 6) {
                         k = 0;
                     }
-                    Colour = RandCol;
-                    if (DebugEdgeCollisionSpline != ClimbEdgeCollisionSpline[i]) {
-                        Colour = CLIMBCOLS[i];
-                    }
+                    Colour = DebugEdgeCollisionSpline == ClimbEdgeCollisionSpline[i] ? RandCol : CLIMBCOLS[i];
                     DrawSpline(ClimbEdgeCollisionSpline[i], 0.2f, Colour, CLIMBCOLS[i], 0, 2);
                 }
                 i++;
@@ -7526,10 +7528,7 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
         if (CurrentContextMoveArea != NULL && CurrentContextMoveArea->EdgeSpline != NULL) {
             AddTerrSegmentsFromSpline(CurrentContextMoveArea->EdgeSpline, Min, Max);
             if (Draw != 0 && BoxesOverlap(Min, CS_MAX(CurrentContextMoveArea->EdgeSpline), Max, (VuVec *)CurrentContextMoveArea->EdgeSpline) != 0) {
-                Colour = RandCol;
-                if (DebugEdgeCollisionSpline != CurrentContextMoveArea->EdgeSpline) {
-                    Colour = 0xffff00;
-                }
+                Colour = DebugEdgeCollisionSpline == CurrentContextMoveArea->EdgeSpline ? RandCol : 0xffff00;
                 DrawSpline(CurrentContextMoveArea->EdgeSpline, 0.2f, Colour, 0xffff00, 0, 2);
             }
         }
