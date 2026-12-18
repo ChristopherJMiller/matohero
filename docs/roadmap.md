@@ -2253,6 +2253,38 @@ portable platform layer for Linux.
   - **Smoke passed on main** with round 70's code (coverage 2900, up from 2880): 30 of the new functions ran,
     GUIText::Draw 99502 times, PCRndrDrawItemInstanced 59501, DynoScene::UpdatePlatforms and NuGScnUpdate
     about 25770 each, MeshGeom::RayCast 15381, MidSpecialMove and Creature::ProcessBegin 14448 each.
+- **Round 71 (2026-12-18): a Sonnet sweep of round 70's rules.** Seven Sonnet workers, one per area, each with
+  round 70's rules as a checklist (the sign in the original's code and the form it calls for) and its area's
+  round 70 report. All seven merged; none dropped a function. They handed back after 14-36 minutes, two when
+  their context filled, five when nothing more was moving.
+  - **New count, +5 (6449 -> 6454 of 6789, 95.07%; reccmp exact 6024 -> 6028).** Exact: xPuzzleRepeat (62% ->
+    exact, the shared statement after the if/else), LegoPickupScreen::Process (the kept-live scale through
+    operator[]), edpartInstanceMenu (its global `static`, as the PS2 declares it), NuPSFileOpen (an
+    uninitialised local, as in the original). Effective: NuRainProcess.
+  - **Gains:** ProcessContextMovement 81 -> 95 (arms in the original's layout order), GenWeapon::Render 80 -> 92
+    and CheckFeetInWater 49 -> 57 (`_VUVEC` copies), PickupManager::Slot30 91 -> 96 and Render 93 -> 97,
+    WeaponJointFunc 89 -> 93 (VuVec::Set), GenLinearPoints 84 -> 88, MeshGeom::GetMinMax 92.5 -> 95.5 and
+    ShaderCompilerBase::Configure 99.1 -> 99.8 (string annotations), CUT_FindCharacters, FillBuffer.
+  - **Missing string annotations:** a literal with no `// STRING:` shows in reccmp as `push 0x5f....` against
+    ours naming the string. A scan of every diff found one game function with it (GetMinMax) besides
+    Configure; the other seven are C runtime library code.
+  - **Reviewed at merge:** WeaponJointFunc's comment named a cause its build does not show (the JointMtx store
+    still comes first in ours); corrected to what changed (the later products). Two held diffs are rejected,
+    not asked: Action_VisorakSpawnRandomNormal's test order and LevelEditor::DrawButtonText's duplicated
+    expression contradict the original's code.
+  - **Open behaviour difference:** Action_RoodakaMove (97.83%) rounds `1.0f / t` to 32 bits through
+    [esp+0x1c]; the original keeps it on the x87 stack (`fld st(0)`, 0x44541e, 0x445424). Eight rewrites found
+    no form.
+  - **Held for Chris:** PickupManager::Render and Slot30 with `short AngX[1]` (an array for a scalar the
+    original keeps in a word slot: both to 100%), Creature::GenerateLegoParts with a value local for
+    cdata->LegoMaskPickup (79 -> 85). Held, lower or not the original's structure: NuSoundSetSampleTable
+    (drops the original's dead zero store), CutSceneController::SetCutscene, NuFileRead, RenderPuzzle,
+    xCutscene, PuzzleSegmentCompleted, EllipseGeom::RayCast, AddPart, DebrisProcessControlChunks.
+  - **What is left** is mostly register allocation and frame-slot order: about 20 functions where every
+    declaration order compiles alike (slots follow use, not declaration), callee-saved zero or one registers
+    the original keeps only in scratch registers, and block-local saves (`push ebx ... pop ebx`).
+  - **Smoke passed on main** (coverage 2904): NuRainProcess ran 26973 times, LegoPickupScreen::Process 1085,
+    NuPSFileOpen once.
 - Audit-led sets, first results: extra locals group 1 (r3-xlocals1, 11 at 97%+): six functions rewritten with
   the PS2's locals, `ToyResidentManager::InitialiseOnce` 97.7% to 99.4% (a store after the if, where the
   original's je lands), `CollideWithContextMovement` 99.69% to 99.85% (the global re-read where the original

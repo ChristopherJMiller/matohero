@@ -4263,6 +4263,32 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 71 (2026-12-18).** A Sonnet sweep of round 70's rules. Rules found or extended:
+    - **An unannotated string literal** shows as `push 0x5f....` in the original against ours naming the
+      string; a call with two literals needs a `// STRING:` above each (ShaderCompilerBase::Configure,
+      MeshGeom::GetMinMax).
+    - **A global declared `static`** (as the PS2's stdump lists it) lets MSVC schedule its store after a
+      later load, as the original does (edpartInstanceMenu exact). Making other file-private globals static
+      without the PS2's word lowered scores (debris.c, part.c and others).
+    - **The `_VUVEC` aggregate copy also shows as rotating registers or loads through the source pointer's
+      own register** (GenWeapon::Render +12, CheckFeetInWater +9, GenLinearPoints +4). A variant scan over
+      every VuVec assignment found only these; 16-byte copies of float or int fields score higher falsely.
+    - **The shared statement after an if/else** also holds for a field copied from another field
+      (xPuzzleRepeat exact). **if/else arms in the original's layout order** (ProcessContextMovement +14).
+    - **VuVec::Set and `operator+=` change later code too:** Set's dead `w` store is dropped, but the
+      products after it follow the original (WeaponJointFunc +3); `+=` on a matrix row holds a later store
+      back (UpdatePlayerCamera).
+    - **An uninitialised local also fits a switch with no default** whose missing case reads the parameter's
+      slot (NuPSFileOpen exact).
+    - **Parentheses that keep a float sum's grouping** can still move a load after an `fild`
+      (NuRainProcess).
+    - **A local the PS2 does not list** can keep a member in a callee-saved register where the original
+      reloads it after stores (CUT_FindCharacters).
+    - **Negative:** declaration order does not move frame slots (about 20 functions, up to 24 orders each);
+      a callee-saved register holding zero or one where the original keeps it in a scratch register has no
+      source lever found (CUT_FindCharacters, CreateCreatures, SetCutscene, ProcessDeath); block-local
+      callee-saved saves (`push ebx ... pop ebx`) are unexplained (Profile::SetRequirement,
+      CreatureRoomStuff::Process).
   - **Round 70 (2026-12-18).** Fable on the uncounted functions, seven areas. Rules found:
     - **A 12- or 16-byte copy through a copied pointer with one temp register is an aggregate assignment of
       `_VUVEC`,** not VuVec::operator= (which alternates registers): FindSplineMtx, FindSplineMtx_90, CalcFaceMtx
