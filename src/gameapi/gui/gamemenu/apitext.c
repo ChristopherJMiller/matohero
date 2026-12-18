@@ -381,10 +381,10 @@ int FindNearestBreak(unsigned char *txt, int start) {
         (c == '.' && txt[start + 1] != '.') || txt[start] == ',') {
         return start;
     }
-    ascii = c <= 0x7f;
-    after = start;
     before = start;
+    after = start;
     distance = 0;
+    ascii = c <= 0x7f;
     len = NuStrLen((char *)txt);
     for (;;) {
         distance++;

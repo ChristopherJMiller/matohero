@@ -613,7 +613,7 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
     Finished = 0;
     int Done = 0;
     int AlmostFinished = 0;
-    float FadeTimer = 0.0f;
+    float FadeTimer;
     int RequestedAutoSave;
     int WindowsClosed;
     int CheckHardware;
@@ -625,6 +625,7 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
     GUIMaker *gm;
 
     Intro.AlphaTestVal = 10.0f;
+    FadeTimer = 0.0f;
     DAT_006518d8 = 0;
     DAT_00651918 = 0;
     Game.LoadingScreenCurrentSlotA = -1;
@@ -645,17 +646,17 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
     }
     Game.LoadLoadingScreen(Intro.List, Game.LoadingScreenMtl, Game.LoadingScreenTexId, NumStaticScreens, (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, NumStaticScreens << 21, &Game.LoadingScreenBufferStart, &Game.LoadingScreenBufferEnd, &Game.LoadingMasksPntr);
     DAT_00652558 = total;
-    for (i = 0; i < 21; i++) {
-        StatWindow[i] = NULL;
-    }
     WaitHardware = 1;
     LoadDebug = 1.0f;
     Game.Field438 = 1;
     RequestedAutoSave = 0;
     WindowsClosed = 0;
-    LoadingProgress = 0;
     CheckHardware = 0;
+    LoadingProgress = 0;
     DAT_0065183c = 0;
+    for (i = 0; i < 21; i++) {
+        StatWindow[i] = NULL;
+    }
     // STRING: BIONICLE 0x5d44ac
     StatWindow[0] = theGuiMaker->FindWindow("LoadingMainA", 1);
     // STRING: BIONICLE 0x5d449c
@@ -2568,9 +2569,6 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     float Fade;
     RTLDATA TempRtlData;
 
-    for (i = 0; i < 15; i++) {
-        NewStatWindow[i] = NULL;
-    }
     DAT_006518d8 = 0;
     Stage = 0;
     Finished = 0;
@@ -2596,6 +2594,9 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     NewStatusAllDone = 0;
     FadeInTimer = 1.0f;
     FadeOutTimer = 1.0f;
+    for (i = 0; i < 15; i++) {
+        NewStatWindow[i] = NULL;
+    }
     DoneCounter = 5;
     Game.Field438 = 1;
     DAT_0065183c = 0;

@@ -448,6 +448,15 @@ struct CShopRoom {
     int GetWeaponName();
     int GetHintTextDesc();
     int GetHintTextCost();
+    /* Whether the selected hint is the Piraka beach one. Inlined in GUI_GetBoughtCheatText (the PS2 lists
+     * a `CShopRoom *this` local there; the original tests the bit as an int, 0x45f566-0x45f576); the name
+     * is ours. */
+    int IsPirakaHint() {
+        if (curRow == 1) {
+            return CheatText[CurSelection[1]].piraka;
+        }
+        return 0;
+    }
     int GetUpgradeAttrib();
     int GetCurSelectedToa();
     int FindActiveUpgrade();

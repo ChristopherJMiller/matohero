@@ -3445,6 +3445,8 @@ void GUI_DrawBoughtHint(GUIWindow *caller, void *destination, int param) {
     }
 }
 
+/* The original inlines CShopRoom::IsPirakaHint here. */
+#pragma inline_depth()
 // FUNCTION: BIONICLE 0x45f4f0
 void GUI_GetBoughtCheatText(GUIWindow *caller, void *destination, int param) {
 
@@ -3454,16 +3456,15 @@ void GUI_GetBoughtCheatText(GUIWindow *caller, void *destination, int param) {
         }
         *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
         NuStrCpyW(*(NUWCHAR **)destination, NuStringTableGetById(TheFrontEnd->ShopRoom.GetHintTextDesc()));
-        if (TheFrontEnd->ShopRoom.curRow == 1) {
-            if (CShopRoom::CheatText[TheFrontEnd->ShopRoom.CurSelection[1]].piraka) {
-                // STRING: BIONICLE 0x5d0fa0
-                NuStrCatW(*(NUWCHAR **)destination, NuStringTableGetByName("CR"));
-                NuStrCatW(*(NUWCHAR **)destination, NuStringTableGetByName("PIRAKABEACH"));
-            }
+        if (TheFrontEnd->ShopRoom.IsPirakaHint()) {
+            // STRING: BIONICLE 0x5d0fa0
+            NuStrCatW(*(NUWCHAR **)destination, NuStringTableGetByName("CR"));
+            NuStrCatW(*(NUWCHAR **)destination, NuStringTableGetByName("PIRAKABEACH"));
         }
     }
 }
 
+#pragma inline_depth(0)
 // FUNCTION: BIONICLE 0x45f5b0
 void GUI_GetShopUnlocked(GUIWindow *caller, void *destination, int param) {
     int id;
@@ -7237,11 +7238,11 @@ void GUI_DrawMaskIcons(GUIWindow *caller, GUINamed *param) {
                 }
                 if (Ability != 0) {
                     PlusCol[NumPlus] = col;
+                    PlusX[NumPlus] = PLUSOFFX * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha + AnimX + xOff;
+                    PlusY[NumPlus] = PLUSOFFY * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha + AnimY + yOff;
+                    PlusW[NumPlus] = PLUSWIDTH * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha;
+                    PlusH[NumPlus] = PLUSHEIGHT * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha;
                     NumPlus++;
-                    PlusX[NumPlus - 1] = PLUSOFFX * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha + AnimX + xOff;
-                    PlusY[NumPlus - 1] = PLUSOFFY * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha + AnimY + yOff;
-                    PlusW[NumPlus - 1] = PLUSWIDTH * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha;
-                    PlusH[NumPlus - 1] = PLUSHEIGHT * DAT_00652cbc->ClrAnmMasks[i].animSize * alpha;
                 }
             }
         }
@@ -7332,26 +7333,22 @@ void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param) {
         if ((int)param == 1) {
             if (animGoldLevel < 0.5f) {
                 barGoldLevel = 0.0f;
-                barScale = barGoldLevel * caller->w;
-                barHeight = caller->h;
             } else {
                 barGoldLevel = (animGoldLevel - 0.5f) * 2.0f;
-                barScale = barGoldLevel * caller->w;
-                barHeight = caller->h;
             }
-        } else if ((int)param != 2) {
-            barScale = goldLevel * caller->w;
+            barScale = barGoldLevel * caller->w;
             barHeight = caller->h;
-        } else {
+        } else if ((int)param == 2) {
             if (animGoldLevel > 0.5f) {
                 barGoldLevel = 1.0f;
-                barScale = barGoldLevel * caller->w;
-                barHeight = caller->h;
             } else {
                 barGoldLevel = animGoldLevel * 2.0f;
-                barScale = barGoldLevel * caller->w;
-                barHeight = caller->h;
             }
+            barScale = barGoldLevel * caller->w;
+            barHeight = caller->h;
+        } else {
+            barScale = goldLevel * caller->w;
+            barHeight = caller->h;
         }
         theGuiMaker->DrawBox(-(caller->w * scaleup), -(caller->h * scaleup), barScale, barHeight, caller->icon->u,
                              caller->icon->v, caller->icon->u + barGoldLevel * caller->icon->w,

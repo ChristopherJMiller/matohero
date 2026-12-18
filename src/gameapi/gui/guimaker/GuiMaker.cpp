@@ -3303,17 +3303,15 @@ void GUIList::Render() {
                 }
             }
             if (horizontal) {
-                float t = (float)current_topmost;
+                float t = (float)current_topmost * ((GUIWindow *)cur_sel)->w;
 
-                t = t * ((GUIWindow *)cur_sel)->w;
                 t = (t - scrollOffset) * 0.4f + scrollOffset;
                 scrollOffset = t;
                 hoffset = 0.0f - t;
                 theGuiMaker->currentDisplay.Top()->x -= t;
             } else {
-                float t = (float)current_topmost;
+                float t = (float)current_topmost * ((GUIWindow *)cur_sel)->h;
 
-                t = t * ((GUIWindow *)cur_sel)->h;
                 t = (t - scrollOffset) * 0.4f + scrollOffset;
                 scrollOffset = t;
                 voffset = 0.0f - t;
@@ -3616,8 +3614,7 @@ void GUIText::Draw() {
                 }
                 switch (this->valignment) {
                 case 0:
-                    y = (lineH - baseline) * 0.5f;
-                    y = y + margin_y;
+                    y = (lineH - baseline) * 0.5f + margin_y;
                     mh -= margin_y + margin_y;
                     break;
                 case 2:

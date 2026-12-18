@@ -3574,10 +3574,10 @@ static float WALLSELECTEDSCALE = 1.5f;
 
 /* The cursor the button walls had last frame. */
 // GLOBAL: BIONICLE 0x64d438
-static int LastCursorX;
+int LastCursorX;
 
 // GLOBAL: BIONICLE 0x64d43c
-static int LastCursorY;
+int LastCursorY;
 
 // FUNCTION: BIONICLE 0x4355c0
 void ButtonWall::BGLoadImageCallback(DOWNLOADINFO *Info) {
@@ -3814,9 +3814,9 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
                 }
             }
             j = -1;
-            k = Width * CursorY + CursorX;
             for (i = 0; i < 50; i++) {
-                if (!(k == Game.LevelsAvailable->UnlockBonusId[i] || k == Game.LevelsAvailable->UnlockCharId[i])) {
+                if (!(Width * CursorY + CursorX == Game.LevelsAvailable->UnlockBonusId[i] ||
+                      Width * CursorY + CursorX == Game.LevelsAvailable->UnlockCharId[i])) {
                     continue;
                 }
                 j = i;
@@ -3846,9 +3846,8 @@ void ButtonWall::Render() {
     if (DAT_006517c0 != NULL) {
         DAT_006517c0->SetLights(&RtlLights.cols[0], &RtlLights.dirs[0], &RtlLights.cols[1], &RtlLights.dirs[1], &RtlLights.cols[2], &RtlLights.dirs[2], (NUVEC *)&RtlLights.amb, &RtlLights.specular_dir, RtlLights.specular_intensity);
     }
-    k = 0;
-    for (j = 0; j < Height; j++) {
-        for (i = 0; i < Width; i++) {
+    for (j = 0, k = 0; j < Height; j++) {
+        for (i = 0; i < Width; i++, k++) {
             if (NuSpecialExistsFn(&Button[k]) != 0) {
                 Mtx = *(VuMtx *)NuSpecialGetDrawMtx(&Button[k]);
                 *(VuVec *)&Mtx.m[0][0] *= ButtonScale[k];
@@ -3865,7 +3864,6 @@ void ButtonWall::Render() {
                     NuSpecialDrawAt(&Button[k], (NUMTX *)&Mtx);
                 }
             }
-            k++;
         }
     }
 }
