@@ -1052,17 +1052,17 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
                 float s = 1.0f / Mag;
                 svp->x = svp->x * s;
                 svp->y = 0.0f * s;
-                float dzs = s * svp->z;
+                svp->z = s * svp->z;
                 float push = sum - Mag;
                 if (push > MaxCreaturePush) {
                     push = MaxCreaturePush;
                 }
                 svp->x = svp->x * push;
                 svp->y = svp->y * push;
-                dzs = dzs * push;
+                svp->z = svp->z * push;
                 tm->x = svp->x + tm->x;
                 tm->y = svp->y + tm->y;
-                tm->z = dzs + tm->z;
+                tm->z = svp->z + tm->z;
             }
         }
     }
@@ -1084,19 +1084,19 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
                 Mag = NuFsqrt(d2);
                 if (Mag > 0.0f) {
                     float s = 1.0f / Mag;
-                    float ax = dv.x * s;
-                    float ay = 0.0f * s;
-                    float az = s * dv.z;
+                    dv.x = dv.x * s;
+                    dv.y = 0.0f * s;
+                    dv.z = s * dv.z;
                     float push = sum - Mag;
                     if (push > MaxCreaturePush) {
                         push = MaxCreaturePush;
                     }
-                    ax = ax * push;
-                    ay = ay * push;
-                    az = az * push;
-                    TargetMove.x = ax + TargetMove.x;
-                    TargetMove.y = ay + TargetMove.y;
-                    TargetMove.z = az + TargetMove.z;
+                    dv.x = dv.x * push;
+                    dv.y = dv.y * push;
+                    dv.z = dv.z * push;
+                    TargetMove.x = dv.x + TargetMove.x;
+                    TargetMove.y = dv.y + TargetMove.y;
+                    TargetMove.z = dv.z + TargetMove.z;
                     ParentCreature->ApplyContactDamage(TerrColliders[i].Owner, &TerrColliders[i].Data->Damage);
                 }
             }

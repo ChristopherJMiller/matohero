@@ -570,6 +570,10 @@ int DrawLookPoints;
 // FUNCTION: BIONICLE 0x4a7510
 int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, int SearchMode, float WidthCheck, float Range, float *Priority) {
     TargetInfo **TargetList;
+    float FabsDist2DX;
+    float Dist2DY;
+    float FabsDistX;
+    float FabsDist2DY;
     VuVec TempPosList[16];
     float TempList2DY[16];
     float TempVals[16];
@@ -682,11 +686,10 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
                 VuVecDotRel((VuVec *)&Mtx.m[2][0], (VuVec *)&TargetList[i]->Mtx->m[3][0], (VuVec *)&Mtx.m[3][0]) < TargetBehindDot) {
                 DAT_00652cbc->RemoveTargetIdRef((int)TargetList[i]);
             }
-            float FabsDistX;
             FabsDistX = AbsCopy(LocalPos.x);
-            float Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
-            float FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
-            float FabsDist2DY = AbsCopy(Dist2DY);
+            FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
+            Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
+            FabsDist2DY = AbsCopy(Dist2DY);
             if (FabsDist2DX < WidthCheck + TargetList[i]->ExtraWidth && FabsDist2DY < HeightCheck) {
                 TempList[NumValidTargets] = TargetList[i];
                 TempPosList[NumValidTargets] = *(VuVec *)&TargetList[i]->Mtx->m[3][0];
@@ -765,10 +768,10 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
                 if (!(LocalPos.z > UseMinTargetZ)) {
                     continue;
                 }
-                float FabsDistX = AbsCopy(LocalPos.x);
-                float FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
-                float Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
-                float FabsDist2DY = AbsCopy(Dist2DY);
+                FabsDistX = AbsCopy(LocalPos.x);
+                FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
+                Dist2DY = (1.0f / LocalPos.z) * LocalPos.y;
+                FabsDist2DY = AbsCopy(Dist2DY);
                 if (FabsDist2DX < WidthCheck && FabsDist2DY < PoiHeightCheck) {
                     LookPriority = 1.0f - FabsDist2DX / WidthCheck;
                     if (LookPriority > 0.0f) {
@@ -800,8 +803,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
             Temp.z = 20.0f;
             Temp.w = 1.0f;
             NuVecMtxTransform((NUVEC *)&Temp, (NUVEC *)&Temp, (NUMTX *)&Mtx);
-            XLookAng = (short)NuAtan2D(-TempPriority, 1.0f);
-            XLookAng = XLookAng + DAT_00652cbc->AngX;
+            XLookAng = NuAtan2D(-TempPriority, 1.0f) + DAT_00652cbc->AngX;
             if (ClosestToCentreVal > 0.5f) {
                 LookScale = 1.0f;
             } else {
