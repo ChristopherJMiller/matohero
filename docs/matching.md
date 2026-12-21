@@ -4346,6 +4346,31 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 80 (2026-12-21).** Two more Fable workers on the next 24 functions at 80-90% (under 1.2 KB): 9 newly
+    counted (8 exact, plus charbaseAllocInstByCharDef exact as a side effect), 6 more raised, one behaviour fix.
+    - **Linkage from the PS2's globals list, both ways:** a file-only global made static lets MSVC keep a
+      zero-extended byte live across a store to it (NuHGobjRndrMtxDwa, `nurndr_unk_616a30`); globals the PS2 gives
+      external linkage must stay external for the original's reloads (charbaseDefineCharacterByName,
+      `charsys_terr_*`). One big table may be two adjacent PS2 globals (DebugSimpleTerrCast's Cols and
+      NormalCols): scaled-index addressing in place of a walking pointer.
+    - **References to `processor` fields in GAMEACT functions are declared after the entry null test,** where the
+      original first loads processor: register swaps fixed in both StrafeAttack functions.
+    - **An argument loaded before the first push of its call, or a member held in a callee-saved register across
+      a call, is a named local** (NuHGobjRndrMtxDwa, WavReader::Read, FrontEnd::Process's name window).
+    - **A rotated search loop with the not-found block before a merged found tail:**
+      `for (i = 0;; i++) { if (i >= N) { not-found; break; } ... break; }` (FrontEnd::Process).
+    - **A chain of global-to-global copies schedules exactly in the sources' initialisation order** (SetPalNtsc);
+      MSVC emits the second of two adjacent parameter-derived stores first (charbaseDefineCharacterByName).
+    - **Copy-construct (`VuVec T = *P;`) and declare-then-assign allocate registers differently**
+      (DebugSimpleTerrCast).
+    - **Behaviour fix:** do_Pad_flymode_camera (the editor's fly camera) had `pos += OldCamPos - NewCamPos`; the
+      original adds NewCamPos and subtracts OldCamPos (0x4f64fa, 0x4f6506; the PS2 agrees). Found by reading which
+      stack slot each call reads (tools/slots.py tables are a cheap check for swapped vector operands).
+    - **Negative:** partial inlining under /Ob1 (ClosestPointsLineLine inlines Clamp01 at one of five sites in the
+      original) and the inline Memory::Alloc's registers (BoxGeom::Clone) are not steered by source.
+    - **Held:** CreatureRoomStuff::Process's store-order fix (lowers the score; the 92.4% variant reverses the
+      original's compare operands, so it is not applied), clipRoomAgainstFrustrum_nodisplaylist's byte-load form
+      (about 60%) (build/scratch/held/r80*).
   - **Round 79 (2026-12-21).** Two Fable workers rewrote 24 functions at 80-90% toward the original's shape
     (12 each, under 1.1 KB): 11 newly counted (7 exact, 4 effective), 3 more raised, no behaviour change.
     Rules found, each read from the original's code first:

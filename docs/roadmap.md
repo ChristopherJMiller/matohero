@@ -2312,6 +2312,17 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 80 (2026-12-21): two more Fable workers, structural rewrites at 80-90%.** The next 24 under 1.2 KB, game
+  code and engine; 76 and 62 minutes.
+  - **6484 of 6789 (95.51%, +9); reccmp exact 6046 -> 6054.** Exact: SetPalNtsc, Action_StrafeAttack2,
+    AddTerrSegmentsFromSpline, TerrainCharacter::DebugSimpleTerrCast, WavReader::Read,
+    charbaseDefineCharacterByName (and charbaseAllocInstByCharDef, counted before), NuHGobjRndrMtxDwa. Counted
+    without being exact: do_Pad_flymode_camera (99.0%, a behaviour fix), ConvexMesh::Render (95.1%). Raised:
+    FrontEnd::Process 95.2%, Action_StrafeAttack 96.6%, LevelEditor::Load 90.2%. 11 of 24 unchanged.
+  - **Rounds 79-80 together:** four Fable workers counted 20 of 48 functions at 80-90%. Left in that band: 44 (28
+    over 1.2 KB).
+  - **Smoke passed on main** (coverage 2923); AddTerrSegmentsFromSpline ran 548380 times, NuHGobjRndrMtxDwa 93324.
+  - **/nix/store is at 9 GB free** (14 GB at round 79's start; the workers' dirty-tree copies and Chris's own use).
 - **Round 79 (2026-12-21): two Fable workers, structural rewrites at 80-90%.** 12 functions each under 1.1 KB, game
   code and engine; 45 and 63 minutes.
   - **6475 of 6789 (95.37%, +11); reccmp exact 6038 -> 6046.** Exact: GenerateBioSpline, UnlockRoomStuff::Process,
@@ -7167,6 +7178,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (after round 79), asked with the question tool, Chris chose two more Fable workers of the same
+  shape** (round 80): the next 24 functions at 80-90% under 1.2 KB, with round 79's rules in the brief.
 - **2026-12-21 (after round 78), asked with the question tool, Chris chose a small Fable round** (two workers,
   structural rewrites at 80-90%; round 79 only). During it he said "Proceed with your own reviews as needed" and
   "And merge as you go": the orchestrator reviewed and merged each worker as it handed back, and applied
