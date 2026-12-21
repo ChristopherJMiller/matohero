@@ -520,10 +520,26 @@ ShaderExprNode *ShaderCompilerParser::ParseExpression(ShaderCompilerBufferAlloca
             goto assign;
         } else if (strcmp(prev->text, "(") == 0) {
             stack[count++] = prev;
-            prev = AppendOperandInline(prev, cur);
+            if (prev->left == NULL) {
+                prev->left = cur;
+                goto assign;
+            }
+            if (prev->right == NULL) {
+                prev->right = cur;
+                goto assign;
+            }
+            prev = NULL;
         } else if (SHADER_IS_SPECIAL(prev->text)) {
             stack[count++] = prev;
-            prev = AppendOperandInline(prev, cur);
+            if (prev->left == NULL) {
+                prev->left = cur;
+                goto assign;
+            }
+            if (prev->right == NULL) {
+                prev->right = cur;
+                goto assign;
+            }
+            prev = NULL;
         }
         continue;
     assign:

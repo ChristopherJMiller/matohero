@@ -116,8 +116,9 @@ top:
         if (pos >= source->length) {
             break;
         }
-        end = source->buffer + source->length;
-        p = source->buffer + pos;
+        p = source->buffer;
+        end = p + source->length;
+        p += pos;
         n = 0;
         while (p < end) {
             n++;
@@ -650,20 +651,22 @@ ShaderCompilerBufferAllocator *ShaderCompilerParser::LoadInclude(const char *nam
     int size;
     NUFILE file;
     ShaderIncludeFile *entry;
+    ShaderCompilerBufferAllocator *data;
 
     for (it = includes.begin(); it < includes.end(); it++) {
-        if (strcmp(*(char **)*it, name) == 0) {
-            return (ShaderCompilerBufferAllocator *)((char *)*it + 4);
+        entry = (ShaderIncludeFile *)*it;
+        if (strcmp(entry->name, name) == 0) {
+            return &entry->data;
         }
     }
     file = 0;
     i = 0;
 top:
     for (;;) {
+        d = dir;
         if (i >= (int)strlen(include_dirs)) {
             break;
         }
-        d = dir;
         p = include_dirs + i;
         while (*p != 0 && *p != ';') {
             *d = *p;
@@ -687,6 +690,7 @@ top:
         return NULL;
     }
     entry = new ShaderIncludeFile(name, size);
+    data = &entry->data;
     if (entry->data.capacity < size) {
         entry->data.Resize(size);
     }
@@ -694,7 +698,7 @@ top:
     includes.push_back((ShaderCompilerBufferAllocator *)entry);
     NuFileRead(file, entry->data.buffer, entry->data.length);
     NuFileClose(file);
-    return &entry->data;
+    return data;
 }
 
 /* Handles a # line: the keyword is the first token, then #define's name and value, #undef's

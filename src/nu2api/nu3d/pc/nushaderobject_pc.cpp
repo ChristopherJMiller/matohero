@@ -383,6 +383,8 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
     float vec46[4];
     float vec47[4];
     float vec58[4];
+    float bias;
+    PCSHADERSEMANTIC *sem;
     float vec60[4];
 
     entry = obj->active;
@@ -392,14 +394,19 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
         do {
             idx = entry - obj->params;
             if (idx >= 0x34 && idx <= 0x39) {
-                d3dSetSamplerState(entry->param.reg, 8, 0xbfc00000);
+                // D3DSAMP_MIPMAPLODBIAS takes the float's bits: the original builds -1.5f in a stack slot (0x58c4dd).
+                bias = -1.5f;
+                d3dSetSamplerState(entry->param.reg, 8, *(DWORD *)&bias);
             }
             switch (idx) {
             case 0:
-                entry->param.SetScalarArray(PCShaderUnpackColour(colour0, MTL_I(0x120)));
+                // The unpack's result is not used: the array is passed (the original copies eax, 0x58c51e).
+                PCShaderUnpackColour(colour0, MTL_I(0x120));
+                entry->param.SetScalarArray(colour0);
                 break;
             case 2:
-                entry->param.SetScalarArray(PCShaderUnpackColour(colour2, MTL_I(0x124)));
+                PCShaderUnpackColour(colour2, MTL_I(0x124));
+                entry->param.SetScalarArray(colour2);
                 break;
             case 9:
                 v = -1.0f;
@@ -492,13 +499,9 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
                 d3dSetSamplerState(entry->param.reg, 2, 1);
                 break;
             case 0x3c:
-                if (1 == shader_model) {
-                    if ((MTL_U(0xb8) & 8) != 0 || (MTL_U(0xb8) & 0x50000) != 0) {
-                        tex = nutex_phongmap;
-                    } else {
-                        tex = MTL_TEX(0x108);
-                    }
-                } else if ((MTL_U(0xb8) & 0x50000) != 0) {
+                if (1 == shader_model && ((MTL_U(0xb8) & 8) != 0 || (MTL_U(0xb8) & 0x50000) != 0)) {
+                    tex = nutex_phongmap;
+                } else if (1 != shader_model && (MTL_U(0xb8) & 0x50000) != 0) {
                     tex = nutex_cubemap;
                 } else {
                     tex = MTL_TEX(0x108);
@@ -514,47 +517,52 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
                 d3dSetSamplerState(entry->param.reg, 2, 3);
                 break;
             case 0x41:
-                entry->param.SetScalarArray(PCShaderUnpackColour(colour41, MTL_I(0xcc)));
-                break;
-            case 0x43:
-                entry->param.SetScalarArray(PCShaderUnpackColour(colour43, MTL_I(0xd4)));
-                break;
-            case 0x44:
-                entry->param.SetScalarArray(PCShaderUnpackColour(colour44, MTL_I(0xd8)));
+                PCShaderUnpackColour(colour41, MTL_I(0xcc));
+                entry->param.SetScalarArray(colour41);
                 break;
             case 0x42:
-                entry->param.SetScalarArray(PCShaderUnpackColour(colour42, MTL_I(0xd0)));
+                PCShaderUnpackColour(colour42, MTL_I(0xd0));
+                entry->param.SetScalarArray(colour42);
                 break;
-            case 0x47:
-                vec47[0] = MTL_F(0xf4);
-                vec47[1] = vec47[0];
-                vec47[2] = vec47[0];
-                vec47[3] = MTL_F(0xe4);
-                entry->param.SetScalarArray(vec47);
+            case 0x43:
+                PCShaderUnpackColour(colour43, MTL_I(0xd4));
+                entry->param.SetScalarArray(colour43);
+                break;
+            case 0x44:
+                PCShaderUnpackColour(colour44, MTL_I(0xd8));
+                entry->param.SetScalarArray(colour44);
                 break;
             case 0x45:
                 vec45[0] = MTL_F(0xec);
-                vec45[1] = vec45[0];
-                vec45[2] = vec45[0];
+                vec45[1] = MTL_F(0xec);
+                vec45[2] = MTL_F(0xec);
                 vec45[3] = MTL_F(0xdc);
                 entry->param.SetScalarArray(vec45);
                 break;
             case 0x46:
                 vec46[0] = MTL_F(0xf0);
-                vec46[1] = vec46[0];
-                vec46[2] = vec46[0];
+                vec46[1] = MTL_F(0xf0);
+                vec46[2] = MTL_F(0xf0);
                 vec46[3] = MTL_F(0xe0);
                 entry->param.SetScalarArray(vec46);
                 break;
-            case 0x4a:
-                entry->param.SetScalarArray(PCShaderUnpackColour(colour4a, MTL_I(0x12c)));
+            case 0x47:
+                vec47[0] = MTL_F(0xf4);
+                vec47[1] = MTL_F(0xf4);
+                vec47[2] = MTL_F(0xf4);
+                vec47[3] = MTL_F(0xe4);
+                entry->param.SetScalarArray(vec47);
                 break;
             case 0x48:
                 vec48[0] = MTL_F(0xf8);
-                vec48[2] = vec48[0];
-                vec48[1] = vec48[0];
+                vec48[1] = MTL_F(0xf8);
+                vec48[2] = MTL_F(0xf8);
                 vec48[3] = MTL_F(0xe8);
                 entry->param.SetScalarArray(vec48);
+                break;
+            case 0x4a:
+                PCShaderUnpackColour(colour4a, MTL_I(0x12c));
+                entry->param.SetScalarArray(colour4a);
                 break;
             case 0x4b:
                 PCShaderUnpackColour(colour4b, MTL_I(0x128));
@@ -593,6 +601,8 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
                 break;
             }
             if (obj->unknown_638 != 4) {
+                // The original computes &pc_shader_semantics[idx] (imul 0x54, add the base) before the switch (0x58cae5).
+                sem = &pc_shader_semantics[idx];
                 switch (idx) {
                 case 1:
                 case 3:
@@ -608,9 +618,9 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
                 case 0x5b:
                 case 0x5c:
                     if (1 == entry->param.vs) {
-                        d3dSetVertexShaderConstantF(entry->param.reg, pc_shader_semantics[idx].value, 1);
+                        d3dSetVertexShaderConstantF(entry->param.reg, sem->value, 1);
                     } else {
-                        d3dSetPixelShaderConstantF(entry->param.reg, pc_shader_semantics[idx].value, 1);
+                        d3dSetPixelShaderConstantF(entry->param.reg, sem->value, 1);
                     }
                     break;
                 case 0x17:
@@ -618,7 +628,7 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
                 case 0x1a:
                 case 0x59:
                 case 0x5d:
-                    entry->param.SetMatrix(pc_shader_semantics[idx].value);
+                    entry->param.SetMatrix(sem->value);
                     break;
                 }
             }
