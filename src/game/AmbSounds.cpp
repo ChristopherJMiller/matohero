@@ -152,78 +152,81 @@ void AmbSfxMgr::CheckSplines() {
     float KOut;
     float KIn;
     float fMag;
+    float MagApart;
+    float MagFromIn;
 
     VuVec InSplinePos;
     int i;
-    if (DAT_00652cbc != NULL) {
-        insideNumOutSplines = 0;
-        if (NULL != LEV->AmbArea[0].Name) {
-            LEV->AmbArea[0].Active = 1;
-            LEV->AmbArea[0].Transition = 1.0f;
-        }
-        LEV->AmbArea[1].Transition = 0.0f;
-        LEV->AmbArea[2].Transition = 0.0f;
-        LEV->AmbArea[3].Transition = 0.0f;
-        LEV->AmbArea[4].Transition = 0.0f;
-        LEV->AmbArea[5].Transition = 0.0f;
-        LEV->AmbArea[6].Transition = 0.0f;
-        i = 1;
-        VuVec OutSplinePos;
-        if (i < 7) {
-            do {
-                Vec = VuVec(DAT_00652cbc->GetPos().x, DAT_00652cbc->GetPos().y, DAT_00652cbc->GetPos().z, DAT_00652cbc->GetPos().w);
-                Vec.y = 0.0f;
-                if (LEV->AmbArea[i].InSpline != NULL && NULL != LEV->AmbArea[i].OutSpline) {
-                    if (InsideSpline(LEV->AmbArea[i].InSpline, &Vec) != 0) {
-                        LEV->AmbArea[i].Active = 1;
-                        if (LEV->AmbArea[i].Type == 0) {
-                            LEV->AmbArea[0].Active = 0;
-                            LEV->AmbArea[0].Transition = 0.0f;
-                        } else {
-                            LEV->AmbArea[0].Active = 1;
-                        }
-                        LEV->AmbArea[i].Transition = 1.0f;
-                    } else {
-                        if (InsideSpline(LEV->AmbArea[i].OutSpline, &Vec) != 0) {
-                            insideNumOutSplines++;
-                            KOut = FindBestSplineKVal(LEV->AmbArea[i].OutSpline, &Vec, 1);
-                            KIn = FindBestSplineKVal(LEV->AmbArea[i].InSpline, &Vec, 1);
-                            FindBestSplinePoint(LEV->AmbArea[i].OutSpline, KOut, &OutSplinePos, 1);
-                            FindBestSplinePoint(LEV->AmbArea[i].InSpline, KIn, &InSplinePos, 1);
-                            if (GF(0x56) != 0) {
-                                DrawDebugSphere(&OutSplinePos, 0.1f, 0xff0000ff, 1, 3, 2500.0f);
-                                DrawDebugSphere(&Vec, 0.1f, 0xff00ff00, 1, 3, 2500.0f);
-                                DrawDebugSphere(&InSplinePos, 0.1f, 0xff00ff00, 1, 3, 2500.0f);
-                                DrawSpline(LEV->AmbArea[i].InSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
-                                DrawSpline(LEV->AmbArea[i].OutSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
-                            }
-                            OutSplinePos.y = 0.0f;
-                            InSplinePos.y = 0.0f;
-                            DistApart = VecSub(InSplinePos, OutSplinePos);
-                            DistFromInPoint = VecSub(Vec, InSplinePos);
-                            LEV->AmbArea[i].Active = 1;
-                            VU_MAGNITUDE(DistApart, KOut)
-                            VU_MAGNITUDE(DistFromInPoint, KIn)
-                            fMag = KIn != 0.0f && KOut != 0.0f ? KIn / KOut : 0.0f;
-                            LEV->AmbArea[i].Transition = 1.0f - fMag;
-                            if (LEV->AmbArea[i].Transition > 1.0f) {
-                                LEV->AmbArea[i].Transition = 1.0f;
-                            }
-                            if (LEV->AmbArea[i].Transition < 0.0f) {
-                                LEV->AmbArea[i].Transition = 0.0f;
-                            }
-                            LEV->AmbArea[0].Transition = 1.0f - LEV->AmbArea[i].Transition;
-                        } else {
-                            LEV->AmbArea[i].Active = 0;
-                        }
-                    }
-                    if (insideNumOutSplines >= 2) {
+    if (DAT_00652cbc == NULL) {
+        return;
+    }
+    insideNumOutSplines = 0;
+    if (NULL != LEV->AmbArea[0].Name) {
+        LEV->AmbArea[0].Active = 1;
+        LEV->AmbArea[0].Transition = 1.0f;
+    }
+    LEV->AmbArea[1].Transition = 0.0f;
+    LEV->AmbArea[2].Transition = 0.0f;
+    LEV->AmbArea[3].Transition = 0.0f;
+    LEV->AmbArea[4].Transition = 0.0f;
+    LEV->AmbArea[5].Transition = 0.0f;
+    LEV->AmbArea[6].Transition = 0.0f;
+    i = 1;
+    VuVec OutSplinePos;
+    if (i < 7) {
+        do {
+            Vec = VuVec(DAT_00652cbc->GetPos().x, DAT_00652cbc->GetPos().y, DAT_00652cbc->GetPos().z, DAT_00652cbc->GetPos().w);
+            Vec.y = 0.0f;
+            if (LEV->AmbArea[i].InSpline != NULL && NULL != LEV->AmbArea[i].OutSpline) {
+                if (InsideSpline(LEV->AmbArea[i].InSpline, &Vec) != 0) {
+                    LEV->AmbArea[i].Active = 1;
+                    if (LEV->AmbArea[i].Type == 0) {
                         LEV->AmbArea[0].Active = 0;
+                        LEV->AmbArea[0].Transition = 0.0f;
+                    } else {
+                        LEV->AmbArea[0].Active = 1;
+                    }
+                    LEV->AmbArea[i].Transition = 1.0f;
+                } else {
+                    if (InsideSpline(LEV->AmbArea[i].OutSpline, &Vec) != 0) {
+                        insideNumOutSplines++;
+                        KOut = FindBestSplineKVal(LEV->AmbArea[i].OutSpline, &Vec, 1);
+                        KIn = FindBestSplineKVal(LEV->AmbArea[i].InSpline, &Vec, 1);
+                        FindBestSplinePoint(LEV->AmbArea[i].OutSpline, KOut, &OutSplinePos, 1);
+                        FindBestSplinePoint(LEV->AmbArea[i].InSpline, KIn, &InSplinePos, 1);
+                        if (GF(0x56) != 0) {
+                            DrawDebugSphere(&OutSplinePos, 0.1f, 0xff0000ff, 1, 3, 2500.0f);
+                            DrawDebugSphere(&Vec, 0.1f, 0xff00ff00, 1, 3, 2500.0f);
+                            DrawDebugSphere(&InSplinePos, 0.1f, 0xff00ff00, 1, 3, 2500.0f);
+                            DrawSpline(LEV->AmbArea[i].InSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
+                            DrawSpline(LEV->AmbArea[i].OutSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
+                        }
+                        OutSplinePos.y = 0.0f;
+                        InSplinePos.y = 0.0f;
+                        DistApart = VecSub(InSplinePos, OutSplinePos);
+                        DistFromInPoint = VecSub(Vec, InSplinePos);
+                        LEV->AmbArea[i].Active = 1;
+                        VU_MAGNITUDE(DistApart, MagApart)
+                        VU_MAGNITUDE(DistFromInPoint, MagFromIn)
+                        fMag = MagFromIn != 0.0f && MagApart != 0.0f ? MagFromIn / MagApart : 0.0f;
+                        LEV->AmbArea[i].Transition = 1.0f - fMag;
+                        if (LEV->AmbArea[i].Transition > 1.0f) {
+                            LEV->AmbArea[i].Transition = 1.0f;
+                        }
+                        if (LEV->AmbArea[i].Transition < 0.0f) {
+                            LEV->AmbArea[i].Transition = 0.0f;
+                        }
+                        LEV->AmbArea[0].Transition = 1.0f - LEV->AmbArea[i].Transition;
+                    } else {
+                        LEV->AmbArea[i].Active = 0;
                     }
                 }
-                i++;
-            } while (i < 7);
-        }
+                if (insideNumOutSplines >= 2) {
+                    LEV->AmbArea[0].Active = 0;
+                }
+            }
+            i++;
+        } while (i < 7);
     }
 }
 
