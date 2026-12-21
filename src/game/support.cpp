@@ -439,18 +439,46 @@ void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines) {
     SPLINEHOLDER TempSpline;
     int i;
     int j;
+    splinetype Type;
+    void *Source;
 
+    /* GenSplineGetName's switch is expanded in place, twice, with its Type and Source locals (the PS2 lists both
+     * in the sort); GenSplineGetNameInline's single-return form scores 56.8 against this 75. */
     do {
         Sorted = 1;
         for (i = 0; i < NumSplines; i++) {
-            NameA = GenSplineGetNameInline(&GenSplines[i]);
+            Source = GenSplines[i].Data;
+            NameA = NULL;
+            if (Source != NULL) {
+                Type = GenSplines[i].Type;
+                switch (Type) {
+                case SPLINE_STANDARD:
+                    NameA = ((NUGSPLINE *)Source)->name;
+                    break;
+                case SPLINE_EDBSPLINE:
+                    NameA = (char *)Source;
+                    break;
+                }
+            }
             for (j = i + 1; j < NumSplines; j++) {
-                NameB = GenSplineGetNameInline(&GenSplines[j]);
+                Source = GenSplines[j].Data;
+                NameB = NULL;
+                if (Source != NULL) {
+                    Type = GenSplines[j].Type;
+                    switch (Type) {
+                    case SPLINE_STANDARD:
+                        NameB = ((NUGSPLINE *)Source)->name;
+                        break;
+                    case SPLINE_EDBSPLINE:
+                        NameB = (char *)Source;
+                        break;
+                    }
+                }
                 if (NuStrICmp(NameA, NameB) > 0) {
-                    NameA = NameB;
                     TempSpline = GenSplines[j];
                     GenSplines[j] = GenSplines[i];
                     GenSplines[i] = TempSpline;
+                    NameA = NameB;
                     Sorted = 0;
                 }
             }
@@ -835,15 +863,27 @@ int CompareNuSpecialObj(NUHSPECIAL *ObjA, NUHSPECIAL *ObjB) {
     return 0;
 }
 
+/* VuVec's add and scale as the original's VuVecSplinePoint has them inlined: the scale's float parameter is its own
+ * stack copy (0x4a392b, 0x4a39c9) and the add reads both operands from memory (0x4a384d). */
+static __forceinline void VecAddInl(VuVec *Dest, VuVec *A, VuVec *B) {
+    Dest->x = A->x + B->x;
+    Dest->y = A->y + B->y;
+    Dest->z = A->z + B->z;
+}
+
+static __forceinline void VecScaleInl(VuVec *V, float s) {
+    V->x *= s;
+    V->y *= s;
+    V->z *= s;
+}
+
 // FUNCTION: BIONICLE 0x4a37f0
 void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear) {
-    VuVec V0;
     VuVec V1;
     VuVec V2;
     VuVec V3;
     VuVec Temp;
     float T2;
-    float T3;
 
     if (Linear) {
         V3.x = P[2].x - P[1].x;
@@ -856,25 +896,39 @@ void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear) {
         Dest->y = V3.y + P[1].y;
         Dest->z = V3.z + P[1].z;
     } else {
-        Temp.x = P[1].x + P[1].x;
-        Temp.y = P[1].y + P[1].y;
-        Temp.z = P[1].z + P[1].z;
+        VecAddInl(&Temp, &P[1], &P[1]);
         V3.x = P[2].x - P[0].x;
         V3.y = P[2].y - P[0].y;
         V3.z = P[2].z - P[0].z;
         V3.x *= TLocal;
         V3.y *= TLocal;
         V3.z *= TLocal;
-        V2.x = P[0].x + P[0].x - P[1].x * 5.0f + P[2].x * 4.0f - P[3].x;
-        V2.y = P[0].y + P[0].y - P[1].y * 5.0f + P[2].y * 4.0f - P[3].y;
-        V2.z = P[0].z + P[0].z - P[1].z * 5.0f + P[2].z * 4.0f - P[3].z;
+        V2.x = P[0].x + P[0].x;
+        V2.y = P[0].y + P[0].y;
+        V2.z = P[0].z + P[0].z;
+        V1.x = P[1].x * 5.0f;
+        V1.y = P[1].y * 5.0f;
+        V1.z = P[1].z * 5.0f;
+        V2.x -= V1.x;
+        V2.y -= V1.y;
+        V2.z -= V1.z;
+        V1.x = P[2].x * 4.0f;
+        V1.y = P[2].y * 4.0f;
+        V1.z = P[2].z * 4.0f;
+        V2.x += V1.x;
+        V2.y += V1.y;
+        V2.z += V1.z;
+        V2.x -= P[3].x;
+        V2.y -= P[3].y;
+        V2.z -= P[3].z;
         T2 = TLocal * TLocal;
-        V2.x *= T2;
-        V2.y *= T2;
-        V2.z *= T2;
-        V1.x = (P[1].x - P[2].x) * 3.0f;
-        V1.y = (P[1].y - P[2].y) * 3.0f;
-        V1.z = (P[1].z - P[2].z) * 3.0f;
+        VecScaleInl(&V2, TLocal * TLocal);
+        V1.x = P[1].x - P[2].x;
+        V1.y = P[1].y - P[2].y;
+        V1.z = P[1].z - P[2].z;
+        V1.x *= 3.0f;
+        V1.y *= 3.0f;
+        V1.z *= 3.0f;
         V1.x -= P[0].x;
         V1.y -= P[0].y;
         V1.z -= P[0].z;
@@ -882,10 +936,7 @@ void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear) {
         V1.y += P[3].y;
         V1.z += P[3].z;
         Dest->w = 1.0f;
-        T3 = T2 * TLocal;
-        V1.x *= T3;
-        V1.y *= T3;
-        V1.z *= T3;
+        VecScaleInl(&V1, T2 * TLocal);
         Dest->x = (((V1.x + V2.x) + V3.x) + Temp.x) * 0.5f;
         Dest->y = (((V1.y + V2.y) + V3.y) + Temp.y) * 0.5f;
         Dest->z = (((V1.z + V2.z) + V3.z) + Temp.z) * 0.5f;
@@ -1753,6 +1804,19 @@ float FindBestSplineKVal3d(BIOSPLINE *Spline, VuVec *Pos) {
     return (float)BestIndx + BestK;
 }
 
+/* The PS2's VuVec subtract and add into a vector through a pointer: one base load for the three components. */
+static __forceinline void VecSubFromInl(VuVec *V, VuVecData *W) {
+    V->x = V->x - W->x;
+    V->y = V->y - W->y;
+    V->z = V->z - W->z;
+}
+
+static __forceinline void VecAddToInl(VuVec *V, VuVecData *W) {
+    V->x = W->x + V->x;
+    V->y = W->y + V->y;
+    V->z = W->z + V->z;
+}
+
 // FUNCTION: BIONICLE 0x4a4cf0
 COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     COLLSPLINE *Dest;
@@ -1841,12 +1905,8 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
         }
         NuVecNorm((NUVEC *)&Dest->SegTan[i], (NUVEC *)&Dest->SegTan[i]);
         Dest->SegTan[i].w = 1.0f;
-        Dest->SegMin[i].x = Dest->SegMin[i].x - v111.x;
-        Dest->SegMin[i].y = Dest->SegMin[i].y - v111.y;
-        Dest->SegMin[i].z = Dest->SegMin[i].z - v111.z;
-        Dest->SegMax[i].x = v121.x + Dest->SegMax[i].x;
-        Dest->SegMax[i].y = v121.y + Dest->SegMax[i].y;
-        Dest->SegMax[i].z = v121.z + Dest->SegMax[i].z;
+        VecSubFromInl(&Dest->SegMin[i], &v111);
+        VecAddToInl(&Dest->SegMax[i], &v121);
     }
     for (i = 0; NumSegments > i; i++) {
         Dest->EndFlags[i] = 0;
@@ -1893,6 +1953,7 @@ static __forceinline void AddScaleInl(VuVec *Dest, VuVec *A, VuVec *B, float Sca
 
 // FUNCTION: BIONICLE 0x4a4ae0
 void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags) {
+
     VuVec Temp;
     VuVec Rel;
     VuVec DrawNorm;
@@ -1916,9 +1977,18 @@ void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNo
             } else {
                 DrawDebugQuad(&Spline->Points[j], &Spline->Points[j + 1], &C, &D, ColA, DrawNow, DrawFlags, CollDrawViewDistSqr);
             }
-            Mid.x = (((Spline->Points[j].x + Spline->Points[j + 1].x) + C.x) + D.x) * 0.25f;
-            Mid.y = (((Spline->Points[j].y + Spline->Points[j + 1].y) + C.y) + D.y) * 0.25f;
-            Mid.z = (((Spline->Points[j].z + Spline->Points[j + 1].z) + C.z) + D.z) * 0.25f;
+            Mid.x = Spline->Points[j].x + Spline->Points[j + 1].x;
+            Mid.y = Spline->Points[j].y + Spline->Points[j + 1].y;
+            Mid.z = Spline->Points[j].z + Spline->Points[j + 1].z;
+            Mid.x += C.x;
+            Mid.y += C.y;
+            Mid.z += C.z;
+            Mid.x += D.x;
+            Mid.y += D.y;
+            Mid.z += D.z;
+            Mid.x *= 0.25f;
+            Mid.y *= 0.25f;
+            Mid.z *= 0.25f;
             DrawDebugArrow(&Mid, &Spline->SegTan[j], -0.5f, ColB, DrawNow, DrawFlags, CollDrawViewDistSqr);
         }
     }
