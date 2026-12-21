@@ -54,12 +54,59 @@ void NuPCEmptyFolded(...);
 #include "scenemgr.h"
 #include "Engine/DynoScene.h"
 
+/* A flag the game start-up sets (name unknown). */
+// GLOBAL: BIONICLE 0x616c68
+static int DAT_00616c68 = 1;
+
+/* A flag the game start-up sets (name unknown). */
+// GLOBAL: BIONICLE 0x616c6c
+static int DAT_00616c6c = 1;
+
+// GLOBAL: BIONICLE 0x618afc
+static int DAT_00618afc;
+
+/* The big buffer's start. */
+// GLOBAL: BIONICLE 0x64ecc8
+static unsigned int DAT_0064ecc8;
+
+// GLOBAL: BIONICLE 0x650658
+static int DAT_00650658;
+
+/* A pre-allocated big buffer's address (PC; name unknown). */
+// GLOBAL: BIONICLE 0x652444
+static void *DAT_00652444;
+
+// GLOBAL: BIONICLE 0x652448
+static int DAT_00652448;
+
+/* The size of that buffer (PC; name unknown). */
+// GLOBAL: BIONICLE 0x652464
+static int DAT_00652464;
+
+// GLOBAL: BIONICLE 0x652528
+static volatile float DAT_00652528;
+
+// GLOBAL: BIONICLE 0x652540
+static int DAT_00652540;
+
+// GLOBAL: BIONICLE 0x652564
+static int DAT_00652564;
+
+/* A value the game start-up clears (name unknown). */
+// GLOBAL: BIONICLE 0x348f7dc
+static int DAT_0348f7dc;
+
+// GLOBAL: BIONICLE 0x35bd250
+static int DAT_035bd250;
+
+// GLOBAL: BIONICLE 0x968b3c
+static NUFNT *system_fnt;
+
 /* game/main.cpp (PC 0x486240-0x489be0; PS2: Bionicle.ps2/main.cpp). */
 
 /* Placeholder globals of other game files. */
 extern int DAT_0065250c;
 extern int gui_input_blocked_65251c;
-extern int DAT_00652540;
 extern int DAT_00652508;
 extern int DAT_00652450;
 extern int DAT_00652554;
@@ -71,16 +118,10 @@ void InitGlobalAllocator(VARIPTR *ptr, VARIPTR end);
 void SetPalNtsc(int pal);
 void SetOverrides(int argc, char **argv);
 __declspec(noreturn) void StartGame();
-extern int DAT_0348f7dc;
-extern int DAT_00616c68;
-extern int DAT_00616c6c;
-extern NUFNT *system_fnt;
 extern GUIIcon *TooltipIconFire;
 extern GUIIcon *TooltipIconChange;
 extern GUIIcon *TooltipIconConst;
 extern GUIIcon *TooltipIconGold;
-extern void *DAT_00652444;
-extern int DAT_00652464;
 extern int gui_text_raised_65245c; /* PS2: PAL */
 extern char DAT_00651eb0[128];
 extern void *DAT_006524f0;
@@ -103,8 +144,6 @@ extern "C" void edbitsRegisterSaveFormat(char *general_save_directory, char *gen
 int Func_49f990(VARIPTR *Buffer, VARIPTR End, char *File);
 extern int DAT_00648c40;
 extern char *DAT_006509e8;
-extern volatile float DAT_00652528;
-extern int DAT_035bd250;
 leveldata_s *LoadLevel(int slot, VARIPTR *Ptr, VARIPTR End);
 extern char *DAT_0060526c; /* the pad recorder's "PadRec Rec" text */
 extern GUIMaker *theGuiMaker;
@@ -115,10 +154,6 @@ extern "C" void NuEmptyFolded();
 extern "C" void NuRndrClear(int flags, unsigned int colour, float depth);
 extern unsigned int DAT_0064eccc; /* the big buffer's end */
 extern VARIPTR *DAT_0064ecd0;     /* ... and its current position */
-extern int DAT_00650658;
-extern int DAT_00652564;
-extern int DAT_00652448;
-extern unsigned int DAT_0064ecc8; /* the big buffer's start */
 extern NUFNT *DAT_006524ec;
 extern float DEBUG_FRAMETIME;
 
@@ -1175,7 +1210,6 @@ void ApplyFog() {
 /* The post effects' calls (engine functions without headers yet). */
 extern "C" void NuLgtRenderAll(int paused, NUVEC *pos);
 extern "C" void NuBurnoutRender(int paused, float threshold, float intensity, float flare);
-extern int DAT_00618afc;
 extern int tbThings;
 
 /* Draws a window's effects: the debris and fog, then the burnout, motion blur, depth of field and shadows. */
