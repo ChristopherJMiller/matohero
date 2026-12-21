@@ -1712,147 +1712,152 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
     if (m->curr == NULL) {
         m->curr = m->items;
     }
-    if (m->curr) {
-        if (m->curr->OnButton && pad->paddata && !m->curr->disabled) {
-            process_rv = m->curr->OnButton(m, m->curr, pad->paddata, pad->paddata_db);
-            if (process_rv) {
-                return process_rv;
-            }
+    if (m->curr == NULL) {
+        return 0;
+    }
+    /* A callback's non-zero result ends the frame's processing, but the function still
+     * returns 0: both exits join the final `xor eax, eax` (0x4fae6b and 0x4fae8a jump to
+     * 0x4fb1c5; the PS2 clears v0 in both branches' delay slots, 0x26555c and 0x26558c). */
+    if (m->curr->OnButton && pad->paddata && !m->curr->disabled) {
+        process_rv = m->curr->OnButton(m, m->curr, pad->paddata, pad->paddata_db);
+        if (process_rv) {
+            return 0;
         }
-        if (!m->curr->disabled) {
-            process_rv = m->curr->Process(m, m->curr, frametime, pad);
-            if (process_rv) {
-                return process_rv;
-            }
-        }
-        up_pressed = 0;
-        top_pressed = 0;
-        down_pressed = 0;
-        page_up_pressed = 0;
-        bot_pressed = 0;
-        page_down_pressed = 0;
-        if (pad->paddata_db & 0x1000) {
+    }
+    process_rv = 0;
+    if (!m->curr->disabled) {
+        process_rv = m->curr->Process(m, m->curr, frametime, pad);
+    }
+    if (process_rv) {
+        return 0;
+    }
+    bot_pressed = 0;
+    top_pressed = 0;
+    down_pressed = 0;
+    up_pressed = 0;
+    page_down_pressed = 0;
+    page_up_pressed = 0;
+    if (pad->paddata_db & 0x1000) {
+        up_pressed = 1;
+        up_rept = 0.33333334f;
+    }
+    if ((pad->paddata & 0x1000) && up_rept > 0.0f) {
+        up_rept = up_rept - frametime;
+        if (up_rept <= 0.0f) {
             up_pressed = 1;
-            up_rept = 0.33333334f;
+            up_rept = 0.16666667f;
         }
-        if ((pad->paddata & 0x1000) && up_rept > 0.0f) {
-            up_rept = up_rept - frametime;
-            if (up_rept <= 0.0f) {
-                up_pressed = 1;
-                up_rept = 0.16666667f;
-            }
-        }
-        if ((pad->paddata & 0x8000) && !m->locked) {
-            m->x = (int)((float)m->x - MAX(1.0f, 1500.0f * frametime));
-        }
-        if ((pad->paddata & 0x2000) && !m->locked) {
-            m->x = (int)((float)m->x + MAX(1.0f, frametime * 1500.0f));
-        }
-        if (pad->paddata_db & 0x4000) {
+    }
+    if ((pad->paddata & 0x8000) && !m->locked) {
+        m->x = (int)((float)m->x - MAX(1.0f, 1500.0f * frametime));
+    }
+    if ((pad->paddata & 0x2000) && !m->locked) {
+        m->x = (int)((float)m->x + MAX(1.0f, frametime * 1500.0f));
+    }
+    if (pad->paddata_db & 0x4000) {
+        down_pressed = 1;
+        down_rept = 0.33333334f;
+    }
+    if ((pad->paddata & 0x4000) && down_rept > 0.0f) {
+        down_rept = down_rept - frametime;
+        if (down_rept <= 0.0f) {
             down_pressed = 1;
-            down_rept = 0.33333334f;
+            down_rept = 0.16666667f;
         }
-        if ((pad->paddata & 0x4000) && down_rept > 0.0f) {
-            down_rept = down_rept - frametime;
-            if (down_rept <= 0.0f) {
-                down_pressed = 1;
-                down_rept = 0.16666667f;
+    }
+    if (up_pressed && (pad->paddata & 1)) {
+        top_pressed = 1;
+    }
+    if (down_pressed && (pad->paddata & 1)) {
+        bot_pressed = 1;
+    }
+    if (up_pressed && (pad->paddata & 2)) {
+        page_up_pressed = 1;
+    }
+    if (down_pressed && (pad->paddata & 2) && m->bot != NULL) {
+        icnt = 1;
+        for (i = m->top; i && i != m->bot; i = i->succ) {
+            icnt++;
+        }
+        if (icnt == 0) {
+            return 0;
+        }
+        while ((i = m->curr->succ) != NULL) {
+            icnt--;
+            m->curr = i;
+            if (icnt != 0) {
+                continue;
             }
+            return 0;
         }
-        if (up_pressed && (pad->paddata & 1)) {
-            top_pressed = 1;
+    } else if (page_up_pressed && m->bot != NULL) {
+        icnt = 1;
+        i = m->top;
+        while (i && i != m->bot) {
+            icnt++;
+            i = i->succ;
         }
-        if (down_pressed && (pad->paddata & 1)) {
-            bot_pressed = 1;
-        }
-        if (up_pressed && (pad->paddata & 2)) {
-            page_up_pressed = 1;
-        }
-        if (down_pressed && (pad->paddata & 2) && m->bot != NULL) {
-            icnt = 1;
-            for (i = m->top; i && i != m->bot; i = i->succ) {
-                icnt++;
-            }
-            if (icnt == 0) {
-                return 0;
-            }
-            while ((i = m->curr->succ) != NULL) {
+        m->curr = m->top;
+        if (icnt != 0) {
+            while (m->curr->prev) {
                 icnt--;
-                m->curr = i;
+                m->curr = m->curr->prev;
+                m->top = m->curr;
                 if (icnt != 0) {
                     continue;
                 }
                 return 0;
             }
-        } else if (page_up_pressed && m->bot != NULL) {
-            icnt = 1;
-            i = m->top;
-            while (i && i != m->bot) {
-                icnt++;
-                i = i->succ;
+        }
+    } else if (up_pressed && m->curr->prev) {
+        for (;;) {
+            if (m->curr == m->top) {
+                m->top = m->curr->prev;
             }
-            m->curr = m->top;
+            m->curr = m->curr->prev;
+            if (m->curr->prev == NULL) {
+                break;
+            }
+            if (!top_pressed) {
+                return 0;
+            }
+        }
+    } else if (down_pressed && m->curr->succ) {
+        for (;;) {
+            m->curr = m->curr->succ;
+            if (m->curr->succ == NULL) {
+                break;
+            }
+            if (bot_pressed) {
+                continue;
+            }
+            return 0;
+        }
+        if (bot_pressed) {
+            icnt = 1;
+            for (i = m->top; i && i != m->bot; i = i->succ) {
+                icnt++;
+            }
+            m->top = m->curr;
             if (icnt != 0) {
-                while (m->curr->prev) {
+                while (m->top->prev) {
                     icnt--;
-                    m->curr = m->curr->prev;
-                    m->top = m->curr;
+                    m->top = m->top->prev;
                     if (icnt != 0) {
                         continue;
                     }
                     return 0;
                 }
             }
-        } else if (up_pressed && m->curr->prev) {
-            for (;;) {
-                if (m->curr == m->top) {
-                    m->top = m->curr->prev;
-                }
-                m->curr = m->curr->prev;
-                if (m->curr->prev == NULL) {
-                    break;
-                }
-                if (!top_pressed) {
-                    return 0;
-                }
-            }
-        } else if (down_pressed && m->curr->succ) {
-            for (;;) {
-                m->curr = m->curr->succ;
-                if (m->curr->succ == NULL) {
-                    break;
-                }
-                if (bot_pressed) {
-                    continue;
-                }
-                return 0;
-            }
-            if (bot_pressed) {
-                icnt = 1;
-                for (i = m->top; i && i != m->bot; i = i->succ) {
-                    icnt++;
-                }
-                m->top = m->curr;
-                if (icnt != 0) {
-                    while (m->top->prev) {
-                        icnt--;
-                        m->top = m->top->prev;
-                        if (icnt != 0) {
-                            continue;
-                        }
-                        return 0;
-                    }
-                }
-            }
-        } else if (pad->paddata_db & 0x10) {
-            parent = NULL;
-            if (m->parent) {
-                parent = m->parent;
-                eduiMenuDetach(m);
-            }
-            if (m->OnCancel) {
-                m->OnCancel(m, parent);
-            }
+        }
+    } else if (pad->paddata_db & 0x10) {
+        parent = NULL;
+        if (m->parent) {
+            parent = m->parent;
+            eduiMenuDetach(m);
+        }
+        if (m->OnCancel) {
+            m->OnCancel(m, parent);
         }
     }
     return 0;

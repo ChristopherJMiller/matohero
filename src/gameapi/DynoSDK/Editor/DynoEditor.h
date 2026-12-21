@@ -37,12 +37,11 @@ struct Rigid : EditorObject, ListNode<Rigid>, DynoMem<Rigid> {
 // VTABLE: BIONICLE 0x5f0e4c
 struct RigidHelper : EdClassInterface {
     DynoScene *Scene;
-    Rigid *Head;
+    LinkedList<Rigid> Rigids; /* PS2 name and type */
     int Count;
 
     // FUNCTION: BIONICLE 0x59eaa0
     RigidHelper() {
-        Head = 0;
         Scene = 0;
         Count = 0;
     }

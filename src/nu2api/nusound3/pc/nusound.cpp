@@ -306,8 +306,10 @@ int PCSoundUpdatedLoopCount;
 int PCSoundUpdateClock;
 // GLOBAL: BIONICLE 0x34d6340
 int PCSoundLoopVoiceCount;
+/* Static: only UpdateVoices writes it, and with file linkage MSVC keeps the original's
+ * load, inc and store around the vtable load (0x572d9e-0x572da7) instead of `inc [mem]`. */
 // GLOBAL: BIONICLE 0x34d6344
-int PCSoundOneShotVoiceCount;
+static int PCSoundOneShotVoiceCount;
 // GLOBAL: BIONICLE 0x34d6348
 HANDLE PCSoundMixEvent;
 // GLOBAL: BIONICLE 0x34d634c

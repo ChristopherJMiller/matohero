@@ -982,13 +982,13 @@ void SplineEditor::DrawBezierLine(VuVec *p1, VuVec *c1, VuVec *p2, VuVec *c2, NU
         return;
     }
     NUVTX_TC1 vtx[2];
-    vtx[0].pnt.z = p1->z;
     vtx[0].pnt.x = p1->x;
     vtx[0].pnt.y = p1->y;
-    vtx[1].pnt.y = p2->y;
-    vtx[1].pnt.x = p2->x;
-    vtx[1].pnt.z = p2->z;
+    vtx[0].pnt.z = p1->z;
     vtx[0].diffuse = col;
+    vtx[1].pnt.x = p2->x;
+    vtx[1].pnt.y = p2->y;
+    vtx[1].pnt.z = p2->z;
     vtx[1].diffuse = col;
     NuRndrLine3d(vtx, mtl, NULL);
 }

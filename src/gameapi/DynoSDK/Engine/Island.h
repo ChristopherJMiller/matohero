@@ -10,38 +10,6 @@ struct Geom;
 struct DynoScene;
 struct Island;
 
-template <class T> struct LinkedList {
-    T *Head;
-
-    LinkedList() {
-        Head = 0;
-    }
-    void AddHead(T *Node) {
-        if (Node) {
-            Node->Next = Head;
-            Node->Previous = 0;
-            if (Head) {
-                Head->Previous = Node;
-            }
-            Head = Node;
-        }
-    }
-    void Remove(T *Node) {
-        if (Node) {
-            if (Node->Next) {
-                Node->Next->Previous = Node->Previous;
-            }
-            if (Node->Previous) {
-                Node->Previous->Next = Node->Next;
-            } else {
-                Head = Node->Next;
-            }
-            Node->Next = 0;
-            Node->Previous = 0;
-        }
-    }
-};
-
 /* gameapi/DynoSDK/Agents/Agent.cpp: a pair of geoms in contact. */
 struct Constraint;
 

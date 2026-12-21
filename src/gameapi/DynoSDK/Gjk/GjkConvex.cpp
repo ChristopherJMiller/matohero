@@ -363,7 +363,10 @@ bool GjkConvex::GjkRayCast(VuVec &Origin, VuVec &Direction, float &Tofi) {
     VuVec x = Origin;
     VuVec v = Direction;
     float r = Direction.Dot(Direction);
-    do {
+    /* A while loop (the entry test folds: Tofi is 0): its condition reads Tofi back from memory,
+     * as the original does (0x5a9880 fld [ebx]; a do/while compares the unrounded quotient kept
+     * on the x87 stack). */
+    while (Tofi < 1.0f) {
         d = SqrDistance(x, v);
         if (d <= 9.9999997e-05f) {
             return true;
@@ -377,9 +380,9 @@ bool GjkConvex::GjkRayCast(VuVec &Origin, VuVec &Direction, float &Tofi) {
         }
         a = x - v;
         w = a - Origin;
-        Tofi = (w.y * v.y + w.x * v.x + w.z * v.z) / vd;
+        Tofi = ((w.y * v.y + w.z * v.z) + w.x * v.x) / vd;
         x = Origin + Direction * Tofi;
-    } while (Tofi < 1.0f);
+    }
     return false;
 }
 

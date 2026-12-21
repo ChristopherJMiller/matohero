@@ -228,7 +228,7 @@ int RigidHelper::GetNumObjects() {
 // FUNCTION: BIONICLE 0x59e290
 void *RigidHelper::GetNextObject(void *Object) {
     if (Object == NULL) {
-        return Head;
+        return Rigids.Head;
     }
     return ((Rigid *)Object)->Next;
 }
@@ -247,7 +247,7 @@ void RigidHelper::AddAll() {
     Rigid *r;
 
     if (Scene) {
-        for (r = Head; r; r = r->Next) {
+        for (r = Rigids.Head; r; r = r->Next) {
             if (!r->Body->InScene) {
                 r->Body->SetTransform(r->Mtx);
                 Scene->AddBody(r->Body);
@@ -260,7 +260,7 @@ __inline void RigidHelper::RemoveAll() {
     Rigid *r;
 
     if (Scene) {
-        for (r = Head; r; r = r->Next) {
+        for (r = Rigids.Head; r; r = r->Next) {
             if (r->Body->InScene) {
                 Scene->RemoveBody(r->Body);
             }
@@ -271,7 +271,7 @@ __inline void RigidHelper::RemoveAll() {
 __inline void RigidHelper::ResetAll() {
     Rigid *r;
 
-    for (r = Head; r; r = r->Next) {
+    for (r = Rigids.Head; r; r = r->Next) {
         r->Body->Reset();
         r->Body->SetTransform(r->Mtx);
     }
@@ -288,18 +288,7 @@ void RigidHelper::Reset() {
 void RigidHelper::DestroyObject(void *Object) {
     Rigid *r = (Rigid *)Object;
 
-    if (r) {
-        if (r->Next) {
-            r->Next->Previous = r->Previous;
-        }
-        if (r->Previous) {
-            r->Previous->Next = r->Next;
-        } else {
-            Head = r->Next;
-        }
-        r->Next = NULL;
-        r->Previous = NULL;
-    }
+    Rigids.Remove(r); /* the PS2's inline LinkedList<Rigid>::Remove */
     Count--;
 }
 
@@ -317,7 +306,7 @@ void RigidHelper::ExitEditor() {
 /* Forgets the list of bodies (the PS2's ClearAll; pc-names.csv has it as SetDynoScene). */
 // FUNCTION: BIONICLE 0x59ea90
 void RigidHelper::ClearAll() {
-    Head = NULL;
+    Rigids.Head = NULL;
     Count = 0;
 }
 
@@ -328,14 +317,7 @@ void RigidHelper::ClearAll() {
 void *RigidHelper::CreateObject() {
     Rigid *r = new Rigid;
 
-    if (r) {
-        r->Next = Head;
-        r->Previous = NULL;
-        if (Head) {
-            Head->Previous = r;
-        }
-        Head = r;
-    }
+    Rigids.AddHead(r); /* the PS2's inline LinkedList<Rigid>::PushFront */
     Count++;
     return r;
 }
