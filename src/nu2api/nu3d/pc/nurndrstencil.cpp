@@ -473,41 +473,58 @@ extern "C" void PCStencilEllipsoid(NUELLIPSOID *e, NUMTX *mtx, NUVEC *ext, float
     p = &pc_stencil_ring[0].y;
     for (i = 1, k = 8; k != 0; k--, i++, p += 3) {
         float pa, pb, pc, qa, qb, qc;
-        float px, py, pz, qx, qy, qz;
-        PCSTENCILVTX *v;
+        float px, py;
+        /* The original builds the step's four corners in a stack array of 16-byte vertices (the corner, the
+         * second corner, each plus the extrusion; 0x557660-0x55781c), stepwise, then writes them to the vertex
+         * array one by one with the count incremented after each (0x55781c-0x5578db). The first corner's z is
+         * stored once, with the centre added to the unrounded sum (0x5576f0-0x5576f9: fadd st(3); fstp [esp+0x8c]). */
+        NUVEC4 t[4];
         int n = i & 7;
 
         pc_stencil_stat += 2;
         pa = ((a.z * p[1] + a.x * p[-1]) + a.y * p[0]) * la;
         pb = ((b.z * p[1] + b.x * p[-1]) + b.y * p[0]) * lb;
         pc = ((d.z * p[1] + d.x * p[-1]) + d.y * p[0]) * lc;
+        t[0].x = pa * a.x + pb * b.x + d.x * pc;
+        t[0].y = pa * a.y + pb * b.y + d.y * pc;
+        t[0].z = c.z + (pa * a.z + pb * b.z + pc * d.z);
         qa = ((a.z * pc_stencil_ring[n].z + a.x * pc_stencil_ring[n].x) + a.y * pc_stencil_ring[n].y) * la;
         qb = ((b.z * pc_stencil_ring[n].z + b.x * pc_stencil_ring[n].x) + b.y * pc_stencil_ring[n].y) * lb;
         qc = ((d.z * pc_stencil_ring[n].z + d.x * pc_stencil_ring[n].x) + d.y * pc_stencil_ring[n].y) * lc;
-        px = c.x + (pa * a.x + pb * b.x + d.x * pc);
-        py = c.y + (pa * a.y + pb * b.y + d.y * pc);
-        pz = c.z + (pa * a.z + pb * b.z + pc * d.z);
-        qx = (qa * a.x + qb * b.x + d.x * qc) + c.x;
-        qy = (qa * a.y + qb * b.y + d.y * qc) + c.y;
-        qz = (qa * a.z + qb * b.z + qc * d.z) + c.z;
-        v = &pc_stencil_vertices[pc_stencil_vertex_count];
-        v[0].diffuse = col;
-        v[0].x = px;
-        v[0].y = py;
-        v[0].z = pz;
-        v[1].diffuse = col;
-        v[1].x = px + ext->x;
-        v[1].y = py + ext->y;
-        v[1].z = pz + ext->z;
-        v[2].diffuse = col;
-        v[2].x = qx + ext->x;
-        v[2].y = qy + ext->y;
-        v[2].z = qz + ext->z;
-        v[3].diffuse = col;
-        v[3].x = qx;
-        v[3].y = qy;
-        v[3].z = qz;
-        pc_stencil_vertex_count += 4;
+        t[1].x = qa * a.x + qb * b.x + d.x * qc;
+        t[1].y = qa * a.y + qb * b.y + d.y * qc;
+        t[1].z = qa * a.z + qb * b.z + qc * d.z;
+        px = c.x + t[0].x;
+        py = c.y + t[0].y;
+        t[1].x = t[1].x + c.x;
+        t[1].y = t[1].y + c.y;
+        t[1].z = t[1].z + c.z;
+        t[2].x = px + ext->x;
+        t[2].y = py + ext->y;
+        t[2].z = t[0].z + ext->z;
+        t[3].x = t[1].x + ext->x;
+        t[3].y = t[1].y + ext->y;
+        t[3].z = t[1].z + ext->z;
+        pc_stencil_vertices[pc_stencil_vertex_count].diffuse = col;
+        pc_stencil_vertices[pc_stencil_vertex_count].x = px;
+        pc_stencil_vertices[pc_stencil_vertex_count].y = py;
+        pc_stencil_vertices[pc_stencil_vertex_count].z = t[0].z;
+        pc_stencil_vertex_count++;
+        pc_stencil_vertices[pc_stencil_vertex_count].diffuse = col;
+        pc_stencil_vertices[pc_stencil_vertex_count].x = t[2].x;
+        pc_stencil_vertices[pc_stencil_vertex_count].y = t[2].y;
+        pc_stencil_vertices[pc_stencil_vertex_count].z = t[2].z;
+        pc_stencil_vertex_count++;
+        pc_stencil_vertices[pc_stencil_vertex_count].diffuse = col;
+        pc_stencil_vertices[pc_stencil_vertex_count].x = t[3].x;
+        pc_stencil_vertices[pc_stencil_vertex_count].y = t[3].y;
+        pc_stencil_vertices[pc_stencil_vertex_count].z = t[3].z;
+        pc_stencil_vertex_count++;
+        pc_stencil_vertices[pc_stencil_vertex_count].diffuse = col;
+        pc_stencil_vertices[pc_stencil_vertex_count].x = t[1].x;
+        pc_stencil_vertices[pc_stencil_vertex_count].y = t[1].y;
+        pc_stencil_vertices[pc_stencil_vertex_count].z = t[1].z;
+        pc_stencil_vertex_count++;
     }
 }
 
