@@ -126,6 +126,8 @@ void GetManifoldTriangleBox(ContactPoint2 *&Manifold, VuVec &vA, VuVec &vB, VuVe
             float fMagSqr = TestAxis.y * TestAxis.y + TestAxis.z * TestAxis.z + TestAxis.x * TestAxis.x;
             if (!(fMagSqr < 0.00001f)) {
                 NuVecNorm((NUVEC *)&TestAxis, (NUVEC *)&TestAxis);
+                /* The original stores w = 1.0 after the normalise (0x5b19bc). */
+                TestAxis.w = 1.0f;
                 VuVec FabsTestAxis;
                 FabsTestAxis.y = FabsBits(TestAxis.y);
                 FabsTestAxis.x = FabsBits(TestAxis.x);
