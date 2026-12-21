@@ -2312,6 +2312,16 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 77 (2026-12-21): two Sonnet workers on stub globals.** The 42 globals defined in src/stubs that one
+  file uses and uncounted functions read, split by file. 6 and 9 minutes.
+  - **No new count (6463 of 6789, 95.20%); reccmp exact 6033 -> 6036:** Creature::~Creature,
+    LevelManager::ProcessPuzzles and RegisterShootableSingle exact (counted before), Creature::Creature,
+    PuzzleSegmentWaitingToStart and RegisterTargetDamage raised. Six globals moved (levelmgr.cpp, creature.cpp,
+    target.cpp); the other files' statics changed nothing, and one (main.cpp's DAT_00652450) dropped
+    PadRecordInit, so it stays a stub.
+  - **Held for Chris:** DAT_0064e074 static in gamesys.cpp, MemWatchStart exact and MemWatchStop 50% -> 71%
+    (the Needs from Chris item on its volatile declaration).
+  - **Smoke passed on main** (coverage 2909); ProcessPuzzles ran 23702 times.
 - **Round 76 (2026-12-21): three Sonnet workers on the top near-misses.** The 24 highest of the 50 uncounted
   functions at 95%+ that no round since 72 had targeted, eight each (engine and libraries, game code, physics
   GUI and AI), with rounds 72-75's toolkit (band76.md, L1-L8). 17-19 minutes each.
@@ -7139,6 +7149,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (after round 76), asked with the question tool, Chris chose a Sonnet audit of stub globals**
+  (round 77): two workers on the globals in src/stubs that one file uses, made file-local statics where the
+  original's code shows it.
 - **2026-12-21 (after round 75), asked with the question tool, Chris chose three Sonnet workers on the top
   near-misses** (round 76): eight each from the 95-100% band, with rounds 72-75's full toolkit.
 - **2026-12-18 (after round 74), asked with the question tool, Chris chose one Sonnet worker on the two inline

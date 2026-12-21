@@ -4346,6 +4346,19 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 77 (2026-12-21).** Two Sonnet workers made stub-defined globals file-local statics where one file
+    uses them (round 76's GUIMaker::Render lever): Creature::~Creature, LevelManager::ProcessPuzzles and
+    RegisterShootableSingle exact (they counted already), three more raised; no new count.
+    - **It works where the original reloads or schedules the global around stores through pointers**
+      (levelmgr.cpp, creature.cpp, target.cpp) and moved nothing in the loading screen, main loop, editor UI,
+      GuiMaker's other globals, debris, the config menu, the front end, player.cpp, cutscn.cpp or
+      WeaponManager.cpp: the users' residue is elsewhere.
+    - **A static can drop a function that stores to the global:** DAT_00652450 static in main.cpp took
+      PadRecordInit from 90.9% to 52.3% (left in its stub). A static nothing writes was not folded to its
+      initialiser (DAT_006517c8, DAT_006076c8).
+    - **GameSystem::MemWatchStart and MemWatchStop** (Needs from Chris since 2026-12-06: a volatile counter):
+      DAT_0064e074 static in gamesys.cpp makes MemWatchStart exact and MemWatchStop 50.0% to 70.8%, with no
+      drops (held: build/scratch/held/r77a_DAT_0064e074.diff).
   - **Round 76 (2026-12-21).** Three Sonnet workers on the top 24 near-misses at 95%+ with rounds 72-75's
     toolkit: GUIMaker::Render effective (97.3% to 98.9%), edgraCalculatePage 98.7% to 99.3%; 22 unchanged.
     - **A global defined in src/stubs is in another translation unit,** so MSVC cannot rule out that a store
