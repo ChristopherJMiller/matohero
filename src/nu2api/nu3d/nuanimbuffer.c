@@ -218,13 +218,12 @@ void NuAnimBuffEvaluateX_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_ar
         NumJoints = animdata2->NumNodes;
     }
     pCurveSetFlags = (unsigned char *)anim_buff->CurveSetFlags;
-    for (i = 0; i < NumJoints; i++, jointdata++, ajoint++, WT++) {
+    scale = &scale_array[0];
+    for (i = 0; i < NumJoints; i++, jointdata++, ajoint++, WT++, scale++) {
         curvesetflags = *pCurveSetFlags++;
         Parent = jointdata->parent_ix;
         if (curvesetflags & 1) {
-            r.y = ajoint->r.y;
-            r.x = ajoint->r.x;
-            r.z = ajoint->r.z;
+            r = ajoint->r;
             rf.x = r.x * 10430.378f;
             rf.z = r.z * 10430.378f;
             rf.y = r.y * 10430.378f;
@@ -237,9 +236,10 @@ void NuAnimBuffEvaluateX_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_ar
         } else {
             *WT = numtx_identity;
         }
-        scale = &scale_array[i];
         if (curvesetflags & 8) {
-            *scale = ajoint->s;
+            scale->x = ajoint->s.x;
+            scale->y = ajoint->s.y;
+            scale->z = ajoint->s.z;
             NuMtxPreScaleVU0(WT, scale);
             parentscale = &scale_array[Parent];
             scale->x *= parentscale->x;
