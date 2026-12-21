@@ -3893,11 +3893,12 @@ GAMEACT(PlayCutscene) {
             }
         }
         if (iFlags & 2) {
-            if (MusicSeeking() != 0) {
+            if (MusicSeeking() == 0) {
+                Game.Pause(0);
+                iFlags &= 253;
+            } else {
                 return 0;
             }
-            Game.Pause(0);
-            iFlags &= 253;
         }
         if ((iFlags & 1) && (icut = (instNUGCUTSCENE *)processor->action_data3) != NULL) {
             if (levelend != -1.0f && icut->cutscene->nframes - icut->rate * levelend < icut->cframe) {
@@ -3914,8 +3915,9 @@ GAMEACT(PlayCutscene) {
             return 0;
         }
         return 1;
+    } else {
+        return 1;
     }
-    return 1;
 }
 // FUNCTION: BIONICLE 0x446fb0
 GAMEACT(CutsceneController) {

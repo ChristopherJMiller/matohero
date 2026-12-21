@@ -272,11 +272,12 @@ void Camera::UpdatePlayerCamera(FPSPlayer *Player, VuMtx *UseCamMtx, float CamDi
     NuMtxCopy((NUMTX *)&OldCamDrawMtx, (NUMTX *)Mtx);
     NewSeekHalfLife(&CurrentCamDistScale, CamDistScale, CALCPOW_0_3f);
     if (DAT_0064dc44 != NULL && *(int *)((char *)DAT_0064dc44 + 0x2fc0) != 0) {
-        i = 0x2fd0;
-        do {
-            NewSeekHalfLife((VuVec *)((char *)this + i - 0x2ec0), (VuVec *)((char *)DAT_0064dc44 + i), CALCPOW_0_3f);
-            i += 0x10;
-        } while (i < 0x3010);
+        /* The PS2 lists this loop's i and VuMtx::operator[]'s this. MSVC reduces the row index to the
+         * offset the original keeps at [esp+0x18] (0x402ec7-0x402f0a); written by hand as that offset,
+         * the row's address took eax, not the dying offset's ecx (0x402eea). */
+        for (i = 0; i < 4; i++) {
+            NewSeekHalfLife(&CamDrawMtx[i], &(*(VuMtx *)((char *)DAT_0064dc44 + 0x2fd0))[i], CALCPOW_0_3f);
+        }
         CamDrawMtx.m[0][3] = 0.0f;
         CamDrawMtx.m[1][3] = 0.0f;
         CamDrawMtx.m[2][3] = 0.0f;

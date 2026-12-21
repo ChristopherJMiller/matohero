@@ -194,9 +194,13 @@ void CreatureManager::ProcessNodeLOS() {
                     float fMagSqr = dv.x * dv.x + (dv.y * dv.y + dv.z * dv.z);
                     if (fMagSqr < 10000.0f) {
                         float fMag;
-                        VU_MAGNITUDE(v, fMag)
+                        /* The original keeps the magnitude's pointer in ecx (0x41a057, stored to
+                         * [esp+0x24] for the asm) and passes it as operator*'s this at 0x41a0a3
+                         * with no second lea: a pointer local (round 70's kind). */
+                        VuVec *pv = &v;
+                        VU_MAGNITUDE(*pv, fMag)
                         float Tofi = fMag;
-                        dir = v * (1.0f / fMag);
+                        dir = *pv * (1.0f / fMag);
                         if (SceneMgr->RayCast(cr0->GetPos(), dir, Tofi, 6, NULL) != NULL) {
                             node->appflags |= 2;
                         } else {

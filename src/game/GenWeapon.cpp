@@ -448,8 +448,6 @@ __declspec(noinline) int DrawSpecialAlpha(NUHSPECIAL *Gfx, NUMTX *Mtx, float Alp
 void GenWeapon::Render() {
     VuMtx TempMtx;
     VuMtx scale;
-    VuVec vuTemp;
-    VuVec vuCam;
 
     if (MuzzleAlpha != 0.0f && DrawMuzzleIndx != -1 && WeapAttrib != NULL) {
         if (NuSpecialExistsFn(&WeapAttrib->MuzzleObj[DrawMuzzleIndx]) != 0) {
@@ -464,7 +462,10 @@ void GenWeapon::Render() {
     }
     ProcessPoiTrackingEffects();
     if (gui_input_blocked_65251c != 0 && CharInst != NULL) {
-        vuTemp.Set(CharInst->mtx._30, CharInst->mtx._31, CharInst->mtx._32);
+        /* The PS2 lists the NUVEC constructor's vIn, z, y and x here, and the two vectors in this block
+         * (they share TempMtx's frame offsets there). */
+        VuVec vuTemp((float *)&CharInst->mtx._30);
+        VuVec vuCam;
         /* A plain 16-byte copy (the PS2's _VUVEC), not VuVec::operator=: the original loads the source fields through
          * the pointer register (the DAT_0063a2cc copy at 0x454220-0x454257). */
         *(_VUVEC *)&vuCam = *(_VUVEC *)(DAT_0063a2cc + 0x140);

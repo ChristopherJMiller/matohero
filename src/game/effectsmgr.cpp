@@ -241,17 +241,17 @@ void EffectsManager::InitEffectMtls() {
         if (mtl != NULL) {
             unsigned int shaders[12];
             shaders[0] = mtl->shader_flags | 0x28020;
-            shaders[4] = shaders[0] & 0xffffffdf;
-            shaders[1] = shaders[4] | 0x400000;
-            shaders[7] = shaders[0] | 0x600;
-            shaders[3] = shaders[1] & 0xffffc7ff;
-            shaders[5] = shaders[4] & 0xfffd7fff;
-            shaders[11] = shaders[0] & 0xffffcfff | 0x428f29;
+            shaders[1] = shaders[0] & 0xffffffdf | 0x400000;
             shaders[2] = shaders[0] & 0xffffc7ff;
-            shaders[8] = shaders[4] | 0x600;
-            shaders[9] = shaders[4] | 0x400600;
+            shaders[3] = shaders[1] & 0xffffc7ff;
+            shaders[4] = shaders[0] & 0xffffffdf;
+            shaders[5] = shaders[4] & 0xfffd7fff;
             shaders[6] = shaders[2] & 0xffffffdf;
+            shaders[7] = shaders[0] | 0x600;
+            shaders[8] = shaders[0] & 0xffffffdf | 0x600;
+            shaders[9] = shaders[0] & 0xffffffdf | 0x400600;
             shaders[10] = 0x901;
+            shaders[11] = shaders[0] & 0xffffcfff | 0x428f29;
             ((void (*)(NUMTL *, unsigned int *, int))NuMtlCreateVariants)(mtl, shaders, 12);
         }
     }

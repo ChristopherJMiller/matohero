@@ -4229,13 +4229,19 @@ void LevelManager::BeginLevel(leveldata_s *Lev, VARIPTR *Buffer, VARIPTR *Buffer
     Game.GenFlags[0x91] = 0;
 }
 
+/* The PS2's locals: NewIndx holds the first search's result and NewIndx2 the next spline's.
+ * The debug block has its own pair: the original spills SplineIndx + 1 into SplineIndx's slot
+ * (0x477788) on paths that go on with the old value in edi, and copies the slot to itself on
+ * success (0x4777a1), so nothing after reads that variable again; the second
+ * CalcSplineAndIndx (0x477824) fills other variables packed into the same two slots. */
 // FUNCTION: BIONICLE 0x4776d0
 int LevelManager::CalcLevelProgress(VuVec *Pos, int Indx) {
     int i;
-    int SplIndx;
-    int Spline;
+    int SubIndx;
+    int SplineIndx;
     VuMtx Mtx;
     int NewIndx;
+    int NewIndx2;
 
     if (LevelProgress.Splines != NULL && LevelProgress.Splines[0] != NULL) {
         for (i = 0; i < LevelProgress.NumExclusions; i++) {
@@ -4243,26 +4249,32 @@ int LevelManager::CalcLevelProgress(VuVec *Pos, int Indx) {
                 return Indx;
             }
         }
-        CalcSplineAndIndx(Indx, &SplIndx, &Spline);
-        SplIndx = FindBestSplineIndxForwards(LevelProgress.Splines[Spline], Pos, SplIndx);
-        if (SplIndx >= 0) {
-            if (LevelProgress.Splines[Spline] != NULL && SplIndx >= LevelProgress.Splines[Spline]->NumPoints - 1 && Spline + 1 < LevelProgress.NumSplines &&
-                (NewIndx = FindBestSplineIndxForwards(LevelProgress.Splines[Spline + 1], Pos, -1)) >= 0) {
-                Spline++;
-                SplIndx = NewIndx;
+        CalcSplineAndIndx(Indx, &SubIndx, &SplineIndx);
+        NewIndx = FindBestSplineIndxForwards(LevelProgress.Splines[SplineIndx], Pos, SubIndx);
+        if (NewIndx >= 0) {
+            if (LevelProgress.Splines[SplineIndx] != NULL && NewIndx >= LevelProgress.Splines[SplineIndx]->NumPoints - 1 &&
+                SplineIndx + 1 < LevelProgress.NumSplines) {
+                NewIndx2 = FindBestSplineIndxForwards(LevelProgress.Splines[SplineIndx + 1], Pos, -1);
+                if (NewIndx2 >= 0) {
+                    SplineIndx++;
+                    NewIndx = NewIndx2;
+                }
             }
-            Indx = CalcIndxFromSplineAndIndx(SplIndx, Spline);
+            Indx = CalcIndxFromSplineAndIndx(NewIndx, SplineIndx);
         }
         if (Game.GenFlags[0xb] != 0 && LevelProgress.Splines[0] != NULL) {
+            int BackSubIndx;
+            int BackSplineIndx;
+
             GetLevelProgressMtx(&Mtx, Indx);
             DrawDebugMtx(&Mtx, 1.0f, 0xff00, 0, 2, 2500.0f);
             DrawDebugLine((VuVec *)&Mtx.m[3][0], Pos, 0xff00, 0, 2, 2500.0f);
-            CalcSplineAndIndx(Indx, &SplIndx, &Spline);
-            i = SplIndx - 3;
-            if (i < 0) {
-                i = 0;
+            CalcSplineAndIndx(Indx, &BackSubIndx, &BackSplineIndx);
+            BackSubIndx -= 3;
+            if (BackSubIndx < 0) {
+                BackSubIndx = 0;
             }
-            GetLevelProgressMtx(&Mtx, CalcIndxFromSplineAndIndx(i, Spline));
+            GetLevelProgressMtx(&Mtx, CalcIndxFromSplineAndIndx(BackSubIndx, BackSplineIndx));
             DrawDebugMtx(&Mtx, 1.0f, 0xff0000, 0, 2, 2500.0f);
             DrawDebugLine((VuVec *)&Mtx.m[3][0], Pos, 0xff0000, 0, 2, 2500.0f);
         }
@@ -4385,8 +4397,8 @@ void LevelManager::FindCheckpoints(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 
     // STRING: BIONICLE 0x5d3ba8
     NumCheckpoints = GenSplineFindAllBeg(LEV->Scene, "Checkpoint", GenSplines, 256);
-    Data = (CHECKPOINTDATA *)((Buffer->intaddr + 15) & ~15);
-    CheckpointData = Data;
+    CheckpointData = (CHECKPOINTDATA *)((Buffer->intaddr + 15) & ~15);
+    Data = CheckpointData;
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr = NumCheckpoints * sizeof(CHECKPOINTDATA) + Buffer->intaddr;
     GenSplineSort(GenSplines, NumCheckpoints);
@@ -5287,11 +5299,17 @@ void LevelManager::ProcessContextMovement() {
             CurrentContextMoveArea->ConditionsMetTimer = 1.0f;
         }
     }
-    if ((CurrentContextMoveArea->Type >= 0 && CurrentContextMoveArea->Type <= 1 && CurrentContextMoveArea->Init->WaitEndMessageName == NULL &&
-         ((CurrentContextMoveArea->TargetShootable != NULL && CurrentContextMoveArea->TargetShootable->Active == 0) ||
-          (CurrentContextMoveArea->TargetShootable == NULL && TheTargetManager->NumTargetsWithinBounds(CurrentContextMoveArea->Bounds, 1) == 0 &&
-           (CurrentContextMoveArea->TargetSpline == NULL || TheTargetManager->NumTargetsWithinBounds(CurrentContextMoveArea->TargetSpline, 1) == 0)))) ||
-        Completed) {
+    if (CurrentContextMoveArea->Type >= 0 && CurrentContextMoveArea->Type <= 1 && CurrentContextMoveArea->Init->WaitEndMessageName == NULL) {
+        if (CurrentContextMoveArea->TargetShootable != NULL) {
+            if (CurrentContextMoveArea->TargetShootable->Active == 0) {
+                Completed = 1;
+            }
+        } else if (TheTargetManager->NumTargetsWithinBounds(CurrentContextMoveArea->Bounds, 1) == 0 &&
+                   (CurrentContextMoveArea->TargetSpline == NULL || TheTargetManager->NumTargetsWithinBounds(CurrentContextMoveArea->TargetSpline, 1) == 0)) {
+            Completed = 1;
+        }
+    }
+    if (Completed) {
         CurrentContextMoveArea->ConditionsMetTimer = FRAMETIME + CurrentContextMoveArea->ConditionsMetTimer;
         if (CurrentContextMoveArea->ConditionsMetTimer >= 1.0f) {
             Valid = 0;
@@ -7387,8 +7405,6 @@ SHOOTABLE *LevelManager::FindSplineGrowables(char *SplineName, SHOOTABLE *Data, 
     float dist;
     VuVec down;
     VuVec start;
-    DynoRay Ray;
-    RayResult Result;
 
     cutscene = theCutSceneManager->FindCutScene(init->RebuildCutsceneName);
     rebuildBank = NULL;
@@ -7423,13 +7439,10 @@ SHOOTABLE *LevelManager::FindSplineGrowables(char *SplineName, SHOOTABLE *Data, 
             if (init->NoRayCast == 0) {
                 start = *(VuVec *)(*(char **)(CurSplineData + 0x20) + i * 0x40);
                 down = VuVec(0.0f, -1.0f, 0.0f);
-                Ray.Origin = start;
-                Ray.Normal = down;
-                Ray.Length = 10.0f;
-                Ray.MinTime = 0.0f;
-                Ray.MaxTime = 10.0f;
-                SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 2);
-                Pos.y = Pos.y - Result.Tofi;
+                /* The PS2 lists SceneManager::RayCast's this, Ray and Result here as an inline's. */
+                dist = 10.0f;
+                SceneMgr->RayCast(start, down, dist, 2, NULL);
+                Pos.y = Pos.y - dist;
             }
             RegisterShootableSingle(init, NULL, NULL, buff, buffEnd, Data, &Pos);
             Data->SpawnTimer = -1.0f;

@@ -3763,6 +3763,13 @@ static int ALLOWIT = 1;
 static int RECALCJOINTS;
 extern float CALCPOW_1_0f;
 
+/* The PS2 lists six inlined dot products (fDot, result) here. With the sum's parentheses written,
+ * MSVC keeps the original's y, z, x order in RegenVecB.y (0x42665e); the member VuVec::Dot's
+ * unparenthesised sum is reordered there. */
+static __forceinline float JointDot(const VuVec &a, const VuVec &b) {
+    return a.x * b.x + (a.y * b.y + a.z * b.z);
+}
+
 // FUNCTION: BIONICLE 0x4264d0
 void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data) {
     int Indx;
@@ -3803,12 +3810,12 @@ void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data)
     }
     if (ALLOWIT != 0) {
         NewSeekHalfLife(&Joint->TargetVec, &WeaponAimDirLoc, CALCPOW_0_05f * UseSeekSpeedRatio + (1.0f - UseSeekSpeedRatio) * CALCPOW_1_0f);
-        RegenVecB.x = ROW(TempMtx, 0).Dot(ROW(TempMtx, 2));
-        RegenVecB.y = ROW(TempMtx, 1).Dot(ROW(TempMtx, 2));
-        RegenVecB.z = ROW(TempMtx, 2).Dot(ROW(TempMtx, 2));
-        RegenVecA.x = ROW(TempMtx, 0).Dot(Joint->TargetVec);
-        RegenVecA.y = ROW(TempMtx, 1).Dot(Joint->TargetVec);
-        RegenVecA.z = ROW(TempMtx, 2).Dot(Joint->TargetVec);
+        RegenVecB.x = JointDot(ROW(TempMtx, 0), ROW(TempMtx, 2));
+        RegenVecB.y = JointDot(ROW(TempMtx, 1), ROW(TempMtx, 2));
+        RegenVecB.z = JointDot(ROW(TempMtx, 2), ROW(TempMtx, 2));
+        RegenVecA.x = JointDot(ROW(TempMtx, 0), Joint->TargetVec);
+        RegenVecA.y = JointDot(ROW(TempMtx, 1), Joint->TargetVec);
+        RegenVecA.z = JointDot(ROW(TempMtx, 2), Joint->TargetVec);
         s = ((1.0f - ScaleVec.z) * RegenVecB.z + Joint->RecoilVec.z * RecoilScale) + ScaleVec.z * RegenVecA.z;
         ROW(TempMtx, 2).x = ROW(TempMtx, 2).x * s;
         ROW(TempMtx, 2).y = ROW(TempMtx, 2).y * s;
