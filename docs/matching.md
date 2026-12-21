@@ -4346,6 +4346,50 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 82 (2026-12-21).** Two Fable workers on the next 24 untouched functions at 90%+ (under 1.2 KB), and one
+    Sonnet worker on the unannotated copies of helpers the original's linker folded: 13 of the 24 newly counted (6 exact,
+    7 counted without being exact), LoadLevel counted as assumed, two behaviour fixes; the sweep found no copy that differs.
+    - **Behaviour fixes:** eduiMenuProcess returned the callback's value where the original returns 0 (both exits,
+      0x4fae6b and 0x4fae8a, join the final `xor eax, eax` at 0x4fb1c5; the PS2 clears v0 in both delay slots):
+      **read where a `return rv` jump lands** before writing it. GjkConvex::GjkRayCast's loop test is `fld [ebx];
+      fcomp` on Tofi just stored (0x5a9880): a `while` loop whose entry test folds, not a do/while, which compares
+      the unrounded quotient left on the x87 stack (fgroup and nanarm don't see this; permute.py offers the
+      do/while as a gain).
+    - **A class-member inline is not jump-threaded where an in-function `if` or a `__forceinline` helper is:**
+      `test eax, eax` straight after a new-expression's `xor eax, eax` arm means the null test sits in a member
+      inline (RigidHelper::CreateObject: the PS2's `LinkedList<Rigid> Rigids` and its PushFront; the template now
+      lives in Toolkit/ListNode.h).
+    - **A loop the compiler strength-reduces allocates unlike the same loop reduced by hand:** where the PS2 lists
+      operator[]'s this in a loop, write the index form (Camera::UpdatePlayerCamera, +5.8 points, and the argument
+      scheduling 40 instructions later).
+    - **Nested arms that set the same flag are jump-threaded into the original's layout;** the flattened `||` is not
+      (ProcessContextMovement). **An explicit `else { return 1; }` gives that path its own return block** instead of
+      sharing an inner copy (Action_PlayCutscene).
+    - **Member first, then the local read back from it** (`CheckpointData = ...; Data = CheckpointData;`) swaps the
+      this and parameter registers function-wide (FindCheckpoints). **Statements in index order, each from element
+      [0],** let MSVC share the common mask (InitEffectMtls).
+    - **A temporary spilled into an address-taken local's own slot with a self-copy** means the later `&var` uses
+      are other variables: the PS2's local list (CalcLevelProgress's SubIndx, SplineIndx, NewIndx, NewIndx2).
+    - **`inc [mem]` against load/inc/store is a whole-function threshold;** the counter's linkage is the lever,
+      tested per counter (UpdateVoices: PCSoundOneShotVoiceCount static, PCSoundLoopVoiceCount external).
+    - **The PS2 listing no local does not mean the PC source had none:** dropping TargetManager::Render's Target
+      costs 36 points.
+    - **Folded-helper copies (r82c):** every called copy now compiles to the original's bytes (NormaliseRow in
+      jiggy.cpp, VuVecMagOut, 25 NuMtxCopy copies, VuMtxRotateY, DebrisMtxRotateZ, BoxesOverlap, VuMtxSetRotY);
+      AbsCopy, AbsF, NuError, NuDebugMsg and Greater are emitted but never called (their callers inline them). Found
+      by mapping each call slot of a matched caller to the original's target. vfx_sys.c's VuMtxRotateX follows the
+      annotated DebrisMtxRotateX (0x4e35d0, 94.1%): fixing that one fixes both.
+    - **Tools:** `permute.py ADDR --try FILE` (bodies separated by `----`) scores hand-written bodies at about 0.1 s
+      each, for statement-order and structure grids. Pipe nothing out of `nix develop` (a fresh wineserver inherited
+      a pipe and hung): redirect to a file.
+    - **Not steered:** the inline Memory::Alloc's registers (RigidBody::SetSpecial, DynoScene::AddShape); 64-bit
+      register pairs around `_allshl` (Creature::ChooseOpponent); scratch-register rotations (NuTexCreate,
+      edrtlProcFog, SetVirtualDisplaySize); ShaderCompilerDictionary::Expand's tail-merge direction (held r79b
+      accessor judged a refused scratch swap).
+    - **Held for Chris:** eduiMenuProcess keeps `parent` in ecx across `call eduiMenuDetach`, which MSVC does only for
+      a callee it compiled itself in that file, while six other edui.c functions expand eduiMenuDetach in place:
+      both hold under /Ob2 with the `__inline` marks gone (edui.c 62 -> 63 exact by a proxy scorer; rtl.c 129 -> 128,
+      vfx and edcam unchanged). A per-file flag in tools/build.py (build/scratch/held/r82b_edui_Ob2.diff).
   - **Round 81 (2026-12-21).** Two Fable workers on 24 untouched functions at 90%+ (under 1.2 KB) that Sonnet
     rounds had judged to be MSVC's own choices: 12 newly counted (9 exact, 3 proven or effective), one behaviour fix.
     - **A local copy of a function the original's linker folded must compile to the original's bytes;** dfequiv and

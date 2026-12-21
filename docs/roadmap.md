@@ -2312,6 +2312,24 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 82 (2026-12-21): two Fable workers on the 90%+ band and a Sonnet sweep of folded-helper copies.** The next
+  24 untouched functions under 1.2 KB, game code and engine (74 and 54 minutes); the sweep took 5 minutes.
+  - **6510 of 6789 (95.89%, +14); reccmp exact 6063 -> 6070.** Exact: LevelManager::ProcessContextMovement, CalcLevelProgress and FindSplineGrowables,
+    SoundVoiceManagerPC::UpdateVoices, SplineEditor::DrawBezierLine, RigidHelper::CreateObject, and LoadLevel
+    (counted as assumed: LoadLevelProgress volatile, Chris's ruling after round 81). Counted without being exact:
+    InitEffectMtls 99.7%, FindCheckpoints 99.5%, eduiMenuProcess 99.2%, GenWeapon::Render 99.0%, ProcessNodeLOS
+    99.0%, UpdatePlayerCamera 98.2%, Action_PlayCutscene 97.7%. Raised: WeaponJointFunc 94.6%. 10 of 24 unchanged.
+  - **Behaviour fixes:** eduiMenuProcess returns 0 after a callback ends the frame (it returned the callback's
+    value); GjkConvex::GjkRayCast's loop test reads Tofi back from memory, as the original rounds it.
+  - **The folded-copies sweep found nothing more:** every called copy compiles to the original's bytes; the rest
+    are emitted but never called.
+  - **Rounds 79-82 together:** eight Fable workers counted 45 of 96 targets.
+  - **Left untouched under 1.2 KB:** 18 at 90%+ (two of them set aside: DynoScene::RayCast and
+    CalculateRightIntersection), 16 at 80-90%, 33 at 70-80%; 53 more at 90%+ and 28 at 80-90% are larger.
+  - **Held for Chris:** a per-file /Ob2 for edui.c (eduiMenuProcess exact by a proxy scorer; rtl.c would lose one).
+  - **Smoke passed on main** (coverage 2935); UpdateVoices ran 27101 times, ProcessContextMovement and
+    CalcLevelProgress 15916 each.
+  - **/nix/store 7.3 GB free** (8.7 at the round's start).
 - **Round 81 (2026-12-21): two Fable workers on the 90%+ band.** 24 untouched functions under 1.2 KB; 43 and 61
   minutes.
   - **6496 of 6789 (95.68%, +12); reccmp exact 6054 -> 6063.** Exact: ProcessInputs, FPSPlayer::PickupCounter,
