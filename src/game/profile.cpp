@@ -781,6 +781,7 @@ void Profile::CalcGameCompletion() {
     int j;
     int k;
     float lvlscore;
+    float mult;
     char lc;
 
     float progress = 0.0f;
@@ -902,12 +903,14 @@ void Profile::CalcGameCompletion() {
     TOA_TERM(4)
     TOA_TERM(5)
 #undef TOA_TERM
-    if (0 < NumCheats) {
-        for (i = 0; i < NumCheats; i++) {
-            progress = progress + (float)TheProfile.GoodieLocks[1][i] * (6.0f / (float)NumCheats);
-            if (TheProfile.GoodieLocks[1][i] == 0) {
-                is_100_pct = 0;
-            }
+    /* The PS2 computes `mult = 6.0f / (float)NumCheats` before the loop (0x343174), and the original stores it as a
+     * float and multiplies by that (0x49d333 fstp [esp+0x18], 0x49d353 fmul [esp+0x18]); the original also tests
+     * NumCheats > 0 once before the division (0x49d31d). Ours keeps the quotient in an x87 register, unrounded. */
+    mult = 6.0f / (float)NumCheats;
+    for (i = 0; i < NumCheats; i++) {
+        progress = progress + (float)TheProfile.GoodieLocks[1][i] * mult;
+        if (TheProfile.GoodieLocks[1][i] == 0) {
+            is_100_pct = 0;
         }
     }
     GameCompletion = is_100_pct != 0 ? 100.0f : progress;

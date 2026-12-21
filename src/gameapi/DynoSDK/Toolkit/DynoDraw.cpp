@@ -135,6 +135,16 @@ static __forceinline void RenderLineMtx(VuVec &A, VuVec &B, int Colour, VuMtx *M
     NuRndrLine3d(Vtx, 0, (NUMTX *)Mtx);
 }
 
+/* Builds x, y and z only (no w), returned by value: the original keeps Height's zero x and z in a stack temporary and
+ * really adds them (four fadd [stack] at 0x5aece5-0x5aeee9), so a -0.0 coordinate stays -0.0 as there. */
+static __forceinline VuVec Mk3(float x, float y, float z) {
+    VuVec r;
+    r.x = x;
+    r.y = y;
+    r.z = z;
+    return r;
+}
+
 // FUNCTION: BIONICLE 0x5aea90
 void RenderCapsule(VuMtx &T, float HalfLength, float Radius, int Colour) {
     int Lat = 0;
@@ -180,16 +190,10 @@ void RenderCapsule(VuMtx &T, float HalfLength, float Radius, int Colour) {
             Ra.y = y;
             Qa.y = y;
             if (Lat == 4) {
-                VuVec Height;
-                Height.x = 0.0f;
-                Height.y = HalfLength + HalfLength;
-                Height.z = 0.0f;
+                VuVec Height = Mk3(0.0f, HalfLength + HalfLength, 0.0f);
                 VuVec Sa = Height + Ra;
                 RenderLineMtx(Ra, Sa, Colour, &T);
-                VuVec Height2;
-                Height2.x = 0.0f;
-                Height2.y = HalfLength + HalfLength;
-                Height2.z = 0.0f;
+                VuVec Height2 = Mk3(0.0f, HalfLength + HalfLength, 0.0f);
                 VuVec Sb = Height2 + Qa;
                 RenderLineMtx(Sa, Sb, Colour, &T);
             }
