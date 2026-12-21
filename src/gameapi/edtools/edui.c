@@ -517,7 +517,7 @@ __inline int eduiMenuAttach(EDUIMENU *parent, EDUIMENU *child) {
 
 /* Unchains a menu and everything after it. */
 // FUNCTION: BIONICLE 0x4f7820
-__inline int eduiMenuDetach(EDUIMENU *child) {
+int eduiMenuDetach(EDUIMENU *child) {
     if (child->parent) {
         if (child->child) {
             eduiMenuDetach(child->child);

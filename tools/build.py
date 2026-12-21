@@ -62,6 +62,16 @@ PROJECTS = {
     "stubs": {"flags": []},
 }
 
+# Per-file overrides (a file's path under src/), added after its project's flags. The original
+# compiled edui.c /Ob2 (r83c, round 83; Chris applied it 2026-12-21): it expands the plain function
+# eduiMenuDetach into six edui.c callers and keeps ecx live across its one remaining call, in
+# eduiMenuProcess (0x4fb1a9-0x4fb1be), which MSVC does only for a callee it compiled itself in that
+# file. Every other project calls functions /Ob2 would inline, so they stay /Ob1 (docs/matching.md).
+# Geom.cpp also fits /Ob2 (Geom's scalar deleting destructor, 0x5af0a0), on thinner evidence: held.
+FILE_FLAGS = {
+    "gameapi/edtools/edui.c": ["/Ob2"],
+}
+
 LINK_FLAGS = [
     "/nologo", "/DEBUG", "/OPT:NOREF", "/OPT:NOICF", "/FORCE:UNRESOLVED",
     "/SUBSYSTEM:WINDOWS", "/BASE:0x400000", "/FIXED",
@@ -196,6 +206,7 @@ def up_to_date(obj, src, key):
 def source_flags(src):
     lib = project_of(src)
     flags = COMMON_FLAGS + PROJECTS[lib]["flags"] + (CXX_FLAGS if src.suffix.lower() == ".cpp" else [])
+    flags = flags + FILE_FLAGS.get(src.relative_to(SRC).as_posix(), [])
     # Compile from the library root with a relative path, as the original build did
     # (asserts embed __FILE__ as e.g. ".\\listman.c").
     path = ".\\" + str(src.relative_to(SRC / lib)).replace("/", "\\")
