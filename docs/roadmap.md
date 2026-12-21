@@ -7207,6 +7207,12 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (during round 83), Chris set the wrap-up's direction:** get as far as possible on matching the
+  remaining functions, then aim for what each function is trying to do, so the game runs equivalently: the code may
+  be modified afterwards (plugin hooks), so behaviour matters more than the last bytes. Models: "more sonnet than
+  fable for now and then opus for behavioural equivalency work" (this replaces his first pick, Fable at 80%+ and
+  Sonnet below). Every uncounted function not in round 83 is in a list (build/scratch/wrapup/: 13 at 80%+, 16 below);
+  each worker gives every target a behaviour verdict (same / fixed / differs) before working the bytes.
 - **2026-12-21 (after round 82), asked with the question tool, Chris chose two Fable workers on the next 24 small
   functions at 80%+ and research before any /Ob2 change** (round 83: r83c measures /Ob2 per project, no commits).
   Then he asked to wrap the project up, dispatching workers as needed to cover every remaining gap. From round 83
