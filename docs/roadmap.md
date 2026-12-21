@@ -7214,6 +7214,11 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (during round 83), asked with the question tool after r83c's /Ob2 research, Chris applied /Ob2 to
+  edui.c only:** the original is /Ob1 in every project (it calls functions /Ob2 would inline: nusound3 11 sites,
+  game 14, nu3d 11, nufmv 6, gui 3, ai 3, rtl 1), but edui.c's eduiMenuDetach is a plain function inlined into six
+  callers and called with ecx kept live in the seventh. tools/build.py's FILE_FLAGS carries it; eduiMenuProcess is
+  exact. Geom.cpp also fits /Ob2 on one empty destructor: held (build/scratch/held/r83c_Ob2_edui_Geom.diff).
 - **2026-12-21 (during round 83), Chris set the wrap-up's direction:** get as far as possible on matching the
   remaining functions, then aim for what each function is trying to do, so the game runs equivalently: the code may
   be modified afterwards (plugin hooks), so behaviour matters more than the last bytes. Models: "more sonnet than
