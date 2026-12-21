@@ -1645,23 +1645,24 @@ void SetPalNtsc(int Pal) {
     }
     DAT_0069a9c0 = DAT_0069aa48;
     DAT_0069a864 = DAT_0069aaac;
-    DAT_0069aa30 = DAT_0069a984;
     DAT_0069aa08 = FrameTimeBase;
-    DAT_0069aa28 = DAT_0069a9a0;
     DAT_0069aa24 = DAT_0069a9f8;
-    DAT_0069aa34 = DAT_0069a980;
+    DAT_0069aa30 = DAT_0069a984;
     DAT_0069aaa4 = DAT_0069aa80;
-    DAT_0069a9dc = DAT_0069aa44;
+    DAT_0069aa28 = DAT_0069a9a0;
     DAT_0069aa40 = DAT_0069aa3c;
-    DAT_0069a86c = DAT_0069a990;
+    DAT_0069aa34 = DAT_0069a980;
     DAT_0069aa94 = DAT_0069aa7c;
-    DAT_0069aa2c = DAT_0069a99c;
+    DAT_0069a9dc = DAT_0069aa44;
     DAT_0069aa10 = DAT_0069a860;
-    DAT_0069a9fc = DAT_0069a870;
+    DAT_0069a86c = DAT_0069a990;
     DAT_0069aa38 = DAT_0069aa68;
+    DAT_0069aa2c = DAT_0069a99c;
     DAT_0069aaa0 = 1.0f;
-    DAT_0069a9e8 = DAT_0069a9b0;
     DAT_0069a9d4 = DAT_0069aa0c;
+    DAT_0069a9fc = DAT_0069a870;
+    DAT_0069a9a4 = FramesPerSecond;
+    DAT_0069a9e8 = DAT_0069a9b0;
     if (DAT_0069a9b0 != 0.0f) {
         DAT_0069a868 = 1.0f / DAT_0069a9b0;
     } else {
@@ -1673,7 +1674,6 @@ void SetPalNtsc(int Pal) {
     } else {
         DAT_0069aa1c = 1.0f;
     }
-    DAT_0069a9a4 = FramesPerSecond;
     if (DAT_0069a870 != 0.0f) {
         DAT_0069aa4c = 1.0f / DAT_0069a870;
         CalcFrameTimes();

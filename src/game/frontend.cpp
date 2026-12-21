@@ -3223,51 +3223,49 @@ void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
     if (DAT_00652cbc != NULL && DAT_00652cbc->InFrontEnd == 0) {
         DAT_00652cbc->InFrontEnd = 1;
     }
-    i = 0;
-    if (i < 4) {
-        do {
-            if (InsideSpline(BonusAreaLock[i], (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
-                if (i == 0) {
-                    if (!TheFrontEnd->UnlockedTrophy) {
-                        sprintf(TheFrontEnd->RoomDescStr, "UNLOCKROOM_DESC");
-                        if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
-                            TheFrontEnd->RoomDescWin->Activate(1);
-                        }
-                        if (LockedWindow != NULL && !LockedWindow->active) {
-                            LockedWindow->Activate(1);
-                        }
-                        goto AfterDesc;
-                    }
-                } else if (i == 1) {
-                    if (!TheFrontEnd->UnlockedPiraka) {
-                        // STRING: BIONICLE 0x5cb140
-                        sprintf(TheFrontEnd->RoomDescStr, "LEVEL_PIRAKABEACH");
-                        if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
-                            TheFrontEnd->RoomDescWin->Activate(1);
-                        }
-                        if (LockedWindow != NULL && !LockedWindow->active) {
-                            LockedWindow->Activate(1);
-                        }
-                        goto AfterDesc;
-                    }
-                } else if ((i == 2 || i == 3) && !TheFrontEnd->UnlockedCreature) {
-                    sprintf(TheFrontEnd->RoomDescStr, " ");
+    for (i = 0;; i++) {
+        if (i >= 4) {
+            if (TheFrontEnd->RoomDescWin != NULL && TheFrontEnd->RoomDescWin->active) {
+                TheFrontEnd->RoomDescWin->Activate(0);
+            }
+            break;
+        }
+        if (InsideSpline(BonusAreaLock[i], (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
+            if (i == 0) {
+                if (!TheFrontEnd->UnlockedTrophy) {
+                    sprintf(TheFrontEnd->RoomDescStr, "UNLOCKROOM_DESC");
                     if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
                         TheFrontEnd->RoomDescWin->Activate(1);
                     }
                     if (LockedWindow != NULL && !LockedWindow->active) {
                         LockedWindow->Activate(1);
                     }
-                    goto AfterDesc;
+                    break;
                 }
+            } else if (i == 1) {
+                if (!TheFrontEnd->UnlockedPiraka) {
+                    // STRING: BIONICLE 0x5cb140
+                    sprintf(TheFrontEnd->RoomDescStr, "LEVEL_PIRAKABEACH");
+                    if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
+                        TheFrontEnd->RoomDescWin->Activate(1);
+                    }
+                    if (LockedWindow != NULL && !LockedWindow->active) {
+                        LockedWindow->Activate(1);
+                    }
+                    break;
+                }
+            } else if ((i == 2 || i == 3) && !TheFrontEnd->UnlockedCreature) {
+                sprintf(TheFrontEnd->RoomDescStr, " ");
+                if (TheFrontEnd->RoomDescWin != NULL && !TheFrontEnd->RoomDescWin->active) {
+                    TheFrontEnd->RoomDescWin->Activate(1);
+                }
+                if (LockedWindow != NULL && !LockedWindow->active) {
+                    LockedWindow->Activate(1);
+                }
+                break;
             }
-            i++;
-        } while (i < 4);
+        }
     }
-    if (TheFrontEnd->RoomDescWin != NULL && TheFrontEnd->RoomDescWin->active) {
-        TheFrontEnd->RoomDescWin->Activate(0);
-    }
-AfterDesc:
     if (InsideSpline(ChangeArea, (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
         DAT_00652cbc->BlockFireTimer = DAT_00605970;
         if (MainHub != 0) {
@@ -3295,14 +3293,16 @@ AfterDesc:
         if ((Target[0x24] & 8) != 0) {
             Creat = *(char **)(Target + 0x40);
             SelCreatSet = *(int *)(Creat + 0x430);
-            if (CreatNameWin != NULL) {
-                if (!CreatNameWin->active && !TheFrontEnd->ShopRoom.bActive && theCutSceneManager != NULL && theCutSceneManager->Func_405800() == 0) {
-                    CreatNameWin->Activate(1);
+            // The original keeps the window in ebx across Func_405800 (0x43978d-0x4397b2), so it is read once.
+            GUIWindow *win = CreatNameWin;
+            if (win != NULL) {
+                if (!win->active && !TheFrontEnd->ShopRoom.bActive && theCutSceneManager != NULL && theCutSceneManager->Func_405800() == 0) {
+                    win->Activate(1);
                 }
-                *(int *)&Loc.x = *(int *)(Creat + 0x6d0);
                 Loc.y = *(float *)(Creat + 0x6d4) + *(float *)(Creat + 0x734);
-                *(int *)&Loc.z = *(int *)(Creat + 0x6d8);
-                *(int *)&Loc.w = *(int *)(Creat + 0x6dc);
+                Loc.x = *(float *)(Creat + 0x6d0);
+                Loc.z = *(float *)(Creat + 0x6d8);
+                Loc.w = *(float *)(Creat + 0x6dc);
                 TheTargetManager->GenerateTargetScreenCoordsFromLoc(&Loc, &DAT_00652cbc->UseCamMtx, &X, &Y);
                 CreatNameWin->SetCurrentPos(X, Y);
             }

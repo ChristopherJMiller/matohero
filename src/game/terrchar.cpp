@@ -153,7 +153,9 @@ static float SteepDot = 0.7f;
 
 /* The debug cast's colours. */
 // GLOBAL: BIONICLE 0x607764
-static int DebugCastCols[8] = {0xffffff, 0xff, 0xff00, 0xff0000, 0xff00ff, 0xffff00, 0xff00ff, 0xffff};
+int Cols[4] = {0xffffff, 0xff, 0xff00, 0xff0000};
+// GLOBAL: BIONICLE 0x607774
+int NormalCols[4] = {0xff00ff, 0xffff00, 0xff00ff, 0xffff};
 
 /* The segment index to draw while debugging (-1: none). */
 // GLOBAL: BIONICLE 0x607714
@@ -423,6 +425,15 @@ static __forceinline void VuVecCopyInl(VuVec &d, const VuVec &s) {
     d.w = s.w;
 }
 
+/* The difference of two vectors through pointers, inlined (the PS2 lists an inline with `_VUVEC *v1`
+ * and `_VUVEC *v2` after the three copies). Written on the segment's fields, the segment pointer's
+ * second copy is biased 0x18 instead of the original's 0x34 (0x4a8f83). */
+static __forceinline void VuVecSubInl(VuVec *v0, VuVec *v1, VuVec *v2) {
+    v0->x = v1->x - v2->x;
+    v0->y = v1->y - v2->y;
+    v0->z = v1->z - v2->z;
+}
+
 // FUNCTION: BIONICLE 0x4a8ef0
 void AddTerrSegmentsFromSpline(COLLSPLINE *Spline, VuVec *Min, VuVec *Max) {
     TERRSEGMENT *TerrSeg = &TerrSegs[NumTerrSegs];
@@ -439,9 +450,7 @@ void AddTerrSegmentsFromSpline(COLLSPLINE *Spline, VuVec *Min, VuVec *Max) {
                 VuVecCopyInl(TerrSeg->A, Spline->Points[i]);
                 VuVecCopyInl(TerrSeg->B, Spline->Points[i + 1]);
                 VuVecCopyInl(TerrSeg->Tan, Spline->SegTan[i]);
-                TerrSeg->AB.x = TerrSeg->B.x - TerrSeg->A.x;
-                TerrSeg->AB.y = TerrSeg->B.y - TerrSeg->A.y;
-                TerrSeg->AB.z = TerrSeg->B.z - TerrSeg->A.z;
+                VuVecSubInl(&TerrSeg->AB, &TerrSeg->B, &TerrSeg->A);
                 if (Spline->TwoD) {
                     TerrSeg->AB.y = 0.0f;
                 }
@@ -715,16 +724,15 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
     float fDot;
     float fMag;
 
-    VuVec TempPos;
-    TempPos = *Pos;
+    VuVec TempPos = *Pos;
     VuVec TempDir = *MoveDir;
     RemainingToMoveDist = MoveMag;
     Depth = 3;
     Exit = 0;
     NewHitFlags = 0;
     FloorNormal = Upwards;
-    TerrainType = 0;
     TFlag = 0;
+    TerrainType = 0;
     Geom *C;
     while (1) {
         ToFi = RemainingToMoveDist;
@@ -737,13 +745,13 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
                 TerrainType = Result.TerrainType;
             }
             if (Result.Embedded) {
-                if (SlideFlags == 2 && Result.Errored != 0) {
+                if (Result.Errored != 0 && SlideFlags == 2) {
                     TerrCastEmbedError = 1;
                     Result.Embedded = 0;
                 }
                 if (SlideFlags == 2) {
-                    DrawDebugLine(&Result.HitPoint, &Result.HitNormal, DebugCastCols[Depth], 0, 2, 2500.0f);
-                    DrawDebugSphere3(&Result.HitPoint, 0.2f, DebugCastCols[Depth], 0, 2, 2500.0f);
+                    DrawDebugLine(&Result.HitPoint, &Result.HitNormal, Cols[Depth], 0, 2, 2500.0f);
+                    DrawDebugSphere3(&Result.HitPoint, 0.2f, Cols[Depth], 0, 2, 2500.0f);
                 }
                 if (SlideFlags == 2 && fDot >= 0.0f) {
                     Result.Embedded = 0;
@@ -759,8 +767,8 @@ int TerrainCharacter::DebugSimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *M
                 NewHitFlags |= 1;
                 Steep = Result.HitNormal.x * Upwards.x + Upwards.y * Result.HitNormal.y + Upwards.z * Result.HitNormal.z < SteepDot;
                 if (SlideFlags == 2) {
-                    DrawDebugLine(&Result.HitPoint, &Result.HitNormal, DebugCastCols[Depth + 4], 0, 2, 2500.0f);
-                    DrawDebugSphere3(&Result.HitPoint, 0.2f, DebugCastCols[Depth], 0, 2, 2500.0f);
+                    DrawDebugLine(&Result.HitPoint, &Result.HitNormal, NormalCols[Depth], 0, 2, 2500.0f);
+                    DrawDebugSphere3(&Result.HitPoint, 0.2f, Cols[Depth], 0, 2, 2500.0f);
                 }
                 if (0 == TFlag) {
                     FloorNormal = Result.HitNormal;

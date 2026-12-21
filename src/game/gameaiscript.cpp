@@ -6413,7 +6413,6 @@ static float StrafeFirePeriod;
 // FUNCTION: BIONICLE 0x445a50
 GAMEACT(StrafeAttack) {
     Creature *cr;
-    BIOSPLINE *&spline = *(BIOSPLINE **)&processor->action_data3;
     int i;
     char *c;
     int fire;
@@ -6426,6 +6425,7 @@ GAMEACT(StrafeAttack) {
     if (ai == NULL || ai->apiobj == NULL || (cr = AI_CREATURE(ai)) == NULL) {
         return 1;
     }
+    BIOSPLINE *&spline = *(BIOSPLINE **)&processor->action_data3;
     if (init) {
         StrafeDir = 1;
         processor->action_data3 = NULL;
@@ -6567,38 +6567,42 @@ GAMEACT(StrafeAttack2) {
         return 1;
     }
     int finished = 0;
+    unsigned char &StrafeLeft = processor->action_data1;
+    unsigned char &StrafeRight = processor->action_data2;
+    AILOCATOR *&Locator = *(AILOCATOR **)&processor->action_data3;
+    float &QuitTime = processor->action_data4;
     if (init) {
-        processor->action_data3 = NULL;
-        processor->action_data1 = 0xff;
-        processor->action_data2 = 0xff;
-        processor->action_data4 = Game.LevelTime + 30.0f;
+        Locator = NULL;
+        StrafeLeft = 0xff;
+        StrafeRight = 0xff;
         ai->goalrange = 0.25f;
+        QuitTime = Game.LevelTime + 30.0f;
         for (i = 0; nparams > i; i++) {
             if (AIActionParseSpeedFn == NULL || !((int (*)(char *, unsigned char *))AIActionParseSpeedFn)(params[i], &ai->speed)) {
                 c = NuStrIStr(params[i], "locator=");
                 if (c != NULL) {
                     c += NuStrLen("locator=");
-                    processor->action_data3 = AIPathFindLocator(aisys, c);
+                    Locator = (AILOCATOR *)AIPathFindLocator(aisys, c);
                 } else {
                     // STRING: BIONICLE 0x5cc44c
                     c = NuStrIStr(params[i], "strafeleft=");
                     if (c != NULL) {
                         c += NuStrLen("strafeleft=");
-                        processor->action_data1 = charbaseFindAnimStateByDef(cr->cdata->CharDef, c);
+                        StrafeLeft = charbaseFindAnimStateByDef(cr->cdata->CharDef, c);
                     } else {
                         // STRING: BIONICLE 0x5cc43c
                         c = NuStrIStr(params[i], "straferight=");
                         if (c != NULL) {
                             c += NuStrLen("straferight=");
-                            processor->action_data2 = charbaseFindAnimStateByDef(cr->cdata->CharDef, c);
+                            StrafeRight = charbaseFindAnimStateByDef(cr->cdata->CharDef, c);
                         } else {
                             c = NuStrIStr(params[i], "timeout");
                             if (c != NULL) {
                                 timeout = AIParamToFloatEx(ai, processor, c + 8);
                                 if (timeout > 0.0f) {
-                                    processor->action_data4 = Game.LevelTime + timeout;
+                                    QuitTime = Game.LevelTime + timeout;
                                 } else {
-                                    processor->action_data4 = -1.0f;
+                                    QuitTime = -1.0f;
                                 }
                             } else {
                                 ai->goalrange = AIParamToFloatEx(ai, processor, params[i]);
@@ -6608,17 +6612,14 @@ GAMEACT(StrafeAttack2) {
                 }
             }
         }
-        if (processor->action_data3 == NULL) {
+        if (Locator == NULL) {
             finished = 1;
         }
     }
-    AILOCATOR *locator = (AILOCATOR *)processor->action_data3;
-    if (locator == NULL) {
+    if (Locator == NULL) {
         return finished;
     }
-    lpos.x = locator->pos.x;
-    lpos.y = locator->pos.y;
-    lpos.z = locator->pos.z;
+    *(NUVEC *)&lpos = Locator->pos;
     foot.VuVec::VuVec(cr->GetFootPos());
     delta.x = lpos.x - foot.x;
     delta.y = lpos.y - foot.y;
@@ -6630,7 +6631,7 @@ GAMEACT(StrafeAttack2) {
         right = 1;
     }
     cr->CPad.strafe = 1;
-    AIMoveInstruction(ai, &((AILOCATOR *)processor->action_data3)->pos, 0.0f, &((AILOCATOR *)processor->action_data3)->pathinfo, 1, ai->goalrange);
+    AIMoveInstruction(ai, &Locator->pos, 0.0f, &Locator->pathinfo, 1, ai->goalrange);
     if (NULL != ai->opponent) {
         ai->facepos = &ai->opponent->pos;
     }
@@ -6638,19 +6639,19 @@ GAMEACT(StrafeAttack2) {
     if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z < timeout * timeout) {
         finished = 1;
     }
-    if (processor->action_data4 > 0.0f && processor->action_data4 < Game.LevelTime) {
+    if (QuitTime > 0.0f && QuitTime < Game.LevelTime) {
         finished = 1;
     }
     if (right == 0) {
-        if (processor->action_data1 != 0xff) {
-            cr->AnimQueue.PushState(processor->action_data1, 6, 0, 2.0f, 1);
+        if (StrafeLeft != 0xff) {
+            cr->AnimQueue.PushState(StrafeLeft, 6, 0, 2.0f, 1);
         } else {
             cr->AnimQueue.PushAnim(cr->AnimSet, 6, 0, 2.0f, 1);
         }
     }
     if (right == 1) {
-        if (processor->action_data2 != 0xff) {
-            cr->AnimQueue.PushState(processor->action_data2, 6, 0, 2.0f, 1);
+        if (StrafeRight != 0xff) {
+            cr->AnimQueue.PushState(StrafeRight, 6, 0, 2.0f, 1);
         } else {
             cr->AnimQueue.PushAnim(cr->AnimSet, 6, 0, 2.0f, 1);
         }
