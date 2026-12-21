@@ -178,11 +178,11 @@ void BaseCamera::Process(gamepad_s *GPad, NUPAD **Pad) {
     MtxLastFrame = NuCam->mtx;
 }
 
-/* VuVec::Magnitude expanded in place (SSE inline assembly on PC). */
+/* VuVec::Magnitude expanded in place (SSE inline assembly on PC). `vec` is a reference parameter: the original
+ * loads its address straight from the parameter slot (0x402dd3: mov eax, [ebp+0x14]), with no pointer local. */
 #define VU_MAGNITUDE(vec, result) \
     { \
-        VuVec *vp_ = &(vec); \
-        __asm mov eax, vp_ \
+        __asm mov eax, vec \
         __asm movaps xmm0, [eax] \
         __asm mulps xmm0, xmm0 \
         __asm movaps xmm1, xmm0 \
@@ -220,18 +220,17 @@ void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &T
     TempB.z = DAT_00605974 * TempB.z;
     {
         rx = (az * Mtx.m[2][0] + ax * Mtx.m[0][0]) + ay * Mtx.m[1][0];
-        TempA.x = rx;
         ry = (az * Mtx.m[2][1] + ax * Mtx.m[0][1]) + ay * Mtx.m[1][1];
-        TempA.y = ry;
         TempA.z = (ax * Mtx.m[0][2] + ay * Mtx.m[1][2]) + az * Mtx.m[2][2];
+        TempA.x = rx;
+        TempA.y = ry;
     }
     {
         float bx = (TempB.x * Mtx.m[0][0] + TempB.y * Mtx.m[1][0]) + TempB.z * Mtx.m[2][0];
-        float bz = (TempB.x * Mtx.m[0][2] + Mtx.m[1][2] * TempB.y) + TempB.z * Mtx.m[2][2];
         float by = (TempB.x * Mtx.m[0][1] + TempB.y * Mtx.m[1][1]) + TempB.z * Mtx.m[2][1];
+        TempB.z = (TempB.x * Mtx.m[0][2] + TempB.y * Mtx.m[1][2]) + TempB.z * Mtx.m[2][2];
         TempB.x = bx;
         TempB.y = by;
-        TempB.z = bz;
     }
     Start.x = rx + Mtx.m[3][0];
     Start.y = ry + Mtx.m[3][1];

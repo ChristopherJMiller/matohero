@@ -884,7 +884,6 @@ void Creature::UpdateAiJump() {
     float Sy;
     int Flags;
     int mask;
-    int pa;
 
     Flags = *(int *)((char *)&CPad + 0x28);
     int i;
@@ -939,7 +938,13 @@ void Creature::UpdateAiJump() {
             *(VuVec *)&BadJumpPos = GetPos();
             return;
         }
-        Dest2 = JumpToPos == NULL ? VuVec((float *)(ai_x218 + 4)) : VuVec((float *)JumpToPos);
+        /* The PS2 builds Dest from JumpToPos' x, y, z (UpdateAiJump 0x406954: lwc1 x3, w = 1.0f) and copies
+         * the 12 bytes at ai_x218 + 4 in the other arm (ldl/ldr/lw at 0x406990); PC 0x406faa-0x406fd3. */
+        if (JumpToPos != NULL) {
+            Dest2 = VuVec(JumpToPos->x, JumpToPos->y, JumpToPos->z);
+        } else {
+            *(NUVEC *)&Dest2 = *(NUVEC *)(ai_x218 + 4);
+        }
         Rel.x = Dest2.x - GetPos().x + TERRCHAR(this).RadiusOffset.x;
         Rel.y = Dest2.y - GetPos().y + TERRCHAR(this).RadiusOffset.y;
         Rel.z = Dest2.z - GetPos().z + TERRCHAR(this).RadiusOffset.z;
@@ -961,9 +966,7 @@ void Creature::UpdateAiJump() {
             NuVecNorm((NUVEC *)&JumpDir, (NUVEC *)&JumpDir);
             JumpDir.w = 1.0f;
         } else if (JumpRatio == 1) {
-            JumpDir.x += Nrm.x;
-            JumpDir.y += Nrm.y;
-            JumpDir.z += Nrm.z;
+            JumpDir += Nrm;
             NuVecNorm((NUVEC *)&JumpDir, (NUVEC *)&JumpDir);
             JumpDir.w = 1.0f;
         }
@@ -983,15 +986,15 @@ void Creature::UpdateAiJump() {
         return;
     }
     if (ContextStage == 1) {
+        /* One PushRaw per arm, as the PS2 has (0x406c18, 0x406c44); the PC pushes 3, 1.0f, 0 before the test (0x407249). */
         if (TERRCHAR(this).OnGround != 0) {
             ContextMove = 0;
             ContextStage = 0;
             JumpToPos = NULL;
-            pa = JumpData->Anim[2];
+            AnimQueue.PushRaw(1, 0, JumpData->Anim[2], 0, 1.0f, 3);
         } else {
-            pa = JumpData->Anim[1];
+            AnimQueue.PushRaw(1, 0, JumpData->Anim[1], 0, 1.0f, 3);
         }
-        AnimQueue.PushRaw(1, 0, pa, 0, 1.0f, 3);
     }
 }
 
