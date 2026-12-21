@@ -4346,6 +4346,26 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 76 (2026-12-21).** Three Sonnet workers on the top 24 near-misses at 95%+ with rounds 72-75's
+    toolkit: GUIMaker::Render effective (97.3% to 98.9%), edgraCalculatePage 98.7% to 99.3%; 22 unchanged.
+    - **A global defined in src/stubs is in another translation unit,** so MSVC cannot rule out that a store
+      through a pointer changes it and won't hoist its load above that store. Where only one file uses it, a
+      file-local `static` (with its GLOBAL marker and initialiser) gives the original's early loads
+      (GUIMaker::Render: four display floats loaded before the first store through this, 0x4b9d11-0x4b9d22).
+    - **A sum stored back to a variable makes it a plain variable** whose product loads the other operand
+      first; the original's `(d + 1.5f) * x`, an expression temporary shared by two products, loads the sum
+      first (edgraCalculatePage).
+    - **A parameter's callee-saved register is loaded in the prologue only if the parameter is used before the
+      first call;** otherwise at its first use. The four ShaderGen (buf, info) writers load info early in the
+      original; no dead use, copy, const or register moved ours.
+    - **Not steered (all scheduling, layout or artefacts):** a store two instructions late around call pushes
+      (LoadingScreenLoop_NewStatus), memset's zero stores interleaved with fstp (xEndCreature), BoxesOverlap's
+      ICF fold (unreproducible under /OPT:NOICF: a shared non-static body loses the static register-argument
+      convention and drops three functions), scenemgr.cpp's .bss order (not source order), a dword load before
+      `test al, imm` (ProcessInputs), by-value VuVec copies placed one instruction off (CapsuleGeom::RayCast,
+      Action_FollowSpline), a CSE'd `1.0f / t` spilled (Action_RoodakaMove), commutative sums and address adds
+      in canonical order (ShaderCompilerBase::Configure, AISysGetPathPos, ClosestPointOnTriangle), block order
+      (NuFileOpen), a loop global promoted (NuRndrQueueGobjEx).
   - **Round 75 (2026-12-21).** One Sonnet worker on the inline leads round 74 left: SimpleTerrCast exact
     (a zero initialiser before the early return), PickupManager::Process 92.1% to 94.1% (the YScale
     SphereCast's header; Process calls both overloads). SphereCast's other overload (0x489f80) is an ordinary

@@ -2312,6 +2312,17 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 76 (2026-12-21): three Sonnet workers on the top near-misses.** The 24 highest of the 50 uncounted
+  functions at 95%+ that no round since 72 had targeted, eight each (engine and libraries, game code, physics
+  GUI and AI), with rounds 72-75's toolkit (band76.md, L1-L8). 17-19 minutes each.
+  - **New count, +1 (6462 -> 6463 of 6789, 95.20%; reccmp exact 6033):** GUIMaker::Render (97.3% -> 98.9%,
+    effective: four display floats moved from src/stubs into GuiMaker.cpp as statics). Raised:
+    edgraCalculatePage 98.7% -> 99.3% (an expression temporary for `d + 1.5f`).
+  - **The other 22 are scheduling, layout or reccmp artefacts** with no source form (docs/matching.md, the
+    Round 76 bullet).
+  - **Lead:** 42 globals defined in src/stubs are used by one file whose functions are uncounted (a file-local
+    static gives MSVC the original's aliasing knowledge, as for GUIMaker::Render).
+  - **Smoke passed on main** (coverage 2910); GUIMaker::Render ran 22997 times.
 - **Round 75 (2026-12-21): one Sonnet worker on two inline leads.** After the devbox was repaired (round 74's
   GC, below), a full rebuild reproduced round 74 exactly before the round started. 6 minutes, plus a short
   send-back.
@@ -7128,6 +7139,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (after round 75), asked with the question tool, Chris chose three Sonnet workers on the top
+  near-misses** (round 76): eight each from the 95-100% band, with rounds 72-75's full toolkit.
 - **2026-12-18 (after round 74), asked with the question tool, Chris chose one Sonnet worker on the two inline
   leads** (round 75) and approved one collection of unrooted store paths (it broke the VM: see Round 75's
   entry). 2026-12-21, Chris: "Continue your loop".
