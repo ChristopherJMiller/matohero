@@ -46,6 +46,12 @@ struct CutMemBuf {
         Allocated = 0;
         Remaining = end->intaddr - ptr->intaddr;
     }
+    VARIPTR *GetMemPtr() {
+        return MemPtr;
+    }
+    VARIPTR *GetMemEnd() {
+        return MemEnd;
+    }
 };
 
 /* The editor's name for an instNUGCUTSCENE (gamesys.cpp has its own view of it). */

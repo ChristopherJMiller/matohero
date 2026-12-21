@@ -1027,12 +1027,13 @@ void CutSceneManager::LoadScenes(CutInfo *info) {
     int bMemWatch;
     int old;
 
+    si = info->sceneInfo.head;
     if (!(Game.MemoryWatchCurrent == NULL || Game.MemoryWatchCurrent->MemUsed != -1)) {
         bMemWatch = 1;
     } else {
         bMemWatch = 0;
     }
-    for (si = info->sceneInfo.head; si != NULL; si = si->next) {
+    for (; si != NULL; si = si->next) {
         if (!(si->Loaded == 0 &&
             (info == GlobalCutInfo || info == WeaponCutInfo || Game.GenFlags[0x6c] != 0 ||
              (!ScenePresent(WeaponCutInfo, si) && !ScenePresent(GlobalCutInfo, si) && !ScenePresent(LevelCutInfo, si))))) {
@@ -1045,7 +1046,7 @@ void CutSceneManager::LoadScenes(CutInfo *info) {
             if (si->OverrideBuff != NULL) {
                 si->gscene = NuGScnRead(si->OverrideBuff, si->OverrideBuffEnd, si->file);
             } else {
-                si->gscene = NuGScnRead(info->Mem.MemPtr, *info->Mem.MemEnd, si->file);
+                si->gscene = NuGScnRead(info->Mem.GetMemPtr(), *info->Mem.GetMemEnd(), si->file);
             }
             if (si->gscene == NULL) {
                 NuFileSize(si->file);

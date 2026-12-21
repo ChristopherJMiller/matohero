@@ -3142,8 +3142,8 @@ void UnlockRoomStuff::Process(gamepad_s *GamePad) {
         }
         if (ContextArea == NULL || ContextArea->InterestSpline == NULL || DAT_006517c0->CurrentContextMoveArea != ContextArea) {
             Game.DisabledPause = 0;
-            ContextArea->ForcedInterestPoint = -1;
             ContextArea->ForcedExit = 0;
+            ContextArea->ForcedInterestPoint = -1;
         } else {
             (&TheDownloadManager->Toy)->ResetIdleTimer();
             if (MenuDepth <= 0) {
@@ -3165,19 +3165,17 @@ void UnlockRoomStuff::Process(gamepad_s *GamePad) {
                 if (ContextArea->ForcedInterestPoint < 0) {
                     ContextArea->ForcedInterestPoint = ContextArea->InterestSpline->NumPoints - 1;
                 }
-                if (DAT_00652cbc->InsideContext == 2) {
-                    if (GamePad->MenuCancel || (ContextArea->ForcedInterestPoint == 0 && GamePad->MenuActivate)) {
-                        PlaySfx("SFX_MENUBACK", NULL);
-                        DAT_00652cbc->ForcedVelocityScale = 0.0f;
-                        DAT_00652cbc->InsideContext = 1;
-                        ContextArea->ForcedExit = 1;
-                        MenuDepth = -1;
-                        MenuIndx = 0;
-                    }
-                    if (DAT_00652cbc->InsideContext == 2 && GamePad->MenuActivate) {
-                        MenuDepth = 1;
-                        PlaySfx("SFX_MENUSELECT", NULL);
-                    }
+                if (DAT_00652cbc->InsideContext == 2 &&
+                    (GamePad->MenuCancel || (ContextArea->ForcedInterestPoint == 0 && GamePad->MenuActivate))) {
+                    PlaySfx("SFX_MENUBACK", NULL);
+                    ContextArea->ForcedExit = 1;
+                    DAT_00652cbc->ForcedVelocityScale = 0.0f;
+                    DAT_00652cbc->InsideContext = 1;
+                    MenuDepth = -1;
+                    MenuIndx = 0;
+                } else if (DAT_00652cbc->InsideContext == 2 && GamePad->MenuActivate) {
+                    MenuDepth = 1;
+                    PlaySfx("SFX_MENUSELECT", NULL);
                 }
                 GamePad->MenuActivate = 0;
             }

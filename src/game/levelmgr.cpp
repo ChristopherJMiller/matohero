@@ -1093,8 +1093,7 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
     float KValList[100];
     int i;
     int j;
-    DynoRay Ray;
-    RayResult Result;
+    float length;
 
     if (CurrentContextCameraArea != NULL) {
         if (CurrentContextCameraArea->Init != NULL && CurrentContextCameraArea->Init->NoAuto != 0) {
@@ -1105,10 +1104,10 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
             FindSplineDirection(CurrentContextCameraArea->Spline, KVal, &Dir, 0);
             Dir.y = 0.0f;
             NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
+            KValList[0] = KVal;
             Count = MaxPoints + 1;
             KDelta = (float)Count * StepDist;
             fDot = (Dir.z * Mtx->m[2][2] + Dir.y * Mtx->m[2][1]) + Dir.x * Mtx->m[2][0];
-            KValList[0] = KVal;
             Dir.w = 1.0f;
             Line.x = -Mtx->m[1][0];
             Line.y = -Mtx->m[1][1];
@@ -1134,13 +1133,9 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
                     } else {
                         DrawDebugRay(Point, &Line, 5.0f, 0xffff, 0, 2, 2500.0f);
                     }
-                    Ray.Origin = *Point;
-                    Ray.Normal = Line;
-                    Ray.Length = 5.0f;
-                    Ray.MinTime = 0.0f;
-                    Ray.MaxTime = 5.0f;
-                    if (SceneMgr->Scene->RayCast(Ray, Result, (RayFlags)0, 6) != NULL) {
-                        VuVecScaleAccum(Point, &Line, Result.Tofi);
+                    length = 5.0f;
+                    if (SceneMgr->RayCast(*Point, Line, length, 6, NULL) != NULL) {
+                        VuVecScaleAccum(Point, &Line, length);
                     } else {
                         if (j == 0) {
                             return -1;
@@ -1154,10 +1149,8 @@ int LevelManager::CollideWithContextCamera(VuMtx *Mtx, VuVec *RefPoints, int Max
             j--;
             if (DAT_006517c4 != 0) {
                 DrawDebugSphere(&BasePoint, 0.5f, 0xff, 1, 2, 2500.0f);
-                Point = RefPoints;
-                for (i = j; i > 0; i--) {
-                    DrawDebugSphere(Point, 0.5f, 0xff0000, 1, 2, 2500.0f);
-                    Point++;
+                for (i = 0; i < j; i++) {
+                    DrawDebugSphere(&RefPoints[i], 0.5f, 0xff0000, 1, 2, 2500.0f);
                 }
             }
             return j;
@@ -5401,7 +5394,6 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
     int CritterLocator;
     CutSceneController *cutScnControl;
     VuMtx mtx;
-    VuVec *dst;
     float avg;
     int i;
     int j;
@@ -5450,16 +5442,15 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
                         } else {
                             // STRING: BIONICLE 0x5c935c
                             if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "halo") != NULL) {
-                                dst = &seg->HaloPos;
+                                *(NUVEC *)&seg->HaloPos = *(NUVEC *)&locs->locators[j].mtx._30;
                             } else {
                                 // STRING: BIONICLE 0x5d3bb8
                                 if (NuStrIStr(locs->locator_types[locs->locators[j].locator_type].name, "critter") == NULL) {
                                     continue;
                                 }
+                                *(NUVEC *)&seg->CritterPos = *(NUVEC *)&locs->locators[j].mtx._30;
                                 CritterLocator = 1;
-                                dst = &seg->CritterPos;
                             }
-                            Copy3((NUVEC *)dst, (NUVEC *)&locs->locators[j].mtx._30);
                         }
                     }
                 }

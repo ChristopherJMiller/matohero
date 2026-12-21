@@ -87,14 +87,9 @@ void Credits::Process(gamepad_s *GamePad, NUPAD **Pad) {
     }
     CamRotate += (int)(FRAMETIME * 910.0f);
     NuMtxSetRotationY((NUMTX *)&CameraMtx, CamRotate);
-    float cx = -(NU_SIN_LUT(CamRotate) * m_CamDist);
-    float cz = -(NU_COS_LUT(CamRotate) * m_CamDist);
-    campos.y = CursorPosition.y;
-    campos.x = cx + CursorPosition.x;
-    campos.z = cz + CursorPosition.z;
-    CameraMtx.m[3][0] = campos.x + CameraMtx.m[3][0];
-    CameraMtx.m[3][1] = campos.y + CameraMtx.m[3][1];
-    CameraMtx.m[3][2] = campos.z + CameraMtx.m[3][2];
+    campos.Set(-(NU_SIN_LUT(CamRotate) * m_CamDist), 0.0f, -(NU_COS_LUT(CamRotate) * m_CamDist));
+    campos += CursorPosition;
+    CameraMtx[3] += campos;
 }
 
 // FUNCTION: BIONICLE 0x41d690

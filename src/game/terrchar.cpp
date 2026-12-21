@@ -463,6 +463,24 @@ void AddTerrSegmentsFromSpline(COLLSPLINE *Spline, VuVec *Min, VuVec *Max) {
     }
 }
 
+/* The dot products of CollideTerrSegmentCache's loop, inlined (the PS2 lists an inline with a float
+ * fDot twice). The original groups the first (y + x) + z (0x4a9253-0x4a9269) and the second
+ * (z + x) + y (0x4a92a3-0x4a92ba); written in the loop as plain expressions, the segment pointer's
+ * bias is the tangent's z, not its y as the original's (0x4a9229). */
+static __forceinline float DotYXZ(VuVec *v1, VuVec *v2) {
+    float fDot;
+
+    fDot = (v1->y * v2->y + v1->x * v2->x) + v1->z * v2->z;
+    return fDot;
+}
+
+static __forceinline float DotZXY(VuVec *v1, VuVec *v2) {
+    float fDot;
+
+    fDot = (v1->z * v2->z + v1->x * v2->x) + v1->y * v2->y;
+    return fDot;
+}
+
 // FUNCTION: BIONICLE 0x4a9120
 int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *EdgeHitTimers, FPSPlayer *Player) {
     TERRSEGMENT *TerrSeg;
@@ -495,10 +513,10 @@ int CollideTerrSegmentCache(VuVec *Pos, VuVec *Move, VuVec *EdgeNormals, float *
         AQ.x = End.x - TerrSeg->A.x;
         AQ.y = End.y - TerrSeg->A.y;
         AQ.z = End.z - TerrSeg->A.z;
-        DotP = AQ.z * TerrSeg->Tan.z + (AQ.y * TerrSeg->Tan.y + AQ.x * TerrSeg->Tan.x);
+        DotP = DotYXZ(&AQ, &TerrSeg->Tan);
         if (DotP < 0.0f && -MaxEmbed < DotP) {
             Reject = 0;
-            if ((TerrSeg->EndTypeA & 1) == 0 || !(AQ.y * TerrSeg->AB.y + (AQ.z * TerrSeg->AB.z + AQ.x * TerrSeg->AB.x) < 0.0f)) {
+            if ((TerrSeg->EndTypeA & 1) == 0 || !(DotZXY(&AQ, &TerrSeg->AB) < 0.0f)) {
                 if ((TerrSeg->EndTypeB & 1) != 0) {
                     if (VuVecDotRel(&TerrSeg->AB, &End, &TerrSeg->B) >= 0.0f) {
                         continue;

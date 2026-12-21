@@ -1058,6 +1058,13 @@ int GenSplineAlreadyClosed(SPLINEHOLDER *Holder, int AllPoints) {
     return 0;
 }
 
+/* The PS2 lists an inline with two vector pointers (v0, v1) in GenerateBioSpline's segment loop: the
+ * normalise with separate destination and source, both the tangent there (0x4a55ad-0x4a55c9). */
+static __forceinline void VuVecNorm2(VuVec *v0, VuVec *v1) {
+    NuVecNorm((NUVEC *)v0, (NUVEC *)v1);
+    v0->w = 1.0f;
+}
+
 // FUNCTION: BIONICLE 0x4a52b0
 BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, int Simple, float MinMaxY, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int NumPoints;
@@ -1070,82 +1077,79 @@ BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, in
     int NumSegs;
     int i;
 
-    if (Holder == NULL || Holder->Data == NULL) {
-        return NULL;
-    }
-    NumOriginalPoints = GenSplineGetNumPoints(Holder->Data, Holder->Type, AllPoints);
-    if (NumOriginalPoints < 2) {
-        return NULL;
-    }
-    AlreadyClosed = GenSplineAlreadyClosed(Holder, AllPoints);
-    ForceClosed = Closed && !AlreadyClosed;
-    ForceOpen = !Closed && AlreadyClosed;
-    if (ForceOpen) {
-        NumOriginalPoints--;
-    }
-    NumPoints = NumOriginalPoints;
-    if (ForceClosed) {
-        NumPoints++;
-    }
-    MemSize = (NumPoints + 5) * 16;
-    if (!Simple) {
-        MemSize = MemSize - 0x28 + NumPoints * 0x28;
-    }
-    Dest = (BIOSPLINE *)((Buffer->intaddr + 15) & ~15);
-    Buffer->intaddr = (Buffer->intaddr + 15 & ~15) + MemSize;
-    memset(Dest, 0, MemSize);
-    Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-    Dest->SourceType = Holder->Type;
-    Dest->NumPoints = NumPoints;
-    Dest->Name = GenSplineGetNameInline(Holder);
-    Dest->Points = (VuVec *)((char *)Dest + 0x50);
-    if (!Simple) {
-        Dest->SegDir = Dest->Points + NumPoints;
-        Dest->SegTan = Dest->SegDir + (NumPoints - 1);
-        Dest->SegMag = (float *)(Dest->SegTan + (NumPoints - 1));
-        Dest->SegMagSqr = Dest->SegMag + (NumPoints - 1);
-    }
-    for (i = 0; i < NumOriginalPoints; i++) {
-        GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, i, &Dest->Points[i]);
-    }
-    Dest->Min = Dest->Points[0];
-    Dest->Max = Dest->Points[0];
-    for (i = 1; i < NumOriginalPoints; i++) {
-        NuVecMin((NUVEC *)&Dest->Min, (NUVEC *)&Dest->Min, (NUVEC *)&Dest->Points[i]);
-        NuVecMax((NUVEC *)&Dest->Max, (NUVEC *)&Dest->Max, (NUVEC *)&Dest->Points[i]);
-    }
-    if (MinMaxY == 0.0f) {
-        Dest->Min.y = -FLT_MAX;
-        Dest->Max.y = FLT_MAX;
-    } else {
-        Dest->Min.y = Dest->Min.y - MinMaxY;
-        Dest->Max.y = MinMaxY + Dest->Max.y;
-    }
-    if (Closed) {
-        Dest->Points[NumOriginalPoints] = Dest->Points[0];
-    }
-    Dest->Closed = Closed;
-    if (!Simple) {
-        NumSegs = Dest->NumPoints - 1;
-        for (i = 0; i < NumSegs; i++) {
-            VuVec *p = &Dest->Points[i];
-            VuVec *d = &Dest->SegDir[i];
-            VuVec *t;
-
-            d->x = p[1].x - p->x;
-            d->y = p[1].y - p->y;
-            d->z = p[1].z - p->z;
-            Dest->SegMagSqr[i] = Dest->SegDir[i].z * Dest->SegDir[i].z + Dest->SegDir[i].y * Dest->SegDir[i].y + Dest->SegDir[i].x * Dest->SegDir[i].x;
-            Dest->SegMag[i] = NuFsqrt(Dest->SegMagSqr[i]);
-            Dest->SegTan[i].x = -Dest->SegDir[i].z;
-            Dest->SegTan[i].y = 0.0f;
-            Dest->SegTan[i].z = Dest->SegDir[i].x;
-            t = &Dest->SegTan[i];
-            NuVecNorm((NUVEC *)t, (NUVEC *)t);
-            t->w = 1.0f;
+    if (Holder != NULL && Holder->Data != NULL) {
+        NumOriginalPoints = GenSplineGetNumPointsInline(Holder, AllPoints);
+        if (NumOriginalPoints < 2) {
+            return NULL;
         }
+        AlreadyClosed = GenSplineAlreadyClosed(Holder, AllPoints);
+        ForceClosed = Closed && !AlreadyClosed;
+        ForceOpen = !Closed && AlreadyClosed;
+        if (ForceOpen) {
+            NumOriginalPoints--;
+        }
+        NumPoints = NumOriginalPoints;
+        if (ForceClosed) {
+            NumPoints++;
+        }
+        MemSize = (NumPoints + 5) * 16;
+        if (!Simple) {
+            MemSize = MemSize - 0x28 + NumPoints * 0x28;
+        }
+        Dest = (BIOSPLINE *)((Buffer->intaddr + 15) & ~15);
+        Buffer->intaddr = (Buffer->intaddr + 15 & ~15) + MemSize;
+        memset(Dest, 0, MemSize);
+        Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
+        Dest->SourceType = Holder->Type;
+        Dest->NumPoints = NumPoints;
+        Dest->Name = GenSplineGetNameInline(Holder);
+        Dest->Points = (VuVec *)((char *)Dest + 0x50);
+        if (!Simple) {
+            Dest->SegDir = Dest->Points + NumPoints;
+            Dest->SegTan = Dest->SegDir + (NumPoints - 1);
+            Dest->SegMag = (float *)(Dest->SegTan + (NumPoints - 1));
+            Dest->SegMagSqr = Dest->SegMag + (NumPoints - 1);
+        }
+        for (i = 0; i < NumOriginalPoints; i++) {
+            GenSplineGetPoint(Holder->Data, Holder->Type, AllPoints, i, &Dest->Points[i]);
+        }
+        Dest->Min = Dest->Points[0];
+        Dest->Max = Dest->Points[0];
+        for (i = 1; i < NumOriginalPoints; i++) {
+            NuVecMin((NUVEC *)&Dest->Min, (NUVEC *)&Dest->Min, (NUVEC *)&Dest->Points[i]);
+            NuVecMax((NUVEC *)&Dest->Max, (NUVEC *)&Dest->Max, (NUVEC *)&Dest->Points[i]);
+        }
+        if (MinMaxY == 0.0f) {
+            Dest->Min.y = -FLT_MAX;
+            Dest->Max.y = FLT_MAX;
+        } else {
+            Dest->Min.y = Dest->Min.y - MinMaxY;
+            Dest->Max.y = MinMaxY + Dest->Max.y;
+        }
+        if (Closed) {
+            Dest->Points[NumOriginalPoints] = Dest->Points[0];
+        }
+        Dest->Closed = Closed;
+        if (!Simple) {
+            NumSegs = Dest->NumPoints - 1;
+            for (i = 0; i < NumSegs; i++) {
+                VuVec *p = &Dest->Points[i];
+                VuVec *d = &Dest->SegDir[i];
+
+                d->x = p[1].x - p->x;
+                d->y = p[1].y - p->y;
+                d->z = p[1].z - p->z;
+                Dest->SegMagSqr[i] = Dest->SegDir[i].z * Dest->SegDir[i].z + Dest->SegDir[i].y * Dest->SegDir[i].y + Dest->SegDir[i].x * Dest->SegDir[i].x;
+                Dest->SegMag[i] = NuFsqrt(Dest->SegMagSqr[i]);
+                Dest->SegTan[i].x = -Dest->SegDir[i].z;
+                Dest->SegTan[i].y = 0.0f;
+                Dest->SegTan[i].z = Dest->SegDir[i].x;
+                VuVecNorm2(&Dest->SegTan[i], &Dest->SegTan[i]);
+            }
+        }
+        return Dest;
     }
-    return Dest;
+    return NULL;
 }
 
 // FUNCTION: BIONICLE 0x4a5870
