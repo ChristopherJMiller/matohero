@@ -7207,6 +7207,12 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (after round 82), asked with the question tool, Chris chose two Fable workers on the next 24 small
+  functions at 80%+ and research before any /Ob2 change** (round 83: r83c measures /Ob2 per project, no commits).
+  Then he asked to wrap the project up, dispatching workers as needed to cover every remaining gap. From round 83
+  the workers run tools through a saved dev-shell profile (`nix develop
+  /home/dev/Repos/matohero-worktrees/.devshell-profile`), which adds nothing to /nix/store: a bare `nix develop`
+  in an edited worktree copied the tree each time (about 0.7 GB per Fable worker).
 - **2026-12-21 (after round 81), asked with the question tool, Chris approved LoadLevel's volatile as assumed**
   (LoadLevelProgress in tools/volatile-allow.txt, LoadLevel in tools/assumed.csv, the DAT_00652528 precedent) and
   chose two Fable workers on the next 24 at 90%+ plus one Sonnet worker sweeping the unannotated copies of helpers
