@@ -51,13 +51,13 @@ static unsigned char text_preset_b[12] = {0x80, 0x00, 0x00, 0x80, 0x80, 0x80, 0x
 int apitext_half_rgb = 1;
 
 // GLOBAL: BIONICLE 0x3556b90
-static float smarttextex_longestwidth;
+float smarttextex_longestwidth;
 
 // GLOBAL: BIONICLE 0x3556b94
-static float text3d_height;
+float text3d_height;
 
 // GLOBAL: BIONICLE 0x3556b98
-static float text3d_width;
+float text3d_width;
 
 #define CURFONT() (SmartTextFont != NULL ? SmartTextFont : QFont2D)
 
@@ -249,9 +249,9 @@ void Text3DEx(unsigned char *txtin, float x, float y, float z, float scalex, flo
                                 rgba[currentsubstr] = (a << 24) | (text_preset_b[c] << 16) |
                                                       (text_preset_g[c] << 8) | text_preset_r[c];
                             } else {
-                                rgba[currentsubstr] = ((text_preset_r[c] << 1) & 0xff) |
-                                                      ((text_preset_g[c] << 9) & 0xff00) |
-                                                      ((text_preset_b[c] << 17) & 0xff0000) | (a << 24);
+                                rgba[currentsubstr] = ((text_preset_r[c] * 2) & 0xff) |
+                                                      ((text_preset_g[c] * 512) & 0xff00) |
+                                                      ((text_preset_b[c] * 131072) & 0xff0000) | (a << 24);
                             }
                         }
                     } else {
@@ -548,90 +548,94 @@ void SmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, fl
         }
         splits = newlines;
     } else {
-        if (splits <= 0) {
-            longestwidth = width;
-        } else if ((align & 10) == 0 || oversize != 0) {
-            for (i = 0; i <= splits; i++) {
-                if (i == 0) {
-                    lbreak = 0;
-                } else {
-                    lbreak = FindNearestBreak(txt, TextFindStrPos(txt, (ulen / (splits + 1)) * i));
+        if (splits > 0) {
+            if ((align & 10) == 0 || oversize != 0) {
+                for (i = 0; i <= splits; i++) {
+                    if (i == 0) {
+                        lbreak = 0;
+                    } else {
+                        lbreak = FindNearestBreak(txt, TextFindStrPos(txt, (ulen / (splits + 1)) * i));
+                    }
+                    rbreak = len;
+                    if (i != splits) {
+                        rbreak = FindNearestBreak(txt, TextFindStrPos(txt, (ulen / (splits + 1)) * (i + 1)));
+                    }
+                    if (txt[rbreak] != '-' && txt[rbreak] != '.' && txt[rbreak] != ',') {
+                        rbreak--;
+                    }
+                    while (txt[rbreak] == ' ') {
+                        rbreak--;
+                    }
+                    for (; txt[lbreak] == ' ' || txt[lbreak] == '.' || txt[lbreak] == ','; lbreak++) {
+                    }
+                    bitlen = rbreak - lbreak + 1;
+                    if (bitlen > 0x1ff) {
+                        bitlen = 0x1ff;
+                    }
+                    NuMemMove(array[i], txt + lbreak, bitlen);
+                    array[i][bitlen] = 0;
+                    Text3DStringEncode(array[i], wtxt);
+                    width = NuQFntPrintLenW(CURFONT(), wtxt);
+                    if (width > longestwidth) {
+                        longestwidth = width;
+                        longestline = i;
+                    }
                 }
-                rbreak = len;
-                if (i != splits) {
-                    rbreak = FindNearestBreak(txt, TextFindStrPos(txt, (ulen / (splits + 1)) * (i + 1)));
-                }
-                if (txt[rbreak] != '-' && txt[rbreak] != '.' && txt[rbreak] != ',') {
-                    rbreak--;
-                }
-                while (txt[rbreak] == ' ') {
-                    rbreak--;
-                }
-                for (; txt[lbreak] == ' ' || txt[lbreak] == '.' || txt[lbreak] == ','; lbreak++) {
-                }
-                bitlen = rbreak - lbreak + 1;
-                if (bitlen > 0x1ff) {
-                    bitlen = 0x1ff;
-                }
-                NuMemMove(array[i], txt + lbreak, bitlen);
-                array[i][bitlen] = 0;
-                Text3DStringEncode(array[i], wtxt);
-                width = NuQFntPrintLenW(CURFONT(), wtxt);
-                if (width > longestwidth) {
-                    longestwidth = width;
-                    longestline = i;
+            } else {
+                rbreak = 0;
+                for (i = 0; i <= splits; i++) {
+                    lbreak = i == 0 ? 0 : rbreak + 1;
+                    while (txt[lbreak] == ' ') {
+                        lbreak++;
+                    }
+                    test_rbreak = lbreak;
+                    width = 0.0f;
+                    if (i == splits) {
+                        rbreak = len - 1;
+                    } else {
+                        while (width < maxwidth) {
+                            rbreak = test_rbreak;
+                            test_rbreak = rbreak + 1;
+                            while (txt[test_rbreak] == ' ') {
+                                test_rbreak++;
+                            }
+                            if (test_rbreak == len) {
+                                rbreak = test_rbreak - 1;
+                                break;
+                            }
+                            test_rbreak = FindNextBreak(txt, test_rbreak);
+                            if (txt[test_rbreak] != '-' && txt[test_rbreak] != '.' && txt[test_rbreak] != ',') {
+                                test_rbreak--;
+                            }
+                            while (txt[test_rbreak] == ' ') {
+                                test_rbreak--;
+                            }
+                            bitlen = test_rbreak - lbreak + 1;
+                            if (bitlen > 0x1ff) {
+                                bitlen = 0x1ff;
+                            }
+                            NuMemMove(tstr, txt + lbreak, bitlen);
+                            tstr[bitlen] = 0;
+                            Text3DStringEncode(tstr, wtxt);
+                            width = NuQFntPrintLenW(CURFONT(), wtxt);
+                        }
+                    }
+                    bitlen = rbreak - lbreak + 1;
+                    if (bitlen > 0x1ff) {
+                        bitlen = 0x1ff;
+                    }
+                    NuMemMove(array[i], txt + lbreak, bitlen);
+                    array[i][bitlen] = 0;
+                    Text3DStringEncode(array[i], wtxt);
+                    width = NuQFntPrintLenW(CURFONT(), wtxt);
+                    if (width > longestwidth) {
+                        longestwidth = width;
+                        longestline = i;
+                    }
                 }
             }
         } else {
-            rbreak = 0;
-            for (i = 0; i <= splits; i++) {
-                lbreak = i == 0 ? 0 : rbreak + 1;
-                while (txt[lbreak] == ' ') {
-                    lbreak++;
-                }
-                test_rbreak = lbreak;
-                width = 0.0f;
-                if (i == splits) {
-                    rbreak = len - 1;
-                } else {
-                    while (rbreak = test_rbreak, width < maxwidth) {
-                        test_rbreak = rbreak + 1;
-                        while (txt[test_rbreak] == ' ') {
-                            test_rbreak++;
-                        }
-                        if (test_rbreak == len) {
-                            break;
-                        }
-                        test_rbreak = FindNextBreak(txt, test_rbreak);
-                        if (txt[test_rbreak] != '-' && txt[test_rbreak] != '.' && txt[test_rbreak] != ',') {
-                            test_rbreak--;
-                        }
-                        while (txt[test_rbreak] == ' ') {
-                            test_rbreak--;
-                        }
-                        bitlen = test_rbreak - lbreak + 1;
-                        if (bitlen > 0x1ff) {
-                            bitlen = 0x1ff;
-                        }
-                        NuMemMove(tstr, txt + lbreak, bitlen);
-                        tstr[bitlen] = 0;
-                        Text3DStringEncode(tstr, wtxt);
-                        width = NuQFntPrintLenW(CURFONT(), wtxt);
-                    }
-                }
-                bitlen = rbreak - lbreak + 1;
-                if (bitlen > 0x1ff) {
-                    bitlen = 0x1ff;
-                }
-                NuMemMove(array[i], txt + lbreak, bitlen);
-                array[i][bitlen] = 0;
-                Text3DStringEncode(array[i], wtxt);
-                width = NuQFntPrintLenW(CURFONT(), wtxt);
-                if (width > longestwidth) {
-                    longestwidth = width;
-                    longestline = i;
-                }
-            }
+            longestwidth = width;
         }
     }
     if (0 == array[splits][0]) {
