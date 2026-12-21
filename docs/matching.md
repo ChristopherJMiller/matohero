@@ -1164,6 +1164,12 @@ exact; `tools/permute.py` automates some of them.
   a pointer to member, which escapes (ProcessBullets: a direct call is inlined where the original calls it).
   **tools/slots.py counted MSVC's loop-head pad `lea esp, [esp]` as a lea'd slot** until round 74; five of the
   engine list's eight hits were pads (fixed: the pad is skipped).
+  **Applied in round 75:** check every overload a caller uses: PickupManager::Process calls both SphereCast
+  overloads in one conditional, and needed the YScale one's header (92.1% to 94.1%), not the overload the lead
+  named (0x489f80 sits in pickup.cpp's own range: an ordinary function). Its last residue is OrigToFi and the
+  VU_MAGNITUDE pointer temporary in swapped slots (not steered). A zero initialiser's position is a lever of
+  its own: SimpleTerrCast's last 1.2% was `TFlag = 0` placed before an early-return test, where the original
+  zeroes edi (0x4aaad0), which also moved a loop-head pad (exact).
 - **A call-set difference where one side repeats the same call is tail merging (cross-jumping) in
   one build and not the other, not missing code.** Reordering two statements before a shared
   tail can stop or force the merge (`toyMoveIdle` 88% to 93%); a `goto` into the shared tail of
@@ -4340,6 +4346,11 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 75 (2026-12-21).** One Sonnet worker on the inline leads round 74 left: SimpleTerrCast exact
+    (a zero initialiser before the early return), PickupManager::Process 92.1% to 94.1% (the YScale
+    SphereCast's header; Process calls both overloads). SphereCast's other overload (0x489f80) is an ordinary
+    pickup.cpp function, and CutSceneManager::Func_405800 takes no address-taken local, so neither is an S4
+    lead (FrontEnd::Process and GUI_DrawHealthBar's residue is block layout and register choice).
   - **Round 74 (2026-12-18).** Two Sonnet workers on the functions where an address-taken local has its own
     slot in ours and shares one in the original (a tools/slots.py scan over every uncounted function): no new
     count; SimpleTerrCast 92.0% to 98.8% (SceneManager::SphereCast's body in view), DebugSimpleTerrCast,

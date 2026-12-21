@@ -2312,6 +2312,21 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 75 (2026-12-21): one Sonnet worker on two inline leads.** After the devbox was repaired (round 74's
+  GC, below), a full rebuild reproduced round 74 exactly before the round started. 6 minutes, plus a short
+  send-back.
+  - **New count, +1 (6461 -> 6462 of 6789, 95.18%; reccmp exact 6032 -> 6033):** TerrainCharacter::SimpleTerrCast
+    (98.8% -> exact: `TFlag = 0` before the DebugSimpleTerrCastOn test, where the original zeroes edi).
+    PickupManager::Process 92.1% -> 94.1% (pickup.cpp includes scenemgr_spherecast.h).
+  - **Not leads after all:** SphereCast's other overload sits in pickup.cpp's own range (an ordinary function);
+    Func_405800 takes no address-taken local. Process's residue (OrigToFi and the VU_MAGNITUDE temporary in
+    swapped slots) did not move.
+  - **Smoke passed on main** (coverage 2909); SimpleTerrCast ran 78623 times.
+- **2026-12-18 (after round 74): a store GC broke the devbox.** Chris approved collecting unrooted store
+  paths; `nix-store --gc` deleted 12838 paths (29.9 GiB) including the running NixOS system's, whose
+  top-level was not a valid path in this store ("skipping invalid root from /run/current-system"), and no
+  shell could start until Chris repaired the VM. matohero's work was all pushed. Rule since: no store GC from
+  this loop; workers are told never to run one.
 - **Round 74 (2026-12-18): two Sonnet workers, an inline-body audit.** I scanned every uncounted function with
   tools/slots.py for round 73's sign (an address-taken local alone in its slot in ours, sharing one in the
   original) and gave the 18 hits to two workers: r74a game code (10), r74b engine and front end (8). 9-18
@@ -7113,6 +7128,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-18 (after round 74), asked with the question tool, Chris chose one Sonnet worker on the two inline
+  leads** (round 75) and approved one collection of unrooted store paths (it broke the VM: see Round 75's
+  entry). 2026-12-21, Chris: "Continue your loop".
 - **2026-12-18 (after round 73), asked with the question tool, Chris chose an inline-body audit with
   Sonnet** (round 74): two workers on the functions a scan flags for an address-taken local that has its own
   slot in ours and shares one in the original, applying round 73's RayCast fix where the callee was an inline.
