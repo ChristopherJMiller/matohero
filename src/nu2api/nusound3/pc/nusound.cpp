@@ -461,9 +461,9 @@ opened:
     }
     wf.wFormatTag = 1;
     wf.nChannels = (signed char)(header[3] >> 8);
+    wf.nSamplesPerSec = header[1];
     bytes_per_sample = ((signed char)header[3]) * ((signed char)(header[3] >> 8));
     wf.nAvgBytesPerSec = bytes_per_sample * header[1];
-    wf.nSamplesPerSec = header[1];
     wf.nBlockAlign = (WORD)bytes_per_sample;
     wf.wBitsPerSample = (WORD)(((signed char)header[3]) << 3);
     wf.cbSize = 0;
@@ -1548,7 +1548,7 @@ int SoundQueue::FillBuffer(int bytes, int flags) {
                             reader->current_sample = reader->start_sample;
                         }
                         read_position = 0;
-                        chunk = PCMIN(bytes - done, reader->GetSize() - read_position);
+                        chunk = PCMIN(reader->GetSize() - read_position, bytes - done);
                         hr = reader->Read((char *)p1 + done, chunk, &got);
                         if (hr < 0 || got != (DWORD)chunk) {
                             read_position = reader->GetSize();
