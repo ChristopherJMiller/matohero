@@ -82,7 +82,8 @@ extern char *DAT_006509e8;
 extern float FRAMETIME;
 void ChangeLevel(char *name, int arg);
 
-extern int DAT_0064e074;
+// GLOBAL: BIONICLE 0x64e074
+static int DAT_0064e074;
 extern VARIPTR *DAT_0064ecd0;
 extern int DAT_0064dd48;
 extern volatile int DAT_006518d8;
