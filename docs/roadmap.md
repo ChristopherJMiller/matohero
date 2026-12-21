@@ -7189,6 +7189,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (after round 81), asked with the question tool, Chris approved LoadLevel's volatile as assumed**
+  (LoadLevelProgress in tools/volatile-allow.txt, LoadLevel in tools/assumed.csv, the DAT_00652528 precedent) and
+  chose two Fable workers on the next 24 at 90%+ plus one Sonnet worker sweeping the unannotated copies of helpers
+  the original's linker folded (round 82).
 - **2026-12-21 (after round 80), asked with the question tool, Chris chose two Fable workers on the 90%+ band**
   (round 81: 24 untouched functions under 1.2 KB, with rounds 79-80's rules). On the store (9 GB free) he approved
   deleting only our tree copies; the VM blocks `nix-store --delete`, so he approved one `devbox-gc` run, which
