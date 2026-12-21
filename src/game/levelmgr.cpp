@@ -74,7 +74,8 @@ extern float DAT_00604a74;
 extern float DAT_00604a98;
 extern DynoScene *DAT_0069a830; /* the game's Dyno scene */
 extern NUPAD *jpad[2];
-extern int DAT_006517c8;
+// GLOBAL: BIONICLE 0x6517c8
+static int DAT_006517c8;
 extern int DAT_006517d8;
 extern int DAT_006517dc;
 extern int *DAT_0064dc44;
@@ -93,8 +94,10 @@ extern float DAT_00651828;
 extern float DAT_0065173c;
 extern GUIWindow *DAT_00651738;
 extern int DAT_0065069c;
-extern int DAT_006517e4;
-extern int DAT_006517e8;
+// GLOBAL: BIONICLE 0x6517e4
+static int DAT_006517e4;
+// GLOBAL: BIONICLE 0x6517e8
+static int DAT_006517e8;
 extern CreatureData CData;
 extern TargetManager *TheTargetManager;
 extern int DAT_006517e0;

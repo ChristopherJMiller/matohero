@@ -62,7 +62,9 @@ extern "C" int sprintf(char *buffer, const char *format, ...);
 /* Placeholder globals of other game files. */
 extern volatile int DAT_0069aacc;
 extern TargetInfo *DAT_006076b4;
-extern float DAT_006076b0;
+/* Placeholder name: the time a target's health bar stays up. */
+// GLOBAL: BIONICLE 0x6076b0
+static float DAT_006076b0 = 1.0f;
 extern float DAT_006076c8;
 extern float DAT_00607704;
 extern float DAT_00607700;
