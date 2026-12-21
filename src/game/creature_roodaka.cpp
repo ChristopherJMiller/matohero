@@ -97,7 +97,10 @@ void Creature::RoodakaMove() {
         TERRCHAR(this).SetMtx(NewMtx, 1);
         TERRCHAR(this).OldPos = *(VuVec *)&NewMtx.m[3][0];
         if (TERRCHAR(this).Body != NULL) {
-            NuMtxCopy((NUMTX *)&TERRCHAR(this).Body->GetTransform(), (NUMTX *)&TERRCHAR(this).Mtx);
+            /* The original calls GetTransform (0x4145ef) before it takes Mtx's address
+             * (lea at 0x4145f6): the result is named first. */
+            VuMtx &T = TERRCHAR(this).Body->GetTransform();
+            NuMtxCopy((NUMTX *)&T, (NUMTX *)&TERRCHAR(this).Mtx);
             TERRCHAR(this).InputVelocity = TERRCHAR(this).Body->MyRigidMass->LinearVelocity;
         }
     } else {

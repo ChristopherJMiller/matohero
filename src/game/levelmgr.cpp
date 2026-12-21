@@ -1838,6 +1838,16 @@ struct PoiHolder {
     int P0;
 };
 
+/* The vector difference GetPointOfInterest inlines (the PS2 lists an inline's `result` there;
+ * name ours). With reference parameters the row is one pointer, as the original has it (lea
+ * edi, [eax + 0x30] at 0x4739bc, then [edi], [edi + 4], [edi + 8]), and the result is stored
+ * straight into Line. */
+static __forceinline void PoiSub(VuVec &r, const VuVec &a, const VuVec &b) {
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+}
+
 // FUNCTION: BIONICLE 0x4738d0
 POINTOFINTEREST *LevelManager::GetPointOfInterest(int First, VuMtx *Mtx) {
     // GLOBAL: BIONICLE 0x651820
@@ -1860,18 +1870,16 @@ POINTOFINTEREST *LevelManager::GetPointOfInterest(int First, VuMtx *Mtx) {
     VuVec Line;
     for (; i < 6; i++) {
         if (TempIndx < NumAbilityHelpPoints[i]) {
+            *(_VUVEC *)&TempPoi.Pos = *(_VUVEC *)&AbilityHelpPoints[i][TempIndx];
             TempPoi.Active = 1;
-            TempPoi.Pos = AbilityHelpPoints[i][TempIndx];
             TempPoi.Visible = 1;
-            TempPoi.RoomId = ((char *)&AbilityHelpPoints[i][TempIndx])[12];
             TempPoi.NoRayCast = 0;
             Indx++;
+            TempPoi.RoomId = ((char *)&AbilityHelpPoints[i][TempIndx])[12];
             TempPoi.IgnoreHeightExtraCheck = 1;
             if (Mtx != NULL) {
-                Line.y = TempPoi.Pos.y - Mtx->m[3][1];
-                Line.x = TempPoi.Pos.x - Mtx->m[3][0];
-                Line.z = TempPoi.Pos.z - Mtx->m[3][2];
-                fMagSqr = Line.x * Line.x + Line.y * Line.y + Line.z * Line.z;
+                PoiSub(Line, *(VuVec *)&TempPoi.Pos, (*Mtx)[3]);
+                fMagSqr = Line.Dot(Line);
                 if (fMagSqr >= PoiNoCastSqr) {
                     TempPoi.Visible = 0;
                     return (POINTOFINTEREST *)&TempPoi;
@@ -1880,9 +1888,7 @@ POINTOFINTEREST *LevelManager::GetPointOfInterest(int First, VuMtx *Mtx) {
                     float Dist;
                     Dist = NuFsqrt(fMagSqr);
                     float Inv = 1.0f / Dist;
-                    Line.x *= Inv;
-                    Line.y *= Inv;
-                    Line.z *= Inv;
+                    Line *= Inv;
                     if (SceneMgr->RayCast(*(VuVec *)&Mtx->m[3][0], *(VuVec *)&Line, Dist, 6, NULL) != 0) {
                         TempPoi.Visible = 0;
                     }

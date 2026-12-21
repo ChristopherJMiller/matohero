@@ -182,9 +182,9 @@ void DownloadBGPostRequest(int Priority, DOWNLOADINFO *Info) {
 void DownloadManager::BGPostRequest(int Priority, int Type, int ParamA, int ParamB) {
     DOWNLOADINFO DownloadInfo;
 
-    DownloadInfo.Func = BGPostRequestCallback;
     DownloadInfo.BGAction = Type;
     DownloadInfo.BGParamA = ParamA;
+    DownloadInfo.Func = BGPostRequestCallback;
     DownloadInfo.BGParamB = ParamB;
     BGPostRequest(Priority, &DownloadInfo);
 }
@@ -1193,9 +1193,9 @@ void CharacterResidentManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VA
 static __forceinline void PostRequestInl(DownloadManager *dm, int Priority, int Type, int ParamA, int ParamB) {
     DOWNLOADINFO DownloadInfo;
 
-    DownloadInfo.Func = DownloadManager::BGPostRequestCallback;
     DownloadInfo.BGAction = Type;
     DownloadInfo.BGParamA = ParamA;
+    DownloadInfo.Func = DownloadManager::BGPostRequestCallback;
     DownloadInfo.BGParamB = ParamB;
     dm->BGPostRequest(Priority, &DownloadInfo);
 }

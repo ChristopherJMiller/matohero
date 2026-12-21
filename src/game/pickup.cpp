@@ -48,6 +48,13 @@ PickupManager *ThePickupManager;
 // GLOBAL: BIONICLE 0x652c80
 static int UnlockIndx;
 
+/* The PS2 lists this inline's mIn and pm1 among DynDebris::Render's locals. As a member
+ * inline its `this` is not shared with Render's later &Mtx: the original reloads the address
+ * (lea at 0x48a80f) after the call at 0x48a802. */
+inline void VuMtx::NonAlignedCopy(VuMtx &mIn) {
+    NuMtxCopy((NUMTX *)this, (NUMTX *)&mIn);
+}
+
 // FUNCTION: BIONICLE 0x48a7e0
 void DynDebris::Render() {
     VuMtx Mtx;
@@ -55,7 +62,7 @@ void DynDebris::Render() {
 
     Source = &Body->GetTransform();
     if (Source != NULL) {
-        NuMtxCopy((NUMTX *)&Mtx, (NUMTX *)Source);
+        Mtx.NonAlignedCopy(*Source);
         if (DrawOffset != NULL) {
             NuMtxPreTranslate((NUMTX *)&Mtx, (NUVEC *)DrawOffset);
         }

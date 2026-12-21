@@ -338,8 +338,12 @@ void xCutscene(NUFPAR *Fp) {
                             info->characterInfo.m_count++;
                             ci->name = Mem.MemAllocString(csi->name);
                             ci->file = Mem.MemAllocString(Fp->wbuff);
+                            /* The store in each arm, which MSVC merges into the original's one store
+                             * (0x46de28; round 81's tail-merge rule): it moves csi's register weight. */
+                            csi->charinfo = ci;
+                        } else {
+                            csi->charinfo = ci;
                         }
-                        csi->charinfo = ci;
                     } else if (NuStrIStr(Fp->wbuff, ".gsc") != 0) {
                         File = Fp->wbuff;
                         for (si = info->sceneInfo.head; si != 0; si = si->next) {
@@ -364,7 +368,11 @@ void xCutscene(NUFPAR *Fp) {
                         csi->sceneinfo = si;
                         NuFParGetWord(Fp);
                         // STRING: BIONICLE 0x5d37d0
-                        csi->sceneinfo->NoLoad = NuStrICmp(Fp->wbuff, "NOLOAD") == 0 ? 1 : 0;
+                        if (NuStrICmp(Fp->wbuff, "NOLOAD") == 0) {
+                            csi->sceneinfo->NoLoad = 1;
+                        } else {
+                            csi->sceneinfo->NoLoad = 0;
+                        }
                     } else if (*Fp->wbuff == 0) {
                         scanning--;
                     }

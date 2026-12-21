@@ -213,6 +213,11 @@ struct __declspec(align(16)) VuMtx {
      * game/camera.cpp, where the out-of-line copy at 0x402950 is). */
     void SetTrans(VuVec &v);
 
+    /* An element-by-element copy from a matrix that may not be aligned (the PS2's inline
+     * VuMtx::NonAlignedCopy; defined inline in game/pickup.cpp, its one user so far, with
+     * the static NuMtxCopy). */
+    void NonAlignedCopy(VuMtx &mIn);
+
     /* A row as a vector (the PS2's VuVec &operator[]). */
     VuVec &operator[](int i);
 

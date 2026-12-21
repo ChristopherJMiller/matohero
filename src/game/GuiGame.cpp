@@ -2619,11 +2619,7 @@ void GUI_WaitForKeyPress(GUIWindow *caller, GUINamed *param) {
                     PcInput_CopyBindings(KeyScanPrevPort, 1);
                 } else {
                     valid = 1;
-                    if (KeyScanPrevKind != 7) {
-                        if ((KeyScanPrevKind == 5 || KeyScanPrevKind == 6) && KeyScanPrevValue != 2) {
-                            return;
-                        }
-                    } else {
+                    if (KeyScanPrevKind == 7) {
                         if ((KeyScanPrevValue >= 100 && KeyScanPrevValue < 141) ||
                             (KeyScanPrevValue > 141 && KeyScanPrevValue < 156) ||
                             (KeyScanPrevValue > 157 && KeyScanPrevValue < 181) ||
@@ -2632,9 +2628,14 @@ void GUI_WaitForKeyPress(GUIWindow *caller, GUINamed *param) {
                             KeyScanPrevValue >= 221) {
                             valid = 0;
                         }
-                        if (TextInputKeyNames[KeyScanPrevValue][0] == 0 || valid == 0) {
+                        if (TextInputKeyNames[KeyScanPrevValue][0] == 0) {
                             return;
                         }
+                    } else if ((KeyScanPrevKind == 5 || KeyScanPrevKind == 6) && KeyScanPrevValue != 2) {
+                        valid = 0;
+                    }
+                    if (valid == 0) {
+                        return;
                     }
                     PcInput_AssignBinding(ChangeKeyIndex - 1, KeyScanPrevPort, KeyScanPrevKind, KeyScanPrevValue, 1, 1);
                 }
