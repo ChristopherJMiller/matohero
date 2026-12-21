@@ -801,11 +801,11 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
     Depth = 3;
     Exit = 0;
     NewHitFlags = 0;
+    TFlag = 0;
     if (DebugSimpleTerrCastOn != 0) {
         return DebugSimpleTerrCast(Pos, FinalMove, MoveDir, MoveMag, SlideFlags);
     }
     FloorNormal = Upwards;
-    TFlag = 0;
     TerrainType = 0;
     while (1) {
         ToFi = RemainingToMoveDist;

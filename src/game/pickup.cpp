@@ -7,6 +7,7 @@
 #include "levelmgr.h"
 #include "creature.h"
 #include "scenemgr.h"
+#include "scenemgr_spherecast.h"
 #include "soundmgr.h"
 #include "gui/guimaker/guimaker.h"
 extern "C" {
