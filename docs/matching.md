@@ -4346,6 +4346,17 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 78 (2026-12-21).** One Sonnet worker swept the other 187 stub globals that one file uses, file by
+    file (all of a file's at once, build, regress): only main.cpp's 14 moved anything (PlayLevel exact); the
+    other 34 files, pcapi.cpp's 24 globals among them, changed nothing. Two can't be statics:
+    `shader_type_names` (a one-element placeholder array indexed past its bound: static drops
+    ShaderManagerFindSemanticByName to 97.9%) and `Memory_Pools` (Memory.h's inline functions use it). With
+    Chris's approval (2026-12-21) the memory-watch counter DAT_0064e074 became a static in gamesys.cpp in place
+    of the volatile declaration asked about since 2026-12-06: MemWatchStart exact, MemWatchStop 50% -> 71% and
+    effective by reccmp (a void function; dfequiv's eax-at-ret difference is dead).
+    - **dfequiv on the 52 uncounted at 95%+:** 4 proven (instruction forms differ, so not counted), 48 not:
+      different values or store addresses, control-flow shape, effect order or count
+      (build/scratch/dfequiv-top52-r78.txt).
   - **Round 77 (2026-12-21).** Two Sonnet workers made stub-defined globals file-local statics where one file
     uses them (round 76's GUIMaker::Render lever): Creature::~Creature, LevelManager::ProcessPuzzles and
     RegisterShootableSingle exact (they counted already), three more raised; no new count.

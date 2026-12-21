@@ -2312,6 +2312,17 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 78 (2026-12-21): one Sonnet worker, a mechanical stub-global sweep.** 187 globals in 35 files, 26 minutes.
+  - **6464 of 6789 (95.21%, +1); reccmp exact 6036 -> 6038.** PlayLevel exact (main.cpp's 14 stub globals
+    static; it counted before); the other 34 files unchanged. Before the sweep, with Chris's approval, the
+    memory-watch counter DAT_0064e074 became a static in gamesys.cpp: MemWatchStart exact (counted before),
+    MemWatchStop 50% -> 71% and counted (reccmp effective; void, so the return register is dead).
+  - **Not statics:** shader_type_names (drops ShaderManagerFindSemanticByName), Memory_Pools (header inlines),
+    DAT_00652450 (drops PadRecordInit, round 77).
+  - **The near-misses checked with dfequiv:** of the 52 uncounted at 95%+, 4 proven equivalent with other
+    instruction forms (AISysGetPathPos, ClosestPointOnTriangle, NuFadeObjDraw, DynoTri::SqrDistance: not counted
+    by the rule), 48 unproven on real differences. Rounds 71-78 counted 5, 4, 3, 0, 1, 1, 0 and 1.
+  - **Smoke passed on main** (coverage 2911); MemWatchStart ran 219 times, PlayLevel once.
 - **Round 77 (2026-12-21): two Sonnet workers on stub globals.** The 42 globals defined in src/stubs that one
   file uses and uncounted functions read, split by file. 6 and 9 minutes.
   - **No new count (6463 of 6789, 95.20%); reccmp exact 6033 -> 6036:** Creature::~Creature,
@@ -7074,12 +7085,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 ## Needs from Chris
 
-- **A volatile declaration for the memory-watch counter `DAT_0064e074` (2026-12-06):** should we test it, and
-  list it as assumed if it helps? `GameSystem::MemWatchStart` (95.7%) and `MemWatchStop` (50.0%) load the
-  counter, load another value, then `inc`/`dec` and store, where a plain global gives `inc [g]`/`dec [g]`; the
-  counter has four references in the exe. That is the audit's "probable" class (tools/volatile-allow.txt).
-  A worker's test build with the declaration was refused by the permission check, so it waits for you. Neither
-  function counts at the moment.
+- **Resolved 2026-12-21: the memory-watch counter `DAT_0064e074`** (asked 2026-12-06 whether to declare it
+  volatile). Chris approved making it a file-local static in gamesys.cpp instead (round 78): MemWatchStart exact,
+  MemWatchStop 71% and counted.
 - Note: `BH_ALLOW_DROP` (the merge gate's list of reviewed drops, read by tools/regress.py through
   tools/workspace.py merge) carries both same-behaviour honesty fixes and, since Chris's 2026-12-16 decision,
   behaviour fixes he approved at a lower score.
@@ -7149,6 +7157,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (after round 77), asked with the question tool, Chris approved the memory-watch counter as a
+  file-local static** (MemWatchStart exact, MemWatchStop 71%; in place of the volatile declaration asked about
+  since 2026-12-06) and chose a mechanical sweep of the other stub globals by one Sonnet worker (round 78).
 - **2026-12-21 (after round 76), asked with the question tool, Chris chose a Sonnet audit of stub globals**
   (round 77): two workers on the globals in src/stubs that one file uses, made file-local statics where the
   original's code shows it.
