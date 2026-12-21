@@ -6103,6 +6103,7 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
     float rad;
     float blipAnim;
     VuVec target_pos;
+    VuVec ZLook;
     float rsin;
     float rcos;
     float w;
@@ -6122,9 +6123,9 @@ void GUI_DrawRadar(GUIWindow *caller, GUINamed *param) {
     if (TheLevelManager != NULL) {
         progress_pulsate = RadarBlipSize * TheLevelManager->fast_pulsate * 0.5f;
     }
-    target_pos.x = DAT_00652cbc->CameraMtx.m[2][0];
-    target_pos.z = DAT_00652cbc->CameraMtx.m[2][2];
-    lookAngle = NuAtan2D(target_pos.x, target_pos.z);
+    ZLook.x = DAT_00652cbc->CameraMtx.m[2][0];
+    ZLook.z = DAT_00652cbc->CameraMtx.m[2][2];
+    lookAngle = NuAtan2D(ZLook.x, ZLook.z);
     rsin = NU_SIN_LUT(lookAngle);
     rcos = NU_COS_LUT(lookAngle);
     blip = theRadar->Blips.head;

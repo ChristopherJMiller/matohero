@@ -757,14 +757,8 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
         }
         if (0 == Done && WindowsClosed != 0 && Game.LoadingScreenMtl[0] == NULL) {
             Done = 1;
-            for (i = 0; i < 21; i += 3) {
+            for (i = 0; i < 21; i++) {
                 if (StatWindow[i] != NULL && StatWindow[i]->active) {
-                    Done = 0;
-                }
-                if (StatWindow[i + 1] != NULL && StatWindow[i + 1]->active) {
-                    Done = 0;
-                }
-                if (StatWindow[i + 2] != NULL && StatWindow[i + 2]->active) {
                     Done = 0;
                 }
             }
@@ -2320,8 +2314,14 @@ int NewStatusAchievements::SubProcess(int SkipNow) {
         break;
     case 3:
         VuVecScaleAccum((VuVec *)SubAchievementMtx.m[3], &SubAchievementVel, FRAMETIME);
-        SubAchievementAngY += (short)(int)(FRAMETIME * SubAchievementVelAngY);
-        SubAchievementAngX += (short)(int)(FRAMETIME * SubAchievementVelAngX);
+        {
+            /* The PS2's locals (stdump: float DeltaAngX, DeltaAngY): the original computes both products before
+             * either conversion (0x483922-0x48394e). */
+            float DeltaAngX = FRAMETIME * SubAchievementVelAngX;
+            float DeltaAngY = FRAMETIME * SubAchievementVelAngY;
+            SubAchievementAngX += (short)(int)DeltaAngX;
+            SubAchievementAngY += (short)(int)DeltaAngY;
+        }
         if (NewStatus_NewAchievementAlpha > 0.0f) {
             NewStatus_NewAchievementAlpha = NewStatus_NewAchievementAlpha - FRAMETIME;
         }

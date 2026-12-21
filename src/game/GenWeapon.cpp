@@ -574,11 +574,11 @@ void GenWeapon::ProcessFire() {
                 Rel.y = TPos->y - TargetMtx->m[3][1];
                 Rel.z = TPos->z - TargetMtx->m[3][2];
                 Dist = VuVecMagOut(&Rel);
-                if (0.0f != Dist) {
+                if (Dist != 0.0f) {
                     float Inv = 1.0f / Dist;
                     RelUnit.x = Rel.x * Inv;
                     RelUnit.y = Inv * Rel.y;
-                    RelUnit.z = Inv * Rel.z;
+                    RelUnit.z = Rel.z * Inv;
                 } else {
                     RelUnit = Rel;
                 }
@@ -596,9 +596,7 @@ void GenWeapon::ProcessFire() {
                 NuVecNorm((NUVEC *)&RayDir, (NUVEC *)&Rel);
                 RayDir.w = 1.0f;
             } else if (BulletDef->Speed != 0.0f) {
-                Rel.x = BulletDef->Speed * TargetMtx->m[2][0];
-                Rel.y = BulletDef->Speed * TargetMtx->m[2][1];
-                Rel.z = BulletDef->Speed * TargetMtx->m[2][2];
+                ScaleRow3b(&Rel.x, TargetMtx->m[2], BulletDef->Speed);
                 if (BulletDef->Gravity != 0.0f) {
                     Rel.y = Rel.y - FireGravityAim * BulletDef->Gravity;
                 }
@@ -676,16 +674,13 @@ void GenWeapon::ProcessFire() {
     }
     if (DrawMuzzleIndx != -1) {
         NuMtxSetRotationZ((NUMTX *)&MuzzleLocalMtx, MuzzleAngZ);
-        FirePositionActive = 0;
-        FireJustPressed = 0;
         MuzzleAlpha = MuzzleAlpha - FRAMETIME * WeapAttrib->MuzzleFadeScale;
         if (MuzzleAlpha <= 0.0f) {
             DrawMuzzleIndx = -1;
         }
-    } else {
-        FireJustPressed = 0;
-        FirePositionActive = 0;
     }
+    FireJustPressed = 0;
+    FirePositionActive = 0;
 }
 
 /* Whether the weapon sounds are loaded with the bullets (debug variable). */
