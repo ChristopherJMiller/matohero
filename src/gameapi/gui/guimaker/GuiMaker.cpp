@@ -530,6 +530,17 @@ void GUIMaker::PurgeFocus(GUIWindow *w) {
     }
 }
 
+/* The physical display's offset and size Render sets (placeholder names); file-local, so the
+ * loads hoist above the stores through `this` as the original's do (0x4b9d11-0x4b9d28). */
+// GLOBAL: BIONICLE 0x6a7b70
+static float gui_wide_x_6a7b70;
+// GLOBAL: BIONICLE 0x6a7b74
+static float gui_wide_y_6a7b74;
+// GLOBAL: BIONICLE 0x607bb4
+static float gui_phys_w_607bb4 = 1.0f;
+// GLOBAL: BIONICLE 0x607bb8
+static float gui_phys_h_607bb8 = 1.0f;
+
 /* Debug override for the 16:9 offset; never set. */
 // GLOBAL: BIONICLE 0x6a7b7c
 static float widescreen_offset_override;
