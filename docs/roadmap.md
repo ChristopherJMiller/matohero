@@ -2312,6 +2312,13 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Equivalence baseline (2026-12-21, during round 83): the game runs with all of our code.** A headless smoke run
+  with every uncounted function hooked as well (`smoke.py --also` with all 276 addresses, from main at round 83's
+  base) PASSED every screen: 6643 functions hooked, 3093 called (2935 with counted code only); 275 of the 276
+  uncounted were hooked, 158 of them ran (NuCameraClipTestExtents 16.3 million calls, PCRndrDrawItemSkin and
+  PCShaderSetMaterialParameters 6.8 million each, AISysCharacterTestPathCnx 3.2 million). The 117 that did not run
+  are the equivalence phase's first concern: the route never reaches them (lists in
+  build/scratch/smoke-all-r83-*.txt).
 - **Round 82 (2026-12-21): two Fable workers on the 90%+ band and a Sonnet sweep of folded-helper copies.** The next
   24 untouched functions under 1.2 KB, game code and engine (74 and 54 minutes); the sweep took 5 minutes.
   - **6510 of 6789 (95.89%, +14); reccmp exact 6063 -> 6070.** Exact: LevelManager::ProcessContextMovement, CalcLevelProgress and FindSplineGrowables,
