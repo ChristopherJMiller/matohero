@@ -2392,8 +2392,8 @@ void FPSPlayer::Render(int Flags) {
     int i;
     float f;
 
-    Rtl = &TheDownloadManager->Toy.RtlLights;
     HitFlash = 0;
+    Rtl = &TheDownloadManager->Toy.RtlLights;
     if (GameDebug.DrawEnabled != 0) {
         DrawDebugPoint(&GetPos(), 0.5f, 0xff00ff, 1, 1, 2500.0f);
         if (Game.GenFlags[0x9f] != 0) {
@@ -2441,6 +2441,8 @@ void FPSPlayer::Render(int Flags) {
             case 1:
                 ToyMtl = TheEffectsManager->EffectMtl[7];
                 FaceMtl = ToyMtl;
+            default:
+                /* Any other non-zero GlowMode also flashes (0x494314: mov eax, 1, no material set). */
                 HitFlash = 1;
                 break;
             case 3:
@@ -2464,9 +2466,9 @@ void FPSPlayer::Render(int Flags) {
                 LocalRtl.amb.g = 2.0f;
                 LocalRtl.amb.b = 2.0f;
                 for (i = 0; i < 3; i++) {
-                    LocalRtl.cols[i].r = 0.0f;
-                    LocalRtl.cols[i].g = 0.0f;
                     LocalRtl.cols[i].b = 0.0f;
+                    LocalRtl.cols[i].g = 0.0f;
+                    LocalRtl.cols[i].r = 0.0f;
                 }
             }
             SetShadow(Rtl, 1);

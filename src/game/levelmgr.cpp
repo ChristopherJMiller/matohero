@@ -1914,8 +1914,8 @@ void LevelManager::FindPointsOfInterest(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NumPointsOfInterest = NuSpecialFindMulti(LEV->Scene, Obj, "CamPoi", 1000, 0);
     FindSpecialRooms(LEV->Scene, Obj, RoomInfo, NumPointsOfInterest);
     SortRoomInfo(Obj, sizeof(NUHSPECIAL), RoomInfo, NumPointsOfInterest, RoomPoiCounts, *Buffer, BufferEnd);
-    Poi = (POINTOFINTEREST *)((Buffer->intaddr + 15) & ~15);
-    PointOfInterest = Poi;
+    PointOfInterest = (POINTOFINTEREST *)((Buffer->intaddr + 15) & ~15);
+    Poi = PointOfInterest;
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr += NumPointsOfInterest * sizeof(POINTOFINTEREST);
     memset(PointOfInterest, 0, NumPointsOfInterest * sizeof(POINTOFINTEREST));
@@ -2377,7 +2377,6 @@ void DayNightStuff::Process() {
     float avgBurn;
     int j;
     int i;
-    unsigned int Active;
 
     if (DAT_00652cbc != NULL && DAT_0064dc44 != NULL) {
         Vec = VuVec(DAT_00652cbc->GetPos().x, DAT_00652cbc->GetPos().y, DAT_00652cbc->GetPos().z, DAT_00652cbc->GetPos().w);
@@ -2413,15 +2412,14 @@ void DayNightStuff::Process() {
                 }
                 if (i == 1) {
                     DrawDebugSphere(&Vec, 1.5f, 0xff80, 1, 2, 100.0f);
-                    DrawDebugLine((VuVec *)LEV->TintSplines[1].OutSpline, (VuVec *)((char *)LEV->TintSplines[1].OutSpline + 0x10), 0xff80, 1, 2, 5000.0f);
-                    DrawDebugLine((VuVec *)LEV->TintSplines[1].InSpline, (VuVec *)((char *)LEV->TintSplines[1].InSpline + 0x10), 0xff80, 1, 2, 5000.0f);
-                    DrawSpline(LEV->TintSplines[1].OutSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
-                    DrawSpline(LEV->TintSplines[1].InSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
+                    DrawDebugLine((VuVec *)LEV->TintSplines[i].OutSpline, (VuVec *)((char *)LEV->TintSplines[i].OutSpline + 0x10), 0xff80, 1, 2, 5000.0f);
+                    DrawDebugLine((VuVec *)LEV->TintSplines[i].InSpline, (VuVec *)((char *)LEV->TintSplines[i].InSpline + 0x10), 0xff80, 1, 2, 5000.0f);
+                    DrawSpline(LEV->TintSplines[i].OutSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
+                    DrawSpline(LEV->TintSplines[i].InSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
                 }
             }
-            Active = LEV->TintSplines[i].Active;
             for (j = 0; j < 4; j++) {
-                if (Active != 0 && LEV->TintSplines[i].Alphas[j] > 0.0f) {
+                if (LEV->TintSplines[i].Active && LEV->TintSplines[i].Alphas[j] > 0.0f) {
                     if (i == 0) {
                         if (LEV->TintSplines[0].TintColour[j] != NULL) {
                             avgBurn += (1.0f - Transition) * LEV->TintSplines[0].TintColour[j]->Burn * LEV->TintSplines[0].Alphas[j];
