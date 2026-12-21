@@ -3378,7 +3378,7 @@ NUFPCOMJMP cfgtab_upgradeLevels[5] = {
 
 /* LoadLevel's progress through the loading bar (10 to 130). */
 // GLOBAL: BIONICLE 0x650a30
-float LoadLevelProgress;
+volatile float LoadLevelProgress;
 
 void Func_49fa80(VARIPTR *Buffer, VARIPTR End, char *File);
 int ZonePiraka(int LevSlot);

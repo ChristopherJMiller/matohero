@@ -11,3 +11,4 @@ DAT_0069aacc  probable (assumed, tools/assumed.csv): same pattern at 0x4a5e6c; P
 DAT_0064dc4c  probable: same pattern at 0x430730, the only use; function not counted
 AMENDED  probable (assumed, tools/assumed.csv): adjacent load/inc/store in a conditional arm of its own, the register dead, the only use (0x47d7f7); a plain write-only counter is inc [mem] in the original (0x490ee7); PS2 int AMENDED, external, beside the plain static TESTCOUNT (Fable audit, round 34)
 AMEND  probable (assumed, tools/assumed.csv): same pattern at 0x47d807, the only use; PS2 int AMEND (Fable audit, round 34)
+LoadLevelProgress  probable (assumed, tools/assumed.csv): 13 references, all stores in LoadLevel, never read; two consecutive stores kept (0x46d16a/0x46d174), a third kept before an unrelated store (0x46d52d)
