@@ -1515,16 +1515,19 @@ static void CUT_FindCharacters(NUGCUTSCENE *cutscene) {
     NUHGOBJ *obj;
     CHARDEF *cd;
     int isChar;
+    char *name;
 
     charsys = cutscene->chars;
     for (i = 0; i < charsys->nchars; i++) {
         cutchar = &charsys->chars[i];
+        /* Held in edi across the calls (0x42008e); the proxy's name below is read from cutchar again (0x420156). */
+        name = cutchar->name;
         isChar = cutchar->flags & 2;
         if (((theCutSceneManager->LevelCutInfo == NULL || theCutSceneManager->LevelCutInfo->loaded == 0) ||
-             (obj = theCutSceneManager->LevelCutInfo->FindCharacter(cutchar->name)) == NULL) &&
+             (obj = theCutSceneManager->LevelCutInfo->FindCharacter(name)) == NULL) &&
             ((CutSceneManager::WeaponCutInfo == NULL || CutSceneManager::WeaponCutInfo->loaded == 0) ||
-             (obj = CutSceneManager::WeaponCutInfo->FindCharacter(cutchar->name)) == NULL)) {
-            if (isChar == 0 || (cd = charbaseFindCharDef(cutchar->name)) == NULL) {
+             (obj = CutSceneManager::WeaponCutInfo->FindCharacter(name)) == NULL)) {
+            if (isChar == 0 || (cd = charbaseFindCharDef(name)) == NULL) {
                 obj = NULL;
             } else {
                 obj = cd->obj;
@@ -1537,8 +1540,8 @@ static void CUT_FindCharacters(NUGCUTSCENE *cutscene) {
             cutchar->type = 2;
             p = theCutSceneManager->FindProxy(cutchar->name);
             if (p == NULL) {
-                theCutSceneManager->proxys[theCutSceneManager->num_proxys].c = NULL;
                 p = &theCutSceneManager->proxys[theCutSceneManager->num_proxys];
+                theCutSceneManager->proxys[theCutSceneManager->num_proxys].c = NULL;
                 theCutSceneManager->proxys[theCutSceneManager->num_proxys].gobj = NULL;
                 theCutSceneManager->proxys[theCutSceneManager->num_proxys].name = cutchar->name;
                 theCutSceneManager->proxys[theCutSceneManager->num_proxys].used = 1;
@@ -2258,14 +2261,7 @@ void CutSceneManager::LoadCutScenes(CutInfo *info, int bgload, NUGSCN *levelscen
                 Game.MemWatchStart(path);
             }
             if (usepakfile == 0) {
-                if (csi->OverrideBuff == NULL) {
-                    buff = info->Mem.MemPtr;
-                    end = info->Mem.MemEnd;
-                } else {
-                    end = &csi->OverrideBuffEnd;
-                    buff = csi->OverrideBuff;
-                }
-                csi->gcutscene = NuGCutSceneLoad(path, buff, end, 0);
+                csi->gcutscene = NuGCutSceneLoad(path, csi->OverrideBuff == NULL ? info->Mem.MemPtr : csi->OverrideBuff, csi->OverrideBuff == NULL ? info->Mem.MemEnd : &csi->OverrideBuffEnd, 0);
             } else {
                 len = NuStrLen(((leveldata_s *)DAT_006509e8)->Path);
                 item = NuFilePakGetItem(pak, path + len + 1);

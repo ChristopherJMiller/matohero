@@ -1842,29 +1842,27 @@ void Creature::UpdateHitTargets() {
     int active_hit_count = 0;
 
     for (i = 0; i < cdata->NumSubTargets; i++) {
-        HITTARGET *hit = &HitTargets[i];
-
-        if (!(hit->Active != 0 && hit->Enabled != 0)) {
-            continue;
-        }
-        ((TargetInfo *)hit->Target)->Radius = hit->Data->Radius;
-        ((TargetInfo *)hit->Target)->RadiusSqr = ((TargetInfo *)Target)->Radius * ((TargetInfo *)Target)->Radius;
-        ((TargetInfo *)hit->Target)->RadiusYScale = hit->Data->YScale;
-        VuMtxMul(&hit->Mtx, &hit->Mtx, &RenderMtx);
-        hit->AABBMin = *(VuVec *)hit->Mtx.m[3] - TERRCHAR(this).RadiusVec;
-        hit->AABBMax = TERRCHAR(this).RadiusVec + *(VuVec *)hit->Mtx.m[3];
-        if (TheTargetManager != NULL) {
-            TheTargetManager->RegisterTarget((TargetInfo *)hit->Target);
-            if (0.0f < (float)hit->Data->InitialHealth) {
-                active_hit_count++;
-                active_hit = hit;
+        if (HitTargets[i].Active != 0 && HitTargets[i].Enabled != 0) {
+            HITTARGET *hit = &HitTargets[i];
+            ((TargetInfo *)hit->Target)->Radius = hit->Data->Radius;
+            ((TargetInfo *)hit->Target)->RadiusSqr = ((TargetInfo *)Target)->Radius * ((TargetInfo *)Target)->Radius;
+            ((TargetInfo *)hit->Target)->RadiusYScale = hit->Data->YScale;
+            VuMtxMul(&hit->Mtx, &hit->Mtx, &RenderMtx);
+            hit->AABBMin = *(VuVec *)hit->Mtx.m[3] - TERRCHAR(this).RadiusVec;
+            hit->AABBMax = TERRCHAR(this).RadiusVec + *(VuVec *)hit->Mtx.m[3];
+            if (TheTargetManager != NULL) {
+                TheTargetManager->RegisterTarget((TargetInfo *)hit->Target);
+                if (0.0f < (float)hit->Data->InitialHealth) {
+                    active_hit_count++;
+                    active_hit = hit;
+                }
             }
         }
     }
     if (active_hit_count == 1 && Creature::HitTargetHaloEnabled != 0) {
-        DAT_006517c0->m_NewHaloScaleY[0] = BossHaloY;
         DAT_006517c0->m_NewHaloOn[0] = 1;
         DAT_006517c0->m_NewHaloScaleX[0] = BossHaloX;
+        DAT_006517c0->m_NewHaloScaleY[0] = BossHaloY;
         *(VuVec *)DAT_006517c0->m_NewHaloMtx[0].m[3] = *(VuVec *)active_hit->Mtx.m[3];
     }
 }
@@ -2557,9 +2555,8 @@ void Creature::CheckFeetInWater(NUMTX *poiMtx) {
     ray.z = 0.0f;
     ray.w = 1.0f;
     NuMtxMul(&WorldPos, poiMtx, (NUMTX *)&TERRCHAR(this).Mtx);
-    poiPos.x = WorldPos._30;
-    poiPos.y = WorldPos._31;
-    poiPos.z = WorldPos._32;
+    /* x, y, z copied as dwords through registers (0x409ff6-0x40a00a); w stays unset. */
+    *(NUVEC *)&poiPos = *(NUVEC *)&WorldPos._30;
     upOffset = poiPos;
     upOffset.y += 2.0f;
     tofi = TERRCHAR(this).Radius + 2.5f;
@@ -3507,9 +3504,10 @@ void Creature::NewDefaultMove() {
     if (FallSpeedCap > 0.0f && TERRCHAR(this).Velocity.y < -FallSpeedCap) {
         TERRCHAR(this).Velocity.y = -FallSpeedCap;
     }
-    *(VuVec *)TERRCHAR(this).Mtx.m[0] = *(VuVec *)NewMtx.m[0];
-    *(VuVec *)TERRCHAR(this).Mtx.m[1] = *(VuVec *)NewMtx.m[1];
-    *(VuVec *)TERRCHAR(this).Mtx.m[2] = *(VuVec *)NewMtx.m[2];
+    /* Plain 16-byte copies through a pointer (the PS2's _VUVEC), not VuVec::operator= (0x40e605-0x40e66d). */
+    *(_VUVEC *)TERRCHAR(this).Mtx.m[0] = *(_VUVEC *)NewMtx.m[0];
+    *(_VUVEC *)TERRCHAR(this).Mtx.m[1] = *(_VUVEC *)NewMtx.m[1];
+    *(_VUVEC *)TERRCHAR(this).Mtx.m[2] = *(_VUVEC *)NewMtx.m[2];
     VuVec Move;
     Move.z = FRAMETIME * TERRCHAR(this).Velocity.z;
     Move.x = FRAMETIME * TERRCHAR(this).Velocity.x + RootMove.x;
@@ -3530,7 +3528,13 @@ void Creature::NewDefaultMove() {
     MovePhysicsShadow(GetPos());
     NuMtxCopy((NUMTX *)&TargetMtx, (NUMTX *)&TERRCHAR(this).Mtx);
     if (cdata->TARGETHEIGHT != 0.0f) {
-        MTXPOS(TargetMtx).y = cdata->TARGETHEIGHT + MTXPOS(TargetMtx).y;
+        /* x, z and w copied through registers around the y sum (0x40e76f-0x40e79f): a vector copy modified in y. */
+        VuVec t = MTXPOS(TargetMtx);
+        t.y = cdata->TARGETHEIGHT + t.y;
+        MTXPOS(TargetMtx).x = t.x;
+        MTXPOS(TargetMtx).y = t.y;
+        MTXPOS(TargetMtx).z = t.z;
+        MTXPOS(TargetMtx).w = t.w;
     }
     if (!(JumpFlag != 0 && JumpTime < Game.LevelTime && TERRCHAR(this).OnGround != 0 && Up0.x * TERRCHAR(this).Upwards.x + Up0.y * TERRCHAR(this).Upwards.y + Up0.z * TERRCHAR(this).Upwards.z > 0.9f)) {
         return;
