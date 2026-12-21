@@ -3201,8 +3201,8 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     PredictionStep = 0.1f;
     PredictionStart = 0;
     memset(PredictionData, 0, sizeof(PredictionData));
-    *(VuVec *)LastSafeMtx.m[0] = *(VuVec *)TerrMtx().m[0];
     Game.CameraShake = 0.0f;
+    *(VuVec *)LastSafeMtx.m[0] = *(VuVec *)TerrMtx().m[0];
     *(VuVec *)LastSafeMtx.m[1] = *(VuVec *)TerrMtx().m[1];
     *(VuVec *)LastSafeMtx.m[2] = *(VuVec *)TerrMtx().m[2];
     *(VuVec *)LastSafeMtx.m[3] = *(VuVec *)TerrMtx().m[3];
