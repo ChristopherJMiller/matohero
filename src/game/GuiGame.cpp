@@ -7421,10 +7421,15 @@ void GUI_DrawHealthBar(GUIWindow *caller, GUINamed *param) {
                 NewSeekHalfLife(&tm->TargetHealthBars[i].animHealth, tm->TargetHealthBars[i].newHealth,
                                 CALCPOW_0_02f);
                 if (Target != NULL && Target->Mtx != NULL) {
-                    Distance.x = Target->Mtx->m[3][0] - DAT_00652cbc->GetPos().x;
-                    Distance.y = Target->Mtx->m[3][1] - DAT_00652cbc->GetPos().y;
-                    Distance.z = Target->Mtx->m[3][2] - DAT_00652cbc->GetPos().z;
-                    Distance.w = Target->Mtx->m[3][3];
+                    /* The original loads the target's position as four floats, stores all four to
+                     * Distance (0x458799-0x4587c5), then subtracts the player's position from the
+                     * values still on the x87 stack (0x4587cb-0x4587e9): a vector temporary copied
+                     * in and subtracted from (declare, assign, assign, as CollideTerrSegmentCache's
+                     * tan2). The PS2 lists no local for it (its vector code is VU, `V128 result`). */
+                    VuVec pos;
+                    pos = *(VuVec *)Target->Mtx->m[3];
+                    Distance = pos;
+                    Distance -= DAT_00652cbc->GetPos();
                     ScaleDistance = VuVecMagOut(&Distance);
                     if (ScaleDistance < MinDistance) {
                         ScaleDistance = 1.0f;
