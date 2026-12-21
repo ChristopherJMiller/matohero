@@ -3213,7 +3213,6 @@ static __forceinline void SetTransInl(VuMtx *m, VuVec &v) {
     m->m[3][1] = v.y;
     m->m[3][2] = v.z;
     m->m[3][3] = v.w;
-    m->m[3][3] = 1.0f;
 }
 
 // FUNCTION: BIONICLE 0x427c60
@@ -3531,6 +3530,7 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
         DefaultLocalMtx[JointIdCurrent].m[1][3] = 0.0f;
         DefaultLocalMtx[JointIdCurrent].m[2][3] = 0.0f;
         SetTransInl(&DefaultLocalMtx[JointIdCurrent], *(VuVec *)&v000);
+        DefaultLocalMtx[JointIdCurrent].m[3][3] = 1.0f;
     }
     SetTransInl(&DefaultLocalMtx[0], *(VuVec *)&v000);
     *(VuVec *)&DefaultLocalMtx[0].m[0] = *(VuVec *)&DefaultLocalMtx[1].m[0];
@@ -3582,7 +3582,7 @@ void SpineResidentManager::ProcessLink(int LockLast, int *Links, int NumLinks, f
             NewTempVec.z = TweenVec.z - LinkMtxCurrent->m[3][2];
             SetMtxIdentityInl(OffsetCurrent);
             CopyMtx16(OffsetCurrent, &TempMtx);
-            ROW(*OffsetCurrent, 3) = NewTempVec;
+            *(_VUVEC *)&ROW(*OffsetCurrent, 3) = *(_VUVEC *)&NewTempVec;
             OffsetCurrent->m[0][3] = 0.0f;
             OffsetCurrent->m[1][3] = 0.0f;
             OffsetCurrent->m[2][3] = 0.0f;

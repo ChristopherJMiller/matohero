@@ -4553,12 +4553,12 @@ GAMEACT(FollowSpline3d) {
     int i;
     VuVec vMovePos;
     VuVec vSplinePos;
-    float &splineprogress = processor->action_data4;
     BIOSPLINE *spline;
 
     if (ai == NULL || ai->apiobj == NULL || (obj = AI_CREATURE(ai)) == NULL) {
         return 1;
     }
+    float &splineprogress = processor->action_data4;
     spline = obj->FollowingSpline;
     if (init) {
         if (spline == NULL) {
@@ -4768,7 +4768,7 @@ GAMEACT(JumpAttack) {
         }
     } else {
         if (cr->JumpFlag && cr->Opponent != NULL && cr->Opponent == cr->LastTouched) {
-            cr->Opponent->GenericDamage(cr->cdata->ChargeAttack.Damage, 0, (TargetInfo *)cr->Target, NULL, 0);
+            cr->LastTouched->GenericDamage(cr->cdata->ChargeAttack.Damage, 0, (TargetInfo *)cr->Target, NULL, 0);
             Game.CameraShake = Game.CameraShake + cr->cdata->ChargeAttack.Shake;
             finished = 1;
         }
