@@ -255,13 +255,13 @@ void LevelEditor::DrawButtonText(char **text, int lines, int sx, int sy, int sw,
     NuQFntPopCoordinateSystem();
     NuQFntPopPrintMode();
     if (h > 0) {
-        y = sh - h - 5;
         x = (sw - w - 5) << 4;
-        NuRndrRect2di(x, y * 8, w << 4, h * 8, bkgcol, edLevel2dMtl);
+        NuRndrRect2di(x, (sh - h - 5) * 8, w << 4, h * 8, bkgcol, edLevel2dMtl);
         NuQFntPushPrintMode(2);
         NuQFntPushCoordinateSystem(NUQFNT_CSMODE_PS2);
         NuQFntSet(system_qfont);
         NuQFntSetColour(system_qfont, fntcol);
+        y = sh - h - 5;
         for (i = 0; i < lines; i++) {
             if (text[i] != NULL) {
                 NuQFntPrintEx(system_qfont, x, yoff + y * 8, 0, text[i]);

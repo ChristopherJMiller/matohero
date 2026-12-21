@@ -872,8 +872,14 @@ void SplineEditor::GenBezierPoints(int ix) {
     dist = 0.0f;
     b = 1;
     for (kx = 1; kx < spline->numKnots; kx++) {
-        pnts[b][0] = Splines[ix].knots[kx].cp[0];
-        pnts[b][1] = Splines[ix].knots[kx].cp[1];
+        pnts[b][0].x = Splines[ix].knots[kx].cp[0].x;
+        pnts[b][0].y = Splines[ix].knots[kx].cp[0].y;
+        pnts[b][0].z = Splines[ix].knots[kx].cp[0].z;
+        pnts[b][0].w = Splines[ix].knots[kx].cp[0].w;
+        pnts[b][1].x = Splines[ix].knots[kx].cp[1].x;
+        pnts[b][1].y = Splines[ix].knots[kx].cp[1].y;
+        pnts[b][1].z = Splines[ix].knots[kx].cp[1].z;
+        pnts[b][1].w = Splines[ix].knots[kx].cp[1].w;
         pnts[b][2] = Splines[ix].knots[kx].cp[2];
         len = BezierLineLength(&pnts[b ^ 1][0], &pnts[b ^ 1][2], &pnts[b][0], &pnts[b][1]);
         while (dist < len) {
@@ -1152,6 +1158,34 @@ void SplineEditor::Serialise(EdStream &Stream) {
     }
 }
 
+/* Process's knot-moving loop (0x52d06f-0x52d1c6), an inline in the PS2 (its stdump lists k, cx, knot, fence
+ * under Process): inlined, kx and the loop's slots land where the original has them. The knot gets all four
+ * floats of each moved point (0x52d17e: the w copy). */
+static __forceinline void ShiftKnots(SplineEditor *ed, VuVec *cps, VuVec &delta) {
+    EdBSpline *spline;
+    EdKnot *knot;
+    int kx;
+    int i;
+
+    spline = &ed->Splines[splineIx];
+    for (kx = 0; kx < spline->numKnots; kx++) {
+        cps[1] = spline->knots[kx].cp[1];
+        cps[2] = spline->knots[kx].cp[2];
+        cps[0] = spline->knots[kx].cp[0];
+        knot = &spline->knots[kx];
+        for (i = 0; i < 3; i++) {
+            cps[i].x += delta.x;
+            cps[i].y += delta.y;
+            cps[i].z += delta.z;
+            if (theLevelEditor.Settings.SnapTerrain) {
+                ed->SnapTerrainHeight(&cps[i], NULL);
+            }
+            knot->cp[i] = cps[i];
+        }
+        spline = &ed->Splines[splineIx];
+    }
+}
+
 // FUNCTION: BIONICLE 0x52ca00
 void SplineEditor::Process(EdInputContext &Input) {
     VuVec pos;
@@ -1261,9 +1295,7 @@ void SplineEditor::Process(EdInputContext &Input) {
                     if (theLevelEditor.Settings.SnapTerrain) {
                         SnapTerrainHeight(&cps[i], NULL);
                     }
-                    knot->cp[i].x = cps[i].x;
-                    knot->cp[i].y = cps[i].y;
-                    knot->cp[i].z = cps[i].z;
+                    knot->cp[i] = cps[i];
                 }
             } else {
                 knot->cp[cpIx] = pos;
@@ -1271,26 +1303,8 @@ void SplineEditor::Process(EdInputContext &Input) {
         }
         if (splineIx != -1 && knotIx != -1 && cpIx != -1 && (buttons & 0x40) && (buttons & 0x1000)) {
             GetPos(&probe, splineIx, knotIx, cpIx);
-            spline = &Splines[splineIx];
             delta = pos - probe;
-            for (kx = 0; kx < spline->numKnots; kx++) {
-                cps[1] = spline->knots[kx].cp[1];
-                cps[2] = spline->knots[kx].cp[2];
-                cps[0] = spline->knots[kx].cp[0];
-                knot = &spline->knots[kx];
-                for (i = 0; i < 3; i++) {
-                    cps[i].x += delta.x;
-                    cps[i].y += delta.y;
-                    cps[i].z += delta.z;
-                    if (theLevelEditor.Settings.SnapTerrain) {
-                        SnapTerrainHeight(&cps[i], NULL);
-                    }
-                    knot->cp[i].x = cps[i].x;
-                    knot->cp[i].y = cps[i].y;
-                    knot->cp[i].z = cps[i].z;
-                }
-                spline = &Splines[splineIx];
-            }
+            ShiftKnots(this, cps, delta);
         }
     }
     if (pressed & 0x20) {
