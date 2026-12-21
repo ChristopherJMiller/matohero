@@ -270,9 +270,8 @@ void edgraCalculatePage(char pageid, int shadowcast) {
                             bpos.z = d * NU_COS_LUT(nx);
                             d = NuFsqrt(bpos.x * bpos.x + bpos.z * bpos.z);
                             pos[j].w = d;
-                            d = d + 1.5f;
-                            bpos.x = d * bpos.x;
-                            bpos.z = d * bpos.z;
+                            bpos.x = (d + 1.5f) * bpos.x;
+                            bpos.z = (d + 1.5f) * bpos.z;
                             NuVecRotateZ(&bpos, &bpos, GrassClumps[i].rotz);
                             NuVecRotateY(&bpos, &bpos, GrassClumps[i].roty);
                             pos[j].x = bpos.x;
