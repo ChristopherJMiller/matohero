@@ -2319,6 +2319,25 @@ portable platform layer for Linux.
   PCShaderSetMaterialParameters 6.8 million each, AISysCharacterTestPathCnx 3.2 million). The 117 that did not run
   are the equivalence phase's first concern: the route never reaches them (lists in
   build/scratch/smoke-all-r83-*.txt).
+- **Wrap-up checkpoint (2026-12-21, 22:00 UTC): every Sonnet list below 80% (S01-S16), F01 (Fable) and the
+  80%+ lists F04-F05 done; launches paused while /nix/store is full (Chris will free it).**
+  - **6533 of 6789 (96.23%, +2 since round 83's recount); reccmp exact 6086.** Newly counted: GenWeapon::ProcessFire
+    99.5% and edppSaveEffects 99.9% (effective). Big rises that do not count yet: PCShaderSetMaterialParameters 99.5%,
+    LoadInclude 96.2%, VuVecSplinePoint 93.7%, NuAnimBuffEvaluateX_3 91.6%, DrawSpline 88.5%, NuPartDrawBatch 86.5%.
+  - **Behaviour:** 155 functions have a verdict (build/scratch/wrapup/verdicts.txt); 9 were fixed and none is left
+    differing. Fixes: FPSPlayer::Render, SmartTextEx, DrawSpline, FindBestTarget, TerrainCharacter::Move and
+    PCStencilEllipsoid (rounding points), ProcessLink and JumpAttack (fidelity, value-neutral), CalcGameCompletion and
+    RenderCapsule (score drops Chris approved: behaviour over score).
+  - **Smoke passed on main** (coverage 2948), and with every uncounted function hooked (252 of 253 hooked, 144 ran,
+    coverage 3091): FindBestTarget ran 87379 times, Move 52780, FPSPlayer::Render 46346, CalcGameCompletion 3064.
+  - **Accepted as plain source shapes (revertible):** NuPartDrawBatch's walked corner pointer; DrawButtonText's repeated
+    `sh - h - 5` (9a7da19f).
+  - **Held:** TriggerLoadingPtl as an inline (shape only, GoldCanisters -23; evidence LoadingScreen.cpp was /Ob2);
+    the stencil scratch block with an unreferenced pad (Ellipsoid 61.3%; a new kind); DrawLinks' row pointer (82.0%,
+    not in the PS2); JumpAttack's block-local pos; RoodakaMove's spline helper; Geom.cpp at /Ob2.
+  - **Left:** the 80%+ lists F02, F03, F06-F13 (72 functions), then the equivalence phase (Opus): 50 small 80%+
+    functions from rounds 79-83 with no verdict yet, 5 partial verdicts, and the 72 above
+    (build/scratch/equiv/worklist.txt). build/scratch/equiv/ also holds s10's differential x86 interpreter.
 - **Round 83 (2026-12-21): two Fable workers on the last small 80%+ functions, the /Ob2 research, and the wrap-up's
   first lists.** r83a (11 game functions, 87 minutes) and r83b (12 engine functions, 65 minutes); r83c (Sonnet) on
   /Ob2. The wrap-up (Chris, during the round) started alongside: Sonnet lists F04 and S01-S07, S10 so far.

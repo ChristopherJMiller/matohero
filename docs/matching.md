@@ -4346,6 +4346,30 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **The wrap-up's later lists (2026-12-21).** Sonnet lists S08-S16, F05a/b and Fable F01: 2 more counted, 7 behaviour
+    fixes (rounding points and fidelity), every other function read and the same.
+    - **Stepwise vector chains:** where the PS2 lists V0..V3/Temp vectors and a float scale, the original stores each
+      vector operation's result; one expression per component kept in x87 rounds differently (VuVecSplinePoint 52 -> 94,
+      DrawSpline 68 -> 89 and a rounding fix, PCStencilEllipsoid's corners).
+    - **`fst; fcompp` compares an unrounded value, `fstp [m]; fcomp [m]` a rounded one:** statement order and the PS2's
+      function-level locals decide which, and it is a behaviour point (FindBestTarget's width test). A vector scaled
+      in place through a memory vector gives x/y stores and reloads with z left on the x87 stack (Move's pushes).
+    - **A walked pointer:** an `add [slot], SIZE` between consecutive calls is a pointer local stepped with `p++`
+      (NuPartDrawBatch 57 -> 86); a reject arm with its own `add p, SIZE; jmp step` is `if (c) { p++; continue; }`.
+    - **Switch arms are emitted in source order:** compare the arm order with the jump table first
+      (PCShaderSetMaterialParameters 71 -> 99.5). A `mov ecx, eax; push ecx` after a helper that returns its out
+      parameter means the source ignored the return value and passed the array.
+    - **The register an intermediate lives in names a local:** `*it` held in ebp and returned as entry+4 (LoadInclude
+      76 -> 96); a member read once into a callee-saved register (CUT_FindCharacters).
+    - **A vector reused for two PS2 names changes x87 operand order** (GUI_DrawRadar's ZLook); the operand first used
+      later is the one loaded.
+    - **A PS2 inline whose locals the caller lists is expanded in place** with those locals (GenSplineSort 44 -> 75), or
+      written as a file-local `__forceinline` helper (SplineEditor::Process 50 -> 65).
+    - **MSVC unrolls a constant-count loop itself** (a 21-window scan by three, a 4-sound count with the first test
+      folded to `mov ecx, 1`): a hand-unrolled source is not needed; but an unrolled `i < 4` loop drops overwritten
+      constant-address stores that the original keeps (NuShaderObjectKeyGenerate3).
+    - **Constant folding of a stored zero drops real adds** where the original keeps the zero in a copied temporary
+      (RenderCapsule: a by-value inline setting x, y, z only restores them).
   - **Round 83 and the wrap-up's first lists (2026-12-21).** Two Fable workers on the last 23 untouched functions at
     80%+ under 1.2 KB (15 counted: 10 exact, 5 effective); then the wrap-up (every uncounted function gets one more
     pass, each with a behaviour verdict first): 9 Sonnet lists so far (6 more counted, 2 behaviour fixes, 52 other
