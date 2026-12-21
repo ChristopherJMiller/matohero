@@ -2312,6 +2312,16 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 79 (2026-12-21): two Fable workers, structural rewrites at 80-90%.** 12 functions each under 1.1 KB, game
+  code and engine; 45 and 63 minutes.
+  - **6475 of 6789 (95.37%, +11); reccmp exact 6038 -> 6046.** Exact: GenerateBioSpline, UnlockRoomStuff::Process,
+    CutSceneManager::LoadScenes, GUI_DrawHealthBar, NuRndrBurstObjAdd, GUIImage::Load, ShaderCompilerBase::ParseFile.
+    Effective: Credits::Process, CollideTerrSegmentCache, CollideWithContextCamera, ResetPuzzleSegmentLocators.
+    Raised: ReadTexAnimSet/2 (97%), NuFileRead (93%). 10 of 24 unchanged (residue in register choice or /Op).
+  - **The yield against Sonnet's:** two Fable workers counted 11; Sonnet rounds 71-78 counted 0-5 each. The new
+    rules (docs/matching.md, Round 79) come from reading the original's code and the PS2's inline lists.
+  - **Smoke passed on main** (coverage 2921); NuRndrBurstObjAdd ran 1042457 times, UnlockRoomStuff 18020,
+    CollideTerrSegmentCache 17524; Credits::Process and GUI_DrawHealthBar are hooked but not reached.
 - **Round 78 (2026-12-21): one Sonnet worker, a mechanical stub-global sweep.** 187 globals in 35 files, 26 minutes.
   - **6464 of 6789 (95.21%, +1); reccmp exact 6036 -> 6038.** PlayLevel exact (main.cpp's 14 stub globals
     static; it counted before); the other 34 files unchanged. Before the sweep, with Chris's approval, the
@@ -7157,6 +7167,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (after round 78), asked with the question tool, Chris chose a small Fable round** (two workers,
+  structural rewrites at 80-90%; round 79 only). During it he said "Proceed with your own reviews as needed" and
+  "And merge as you go": the orchestrator reviewed and merged each worker as it handed back, and applied
+  GUI_DrawHealthBar's vector temporary (a named value local) itself.
 - **2026-12-21 (after round 77), asked with the question tool, Chris approved the memory-watch counter as a
   file-local static** (MemWatchStart exact, MemWatchStop 71%; in place of the volatile declaration asked about
   since 2026-12-06) and chose a mechanical sweep of the other stub globals by one Sonnet worker (round 78).

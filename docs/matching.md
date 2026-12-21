@@ -4346,6 +4346,40 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 79 (2026-12-21).** Two Fable workers rewrote 24 functions at 80-90% toward the original's shape
+    (12 each, under 1.1 KB): 11 newly counted (7 exact, 4 effective), 3 more raised, no behaviour change.
+    Rules found, each read from the original's code first:
+    - **A PS2-listed inline means "write an inline", even for one expression.** A plain expression or a pointer
+      local in its place changes a loop pointer's bias or a callee-saved register tie: CollideTerrSegmentCache's
+      dots as inlines (88.6% to 99.4%), GenerateBioSpline's two-pointer normalise, CutSceneManager::LoadScenes'
+      MemoryBuffer accessors, ShaderCompilerBase::ParseFile's buffer accessor, CollideWithContextCamera's
+      SceneManager::RayCast.
+    - **Explicit parentheses in a float sum inside an inline are kept;** an unparenthesised three-term sum is
+      regrouped by context (CollideTerrSegmentCache: two helpers, one grouping each). reccmp called one regrouped
+      variant "100% effective": run fgroup.
+    - **The PS2's `static` on a file's globals:** with external linkage MSVC reloads a global pointer after a store
+      through it, so `*p++ = v` needs pointer locals; static, it compiles as the PS2 writes it (NuRndrBurstObjAdd,
+      eleven globals). Check stdump's globals before adding pointer locals.
+    - **A bitfield copied into a bitfield** gives and/or when the source is unsigned and provably fits; the
+      original's xor-merge insert is the PS2's signed `int x : 1` stored as `x != 0` (GUIImage::Load).
+    - **One value tested twice from one register, the first arm jumping past the second test:**
+      `if (v == K && a) {...} else if (v == K && b) {...}` (UnlockRoomStuff::Process).
+    - **A second short epilogue reached only from the entry null tests:** the body nested under the test, with
+      `return NULL` last (GenerateBioSpline).
+    - **A parameter's stack slot reused for a local** with no frame: the parameter is read (a loop's init hoisted
+      out of the for-header) before the local is first assigned (LoadScenes).
+    - **A per-arm `dst` pointer then one copy:** the copy written in each arm, which MSVC tail-merges
+      (ResetPuzzleSegmentLocators); **a second use of an index through another base** keeps the scaled index in
+      its own register (ReadTexAnimSet); **a min as a ternary** gives `sub; lea` (NuFileRead).
+    - **Four `fld`, four `fstp` to a vector, then subtraction from the stacked values:** a vector temporary
+      assigned, copied and subtracted from (GUI_DrawHealthBar; a named value local, applied by the orchestrator's
+      review, revertible: `git log --grep=GUI_DrawHealthBar`).
+    - **Negative:** under /Op the negations in one expression merge into one `fchs` (FullReflect); a by-value
+      VuVec parameter cannot compile (C2719); Creature::GetFootPos's member-wise return copy would need a
+      user-defined VuVec copy constructor (not tried: it changes every by-value return).
+    - **Held:** GetManifoldSphereEllipse's placement-new form (the original's three epilogues, 0.02 lower),
+      LaunchDynLegoBlock's if/else forms (the original's arms, 5 lower), ShaderCompilerDictionary::Expand's
+      condition accessor (not built) (build/scratch/held/r79*).
   - **Round 78 (2026-12-21).** One Sonnet worker swept the other 187 stub globals that one file uses, file by
     file (all of a file's at once, build, regress): only main.cpp's 14 moved anything (PlayLevel exact); the
     other 34 files, pcapi.cpp's 24 globals among them, changed nothing. Two can't be statics:
