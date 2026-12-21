@@ -2312,6 +2312,17 @@ portable platform layer for Linux.
     GUI_DrawTextTicker (62.5%) passes `&tempBuff` to seven of them (round 73: no gain there, the PS2's
     ticker has no VARIPTR local).
   - **Smoke passed on main** (coverage 2906); AIPathNodeDistanceToPathNode ran 7576 times.
+- **Round 81 (2026-12-21): two Fable workers on the 90%+ band.** 24 untouched functions under 1.2 KB; 43 and 61
+  minutes.
+  - **6496 of 6789 (95.68%, +12); reccmp exact 6054 -> 6063.** Exact: ProcessInputs, FPSPlayer::PickupCounter,
+    SpineResidentManager::RenderCharInst, AIPathCnxControllerCreate, GUIList::Render, charbaseRenderInst,
+    eduiAddGradPickCFG, NuRndrQueueGobjEx, NuFileOpen. Counted without being exact: AddEdgeCollisionToTerrSeg and
+    Creature::UpdateTerrChar (dfequiv proven once the local copies of folded helpers compile to the original's
+    bytes), ClipPolyToPlanes (98.1%). 10 of 24 unchanged.
+  - **Behaviour fix:** levelmgr.cpp's BoxesOverlap tested the boxes the wrong way round (the debug draw only).
+  - **Rounds 79-81 together:** six Fable workers counted 32 of 72 targets; Sonnet rounds 71-78 counted 15 in all.
+  - **Smoke passed on main** (coverage 2929); charbaseRenderInst ran 94500 times, ProcessInputs 28932.
+  - **/nix/store 8.7 GB free** (devbox-gc deleted nothing; see the decision entry).
 - **Round 80 (2026-12-21): two more Fable workers, structural rewrites at 80-90%.** The next 24 under 1.2 KB, game
   code and engine; 76 and 62 minutes.
   - **6484 of 6789 (95.51%, +9); reccmp exact 6046 -> 6054.** Exact: SetPalNtsc, Action_StrafeAttack2,
@@ -7178,6 +7189,12 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
       do not hide a rounding point.
     - **Asked again with the corrected premise,** Chris chose the little-reviewed functions at 85% or more for
       round 61 (Round 61, above).
+- **2026-12-21 (after round 80), asked with the question tool, Chris chose two Fable workers on the 90%+ band**
+  (round 81: 24 untouched functions under 1.2 KB, with rounds 79-80's rules). On the store (9 GB free) he approved
+  deleting only our tree copies; the VM blocks `nix-store --delete`, so he approved one `devbox-gc` run, which
+  deleted nothing (every batch refused: paths Nix keeps alive through keep-derivations). He then asked for
+  `nix-collect-garbage -d`, which the VM also refuses (it can delete host paths on the overlay), and chose to
+  launch the round at 9 GB with the workers' 5 GB stop.
 - **2026-12-21 (after round 79), asked with the question tool, Chris chose two more Fable workers of the same
   shape** (round 80): the next 24 functions at 80-90% under 1.2 KB, with round 79's rules in the brief.
 - **2026-12-21 (after round 78), asked with the question tool, Chris chose a small Fable round** (two workers,

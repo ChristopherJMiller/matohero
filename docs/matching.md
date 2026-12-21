@@ -4346,6 +4346,35 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 81 (2026-12-21).** Two Fable workers on 24 untouched functions at 90%+ (under 1.2 KB) that Sonnet
+    rounds had judged to be MSVC's own choices: 12 newly counted (9 exact, 3 proven or effective), one behaviour fix.
+    - **A local copy of a function the original's linker folded must compile to the original's bytes;** dfequiv and
+      offsetmatch then count its callers despite reccmp's `(2)` naming (we link /OPT:NOICF). levelmgr.cpp's
+      BoxesOverlap had its first two parameters' roles swapped (a behaviour fix: the debug-draw overlap test in
+      AddEdgeCollisionToTerrSeg was inverted; the original's one copy, 0x4a8e80, is `fld [ecx]; fcomp [edx]`), and
+      creature.cpp's VuMtxSetRotY dropped the last column's reload and store-back (0x4053d0). A sweep of the other
+      unannotated copies of folded statics against the original's bytes is worth doing.
+    - **Any `return` inside the arms stops MSVC sharing the exit:** a cascaded epilogue entered at staggered pops
+      with `mov eax, reg` is one `return x` last with every arm nested (AIPathCnxControllerCreate).
+    - **The statement in each arm, which MSVC tail-merges:** `push reg` before a switch and `pop` after the join
+      (eduiAddGradPickCFG, no goto); a `rep movsd` set up between `cmp` and `jne` (charbaseRenderInst, the struct
+      copy in each arm); a global loaded at the loop head rather than the preheader and latch (NuRndrQueueGobjEx,
+      per-arm calls with a path that makes none).
+    - **Write through the member the PS2 names, not a local copy,** when the original merges only the store
+      (GUIList::Render). **A pointer local to a sub-row moves a strength-reduced pointer's bias** to the last field
+      (RenderCharInst).
+    - **`test al, imm` after a dword load is two merged one-bit tests** (ProcessInputs); `static __inline` can stay
+      a call where `__forceinline` inlines (PickupCounter).
+    - **An else arm after the `ret` with a jump back** is a common test after the if/else that the arm threads past
+      (NuFileOpen, with a forward goto).
+    - **Not steered:** scenemgr.cpp's .bss order (declaration order, names, linkage, type); a register parameter
+      loaded in the prologue ahead of calls before its first use (ShaderGenWritePixelShader: only a dead one-pass
+      loop moves it, which the original shows no trace of, so it is not applied; three sibling writers have the
+      same one-instruction residue); a test folded into `test byte ptr [mem]` only in blocks with no float store
+      (NuFadeObjDraw).
+    - **Held:** LoadLevel exact with `volatile float LoadLevelProgress` (a write-only global the original stores
+      back to back, 13 immediate stores, never read: the allow-list's DAT_00652528 pattern; for Chris);
+      ProcessLocatorLOS 98.5% with a file-local forced copy of SceneManager::RayCast (build/scratch/held/r81*).
   - **Round 80 (2026-12-21).** Two more Fable workers on the next 24 functions at 80-90% (under 1.2 KB): 9 newly
     counted (8 exact, plus charbaseAllocInstByCharDef exact as a side effect), 6 more raised, one behaviour fix.
     - **Linkage from the PS2's globals list, both ways:** a file-only global made static lets MSVC keep a
