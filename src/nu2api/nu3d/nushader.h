@@ -250,6 +250,11 @@ struct ShaderCompilerBufferAllocator {
     ShaderCompilerBufferAllocator(int size, bool owns);
     ShaderCompilerBufferAllocator(VirtualStackAllocator &parent, int size);
     ~ShaderCompilerBufferAllocator(void);
+    /* The text itself. ParseFile (0x58e330) reads the pointer through an inline: the original keeps it in
+     * its own register (0x58e3bd mov eax,[esi]; lea ecx,[eax+ebp], and [ecx+eax] at 0x58e3f2). */
+    char *GetBuffer(void) {
+        return buffer;
+    }
     void Resize(int size);
     void AppendBytes(const char *data, int n);
     void WriteBytes(int offset, const char *data, int n);

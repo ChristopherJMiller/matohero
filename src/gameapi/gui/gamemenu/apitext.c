@@ -389,14 +389,7 @@ int FindNearestBreak(unsigned char *txt, int start) {
     for (;;) {
         distance++;
         if ((english && distance > 3 && !ascii) || distance > 10) {
-            if (txt[start] == '~') {
-                if (start > 0 && txt[start - 1] == '~') {
-                    start--;
-                }
-            } else if (start > 0 && txt[start - 1] == '~' && start > 1 && txt[start - 2] != '~') {
-                start--;
-            }
-            return start;
+            break;
         }
         if (before < len - 1) {
             before++;
@@ -421,7 +414,14 @@ int FindNearestBreak(unsigned char *txt, int start) {
             return before;
         }
         if (english && ((c <= 0x7f && !ascii) || (c >= 0x80 && ascii))) {
-            break;
+            if (txt[before] == '~') {
+                if (before > 0 && txt[before - 1] == '~') {
+                    before--;
+                }
+            } else if (before > 0 && txt[before - 1] == '~' && before > 1 && txt[before - 2] != '~') {
+                before--;
+            }
+            return before;
         }
         c = txt[after];
         if ((c == ' ' && txt[after + 1] != '!' && txt[after + 1] != '?' && txt[after + 1] != ';' &&
@@ -440,14 +440,14 @@ int FindNearestBreak(unsigned char *txt, int start) {
             return after;
         }
     }
-    if (txt[before] == '~') {
-        if (before > 0 && txt[before - 1] == '~') {
-            before--;
+    if (txt[start] == '~') {
+        if (start > 0 && txt[start - 1] == '~') {
+            start--;
         }
-    } else if (before > 0 && txt[before - 1] == '~' && before > 1 && txt[before - 2] != '~') {
-        before--;
+    } else if (start > 0 && txt[start - 1] == '~' && start > 1 && txt[start - 2] != '~') {
+        start--;
     }
-    return before;
+    return start;
 }
 
 // FUNCTION: BIONICLE 0x4c4a30

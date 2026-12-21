@@ -28,10 +28,10 @@ ShaderNode *ShaderCompilerBase::ParseFile(const char *data, int length, ShaderCo
         buffer->Resize(len + offset);
     }
     buffer->length = len + offset;
-    strncpy(buffer->buffer + offset, data, len);
+    strncpy(buffer->GetBuffer() + offset, data, len);
     memset(buffer->buffer, ' ', offset);
     for (i = 0; i < offset; i += 100) {
-        buffer->buffer[i] = '\n';
+        buffer->GetBuffer()[i] = '\n';
     }
     {
         ShaderCompilerParser parser;

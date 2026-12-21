@@ -165,40 +165,40 @@ char nurndr_dwa_pool[0x208];
 DEFORMERWEIGHTSARRAY *nurndr_dwaptr_pool[0x800];
 
 // GLOBAL: BIONICLE 0x337a388
-NUGOBJ *nurndr_burst_gobj;
+static NUGOBJ *nurndr_burst_gobj;
 
 // GLOBAL: BIONICLE 0x337a38c
-nurndrburst_fn *nurndr_burst_fn;
+static nurndrburst_fn *nurndr_burst_fn;
 
 // GLOBAL: BIONICLE 0x2cb9fd0
-NUMTX *nurndr_burst_mtx;
+static NUMTX *nurndr_burst_mtx;
 
 // GLOBAL: BIONICLE 0x9e0e50
-NUMTX *nurndr_burst_mtx_base;
+static NUMTX *nurndr_burst_mtx_base;
 
 // GLOBAL: BIONICLE 0x97ee44
-float *nurndr_burst_alpha;
+static float *nurndr_burst_alpha;
 
 // GLOBAL: BIONICLE 0x980e48
-float *nurndr_burst_alpha_base;
+static float *nurndr_burst_alpha_base;
 
 // GLOBAL: BIONICLE 0x97ee40
-int nurndr_burst_count;
+static int nurndr_burst_count;
 
 // GLOBAL: BIONICLE 0x9e1058
-NUMTX nurndr_burst_mtxs[128];
+static NUMTX nurndr_burst_mtxs[128];
 
 // GLOBAL: BIONICLE 0x337a078
-float nurndr_burst_alphas[128];
+static float nurndr_burst_alphas[128];
 
 // GLOBAL: BIONICLE 0x9e0e58
-int nurndr_burst_clips[128];
+static int nurndr_burst_clips[128];
 
 // GLOBAL: BIONICLE 0x616ac4
 int nurndr_burst_max = 128;
 
 // GLOBAL: BIONICLE 0x337a290
-int *nurndr_burst_clip;
+static int *nurndr_burst_clip;
 
 
 /* Resets the renderer's per-frame pools (the body; NuRndrEndScene has its own inlined copy). */
@@ -909,30 +909,20 @@ void NuRndrBurstObjEnd(void) {
 
 // FUNCTION: BIONICLE 0x53ccb0
 int NuRndrBurstObjAdd(NUMTX *wm) {
-    NUMTX *mp;
     NUGOBJ *gobj;
     int outcode;
-    float *ap;
-    int *cp;
 
     if (nurndr_burst_gobj != NULL) {
         outcode = NuCameraClipTestExtents(&nurndr_burst_gobj->min, &nurndr_burst_gobj->max, wm, 0.0f, 0);
         if (outcode != 0) {
             if (NULL != nurndr_burst_fn) {
                 nurndr_burst_fn(NULL, wm, outcode);
-                ap = nurndr_burst_alpha;
-                *ap = nurndr_alpha;
+                *nurndr_burst_alpha++ = nurndr_alpha;
             } else {
-                ap = nurndr_burst_alpha;
-                *ap = 1.0f;
+                *nurndr_burst_alpha++ = 1.0f;
             }
-            nurndr_burst_alpha = ap + 1;
-            cp = nurndr_burst_clip;
-            *cp = outcode;
-            mp = nurndr_burst_mtx;
-            nurndr_burst_mtx = mp + 1;
-            nurndr_burst_clip = cp + 1;
-            *mp = *wm;
+            *nurndr_burst_clip++ = outcode;
+            *nurndr_burst_mtx++ = *wm;
             nurndr_burst_count++;
             if (nurndr_burst_count >= nurndr_burst_max) {
                 gobj = nurndr_burst_gobj;

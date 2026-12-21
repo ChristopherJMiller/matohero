@@ -4469,8 +4469,8 @@ void GUIImage::Load(int set, VARIPTR *Pntr, VARIPTR *End) {
             ((NUMTL *)mtl)->attrib.alpha = alpha;
             ((NUMTL *)mtl)->attrib.atst = 1;
             ((NUMTL *)mtl)->attrib.zmode = 3;
-            ((NUMTL *)mtl)->attrib.utc = clamped;
-            ((NUMTL *)mtl)->attrib.vtc = clamped;
+            ((NUMTL *)mtl)->attrib.utc = clamped != 0;
+            ((NUMTL *)mtl)->attrib.vtc = clamped != 0;
             ((NUMTL *)mtl)->attrib.filter = !unfiltered;
             ((NUMTL *)mtl)->attrib.aref = 0;
             ((NUMTL *)mtl)->attrib.cull = 2;

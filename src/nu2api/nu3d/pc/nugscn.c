@@ -1035,7 +1035,7 @@ static void ReadTexAnimSet(NUFILE fh) {
         base = NuMemFileAddr(fh);
         for (i = 0; i < gscene->numtexanims; i++) {
             tex = &gscene->texanims[i];
-            tex->tids = base + (int)tex->tids;
+            tex->tids = base + (int)gscene->texanims[i].tids;
             tex->succ = NULL;
             tex->prev = NULL;
             for (j = 0; j < tex->numtids; j++) {
@@ -1080,7 +1080,7 @@ static void ReadTexAnimSet2(NUFILE fh) {
     {
         for (i = 0; i < gscene->numtexanims; i++) {
             tex = &gscene->texanims[i];
-            tex->tids = base + (int)tex->tids;
+            tex->tids = base + (int)gscene->texanims[i].tids;
             tex->succ = NULL;
             tex->prev = NULL;
             for (j = 0; j < tex->numtids; j++) {

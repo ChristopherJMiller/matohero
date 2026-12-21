@@ -1101,10 +1101,7 @@ int NuFileRead(NUFILE fh, void *data, int size) {
                 info->buff_length = blocksize;
                 info->file_pos += blocksize;
             }
-            blocksize = info->buff_length - info->read_pos + info->buff_start;
-            if (blocksize >= size) {
-                blocksize = size;
-            }
+            blocksize = (info->buff_length - info->read_pos + info->buff_start) < size ? (info->buff_length - info->read_pos + info->buff_start) : size;
             if (blocksize != 0) {
                 memcpy(datac, info->buff->data + info->read_pos - info->buff_start, blocksize);
             }
