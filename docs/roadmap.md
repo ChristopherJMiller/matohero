@@ -7244,6 +7244,18 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   fable for now and then opus for behavioural equivalency work" (this replaces his first pick, Fable at 80%+ and
   Sonnet below). Every uncounted function not in round 83 is in a list (build/scratch/wrapup/: 13 at 80%+, 16 below);
   each worker gives every target a behaviour verdict (same / fixed / differs) before working the bytes.
+- **2026-12-21 (wrap-up), asked with the question tool after /nix/store filled:** behaviour fixes may lower a
+  score. A change that makes ours do what the original does is applied even if that function's score drops, and noted
+  in the docs; shape-only changes that drop a score stay held (TriggerLoadingPtl as an inline, GoldCanisters -23).
+  Applied at once: Profile::CalcGameCompletion's cheats multiplier rounded to a float (79.4% -> 76.0%; the form drops
+  the original's NumCheats > 0 guard, so the division also runs for NumCheats <= 0, an unused inf) and RenderCapsule's
+  zero x/z really added (37.9% -> 36.7%). Both revertible (ecbe7232).
+  - **The store:** about 7 GB of paths that were not the wrap-up's (ansible, playwright, azure-cli, gcc, go, argocd,
+    talosctl) were registered at 21:06 UTC and the overlay reached 0 free. Chris asked me to free it; devbox-gc's dry
+    run listed 19246 dead VM-only paths (30.8 GB; no dev-shell or system closure among them), but the run freed
+    nothing: every 200-path batch held a dead .drv whose dead referrers were in another batch ("still alive"). The VM's
+    refusal of a direct nix-store --delete was not worked around. Builds still run (the saved profile writes nothing to
+    the store); workers stop at their 5 GB check.
 - **2026-12-21 (after round 82), asked with the question tool, Chris chose two Fable workers on the next 24 small
   functions at 80%+ and research before any /Ob2 change** (round 83: r83c measures /Ob2 per project, no commits).
   Then he asked to wrap the project up, dispatching workers as needed to cover every remaining gap. From round 83
