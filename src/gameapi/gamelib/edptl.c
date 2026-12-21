@@ -4181,7 +4181,6 @@ int edppSaveEffects(char *file, char list) {
     int j;
     int numsounds;
     char listin;
-    char *name;
 
     numeffects = 0;
     numptls = 0;
@@ -4317,17 +4316,10 @@ int edppSaveEffects(char *file, char list) {
                 EdFileWriteFloat(effecttypes[i].torusradius3slot[j].r);
             }
                 numsounds = 0;
-                if (effecttypes[i].sounds[0].id != -1) {
-                    numsounds = 1;
-                }
-                if (effecttypes[i].sounds[1].id != -1) {
-                    numsounds++;
-                }
-                if (effecttypes[i].sounds[2].id != -1) {
-                    numsounds++;
-                }
-                if (effecttypes[i].sounds[3].id != -1) {
-                    numsounds++;
+                for (j = 0; j < 4; j++) {
+                    if (effecttypes[i].sounds[j].id != -1) {
+                        numsounds++;
+                    }
                 }
                 EdFileWriteInt(numsounds);
                 for (j = 0; j < 4; j++) {
@@ -4360,12 +4352,11 @@ int edppSaveEffects(char *file, char list) {
                     EdFileWriteShort(edpp_ptls[i].emitroty);
                     EdFileWriteShort(edpp_ptls[i].emitrotx);
                     EdFileWriteFloat(edpp_ptls[i].offset);
-                    if (edpp_ptls[i].type == -1) {
-                        name = edpp_ptls[i].name;
+                    if (edpp_ptls[i].type != -1) {
+                        EdFileWrite(debtab[edpp_ptls[i].type]->id, 16);
                     } else {
-                        name = debtab[edpp_ptls[i].type]->id;
+                        EdFileWrite(edpp_ptls[i].name, 16);
                     }
-                    EdFileWrite(name, 16);
                     EdFileWriteInt(edpp_ptls[i].trigger_type);
                     EdFileWriteInt(edpp_ptls[i].trigger_id);
                     EdFileWriteFloat(edpp_ptls[i].trigger_var);
