@@ -1416,6 +1416,7 @@ int WavReader::Read(void *buffer, DWORD bytes, DWORD *read) {
     DWORD got;
     int samples;
     int total;
+    int pos;
 
     if (file != NULL) {
         samples = bytes / format.nBlockAlign;
@@ -1423,7 +1424,10 @@ int WavReader::Read(void *buffer, DWORD bytes, DWORD *read) {
             samples = end_sample - current_sample;
         }
         total = format.nBlockAlign * samples;
-        if (SetFilePointer(file, current_sample * format.nBlockAlign + data_start, NULL, FILE_BEGIN) != -1) {
+        // The seek offset is a value of its own: the original multiplies it (0x573668) before
+        // loading data_start (0x57366d) and adds data_start + pos (0x573677).
+        pos = current_sample * format.nBlockAlign;
+        if (SetFilePointer(file, data_start + pos, NULL, FILE_BEGIN) != -1) {
             if (ReadFile(file, buffer, total, &got, NULL) && total == got) {
                 if (read != NULL) {
                     *read = got;

@@ -70,8 +70,10 @@ float nurndr_alpha = -1.0f;
 // GLOBAL: BIONICLE 0x2bb9718
 int nurndr_unk_2bb9718[256];
 
+/* Static: NuHGobjRndrMtxDwa keeps hgobj->num_joints in eax across the store to it (0x53d10a,
+ * 0x53d116, test eax at 0x53d125). */
 // GLOBAL: BIONICLE 0x616a30
-int nurndr_unk_616a30 = 0x1800;
+static int nurndr_unk_616a30 = 0x1800;
 
 // GLOBAL: BIONICLE 0x616a34
 int nurndr_unk_616a34 = 0x4000;
@@ -978,6 +980,7 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
     // GLOBAL: BIONICLE 0x616ad8
     static int hgobj_enabled = 1;
     int rv;
+    NUGOBJ *gobj;
     int i;
     int layer;
     int j;
@@ -1050,7 +1053,10 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
             for (j = 0; j < hgobj->num_joints; j++) {
                 if (hgobj->layers[layer].gobjs[j] != NULL) {
                     NuMtxMulVU0(&mtx, &mtx_array[j], wm);
-                    clip = NuRndrGScnObjClipFlag((NUGOBJ *)hgobj->layers[layer].gobjs[j], &mtx, 0);
+                    /* The argument is a value of its own: the original loads it (0x53d034, and
+                     * 0x53d0a4 below) before the first push (0x53d037, 0x53d0a7). */
+                    gobj = (NUGOBJ *)hgobj->layers[layer].gobjs[j];
+                    clip = NuRndrGScnObjClipFlag(gobj, &mtx, 0);
                     if (clip > 1) {
                         clip = 1;
                     }
@@ -1062,7 +1068,8 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
             for (j = 0; j < hgobj->num_joints; j++) {
                 if (hgobj->layers[layer].blend_gobjs[j] != NULL) {
                     NuMtxMulVU0(&mtx, &mtx_array[j], wm);
-                    clip = NuRndrGScnObjClipFlag((NUGOBJ *)hgobj->layers[layer].blend_gobjs[j], &mtx, 0);
+                    gobj = (NUGOBJ *)hgobj->layers[layer].blend_gobjs[j];
+                    clip = NuRndrGScnObjClipFlag(gobj, &mtx, 0);
                     if (clip > 1) {
                         clip = 1;
                     }
@@ -1080,9 +1087,9 @@ int NuHGobjRndrMtxDwa(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers, NUM
         if (skin_render != 0) {
             if (mtx_done) {
                 nurndr_unk_616a30 -= hgobj->num_joints;
-                skin_mtx = &nurndr_mtx_pool[nurndr_unk_616a30];
                 mtx_done = 0;
                 outcode = 1;
+                skin_mtx = &nurndr_mtx_pool[nurndr_unk_616a30];
                 for (j = 0; j < hgobj->num_joints; j++) {
                     NuMtxMul(&mtx, &hgobj->INV_WT[j], &mtx_array[j]);
                     NuMtxMul(&skin_mtx[j], &mtx, wm);

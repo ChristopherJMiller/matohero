@@ -255,14 +255,16 @@ static VARIPTR cur_char_buffer_end;
 // GLOBAL: BIONICLE 0x6c5f68
 static VARIPTR *cur_char_buffer_ptr;
 
+/* charsys_terr_r, charsys_terr_sy and charsys_terr_off have external linkage on the PS2 (stdump
+ * globals); the original reloads each after a store through cur_char_def (0x4c7b9e). */
 // GLOBAL: BIONICLE 0x608034
-static float charsys_terr_r = 0.3f;
+float charsys_terr_r = 0.3f;
 
 // GLOBAL: BIONICLE 0x608038
-static float charsys_terr_sy = 1.0f;
+float charsys_terr_sy = 1.0f;
 
 // GLOBAL: BIONICLE 0x6c5f80
-static NUVEC charsys_terr_off;
+NUVEC charsys_terr_off;
 
 // GLOBAL: BIONICLE 0x6c5f44
 static char bsa_ext[16];
@@ -1785,19 +1787,23 @@ CHARDEF *charbaseDefineCharacterByName(NUFPAR *fp, char *name, VARIPTR *ptr, VAR
     cur_char_def->succ = succ;
     // STRING: BIONICLE 0x5d9fd8
     cur_char_def->text_base = charbaseStringAlloc("!");
+    cur_char_def->anim_groups = &char_anim_groups[char_anim_group_cnt];
+    cur_char_def->anim_entries = &char_anim_entrys[char_anim_entry_cnt];
+    cur_char_def->anims = &char_anims[char_anim_cnt];
+    cur_char_def->activepoi_base = &char_anim_pois[char_anim_poi_cnt];
+    cur_char_def->jointdefs = &char_joint_defs[char_joint_def_cnt];
+    cur_char_def->poidefs = &char_poi_defs[char_poi_def_cnt];
+    cur_char_def->sem_base = &char_anim_sems[char_anim_sem_cnt];
+    cur_char_def->animflag_base = &char_anim_flags[char_anim_flag_cnt];
+    cur_char_def->animnext_base = &char_anim_nexts[char_anim_next_cnt];
+    cur_char_def->animsfx_base = &char_anim_sfxs[char_anim_sfx_cnt];
+    cur_char_def->animlayer_base = &char_anim_layers[char_anim_layer_cnt];
     rv = cur_char_def;
-    rv->anim_groups = &char_anim_groups[char_anim_group_cnt];
-    rv->anim_entries = &char_anim_entrys[char_anim_entry_cnt];
-    rv->anims = &char_anims[char_anim_cnt];
-    rv->activepoi_base = &char_anim_pois[char_anim_poi_cnt];
-    rv->jointdefs = &char_joint_defs[char_joint_def_cnt];
-    rv->poidefs = &char_poi_defs[char_poi_def_cnt];
-    rv->sem_base = &char_anim_sems[char_anim_sem_cnt];
-    rv->animflag_base = &char_anim_flags[char_anim_flag_cnt];
-    rv->animnext_base = &char_anim_nexts[char_anim_next_cnt];
-    rv->animsfx_base = &char_anim_sfxs[char_anim_sfx_cnt];
-    rv->animlayer_base = &char_anim_layers[char_anim_layer_cnt];
-    cur_char_def->name = (short)(charbaseStringAlloc(name) - rv->text_base);
+    /* The call result is a value of its own: the original keeps it in eax, loads cur_char_def into
+     * ecx (0x4c7b53) and subtracts rv->text_base from ax (0x4c7b5c). rv is copied to edi only after
+     * the last store through cur_char_def (0x4c7b48, 0x4c7b4b). */
+    char *s = charbaseStringAlloc(name);
+    cur_char_def->name = (short)(s - rv->text_base);
     cur_char_def->friction = 0.9f;
     cur_char_def->anim_group_cnt = 0;
     cur_char_def->anim_entry_cnt = 0;
@@ -1813,10 +1819,10 @@ CHARDEF *charbaseDefineCharacterByName(NUFPAR *fp, char *name, VARIPTR *ptr, VAR
     cur_char_def->terr_off = charsys_terr_off;
     cur_anim_group = NULL;
     cur_anim_entry = NULL;
-    cur_char_buffer_ptr = ptr;
-    cur_char_buffer_end = end;
     cur_character_default_blend_time = 0.1f;
     cur_character_default_rate = 24.0f;
+    cur_char_buffer_ptr = ptr;
+    cur_char_buffer_end = end;
     return cur_char_def;
 }
 

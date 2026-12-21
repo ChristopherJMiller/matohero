@@ -195,6 +195,16 @@ void ConvexMesh::ComputeNormals() {
     }
 }
 
+/* The rotation of a normal into world space, written through the reference: with the fields of
+ * the local stored directly, MSVC folds the last scaled component to `fmul [mem]`, where the
+ * original keeps the radius on the x87 stack and pops it (0x5ac2d2..0x5ac2dc, 0x5ac379..0x5ac3a0).
+ * The sums are InlineMtxTransform's (0x5ac25c..0x5ac2b3). */
+static __forceinline void InlineMtxRotate(VuVec &r, VuVec &v, VuMtx &m) {
+    r.z = (m.m[0][2] * v.x + m.m[2][2] * v.z) + m.m[1][2] * v.y;
+    r.x = (m.m[2][0] * v.z + m.m[1][0] * v.y) + v.x * m.m[0][0];
+    r.y = (m.m[0][1] * v.x + m.m[2][1] * v.z) + m.m[1][1] * v.y;
+}
+
 // FUNCTION: BIONICLE 0x5ac1a0
 void ConvexMesh::Render() {
     for (int p = 0; p < NumPolys; p++) {
@@ -211,11 +221,9 @@ void ConvexMesh::Render() {
             NuVecMtxTransform((NUVEC *)&A, (NUVEC *)&Verts[Indeces[first + i]], (NUMTX *)Transform);
             NuVecMtxTransform((NUVEC *)&B, (NUVEC *)vb, (NUMTX *)Transform);
             VuVec N;
-            N.z = (Transform->m[0][2] * Normals[p].x + Transform->m[2][2] * Normals[p].z) + Transform->m[1][2] * Normals[p].y;
-            N.x = Transform->m[0][0] * Normals[p].x + Transform->m[1][0] * Normals[p].y + Transform->m[2][0] * Normals[p].z;
-            N.y = (Normals[p].x * Transform->m[0][1] + Transform->m[2][1] * Normals[p].z) + Transform->m[1][1] * Normals[p].y;
-            A += ScaleBack(N, GetRadius());
-            B += ScaleBack(N, GetRadius());
+            InlineMtxRotate(N, Normals[p], *Transform);
+            A += N * GetRadius();
+            B += N * GetRadius();
             RenderLine(A, B, -1);
             Mid += A;
         }
