@@ -3314,19 +3314,17 @@ void GUIList::Render() {
                 }
             }
             if (horizontal) {
-                float t = (float)current_topmost * ((GUIWindow *)cur_sel)->w;
+                float targetFloatOffset = (float)current_topmost * ((GUIWindow *)cur_sel)->w;
 
-                t = (t - scrollOffset) * 0.4f + scrollOffset;
-                scrollOffset = t;
-                hoffset = 0.0f - t;
-                theGuiMaker->currentDisplay.Top()->x -= t;
+                scrollOffset = (targetFloatOffset - scrollOffset) * 0.4f + scrollOffset;
+                hoffset = 0.0f - scrollOffset;
+                theGuiMaker->currentDisplay.Top()->x -= scrollOffset;
             } else {
-                float t = (float)current_topmost * ((GUIWindow *)cur_sel)->h;
+                float targetFloatOffset = (float)current_topmost * ((GUIWindow *)cur_sel)->h;
 
-                t = (t - scrollOffset) * 0.4f + scrollOffset;
-                scrollOffset = t;
-                voffset = 0.0f - t;
-                theGuiMaker->currentDisplay.Top()->y -= t;
+                scrollOffset = (targetFloatOffset - scrollOffset) * 0.4f + scrollOffset;
+                voffset = 0.0f - scrollOffset;
+                theGuiMaker->currentDisplay.Top()->y -= scrollOffset;
             }
         }
     }
@@ -3337,7 +3335,7 @@ children:
                 if (hoffset + c->x < 0.0f) {
                     draw = 0;
                 }
-                if (hoffset + c->w + c->x > owner->w) {
+                if (c->x + (hoffset + c->w) > owner->w) {
                     {
  float *f = &theGuiMaker->currentDisplay.Top()->x;
  *f = *f - hoffset;
@@ -3354,7 +3352,7 @@ children:
                 if (voffset + c->y < 0.0f) {
                     draw = 0;
                 }
-                if (voffset + c->h + c->y > owner->h) {
+                if (c->y + (voffset + c->h) > owner->h) {
                     goto advance;
                 }
             }

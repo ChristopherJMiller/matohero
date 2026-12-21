@@ -3457,6 +3457,7 @@ int charbaseEvalInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned shor
 
 // FUNCTION: BIONICLE 0x4cb250
 int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval) {
+    CHARANIMSTATE *cas[2];
     CHARANIMENTRY *cae[2];
     NUANIMDATA2 *bsa[2];
     short layerlist[16] = {0};
@@ -3476,16 +3477,19 @@ int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned sh
         mtx_array = global_mtx_array;
         charbaseEvalInst(i, altmtx, mtx_array, &layer_bits, simple_eval);
     }
-    if (altmtx == NULL) {
-        altmtx = &i->mtx;
+    if (altmtx != NULL) {
+        mtx = *altmtx;
+    } else {
+        mtx = i->mtx;
     }
-    mtx = *altmtx;
-    cae[0] = i->cur_state.entry;
-    cae[1] = i->next_state.entry;
+    cas[0] = &i->cur_state;
+    cas[1] = &i->next_state;
+    cae[0] = cas[0]->entry;
+    cae[1] = cas[1]->entry;
     bsa[1] = NULL;
-    times[0] = i->cur_state.time;
+    times[0] = cas[0]->time;
     bsa[0] = NULL;
-    times[1] = i->next_state.time;
+    times[1] = cas[1]->time;
     {
         NUANIMDATA2 *anm[2];
 
@@ -3498,9 +3502,9 @@ int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned sh
             charbaseGetEntryAnims(i, cae[1], &times[1], &anm[1], &bsa[1]);
         }
     }
-    layer_cnt = 0;
     if (layer_bits != 0) {
         lval = 0;
+        layer_cnt = 0;
         do {
             if (layer_bits & 1) {
                 layerlist[layer_cnt] = (short)lval;
@@ -3526,7 +3530,7 @@ int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned sh
                 NUVEC terrpos;
 
                 NuVecMtxTransform(&terrpos, &i->terr_off, &i->mtx);
-                terrpos.y = i->terr_sy * i->terr_r + terrpos.y;
+                terrpos.y = i->terr_r * i->terr_sy + terrpos.y;
                 NuRndrSphereEx(&terrpos, i->terr_r, 0x80800000, i->terr_sy, 0x2000);
             }
             if (charbase_draw_collision != 0) {

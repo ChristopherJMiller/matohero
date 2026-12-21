@@ -18,6 +18,12 @@ GjkFeature FeatureA;
 // GLOBAL: BIONICLE 0x3543600
 GjkFeature FeatureB;
 
+/* The plane's dot product with a corner (PS2: an inlined dot, fDot); the y and z products are
+ * summed first (0x5a7950-0x5a7976). */
+static __forceinline float ClipDot(const VuVec &a, const VuVec &b) {
+    return a.x * b.x + (a.y * b.y + a.z * b.z);
+}
+
 /* The polygon Poly (NumPoints corners) clipped against each of NumPlanes planes (xyz normal,
  * w offset; the inside is where the signed distance is negative); the result goes to Result
  * and the number of corners is returned. */
@@ -32,29 +38,22 @@ int ClipPolyToPlanes(int NumPlanes, int NumPoints, VuVec *Poly, VuVec *Planes, V
     /* As ClipQuadToBoxFace: indexed, each output through OutSet[OutSetSize++] and the crossing
      * point through the operators (the PS2's QminusP and Lamda). The original keeps the count
      * in memory (inc [esp+0x14] at 0x5a7991) and copies the buffer back after the loop
-     * (0x5a7b45). The six products stay named and the signs are compared with != so the two
-     * sums keep the original's grouping, (z + y) + x and (y + z) + x: as single expressions,
-     * or with the original's xor of the two tests (0x5a79cf), MSVC regroups them. */
+     * (0x5a7b45). The two dot products go through ClipDot (the PS2 lists an inlined dot for
+     * each), whose parentheses keep the original's grouping, x + (y + z), under the original's
+     * xor of the two tests (0x5a79cf); an unparenthesised sum is regrouped there. */
     for (char ClipPlane = 0; ClipPlane < NumPlanes; ClipPlane++) {
         VuVec &Plane = Planes[ClipPlane];
         for (int i = 0; i < InSetSize; i++) {
             VuVec &P = InSet[i];
             VuVec &Q = (i + 1 == InSetSize) ? InSet[0] : InSet[i + 1];
-            float Pz = Plane.z * P.z;
-            float Py = Plane.y * P.y;
-            float Px = Plane.x * P.x;
-            float PDot;
-            PDot = Pz + Py + Px;
-            float Qy = Q.y * Plane.y;
-            float Qz = Plane.z * Q.z;
-            float Qx = Plane.x * Q.x;
-            float QDot = Qy + Qz + Qx;
+            float PDot = ClipDot(Plane, P);
+            float QDot = ClipDot(Plane, Q);
             float PSign = PDot - Plane.w;
             float QSign = QDot - Plane.w;
             if (PSign < 0.0f) {
                 OutSet[OutSetSize++] = P;
             }
-            if ((PSign < 0.0f) != (QSign < 0.0f)) {
+            if ((PSign < 0.0f) ^ (QSign < 0.0f)) {
                 VuVec QminusP = Q - P;
                 float Lamda = PSign / (PDot - QDot);
                 OutSet[OutSetSize++] = P + QminusP * Lamda;

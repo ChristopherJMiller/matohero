@@ -979,6 +979,10 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
     memset(&file_info[fp], 0, sizeof(FILEINFO));
     file_info[fp].fh = fp;
     file_info[fp].open_mode = mode;
+    /* The PS2's shape: the length for every mode but write, then the buffering test once for
+     * all three paths (the original's test at 0x56775e, reached from the fp > 0x10 jump at
+     * 0x5675de). Where the PS2 waits on NuFileStatus for mode 3 after the seeks, the original
+     * keeps only the test and leaves for the return (cmp eax, 3; je at 0x567759). */
     if (mode != NUFILE_WRITE) {
         if (fp <= 0x10) {
             while ((len = NuFileSeek(fp + 1, 0, 2)) < 0) {
@@ -986,13 +990,17 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
             file_info[fp].file_length = len;
             while (NuFileSeek(fp + 1, 0, 0) < 0) {
             }
-        }
-        if ((fp > 0x10 || mode != 3) && mode == NUFILE_READ) {
-            file_info[fp].use_buff = nufile_buffering_enabled;
+            if (mode == 3) {
+                goto done;
+            }
         }
     } else {
         file_info[fp].file_length = 0;
     }
+    if (mode == NUFILE_READ) {
+        file_info[fp].use_buff = nufile_buffering_enabled;
+    }
+done:
     return fp + 1;
 }
 

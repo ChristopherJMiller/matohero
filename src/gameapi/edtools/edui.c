@@ -2375,20 +2375,23 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
                 cp->Process = eduicbProcessGreyPick;
                 cp->Render = eduicbRenderGreyPick;
             }
+            if (((EDUIITEM_GRADPICK *)i)->pick) {
+                eduiItemColourPickSetHSV(cp, ((EDUIITEM_GRADPICK *)i)->pick->h, ((EDUIITEM_GRADPICK *)i)->pick->s,
+                                         ((EDUIITEM_GRADPICK *)i)->pick->v);
+            }
             break;
         case EDUI_DATAGRADPICK:
             // STRING: BIONICLE 0x5dbbb4
             cp = eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgCPPress, "Edit");
-            goto add;
+            break;
         default:
             cp = eduiItemColourPickCreate((unsigned int)i, &ed_attr, cbgpcfgCPPress, "Colourpick");
+            if (((EDUIITEM_GRADPICK *)i)->pick) {
+                eduiItemColourPickSetHSV(cp, ((EDUIITEM_GRADPICK *)i)->pick->h, ((EDUIITEM_GRADPICK *)i)->pick->s,
+                                         ((EDUIITEM_GRADPICK *)i)->pick->v);
+            }
             break;
         }
-        if (((EDUIITEM_GRADPICK *)i)->pick) {
-            eduiItemColourPickSetHSV(cp, ((EDUIITEM_GRADPICK *)i)->pick->h, ((EDUIITEM_GRADPICK *)i)->pick->s,
-                                     ((EDUIITEM_GRADPICK *)i)->pick->v);
-        }
-    add:
         eduiMenuAddItem(gpcfg, cp);
         // STRING: BIONICLE 0x5d3694
         eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgAdd, "Add"));
