@@ -2319,8 +2319,8 @@ portable platform layer for Linux.
     charbaseDefineCharacterByName (and charbaseAllocInstByCharDef, counted before), NuHGobjRndrMtxDwa. Counted
     without being exact: do_Pad_flymode_camera (99.0%, a behaviour fix), ConvexMesh::Render (95.1%). Raised:
     FrontEnd::Process 95.2%, Action_StrafeAttack 96.6%, LevelEditor::Load 90.2%. 11 of 24 unchanged.
-  - **Rounds 79-80 together:** four Fable workers counted 20 of 48 functions at 80-90%. Left in that band: 44 (28
-    over 1.2 KB).
+  - **Rounds 79-80 together:** four Fable workers counted 20 of 48 functions at 80-90%. Untouched in that band: 44 (13
+    under 1.2 KB); at 70-80%: 61 (32 under 1.2 KB).
   - **Smoke passed on main** (coverage 2923); AddTerrSegmentsFromSpline ran 548380 times, NuHGobjRndrMtxDwa 93324.
   - **/nix/store is at 9 GB free** (14 GB at round 79's start; the workers' dirty-tree copies and Chris's own use).
 - **Round 79 (2026-12-21): two Fable workers, structural rewrites at 80-90%.** 12 functions each under 1.1 KB, game
