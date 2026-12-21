@@ -1360,39 +1360,35 @@ int NuFileLoadBuffer(char *fname, void *mem, int buffsize) {
     if (curr_dat != NULL) {
         size = NuDatFileLoadBuffer(curr_dat, fname, mem, buffsize);
         nufileloadbuffer_error = 100;
-        if (size != 0) {
-            return size;
-        }
     }
-    nufileloadbuffer_error = 1;
-    if (!NuFileExists(fname)) {
-        return size;
-    }
-    nufileloadbuffer_error = 2;
-    fh = NuFileOpen(fname, NUFILE_READ);
-    if (fh == 0) {
-        return size;
-    }
-    if (nufile_try_packed) {
-        nufileloadbuffer_error = 4;
-        size = NuPPLoadBuffer(fh, mem, buffsize);
-        NuFileClose(fh);
-        return size;
-    }
-    nufileloadbuffer_error = 5;
-    size = NuFileOpenSize(fh);
-    if (size > buffsize || size == 0) {
-        nufileloadbuffer_error = 8;
-        size = 0;
-    } else {
-        nufileloadbuffer_error = 6;
-        while (NuFileRead(fh, mem, size) < 0) {
-            nufileloadbuffer_error = 7;
-            while (NuFileSeek(fh, 0, 0) < 0) {
+    if (size == 0) {
+        nufileloadbuffer_error = 1;
+        if (NuFileExists(fname)) {
+            nufileloadbuffer_error = 2;
+            fh = NuFileOpen(fname, NUFILE_READ);
+            if (fh != 0) {
+                if (nufile_try_packed) {
+                    nufileloadbuffer_error = 4;
+                    size = NuPPLoadBuffer(fh, mem, buffsize);
+                } else {
+                    nufileloadbuffer_error = 5;
+                    size = NuFileOpenSize(fh);
+                    if (size > buffsize || size == 0) {
+                        nufileloadbuffer_error = 8;
+                        size = 0;
+                    } else {
+                        nufileloadbuffer_error = 6;
+                        while (NuFileRead(fh, mem, size) < 0) {
+                            nufileloadbuffer_error = 7;
+                            while (NuFileSeek(fh, 0, 0) < 0) {
+                            }
+                        }
+                    }
+                }
+                NuFileClose(fh);
             }
         }
     }
-    NuFileClose(fh);
     return size;
 }
 

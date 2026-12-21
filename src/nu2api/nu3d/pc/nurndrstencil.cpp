@@ -517,76 +517,73 @@ extern "C" void PCStencilEllipsoid(NUELLIPSOID *e, NUMTX *mtx, NUVEC *ext, float
 // FUNCTION: BIONICLE 0x557900
 extern "C" void PCStencilPols(NUMTX *mtx, NUVEC4 *norms, NUVEC4 *verts, NUVEC *ext) {
     int buf[0x100];
-    _VUMTX *m = (_VUMTX *)(((int)buf + 15) & ~15);
-    _VUVEC *p = (_VUVEC *)((char *)m + 0x40);
+    _VUMTX *m;
+    _VUVEC *p;
     int nfaces, nv;
     NUVEC4 *vp;
-    int vc;
 
+    p = (_VUVEC *)(((int)buf + 15) & ~15);
+    m = (_VUMTX *)p;
+    p += 4;
     NuCameraGetVPCSMtx();
     nfaces = *(int *)&verts->w;
     m->m = *mtx;
-    if (nfaces > 0) {
-        do {
-            p[0].v4 = *norms;
-            p[0].w = 1.0f;
-            NuVec4MtxRotateVU0(&p[0].v4, &p[0].v4, &m->m);
-            if (!((p[0].x * ext->x + p[0].y * ext->y) + ext->z * p[0].z > 0.0f)) {
-                nv = *(int *)&norms->w;
-                vp = verts;
-                if (nv > 0) {
-                    do {
-                        pc_stencil_stat += 6;
-                        p[0].v4 = *vp;
-                        p[0].w = 1.0f;
-                        NuVec4MtxTransformH(&p[0].v4, &p[0].v4, &m->m);
-                        if (nv == 1) {
-                            p[1].v4 = *verts;
-                        } else {
-                            p[1].v4 = vp[1];
-                        }
-                        p[1].w = 1.0f;
-                        NuVec4MtxTransformH(&p[1].v4, &p[1].v4, &m->m);
-                        p[2].x = p[0].x + ext->x;
-                        p[2].w = 1.0f;
-                        p[3].w = 1.0f;
-                        p[2].y = p[0].y + ext->y;
-                        p[2].z = ext->z + p[0].z;
-                        p[3].x = p[1].x + ext->x;
-                        p[3].y = p[1].y + ext->y;
-                        p[3].z = p[1].z + ext->z;
-                        vc = pc_stencil_vertex_count;
-                        pc_stencil_vertices[vc].diffuse = 0xffffffff;
-                        pc_stencil_vertices[vc].x = p[0].x;
-                        pc_stencil_vertices[vc].y = p[0].y;
-                        pc_stencil_vertices[vc].z = p[0].z;
-                        vc++;
-                        pc_stencil_vertices[vc].diffuse = 0xffffffff;
-                        pc_stencil_vertices[vc].x = p[2].x;
-                        pc_stencil_vertices[vc].y = p[2].y;
-                        pc_stencil_vertices[vc].z = p[2].z;
-                        vc++;
-                        pc_stencil_vertices[vc].diffuse = 0xffffffff;
-                        pc_stencil_vertices[vc].x = p[3].x;
-                        pc_stencil_vertices[vc].y = p[3].y;
-                        pc_stencil_vertices[vc].z = p[3].z;
-                        vc++;
-                        pc_stencil_vertices[vc].diffuse = 0xffffffff;
-                        pc_stencil_vertices[vc].x = p[1].x;
-                        pc_stencil_vertices[vc].y = p[1].y;
-                        pc_stencil_vertices[vc].z = p[1].z;
-                        vc++;
-                        pc_stencil_vertex_count = vc;
-                        nv--;
-                        vp += 1;
-                    } while (nv > 0);
-                }
-                p[8].v4 = p[1].v4;
+    for (; nfaces > 0; nfaces--) {
+        p[0].v4 = *norms;
+        p[0].w = 1.0f;
+        NuVec4MtxRotateVU0(&p[0].v4, &p[0].v4, &m->m);
+        if (!(p[0].x * ext->x + p[0].y * ext->y + p[0].z * ext->z > 0.0f)) {
+            nv = *(int *)&norms->w;
+            vp = verts;
+            if (nv > 0) {
+                do {
+                    pc_stencil_stat += 6;
+                    p[0].v4 = *vp;
+                    p[0].w = 1.0f;
+                    NuVec4MtxTransformH(&p[0].v4, &p[0].v4, &m->m);
+                    if (nv == 1) {
+                        p[1].v4 = *verts;
+                    } else {
+                        p[1].v4 = vp[1];
+                    }
+                    p[1].w = 1.0f;
+                    NuVec4MtxTransformH(&p[1].v4, &p[1].v4, &m->m);
+                    p[2].x = p[0].x + ext->x;
+                    p[2].w = 1.0f;
+                    p[3].w = 1.0f;
+                    p[2].y = p[0].y + ext->y;
+                    p[2].z = ext->z + p[0].z;
+                    p[3].x = p[1].x + ext->x;
+                    p[3].y = p[1].y + ext->y;
+                    p[3].z = p[1].z + ext->z;
+                    pc_stencil_vertices[pc_stencil_vertex_count].diffuse = 0xffffffff;
+                    pc_stencil_vertices[pc_stencil_vertex_count].x = p[0].x;
+                    pc_stencil_vertices[pc_stencil_vertex_count].y = p[0].y;
+                    pc_stencil_vertices[pc_stencil_vertex_count].z = p[0].z;
+                    pc_stencil_vertex_count++;
+                    pc_stencil_vertices[pc_stencil_vertex_count].diffuse = 0xffffffff;
+                    pc_stencil_vertices[pc_stencil_vertex_count].x = p[2].x;
+                    pc_stencil_vertices[pc_stencil_vertex_count].y = p[2].y;
+                    pc_stencil_vertices[pc_stencil_vertex_count].z = p[2].z;
+                    pc_stencil_vertex_count++;
+                    pc_stencil_vertices[pc_stencil_vertex_count].diffuse = 0xffffffff;
+                    pc_stencil_vertices[pc_stencil_vertex_count].x = p[3].x;
+                    pc_stencil_vertices[pc_stencil_vertex_count].y = p[3].y;
+                    pc_stencil_vertices[pc_stencil_vertex_count].z = p[3].z;
+                    pc_stencil_vertex_count++;
+                    pc_stencil_vertices[pc_stencil_vertex_count].diffuse = 0xffffffff;
+                    pc_stencil_vertices[pc_stencil_vertex_count].x = p[1].x;
+                    pc_stencil_vertices[pc_stencil_vertex_count].y = p[1].y;
+                    pc_stencil_vertices[pc_stencil_vertex_count].z = p[1].z;
+                    pc_stencil_vertex_count++;
+                    nv--;
+                    vp += 1;
+                } while (nv > 0);
             }
-            verts += *(int *)&norms->w;
-            norms += 1;
-            nfaces--;
-        } while (nfaces != 0);
+            p[8].v4 = p[1].v4;
+        }
+        verts += *(int *)&norms->w;
+        norms += 1;
     }
 }
 

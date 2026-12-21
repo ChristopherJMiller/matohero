@@ -105,14 +105,23 @@ void bgProcAbortAll(void) {
     BGPROCINFO *i;
     BGPROCINFO *nxt;
 
-    for (i = (BGPROCINFO *)NuLstGetNext(bg_list, (NULNKHDR *)bg_active); i != NULL; i = nxt) {
+    /* The loop's back edge lands on a test of i at the top of the body (jne at 0x56b3d9 to
+     * test esi, esi; je at 0x56b3a0), with the test of nxt kept at the bottom: a do/while
+     * whose body starts with its own null test, not a for or while (MSVC rotates those and
+     * jumps past the first test). */
+    i = (BGPROCINFO *)NuLstGetNext(bg_list, (NULNKHDR *)bg_active);
+    do {
+        if (i == NULL) {
+            break;
+        }
         nxt = (BGPROCINFO *)NuLstGetNext(bg_list, (NULNKHDR *)i);
         i->abort = 1;
         if (i->AckFn != NULL) {
             (*i->AckFn)(i);
         }
         NuLstFree((NULNKHDR *)i);
-    }
+        i = nxt;
+    } while (i != NULL);
     if (bg_active != NULL) {
         bg_active->abort = 1;
     }

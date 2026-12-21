@@ -579,6 +579,10 @@ public:
     GUIWindow *GetSelected();
     /* GetSelected's body, for the callers that inline it (defined after GUIWindow). */
     __forceinline GUIWindow *GetSelectedInline();
+    /* SetSelected(int)'s body, for CreateDynamicEntries, which inlines it with index 0
+     * (0x4bd850-0x4bd85d) while GUI_HighlightCurrentToa in another file calls the
+     * out-of-line copy (0x455ff3 calls 0x4bc6c0). */
+    __forceinline void SetSelectedInline(int index);
     void SetUpArrow(GUIWindow *w);
     void SetDownArrow(GUIWindow *w);
     void SetSelected(GUIWindow *w);

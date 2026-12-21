@@ -1096,10 +1096,11 @@ NUMTL *NuMtlFindVariant(NUMTL *forced, unsigned int shader) {
     return NULL;
 }
 
-/* Makes the variants of forced for n vertex shaders that it doesn't have yet. The last
- * argument isn't used. */
+/* Makes the variants of forced for n vertex shaders that it doesn't have yet. Variadic:
+ * the game's callers pass three arguments and NuMtlGetForcedVariant a fourth (the address
+ * of its list cursor, 0x54262f-0x54263e), which nothing here reads. */
 // FUNCTION: BIONICLE 0x542510
-void NuMtlCreateVariants(NUMTL *forced, unsigned int *shaders, int n, void **lnk) {
+void NuMtlCreateVariants(NUMTL *forced, unsigned int *shaders, int n, ...) {
     NUMTLVARIANT *v;
     NUMTL *snext;
     NUMTL *slast;
@@ -1124,10 +1125,11 @@ void NuMtlCreateVariants(NUMTL *forced, unsigned int *shaders, int n, void **lnk
     }
 }
 
-/* The variant of forced for mtl's vertex shader, made if needed. 83%: the original stores
- * the loop variable to its stack slot after each NuLstGetNext, since its address is
- * passed to NuMtlCreateVariants afterwards; ours never stores it
- * (docs/matching.md, open questions). */
+/* The variant of forced for mtl's vertex shader, made if needed. The original stores
+ * the loop variable to its stack slot after each NuLstGetNext (0x5425fd, 0x542629), since
+ * its address is passed to NuMtlCreateVariants afterwards: through the ellipsis, so MSVC
+ * cannot tell that the callee never reads it (with a named fourth parameter it sees the
+ * body in this file and drops the stores). */
 // FUNCTION: BIONICLE 0x5425e0
 NUMTL *NuMtlGetForcedVariant(NUMTL *mtl, NUMTL *forced) {
     NUMTLVARIANT *v;
@@ -1137,7 +1139,7 @@ NUMTL *NuMtlGetForcedVariant(NUMTL *mtl, NUMTL *forced) {
             return v->mtl;
         }
     }
-    NuMtlCreateVariants(forced, &mtl->shader_flags, 1, (void **)&v);
+    NuMtlCreateVariants(forced, &mtl->shader_flags, 1, &v);
     return NuMtlFindVariant(forced, mtl->shader_flags);
 }
 

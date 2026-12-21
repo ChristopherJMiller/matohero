@@ -1851,10 +1851,10 @@ void NuRndrItem(NURNDRITEM *item) {
 
 /* The specular light the last call set: its direction and intensity. */
 // GLOBAL: BIONICLE 0x616a48
-NUVEC specular_dir = {0.0f, 0.0f, 1.0f};
+static NUVEC specular_dir = {0.0f, 0.0f, 1.0f};
 
 // GLOBAL: BIONICLE 0x616a54
-NUCOLOUR4 specular_intensity = {1.0f, 1.0f, 1.0f, 1.0f};
+static NUCOLOUR4 specular_intensity = {1.0f, 1.0f, 1.0f, 1.0f};
 
 // GLOBAL: BIONICLE 0x616ac8
 NUVEC camvec = {0.0f, 0.0f, -1.0f};
@@ -1896,15 +1896,14 @@ int NuRndrSetSpecularLight(NUVEC *dir, NUCOLOUR4 *intensity) {
     result = NuFsqrt(sldir.x * sldir.x + sldir.z * sldir.z);
     if (result > 1.17549435e-38f) {
         md._01 = 0.0f;
-        u = 1.0f / result;
         md._21 = sldir.y;
         md._22 = sldir.z;
-        md._00 = sldir.z * u;
-        md._10 = sldir.y * u * sldir.x;
+        md._00 = sldir.z / result;
+        md._10 = sldir.x * sldir.y / result;
         md._20 = -sldir.x;
         md._11 = result;
-        md._02 = sldir.x * u;
-        result = u * sldir.y * sldir.z;
+        md._02 = sldir.x / result;
+        result = sldir.y * sldir.z / result;
     } else {
         result = sldir.y;
         md._22 = 0.0f;

@@ -303,7 +303,7 @@ float NuRndrItemDistance(NURNDRITEM *item);
  * ours). */
 void NuMtlVariantsInit(int count, VARIPTR *buff, VARIPTR *buffend);
 NUMTL *NuMtlFindVariant(NUMTL *forced, unsigned int shader);
-void NuMtlCreateVariants(NUMTL *forced, unsigned int *shaders, int n, void **lnk);
+void NuMtlCreateVariants(NUMTL *forced, unsigned int *shaders, int n, ...);
 NUMTL *NuMtlGetForcedVariant(NUMTL *mtl, NUMTL *forced);
 NUMTL *NuMtlGetVariant(NUMTL *forced, unsigned int shader);
 

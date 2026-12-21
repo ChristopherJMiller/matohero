@@ -122,7 +122,7 @@ fail:
 // FUNCTION: BIONICLE 0x5355a0
 int ClassEditor::FindNearbyObject(VuVec &Origin, ClassObject &ObjectHndl, ClassObject &CurrentHndl, int RadiusCheck) {
     EdClass *Class;
-    EdClass *NearestClass[5];
+    EdClass *NearestClass[5] = {0};
     EdMember Member;
     VuVec Pos;
     VuVec dv;
@@ -132,12 +132,8 @@ int ClassEditor::FindNearbyObject(VuVec &Origin, ClassObject &ObjectHndl, ClassO
     int objNum;
     float Radius;
     float fMagSqr;
-    void *nearObjects[5];
+    void *nearObjects[5] = {0};
 
-    for (i = 0; 5 > i; i++) {
-        nearObjects[i] = 0;
-        NearestClass[i] = 0;
-    }
     objNum = 0;
     for (ClassId = 0; ClassId < theRegistary.NumClasses; ClassId++) {
         Class = &theRegistary.Classes[ClassId];
@@ -170,15 +166,14 @@ int ClassEditor::FindNearbyObject(VuVec &Origin, ClassObject &ObjectHndl, ClassO
     for (i = 0; i <= objNum; i++) {
         if (nearObjects[i] == CurrentHndl.Object) {
             if (i < objNum - 1) {
-                ObjectHndl.Class = NearestClass[i + 1];
-                ObjectHndl.Object = nearObjects[i + 1];
+                ObjectHndl.Set(NearestClass[i + 1], nearObjects[i + 1]);
                 return 1;
             }
-            break;
+            ObjectHndl.Set(NearestClass[0], nearObjects[0]);
+            return 1;
         }
     }
-    ObjectHndl.Object = nearObjects[0];
-    ObjectHndl.Class = NearestClass[0];
+    ObjectHndl.Set(NearestClass[0], nearObjects[0]);
     return 1;
 }
 

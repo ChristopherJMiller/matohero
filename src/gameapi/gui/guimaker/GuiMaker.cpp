@@ -2010,6 +2010,20 @@ void GUIList::SetSelected(int index) {
     SetSelected((GUIWindow *)w);
 }
 
+__forceinline void GUIList::SetSelectedInline(int index) {
+    GUINamed *w;
+
+    i_selected = index;
+    w = owner->childList.head;
+    for (int i = 0; i < index; i++) {
+        if (w == NULL) {
+            return;
+        }
+        w = w->next;
+    }
+    SetSelected((GUIWindow *)w);
+}
+
 // TEMPLATE: BIONICLE 0x4bb430
 // MemoryPoolAllocator::CreateObject<GUIAction>
 template GUIAction *MemoryPoolAllocator::CreateObject<GUIAction>(MemoryPool<GUIAction> &Pool);
@@ -2326,8 +2340,7 @@ void GUIList::CreateDynamicEntries() {
             for (GUIWindow *w = (GUIWindow *)owner->childList.head; w != NULL; w = (GUIWindow *)w->next) {
                 w->SetState((STATE)1);
             }
-            i_selected = 0;
-            SetSelected((GUIWindow *)owner->childList.head);
+            SetSelectedInline(0);
         }
         int have = owner->childList.m_count;
         GUIWindow *tw = template_win;

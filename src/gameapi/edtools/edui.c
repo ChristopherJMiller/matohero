@@ -1365,13 +1365,14 @@ static int eduicbRenderTexturePick(EDUIMENU *menu, EDUIITEM *item, int x, int y,
         NuRndrLine2di((int)((float)w * ox[i] + (float)x) << 4, y << 3, (int)((float)w * ox[i] + (float)x) << 4,
                       ((y + w) << 3) - 8, col[i], uimtls[UIMTL_SOLID]);
     }
+    y += w;
     h = (int)(NuQFntHeight(system_qfont) * 1.25f) >> 3;
     yoff = (int)(NuQFntHeight(system_qfont) * 0.125f + NuQFntBaseline(system_qfont));
-    NuRndrRect2di(x << 4, (y + w) << 3, w << 4, h << 3, item->attr.bcol[item->highlight], uimtls[ui_bgmtl]);
+    NuRndrRect2di(x << 4, y << 3, w << 4, h << 3, item->attr.bcol[item->highlight], uimtls[ui_bgmtl]);
     NuQFntSet(system_qfont);
     NuQFntSetColour(system_qfont, item->attr.acol[item->highlight]);
     // STRING: BIONICLE 0x5dbb4c
-    NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + ((y + w) << 3), 2, "%1.03f,%1.03f",
+    NuQFntPrintEx(system_qfont, (w + x * 2) << 3, yoff + (y << 3), 2, "%1.03f,%1.03f",
                   ((EDUIITEM_TEXTUREPICK *)item)->x[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f, ((EDUIITEM_TEXTUREPICK *)item)->y[((EDUIITEM_TEXTUREPICK *)item)->which] * 256.0f);
     return h + w;
 }

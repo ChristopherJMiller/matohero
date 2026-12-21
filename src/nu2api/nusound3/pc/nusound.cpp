@@ -280,11 +280,11 @@ int NuSound3Initialized;
 // GLOBAL: BIONICLE 0x34d62d4
 CRITICAL_SECTION SoundSampleCriticalSection;
 // GLOBAL: BIONICLE 0x34d62ec
-NUSOUND_FILENAME_INFO *PCSoundSampleTable;
+static NUSOUND_FILENAME_INFO *PCSoundSampleTable;
 // GLOBAL: BIONICLE 0x34d62f0
 CRITICAL_SECTION SoundVoiceCriticalSection;
 // GLOBAL: BIONICLE 0x34d6308
-int SoundSampleCount;
+static int SoundSampleCount;
 /* The request bits the game fills (one per sample) and their copy the loader thread reads. */
 // GLOBAL: BIONICLE 0x34d630c
 short *PCSoundMixSource;
@@ -731,8 +731,8 @@ extern "C" void NuSoundSetSampleTable(NUSOUND_FILENAME_INFO *nfi, VARIPTR *buff,
     }
     PCSoundSampleTable = nfi;
     SoundSampleCount = 0;
-    for (i = 0; nfi[i].ID != -1; i++) {
-        SoundSampleCount = i + 1;
+    while (nfi[SoundSampleCount].ID != -1) {
+        SoundSampleCount++;
     }
     for (i = 0; i <= 0x3fff; i++) {
         if (i == 0) {

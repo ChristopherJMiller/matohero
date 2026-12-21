@@ -134,8 +134,8 @@ struct ClassObject {
     void *Object;
 
     __inline void Set(EdClass *C, void *O) {
-        Object = O;
         Class = C;
+        Object = O;
     }
     __inline void Clear() {
         Class = 0;

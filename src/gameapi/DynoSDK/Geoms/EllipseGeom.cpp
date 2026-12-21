@@ -36,23 +36,6 @@ void EllipseGeom::Render() {
     RenderEllipse(Position(), Radius, YScale, 0xffff0000);
 }
 
-/* VuVec::operator= expanded: the original inlines it for RayCast's first result and calls the
- * out-of-line copy (0x41d8d0) for the second (0x5aab62). The inlined copy goes through a
- * vector temporary: the original keeps its x and y on the x87 stack (fld at 0x5aab25 and
- * 0x5aab2a) and stores its z and w to the stack (0x5aab32, 0x5aab4f), in the slot the
- * subtraction's result then reuses. */
-static __forceinline void CopyVec(VuVec &d, const VuVec &v) {
-    VuVec t;
-    t.x = v.x;
-    t.y = v.y;
-    t.z = v.z;
-    t.w = v.w;
-    d.x = t.x;
-    d.y = t.y;
-    d.z = t.z;
-    d.w = t.w;
-}
-
 // FUNCTION: BIONICLE 0x5aa980
 bool EllipseGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
     VuVec PminusC;
@@ -92,7 +75,14 @@ bool EllipseGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         }
     }
     if (Flags & RAY_NORMAL) {
-        CopyVec(Result.HitPoint, R.Normal * mint);
+        /* The scaled normal goes through a vector of its own: the original inlines
+         * VuVec::operator= twice here (the product's x and y stay on the x87 stack, 0x5aab25
+         * and 0x5aab2a; its z is stored to the local and read back for the hit point,
+         * 0x5aab32 and 0x5aab39) and calls the out-of-line copy for the normal (0x5aab62).
+         * A value local the PS2 does not list (its operator* is inline, with a local v). */
+        VuVec Hit;
+        Hit = R.Normal * mint;
+        Result.HitPoint = Hit;
         Result.HitNormal = Result.HitPoint - Position();
     }
     return true;
