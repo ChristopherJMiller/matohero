@@ -3683,22 +3683,27 @@ int Creature::ManageAiState() {
     return remove_me;
 }
 
+/* terrchar.cpp's row setter, for the copy of VuMtxSetRotY below. */
+static __forceinline void SetRow(float *r, float x, float y, float z, float w) {
+    r[0] = x;
+    r[1] = y;
+    r[2] = z;
+    r[3] = w;
+}
+
 /* Sets a Y rotation, leaving the matrix's last column alone (terrchar.cpp's static, at
- * 0x4053d0: register arguments; a copy here, the original is not callable from outside). */
+ * 0x4053d0: register arguments; a copy here, the original is not callable from outside).
+ * The original's linker folded the two copies, so this one is written as terrchar.cpp's and
+ * compiles to the same bytes: the last column is reloaded and stored back (0x4053fa fld [eax+0x1c],
+ * 0x405400 fstp [eax+0x1c]; 0x40540d mov edx,[eax+0x2c], 0x405421 mov [eax+0x2c],ecx). */
 static void VuMtxSetRotY(VuMtx *M, int a) {
     float c = NU_COS_LUT(a);
     float s = NU_SIN_LUT(a);
     M->m[0][1] = 0.0f;
     M->m[0][0] = c;
     M->m[0][2] = -s;
-    M->m[1][0] = 0.0f;
-    M->m[1][3] = M->m[1][3];
-    M->m[1][2] = 0.0f;
-    M->m[1][1] = 1.0f;
-    M->m[2][0] = s;
-    M->m[2][1] = 0.0f;
-    M->m[2][2] = c;
-    M->m[2][3] = M->m[2][3];
+    SetRow(M->m[1], 0.0f, 1.0f, 0.0f, M->m[1][3]);
+    SetRow(M->m[2], s, 0.0f, c, M->m[2][3]);
 }
 
 // FUNCTION: BIONICLE 0x40daf0

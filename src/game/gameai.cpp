@@ -709,74 +709,51 @@ AIPATHCNXCONTROLLER_s *AIPathCnxControllerCreate(AIPATHCNXCONTROLSYS_s *sys, AIS
     NUHSPECIAL sph;
     instNUGCUTSCENE *cutscene;
 
-    if (sys == NULL) {
-        return controller;
-    }
-    if (fromnode == NULL) {
-        return controller;
-    }
-    if (tonode == NULL) {
-        goto end;
-    }
-    if (objname == NULL && cutscenename == NULL) {
-        goto end;
-    }
-    if (cutscenename != NULL) {
-        cnx = AIPAthFindPathCnx(aisys, path, fromnode, tonode, &dir);
-        cutscene = theCutSceneManager->FindCutSceneInst(cutscenename);
-        if (cnx != NULL && cutscene != NULL) {
-            AIPATHCNX_ALLOC(controller, sys)
-            if (controller != NULL) {
-                controller->cnx = cnx;
-                controller->dir = dir;
-                controller->cutscene = (struct instNUGCUTSCENE_s *)cutscene;
-                return controller;
+    if (sys != NULL && fromnode != NULL && tonode != NULL && (objname != NULL || cutscenename != NULL)) {
+        if (cutscenename != NULL) {
+            cnx = AIPAthFindPathCnx(aisys, path, fromnode, tonode, &dir);
+            cutscene = theCutSceneManager->FindCutSceneInst(cutscenename);
+            if (cnx != NULL && cutscene != NULL) {
+                AIPATHCNX_ALLOC(controller, sys)
+                if (controller != NULL) {
+                    controller->cnx = cnx;
+                    controller->dir = dir;
+                    controller->cutscene = (struct instNUGCUTSCENE_s *)cutscene;
+                }
+            }
+        } else {
+            shootable = DAT_006517c0->FindShootableByName(objname);
+            puzzle = DAT_006517c0->FindPuzzleByName(objname);
+            GetAIMessage(((GameAI *)DAT_0064dc80)->aimessagesys, objname, NULL);
+            cnx = AIPAthFindPathCnx(aisys, path, fromnode, tonode, &dir);
+            if (cnx != NULL && shootable != NULL) {
+                AIPATHCNX_ALLOC(controller, sys)
+                if (controller != NULL) {
+                    controller->cnx = cnx;
+                    controller->dir = dir;
+                    controller->shootable = shootable;
+                }
+            } else if (cnx != NULL && puzzle != NULL) {
+                AIPATHCNX_ALLOC(controller, sys)
+                if (controller != NULL) {
+                    controller->cnx = cnx;
+                    controller->dir = dir;
+                    controller->puzzle = puzzle;
+                }
+            } else {
+                NuSpecialFind(aisys->scene, &sph, objname, 1);
+                cnx = AIPAthFindPathCnx(aisys, path, fromnode, tonode, &dir);
+                if (cnx != NULL && NuSpecialExistsFn(&sph) != 0) {
+                    AIPATHCNX_ALLOC(controller, sys)
+                    if (controller != NULL) {
+                        controller->cnx = cnx;
+                        controller->dir = dir;
+                        controller->hspecial = sph;
+                    }
+                }
             }
         }
-        goto end;
     }
-    shootable = DAT_006517c0->FindShootableByName(objname);
-    puzzle = DAT_006517c0->FindPuzzleByName(objname);
-    GetAIMessage(((GameAI *)DAT_0064dc80)->aimessagesys, objname, NULL);
-    cnx = AIPAthFindPathCnx(aisys, path, fromnode, tonode, &dir);
-    if (cnx != NULL) {
-        if (shootable != NULL) {
-            AIPATHCNX_ALLOC(controller, sys)
-            if (controller == NULL) {
-                goto end;
-            }
-            controller->cnx = cnx;
-            controller->dir = dir;
-            controller->shootable = shootable;
-            return controller;
-        }
-        if (puzzle != NULL) {
-            AIPATHCNX_ALLOC(controller, sys)
-            if (controller == NULL) {
-                goto end;
-            }
-            controller->cnx = cnx;
-            controller->dir = dir;
-            controller->puzzle = puzzle;
-            return controller;
-        }
-    }
-    NuSpecialFind(aisys->scene, &sph, objname, 1);
-    cnx = AIPAthFindPathCnx(aisys, path, fromnode, tonode, &dir);
-    if (cnx == NULL) {
-        goto end;
-    }
-    if (NuSpecialExistsFn(&sph) == 0) {
-        goto end;
-    }
-    AIPATHCNX_ALLOC(controller, sys)
-    if (controller == NULL) {
-        goto end;
-    }
-    controller->cnx = cnx;
-    controller->dir = dir;
-    controller->hspecial = sph;
-end:
     return controller;
 }
 

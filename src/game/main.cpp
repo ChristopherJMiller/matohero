@@ -500,7 +500,7 @@ void ProcessInputs() {
     } else {
         memset(GamePad, 0, sizeof(GamePad));
     }
-    if ((jpad[0]->paddata & 0xc) == 0 && theCutSceneManager != NULL) {
+    if ((jpad[0]->paddata & 4) == 0 && (jpad[0]->paddata & 8) == 0 && theCutSceneManager != NULL) {
         if (theCutSceneManager->Field0a4 != NULL && (jpad[0]->paddata_db & 0x1810) != 0 && Game.GenFlags[0x4e] != 0) {
             theCutSceneManager->Skip(theCutSceneManager->Field0a4);
         }

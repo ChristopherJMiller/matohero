@@ -872,10 +872,19 @@ int LegoAmount[3] = {1, 5, 25};
 // GLOBAL: BIONICLE 0x605ab8
 static float HealthGlowTime = 0.2f;
 
+/* SetHealth with Regardless set, inlined (its `_Health` parameter is a stack slot; the PS2 lists the
+ * inline's `_Health` in PickupCounter, ProcessGoldMode and ProcessPlayerDeath). __forceinline: with
+ * __inline MSVC leaves PickupCounter's two uses as calls, and the original has none (0x498c89, 0x498ce2). */
+static __forceinline void SetHealthInline(FPSPlayer *p, float _Health) {
+    if (_Health > (float)p->MaxHealth) {
+        _Health = (float)p->MaxHealth;
+    }
+    p->PlayerHealth = _Health;
+}
+
 // FUNCTION: BIONICLE 0x498ab0
 void FPSPlayer::PickupCounter(int CounterType, int Indx) {
     int newHealth;
-    float _Health;
 
     switch (CounterType) {
     case 0:
@@ -927,7 +936,7 @@ void FPSPlayer::PickupCounter(int CounterType, int Indx) {
         } else {
             newHealth += 20;
         }
-        PlayerHealth = (float)newHealth > (float)MaxHealth ? (float)MaxHealth : (float)newHealth;
+        SetHealthInline(this, (float)newHealth);
         if (GlowMode == 0) {
             GlowMode = 2;
             GlowModeTimer = HealthGlowTime;
@@ -935,8 +944,7 @@ void FPSPlayer::PickupCounter(int CounterType, int Indx) {
         PlaySfxById(SfxIdCollectHealth, 0);
         break;
     case 5:
-        _Health = (float)MaxHealth;
-        PlayerHealth = _Health > _Health ? _Health : (float)MaxHealth;
+        SetHealthInline(this, (float)MaxHealth);
         PickupMask(Indx, 1);
         PlaySfxById(SfxIdWearMask, 0);
         break;
@@ -3452,14 +3460,6 @@ void FaceInfo::Process(gamepad_s *GPad) {
 static float GoldPulseTime = 1.5f;
 
 extern int DAT_00652cec;
-
-/* SetHealth with Regardless set, inlined (its `_Health` parameter is a stack slot). */
-static __inline void SetHealthInline(FPSPlayer *p, float _Health) {
-    if (_Health > (float)p->MaxHealth) {
-        _Health = (float)p->MaxHealth;
-    }
-    p->PlayerHealth = _Health;
-}
 
 // FUNCTION: BIONICLE 0x496770
 void FPSPlayer::ProcessGoldMode(gamepad_s *GamePad) {

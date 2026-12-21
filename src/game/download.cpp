@@ -3306,12 +3306,15 @@ int SpineResidentManager::RenderCharInst(NUMTX *FlashMtl, RTLDATA *RtlLights, in
         ProcessLinks();
         for (JIndx = 0; JIndx < 20; JIndx++) {
             VuMtx *Spine = &Parent->Toy.SpineJointsMtx[JIndx];
-            VuMtx *Off = &JointOffsetMtx[JIndx];
             CopyMtx16(&Mtx, Spine);
-            MtxMul(&Mtx, Off, Spine);
-            Mtx.m[3][0] = Off->m[3][0] + Spine->m[3][0];
-            Mtx.m[3][2] = Spine->m[3][2] + Off->m[3][2];
-            Mtx.m[3][1] = Off->m[3][1] + Spine->m[3][1];
+            MtxMul(&Mtx, &JointOffsetMtx[JIndx], Spine);
+            /* The offset's translation row through a pointer of its own: the original adds the rows in
+             * order x, y, z with the table's walking pointer on the row's z (0x429109 fld [ebx-8],
+             * 0x429120 fld [ebx-4], 0x429144 fadd [ebx]); indexed each time, MSVC puts it on y. */
+            float *t = JointOffsetMtx[JIndx].m[3];
+            Mtx.m[3][0] = t[0] + Spine->m[3][0];
+            Mtx.m[3][1] = t[1] + Spine->m[3][1];
+            Mtx.m[3][2] = t[2] + Spine->m[3][2];
             JId = Inst->cd->obj->joint_ixs[JIndx];
             *(VuMtx *)&JointNuMtx[JId] = Mtx;
         }

@@ -7450,8 +7450,11 @@ extern int DAT_006517d4;
 #define CS_MESSAGE(s) (*(char **)((char *)(s) + 0x30))
 #define CS_MAX(s) ((VuVec *)((char *)(s) + 0x10))
 
-/* terrchar.cpp's box overlap test (the original's copy at 0x4a8e80, registers for arguments). */
-static int BoxesOverlap(VuVec *amax, VuVec *bmin, VuVec *bmax, VuVec *amin) {
+/* terrchar.cpp's box overlap test (the original's copy at 0x4a8e80, registers for arguments: the
+ * original's linker folded this file's copy into terrchar.cpp's, so the two are the same code, with
+ * the first argument the lower bound that the second, a maximum, is tested against:
+ * 0x4a8e80 `fld [ecx]; fcomp [edx]`, called at 0x47711d with edx = Min and ecx = the spline's Max). */
+static int BoxesOverlap(VuVec *bmin, VuVec *amax, VuVec *bmax, VuVec *amin) {
     if (amax->x < bmin->x || amax->y < bmin->y || amax->z < bmin->z || bmax->x < amin->x || bmax->y < amin->y || bmax->z < amin->z) {
         return 0;
     }
