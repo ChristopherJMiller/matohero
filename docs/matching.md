@@ -4346,6 +4346,41 @@ exact; `tools/permute.py` automates some of them.
       register the original keeps; every phrasing of `(b & 4) >> 2` gives `shr 2; and 1` where the original has
       `and 4; shr 2`; a bool local or bool-returning helper for a materialised `setge bl; test bl, bl`; the
       PS2's one-loop form where the PC original is unrolled (NuMtlInit).
+  - **Round 83 and the wrap-up's first lists (2026-12-21).** Two Fable workers on the last 23 untouched functions at
+    80%+ under 1.2 KB (15 counted: 10 exact, 5 effective); then the wrap-up (every uncounted function gets one more
+    pass, each with a behaviour verdict first): 9 Sonnet lists so far (6 more counted, 2 behaviour fixes, 52 other
+    functions read against the original and found the same).
+    - **A VuVec copy's form decides registers function-wide:** the member-wise `operator=` and the aggregate
+      `*(_VUVEC *)&a = *(_VUVEC *)&b` make different temporaries; the wrong one renamed two loop registers in
+      LevelManager::GetPointOfInterest (75% against 98%; exact with the aggregate). NewDefaultMove gained 5 points
+      the same way. When the original moves four dwords through one pointer and one scratch register, try the
+      aggregate copy before any statement-order work. A vector copied to a temporary, changed in one field and
+      written back field by field gives the original's register copies around the changed field.
+    - **A matrix row read as `(*Mtx)[3][k]` folds into `[eax+0x34]`;** a `const VuVec &` parameter of an inline (or a
+      reference or pointer local) gives the original's `lea reg, [eax+0x30]` and `[reg+4]`.
+    - **Jump threading:** a flag set in an if/else and tested once after; an arm that returns directly on a second
+      condition is laid out after the `ret` (GUI_WaitForKeyPress).
+    - **Only a class-member inline recomputes `&local` after its call** (`lea` after the call, DynDebris::Render's
+      VuMtx::NonAlignedCopy); a non-static free inline goes cdecl.
+    - **Store order inside an inline chooses its constants' registers in every caller** that inlines it
+      (DownloadManager::BGPostRequest and UpdatePermCreatures).
+    - **A member read once and used across calls is a local** (CUT_FindCharacters: `cutchar->name` held in edi; no
+      zero register hoisted); an address taken before the first store through it changes the store order.
+    - **A min's operand order:** `cmp; jge` to the second arm means `PCMIN(first, second)` with the first compared
+      (SoundQueue::FillBuffer).
+    - **Use weights:** a throwaway use of a variable in a `permute.py --try` body quickly shows whether a register swap
+      is a weight tie. xCutscene's tie was broken by the charinfo store written in both arms, which MSVC merges into
+      the original's one store (round 81's tail-merge rule; applied as revertible).
+    - **/Ob2 is per file:** every project is /Ob1 (each calls functions /Ob2 would inline); edui.c alone is built /Ob2
+      (FILE_FLAGS in tools/build.py), which made eduiMenuProcess exact.
+    - **Behaviour fixes:** FPSPlayer::Render (a GlowMode other than 1-3 sets HitFlash, 0x494314) and SmartTextEx (the
+      wrapped line breaks after the width test, 0x4c4da4 and 0x4c4e67).
+    - **Differential emulation:** build/scratch/equiv/ runs the original's bytes and ours in a small capstone
+      interpreter on the same inputs; NuPPUnpack gave identical output on 2300 RNC streams (integer code, up to the
+      first call).
+    - **Tools:** reccmp fails with "Failed to find a match at address" when a statement is put between a `// STRING:`
+      comment and its literal; an empty permute.py output means `flock -n` did not get the lock; slots.py's "ours"
+      side can misread large frames (ProcessCreatureLOS, ManageAICreatures).
   - **Round 82 (2026-12-21).** Two Fable workers on the next 24 untouched functions at 90%+ (under 1.2 KB), and one
     Sonnet worker on the unannotated copies of helpers the original's linker folded: 13 of the 24 newly counted (6 exact,
     7 counted without being exact), LoadLevel counted as assumed, two behaviour fixes; the sweep found no copy that differs.

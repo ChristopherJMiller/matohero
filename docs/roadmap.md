@@ -2319,6 +2319,25 @@ portable platform layer for Linux.
   PCShaderSetMaterialParameters 6.8 million each, AISysCharacterTestPathCnx 3.2 million). The 117 that did not run
   are the equivalence phase's first concern: the route never reaches them (lists in
   build/scratch/smoke-all-r83-*.txt).
+- **Round 83 (2026-12-21): two Fable workers on the last small 80%+ functions, the /Ob2 research, and the wrap-up's
+  first lists.** r83a (11 game functions, 87 minutes) and r83b (12 engine functions, 65 minutes); r83c (Sonnet) on
+  /Ob2. The wrap-up (Chris, during the round) started alongside: Sonnet lists F04 and S01-S07, S10 so far.
+  - **6531 of 6789 (96.20%, +21); reccmp exact 6070 -> 6086.** Round 83 counted 15 of 23. Exact:
+    GUI_WaitForKeyPress, LevelManager::GetPointOfInterest, ClassEditor::FindNearbyObject, EllipseGeom::RayCast,
+    GUIList::CreateDynamicEntries, NuRndrSetSpecularLight, NuMtlGetForcedVariant, NuFileLoadBuffer,
+    NuSoundSetSampleTable, bgProcAbortAll. Counted without being exact: xCutscene 99.7% (the per-arm store applied
+    by me, revertible), eduicbRenderTexturePick 99.7%, NuConfigWrite 99.6%, PCStencilPols 98.5%, DynDebris::Render
+    98.4%. eduiMenuProcess became exact with edui.c at /Ob2 (Chris).
+  - **The wrap-up's lists counted 6:** AmbSfxMgr::CheckSplines, DayNightStuff::Process,
+    LevelManager::FindPointsOfInterest, CUT_FindCharacters exact; Creature::UpdateHitTargets 98.0% (from 56.4%) and
+    Camera::CalcPlayerCamera 88.5% counted as effective. Two behaviour fixes (FPSPlayer::Render, SmartTextEx).
+    81 behaviour verdicts so far (build/scratch/wrapup/verdicts.txt): 2 fixed, none left differing.
+  - **Rounds 79-83 together:** ten Fable workers counted 60 of 119 targets. Sonnet's wrap-up lists count 0-2 each.
+  - **Held for Chris:** Geom.cpp at /Ob2 (r83c: +1 counted, no loss); RoodakaMove's spline helper (94.2%, no PS2
+    trace); drawSquare's natural vertex order; VFX_Process arm order (s01).
+  - **Smoke passed on main** (coverage 2946). The first recount was taken while I fast-forwarded main mid-build and
+    showed 42 functions gone; the clean rebuild showed none.
+  - **/nix/store 7.1 GB free.**
 - **Round 82 (2026-12-21): two Fable workers on the 90%+ band and a Sonnet sweep of folded-helper copies.** The next
   24 untouched functions under 1.2 KB, game code and engine (74 and 54 minutes); the sweep took 5 minutes.
   - **6510 of 6789 (95.89%, +14); reccmp exact 6063 -> 6070.** Exact: LevelManager::ProcessContextMovement, CalcLevelProgress and FindSplineGrowables,
