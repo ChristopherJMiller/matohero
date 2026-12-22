@@ -3408,6 +3408,9 @@ exact; `tools/permute.py` automates some of them.
     - *One shared compare tail.* `WithinConnection` +6: the original's arms jump into one `fcomp [result]; jne`
       with `r1*r1` or `r2*r2` on the x87 stack. Each arm sets the PS2's `result` and `d`, then one
       `if (d >= result) {...}` follows the if/else tree (`>=` keeps the NaN arm; `d` stays in st0, unspilled).
+      (Corrected 2026-12-22, equivalence phase e12: it does not. MSVC stores a float local set in several arms and
+      read after they join, so `d` was rounded before the compare where the original keeps the product on the x87
+      stack, 0x4dbe20-0x4dbe2e. Each arm now compares its own product, 89.1% -> 80.9%, a behaviour fix.)
     - *A reference local.* `Action_PlayMusic` 90% to 98%: the PS2's `float &sfx_id = processor->action_data4`,
       live across the early `return 1`, gives the original's load of `processor` before the test.
     - *Block scope.* `LevelManager::ResetPuzzle` 66% to 82%: `i = 0` inside the nested block where the PS2 has
@@ -3819,7 +3822,11 @@ exact; `tools/permute.py` automates some of them.
       gives the same value there. A product or sum grouped differently still gives a different value.
       D3D does not set the other threads (the background loader in bgproc_pc.c, the sound workers), but the
       code they run has no rounding-point difference from the original (checked after round 60: the hook
-      trace's offmain.txt and `fgroup.py --rounding`).
+      trace's offmain.txt and `fgroup.py --rounding`). (Corrected 2026-12-22, equivalence phase e14: that check
+      judged only paired sums and products. IndexLights, on the loader thread, stored a quotient to a float local
+      before its int conversion where the original truncates the x87 value, 0x4ec1d2-0x4ec1e7; above single
+      precision that can change the cell count. Off the main thread every rounding point matters; the 46 uncounted
+      functions seen there are listed in build/scratch/equiv/offmain-uncounted.txt.)
     - **`fgroup.py --products` follows the x87 stack through forward jumps** to code reached only by jumps that
       agree on its depth. A stored and reloaded product is counted again at each reload, so one function can
       show many unpaired copies of one chain; the product is judged once, at its store.
@@ -6999,6 +7006,196 @@ exact; `tools/permute.py` automates some of them.
   In `NewCopyAnims` the trigger loop spills its saved animation to the parameter's slot.
   The rigid loop's saved animation uses another slot. Reusing `stateanim` gave the rigid
   loop's slot; a separate `enableanim` gave the parameter's.
+
+## Behaviour equivalence (2026-12-22)
+
+The equivalence phase (docs/roadmap.md) asked of each uncounted function: given the same memory, arguments and
+callee results, does ours make the same calls with the same arguments, write the same values to the same places
+outside its frame, take the same branches and return the same value as the original? Register allocation, slot
+numbering, instruction selection with the same result, block layout and the scheduling of independent work are
+free. The method and checklist are in build/scratch/briefs/behaviour.md; the verdicts in
+build/scratch/equiv/verdicts-*.txt. What was found, by class, with the source form that gives the original's
+behaviour:
+
+- **Statement order from the automated searches.** Variant-search and permuter-batch commits reordered statements
+  for score, and some moved a store through one pointer past a read through another that may alias it. MSVC does
+  not move a store past a read that might alias it, so such an order comes from our source. Examples:
+  `AddVariableShotDebrisEffectTimed5` (`dkey->toffy = pos->y; dkey->toffx = pos->x;`, where the original goes x,
+  y, z, 0x4e65c2-0x4e65d6), `CreatureRoomStuff::Process` (two stores through the reloaded player pointer,
+  0x432357, 0x432364), `Creature::Creature` (reads through `cdata` across stores through `this`,
+  0x40ef6b-0x40ef86), `ReadTexAnimSet` (0x54a2f8-0x54a30b). The fix is the original's statement order. To find
+  them, read each such commit's hunks in the function (`git show C -- FILE`); e10's events.py `--loads` lists the
+  read-through-A, store-through-B pairs. They turned up in 3 of r02's 10 functions.
+  - Store order is behaviour only where a source read could overlap the destination. When every source is in the
+    function's own frame, or a global read before the stores (`BezierLinePos`: `*pos = pnts[5]`;
+    `NewStatusBoss3D::Process`), no order is observable: "same", with the original's order held if it costs score.
+  - MSVC does interleave stores to known-disjoint offsets off one base: `AIMoveToDestination`'s
+    `goalp = tgtp; goalr = 0;` comes out goalp.x, goalr, goalp.y, goalp.z (e11). Check the source before calling an
+    order ours.
+  - Loads kept across a call where the original reloads, or moved past one, with a callee that writes no memory
+    (SetCutscene's NuStrIStr, MapRoomStuff::Process's NuSpecialGetDrawMtx): the same values today. Chris accepted
+    them as the same behaviour (2026-12-22), recorded as places a hook that makes the callee write would expose.
+- **Rounding points: a value stored and reloaded on one side and kept on the x87 stack on the other.**
+  - A float local set in several arms and read after they join is stored (`WithinConnection`, 0x4dbe20-0x4dbe2e:
+    the original's arms jump into one `fcomp` with the product on x87). Write the compare in each arm.
+  - A float local between a quotient and an int conversion, `t = a * 16 / b; z = (int)t;`, stores and reloads t;
+    the original truncates the x87 value (`IndexLights`, 0x4ec1d2-0x4ec1e7). Convert the expression.
+  - `v.x = v.x * (1.0f / m); v.y = ...; v.z = ...` stores the shared reciprocal and reloads a rounded copy for y and
+    z (`PickupManager::Process`, 0x48e1ea-0x48e219); `v *= 1.0f / m` keeps it on x87 (the PS2's extra `float s`
+    marks the inline). `t = d; if (t == 0.0f) t = 1.0f;` spilled the CSE'd `1 / t` (`Action_RoodakaMove`,
+    0x445415-0x445444); `t = d == 0.0f ? 1.0f : d;` kept it on x87. Look for `fld st(0)` after an fdiv in the
+    original.
+  - Locals copied from values just stored with `fst` (`dz = pnts[7].z`) were stored and reloaded
+    (`NuLgtLaserDraw`, 0x54d656-0x54d666).
+  - Vector forms decide which components round. `D.c = D.c * 3 + P.c` per component kept the products on x87 where
+    the original rounds `D.z * 3` (`FPSPlayer::Render`, 0x49456e-0x494596): `D *= 3; D += P`, as components.
+    `Rel.c = a.c - b.c + o.c` missed a rounding point (`Creature::UpdateAiJump`, 0x406ff4): the three differences
+    first, then `Rel += o`. `VuVec B = X; B *= s;` kept x on x87 and rounded y and z as the original
+    (`WeaponManager::ProcessBullets`, 0x4b2d7f-0x4b2e2e). `Creature::NewDefaultMove`: the three products first, then
+    the adds (0x40e6a3, 0x40e6bd).
+  - Statement order decides which floats stay on the x87 stack. A variant search put p.y first in some arms of
+    `PCStencilCylinder`'s switch, and MSVC then homed p.y in memory in every arm (0x5565cd, 0x5566cd, 0x556922).
+    The sign: the loop entry loads fewer x87 values than the original's. Count stack stores per switch arm.
+  - A loop rewrite can add one: a permuter batch's `if (c) do {...} while (c)` for `while (c) {...}` made MSVC round
+    a float field through a temporary every iteration where the original stores once after the loop
+    (`charbaseUpdateInst`, 0x4c9d74-0x4c9daa, 0x4c9e16).
+  - The other way round: `(float)(a - b)` compiles to no code, so where the original rounds such a value
+    (`fstp [slot]; fld [slot]` before a compare) the source had a float local (`VFX_UpdateSystems`, 0x4cfc52-0x4cfc5d:
+    the PS2's block-scoped `time_passed`). The original's `fld; fmul; fst e; fadd st, st(n)` and a later `fld e`
+    come from `a = expr + x; e = expr; ... b = e + y;`; `e = expr; a = e + x;` rounds e first (`PCStencilCylinder`).
+  - A value the original stores with `fst [esp+N]` right after computing it and reloads for one use, while nearby
+    uses take the x87 copy, is a CSE'd temporary of an expression the source wrote several times
+    (`NuCameraBuildClipPlanes`' camera dot: `fst [esp+8]` at 0x538964, reloaded for NearFarPlanes._30 at
+    0x5389a7-0x5389b1, the x87 value for NearPlane.w and _31). Write the expression at each use, as the PS2's inlined
+    helper does (its stdump lists three inlined fDot locals), not one named local: MSVC evaluates it once and gives
+    the temporary the original's stack home (D01, 84.6% to 89.3%). A `__forceinline` helper for it left an
+    out-of-line copy in this build (NuCameraClipDot in the map): don't use one there.
+  - On the main thread (single precision) these differ only in exponent range; off it they can change a result
+    (the 46 uncounted functions seen there: build/scratch/equiv/offmain-uncounted.txt).
+- **Groupings.** MSVC regroups unparenthesised chains: `(a + b) * radius * _33` became `(a * _33) * radius`
+  (`NuWindUpdateArray`, 0x5644e6-0x5644fa); a long sum with a running accumulator, `x = p1 + ... + p6 + x`, is not
+  evaluated left to right (`DynoScene::SolveConstraints`, 0x598278-0x5982a6); moving float statements regrouped an
+  unrelated sum (`TargetManager::HitTarget`). Parenthesise to the original's grouping and rerun fgroup after every
+  statement move. A sum inside a loop MSVC unrolls is grouped differently in each copy, following which term
+  coalesces into the destination's slot (`FindBestSplineKVal`, 0x4a45e6-0x4a480c; `rtlGetFogSet`, 0x4ee2ee): check
+  every copy. Term swaps often compile alike in all orders and parentheses force one grouping on all copies; a
+  `__forceinline` helper, where the PS2 lists an inline, gave FindBestSplineKVal's per-copy mix. No form gives
+  rtlGetFogSet's.
+- **Signed zero.** MSVC rewrites `-a + -b` as `-(a + b)` and `x + -y` as `x - y`, through casts and inline helpers.
+  Where the original has an `fchs` per term (`FullReflect`, 0x521ae0, 0x521ae8, 0x521af2), `((-a) - b) - c` gives
+  its value for every non-NaN input; the merged form gives -0.0 for +0.0 on exact cancellation. A helper the
+  original calls and ours inlines can differ the same way, because the call rounds its argument
+  (`ClosestPointsLineLine`'s Clamp01, 0x5a42ce-0x5a42d9; MSVC's choice of call site is not steered by source). A
+  lone signed-zero difference can also be a missing rounding point: the original's store flushes a value inside x87
+  range but below float range to -0.0, and -0.0 + 0.0 gives +0.0, where ours adds the unrounded value and the store
+  of the sum gives -0.0 (`NuCameraBuildClipPlanes` at 0x5389b1, difftest's 13 of 1000 runs).
+- **Unset w words.** VuVec operators leave w unset. An inlined `a + b` temporary leaves w unwritten in its own slot
+  where the original builds it in a's slot (w = a.w): `a += b` reproduces that (`ProcessBullets`' fxMtx.m[3][3],
+  0x4b331c-0x4b3383). Follow the original's integer copy of w back to its source slot. A slot permutation can change
+  a w padding word too: harmless only if no callee reads w.
+- **Control flow.**
+  - An `} else {` that closes a different `if` than its indentation shows ran a whole arm on the wrong condition
+    (`AIFollowPathAwayFromDestination`, 0x4e001d -> 0x4e0241, 0x4e0150 -> 0x4e0266), a gameplay difference two
+    earlier "same" verdicts missed. Trace every conditional jump to its target on both sides.
+  - Re-testing the chosen value after an if/else that picks it (`if (letter[0] == 0xa3)`) merges paths the original
+    keeps apart (`GUI_DrawTextTicker`, 0x463f4a, 0x464092, 0x46409a -> 0x463f50).
+  - A loop counter's value after the loop replaced by the loop's bound (`arr[bound - 1]` for `arr[n - 1]`):
+    different when the bound is <= 0 (`charbaseInit`, 0x4cbb70-0x4cbbb4).
+  - A guard on the wrong pointer: `ManageAICreatures` tested cinfo where the original tests aicreat, the pointer the
+    arm reads (0x41c8b6).
+  - A dropped `y += h` after a print line (the original's lone `add esi, edi`, `edrtlDrawRTLInfo` 0x4f3253): check
+    each print block's y update.
+- **The wrong variable.** A callee copied an argument into an out-struct (NuMtxCalcCheapFaceOn puts pos into
+  face._30) and the original read the copy; ours read a different, plausible source (rot, without the item's
+  translation) and drew every face-on sprite displaced (`PCRndrDrawItemFaceOn`, 0x55a250-0x55a456). The sign: fgroup
+  paired none of the function's sums and products. Check which local each `fld` reads by its frame offset.
+- **A missing store into a stack struct passed by pointer:** `GetManifoldTriangleBox`'s `BoxF.Radius = 0` before
+  ClipFeatures (0x5b1d63). fgroup, nanarm and difftest don't see it: compare the stores between the last call and the
+  consuming call by hand.
+- **Linker-folded call targets.** The original links with identical-function folding, so per-file static helpers
+  resolve to one shared copy: `VFX_Render` calls debris.c's 0x4e35d0/0x4e36c0 where ours calls vfx_sys.c's own
+  copies, and the folded NuMtxCopy at 0x414140 stands for many. Our /OPT:NOICF link gives the same values, but a hook
+  on the original's address misses those calls. Chris chose to turn on folding for our link (2026-12-22, unit i01).
+- **The original's own oddities are the reference.** `FogPalCalc` writes FogPal[256], one past the array, as the
+  original does; the global after it differs per link (glass_mtl at 0x651d88 in the original, glass_spec_mtl in
+  ours): note it in the verdict. A table const in the original's .rdata (nuanimv3.c's CurveSetMask, 0x5e02dc) is a
+  `static const`; ours in .data reads the same but fooled difftest.
+- **A store issued among a call's pushes** is addressed relative to the pushes still outstanding:
+  `DynoScene::RayCast`'s `[esp+0x28]` at 0x598f5a is ClosestBody's `[esp+0x18]`, the round-30 "uninitialised read"
+  (docs/roadmap.md).
+- **Levers found on the way** (score, not behaviour): an initialiser hoisted above the test whose block alone reads it
+  (`RowMoveTowards`' fromnodeix before the nextcnx test, 0x4de581, 95.3% to 96.9%); globals only one function reads
+  made file-local, so it loads them ahead of the record stores as the original (`NuRndrGScnObjClipFlag`, 93.4% to
+  97.9%); a position copied into a matrix row as one four-word copy before `w = 1` (`WaterArc::Render`,
+  0x4adee7-0x4adeff, 82.7% to 97.2%). Restoring the original's store order raised some re-check targets
+  (`HingeJoint::AddConstraints`: C[4].J2a before C[4].c, 0x5ae058-0x5ae07f, 71.0% to 75.1%): worth collecting for a
+  later pass on the bytes.
+
+Tool gaps, and what to do instead:
+
+- **fgroup:** an UNKNOWN or unpaired entry is unchecked, not same. `--products` said 30/30 SAME on
+  `NuWindUpdateArray` and listed the regrouped three-factor chain only as UNKNOWN-unpaired; plain fgroup said 19 SAME
+  on `SolveConstraints` with the wrong sum among its unparsed ones; two-term sums go unpaired, and three-factor
+  products can. `--products` counts only products of three or more factors, so "0 paired" in a function full of
+  two-factor products is expected and checks none of them. `--rounding` judges only paired sums, so a rounding
+  point inside an unparsed or unpaired entry shows as 0 ROUNDING-DIFFERENT (r02, r03), and it did not report
+  PCStencilCylinder's homed p.y. Read every unparsed and unpaired store by hand (grep `fstp`/`fst` in the side.py
+  dump). fgroup and nanarm also mis-pair when if/else arms join at one store (long UNKNOWN cascades), and fgroup
+  calls `a - b` against `a + (-b)` DIFFERENT.
+- **nanarm:** where the original's arms jump into one merged compare (WithinConnection, AISysGetPathPos), its
+  entries stay UNKNOWN or unpaired: read those compares by hand.
+- **dfequiv:** its per-block x87 expressions showed SolveConstraints' grouping, but it misreads push order
+  (CalculateRightIntersection's "effect differs" at 0x4ddb61) and dead-register copies (RowMoveTowards' ecx), and
+  reports UNPROVEN for one value kept in two registers against one and for some pairings after a store (e04). Its
+  UNPROVEN point is often a real difference, sometimes a model gap.
+- **side.py** (build/scratch/equiv/side.py, the whole function aligned): it reads the stream cache
+  `tools/fgroup.py 0xADDR --fresh` writes, so rerun that after every rebuild (e18 was misled by a stale one). Its
+  difflib alignment can pair the wrong instructions on long similar chains: read each column alone before concluding.
+  It shows only our jump tables: decode the original's from its `jmp [reg*4+X]` operand.
+- **callsets.py, pushdiff.py, branchscan.py** read build/report.json: rerun reccmp after each rebuild (e15).
+  callsets.py needs build/offset_identical.json. branchscan decodes past the last `ret` into switch tables (spurious
+  jp/jnp/jbe leads).
+- **norm.py** (build/scratch/wrapup/norm.py) compares instruction multisets and is blind to order: use it only to
+  tell a reccmp alignment artifact from a real score drop (`NuRndrBurstObjEnd`: 92% to 61%, normalised residue 5 to 1
+  instruction).
+- **difftest.py:** its DIFFERS lines include artifacts:
+  - a stubbed callee against a helper the other side inlines (HitTarget: same with `--exec`), and a pure leaf call
+    MSVC sinks past others (BinkTexturesCreateTiled's BinkRoundSize after malloc and memset);
+  - an unset VuVec w; a layout-dependent random pointer; a random pointer that lands in the image's range, where each
+    side reads its own image (PCRndrDrawItemSkin's item+0x20); a table const in the original's .rdata but in our
+    .data (filled at random in ours only; ANI_SimpleAni3PlayerV4Joint_Blend);
+  - raw indirect calls: through random memory, the stub's pop guessed from the push count (xAnimEntry); and a raw
+    call whose cdecl `add esp` is scheduled after a stack load or merged into a later call's cleanup, so the stub pops
+    the arguments itself and esp ends skewed (NuAnimBuffEvaluate_3); a char argument pushed as a dword with stale
+    upper bytes the callee never reads (xAnimGroup, NuFParGetWord -> NuStrChr). D01's scratch fix for the last two is
+    build/scratch/equiv/difftest-d01-experiment.diff (tools/difftest.py is unchanged);
+  - stale contents of out-only parameters and dead slots in its "local differs" residues: check whether the callee
+    writes before it reads, and whether the original ever stores the word (TerrainCharacter::Move;
+    HingeJoint::AddConstraints, whose original never stores W2.z to LeverB's slot, while PlaneSpace overwrites all
+    of P before reading it).
+  - It numbers arguments from 0 and skips stack stores. Coverage can be thin: check the "compared" count (22 of 1000
+    runs for UpdatePartEmits is no evidence). Extended-precision-only differences matter only off the main thread.
+    Its "same" never replaces the read.
+
+New tools:
+
+- **tools/difftest.py** (t01, af165d51) runs the original's code and ours under unicorn on the same random inputs and
+  compares calls, non-stack stores and returns by the original's addresses, at single and extended x87 precision,
+  with callees stubbed (`--exec` runs counted and one-side-only callees for real). Report-only. From the workspace
+  root, after a build and a fresh report.json:
+  `nix develop /home/dev/Repos/matohero-worktrees/.devshell-profile --command
+  /home/dev/Repos/matohero/build/scratch/equiv-venv/bin/python3 tools/difftest.py 0xADDR --all-diffs < /dev/null`.
+  A DIFFERS line names the original's site: read it and say in the verdict whether it is real or a known artifact.
+  The survey of the 253 uncounted functions is build/scratch/equiv/difftest-results.txt.
+- **Scratch helpers** (build/scratch/equiv/): side.py; jt.py SIDEFILE (only the jumps whose targets don't pair);
+  jmpmap.py (every jump whose target lands on a different aligned instruction); emu.py and fuzz.py (s10's integer
+  interpreter and its NuPPUnpack driver); e03-tools/ (varc.py: N variants of a marked block in one cl run; ordiff.py:
+  an ordered side.py diff with registers and slots normalised; slotmap.py); e05-tools/ (x87sum.py, x87all.py:
+  per-store expression walks; kv.py: N variants in one cl run; proxy.py: a quick score proxy); e10-tools/ (events.py:
+  an ordered diff of calls, jcc and non-stack loads and stores; jumps.py); e17-tools/ (x87emu.py, a differential
+  x87 emulator of both binaries at 24-bit rounding, and cyl_fuzz.py, its PCStencilCylinder driver); fogsum.py and
+  fogslots.py (rtlGetFogSet's per-copy slot-to-axis maps). `tools/slots.py ADDR -v`, split into chains that each
+  start at a write, proves a pure slot permutation when the two sides' chain sets agree (e13).
 
 ## reccmp limits
 
