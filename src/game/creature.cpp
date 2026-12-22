@@ -3512,20 +3512,26 @@ void Creature::NewDefaultMove() {
     *(_VUVEC *)TERRCHAR(this).Mtx.m[1] = *(_VUVEC *)NewMtx.m[1];
     *(_VUVEC *)TERRCHAR(this).Mtx.m[2] = *(_VUVEC *)NewMtx.m[2];
     VuVec Move;
+    /* The three products first, as the original (0x40e670-0x40e69d): it stores FRAMETIME * Velocity.z to Move.z and
+     * reloads it, rounded, before adding RootMove.z (0x40e6a3, 0x40e6bd); x and y are rounded after RootMove is added
+     * (0x40e6af, 0x40e6b9). */
+    Move.x = FRAMETIME * TERRCHAR(this).Velocity.x;
+    Move.y = FRAMETIME * TERRCHAR(this).Velocity.y;
     Move.z = FRAMETIME * TERRCHAR(this).Velocity.z;
-    Move.x = FRAMETIME * TERRCHAR(this).Velocity.x + RootMove.x;
-    Move.y = FRAMETIME * TERRCHAR(this).Velocity.y + RootMove.y;
-    Move.z = (Move.z + RootMove.z) + PushVel.z;
-    Move.y += PushVel.y;
+    Move.x = Move.x + RootMove.x;
+    Move.y = Move.y + RootMove.y;
+    Move.z = Move.z + RootMove.z;
+    RootMove.w = 1.0f;
     RootMove.x = 0.0f;
-    Move.x = Move.x + PushVel.x;
     RootMove.y = 0.0f;
     RootMove.z = 0.0f;
+    Move.x = Move.x + PushVel.x;
+    Move.y = Move.y + PushVel.y;
+    Move.z = Move.z + PushVel.z;
+    PushVel.w = 1.0f;
     PushVel.x = 0.0f;
-    RootMove.w = 1.0f;
     PushVel.y = 0.0f;
     PushVel.z = 0.0f;
-    PushVel.w = 1.0f;
     TERRCHAR(this).TargetMove = Move;
     TERRCHAR(this).Move(NULL, NULL);
     MovePhysicsShadow(GetPos());
@@ -4229,11 +4235,12 @@ Creature::Creature(int id, int isplayer) {
     ApiOwner = this;
     ApiFlags0 = 0;
     ApiType = 0xff;
-    ApiPushPriority = (short)cdata->PUSHPRIORITY * 64 + (short)m_id;
+    /* RADIUS read and ApiRadius stored before PUSHPRIORITY is read, as the original (0x40ef6b-0x40ef86). */
     ApiRadius = cdata->RADIUS;
+    ApiPushPriority = (short)cdata->PUSHPRIORITY * 64 + (short)m_id;
     ApiAngZ = 0;
-    ai_mover = 1.0f;
     ai_apiobj = (char *)this + 0x28;
+    ai_mover = 1.0f;
     AiIndex = 0xff;
     {
         int mask = LevelCharacterTypeIDFn(cdata->name);
@@ -4336,10 +4343,12 @@ Creature::Creature(int id, int isplayer) {
         ((TargetInfo *)Target)->LowPriority = 1;
         ((TargetInfo *)Target)->type = 2;
     }
-    NoShockwaveImpulse = cdata->NoShockwaveImpulse;
+    /* HEALTH read before the flag-word stores, and DropLegoOnDamage read before Magnetised is cleared, as the original
+     * (0x40f460-0x40f4b0: Magnetised is cleared in the one store after that read). */
     MaxHealth = Health = cdata->HEALTH;
-    Magnetised = 0;
+    NoShockwaveImpulse = cdata->NoShockwaveImpulse;
     DropLegoOnDamage = cdata->DropLegoOnDamage;
+    Magnetised = 0;
     WasMagnetised = 0;
     Targetable = 1;
     Pushable = 1;

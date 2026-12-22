@@ -993,7 +993,8 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
             remove = 1;
         }
         if ((cr->Set > 0 && !SetIsActive(this, cr->Set)) || remove) {
-            if (cinfo != NULL) {
+            /* The original tests aicreat here (test ebx at 0x41c8b6), the pointer this arm reads. */
+            if (aicreat != NULL) {
                 if (!(clipremove && cr->ApiDead == 0)) {
                     int max;
                     if (aicreat->max_n_respawns == -1) {
@@ -1120,10 +1121,11 @@ void CreatureManager::ManageAICreatures(AISYS_s *aisys) {
         cr->ApiFlags &= ~0x1000;
         cr->AiIndex = (unsigned char)spawnlist.entries[i].ix;
         cr->ApiFlags0 |= 0x400;
-        cr->ai_locator = aicreat->locator;
+        /* Each read before the next store through cr, in the original's order (0x41cf3f-0x41cf67). */
         cr->ai_area = aicreat->area;
-        cr->ai_n_times_spawned = cinfo->NumRespawn;
+        cr->ai_locator = aicreat->locator;
         cr->ai_respawn_locator = aicreat->respawn_locator;
+        cr->ai_n_times_spawned = cinfo->NumRespawn;
         cr->ResetAICreature(aisys);
         if (cinfo->Suspended) {
             cr->Health = cinfo->Health;
