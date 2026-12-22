@@ -427,10 +427,13 @@ PART *AddPart(ADDPART *ap) {
             }
             NuMtxSetTranslation(&part->mtx, ap->pos);
         }
-        part->owner = ap->owner;
+        /* start_pos, owner, owner_flags, then target, in the original's order (0x500535-0x500568;
+         * variant search 572babe6 had swapped the pairs): ap may alias part as far as the code
+         * knows, so each read of *ap stays after the stores before it. */
         part->start_pos = *(NUVEC *)&part->mtx._30;
-        part->target = ap->target;
+        part->owner = ap->owner;
         part->owner_flags = ap->owner_flags;
+        part->target = ap->target;
         part->mom = *ap->mom;
         part->lifeleft = part->maxlifeleft = ap->lifeleft;
         part->id = -1;
