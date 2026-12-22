@@ -718,9 +718,11 @@ extern "C" void PCStencilBuild(unsigned int mask, unsigned int state) {
             far_ = pc_shadstore[i].fadefar;
             y = 1e7f;
             y2 = -1e7f;
-            d2 = (pc_shadstore[i].mtx._32 - global_camera.mtx._32) * (pc_shadstore[i].mtx._32 - global_camera.mtx._32) +
+            /* The original joins the x and y squares first, then z (0x557e59-0x557e98); MSVC
+             * gives that grouping, with the original's loads, to this order unbracketed. */
+            d2 = (pc_shadstore[i].mtx._30 - global_camera.mtx._30) * (pc_shadstore[i].mtx._30 - global_camera.mtx._30) +
                  (pc_shadstore[i].mtx._31 - global_camera.mtx._31) * (pc_shadstore[i].mtx._31 - global_camera.mtx._31) +
-                 (pc_shadstore[i].mtx._30 - global_camera.mtx._30) * (pc_shadstore[i].mtx._30 - global_camera.mtx._30);
+                 (pc_shadstore[i].mtx._32 - global_camera.mtx._32) * (pc_shadstore[i].mtx._32 - global_camera.mtx._32);
             if (d2 >= far_ * far_) {
             inactive:
                 active = 0;

@@ -26,9 +26,11 @@ NUVEC nuvec_y = {0.0f, 1.0f, 0.0f};
 
 // FUNCTION: BIONICLE 0x570240
 float NuVecMtxTransformH(NUVEC *v, NUVEC *v0, NUMTX *m0) {
-    float w = NuFdiv(1.0f, m0->_03 * v0->x + m0->_13 * v0->y + m0->_23 * v0->z + m0->_33);
-    float y = (m0->_01 * v0->x + m0->_11 * v0->y + m0->_21 * v0->z + m0->_31) * w;
-    float z = (m0->_02 * v0->x + m0->_12 * v0->y + m0->_22 * v0->z + m0->_32) * w;
+    /* w, y and z join the z and y terms first, then x, as the original (0x570248-0x57025d,
+     * 0x570281-0x57029a, 0x57029f-0x5702b4). */
+    float w = NuFdiv(1.0f, ((m0->_23 * v0->z + m0->_13 * v0->y) + m0->_03 * v0->x) + m0->_33);
+    float y = (((m0->_21 * v0->z + m0->_11 * v0->y) + m0->_01 * v0->x) + m0->_31) * w;
+    float z = (((m0->_22 * v0->z + m0->_12 * v0->y) + m0->_02 * v0->x) + m0->_32) * w;
 
     v->x = (m0->_00 * v0->x + m0->_10 * v0->y + m0->_20 * v0->z + m0->_30) * w;
     v->y = y;

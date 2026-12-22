@@ -279,9 +279,10 @@ void RigidMass::GetTransform(VuMtx *T) {
     VuVec WorldComOffset;
     VuVec v;
     QuatToMtx(&Rotation, T);
-    WorldComOffset.z = T->m[0][2] * LocalCom.x + (T->m[2][2] * LocalCom.z + T->m[1][2] * LocalCom.y);
+    /* The original joins the x and z terms first, then y (0x5a110a-0x5a1121). */
+    WorldComOffset.z = (T->m[0][2] * LocalCom.x + T->m[2][2] * LocalCom.z) + T->m[1][2] * LocalCom.y;
     WorldComOffset.x = T->m[2][0] * LocalCom.z + T->m[1][0] * LocalCom.y + LocalCom.x * T->m[0][0];
-    WorldComOffset.y = T->m[0][1] * LocalCom.x + T->m[2][1] * LocalCom.z + T->m[1][1] * LocalCom.y;
+    WorldComOffset.y = (T->m[0][1] * LocalCom.x + T->m[2][1] * LocalCom.z) + T->m[1][1] * LocalCom.y;
     v = WorldCom - WorldComOffset;
     *(VuVec *)&T->m[3][0] = v;
 }

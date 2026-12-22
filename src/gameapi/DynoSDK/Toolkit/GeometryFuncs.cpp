@@ -21,7 +21,8 @@ float RayCastSphere(VuVec &Origin, VuVec &Direction, VuVec &SpherePos, float Rad
     float dy = D.y;
     float dz = D.z;
     float a = Direction.z * Direction.z + Direction.y * Direction.y + Direction.x * Direction.x;
-    float b = dy * Direction.y + dx * Direction.x + dz * Direction.z;
+    /* The original joins the z and x terms first, then y (0x5af130-0x5af146). */
+    float b = (dz * Direction.z + dx * Direction.x) + dy * Direction.y;
     b = b + b;
     float Disc = b * b - ((dx * dx + dy * dy + dz * dz) - Radius * Radius) * a * 4.0f;
     if (Disc < 0.0f) {

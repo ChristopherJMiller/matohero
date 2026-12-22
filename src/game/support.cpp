@@ -691,7 +691,8 @@ float VuVecDistSqr(VuVec *A, VuVec *B) {
     D.x = B->x - A->x;
     D.y = B->y - A->y;
     D.z = B->z - A->z;
-    return D.x * D.x + D.y * D.y + D.z * D.z;
+    /* The original joins z^2 + x^2 first, then y^2 (0x4a346c-0x4a347a). */
+    return (D.z * D.z + D.x * D.x) + D.y * D.y;
 }
 
 // FUNCTION: BIONICLE 0x4a3490

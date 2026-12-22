@@ -64,9 +64,11 @@ void DebrisWrapPosition(NUVEC *pos) {
 /* Transforms a point by the batch's matrix. */
 // FUNCTION: BIONICLE 0x533fd0
 void DebrisTransformPoint(NUVEC *out, NUVEC *in) {
-    out->x = debris_mtx._10 * in->y + debris_mtx._00 * in->x + debris_mtx._20 * in->z + debris_mtx._30;
-    out->y = debris_mtx._11 * in->y + debris_mtx._01 * in->x + debris_mtx._21 * in->z + debris_mtx._31;
-    out->z = debris_mtx._12 * in->y + debris_mtx._02 * in->x + debris_mtx._22 * in->z + debris_mtx._32;
+    /* Each row joins the y and x terms first, then z, then the translation, as the original
+     * (0x533fd4-0x533ff6, 0x533ffe-0x53401c, 0x534025-0x534043). */
+    out->x = ((debris_mtx._10 * in->y + debris_mtx._00 * in->x) + debris_mtx._20 * in->z) + debris_mtx._30;
+    out->y = ((debris_mtx._11 * in->y + debris_mtx._01 * in->x) + debris_mtx._21 * in->z) + debris_mtx._31;
+    out->z = ((debris_mtx._12 * in->y + debris_mtx._02 * in->x) + debris_mtx._22 * in->z) + debris_mtx._32;
 }
 
 /* Builds an empty chunk of 32 particles at addr (the PS2's CreateDmaParticleSet): its
