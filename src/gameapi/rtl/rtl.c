@@ -1499,9 +1499,12 @@ FOGSET *rtlGetFogSet(void *set, NUVEC *pos) {
     if (set != NULL) {
         for (n = 0; n < 32; n++) {
             if (((RTLSET *)set)->fogs[n].type != 0) {
-                d = (pos->z - ((RTLSET *)set)->fogs[n].pos.z) * (pos->z - ((RTLSET *)set)->fogs[n].pos.z) +
-                    (pos->x - ((RTLSET *)set)->fogs[n].pos.x) * (pos->x - ((RTLSET *)set)->fogs[n].pos.x) +
-                    (pos->y - ((RTLSET *)set)->fogs[n].pos.y) * (pos->y - ((RTLSET *)set)->fogs[n].pos.y);
+                /* The terms' parentheses steer MSVC's regrouping of the sum in its eight unrolled
+                 * copies: (dx2 + dz2) + dy2 in copy 0 (0x4ee2ee-0x4ee30a) and (dx2 + dy2) + dz2 in
+                 * copies 1-7, as the original's; unparenthesised, copies 0 and 5 group otherwise. */
+                d = (((pos->x - ((RTLSET *)set)->fogs[n].pos.x) * (pos->x - ((RTLSET *)set)->fogs[n].pos.x))) +
+                    ((pos->y - ((RTLSET *)set)->fogs[n].pos.y) * (pos->y - ((RTLSET *)set)->fogs[n].pos.y)) +
+                    ((pos->z - ((RTLSET *)set)->fogs[n].pos.z) * (pos->z - ((RTLSET *)set)->fogs[n].pos.z));
                 if (d < ((RTLSET *)set)->fogs[n].r * ((RTLSET *)set)->fogs[n].r) {
                     if (bestix == -1) {
                         bestix = n;

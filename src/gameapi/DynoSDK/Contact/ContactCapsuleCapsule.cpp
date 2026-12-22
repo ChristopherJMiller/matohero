@@ -6,7 +6,19 @@
 
 /* x clamped to 0..1. */
 // FUNCTION: BIONICLE 0x5a4100
-inline float Clamp01(float x) {
+float Clamp01(float x) {
+    if (x > 1.0f) {
+        return 1.0f;
+    }
+    if (x < 0.0f) {
+        return 0.0f;
+    }
+    return x;
+}
+
+/* The e-small arm's clamp is a real call in the original (0x5a42ce-0x5a42d9) and only the
+ * a-small arm's is inlined (0x5a4245): a separate inline copy for that one site. */
+static inline float Clamp01In(float x) {
     if (x > 1.0f) {
         return 1.0f;
     }
@@ -33,7 +45,7 @@ int ClosestPointsLineLine(VuVec *P1, VuVec *D1, VuVec *P2, VuVec *D2, float *s, 
         }
         f = f / e;
         *s = 0.0f;
-        *t = Clamp01(f);
+        *t = Clamp01In(f);
         return 1;
     }
     float c = BminusA.y * D1->y + BminusA.z * D1->z + BminusA.x * D1->x;

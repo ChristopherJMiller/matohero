@@ -608,9 +608,12 @@ void InitLevelObj(VARIPTR *Ptr, VARIPTR End) {
     }
 }
 
-/* The fog palette (PS2: FogPal) and the two fog colours it blends between. */
+/* The fog palette (PS2: FogPal[256]) and the two fog colours it blends between. FogPalCalc
+ * writes FogPal[256], one past the PS2's array, as the original does (there the next dword is
+ * glass_mtl, 0x651d88): the extra entry keeps that write inside FogPal in our own link. In the
+ * hook DLL FogPal binds to the exe's, so the write lands on the exe's glass_mtl, as the original. */
 // GLOBAL: BIONICLE 0x651988
-int FogPal[256];
+int FogPal[257];
 // GLOBAL: BIONICLE 0x652530
 unsigned int FogPalFrom;
 // GLOBAL: BIONICLE 0x65253c

@@ -2397,8 +2397,10 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                             cas->entry = NULL;
                             cas->sem_db = 0;
                             cas->poi_db = 0;
-                            cas->hold_at_end = 0;
+                            // state before hold_at_end: the original shares this exit with
+                            // the lock_before_time one above (0x4c8d23 -> 0x4c8ab0).
                             cas->state = -1;
+                            cas->hold_at_end = 0;
                             return i->cur_state.state;
                         }
                     }
