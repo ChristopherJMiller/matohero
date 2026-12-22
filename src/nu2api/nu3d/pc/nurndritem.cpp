@@ -733,25 +733,29 @@ extern "C" void PCRndrDrawItemFaceOn(NURNDRITEM *item) {
                         uy = face._11 * vx;
                         rz = face._02 * ux;
                         uz = face._12 * vx;
-                        p0x = t.x = (rot.x - rx) + uvx;
-                        p0y = t.y = (rot.y - ry) + uy;
-                        p0z = t.z = (rot.z - rz) + uz;
+                        // The corners are built about the sprite's world position, face's translation row
+                        // (NuMtxCalcCheapFaceOn copies pos there), as the original (0x55a250, 0x55a263,
+                        // 0x55a27c, 0x55a2af, 0x55a2ea, 0x55a31a, 0x55a32d, 0x55a35c, 0x55a37e, 0x55a40c,
+                        // 0x55a43c, 0x55a456 read [esp+0xac], [esp+0xb0], [esp+0xb4]), not about rot.
+                        p0x = t.x = (face._30 - rx) + uvx;
+                        p0y = t.y = (face._31 - ry) + uy;
+                        p0z = t.z = (face._32 - rz) + uz;
                         ADD_VERT(t, 1.0f, 0.0f);
-                        p1x = t.x = (rx - uvx) + rot.x;
-                        p1z = t.z = (rz - uz) + rot.z;
-                        p1y = t.y = (ry - uy) + rot.y;
+                        p1x = t.x = (rx - uvx) + face._30;
+                        p1z = t.z = (rz - uz) + face._32;
+                        p1y = t.y = (ry - uy) + face._31;
                         ADD_VERT(t, 0.0f, 1.0f);
-                        t.x = (rot.x + uvx) + rx;
-                        t.y = (rot.y + uy) + ry;
-                        t.z = (rot.z + uz) + rz;
+                        t.x = (face._30 + uvx) + rx;
+                        t.y = (face._31 + uy) + ry;
+                        t.z = (face._32 + uz) + rz;
                         ADD_VERT(t, 0.0f, 0.0f);
                         t.x = p0x;
                         t.y = p0y;
                         t.z = p0z;
                         ADD_VERT(t, 1.0f, 0.0f);
-                        t.x = rot.x - (uvx + rx);
-                        t.y = rot.y - (uy + ry);
-                        t.z = rot.z - (uz + rz);
+                        t.x = face._30 - (uvx + rx);
+                        t.y = face._31 - (uy + ry);
+                        t.z = face._32 - (uz + rz);
                         ADD_VERT(t, 1.0f, 1.0f);
                         t.x = p1x;
                         t.y = p1y;

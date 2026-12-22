@@ -4849,10 +4849,9 @@ void FPSPlayer::ProcessMove(gamepad_s *GPad) {
         OffGroundTimer = 0.0f;
     } else {
         OffGroundTimer = FRAMETIME + OffGroundTimer;
-        Scale = FRAMETIME * Gravity;
-        if (GlideMode != 0) {
-            Scale = Scale * 0.5f;
-        }
+        // FRAMETIME * Gravity stays on the x87 stack through the glide test and is stored once, as the
+        // original (0x49594f-0x49595b): the ternary keeps it there, an if stored and reloaded it.
+        Scale = GlideMode != 0 ? FRAMETIME * Gravity * 0.5f : FRAMETIME * Gravity;
         VuVecScaleAccum(&TerrChar()->Velocity, Up, Scale);
         if (MegaJump != 0) {
             MegaJumpVelocity.y = Scale + MegaJumpVelocity.y;
