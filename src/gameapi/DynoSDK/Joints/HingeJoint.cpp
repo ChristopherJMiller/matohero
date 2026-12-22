@@ -140,9 +140,9 @@ void HingeJoint::AddConstraints(Constraint *C) {
     C[4].J1l.Set(0.0f, 0.0f, 0.0f);
     C[4].J1a = LeverA;
     C[4].J2l.Set(0.0f, 0.0f, 0.0f);
+    C[4].J2a = -LeverA;
     float pa = LeverA.x * Cross.x + LeverA.z * Cross.z;
     C[4].c = -((pa + LeverA.y * Cross.y) * AngularErp);
-    C[4].J2a = -LeverA;
 
     RigidMass *M1 = Body1 ? Body1->MyRigidMass : 0;
     RigidMass *M2 = Body2 ? Body2->MyRigidMass : 0;
