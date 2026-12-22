@@ -55,7 +55,9 @@ extern char *DAT_006509e8;
 extern unsigned int DAT_0064eccc;
 extern VARIPTR *DAT_0064ecd0;
 extern int DAT_005fa70c;
-extern float DAT_005fa708;
+/* The debug menu's refresh period (the PS2's file-local UPDATEMENUTIME). */
+// GLOBAL: BIONICLE 0x5fa708
+static float DAT_005fa708 = 0.1f;
 extern NUFNT *DAT_006524ec;
 extern EDUIATTR DAT_006052ec;
 void cbEdMenuDestroy(EDUIMENU *menu, EDUIMENU *parent);

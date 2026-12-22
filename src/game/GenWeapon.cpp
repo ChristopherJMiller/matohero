@@ -48,7 +48,7 @@ int DAT_00601690 = 1;
 // GLOBAL: BIONICLE 0x601694
 int DAT_00601694 = -1;
 // GLOBAL: BIONICLE 0x601698
-float DAT_00601698 = 0.25f;
+static float DAT_00601698 = 0.25f;
 /* The spinner's speed (clamped to 0x38e-0x1555 in Process). */
 // GLOBAL: BIONICLE 0x60169c
 int DAT_0060169c = 0x38e;

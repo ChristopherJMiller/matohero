@@ -32,7 +32,9 @@ extern FPSPlayer *DAT_00652cbc;
 extern int LastPlayerSel;
 extern int DAT_00652508;
 void NuRndrShadowDirCol(NUVEC *lightdir, unsigned int col, float fadedist, float fadefar);
-extern NUMTL *DAT_00652cb8;
+/* The player's HUD material (created at level start; PS2: not a named variable). */
+// GLOBAL: BIONICLE 0x652cb8
+static NUMTL *DAT_00652cb8;
 #include <new>
 extern "C" void NuMtlDestroy(NUMTL *mtl);
 extern PickupManager *ThePickupManager;
@@ -2748,10 +2750,6 @@ void FaceInfo::InitOnce() {
     // STRING: BIONICLE 0x5d5230
     NuSpecialFind(TheEffectsManager->GeneralScene, &ClockHand, "ClockHand", 0);
 }
-
-/* The player's HUD material (created at level start; PS2: not a named variable). */
-// GLOBAL: BIONICLE 0x652cb8
-NUMTL *DAT_00652cb8;
 
 /* PS2 member 0x381698 (inline): Width, Height, then the y scale, then SetRadius. */
 __inline void FPSPlayer::InitRadius() {

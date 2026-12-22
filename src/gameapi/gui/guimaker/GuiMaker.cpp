@@ -1088,29 +1088,25 @@ void GUIMaker::SetFontScale(GUIStyle *s, float scalex, float scaley) {
 // FUNCTION: BIONICLE 0x4b6390
 void CSListHeader::Insert(GUINamed *n, GUINamed *before) {
     if (before != NULL) {
-        GUINamed *prev = before->prev;
         n->next = before;
-        n->prev = prev;
+        n->prev = before->prev;
         if (before->prev != NULL) {
             before->prev->next = n;
-            before->prev = n;
-            m_count++;
-            return;
+        } else {
+            head = n;
+        }
+        before->prev = n;
+    } else {
+        n->next = head;
+        n->prev = NULL;
+        if (head != NULL) {
+            head->prev = n;
+        }
+        if (tail == NULL) {
+            tail = n;
         }
         head = n;
-        before->prev = n;
-        m_count++;
-        return;
     }
-    n->next = head;
-    n->prev = NULL;
-    if (head != NULL) {
-        head->prev = n;
-    }
-    if (tail == NULL) {
-        tail = n;
-    }
-    head = n;
     m_count++;
 }
 

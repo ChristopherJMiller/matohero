@@ -95,7 +95,6 @@ PUZZLE *LevelManager::CreateInstPuzzleByName(char *szPuzzleName, VuVec *pos, SHO
         buff->intaddr = ((buff->intaddr + 15) & ~15) + sizeof(PUZZLESEGMENT);
         NuMemMove(newSeg, seg, sizeof(PUZZLESEGMENT));
         newSeg->Parent = puzz;
-        puzz->MovedToRoot = 0;
         if (oldnewSeg != NULL) {
             oldnewSeg->Next = seg;
             newSeg->Prev = oldnewSeg;
@@ -112,16 +111,11 @@ PUZZLE *LevelManager::CreateInstPuzzleByName(char *szPuzzleName, VuVec *pos, SHO
             newSeg->BecomeShootable->RoomId = shoot->RoomId;
         }
         *(VuVec *)&newSeg->MagnetMtx.m[3][0] = VuVec(vec.x, vec.y, vec.z);
-        newSeg->TriggerMtx.m[3][0] = vec.x + newSeg->TriggerMtx.m[3][0];
-        newSeg->TriggerMtx.m[3][1] = vec.y + newSeg->TriggerMtx.m[3][1];
-        newSeg->TriggerMtx.m[3][2] = vec.z + newSeg->TriggerMtx.m[3][2];
-        newSeg->CritterPos.x = vec.x + newSeg->CritterPos.x;
-        newSeg->CritterPos.y = vec.y + newSeg->CritterPos.y;
-        newSeg->CritterPos.z = vec.z + newSeg->CritterPos.z;
-        newSeg->HaloPos.x = vec.x + newSeg->HaloPos.x;
-        newSeg->HaloPos.y = vec.y + newSeg->HaloPos.y;
-        newSeg->HaloPos.z = vec.z + newSeg->HaloPos.z;
+        *(VuVec *)newSeg->TriggerMtx.m[3] += vec;
+        newSeg->CritterPos += vec;
+        newSeg->HaloPos += vec;
         newSeg->Trigger.Mtx = &newSeg->TriggerMtx;
+        puzz->MovedToRoot = 0;
         newSeg->ICut = newSeg->InstCutScenes->RefCuts[0];
         instNuGCutSceneReset(newSeg->ICut);
         oldnewSeg = newSeg;

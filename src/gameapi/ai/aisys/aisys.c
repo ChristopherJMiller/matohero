@@ -1806,9 +1806,9 @@ void AISysCharacterSetPathCnx(AIPACKET *ai, NUVEC *pos, AIPATHCNX *cnx, int dir)
             dp.x = pos->x - node1->p.x;
             dp.z = pos->z - node1->p.z;
             NuVecRotateY(&rotdp, &dp, -cnx->roty);
+            ai->pathinfo.dist = rotdp.z / cnx->xzdist;
             ai->pathinfo.checkedroute = 0;
             ai->pathinfo.width = rotdp.x;
-            ai->pathinfo.dist = rotdp.z / cnx->xzdist;
         }
         if (ai->pathinfo.onpath && !ai->pathinfo.checkedroute) {
             if (ai->current_route != 255 && !(ai->pathinfo.cnx->routes & (1LL << ai->current_route))) {

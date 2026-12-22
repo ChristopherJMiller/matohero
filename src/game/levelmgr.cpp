@@ -3717,29 +3717,25 @@ void LevelManager::ExitLevel(leveldata_s *Lev, int Completed) {
 // FUNCTION: BIONICLE 0x476640
 void GameProgressList::InsertBefore(GameProgress *link, GameProgress *at) {
     if (at != NULL) {
-        GameProgress *prev = at->prev;
         link->next = at;
-        link->prev = prev;
+        link->prev = at->prev;
         if (at->prev != NULL) {
             at->prev->next = link;
-            at->prev = link;
-            m_count++;
-            return;
+        } else {
+            head = link;
+        }
+        at->prev = link;
+    } else {
+        link->next = head;
+        link->prev = NULL;
+        if (head != NULL) {
+            head->prev = link;
+        }
+        if (tail == NULL) {
+            tail = link;
         }
         head = link;
-        at->prev = link;
-        m_count++;
-        return;
     }
-    link->next = head;
-    link->prev = NULL;
-    if (head != NULL) {
-        head->prev = link;
-    }
-    if (tail == NULL) {
-        tail = link;
-    }
-    head = link;
     m_count++;
 }
 
@@ -3915,8 +3911,9 @@ void LevelManager::RenderContextMovement() {
 #pragma comment(linker, "/alternatename:?DebugDraw@TargetInfo@@QAEXXZ=_NuEmptyFolded")
 #pragma comment(linker, "/alternatename:?DebugDraw@PUZZLESEGMENT@@QAEXXZ=_NuEmptyFolded")
 
+/* The PS2's file-local WHATSPLINES: draw the debug scene once. */
 // GLOBAL: BIONICLE 0x604b20
-int DAT_00604b20 = 1;
+static int DAT_00604b20 = 1;
 
 // FUNCTION: BIONICLE 0x4737d0
 void LevelManager::RenderAbilityTrigger() {

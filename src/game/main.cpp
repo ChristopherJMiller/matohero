@@ -145,7 +145,10 @@ int Func_49f990(VARIPTR *Buffer, VARIPTR End, char *File);
 extern int DAT_00648c40;
 extern char *DAT_006509e8;
 leveldata_s *LoadLevel(int slot, VARIPTR *Ptr, VARIPTR End);
-extern char *DAT_0060526c; /* the pad recorder's "PadRec Rec" text */
+/* A pointer to the pad recorder's file name (placeholder name; named only here, so file-local). */
+// GLOBAL: BIONICLE 0x60526c
+// STRING: BIONICLE 0x5d47ac
+static char *DAT_0060526c = "PadRec.Rec";
 extern GUIMaker *theGuiMaker;
 extern int *DAT_0064dc44;
 extern float FRAMETIME;

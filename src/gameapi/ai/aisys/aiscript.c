@@ -3375,7 +3375,7 @@ ACT(SetIgnoreAntinodes) {
                 if (GetNamedAPIObjectFn != NULL) {
                     apiobj = GetNamedAPIObjectFn(aisys, c + 10);
                 }
-            } else if (NuStrICmp(params[0], "FALSE") == 0) {
+            } else if (NuStrICmp("FALSE", params[0]) == 0) {
                 value = 0;
             }
         }

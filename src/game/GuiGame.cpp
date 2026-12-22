@@ -1673,11 +1673,12 @@ void GUI_ToggleInvert(GUIWindow *caller, GUINamed *param) {
     GUIButton *button;
 
     if (theGuiMaker != NULL && caller != NULL && !(caller->animdir < 0.0f)) {
-        button = caller->bolt_on_button;
-        short v = button->slider_value == 0;
+        int value;
 
-        TheProfile.Preferences.Field1c = v;
-        button->slider_value = v;
+        button = caller->bolt_on_button;
+        value = (short)(button->slider_value == 0);
+        button->slider_value = (short)value;
+        TheProfile.Preferences.Field1c = value;
     }
 }
 
@@ -2801,7 +2802,7 @@ static float BarX;
 static float BarY;
 
 // GLOBAL: BIONICLE 0x650804
-int BarMoving;
+static int BarMoving;
 
 extern int LegoFinishedCounting; /* LoadingScreen.cpp (0x651938) */
 
@@ -4636,13 +4637,13 @@ void GUI_StatusCharIcon(GUIWindow *caller, GUINamed *param) {
 
     if (caller->age < 0.1f) {
         for (i = 4; i < 9; i++) {
+            Id = Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed];
             MaskCans[i].state = 0;
             MaskCans[i].icon = NULL;
             MaskCans[i].scale = 1.0f;
             MaskCans[i].alpha = 1.0f;
             MaskCans[i].x = 0.0f;
             MaskCans[i].y = 0.0f;
-            Id = Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed];
             Y = Id / 6;
             X = Id - Y * 6;
             if (TheProfile.GetRequirement(1, Y, X, i) != 0) {

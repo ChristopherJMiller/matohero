@@ -1079,7 +1079,7 @@ static void EdGameFlagsCreate() {
 
 /* The debug menus: the level lists. */
 // GLOBAL: BIONICLE 0x64e058
-static int CloseAllMenus;
+int CloseAllMenus;
 // GLOBAL: BIONICLE 0x64dd2c
 static int LevelSetFrom;
 // GLOBAL: BIONICLE 0x64dd30

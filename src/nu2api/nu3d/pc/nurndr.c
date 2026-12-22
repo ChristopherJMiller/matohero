@@ -1131,7 +1131,7 @@ int NuHGobjRndr(NUHGOBJ *hgobj, NUMTX *wm, int nlayers, short *layers) {
 
 /* The bloom's material (a full-screen additive quad of the blurred frame; made on first use). */
 // GLOBAL: BIONICLE 0x337a364
-NUMTL *nurndr_bloom_mtl;
+static NUMTL *nurndr_bloom_mtl;
 
 /* The screen rectangle the bloom quad covers: x, y, width, height (names ours). */
 // GLOBAL: BIONICLE 0x616a7c
@@ -1171,6 +1171,7 @@ void NuRndrBloom(float threshold, float strength) {
         mtl = NuMtlCreate(1);
         mtl->attrib.utc = 1;
         mtl->attrib.vtc = 1;
+        nurndr_bloom_mtl = mtl;
         if (pc_intel_extreme_graphics != 0) {
             fa = fa * (1.0f / 127.5f);
             mtl->attrib.alpha = 13;
@@ -1186,7 +1187,6 @@ void NuRndrBloom(float threshold, float strength) {
             mtl->attrib.alpha = 2;
             mtl->tid = (short)pc_bloom_rt[3];
         }
-        nurndr_bloom_mtl = mtl;
         mtl->attrib.zmode = 3;
         mtl->attrib.atst = 1;
         mtl->attrib.sortpri = 0;

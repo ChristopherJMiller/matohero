@@ -1540,14 +1540,14 @@ static void cbDeleteYes(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
         rtlFree(curr_rtl);
         rtl_locked = NULL;
     }
-    item->highlight = 0;
     delete_menu_active = 0;
+    item->highlight = 0;
 }
 
 // FUNCTION: BIONICLE 0x4ee7c0
 static void cbDeleteNo(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    item->highlight = 0;
     delete_menu_active = 0;
+    item->highlight = 0;
 }
 
 /* Brings every menu item up to date with the selected light and fog. */

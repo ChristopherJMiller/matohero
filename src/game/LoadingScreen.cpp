@@ -2032,8 +2032,10 @@ void NewStatusSilverCanisters::Init() {
     SilverCanistersGot[3] = 0;
     SilverCanistersGot[4] = 0;
     NumSilverCanisters = TheProfile.GetCollectedSilverCanisters(Getting);
-    if (Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed] == -1 || (NumSilverCanisters = 5, Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] == 3)) {
+    if (Game.LevelsAvailable->UnlockBonusId[Game.LastLevelPlayed] == -1 || Game.LevelsAvailable->LevelTypeSlot[Game.LastLevelPlayed] == 3) {
         NumSilverCanisters = 0;
+    } else {
+        NumSilverCanisters = 5;
     }
     GridSize = 0.15f;
     if (Game.GenFlags[0xad] != 0) {

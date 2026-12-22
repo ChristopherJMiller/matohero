@@ -1833,10 +1833,10 @@ void Creature::UpdateGlass() {
 }
 
 // GLOBAL: BIONICLE 0x5f9a68
-float BossHaloX = 2.0f;
+static float BossHaloX = 2.0f;
 
 // GLOBAL: BIONICLE 0x5f9a6c
-float BossHaloY = 2.0f;
+static float BossHaloY = 2.0f;
 
 // FUNCTION: BIONICLE 0x408de0
 void Creature::UpdateHitTargets() {
@@ -1907,10 +1907,10 @@ void Creature::UpdateTargVel() {
 }
 
 // GLOBAL: BIONICLE 0x5f9a38
-float CreatureHaloX = 0.5f;
+static float CreatureHaloX = 0.5f;
 
 // GLOBAL: BIONICLE 0x5f9a3c
-float CreatureHaloY = 0.5f;
+static float CreatureHaloY = 0.5f;
 
 // GLOBAL: BIONICLE 0x5f9a44
 int use_halo_locator = 1;
@@ -2638,7 +2638,7 @@ extern "C" void DestroyAIGroup(void *group);
 extern int DAT_00648c1c; /* set while the level is ending: every creature dies */
 
 // GLOBAL: BIONICLE 0x5f99f4
-float default_mover_extra = 1.0f;
+static float default_mover_extra = 1.0f;
 
 // GLOBAL: BIONICLE 0x63fd3c
 float DBG_terr_sy;
