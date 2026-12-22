@@ -222,8 +222,10 @@ static float game_nearclip;
 // GLOBAL: BIONICLE 0x6c753c
 static int rtled_menu_active;
 
+/* External, as the PS2 lists it: edrtlProcRTL loads delete_menu->items after storing it
+ * (0x4f1684-0x4f168e); static, MSVC hoists the load above the store. */
 // GLOBAL: BIONICLE 0x6c7540
-static int delete_menu_active;
+int delete_menu_active;
 
 /* The burnout editor's state. */
 // GLOBAL: BIONICLE 0x6c74f0
@@ -622,10 +624,12 @@ void IndexLights(RTLSET *set, VARIPTR *ptr, VARIPTR end) {
     if (rng_x <= 0.0f || rng_z <= 0.0f) {
         return;
     }
+    /* The cell counts truncate the quotient straight off the x87 stack, unrounded (0x4ec1d2-0x4ec1e7,
+     * 0x4ec206-0x4ec21b): no float local in between. IndexLights runs on the loader thread, at more
+     * than single precision. MSVC writes the + 1 as 1 - (int)(rng * -16.0f / rng2), the same value. */
     if (rng_x > rng_z) {
         index->cnt_x = 16;
-        rng_z = rng_z * 16.0f / rng_x;
-        z = (int)rng_z;
+        z = (int)(rng_z * 16.0f / rng_x);
         z++;
         if (z > 16) {
             z = 16;
@@ -634,8 +638,7 @@ void IndexLights(RTLSET *set, VARIPTR *ptr, VARIPTR end) {
         index->scale = 16.0f / rng_x;
     } else {
         index->cnt_z = 16;
-        rng_x = rng_x * 16.0f / rng_z;
-        x = (int)rng_x;
+        x = (int)(rng_x * 16.0f / rng_z);
         x++;
         if (x > 16) {
             x = 16;
@@ -4375,6 +4378,8 @@ void edrtlDrawRTLInfo(void) {
             }
             // STRING: BIONICLE 0x5db254
             NuQFntPrintEx(system_qfont, 0x280, y, 0, "[ALTERNATE SETTING %d/%d]", alt_ix, alt_cnt);
+            /* The next line, **LOCKED**, goes below it (0x4f3253; the PS2's move $20 after the call). */
+            y += h;
         }
         if (rtl_locked != NULL && lockflash_rate * 0.5f < lockflash) {
             // STRING: BIONICLE 0x5db248
