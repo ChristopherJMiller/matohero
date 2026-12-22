@@ -929,8 +929,8 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
     int i;
     int j;
 
-    VuVec TempDir = Dir;
     TargetList = Targets[1 - CurrentTargetList];
+    VuVec TempDir = Dir;
     HitId = NULL;
     VuVecAddScale(&Stop, &Start, &Dir, ToFi);
     NuVecMin((NUVEC *)&Min, (NUVEC *)&Start, (NUVEC *)&Stop);
@@ -1009,13 +1009,16 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
             }
         } else {
             float *mp = Target->Mtx->m[3];
-            P1P3.y = Start.y - mp[1];
             P1P3.x = Start.x - mp[0];
+            P1P3.y = Start.y - mp[1];
             P1P3.z = Start.z - mp[2];
             if (Target->RadiusYScale > 0.0f) {
                 P1P3.y = P1P3.y / Target->RadiusYScale;
             }
-            c = (P1P3.y * P1P3.y + P1P3.z * P1P3.z + P1P3.x * P1P3.x) - Target->RadiusSqr;
+            /* The sums parenthesised as the original groups them (0x4a69ca-0x4a69e4,
+             * 0x4a6aa1-0x4a6abb): unparenthesised, MSVC regrouped them once the P1P3 stores
+             * took the original's order. */
+            c = ((P1P3.z * P1P3.z + P1P3.x * P1P3.x) + P1P3.y * P1P3.y) - Target->RadiusSqr;
             if (c <= 0.0f) {
                 ToFi = 0.0f;
                 HitId = Target;
@@ -1026,21 +1029,23 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
                         TempDir.y = TempDir.y / Target->RadiusYScale;
                     }
                     TempDirMag = VuVecLength(&TempDir);
-                    b = TempDirMag != 0.0f ? (TempDir.x * P1P3.x + TempDir.y * P1P3.y + P1P3.z * TempDir.z) / TempDirMag : -1.0f;
+                    b = TempDirMag != 0.0f ? ((TempDir.z * P1P3.z + TempDir.x * P1P3.x) + TempDir.y * P1P3.y) / TempDirMag : -1.0f;
                 } else {
                     TempDirMag = 1.0f;
                     b = P1P3.x * Dir.x + P1P3.y * Dir.y + P1P3.z * Dir.z;
                 }
                 RootSqr = b * b - c;
                 if (RootSqr >= 0.0f) {
+                    /* The original keeps Root on the x87 stack and rounds AnsB through memory
+                     * (0x4a6b13-0x4a6b40: fst [AnsB], the then-arm reloads it, the else arm
+                     * subtracts b from the unrounded Root); the multiply in each arm gives that. */
                     Root = NuFsqrt(RootSqr);
                     AnsB = -b - Root;
-                    if (0.0f <= AnsB) {
-                        Ans = AnsB;
+                    if (AnsB >= 0.0f) {
+                        Ans = AnsB * TempDirMag;
                     } else {
-                        Ans = Root - b;
+                        Ans = (Root - b) * TempDirMag;
                     }
-                    Ans *= TempDirMag;
                     if (Ans >= 0.0f && ToFi >= Ans) {
                         ToFi = Ans;
                         HitId = Target;
