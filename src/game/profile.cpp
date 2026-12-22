@@ -905,7 +905,9 @@ void Profile::CalcGameCompletion() {
 #undef TOA_TERM
     /* The PS2 computes `mult = 6.0f / (float)NumCheats` before the loop (0x343174), and the original stores it as a
      * float and multiplies by that (0x49d333 fstp [esp+0x18], 0x49d353 fmul [esp+0x18]); the original also tests
-     * NumCheats > 0 once before the division (0x49d31d). Ours keeps the quotient in an x87 register, unrounded. */
+     * NumCheats > 0 once before the division (0x49d31d). Ours stores and multiplies by the rounded float too; it
+     * drops that guard, so the division also runs for NumCheats <= 0, an inf nothing uses (Chris's 2026-12-21
+     * decision: behaviour fixes may lower a score). */
     mult = 6.0f / (float)NumCheats;
     for (i = 0; i < NumCheats; i++) {
         progress = progress + (float)TheProfile.GoodieLocks[1][i] * mult;

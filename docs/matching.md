@@ -7019,8 +7019,10 @@ callee results, does ours make the same calls with the same arguments, write the
 outside its frame, take the same branches and return the same value as the original? Register allocation, slot
 numbering, instruction selection with the same result, block layout and the scheduling of independent work are
 free. The method and checklist are in build/scratch/briefs/behaviour.md; the verdicts in
-build/scratch/equiv/verdicts-*.txt. What was found, by class, with the source form that gives the original's
-behaviour:
+build/scratch/equiv/verdicts-*.txt. Later the same day v01 asked it of the 614 effective counted functions too
+(build/scratch/equiv/effective-sweep.txt), and the order of a load, store or call, value-neutral today, was
+restored where a plugin hook could observe it (Chris's decisions). What was found, by class, with the source form
+that gives the original's behaviour:
 
 - **Statement order from the automated searches.** Variant-search and permuter-batch commits reordered statements
   for score, and some moved a store through one pointer past a read through another that may alias it. MSVC does
@@ -7034,12 +7036,53 @@ behaviour:
   - Store order is behaviour only where a source read could overlap the destination. When every source is in the
     function's own frame, or a global read before the stores (`BezierLinePos`: `*pos = pnts[5]`;
     `NewStatusBoss3D::Process`), no order is observable: "same", with the original's order held if it costs score.
+    (2026-12-22, Chris's decisions: two such held orders were applied anyway, `BezierLinePos`'s y, x, w, z at
+    0x52bb0b-0x52bb31 and `charbaseSetAnim`'s exit at 0x4c8ac8 (a01), and counted functions get the original's order
+    too (e21, e22; next item); the others stay held.)
   - MSVC does interleave stores to known-disjoint offsets off one base: `AIMoveToDestination`'s
     `goalp = tgtp; goalr = 0;` comes out goalp.x, goalr, goalp.y, goalp.z (e11). Check the source before calling an
     order ours.
   - Loads kept across a call where the original reloads, or moved past one, with a callee that writes no memory
     (SetCutscene's NuStrIStr, MapRoomStuff::Process's NuSpecialGetDrawMtx): the same values today. Chris accepted
     them as the same behaviour (2026-12-22), recorded as places a hook that makes the callee write would expose.
+- **Order in counted functions.** v01's sweep of the 614 effective counted functions found 21 whose loads, stores or
+  arguments differ from the original's in order only, value-neutral unless two objects overlap or a hook makes a
+  callee write; Chris had the original's order restored (e21, then e22 for 17 more the stricter counting check
+  could not prove). What gives the original's order:
+  - **A global's linkage.** MSVC moves a file-local static's loads and stores across accesses through a pointer (no
+    pointer can reach it) but keeps an external global's in source order, so where the original's order differs from
+    ours across a pointer access the global's linkage is wrong. The PS2's symbol table (LOCAL or GLOBAL) settles it.
+    12 globals became file-local statics (`Creature::UpdateHitTargets` loads BossHaloX at 0x408fa8 before the store
+    through the creature at 0x408fae; `UpdateConstraction`'s CreatureHaloX, `GenWeapon::Attack`'s TESTTESTTIME,
+    `GUI_MoveToBar`'s BarMoving, `NuRndrBloom`'s nurndr_bloom_mtl, 0x53d3f5), and CloseAllMenus became external
+    again (`LevelSelected` stores it first, 0x44d624). All of them counted as effective before.
+  - **A comma inside a condition stores before the read:** `NewStatusSilverCanisters::Init` stored
+    NumSilverCanisters = 5 before reading LevelTypeSlot; the PS2's if/else reads first (0x482ae0 before 0x482ae8).
+  - **List inserts:** one if/else with the shared tail written once stores before it reads
+    (`GameProgressList::InsertBefore`, 0x47664d before 0x47664f; `CSListHeader::Insert`, 0x4b639d).
+  - **A vector `+=` through the inline operator keeps stores from hoisting:** `CreateInstPuzzleByName` clears
+    MovedToRoot after FindNamedShootableInit and RegisterShootableSingle (0x47e4cb); with per-component translations
+    the restored order stopped counting (97.6%), with `VuVec += vec` it is exact.
+  - **Argument order:** `Action_SetIgnoreAntinodes` passed NuStrICmp's arguments the other way round (the original
+    pushes params[0], then "FALSE", 0x4d7111-0x4d7119). Only `== 0` is tested; pushdiff compares only constants
+    among constants, so it missed a constant swapped with a register.
+  - **A nested call among a call's arguments:** MSVC pushes the outer call's constant arguments that follow it
+    before it makes the inner call; the original calls first (`GenWeapon::PoiTendril`: GetBulletDef at 0x453d09
+    before the push of 0.2f at 0x453d13; `EdClass::FindMember`, 0x50447a). A value local for the inner result gives
+    the original's (a stand-in form accepted since round 70).
+  - **An inlined member's `this` as a parameter** binds the global load at the call:
+    `LevelManager::CollideAbilityTrigger` stores ray.MaxTime (0x47369f), loads SceneMgr->Scene (0x4736a6,
+    0x4736ac), then stores ray.Length (0x4736b6) once the inline takes the PS2's `SceneManager *this` as an argument.
+  - **Empty declared virtual destructors move a containing destructor's EH state store:** `GUIMaker::~GUIMaker`
+    stores the three lists' vtables (0x4b9974, 0x4b997e, 0x4b9990) before EH state 2 (0x4b999b) once
+    GUIActionList and GUIQueryList declare `virtual ~X() {}`, as GUIWindowList does; the PS2's symbol table lists
+    all three destructors.
+  - **`a != b` with `fucompp`:** the operand order decides which loads first (`GUI_MotionBlurProcess` loads
+    MouseSens at 0x45805d before sens; equality, so NaN takes the same arm either way).
+  - Left: 9 counted functions whose order e22 did not reach differ only in register assignment, push/pop order or
+    loads and stores scheduled against frame locals nothing else reaches (`FPSPlayer::ResetToCheckpoint`'s
+    callee-saved push order, 0x4990ae-0x4990be; `xDefinePOI`'s renaming, 0x4c7573-0x4c757d); the forms tried are in
+    build/scratch/held/e22_*.diff.
 - **Rounding points: a value stored and reloaded on one side and kept on the x87 stack on the other.**
   - A float local set in several arms and read after they join is stored (`WithinConnection`, 0x4dbe20-0x4dbe2e:
     the original's arms jump into one `fcomp` with the product on x87). Write the compare in each arm.
@@ -7085,19 +7128,51 @@ behaviour:
   coalesces into the destination's slot (`FindBestSplineKVal`, 0x4a45e6-0x4a480c; `rtlGetFogSet`, 0x4ee2ee): check
   every copy. Term swaps often compile alike in all orders and parentheses force one grouping on all copies; a
   `__forceinline` helper, where the PS2 lists an inline, gave FindBestSplineKVal's per-copy mix. No form gives
-  rtlGetFogSet's.
+  rtlGetFogSet's. (Corrected 2026-12-22, a01: redundant parentheses on the product terms steer MSVC's per-copy
+  regrouping. rtlGetFogSet has the original's mix in all eight copies, (dz2 + dx2) + dy2 in copy 0 at
+  0x4ee2ee-0x4ee30a and (dx2 + dy2) + dz2 in the others, 0x4ee591-0x4ee5aa in copy 5, with each squared term
+  parenthesised and the x term twice, 98.2% -> 99.4%. In a grid of term order and parentheses per term, term order
+  never mattered; only the weights, x twice and y and z once, gave it.)
+  - Counted functions can hold such a regrouping too: v01's sweep of the effective ones found seven 1-ulp
+    differences (NuMtxPreTranslate's translation columns, 0x56e482-0x56e4b0; VuVecDistSqr, 0x4a346c-0x4a347a;
+    DebrisTransformPoint, NuVecMtxTransformH, PCStencilBuild, RigidMass::GetTransform, RayCastSphere), fixed by e19
+    and e20. difftest showed only two of the six new ones, each in 1 run of 400: run fgroup on counted functions
+    too.
+  - When parentheses give the grouping but reorder the loads and cost the count, try all six flat orders: MSVC
+    groups a flat sum by its load order (`PCStencilBuild`'s d2 written in x, y, z order gives the original's
+    (dx2 + dy2) + dz2 at 0x557e88-0x557e98, 98.7%; the bracketed form, 96.0%, stopped counting).
+  - Bracketing one statement can regroup a neighbour: in `RigidMass::GetTransform` the z row bracketed made MSVC
+    regroup y (85.7%, not counted); bracket every row (0x5a110a-0x5a1121, 90.0%).
 - **Signed zero.** MSVC rewrites `-a + -b` as `-(a + b)` and `x + -y` as `x - y`, through casts and inline helpers.
   Where the original has an `fchs` per term (`FullReflect`, 0x521ae0, 0x521ae8, 0x521af2), `((-a) - b) - c` gives
   its value for every non-NaN input; the merged form gives -0.0 for +0.0 on exact cancellation. A helper the
   original calls and ours inlines can differ the same way, because the call rounds its argument
-  (`ClosestPointsLineLine`'s Clamp01, 0x5a42ce-0x5a42d9; MSVC's choice of call site is not steered by source). A
-  lone signed-zero difference can also be a missing rounding point: the original's store flushes a value inside x87
-  range but below float range to -0.0, and -0.0 + 0.0 gives +0.0, where ours adds the unrounded value and the store
-  of the sum gives -0.0 (`NuCameraBuildClipPlanes` at 0x5389b1, difftest's 13 of 1000 runs).
+  (`ClosestPointsLineLine`'s Clamp01, 0x5a42ce-0x5a42d9; MSVC's choice of call site is not steered by source).
+  (Corrected 2026-12-22, a01: it can be by the source's shape. Clamp01 is now a plain function, so every site calls
+  it, and the original's one inlined site (0x5a4245) uses a file-local `static inline` copy, Clamp01In; MSVC also
+  emits an unused out-of-line Clamp01In. 84.2% -> 77.4%, the original's behaviour.) A lone signed-zero difference
+  can also be a missing rounding point: the original's store flushes a value inside x87 range but below float range
+  to -0.0, and -0.0 + 0.0 gives +0.0, where ours adds the unrounded value and the store of the sum gives -0.0
+  (`NuCameraBuildClipPlanes` at 0x5389b1, difftest's 13 of 1000 runs).
 - **Unset w words.** VuVec operators leave w unset. An inlined `a + b` temporary leaves w unwritten in its own slot
   where the original builds it in a's slot (w = a.w): `a += b` reproduces that (`ProcessBullets`' fxMtx.m[3][3],
   0x4b331c-0x4b3383). Follow the original's integer copy of w back to its source slot. A slot permutation can change
   a w padding word too: harmless only if no callee reads w.
+  - A constant store can be attributed to the wrong local in a slot-permuted frame. `PCStencilEllipsoid`'s original
+    sets ay4.w = 1 and az4.w = 1 before their NuVec4MtxTransformH calls (0x5573c7 before 0x55740f, 0x55741b before
+    0x55747e); the two stores had been read as a dead a.w and a late ay4.w, so ours transformed two axes with
+    whatever w the stack held and built ellipsoid shadow volumes from wrong axes (e19; an earlier verdict called it
+    residue). The signs: the original has more constant stores than ours puts to use, and difftest `--exec` reports
+    "ours reads unset stack". For each pointer passed to a callee, check that every field it reads was written first.
+- **Reliance on a caller-saved register across a call** (a plugin-hook fragility). Ours keeps a value in eax, ecx or
+  edx across a call to a same-file callee MSVC compiled first and knows leaves the register alone, where the original
+  recomputes it or holds it in a callee-saved register; a hook that replaces the callee and uses the register breaks
+  ours only. `TargetManager::HitTarget` and `HitTargetElectric` kept the matrix address in ecx across the TU's static
+  NuMtxCopy, where the original recomputes it after its call to the folded 0x414140 (0x4a669e, 0x4a6ec7): routing
+  the copy through the PS2's inline VuMtx::NonAlignedCopy (its locals mIn and pm1 are in the PS2's lists) gives the
+  original's recompute (e19, 90.6% -> 90.9%, 91.5% -> 95.0%). Open: `ClosestPointsLineLine` keeps its destination
+  pointer in ecx across both Clamp01 calls, where the original uses esi (0x5a43c2, 0x5a4443). difftest's "relies on
+  caller-saved reg across call" class finds them (t02).
 - **Control flow.**
   - An `} else {` that closes a different `if` than its indentation shows ran a whole arm on the wrong condition
     (`AIFollowPathAwayFromDestination`, 0x4e001d -> 0x4e0241, 0x4e0150 -> 0x4e0266), a gameplay difference two
@@ -7124,18 +7199,21 @@ behaviour:
   done the same day, the hook DLL first (i01), then the scored exe (c01; "ICF in the scored exe").
 - **The original's own oddities are the reference.** `FogPalCalc` writes FogPal[256], one past the array, as the
   original does; the global after it differs per link (glass_mtl at 0x651d88 in the original, glass_spec_mtl in
-  ours): note it in the verdict. A table const in the original's .rdata (nuanimv3.c's CurveSetMask, 0x5e02dc) is a
-  `static const`; ours in .data reads the same but fooled difftest.
+  ours): note it in the verdict. (2026-12-22, Chris's decision, a01: FogPal is now declared with 257 entries, so in
+  our own exe the write lands in FogPal's padding; in the hook DLL FogPal binds to the exe's 0x651988, so a hooked
+  FogPalCalc writes the exe's glass_mtl as the original does. tools/globalcheck.py lists glass_mtl inside FogPal.)
+  A table const in the original's .rdata (nuanimv3.c's CurveSetMask, 0x5e02dc) is a `static const`; ours in .data
+  reads the same but fooled difftest (still non-const: an open fidelity item, docs/roadmap.md).
 - **A store issued among a call's pushes** is addressed relative to the pushes still outstanding:
   `DynoScene::RayCast`'s `[esp+0x28]` at 0x598f5a is ClosestBody's `[esp+0x18]`, the round-30 "uninitialised read"
   (docs/roadmap.md).
 - **Levers found on the way** (score, not behaviour): an initialiser hoisted above the test whose block alone reads it
   (`RowMoveTowards`' fromnodeix before the nextcnx test, 0x4de581, 95.3% to 96.9%); globals only one function reads
   made file-local, so it loads them ahead of the record stores as the original (`NuRndrGScnObjClipFlag`, 93.4% to
-  97.9%); a position copied into a matrix row as one four-word copy before `w = 1` (`WaterArc::Render`,
-  0x4adee7-0x4adeff, 82.7% to 97.2%). Restoring the original's store order raised some re-check targets
-  (`HingeJoint::AddConstraints`: C[4].J2a before C[4].c, 0x5ae058-0x5ae07f, 71.0% to 75.1%): worth collecting for a
-  later pass on the bytes.
+  97.9%; e21 found the same linkage sign in 11 counted functions, "Order in counted functions"); a position copied
+  into a matrix row as one four-word copy before `w = 1` (`WaterArc::Render`, 0x4adee7-0x4adeff, 82.7% to 97.2%).
+  Restoring the original's store order raised some re-check targets (`HingeJoint::AddConstraints`: C[4].J2a before
+  C[4].c, 0x5ae058-0x5ae07f, 71.0% to 75.1%): worth collecting for a later pass on the bytes.
 
 Tool gaps, and what to do instead:
 
@@ -7164,7 +7242,11 @@ Tool gaps, and what to do instead:
 - **norm.py** (build/scratch/wrapup/norm.py) compares instruction multisets and is blind to order: use it only to
   tell a reccmp alignment artifact from a real score drop (`NuRndrBurstObjEnd`: 92% to 61%, normalised residue 5 to 1
   instruction).
-- **difftest.py:** its DIFFERS lines include artifacts:
+- **difftest.py:** its DIFFERS lines include artifacts. (Corrected 2026-12-22, t02, c61cdeb8: the tool now handles
+  the raw-call cleanup, narrow arguments, random pointers into an image (counted layout-dependent), dead out-parameter
+  bytes (probed under `--exec`), pure leaf calls (compared as a multiset) and ICF-folded callees, and marks thin
+  coverage. The list below is what t01's version reported; the cases it does not handle still apply, and the list
+  helps read the first survey's lines.)
   - a stubbed callee against a helper the other side inlines (HitTarget: same with `--exec`), and a pure leaf call
     MSVC sinks past others (BinkTexturesCreateTiled's BinkRoundSize after malloc and memset);
   - an unset VuVec w; a layout-dependent random pointer; a random pointer that lands in the image's range, where each
@@ -7174,7 +7256,8 @@ Tool gaps, and what to do instead:
     call whose cdecl `add esp` is scheduled after a stack load or merged into a later call's cleanup, so the stub pops
     the arguments itself and esp ends skewed (NuAnimBuffEvaluate_3); a char argument pushed as a dword with stale
     upper bytes the callee never reads (xAnimGroup, NuFParGetWord -> NuStrChr). D01's scratch fix for the last two is
-    build/scratch/equiv/difftest-d01-experiment.diff (tools/difftest.py is unchanged);
+    build/scratch/equiv/difftest-d01-experiment.diff (tools/difftest.py is unchanged; corrected 2026-12-22: t02
+    fixed both in the tool);
   - stale contents of out-only parameters and dead slots in its "local differs" residues: check whether the callee
     writes before it reads, and whether the original ever stores the word (TerrainCharacter::Move;
     HingeJoint::AddConstraints, whose original never stores W2.z to LeverB's slot, while PlaneSpace overwrites all
@@ -7182,6 +7265,23 @@ Tool gaps, and what to do instead:
   - It numbers arguments from 0 and skips stack stores. Coverage can be thin: check the "compared" count (22 of 1000
     runs for UpdatePartEmits is no evidence). Extended-precision-only differences matter only off the main thread.
     Its "same" never replaces the read.
+  - Since t02 its lines have three more classes (tools/difftest.py's docstring): "thin" (few compared runs: read the
+    code); "pointee differs" (only a local handed to a stubbed callee by pointer differed: often dead bytes, but it
+    can be real, as RenderCapsule's dropped zero adds were); "relies on caller-saved reg across call" (one side reads
+    eax, ecx or edx after a stubbed call without writing it: a hook fragility, above). A stub that leaves ecx random
+    is how ClosestPointsLineLine's reliance first showed, as a DIFFERS at 0x5a43c7 that `--exec` called same.
+  - Artifacts left after t02: a random index out of a global array's range (DebrisProcessControlChunks'
+    `&debris_chunk_control_stack[index]` at 0x4e6c1c); sprintf's stubbed `_output` leaving stale bytes in a stack
+    buffer under `--exec` (GUIMaker::Create); the two CRTs' operator new run for real
+    (ShaderCompilerParser::LoadSourceLines, ours calls __SEH_prolog4 first); and a pure leaf's float argument whose
+    bits fall in our image's address range (denormals of about 5.9e-39 to 1.3e-38), which Side.norm maps to an image
+    entity on our side only, so the stub's keyed random result differs (RenderEllipse, NuFsqrt, seed 91; e19).
+    v01's sweep adds: a result that depends on a global's alignment (NuPortalInit's 16-byte-aligned fstackmem sits 0
+    and 8 bytes past a boundary in the two links); a vtable the original's linker folded (CreateObject<GUIAction>
+    stores GUIStyle's 0x5d91f0); a random global counter indexing past an array inside an exact callee
+    (Profile::UpdateBionicleUnlocksAchievments under ProcessHardware); and fault order with wild pointers, which is
+    how an order difference shows (GameProgressList::InsertBefore).
+  - It misses most 1-ulp regroupings: of the six v01 found in counted functions, four were "same" in both modes.
 
 New tools:
 
@@ -7192,7 +7292,9 @@ New tools:
   `nix develop /home/dev/Repos/matohero-worktrees/.devshell-profile --command
   /home/dev/Repos/matohero/build/scratch/equiv-venv/bin/python3 tools/difftest.py 0xADDR --all-diffs < /dev/null`.
   A DIFFERS line names the original's site: read it and say in the verdict whether it is real or a known artifact.
-  The survey of the 253 uncounted functions is build/scratch/equiv/difftest-results.txt.
+  The survey of the 253 uncounted functions is build/scratch/equiv/difftest-results.txt; t02's resurvey with the
+  fixed tool is build/scratch/equiv/difftest-results2.txt (every non-same line marked known or NEW; notes in
+  difftest-t02-notes.txt), and v01's sweep of the 614 effective counted functions is effective-sweep.txt.
 - **Scratch helpers** (build/scratch/equiv/): side.py; jt.py SIDEFILE (only the jumps whose targets don't pair);
   jmpmap.py (every jump whose target lands on a different aligned instruction); emu.py and fuzz.py (s10's integer
   interpreter and its NuPPUnpack driver); e03-tools/ (varc.py: N variants of a marked block in one cl run; ordiff.py:

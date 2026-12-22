@@ -2322,17 +2322,22 @@ portable platform layer for Linux.
   127 functions with no verdict (50 small 80%+ functions from rounds 79-83, the wrap-up's 5 partial verdicts, the 72
   of lists F02, F03 and F06-F13); R01-R08 re-read the 79 functions with an earlier verdict that automated-search
   commits (variant search, permuter batches) had changed since; t01 built a differential tester; D01 re-checked
-  three functions on its evidence. Method, checklist and every finding: build/scratch/briefs/behaviour.md (the
-  lessons are in docs/matching.md, Behaviour equivalence); verdicts: build/scratch/equiv/verdicts-*.txt; merge log:
+  three functions on its evidence. Follow-up units from Chris's answers, 15:08-20:46 UTC: a01, i01, t02, e19, c01,
+  v01, e20, e21 and e22 (below); v01 and e20-e22 took the counted functions too. Method, checklist and every finding:
+  build/scratch/briefs/behaviour.md (the lessons are in docs/matching.md, Behaviour equivalence); verdicts:
+  build/scratch/equiv/verdicts-*.txt, all of them in build/scratch/wrapup/verdicts.txt; merge log:
   build/scratch/r83-agents.txt.
-  - **206 functions, 209 verdict lines (the latest verdict per address counts): 168 same, 35 fixed, 3 differ.**
-    E01-E18's 127 and R01-R08's 79 do not overlap (the two FindBestSplineKVal entries are different overloads,
-    0x4a4510 and 0x4a3ca0); D01 re-checked three E functions. E01-E18 with D01: 102 same, 23 fixed, 2 differ;
-    R01-R08: 66 same, 12 fixed, 1 differs. All 35 fixes are merged (in 22 of the 25 unit merges; e01, e11 and r08
-    merged shape changes only, e04 and r05 had nothing to merge). 20 of them lowered the function's score and went in
-    under Chris's behaviour-fix ruling (BH_ALLOW_DROP); the other 15 rose. Two of the wrap-up's five partial "same"
-    verdicts were wrong (AIFollowPathAwayFromDestination, AISysCharacterTestPathCnx), and the re-checks found a
-    difference in 12 of the 79 functions whose earlier verdicts they re-read (none in R08's 9).
+  - **206 functions, 209 verdict lines (the latest verdict per address counts): 168 same, 37 fixed, 1 differs.**
+    (Corrected 2026-12-22 after a01, which fixed rtlGetFogSet and ClosestPointsLineLine: the first pass ended at 35
+    fixed and 3 differing.) E01-E18's 127 and R01-R08's 79 do not overlap (the two FindBestSplineKVal entries are
+    different overloads, 0x4a4510 and 0x4a3ca0); D01 re-checked three E functions, a01 two. E01-E18 with D01 and a01:
+    102 same, 25 fixed, none differing; R01-R08: 66 same, 12 fixed, 1 differs. All 37 fixes are merged (35 in 22 of
+    the 25 unit merges, where e01, e11 and r08 merged shape changes only and e04 and r05 had nothing to merge; a01's
+    two in its own). 21 of them lowered the function's score and went in under Chris's behaviour-fix ruling
+    (BH_ALLOW_DROP; a01's ClosestPointsLineLine, 84.2% -> 77.4%, among them); the other 16 rose (a01's
+    rtlGetFogSet, 98.2% -> 99.4%, among them). Two of the wrap-up's five partial "same" verdicts were wrong
+    (AIFollowPathAwayFromDestination, AISysCharacterTestPathCnx), and the re-checks found a difference in 12 of the
+    79 functions whose earlier verdicts they re-read (none in R08's 9).
   - **Notable fixes, the gameplay and visible ones first:**
     - AIFollowPathAwayFromDestination (e12, 70.7% -> 95.2%): its goal-node arm was the `else` of
       `if (used_intersection)` instead of `if (NULL != ai->nextcnx)` (0x4e001d -> 0x4e0241, 0x4e0150 -> 0x4e0266):
@@ -2374,14 +2379,19 @@ portable platform layer for Linux.
       sum grouped differently in each copy of an unrolled loop (FindBestSplineKVal, 92.3% -> 80.1%).
     - Signed zero: FullReflect's merged negation `-(a + b + c)` gave -0.0 where the original's fchs per term gives
       +0.0 on exact cancellation (89.7% -> 72.4%; Chris kept the trade on a NaN's sign bit, Decisions 2026-12-22).
-  - **Left differing (3):** ClosestPointsLineLine (e09: one Clamp01 site inlined where the original calls it,
-    0x5a42ce: only the sign of a zero s, when -(c/a) is negative and below half the smallest denormal; a form that
-    calls it is held, 84.2% -> 77.4%), rtlGetFogSet (e14: two of MSVC's eight unrolled copies group the squared
-    distance differently, d's last bit for fogs 0 and 5 mod 8; the partial fix is held, 98.2% -> 80.7%) and
-    VFX_Render (r05: it calls vfx_sys.c's static RotateX/Y where the original's linker folded them into debris.c's
-    0x4e35d0/0x4e36c0; the same values, but a hook on those addresses misses the calls). No source form gives the
-    first two exactly; Chris chose to apply their held fixes and to turn on identical-function folding for the third
-    (Decisions, 2026-12-22; units a01, i01). (NuCameraBuildClipPlanes, e16's DIFFERS, was fixed by D01.)
+  - **Left differing: 1** (3 at the first pass; corrected 2026-12-22 after a01, i01 and c01). Chris chose to apply
+    the held fixes of the first two and to turn on identical-function folding for the third (Decisions, 2026-12-22),
+    and a01 found exact forms for both: ClosestPointsLineLine (e09: one Clamp01 site inlined where the original
+    calls it, 0x5a42ce-0x5a42d9, so the sign of a zero s differed when -(c/a) is negative and below half the
+    smallest denormal) now calls Clamp01 there, with Clamp01 out of line and a file-local inline copy for the
+    original's one inlined site (0x5a4245), 84.2% -> 77.4%; rtlGetFogSet (e14: two of MSVC's eight unrolled copies
+    grouped the squared distance differently, d's last bit for fogs 0 and 5 mod 8) has the original's grouping in
+    all eight copies (0x4ee2ee-0x4ee30a, 0x4ee591-0x4ee5aa: parentheses on each product term, the x term twice),
+    98.2% -> 99.4%, where e14's held partial fix scored 80.7%. Left: VFX_Render (r05: it calls vfx_sys.c's static
+    RotateX/Y where the original's linker folded them into debris.c's 0x4e35d0/0x4e36c0). Its source stays; with
+    both links /OPT:ICF since i01 and c01 those copies fold into debris.c's, so its calls reach the original's
+    addresses (in the hook DLL the hooked DebrisMtxRotateX/Y). (NuCameraBuildClipPlanes, e16's DIFFERS, was fixed by
+    D01.)
   - **tools/difftest.py (t01, af165d51):** runs the original's code and ours under unicorn on the same random inputs
     (callees stubbed, single and extended x87 precision) and compares calls, non-stack stores and returns, by the
     original's addresses. Report-only. Validated on 150 exact functions (150 same), on pre-fix builds of the wrap-up's
@@ -2402,33 +2412,145 @@ portable platform layer for Linux.
     build/scratch/equiv/difftest-d01-experiment.diff, tools/difftest.py unchanged), PCRndrDrawItemSkin (a random
     pointer, item+0x20, lands in the image range and each side reads its own image; the code up to that call is
     identical). Left untraced: only lines at extended precision (PCStencilEllipsoid; PickupManager::Process in the
-    survey), both main-thread functions. Its "same" is weak evidence (random inputs, stubbed callees); the read
-    decides.
+    survey), both main-thread functions. (Corrected 2026-12-22: t02's resurvey and e19 traced PCStencilEllipsoid's to
+    real differences, a rounding point and two w stores; below.) Its "same" is weak evidence (random inputs, stubbed
+    callees); the read decides.
   - **Smoke passed twice with every uncounted function hooked as well** (3092 of 6642 hooked functions called, every
     screen): on 245d6f8c after e06, and on e75af59c after r06 (build/scratch/smoke-all-equiv1.log, -equiv2.log).
-  - **6539 of 6789 (96.32%, +6); 1366709/1711775 bytes (79.84%); reccmp exact 6088.** progress.py on bae55d20:
+  - **Follow-up units (15:08-20:46 UTC), from Chris's answers (Decisions, 2026-12-22):**
+    - **a01 (4596c3d5): the held fixes Chris approved.** rtlGetFogSet and ClosestPointsLineLine (above);
+      BezierLinePos stores `*pos = pnts[5]` in the original's order y, x, w, z (0x52bb0b-0x52bb31, 98.3% -> 97.1%);
+      charbaseSetAnim's blend_time == 0 exit clears state before hold_at_end, as the original's shared exit
+      (0x4c8ac8, 0x4c8acf; 89.6% -> 89.4%); FogPal is declared with 257 entries, so FogPalCalc's FogPal[256] write
+      (the original's too) lands in FogPal's own padding in our exe, while in the hook DLL FogPal binds to the exe's
+      0x651988 and a hooked FogPalCalc writes the exe's glass_mtl (0x651d88), as the original. tools/globalcheck.py
+      now lists glass_mtl inside FogPal, a third hit by design. What a01 left: ClosestPointsLineLine keeps its
+      destination pointer in ecx across both Clamp01 calls (orig 0x5a43c2, 0x5a4443), where the original holds it in
+      esi. It works because MSVC knows the same-file Clamp01 leaves ecx alone; a plugin hook on Clamp01 that uses ecx
+      would break ours only (open, below).
+    - **i01 (58717f00): the hook DLL links /OPT:ICF,** as the original was linked: identical copies fold into one
+      body, so vfx_sys.c's VuMtxRotateX/Y reach the hooked DebrisMtxRotateX/Y (0x4e35d0/0x4e36c0) and the 24
+      NuMtxCopy copies become one. Count unchanged (6539). Measured for the scored exe first: ICF there lost 178
+      counted functions to naming and pairing artifacts of identical code (91 by 0.0f's constant sharing an address
+      with L"", 70 callers of the folded NuPCEmptyFolded stub, 16 annotated functions whose kept copy is another
+      object's, 1 by a vtable). MSVC 7.1's ICF folds read-only data too (vtables, constants); no code depends on
+      pointer identity except charbaseIteratePOIData's `ChannelFn == handler`, which has no folded callback
+      (docs/matching.md, "ICF in the hook DLL only"). Chris then chose ICF for both links (Decisions).
+    - **t02 (c61cdeb8): difftest's artifacts fixed and a fresh survey.** Fixed: raw-call cdecl cleanup (found by
+      walking to the ret), narrow arguments (masked to the PDB width), random pointers into an image (classed
+      layout-dependent), dead out-parameter bytes (probed under `--exec`; plain, the softer "pointee differs"), pure
+      leaf calls (compared as a multiset), thin coverage (marked), ICF-folded callees (mapped as one). New class,
+      "relies on caller-saved reg across call": ours reads eax/ecx/edx after a call without writing it where the
+      original does not, a plugin-hook fragility (ClosestPointsLineLine, TargetManager::HitTarget,
+      HitTargetElectric). Revalidated: positive 159 of 160 same and 1 untestable, mutation 19 of 20 caught. Resurvey
+      of the 253 uncounted (build/scratch/equiv/difftest-results2.txt; notes, difftest-t02-notes.txt): plain 235
+      same, 4 DIFFERS, 4 pointee differs, 3 reliance, 7 untestable; `--exec` 231 same, 8 DIFFERS, 14 untestable. New
+      code findings went to e19. Harness lines left unfixed: DebrisProcessControlChunks (a random out-of-range index
+      into debris_chunk_control_stack, 0x4e6c1c), GUIMaker::Create under `--exec` (sprintf's stubbed _output leaves
+      stale buffer bytes), ShaderCompilerParser::LoadSourceLines under `--exec` (the two CRTs' operator new).
+    - **e19 (1ccb3fcd): t02's code findings.** PCStencilEllipsoid sets ay4.w and az4.w = 1 before their transforms,
+      as the original (0x5573c7 before the call at 0x55740f, 0x55741b before 0x55747e): ours transformed two axes
+      with whatever w the stack held, so ellipsoid stencil shadows were built from wrong axes (the original's two
+      stores had been read as a dead a.w and a late ay4.w). It also rounds the corner z sums through memory as the
+      original (0x55775c, 0x5577b1-0x5577bc, 0x557779-0x5577e1); 47.8% -> 48.7%. NuMtxPreTranslate sums each
+      translation column (z + y) + x (0x56e482-0x56e4b0): a counted function, now exact (81.8% -> 100%).
+      TargetManager::HitTarget and HitTargetElectric recompute the matrix address after NuMtxCopy as the original
+      (0x4a669e, 0x4a6ec7) instead of relying on ecx surviving the call: the copy goes through the PS2's inline
+      VuMtx::NonAlignedCopy (90.6% -> 90.9%, 91.5% -> 95.0%). RenderEllipse re-read the same (difftest's line is an
+      artifact: a denormal argument whose bits fall in our image's range).
+    - **c01 (b665b3da): the scored exe links /OPT:ICF,** with the counting tools fixed so the fold costs no counted
+      function: reccmp_fixes names a folded float constant by its `__real@` symbol and pairs annotated functions
+      whose code the linker folded into an identical copy (19 pairs); offsetmatch's pool-constant rule accepts any
+      `__real@` name at the address; NuPCEmptyFolded has the original's /Od body; GUIMovie gains the original's
+      Initialise/Unload (0x5af030, 0x4b4a00: its vtable 0x5d9210 differs from GUIStyle's in those two slots);
+      hook.py names folded addresses by their defining object and hooks 0x414140 NuMtxCopy and 10 more (0x48e980
+      VuVecLength among them). 6539/6789 -> 6542/6790: none lost; GUIMovie::Unload, NuPCEmptyFolded and
+      DebrisDrawCalculateClipBoxes gained; 85 effective -> exact; reccmp exact 6088 -> 6218 (with e19's). An
+      independent Fable audit: merge as is (its optional follow-ups are open, below). Details: docs/matching.md,
+      "ICF in the scored exe".
+    - **v01 (report only, 18:47 UTC): a behaviour sweep of the 614 effective counted functions**
+      (build/scratch/equiv/effective-sweep.txt, on c61cdeb8): 458 clean, 7 with a value difference (list A:
+      NuMtxPreTranslate, e19's, and 6 more), 21 order-only (list B: value-neutral unless two objects overlap or a
+      hook makes a callee write), 128 harness or tool artifacts, none unclear. fgroup, nanarm and difftest (both
+      modes) ran on all 614; dfequiv on the 272 counted through reccmp's effective flag alone (156 proven, the 116
+      unproven read by hand); call arguments compared by operand kind (one swap, Action_SetIgnoreAntinodes).
+      NuMtxPreTranslate counted because reccmp's effective check excused its reordered x87 instructions as
+      relocations, so a regrouped sum passed. difftest showed only two of the six new ones, in 1 run of 400. Chris
+      chose to fix list A (e20), restore list B's order (e21) and tighten the counting rule (c02).
+    - **e20 (adfb0fdb): list A's six float sums grouped as the original's,** each a 1-ulp difference:
+      VuVecDistSqr (0x4a346c-0x4a347a) 88.0% -> 100%, DebrisTransformPoint's three rows (0x533fd4-0x534043) 63.6% ->
+      78.8%, PCStencilBuild's caster distance (0x557e59-0x557e98; it feeds the far and fade tests) 96.9% -> 98.7%,
+      NuVecMtxTransformH's w, y and z (0x570248-0x5702b4) 84.2% -> 100%, RigidMass::GetTransform's z translation
+      (0x5a110a-0x5a1121) 88.6% -> 90.0%, RayCastSphere's b (0x5af130-0x5af146; the hit test and both roots) 96.9%
+      -> 100%. All still counted, three now exact; reccmp exact 6221.
+    - **e21 (234802c7): list B's 21 order-only differences restored** (value-neutral today, observable to plugin
+      hooks). 11 by the linkage of 13 globals, which the original's order gives away: 12 made file-local statics in
+      10 functions, the PS2's LOCAL (BossHaloX/Y in Creature::UpdateHitTargets, 0x408fa8; CreatureHaloX/Y,
+      default_mover_extra, UPDATEMENUTIME, TESTTESTTIME, WHATSPLINES, BarMoving, nurndr_bloom_mtl,
+      DAT_0060526c, DAT_00652cb8), and CloseAllMenus external again, the PS2's GLOBAL (LevelSelected, 0x44d624).
+      The rest are statement orders: CreateInstPuzzleByName clears MovedToRoot after FindNamedShootableInit and
+      RegisterShootableSingle (0x47e4cb); Action_SetIgnoreAntinodes calls NuStrICmp("FALSE", params[0]) (0x4d7111);
+      GameProgressList::InsertBefore and CSListHeader::Insert store before they read (0x47664d, 0x4b639d);
+      NewStatusSilverCanisters::Init reads LevelTypeSlot before its store (0x482ae0); GUI_StatusCharIcon,
+      AISysCharacterSetPathCnx, cbDeleteYes and cbDeleteNo; GUI_ToggleInvert stores the slider first (0x45b096),
+      94.7% -> 89.5%. All 21 still counted, 16 now exact; reccmp exact 6237.
+    - **e22 (d1a37b07): the original's order in the 17 counted functions the new counting check (c02) could not
+      prove** (Chris's decision: restore them first). 8 restored, all now exact: GenWeapon::PoiTendril calls
+      GetBulletDef before it pushes 0.2f (0x453d09), GUI_MotionBlurProcess loads MouseSens first (0x45805d),
+      LevelManager::CollideAbilityTrigger stores ray.Length after the Scene loads (0x4736b6), GUIMaker::~GUIMaker
+      stores the lists' vtables before EH state 2 (0x4b999b), EdRef::EdRef (0x503e04), EdClass::FindMember
+      (0x50447a), edpartDebrisIndexMenu (0x50b7e8), PcCtlInitText (0x527051, 0x527070). 9 not reached, each
+      value-neutral, differing in register assignment, push/pop order or scheduling only: ProcessFaceOn3D,
+      FPSPlayer::ResetToCheckpoint, xDefinePOI, xDefineJoint, eduiItemSetText, NuHGobjEval, ReadAnimationLibrary,
+      BoxGeom::SqrDistance, ClipQuadToBoxFace (the forms tried are in held notes). reccmp exact 6245.
+    - **Pending: c02**, the stricter counting check (Decisions, 2026-12-22), is under audit and not merged.
+    - **Smoke passed on main** after i01 (smoke-icf2 on 58717f00, 3093 hooked), e19, c01 (6652 hooked, 3100 called),
+      e21 and e22. smoke.py runs the install and the game from the main tree whatever tree it starts in, and its
+      `--out` is relative to the main tree, so a worker branch is merged to (local) main before its smoke.
+  - **6542 of 6790 (96.35%) after the follow-ups; reccmp exact 6245.** (Corrected 2026-12-22: the first pass ended
+    at 6539 of 6789 (96.32%, +6), 1366709/1711775 bytes (79.84%), reccmp exact 6088.) c01 added 3 to the count and 1
+    to the total (progress.py on b665b3da: `6542/6790 functions (96.35%), 1367432/1711780 bytes (79.88%)`); e20-e22
+    left the count unchanged and raised reccmp's exact count: 6218 after e19 and c01, 6221 after e20, 6237 after
+    e21, 6245 after e22. The first pass: progress.py on bae55d20:
     `6539/6789 functions (96.32%), 1366709/1711775 bytes (79.84%)`. Newly counted: DynoScene::RayCast exact (the
     round-30 "uninitialised ClosestBody" was a misread, e09); Action_RoodakaMove and edrtlDrawRTLInfo effective;
     ReadTexAnimSet and ReadTexAnimSet2 at lower scores (95.7%), and NuCameraBuildClipPlanes at 89.3% (D01), proven the
     same code by dfequiv once their stores and its rounding point were the original's. Raised with no behaviour
     change: WaterArc::Render 82.7% -> 97.2%, NuRndrGScnObjClipFlag 93.4% -> 97.9%, HingeJoint::AddConstraints 71.0% ->
     75.1% (r08: C[4].J2a stored before C[4].c as the original, 0x5ae058-0x5ae07f; disjoint fields, nothing between).
-  - **Held (17 diffs, build/scratch/held/e*_ and r0*_; r08_HingeJoint_raise.diff is the committed one):**
-    value-neutral forms that lower a score: store orders no source read can overlap (BezierLinePos, charbaseSetAnim,
-    AIMoveToDestination, NewStatusSilverCanisters::SubProcess, NewStatusBoss3D::Process, EffectsEdProcessTimeline,
-    PCStencilCylinder's ext read), MapRoomStuff::Process's copy before a call that writes nothing, ProcessHints
-    without the store-back, PuzzleSegmentCompleted's inline copy, PickupManager::Find's MemSize local,
-    GenerateCollSpline's reloads, TerrainCharacter::Move without the Move_ copy, CreateShape's reload of MeshGeoms
-    after the allocation (r08, 76.98% -> 64.98%); the partial fixes of ClosestPointsLineLine and rtlGetFogSet;
-    NuRndrBurstObjEnd's reread (a reccmp alignment artifact, 61.7%).
-  - **Open:** three follow-up units from Chris's answers (Decisions, 2026-12-22), running since 15:08 UTC: a01 applies
-    the held fixes he approved (FogPal padding, BezierLinePos and charbaseSetAnim store orders, ClosestPointsLineLine,
-    rtlGetFogSet's copy 5), i01 turns on identical-function folding for our link (the count's change measured first),
-    t02 fixes difftest's artifacts and runs a fresh survey. For a later bytes pass: some re-check targets gain score
-    with the original's store order restored (HingeJoint::AddConstraints +4.1, merged). Two fidelity items for a later
-    source pass: nuanimv3.c's CurveSetMask table `{2, 1, 8}` should be `static const` (the original's is in .rdata at
-    0x5e02dc, ours in .data; nothing writes it), and the comment above CalcGameCompletion's mult in profile.cpp still
-    says ours keeps the quotient unrounded (stale, r04).
+  - **Held: 13 of the first pass's 17 diffs** (build/scratch/held/e*_ and r0*_; r08_HingeJoint_raise.diff is the
+    committed one; corrected 2026-12-22: a01 applied e08, e09, e13 and e14): value-neutral forms that lower a score:
+    store orders no source read can overlap (AIMoveToDestination, NewStatusSilverCanisters::SubProcess,
+    NewStatusBoss3D::Process, EffectsEdProcessTimeline, PCStencilCylinder's ext read), MapRoomStuff::Process's copy
+    before a call that writes nothing, ProcessHints without the store-back, PuzzleSegmentCompleted's inline copy,
+    PickupManager::Find's MemSize local, GenerateCollSpline's reloads, TerrainCharacter::Move without the Move_ copy,
+    CreateShape's reload of MeshGeoms after the allocation (r08, 76.98% -> 64.98%); NuRndrBurstObjEnd's reread (a
+    reccmp alignment artifact, 61.7%). Applied by a01: BezierLinePos's and charbaseSetAnim's store orders, and
+    ClosestPointsLineLine and rtlGetFogSet in full (not e14's partial fix). Added since: e19's two PCStencilEllipsoid
+    frame-block shapes (bytes only, 47.2% and 47.0% against 48.7%; e19_PCStencilEllipsoid_block.diff) and e22's
+    notes on its 9 functions not reached (e22_*.diff; e22_xDefinePOI covers xDefineJoint, and
+    e22_CollideAbilityTrigger records the forms tried before e22 found its fix).
+  - **Open** (corrected 2026-12-22: the three follow-up units open here at the first pass, a01, i01 and t02, are done,
+    above):
+    - c02 (pending, above).
+    - A hook fragility: ClosestPointsLineLine keeps its destination pointer in ecx across both Clamp01 calls where the
+      original holds it in esi (orig 0x5a43c2, 0x5a4443; ours 0x4ba9ed, 0x4baa6e; difftest's reliance class lists it).
+    - A fidelity item for a later source pass: nuanimv3.c's CurveSetMask table `{2, 1, 8}` should be `static const`
+      (the original's is in .rdata at 0x5e02dc, ours in .data at 0x60e794; nothing writes it; it caused a false
+      difftest DIFFERS, r06). The other one listed here, the stale comment above CalcGameCompletion's mult in
+      profile.cpp (r04), is fixed (comment only, the second docs pass).
+    - The c01 audit's optional follow-ups: hook.py rebinds the dict `defined` to a bool near line 696 (rename it);
+      progress.py swallows match_folded_aliases' over-fold and contested warnings (print them); report names can show
+      a fold-mate (0x59eac0 EdShootableHelper for RigidHelper, 0x4b4a00 EditorObject::GetMtl), so hook.py's
+      `--skip`/`--also` by name prefix can miss (addresses work); float_constant_nodes' docstring says 0x5fb8b8 for
+      0x5fb8d8. DebrisDrawCalculateClipBoxes counts on reccmp's effective flag alone (dfequiv UNPROVEN on memory
+      versioning; the audit judged it behaviour-neutral).
+    - difftest: Side.norm maps a pure leaf's float argument whose bits fall in our image's address range (denormals
+      of about 5.9e-39 to 1.3e-38) to an image entity on our side only (RenderEllipse, seed 91); and t02's three
+      harness lines (above).
+    - e22's 9 counted functions not reached (held notes).
+    - For a later bytes pass: some re-check targets gain score with the original's store order restored
+      (HingeJoint::AddConstraints +4.1, merged).
 - **Equivalence baseline (2026-12-21, during round 83): the game runs with all of our code.** A headless smoke run
   with every uncounted function hooked as well (`smoke.py --also` with all 276 addresses, from main at round 83's
   base) PASSED every screen: 6643 functions hooked, 3093 called (2935 with counted code only); 275 of the 276
@@ -5890,7 +6012,10 @@ defaults (no `/Op`)**: its int→float conversions are plain `fild` (`AddAnalogu
       `PcInputPovBits[8]`, `cmdfile_buffer[1024]`, `DAT_00651d8c[16]`, the two GUI text
       buffers), and markers that were fields (`CData.AF_DONTDRAWGUN`, `FeatureA/B.Cp`). Left:
       `LoadingCam` at the end of `SilverCanistersGot` (the PDB size looks padded) and
-      `nurndr_unk_36071c0` inside `nurndr_unk_3606ce0`'s last record (unclear). Shrinking
+      `nurndr_unk_36071c0` inside `nurndr_unk_3606ce0`'s last record (unclear). (2026-12-22,
+      equivalence phase a01: a third hit by design, `glass_mtl` (`0x651d88`) inside `FogPal[257]`
+      at offset 0x400: the extra entry keeps FogPalCalc's FogPal[256] write inside FogPal in our
+      own link, Chris's decision; reccmp still names the original's address `glass_mtl`.) Shrinking
       `cmdfile_buffer` from 1032 to 1024 cost `ApplyFog` its offsetmatch "identical" (its
       statics shifted 8 bytes from their anchor): the 8 extra bytes had stood in for an
       undefined variable at `0x652438` (an `InitHardware` out-parameter), now defined.
@@ -7299,7 +7424,9 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 - **Resolved 2026-12-22: the equivalence phase's questions** (build/scratch/equiv/questions.txt). The
   NuCameraBuildClipPlanes rounding point was fixed by D01 (bae55d20); Chris answered the other six with the question
-  tool, and two more points besides (Decisions, 2026-12-22).
+  tool, and two more points besides (Decisions, 2026-12-22). Six more, asked as the follow-up units reported (items
+  10-15: folding in both links, the hook table, the counting rule and its check), are answered too (Decisions,
+  2026-12-22, the follow-ups).
 - **Resolved 2026-12-21: the memory-watch counter `DAT_0064e074`** (asked 2026-12-06 whether to declare it
   volatile). Chris approved making it a file-local static in gamesys.cpp instead (round 78): MemWatchStart exact,
   MemWatchStop 71% and counted.
@@ -7385,18 +7512,42 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   - **FullReflect keeps the trade:** `((-a) - b) - c`, signed zero right, a NaN's sign bit wrong (a51b4d51).
   - **Our link turns on identical-function folding**, so a hook on an original helper's address (0x4e35d0, 0x4e36c0,
     the folded NuMtxCopy at 0x414140) also sees our callers (unit i01). It measures the effect on the count first;
-    any change to the counting tools still needs Chris's approval and an independent audit.
+    any change to the counting tools still needs Chris's approval and an independent audit. (Done: i01 for the hook
+    DLL, 58717f00; the scored exe followed, the next entry.)
   - **FogPal is padded,** so FogPalCalc's FogPal[256] write lands in our own padding and not in the next global
-    (unit a01).
+    (unit a01; done, 4596c3d5: `int FogPal[257]`).
   - **The two held shape-only store-order diffs are applied**, on the same ground as the second point:
-    e13_BezierLinePos and e08_charbaseSetAnim (unit a01). e02_MapRoomStuff_Process falls under the first point and
-    stays held.
+    e13_BezierLinePos and e08_charbaseSetAnim (unit a01; done, 4596c3d5). e02_MapRoomStuff_Process falls under the
+    first point and stays held.
   - **Not on the list:** the two remaining edge-case differences get their held fixes (unit a01):
     ClosestPointsLineLine in full (84.19% -> 77.35%, with an extra out-of-line helper) and rtlGetFogSet in
-    part (copy 5 of the two differing copies, 98.24% -> 80.65%).
+    part (copy 5 of the two differing copies, 98.24% -> 80.65%). (Done, 4596c3d5: ClosestPointsLineLine as held;
+    rtlGetFogSet in full instead, all eight copies grouped as the original's at 99.41%.)
   - **Next for the tester:** fix difftest's artifacts (raw-call cleanup, narrow arguments, pointers into the image,
     dead out-parameter data, pure-leaf call order, thin coverage, mapping ICF-folded callees), then run a fresh
-    survey (unit t02).
+    survey (unit t02; done, c61cdeb8, with a new class for reliance on a caller-saved register across a call).
+- **2026-12-22 (the follow-ups, 15:49-20:29 UTC), asked with the question tool as the units reported**
+  (build/scratch/equiv/questions.txt, items 10-15):
+  - **Identical-function folding in both links** (asked after i01 measured that ICF in the scored exe would cost 178
+    counted functions, all naming and pairing artifacts of identical code): yes, with the counting tools fixed so
+    folding costs no counted function (reccmp's pairing of folded annotated functions, offsetmatch's aliased
+    constants, the folded stub) and an independent audit before merge; i01's DLL-only change first. Done: c01
+    (b665b3da), 6539/6789 -> 6542/6790 with none lost; the Fable audit said merge as is.
+  - **The hook table also hooks the original's folded targets** (offsetmatch's "folded" entries, such as 0x414140
+    NuMtxCopy), so a plugin hooking one sees our callers: yes. Done in c01: hook.py hooks 0x414140 and 10 more.
+  - **reccmp's effective check is tightened** (asked after v01's sweep of the 614 effective functions found that it
+    excuses reordered x87 instructions as relocations, which let NuMtxPreTranslate's regrouped sums count): yes,
+    with an independent audit before merge (unit c02; pending).
+  - **The original's order is restored in the 21 counted functions that differ in order only** (v01's list B); any
+    that would stop counting is held and reported (unit e21). The 6 counted functions with a value difference (list
+    A) are fixed as behaviour fixes (unit e20). Done: e20 (adfb0fdb) and e21 (234802c7); all 27 still counted, 19
+    now exact.
+  - **The new check runs in full,** after the original's order is restored in the 17 counted functions it cannot
+    prove (unit e22), and merges after its audit. Done: e22 (d1a37b07) restored 8, all now exact, and left notes on
+    9 it could not reach; the check is pending.
+  - **After the check's audit:** the register renamings it excuses get a consistency check (each one bijection, the
+    moves replayed), what it cannot prove goes to dfequiv, and it is audited again; the audit's other changes are
+    made too (they cost nothing). Pending (c02).
 - **2026-12-21 (during round 83), asked with the question tool after r83c's /Ob2 research, Chris applied /Ob2 to
   edui.c only:** the original is /Ob1 in every project (it calls functions /Ob2 would inline: nusound3 11 sites,
   game 14, nu3d 11, nufmv 6, gui 3, ai 3, rtl 1), but edui.c's eduiMenuDetach is a plain function inlined into six
