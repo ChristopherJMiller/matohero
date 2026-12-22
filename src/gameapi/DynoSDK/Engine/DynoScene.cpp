@@ -385,10 +385,12 @@ Geom *DynoScene::RayCast(DynoRay &Ray, RayResult &Result, RayFlags Flags, unsign
         return OldRayCast(Ray, Result, Flags, GroupMask);
     }
     Result.Tofi = Ray.Length;
+    /* Zeroed before the cast, as the original (mov [esp+0x28], 0 among the call's pushes at
+     * 0x598f5a: ClosestBody's slot, which the no-hit path reads at 0x59905c). */
+    ClosestBody = 0;
     memcpy(&TempRay, &Ray, sizeof(DynoRay));
     VuVec Extents(0.0f, 0.0f, 0.0f);
     int NumColliders = BPhase->AABBCastColliders2D(Ray, Extents, List, 500);
-    ClosestBody = 0;
     int i = 0;
     if (NumColliders > 0) {
         do {
@@ -1345,10 +1347,13 @@ void DynoScene::SolveConstraints() {
             }
         }
         if (C.Body2) {
-            RelVel = C.J2a.x * C.Body2->AngularVelocity.x + C.J2a.y * C.Body2->AngularVelocity.y +
-                     C.J2a.z * C.Body2->AngularVelocity.z + C.J2l.x * C.Body2->LinearVelocity.x +
-                     C.Body2->LinearVelocity.y * C.J2l.y + C.Body2->LinearVelocity.z * C.J2l.z +
-                     RelVel;
+            /* Grouped as the original: Body1's RelVel plus the linear dot (z + y) + x, then the
+             * angular z, y, x one by one (0x598278-0x5982a6). */
+            RelVel = (((RelVel + ((C.Body2->LinearVelocity.z * C.J2l.z + C.Body2->LinearVelocity.y * C.J2l.y) +
+                                  C.J2l.x * C.Body2->LinearVelocity.x)) +
+                       C.J2a.z * C.Body2->AngularVelocity.z) +
+                      C.J2a.y * C.Body2->AngularVelocity.y) +
+                     C.J2a.x * C.Body2->AngularVelocity.x;
             if (C.Body2->WorldInertia) {
                 float InvMass = C.Body2->InverseMass;
                 C.B2l = C.J2l * InvMass;
