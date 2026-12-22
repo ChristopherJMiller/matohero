@@ -495,10 +495,9 @@ void NuLgtLaserDraw(int paused) {
         pnts[7].y -= pnts[6].y;
         pnts[7].z -= pnts[6].z;
         pnts[7].w -= pnts[6].w;
-        dz = pnts[7].z;
-        dx = pnts[7].x;
-        dy = pnts[7].y;
-        veclen = NuFsqrt(dx * dx + dy * dy + dz * dz);
+        /* The squares use the x87 copies of the differences just stored, not locals
+         * rounded through memory, grouped (y*y + x*x) + z*z (0x54d656-0x54d666). */
+        veclen = NuFsqrt((pnts[7].y * pnts[7].y + pnts[7].x * pnts[7].x) + pnts[7].z * pnts[7].z);
         if (!(veclen > 0.0f)) {
             continue;
         }
