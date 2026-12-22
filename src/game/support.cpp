@@ -2108,6 +2108,16 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYD
     return (float)BestIndx;
 }
 
+/* The KVal dot product, inlined: (x, y, z) . *v1. As a call it gives the original's sum
+ * grouping in every copy of the 4x-unrolled first loop below: (y + x) + z in copies 1, 2 and
+ * the remainder, (y + z) + x in copies 3 and 4, z always reloaded from AP.z (0x4a45e6-0x4a45f6,
+ * 0x4a4646-0x4a465a, 0x4a46ad-0x4a46ce, 0x4a4725-0x4a473a, 0x4a47fb-0x4a480c); written out in
+ * the loop, MSVC grouped copy 2 as (z + y) + x. The PS2 build's locals for this function show
+ * an inlined dot product with a `_VUVEC *v1` parameter. */
+static __forceinline float SplineDotXYZ(float x, float y, float z, VuVec *v1) {
+    return x * v1->x + y * v1->y + z * v1->z;
+}
+
 // FUNCTION: BIONICLE 0x4a4510
 float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, int Linear) {
     VuVec AP;
@@ -2129,8 +2139,8 @@ float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, int Linear) {
         float dy = Pos->y - p->y;
         AP.z = Pos->z - p->z;
         VuVec *d = &Spline->SegDir[i];
-        SegmentKVal[i] = (dx * d->x + dy * d->y + AP.z * d->z) / Spline->SegMagSqr[i];
-        fDot = dx * Spline->SegDir[i].z - AP.z * Spline->SegDir[i].x;
+        SegmentKVal[i] = SplineDotXYZ(dx, dy, AP.z, &Spline->SegDir[i]) / Spline->SegMagSqr[i];
+        fDot = dx * d->z - AP.z * d->x;
         *(int *)&fAbs = *(int *)&fDot & 0x7fffffff;
         SegmentDist2D[i] = fAbs / Spline->SegMag[i];
     }

@@ -6773,7 +6773,7 @@ SHOOTABLE *LevelManager::RegisterShootable(SHOOTABLEINIT *Init, VARIPTR *Buffer,
 float DAT_00604b00 = 0.15f;
 
 // GLOBAL: BIONICLE 0x604b04
-float DAT_00604b04 = 0.5f;
+static float DAT_00604b04 = 0.5f;
 
 // GLOBAL: BIONICLE 0x604b08
 float DAT_00604b08 = 0.5f;
