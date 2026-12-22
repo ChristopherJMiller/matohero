@@ -2503,9 +2503,12 @@ void FPSPlayer::Render(int Flags) {
         P = GetPos();
         D = *(VuVec *)((char *)this + 0x880);
         D.Normalise();
-        D.x = D.x * 3.0f + P.x;
-        D.z = D.z * 3.0f + P.z;
-        D.y = D.y * 3.0f + P.y;
+        D.x *= 3.0f;
+        D.y *= 3.0f;
+        D.z *= 3.0f;
+        D.x += P.x;
+        D.y += P.y;
+        D.z += P.z;
         DrawDebugSeg(&P, &D, NuRandInt(), 1, 2, 2500.0f);
     }
     if (Game.GenFlags[0x3a] != 0) {
