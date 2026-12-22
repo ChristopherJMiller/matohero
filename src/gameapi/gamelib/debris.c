@@ -1345,12 +1345,14 @@ void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *
                 return;
             }
             if (debinfo->mat == 7) {
-                new_total_chunks = tnumdeb + dkey->debcount;
-                if (new_total_chunks > dkey->count * 12) {
+                /* The PS2's form: the sum is written in the test and again in the division (the
+                 * PS2 reloads debcount for it); MSVC reads debcount once in each arm, as the
+                 * original does (0x4e6022, 0x4e6238). */
+                if (dkey->debcount + tnumdeb > dkey->count * 12) {
                     if (dkey->count < 0) {
                         dkey->count = 0;
                     }
-                    new_total_chunks = (new_total_chunks + 11) / 12;
+                    new_total_chunks = (dkey->debcount + tnumdeb + 11) / 12;
                     chunks_needed = new_total_chunks - dkey->count;
                     if (freedebchkptrg + chunks_needed >= debrischunksglass) {
                         return;
@@ -1384,12 +1386,11 @@ void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *
                     }
                 }
             } else {
-                new_total_chunks = tnumdeb + dkey->debcount;
-                if (new_total_chunks > dkey->count * 32) {
+                if (dkey->debcount + tnumdeb > dkey->count * 32) {
                     if (dkey->count < 0) {
                         dkey->count = 0;
                     }
-                    new_total_chunks = (new_total_chunks + 31) / 32;
+                    new_total_chunks = (dkey->debcount + tnumdeb + 31) / 32;
                     chunks_needed = new_total_chunks - dkey->count;
                     if (freedebchkptr + chunks_needed >= debrischunks) {
                         return;
@@ -1447,8 +1448,10 @@ void AddVariableShotDebrisEffectTimed5(int type, NUVEC *pos, NUVEC *mom, NUVEC *
                         emitdt = nextemit - endtime;
                         NuVecAddScale((NUVEC *)&dkey->toffx, pos, emitmom, emitdt);
                     } else {
-                        dkey->toffy = pos->y;
+                        /* x, y, z in the original's order (0x4e65c2-0x4e65d6): each read of pos
+                         * comes before the next store to dkey. */
                         dkey->toffx = pos->x;
+                        dkey->toffy = pos->y;
                         dkey->toffz = pos->z;
                     }
                     dkey->ontime = nextemit;
