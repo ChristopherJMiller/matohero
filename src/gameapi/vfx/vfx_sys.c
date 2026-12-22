@@ -1722,8 +1722,12 @@ void VFX_UpdateSystems(float dt) {
             }
             for (j = 0; j < 16; j++) {
                 if (ivfx->special[j] != NULL && ivfx->special_key[j] >= 0) {
-                    if (vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].parameter1 <
-                        (float)(ivfx->time - vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].time)) {
+                    float time_passed;
+
+                    /* The original rounds the difference through a float before the compare
+                       (0x4cfc52-0x4cfc5d); the PS2 lists this block's own time_passed. */
+                    time_passed = ivfx->time - vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].time;
+                    if (time_passed > vfx_data->VFXList[ivfx->handle].key[ivfx->special_key[j]].parameter1) {
                         ivfx->special_key[j] = -1;
                         ivfx->special[j] = NULL;
                     }

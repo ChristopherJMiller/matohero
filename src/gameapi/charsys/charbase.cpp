@@ -2328,8 +2328,9 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                         }
                     }
                     entry = cas->entry;
-                    cas->run_vel = entry->run_vel;
+                    // The original stores rate before copying run_vel (0x4c8adf-0x4c8b03).
                     cas->rate = entry->rate;
+                    cas->run_vel = entry->run_vel;
                     if (cas->run_vel.x == FLT_MAX) {
                         cas->run_vel.x = i->cur_state.run_vel.x;
                     }
@@ -2354,9 +2355,10 @@ int charbaseSetAnim(CHARINST *i, int state, int flags) {
                     cas->blend_vel = cas->entry->blend_vel;
                     entry = cas->entry;
                     cas->blend_time = blend_time;
+                    // The original stores scale, offset, apply in this order (0x4c8bcf-0x4c8be6).
                     cas->vel_sin_scale = entry->vel_sin_scale;
-                    cas->vel_sin_apply = entry->vel_sin_apply;
                     cas->vel_sin_offset = entry->vel_sin_offset;
+                    cas->vel_sin_apply = entry->vel_sin_apply;
                     cas->lock_before_time = entry->lock_before_time;
                     cas->frozen = 0;
                     if (next != NULL) {
@@ -2835,13 +2837,13 @@ int charbaseUpdateInst(CHARINST *i, float time_inc) {
                 } else {
                     if (cas[1]->realtime > endframe) {
                         if (cae[1]->loop_at_end) {
-                            if (cas[1]->realtime > endframe) {
-                                do {
-                                    cas[1]->realtime -= endframe - 1.0f;
-                                    cas[1]->loopcnt++;
-                                    cas[1]->sem_db = 0;
-                                    cas[1]->poi_db = 0;
-                                } while (cas[1]->realtime > endframe);
+                            // The original keeps realtime on the x87 stack through this loop and
+                            // stores it once after it (0x4c9d74-0x4c9daa, store at 0x4c9e16).
+                            while (cas[1]->realtime > endframe) {
+                                cas[1]->realtime -= endframe - 1.0f;
+                                cas[1]->loopcnt++;
+                                cas[1]->sem_db = 0;
+                                cas[1]->poi_db = 0;
                             }
                         } else if (cae[1]->hold_at_end) {
                             cas[1]->realtime = endframe;
