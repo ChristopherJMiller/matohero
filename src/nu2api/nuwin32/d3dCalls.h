@@ -22,7 +22,7 @@ extern unsigned char rendertarget_cache_enabled;
 extern unsigned char rendertarget_cache_active;
 extern IDirect3DSurface9 *rendertarget_cache_surface;
 
-/* The empty function every wrapper reports its result to (folded, pc/folded_pc.c). */
+/* The empty function every wrapper reports its result to (folded; defined in d3dCalls.cpp since 2026-12-22, was pc/folded_pc.c). */
 void NuPCEmptyFolded(...);
 }
 

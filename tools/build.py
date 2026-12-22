@@ -72,8 +72,12 @@ FILE_FLAGS = {
     "gameapi/edtools/edui.c": ["/Ob2"],
 }
 
+# /OPT:ICF, as the original was linked (Chris's decision, 2026-12-22): identical COMDATs fold into
+# one body, as the original's NuMtxCopy at 0x414140 stands for every object's copy. The fold changes
+# no object code, only which names share an address; the counting tools pair through it
+# (tools/reccmp_fixes.py, tools/offsetmatch.py; docs/matching.md, "ICF in the scored exe").
 LINK_FLAGS = [
-    "/nologo", "/DEBUG", "/OPT:NOREF", "/OPT:NOICF", "/FORCE:UNRESOLVED",
+    "/nologo", "/DEBUG", "/OPT:NOREF", "/OPT:ICF", "/FORCE:UNRESOLVED",
     "/SUBSYSTEM:WINDOWS", "/BASE:0x400000", "/FIXED",
 ]
 

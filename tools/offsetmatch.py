@@ -22,7 +22,9 @@ Header statics folded by the original's linker (/OPT:ICF): a function annotated 
 FUNCTION in a header (numtx.h's `static NuMtxCopy`, 0x414140) is compiled into every
 object that calls it, and the original's linker folded all copies into one that the whole
 game calls. We link /OPT:NOICF, so each object keeps its own copy, all with the same
-name. reccmp finds a function by the line of its marker; with two copies that line has two
+name. (Corrected 2026-12-22: the scored exe links /OPT:ICF now, its copies of NuMtxCopy fold
+into one, and reccmp pairs that one with 0x414140; the rest of this paragraph describes the
+NOICF link, and the rule stays for a header static whose copies do not all fold.) reccmp finds a function by the line of its marker; with two copies that line has two
 functions ("Debug data out of sync"), so it drops the match: the function disappears from
 the report, and every caller shows our copy's address against the original's raw
 0x414140. Here, for each such function (the map lists the copies), the copies whose code
@@ -53,7 +55,11 @@ instruction-for-instruction equal with the existing normalisation (calls through
 same_target/equal, fields through field_ok). One addition, only inside an R8 callee: a
 float/double read from the constant pool (pool_constant) where ours is a `__real@...`
 symbol, the instruction reads exactly that width at an absolute address, and the original's
-bytes there are the same value (neither build has an annotation for these).
+bytes there are the same value (neither build has an annotation for these). Since our link is
+/OPT:ICF (2026-12-22), the `__real@` symbol can be one of several names the linker put at one
+address (`__real@00000000` with a CRT wide string and std's int constants), listed in the map in
+no fixed order: any name there that is a `__real@` constant of that width with those bytes
+qualifies, the same evidence as before.
 
 R7, the final 4-byte cleanup (2026-11-30): the function's last two instructions are our
 `pop ecx; ret` against the original's `add esp, 4; ret` straight after the last shared
@@ -373,11 +379,13 @@ class FoldedCallees:
         self.vcache = {}
         self.stats = collections.Counter()
         self.syms = {}  # our map's symbol addresses (code and data) -> first name
+        self.names_at = collections.defaultdict(list)  # -> every name (ICF folds put several at one)
         if MAP.exists():
             for line in open(MAP, encoding="latin-1"):
                 m = re.match(r"^\s*000[1-9a-f]:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s", line)
                 if m:
                     self.syms.setdefault(int(m.group(2), 16), m.group(1))
+                    self.names_at[int(m.group(2), 16)].append(m.group(1))
         self.sym_addrs = sorted(self.syms)
         self.hits = {}
         self.extent_cache = {}
@@ -601,16 +609,21 @@ class FoldedCallees:
         """Inside an R8 callee: a float/double read from the compiler's constant pool. Ours
         is a `__real@...` symbol (8 hex digits for a dword, 16 for a qword) in .rdata, the
         instruction reads exactly that many bytes from the absolute address, and the
-        original's bytes there are the same value. Read-only data with equal contents."""
-        name = self.syms.get(v_r, "")
-        m = re.fullmatch(r"__real@([0-9a-f]+)", name)
-        if not m or not (self.orig_img.in_rdata(v_o) and self.ours_img.in_rdata(v_r)):
+        original's bytes there are the same value. Read-only data with equal contents. Any of the
+        names ICF put at the address can be the `__real@` one."""
+        if not (self.orig_img.in_rdata(v_o) and self.ours_img.in_rdata(v_r)):
             return False
-        width = len(m.group(1)) // 2
-        if width not in (4, 8) or f"{'dword' if width == 4 else 'qword'} ptr [{v_o:#x}]" not in oi.op_str:
-            return False
-        return self.orig_img.read(v_o, width) == bytes.fromhex(m.group(1))[::-1] \
-            and self.ours_img.read(v_r, width) == bytes.fromhex(m.group(1))[::-1]
+        for name in self.names_at.get(v_r, ()):
+            m = re.fullmatch(r"__real@([0-9a-f]+)", name)
+            if not m:
+                continue
+            width = len(m.group(1)) // 2
+            if width not in (4, 8) or f"{'dword' if width == 4 else 'qword'} ptr [{v_o:#x}]" not in oi.op_str:
+                continue
+            if self.orig_img.read(v_o, width) == bytes.fromhex(m.group(1))[::-1] \
+                    and self.ours_img.read(v_r, width) == bytes.fromhex(m.group(1))[::-1]:
+                return True
+        return False
 
 
 def check(entry, orig_img, ours_img, gvars, ext, folded, callees, defer=None):

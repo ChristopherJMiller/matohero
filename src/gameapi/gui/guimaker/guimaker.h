@@ -392,6 +392,16 @@ public:
     void *fmvmtl;
 
     GUIMovie();
+    /* The original's vtable (0x5d9210) differs from GUINamed's in two slots: Initialise (0x14)
+     * is the exe-wide empty function (0x5af030) and Unload (0x1c) is 0x4b4a00, `return 0`; the
+     * PS2 lists both, 8 bytes each. Without them ours inherited GUINamed's (initialised = 1,
+     * return 1), and its table equalled GUIStyle's, so /OPT:ICF folded the two (2026-12-22).
+     * The PS2's Process and Load overrides have GUINamed's PC bodies (the same slots).
+     * Initialise is defined in GuiMaker.cpp, not here: an inline body here with Unload's
+     * declaration changed MSVC's scheduling in frontend.cpp's MapRoomStuff::Initialise
+     * (two loads swapped, away from the original's order). */
+    virtual void Initialise();
+    virtual int Unload(int set);
 };
 
 // VTABLE: BIONICLE 0x5d9238

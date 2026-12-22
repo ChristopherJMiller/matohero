@@ -182,8 +182,11 @@ extern unsigned int __security_cookie;
 // LIBRARY: BIONICLE 0x5b4a34
 // operator new(unsigned int)
 
-// LIBRARY: BIONICLE 0x5b52d2
-// operator delete(void *)
+/* operator delete(void *), paired by its symbol (2026-12-22): by the name `operator delete(void *)`
+ * it never paired; our calls to it showed that text only while reccmp numbered three overloads by
+ * their arguments, and /OPT:ICF folds the two empty placement deletes away. */
+// LIBRARY: BIONICLE 0x5b52d2 SYMBOL
+// ??3@YAXPAX@Z
 
 // LIBRARY: BIONICLE 0x5b7abd
 // operator delete[]

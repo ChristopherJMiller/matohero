@@ -106,6 +106,16 @@ int GUINamed::GetName(char *buffer, int size) {
     return strlen(buffer);
 }
 
+/* No marker: the original folds this body into the exe-wide empty function, 0x5af030
+ * (NuEmptyFolded's marker), and GUIMovie's vtable slot points there (2026-12-22). */
+void GUIMovie::Initialise() {
+}
+
+// FUNCTION: BIONICLE 0x4b4a00
+int GUIMovie::Unload(int set) {
+    return 0;
+}
+
 // FUNCTION: BIONICLE 0x4b4a10
 void GUIIcon::Initialise() {
     if (initialised == 0) {

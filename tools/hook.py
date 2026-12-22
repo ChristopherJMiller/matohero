@@ -22,6 +22,31 @@ What goes in:
 The DLL is linked /FIXED at 0x10000000 so those absolute references never need
 relocating.
 
+The scored exe is linked /OPT:ICF (2026-12-22), so one of our addresses can carry the names
+of several functions with identical code, and the map then attributes every one of those
+names to the object whose copy the linker kept (`?xUnlockBonusEnd@@...` listed under
+WeaponManager.obj, which does not define it). The map alone would hook a report entry
+through a name its object does not define (the DLL link fails on it) and unbind a stub's
+neighbours instead of the stub. So at an address with more than one function name
+(own_name below):
+  * the entry's name is one defined in the object of its marker's source file (its COFF
+    symbol table, section > 0), its object that object; with the marker in a header, any
+    name there; among those, one that is plainly the name reccmp shows (`NuMtxCopy`:
+    `?NuMtxCopy@@...`) first, else the map's choice. reccmp shows the name of the copy the
+    fold kept, so this is the entry's NOICF name or another function's with the same code
+    (27 hook targets, 2026-12-22, e.g. `??1GUIStyle@@` for GUINamed::~GUINamed; the DLL,
+    linked /OPT:ICF, folds them into one body anyway). The DLL's objects and unbindings are
+    the NOICF link's (checked against the same source linked NOICF: 249 objects, the same
+    unbound functions but the 7 now hooked);
+  * another name there that an object defines is a different function, not an alias (an
+    alias, a weak external or an /alternatename, is defined in no object): it takes the
+    entry's original address (for callers in objects the DLL leaves out) only when the
+    entry is matched, so that the original's code at that address is the code
+    our folded body has. A stub file's original address goes to the names its object
+    defines, not to every name the map lists under it.
+The original's own folded targets (0x414140 NuMtxCopy, every object's copy) need nothing
+more: with ours folded too, reccmp pairs them like any function, and they get hooked.
+
   tools/hook.py              build build/hook/xinput1_1.dll
   tools/hook.py --install    also copy it into run/game (see tools/rungame); takes the game
                              lock (tools/gamelock) and only works from the main tree
@@ -434,8 +459,9 @@ EXE_CRT = {"fopen", "fclose", "fread", "fwrite", "fseek", "ftell", "malloc", "fr
 # The C++ allocation operators, by decorated name -> their line in src/library.h: the same heap
 # rule as malloc/free (a block from one CRT's heap must go back to the same heap). Added
 # 2026-12-06 while chasing a boot failure that turned out to be the trace buffer overflow in
-# hookmain.c; no failure of its own was observed.
-EXE_CXX = {"??2@YAPAXI@Z": "operator new(unsigned int)", "??3@YAXPAX@Z": "operator delete(void *)",
+# hookmain.c; no failure of its own was observed. operator delete's marker is a SYMBOL one since
+# 2026-12-22 (its line in library.h is the decorated name; see the comment there).
+EXE_CXX = {"??2@YAPAXI@Z": "operator new(unsigned int)", "??3@YAXPAX@Z": "??3@YAXPAX@Z",
            "??_V@YAXPAX@Z": "operator delete[]"}
 
 
@@ -541,6 +567,56 @@ def main():
     publics = parse_map(BUILD / "Bionicle.map")
     by_recomp = {addr: (name, is_func, obj) for name, (addr, is_func, obj) in publics.items()}
     sizes = {int(r["address"], 16): int(r["size"]) for r in csv.DictReader(open(FUNCS))}
+    # The fold puts several functions' names at one address (docstring, /OPT:ICF): which
+    # objects really define each name, and which marker's file each original address has.
+    defined = collections.defaultdict(set)  # symbol -> our objects that define it
+    for path in (BUILD / "obj").rglob("*.obj"):
+        for _, sym, _, section, _ in coffpatch.symbols(path.read_bytes()):
+            if section > 0:
+                defined[sym].add(path.name)
+    funcs_at = collections.defaultdict(list)  # our address -> the function names there
+    for pname, (addr, is_func, _) in publics.items():
+        if is_func:
+            funcs_at[addr].append(pname)
+    marker_objs = collections.defaultdict(set)  # original address -> objects of its markers
+    for kind, addr, src, code, func in annotations():
+        marker_objs[addr].add(src.with_suffix(".obj").name)
+
+    def decorated_like(shown, n):
+        """Whether decorated name n is plainly the function reccmp shows as `shown` (simple
+        names only: `f`, `C::f`, `C::C`, `C::~C`, C's deleting destructors, or n itself)."""
+        base = re.sub(r"\(.*", "", shown).strip()
+        if base == n:
+            return True
+        m = re.fullmatch(r"(\w+)::(?:~(\w+)|`(scalar|vector) deleting destructor'|(\w+))", base)
+        if m:
+            cls, dtor, deleting, fn = m.groups()
+            if dtor:
+                return dtor == cls and n.startswith(f"??1{cls}@@")
+            if deleting:
+                return n.startswith(f"??_{'G' if deleting == 'scalar' else 'E'}{cls}@@")
+            return n.startswith(f"??0{cls}@@" if fn == cls else f"?{fn}@{cls}@@")
+        return bool(re.fullmatch(r"\w+", base)) and (n == "_" + base or n.startswith(f"?{base}@@")
+                                                     or n.startswith(f"@{base}@"))
+
+    def own_name(orig, recomp, name, obj, shown):
+        """The name and object of the function an entry pairs, where the fold put several
+        functions' names at our address: a name its marker's object defines (for a marker in a
+        header, any name there: all have its code), the one plainly reccmp's for it first."""
+        names = funcs_at.get(recomp, [])
+        if len(names) < 2:
+            return name, obj
+        mine = [n for n in names if defined[n] & marker_objs[orig]] or names
+        alike = [n for n in mine if decorated_like(shown, n)]
+        if alike and name not in alike:
+            name = alike[0]
+        elif name not in mine:
+            name = mine[0]
+        if defined[name] & marker_objs[orig]:
+            return name, sorted(defined[name] & marker_objs[orig])[0]
+        if defined[name] and obj not in defined[name]:
+            obj = sorted(defined[name])[0]
+        return name, obj
 
     # Every function the matching build knows: mangled -> (original address, status, object).
     funcs = {}
@@ -551,6 +627,8 @@ def main():
         if recomp not in by_recomp:
             continue
         name, is_func, obj = by_recomp[recomp]
+        if is_func:
+            name, obj = own_name(int(e["address"], 16), recomp, name, obj, e["name"])
         if not is_func:
             # Vtables (reccmp compares them too) are data: never patch a jmp into one.
             # Annotated ones are bound to the exe's below.
@@ -582,16 +660,24 @@ def main():
     names_at = collections.defaultdict(list)
     for pname, (addr, _, _) in publics.items():
         names_at[addr].append(pname)
+    # With the scored exe folded, another name there that an object defines (an alias is a
+    # weak external or an /alternatename, defined nowhere) is a different function with the
+    # same code: the original's address stands for it only when the entry is matched
+    # (docstring, /OPT:ICF).
     for n in list(funcs):
         for alias in names_at[publics[n][0]]:
+            if alias != n and defined[alias] and funcs[n][1] != "matched":
+                continue
             orig_of.setdefault(alias, funcs[n][0])
     # A stub file (src/stubs/0xADDR.*) is one original address: an unannotated function next
     # to the STUB is an alias the original folded into it (creaturedata's empty Creature
-    # members in 0x49ef90.cpp beside GUIMaker::ResetBuffer).
+    # members in 0x49ef90.cpp beside GUIMaker::ResetBuffer). The names the stub's object
+    # defines, not every name the folded map lists under it.
     for pname, (_, is_func, obj) in publics.items():
-        m = re.fullmatch(r"(0x[0-9a-f]+)\.obj", obj or "")
-        if is_func and m:
-            orig_of.setdefault(pname, int(m.group(1), 16))
+        for o in sorted(defined[pname] or {obj}):
+            m = re.fullmatch(r"(0x[0-9a-f]+)\.obj", o or "")
+            if is_func and m:
+                orig_of.setdefault(pname, int(m.group(1), 16))
     obj_paths = {p.name: p for p in (BUILD / "obj").rglob("*.obj")}
 
     # Annotated globals -> the symbol their object defines (static or not).
@@ -735,8 +821,9 @@ def main():
 
     # /OPT:ICF, as the original was linked: identical copies (each object's NuMtxCopy, vfx_sys.c's
     # VuMtxRotateX/Y and debris.c's DebrisMtxRotateX/Y, derived destructors) become one body, so
-    # our calls to a copy reach the hooked function's body. The scored exe stays /OPT:NOICF
-    # (tools/build.py; docs/matching.md, "ICF in the hook DLL only").
+    # our calls to a copy reach the hooked function's body. The scored exe stayed /OPT:NOICF
+    # until it was linked /OPT:ICF too, later on 2026-12-22 (tools/build.py; docs/matching.md,
+    # "ICF in the hook DLL only" and "ICF in the scored exe").
     def link(extra, stem="xinput1_1", fixed=True):
         rsp = OUT / "link.rsp"
         rsp.write_text("\n".join(

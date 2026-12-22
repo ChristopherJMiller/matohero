@@ -11,6 +11,5 @@ int NuZeroFolded() {
 void NuEmptyFolded() {
 }
 
-// STUB: BIONICLE 0x585070
-void NuPCEmptyFolded() {
-}
+/* NuPCEmptyFolded (0x585070) is defined in nuwin32/d3dCalls.cpp, built /Od like the original's
+ * copy, which lies among that file's functions (2026-12-22). */

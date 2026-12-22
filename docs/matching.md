@@ -469,7 +469,8 @@ exact; `tools/permute.py` automates some of them.
   `[edi+0x14]`, not another vertex). **A `push 0` on our side only may be one push the original
   hoists above a branch and shares between calls, not an extra argument** (`CShopRoom::Buy`).
 - **`call <OFFSETnn>` to 0x414140 is the ICF-folded header-static `NuMtxCopy`, not an unannotated
-  callee** (`HoldWeaponTwoHands`, `ButtonWall::Render`). **A static the original calls with its
+  callee** (`HoldWeaponTwoHands`, `ButtonWall::Render`; since 2026-12-22 our exe folds the copies too and
+  reccmp names the call `NuMtxCopy`). **A static the original calls with its
   arguments in eax/ecx/edx (a custom convention MSVC 7.1 uses only under whole-program
   optimisation) can't be matched** (`MtxAdd`). **A 1-bit field the original tests by loading
   its whole dword (`mov ecx, [+0xf20]; test cl, cl; jns`) against our byte load took no source
@@ -2360,7 +2361,9 @@ exact; `tools/permute.py` automates some of them.
   inlined into other files too (`fnGUIListDynamic` 100% → 58%).
 - **Identical vtables are ICF-folded**: only one of the classes can carry the `// VTABLE:`
   marker, and the other's constructors then differ by the vtable's name only
-  (`GUIInteraction`/`GUIWindowList`, `0x5d9098`).
+  (`GUIInteraction`/`GUIWindowList`, `0x5d9098`). Corrected 2026-12-22: our exe links `/OPT:ICF`
+  now and folds those tables as the original does, so the constructors match; a table ours folds
+  that the original keeps apart is a real difference in its slots (`GUIMovie`, "ICF in the scored exe").
 - **A `// FUNCTION:` marker needs the signature on one line after it**: reccmp reads that
   line, and a wrapped signature drops the function from the report ("Failed to find a
   match"; `Text3DEx`).
@@ -3313,7 +3316,7 @@ exact; `tools/permute.py` automates some of them.
     (compare flips, arm swaps with a negated condition, first-pair term swaps, loop reshapes); a reorder
     past a sum's first pair regrouped a float sum (`FireBullet`, rejected). Review a reordered switch case
     by case, and every for-to-while rewrite for a continue that would skip the increment. A call-count
-    scan must ignore identical-code-folding names (ours links /OPT:NOICF) and functions whose extents
+    scan must ignore identical-code-folding names (ours linked /OPT:NOICF then; /OPT:ICF since 2026-12-22) and functions whose extents
     differ. Smoke: the hook DLL's trace thread formatted names into a 160-byte buffer, and hooked
     std:: instantiations' names (150+ characters) overflowed it at the first trace write, five seconds into
     the boot (433 hooked calls, 8 of 82 shaders); a name bisect could not isolate it, since any remaining
@@ -3632,7 +3635,8 @@ exact; `tools/permute.py` automates some of them.
       as `VuVec *Mn = seg->X->Target.Min` reproduces the original's single load. Indexing through the member
       reloads it, because float stores may alias (PuzzleSegmentCompleted +1.9).
     - **Vtable names from the original's ICF fold are not hierarchy.** The original stores `GUIWindowList::vftable`
-      for `GUIActionList` members because its linker folded identical vtables. We link `/OPT:NOICF`. Do not change
+      for `GUIActionList` members because its linker folded identical vtables. We linked `/OPT:NOICF` then (`/OPT:ICF`
+      since 2026-12-22, which folds ours the same way). Do not change
       base classes against the PS2's types to reproduce a fold.
     - **Unsigned 1-bit fields.** On an unsigned 1-bit field, `x > 0` compiles to `test; jbe` where `!= 0` gives
       `je`, with the same behaviour (ProcessShootable).
@@ -4459,7 +4463,8 @@ exact; `tools/permute.py` automates some of them.
   - **Round 81 (2026-12-21).** Two Fable workers on 24 untouched functions at 90%+ (under 1.2 KB) that Sonnet
     rounds had judged to be MSVC's own choices: 12 newly counted (9 exact, 3 proven or effective), one behaviour fix.
     - **A local copy of a function the original's linker folded must compile to the original's bytes;** dfequiv and
-      offsetmatch then count its callers despite reccmp's `(2)` naming (we link /OPT:NOICF). levelmgr.cpp's
+      offsetmatch then count its callers despite reccmp's `(2)` naming (we linked /OPT:NOICF then; since 2026-12-22
+      /OPT:ICF folds the identical copies and reccmp names the call). levelmgr.cpp's
       BoxesOverlap had its first two parameters' roles swapped (a behaviour fix: the debug-draw overlap test in
       AddEdgeCollisionToTerrSeg was inverted; the original's one copy, 0x4a8e80, is `fld [ecx]; fcomp [edx]`), and
       creature.cpp's VuMtxSetRotY dropped the last column's reload and store-back (0x4053d0). A sweep of the other
@@ -7115,7 +7120,8 @@ behaviour:
 - **Linker-folded call targets.** The original links with identical-function folding, so per-file static helpers
   resolve to one shared copy: `VFX_Render` calls debris.c's 0x4e35d0/0x4e36c0 where ours calls vfx_sys.c's own
   copies, and the folded NuMtxCopy at 0x414140 stands for many. Our /OPT:NOICF link gives the same values, but a hook
-  on the original's address misses those calls. Chris chose to turn on folding for our link (2026-12-22, unit i01).
+  on the original's address misses those calls. Chris chose to turn on folding for our link (2026-12-22, unit i01):
+  done the same day, the hook DLL first (i01), then the scored exe (c01; "ICF in the scored exe").
 - **The original's own oddities are the reference.** `FogPalCalc` writes FogPal[256], one past the array, as the
   original does; the global after it differs per link (glass_mtl at 0x651d88 in the original, glass_spec_mtl in
   ours): note it in the verdict. A table const in the original's .rdata (nuanimv3.c's CurveSetMask, 0x5e02dc) is a
@@ -7297,7 +7303,10 @@ New tools:
 - **Header statics the original's linker folded (`NuMtxCopy`) can be called from any file.**
   The `0x414140` marker sits in `numtx.h`; each object that calls it gets its own copy
   in the scored exe (we link it `/OPT:NOICF`; the original folded them; corrected 2026-12-22:
-  the hook DLL links `/OPT:ICF` and folds its 24 copies into one). reccmp finds a function by the line of
+  the hook DLL links `/OPT:ICF` and folds its 24 copies into one; corrected again 2026-12-22: the
+  scored exe links `/OPT:ICF` too, its 25 copies fold into one, and reccmp pairs that one with
+  `0x414140` at 100%, so what follows describes the NOICF link; offsetmatch's rule stays for a
+  header static whose copies do not all fold). reccmp finds a function by the line of
   its marker, so with two copies it logs "Debug data out of sync", drops the match and
   `NuMtxCopy` leaves the report; callers then show our copy against the raw `0x414140`.
   `tools/offsetmatch.py` handles it (see its docstring): for every header-annotated
@@ -7319,7 +7328,8 @@ New tools:
   destructor (`0x4a1530`) joins `EffectsManager`'s (`0x42f240`), and `CursorTool::Initialise`
   (`0x5366d0`, a `jmp` in the original) joins the empty `ret 0xc` body. `0x414140` itself is not hooked: under NOICF it is missing from reccmp's report,
   so the DLL's one folded `NuMtxCopy` runs unhooked. `tools/build.py` keeps the scored exe
-  `/OPT:NOICF`. ICF there cost 178 counted functions (6539 to 6361; exact 5925 to 5394), all
+  `/OPT:NOICF`. (Corrected later on 2026-12-22: the scored exe links `/OPT:ICF` and `0x414140` is
+  hooked; the next item.) ICF there cost 178 counted functions (6539 to 6361; exact 5925 to 5394), all
   of them naming and pairing artifacts of identical code:
   - `__real@00000000` folds with the wide string `L""`, so reccmp shows 0.0f as
     `L"\x00" (WIDECHAR)` (717 functions; 91 drop out of the count);
@@ -7333,6 +7343,46 @@ New tools:
   `0x5d9098` (the DLL binds the annotated `GUIWindowList` table to the exe's and folds the rest). No
   code compares vtable pointers. The one function-pointer identity test,
   `charbaseIteratePOIData`'s `ChannelFn == handler`, has no folded callback.
+- **ICF in the scored exe (2026-12-22, c01).** `tools/build.py` links `build/Bionicle.exe`
+  `/OPT:ICF` too (Chris's decision). The fold changes no object code: every function the NOICF link
+  of main and the ICF link with the changes below both have is the same code apart from addresses
+  (compared symbol by symbol over the two maps). What changed is which names share an address, and
+  the counting tools pair through it, each rule with the evidence it needs (docstrings of
+  `tools/reccmp_fixes.py`, `tools/offsetmatch.py`, `tools/hook.py`):
+  - a float constant whose address carries other folded names (`__real@00000000` with `L""` and
+    std's int zeros at one address) is typed and named by its `__real@<hex>` public when the bytes
+    there are that constant (`float_constant_nodes`); before, reccmp showed 0.0f as `L"\x00"`;
+  - an annotated function still unpaired after reccmp's pass pairs with our address of its symbol
+    (or its unique name) when the PDB shows a fold there (several publics or `S_GPROC32` names at
+    that code address) and no other function is paired there (`match_folded_aliases`; 19 pairs, e.g.
+    `GUINamed::~GUINamed`, `LinkedList<Island>::Remove`, `_matherr`);
+  - `operator delete` (`0x5b52d2`) is a `SYMBOL` LIBRARY marker (`??3@YAXPAX@Z`): by its text it
+    never paired, and with the placement deletes folded away the callers' `(2)` naming went too;
+  - offsetmatch's R8 pool constants accept any `__real@` name the fold put at the address;
+  - source, not tools, where the fold showed a real difference: `NuPCEmptyFolded` (`0x585070`) is
+    defined in `d3dCalls.cpp` with the original's /Od body (`push ebp; mov ebp, esp; pop ebp; ret`),
+    so it no longer folds into the plain `ret` functions; `GUIMovie` overrides `Initialise` (empty,
+    the original's slot is `0x5af030`) and `Unload` (`0x4b4a00`, `return 0`): without them its
+    vtable equalled `GUIStyle`'s and folded, where the original keeps `0x5d9210` apart.
+  Count: 6539 of 6789 (NOICF) -> 6542 of 6790; reccmp exact 6088 -> 6218. Against the NOICF list no
+  function is lost; gained are `GUIMovie::Unload`, `NuPCEmptyFolded` (both exact) and
+  `DebrisDrawCalculateClipBoxes` (`0x4e68f0`, effective: once the `NuMtxCopy` call is named the rest
+  is two moved instructions, `and eax, 0x7fffffff` past `faddp` and `push edx` past `fadds`; dfequiv
+  does not prove it); 85 move from effective to exact (calls to the folded `NuMtxCopy` and to
+  callees and vtables the original folded); 6 proven by dfequiv become reccmp-effective and are
+  still PROVEN. `NuMtxCopy` pairs with `0x414140` at 100% and is hooked, so a plugin hooking that
+  address sees every caller; so is `0x48e980` (`VuVecLength`, of which the original keeps one copy,
+  player.cpp's: ours were two statics of one name, player.cpp's and GenWeapon.cpp's, and the map's
+  name kept only GenWeapon's address until they folded). The map attributes every name at a folded
+  address to the kept copy's object, so `hook.py` takes names and objects from the objects' own
+  symbol tables there (without that the DLL did not link). Against the same source linked NOICF the
+  hook table gains 9 entries and loses none: those two, `DebrisDrawCalculateClipBoxes`, and the 6
+  dfequiv-proven functions now reccmp-effective; 27 entries jump to another name of their fold group
+  (the same code); the DLL's objects are the same, and its unbound functions too but for the 7 now
+  hooked. A header change can move MSVC's scheduling in another file: an inline
+  `GUIMovie::Initialise` in `guimaker.h` swapped two loads in `frontend.cpp`'s
+  `MapRoomStuff::Initialise` (fixed by defining it in `GuiMaker.cpp`; `regress.py` doesn't flag a
+  drop under 0.5 points, so compare each function's code after one).
 
 - **`ANI_Ani3ExtractAllNodeCurves` (61%): `AHdr` and `CurveScalesMins` swap registers.** **Answered in round 69:** the exact sibling's macro converts IValue0 once per arm, which leaves it in its slot and frees a register; the setup block's statement order gives the slots (87%).
   - Control flow and every expression match. The original keeps `CurveScalesMins` in

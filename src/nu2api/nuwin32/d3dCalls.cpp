@@ -2026,6 +2026,15 @@ int PCEFFECT::Create(const void *data, UINT size, int fx_type, void *pool, const
     return 1;
 }
 
+/* The empty function of the PC platform layer (src/nu2api/nucore/folded.h), into which the
+ * original's linker folded every empty function of these /Od files: `push ebp; mov ebp, esp;
+ * pop ebp; ret`, between this file's functions. It was a STUB in pc/folded_pc.c, built /O2 as a
+ * bare `ret`, which /OPT:ICF folded into the empty `ret` body (NuEmptyFolded's) and so lost its
+ * pair; defined here it compiles to the original's bytes (2026-12-22). */
+// FUNCTION: BIONICLE 0x585070
+void NuPCEmptyFolded(...) {
+}
+
 // FUNCTION: BIONICLE 0x585080
 int PCEFFECT::ReturnOne(NURNDRITEM *item, void *arg) {
     return 1;
