@@ -457,20 +457,24 @@ extern "C" void PCStencilEllipsoid(NUELLIPSOID *e, NUMTX *mtx, NUVEC *ext, float
     ax4.z = e->x_axis.z + e->centre.z;
     NuVec4MtxTransformH(&ax4, &ax4, mtx);
     a.x = ax4.x - c.x;
-    a.w = 1.0f;
     a.y = ax4.y - c.y;
     a.z = ax4.z - c.z;
+    /* Every point is transformed with w = 1, as the original sets each w before its transform (ay4.w at
+     * 0x5573c7, before the call at 0x55740f; az4.w at 0x55741b, before the call at 0x55747e); ours set
+     * ay4.w after its transform and az4.w never, so the two axes were transformed with whatever w the
+     * stack held (their translation scaled by it). */
     ay4.x = e->y_axis.x + e->centre.x;
     ay4.y = e->y_axis.y + e->centre.y;
     ay4.z = e->y_axis.z + e->centre.z;
-    NuVec4MtxTransformH(&ay4, &ay4, mtx);
     ay4.w = 1.0f;
+    NuVec4MtxTransformH(&ay4, &ay4, mtx);
     b.x = ay4.x - c.x;
     b.y = ay4.y - c.y;
     b.z = ay4.z - c.z;
     az4.x = e->z_axis.x + e->centre.x;
     az4.y = e->z_axis.y + e->centre.y;
     az4.z = e->z_axis.z + e->centre.z;
+    az4.w = 1.0f;
     NuVec4MtxTransformH(&az4, &az4, mtx);
     d.x = az4.x - c.x;
     d.y = az4.y - c.y;
@@ -493,7 +497,12 @@ extern "C" void PCStencilEllipsoid(NUELLIPSOID *e, NUMTX *mtx, NUVEC *ext, float
         /* The original builds the step's four corners in a stack array of 16-byte vertices (the corner, the
          * second corner, each plus the extrusion; 0x557660-0x55781c), stepwise, then writes them to the vertex
          * array one by one with the count incremented after each (0x55781c-0x5578db). The first corner's z is
-         * stored once, with the centre added to the unrounded sum (0x5576f0-0x5576f9: fadd st(3); fstp [esp+0x8c]). */
+         * stored once, with the centre added to the unrounded sum (0x5576f0-0x5576f9: fadd st(3); fstp [esp+0x8c]).
+         * (That add and store are at 0x557779-0x55777f; the extruded corner's z reads the stored value back,
+         * fld [esp+0x8c] at 0x5577da. The second corner's z sum is stored (0x55775c) and reloaded before the
+         * centre is added (0x5577b1-0x5577bc), as its x and y are. Written as c.z + sum in one statement, MSVC
+         * kept both z values on the x87 stack: the extruded z added to the unrounded first-corner z, and the
+         * second corner's z sum not rounded before the centre was added.) */
         NUVEC4 t[4];
         int n = i & 7;
 
@@ -503,7 +512,7 @@ extern "C" void PCStencilEllipsoid(NUELLIPSOID *e, NUMTX *mtx, NUVEC *ext, float
         pc = ((d.z * p[1] + d.x * p[-1]) + d.y * p[0]) * lc;
         t[0].x = pa * a.x + pb * b.x + d.x * pc;
         t[0].y = pa * a.y + pb * b.y + d.y * pc;
-        t[0].z = c.z + (pa * a.z + pb * b.z + pc * d.z);
+        t[0].z = pa * a.z + pb * b.z + pc * d.z;
         qa = ((a.z * pc_stencil_ring[n].z + a.x * pc_stencil_ring[n].x) + a.y * pc_stencil_ring[n].y) * la;
         qb = ((b.z * pc_stencil_ring[n].z + b.x * pc_stencil_ring[n].x) + b.y * pc_stencil_ring[n].y) * lb;
         qc = ((d.z * pc_stencil_ring[n].z + d.x * pc_stencil_ring[n].x) + d.y * pc_stencil_ring[n].y) * lc;
@@ -512,6 +521,7 @@ extern "C" void PCStencilEllipsoid(NUELLIPSOID *e, NUMTX *mtx, NUVEC *ext, float
         t[1].z = qa * a.z + qb * b.z + qc * d.z;
         px = c.x + t[0].x;
         py = c.y + t[0].y;
+        t[0].z = c.z + t[0].z;
         t[1].x = t[1].x + c.x;
         t[1].y = t[1].y + c.y;
         t[1].z = t[1].z + c.z;

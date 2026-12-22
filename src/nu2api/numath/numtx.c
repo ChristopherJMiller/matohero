@@ -77,9 +77,11 @@ void NuMtxTranslate(NUMTX *m, NUVEC *t) {
 
 // FUNCTION: BIONICLE 0x56e460
 void NuMtxPreTranslate(NUMTX *m, NUVEC *t) {
-    m->_30 += t->x * m->_00 + t->y * m->_10 + t->z * m->_20;
-    m->_31 += t->x * m->_01 + t->y * m->_11 + t->z * m->_21;
-    m->_32 += t->x * m->_02 + t->y * m->_12 + t->z * m->_22;
+    /* Each column is summed (z + y) + x, as the original (0x56e468-0x56e47a, 0x56e482-0x56e495,
+     * 0x56e49d-0x56e4b0): unbracketed, MSVC grouped _31 and _32 as (z + x) + y. */
+    m->_30 += t->x * m->_00 + (t->y * m->_10 + t->z * m->_20);
+    m->_31 += t->x * m->_01 + (t->y * m->_11 + t->z * m->_21);
+    m->_32 += t->x * m->_02 + (t->y * m->_12 + t->z * m->_22);
 }
 
 // FUNCTION: BIONICLE 0x56e4c0

@@ -57,6 +57,15 @@ __inline float VuVecLength(VuVec *v) {
     return result;
 }
 
+/* The PS2's inline VuMtx::NonAlignedCopy (its mIn and pm1 are among HitTarget's and
+ * HitTargetElectric's PS2 locals), as in game/pickup.cpp. As a member inline its `this` is not
+ * shared with the caller's later &Mtx, so the address is recomputed after the call to the
+ * folded NuMtxCopy (0x414140), as the original does (HitTarget 0x4a669e, HitTargetElectric
+ * 0x4a6ec7), rather than kept in ecx across it. */
+inline void VuMtx::NonAlignedCopy(VuMtx &mIn) {
+    NuMtxCopy((NUMTX *)this, (NUMTX *)&mIn);
+}
+
 extern "C" int sprintf(char *buffer, const char *format, ...);
 
 /* Placeholder globals of other game files. */
@@ -947,7 +956,7 @@ TargetInfo *TargetManager::HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int 
             continue;
         }
         if (Target->RadiusVec != NULL) {
-            NuMtxCopy((NUMTX *)&Mtx, (NUMTX *)Target->Mtx);
+            Mtx.NonAlignedCopy(*Target->Mtx);
             NuVecNorm((NUVEC *)&Mtx.m[0][0], (NUVEC *)&Mtx.m[0][0]);
             Mtx.m[0][3] = 1.0f;
             NuVecNorm((NUVEC *)&Mtx.m[1][0], (NUVEC *)&Mtx.m[1][0]);
@@ -1156,7 +1165,7 @@ TargetInfo *TargetManager::HitTargetElectric(VuVec &Start, VuVec &Dir, float &To
             continue;
         }
         if (Target->RadiusVec != NULL) {
-            NuMtxCopy((NUMTX *)&Mtx, (NUMTX *)Target->Mtx);
+            Mtx.NonAlignedCopy(*Target->Mtx);
             NuVecNorm((NUVEC *)&Mtx.m[0][0], (NUVEC *)&Mtx.m[0][0]);
             Mtx.m[0][3] = 1.0f;
             NuVecNorm((NUVEC *)&Mtx.m[1][0], (NUVEC *)&Mtx.m[1][0]);
