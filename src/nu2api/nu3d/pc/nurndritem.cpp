@@ -879,8 +879,12 @@ typedef struct pcbloomvert_s {
  * parameter is the high-pass threshold-> */
 // FUNCTION: BIONICLE 0x55ade0
 extern "C" void PCRndrBloom(float threshold) {
-    IDirect3DSurface9 *surfaces[5] = {0, 0, 0, 0, 0};
+    /* The original's entry stores: passes, source, then surfaces[0..3] (0x55adf1-0x55ae09). It
+     * leaves surfaces[4] uninitialised (read only if NudxTx_GetTextureSurface writes nothing);
+     * ours zeroes it. */
+    unsigned int passes = 1;
     IDirect3DSurface9 *source = 0;
+    IDirect3DSurface9 *surfaces[5] = {0, 0, 0, 0, 0};
     ID3DXEffect *effect;
     PCBLOOMVERT verts[4];
     float gaussian0[4];
@@ -895,7 +899,6 @@ extern "C" void PCRndrBloom(float threshold) {
     float fx;
     float fy;
     float f;
-    unsigned int passes = 1;
     unsigned int pass;
     int n;
     int i;
@@ -923,8 +926,9 @@ extern "C" void PCRndrBloom(float threshold) {
         surfaces[3]->Release();
         surfaces[4]->Release();
     } else {
-        d3dSetVertexDeclaration(pc_bloom_vertex_declaration);
+        /* effect is read before the call, as the original (0x55af17) */
         effect = pc_effects[8].effect;
+        d3dSetVertexDeclaration(pc_bloom_vertex_declaration);
         // STRING: BIONICLE 0x5e0664
         effect->SetTechnique("TECHNIQUE_CHEAP_BLOOM");
         {

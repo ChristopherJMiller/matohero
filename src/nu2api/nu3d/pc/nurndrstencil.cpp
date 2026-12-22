@@ -107,25 +107,36 @@ NUVEC pc_stencil_ring[8];
 int pc_stencil_stat;
 
 /* Stores the quad (p, p + ext * 5, q + ext * 5, q) of a volume for the corners p = v0 and
- * q = v1 (both already moved to the caster's place), and counts it. */
+ * q = v1 (both already moved to the caster's place), and counts it.
+ * The extruded corners go through vq[2] and vq[3] and are copied as words, as the original
+ * (0x556c81-0x556d26, 0x5571d8-0x55727d). p's sums add the product ext * 5 as computed and q's
+ * read it back from e0..e2 (rounded to float), as the original's `fst e; fadd st, st(6)` and
+ * `fld e` (0x556c6c-0x556cc5, 0x5571c3-0x55721c). The original reads ext->z before it stores
+ * pc_stencil_vertex_count (0x556c8f, 0x556c92); ours reads it after (ext is the caller's local). */
 #define PC_CYL_QUAD(v0, v1)                                            \
     do {                                                               \
         float e0, e1, e2;                                              \
         int w = vc;                                                    \
         vc += 4;                                                       \
+        vq[2].x = ext->x * 5.0f + (v0).x;                              \
         e0 = ext->x * 5.0f;                                            \
+        vq[2].y = ext->y * 5.0f + (v0).y;                              \
         e1 = ext->y * 5.0f;                                            \
-        e2 = ext->z * 5.0f;                                            \
         pc_stencil_vertex_count = vc;                                  \
+        vq[2].z = ext->z * 5.0f + (v0).z;                              \
+        e2 = ext->z * 5.0f;                                            \
+        vq[3].x = e0 + (v1).x;                                         \
+        vq[3].y = e1 + (v1).y;                                         \
+        vq[3].z = e2 + (v1).z;                                         \
         pc_stencil_vertices[w].x = (v0).x;                             \
         pc_stencil_vertices[w].y = (v0).y;                             \
         pc_stencil_vertices[w].z = (v0).z;                             \
-        pc_stencil_vertices[w + 1].x = e0 + (v0).x;                    \
-        pc_stencil_vertices[w + 1].y = e1 + (v0).y;                    \
-        pc_stencil_vertices[w + 1].z = e2 + (v0).z;                    \
-        pc_stencil_vertices[w + 2].x = e0 + (v1).x;                    \
-        pc_stencil_vertices[w + 2].y = e1 + (v1).y;                    \
-        pc_stencil_vertices[w + 2].z = e2 + (v1).z;                    \
+        pc_stencil_vertices[w + 1].x = vq[2].x;                        \
+        pc_stencil_vertices[w + 1].y = vq[2].y;                        \
+        pc_stencil_vertices[w + 1].z = vq[2].z;                        \
+        pc_stencil_vertices[w + 2].x = vq[3].x;                        \
+        pc_stencil_vertices[w + 2].y = vq[3].y;                        \
+        pc_stencil_vertices[w + 2].z = vq[3].z;                        \
         pc_stencil_vertices[w + 3].x = (v1).x;                         \
         pc_stencil_vertices[w + 3].y = (v1).y;                         \
         pc_stencil_vertices[w + 3].z = (v1).z;                         \
@@ -144,8 +155,10 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
      * rest is never touched), kept whole because its members are passed by address. The block's real type is
      * unknown: an int array viewed as NUVEC4s, like PCStencilPols' VU0 scratch, is a reconstruction from the
      * frame. About 0x34 bytes of scalars above c are still missing.
-     * The ring corners p and q of each step live in the az slot (+0x20; the original stores them at 0xdc-0xf0 in
-     * the 0x556c88 copies once az has been used for d), as two NUVECs. */
+     * The ring corners p and q of each step live in the ax and ay slots (+0, +0x10: the original's ring loops
+     * load them from there, 0x556570-0x55659b and 0x557047-0x55706a), and the extruded corners in the az slot
+     * and the one after it (+0x20, +0x30; the original stores them at 0xdc-0xf0 in the 0x556c88 copies once az
+     * has been used for d). */
     int buf[0x80];
     NUVEC4 *vq = (NUVEC4 *)buf;
     NUVEC4 c;
@@ -208,14 +221,17 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
         t1 = n.x * d.x + n.y * d.y + n.z * d.z;
         k = NuFsqrt(t0 * t0 + t1 * t1);
         vc = pc_stencil_vertex_count;
+        /* Every case computes p.x first, as the original (0x5565cd, 0x5566cd, 0x556922): then p and q stay
+         * on the x87 stack across the switch (loaded at 0x556570-0x55659b), where p.y computed first went
+         * through its slot (rounded) in every case. */
         for (i = 0; i < 10; i++) {
-            NUVEC &p = *(NUVEC *)&vq[2], &q = *((NUVEC *)&vq[2] + 1);
+            NUVEC &p = *(NUVEC *)&vq[0], &q = *(NUVEC *)&vq[1];
 
             pc_stencil_stat += 2;
             switch (i) {
             case 0:
-                p.y = n.y * k + uy;
                 p.x = n.x * k + ux;
+                p.y = n.y * k + uy;
                 p.z = n.z * k + uz;
                 q.x = n.x * k - ux;
                 q.y = n.y * k - uy;
@@ -232,8 +248,8 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
                 break;
             case 2:
                 s = la * k;
-                p.y = (n.y * k * 0.707107 - uy) - s * uy * 0.707107;
                 p.x = (n.x * k * 0.707107 - ux) - s * ux * 0.707107;
+                p.y = (n.y * k * 0.707107 - uy) - s * uy * 0.707107;
                 p.z = (n.z * k * 0.707107 - uz) - s * uz * 0.707107;
                 q.x = -ux - k * ux;
                 q.y = -uy - k * uy;
@@ -258,8 +274,8 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
                 q.z = -uz - n.z * k;
                 break;
             case 5:
-                p.y = -uy - n.y * k;
                 p.x = -ux - n.x * k;
+                p.y = -uy - n.y * k;
                 p.z = -uz - n.z * k;
                 q.x = ux - n.x * k;
                 q.y = uy - n.y * k;
@@ -370,7 +386,7 @@ extern "C" void PCStencilCylinder(NUCYLINDER *cylinder, NUMTX *mtx, NUVEC *ext) 
         o.z = n.z * k;
         vc = pc_stencil_vertex_count;
         for (i = 0; i < 4; i++) {
-            NUVEC &p = *(NUVEC *)&vq[2], &q = *((NUVEC *)&vq[2] + 1);
+            NUVEC &p = *(NUVEC *)&vq[0], &q = *(NUVEC *)&vq[1];
 
             switch (i) {
             case 0:
