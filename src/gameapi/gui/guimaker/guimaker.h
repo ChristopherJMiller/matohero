@@ -321,11 +321,16 @@ public:
 
 class GUIActionList : public GUINamedList {
 public:
+    /* Declared, as GUIWindowList's (the PS2 lists ~GUIActionList and ~GUIQueryList beside ~GUIWindowList):
+     * with them ~GUIMaker stores the three lists' vtables before its EH state 2, as the original
+     * (0x4b9974, 0x4b997e, 0x4b9990, then 0x4b999b). */
+    virtual ~GUIActionList() {}
     void NewAction(char *name, GUIACTIONFN *fn);
 };
 
 class GUIQueryList : public GUINamedList {
 public:
+    virtual ~GUIQueryList() {}
     void NewQuery(char *name, GUIQUERYFN *fn);
 };
 

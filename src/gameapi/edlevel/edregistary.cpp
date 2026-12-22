@@ -287,9 +287,10 @@ EdRef::EdRef(char *TYPE, char *NAME, int OFFSET, int SIZE, int FLAGS, EdControl 
     len = NuStrLen(TYPE);
     if (len > 0 && TYPE[len - 1] == '*') {
         NuStrCpy(buff, TYPE);
-        Flags |= 0x40000000;
+        /* The original stores buff[len - 1] (0x503e04) before Flags (0x503e0d). */
         buff[len - 1] = 0;
         TYPE = buff;
+        Flags |= 0x40000000;
     }
     Id = theRegistary.GetTypeId(TYPE);
     if (Id < 0) {
@@ -485,7 +486,10 @@ int EdClass::FindMember(EdMember *Member, void *Object, int Flags, int SearchCla
         if (Ref->Flags & 0x80000000) {
             if (SearchClassRefs) {
                 Class = theRegistary.GetClass(Ref->Id);
-                if (Class->FindMember(Member, Ref->GetMemberObject(Object), Flags, 1)) {
+                /* The original calls GetMemberObject (0x50447a) before it pushes FindMember's 1 and Flags
+                 * (0x50447c, 0x50447e): a value local, not a nested argument. */
+                void *RefObject = Ref->GetMemberObject(Object);
+                if (Class->FindMember(Member, RefObject, Flags, 1)) {
                     return 1;
                 }
             }

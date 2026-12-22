@@ -3244,7 +3244,6 @@ static void edpartDebrisIndexMenu(EDUIMENU *menu) {
     // STRING: BIONICLE 0x5dc93c
     edpart_debrisindex_menu = eduiMenuCreate(70, 70, 250, 250, ed_fnt, edpartCancelDebrisIndexMenu, "Debris Type");
     if (edpart_debrisindex_menu != NULL && edpart_nearest_type != NULL) {
-        found = 0;
         sel = -1;
         if (edpart_set_debris == 0) {
             sel = edpart_nearest_type->trail1_debris;
@@ -3257,6 +3256,8 @@ static void edpartDebrisIndexMenu(EDUIMENU *menu) {
         } else if (edpart_set_debris == 4) {
             sel = edpart_nearest_type->die_debris;
         }
+        /* The original clears found after the chain picks sel (0x50b7e8). */
+        found = 0;
         for (i = 1; i < EDPP_MAX_TYPES; i++) {
             if (debtab[i] != NULL && debtab[i]->listid == edpart_particle_list) {
                 checked = sel == i;

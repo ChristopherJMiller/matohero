@@ -5146,7 +5146,8 @@ void GUI_MotionBlurProcess(GUIWindow *caller, GUINamed *param) {
 
     if (!(caller->animdir < 0.0f)) {
         sens = (float)caller->bolt_on_button->slider_value;
-        if (TheProfile.Preferences.MouseSens != sens) {
+        // The original loads MouseSens first, then sens (0x45805d, 0x458063; fucompp at 0x458067).
+        if (sens != TheProfile.Preferences.MouseSens) {
             TheProfile.SetPrefMouseSens(sens);
         }
     }

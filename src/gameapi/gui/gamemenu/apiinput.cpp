@@ -531,12 +531,15 @@ extern "C" void PcCtlInitText(char **names1, char **names2, char **padnames) {
         } while (off < 0xc00);
     }
     NuPCEmptyFolded(valid, 0x18);
-    n = 0;
     PcControlUsed = (int *)PcCtlNamePtrs1;
     PcCtlNames2 = names2 != NULL ? PcCtlNamePtrs2 : NULL;
+    /* The original clears n after the names2 select (0x527051) and stores PcCtlRow[n] before it tests
+     * the name (0x527070, 0x527077): the test reads through PcControlUsed, which MSVC folds to
+     * PcCtlNamePtrs1's address but keeps behind the store as a load through a pointer. */
+    n = 0;
     for (i = 0; i < 0x18; i++) {
         PcCtlRow[n] = i;
-        if (PcCtlNamePtrs1[i] != NULL) {
+        if (PcControlUsed[i] != 0) {
             n++;
         }
     }

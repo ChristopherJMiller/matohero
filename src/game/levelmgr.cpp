@@ -7246,8 +7246,11 @@ static float AbilityTriggerNearSqr = 4.0f;
 static float AbilityTriggerHelpSqr = 900.0f;
 
 /* SceneManager::RayCast (0x405840) without its write-back of the hit time, inlined where the original
- * inlined it (PS2: CollideAbilityTrigger lists the inlined member's SceneManager *this, Ray and Result). */
-static __forceinline Geom *InlineRayCastNoOut(VuVec &Origin, VuVec &Dir, float Tofi, int Flags, RayResult *Result) {
+ * inlined it (PS2: CollideAbilityTrigger lists the inlined member's SceneManager *this, Ray and Result).
+ * The member's this is a parameter: bound at the call, it gives the original's ray stores, MaxTime before
+ * the Scene loads and Length after them (0x47369f, 0x4736a6-0x4736ac, 0x4736b6). */
+static __forceinline Geom *InlineRayCastNoOut(SceneManager *sm, VuVec &Origin, VuVec &Dir, float Tofi, int Flags,
+                                              RayResult *Result) {
     RayResult tmp;
     DynoRay ray;
 
@@ -7259,7 +7262,7 @@ static __forceinline Geom *InlineRayCastNoOut(VuVec &Origin, VuVec &Dir, float T
     ray.Length = Tofi;
     ray.MinTime = 0.0f;
     ray.MaxTime = ray.Length;
-    return SceneMgr->Scene->RayCast(ray, *Result, (RayFlags)0, (unsigned short)Flags);
+    return sm->Scene->RayCast(ray, *Result, (RayFlags)0, (unsigned short)Flags);
 }
 
 // FUNCTION: BIONICLE 0x473230
@@ -7382,7 +7385,7 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
                 Dir.x *= Inv;
                 Dir.y *= Inv;
                 Dir.z *= Inv;
-                if (InlineRayCastNoOut(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3][0], Dir, Dist, 6, NULL) != NULL) {
+                if (InlineRayCastNoOut(SceneMgr, *(VuVec *)&DAT_00652cbc->UseCamMtx.m[3][0], Dir, Dist, 6, NULL) != NULL) {
                     BestPointVals[BestIdx] = 10000000.0f;
                     continue;
                 }

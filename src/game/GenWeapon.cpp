@@ -856,7 +856,10 @@ void GenWeapon::PoiTendril(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
     }
     pSlot->PosB = (VuVec *)&poiMtx[poi->id].m[3][0];
     pSlot->MidEffect = 0;
-    TheEffectsManager->SquigMgr.Add((int)pSlot, pSlot->iSquigID, *pSlot->PosA, *pSlot->PosB, TheWeaponManager->GetBulletDef(pWpnAttr->BulletType), 0.2f);
+    // The original calls GetBulletDef before it pushes Add's 0.2f (0x453d09, then 0x453d13): the bullet
+    // def is a value local, not a nested argument (which pushes 0.2f first).
+    BULLETDEF *Def = TheWeaponManager->GetBulletDef(pWpnAttr->BulletType);
+    TheEffectsManager->SquigMgr.Add((int)pSlot, pSlot->iSquigID, *pSlot->PosA, *pSlot->PosB, Def, 0.2f);
 }
 
 // FUNCTION: BIONICLE 0x453d40
