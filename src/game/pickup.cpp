@@ -2182,9 +2182,11 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
                 VU_MAGNITUDE(RayDir, fMag);
                 OrigToFi = fMag;
                 if (fMag != 0.0f) {
-                    RayDir.x = RayDir.x * (1.0f / fMag);
-                    RayDir.y = RayDir.y * (1.0f / fMag);
-                    RayDir.z = RayDir.z * (1.0f / fMag);
+                    /* The original scales all three components by the reciprocal kept on the x87
+                     * stack (0x48e1ea-0x48e219: fld; fmul st(1) for x, y and z), storing it only
+                     * for the NextCollisionTime product below; per-component statements reloaded
+                     * the rounded copy for y and z. */
+                    RayDir *= 1.0f / fMag;
                     Geom *C;
                     C = p->Type >= 0x12 ? SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, 1.0f, OrigToFi, &Result) : SceneMgr->SphereCast(*(VuVec *)&p->Mtx.m[3][0], RayDir, p->Radius, OrigToFi, 2, &Result);
                     if (C != NULL) {
