@@ -247,10 +247,8 @@ void WaterArc::Render() {
                 seg *= f;
             }
             pos = m_VisiblePoints[segment - 1] + seg * traverse_beam;
-            mtx.m[3][0] = pos.x;
-            mtx.m[3][1] = pos.y;
-            mtx.m[3][2] = pos.z;
-            mtx.m[3][3] = pos.w;
+            /* All four words of pos as ints (pos.w too, 0x4adee7), then w = 1 (0x4adeff). */
+            *(V128 *)&mtx.m[3][0] = *(V128 *)&pos;
             mtx.m[3][3] = 1.0f;
             NuSpecialDrawAtAlpha(&m_Bullet->Object, (NUMTX *)&mtx, m_Timeout);
             if (Game.Field3c0 == 0 && particle_step == 0) {
