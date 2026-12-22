@@ -2296,8 +2296,8 @@ static int RowMoveTowards(AIGROUP *group, AIROW *row, AIROW *leadrow, APIOBJECT 
         return 0;
     }
     tonodeix = row->pathinfo.cnx->ix[row->pathinfo.dir == 0];
+    fromnodeix = tonodeix;
     if (row->nextcnx == NULL) {
-        fromnodeix = tonodeix;
         if (leadrow != NULL) {
             row->nextcnx = row->pathinfo.cnx == leadrow->pathinfo.cnx ? leadrow->nextcnx : leadrow->pathinfo.cnx;
         } else {
