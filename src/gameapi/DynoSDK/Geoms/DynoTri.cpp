@@ -72,7 +72,9 @@ float DynoTri::SqrDistance(VuVec &P, VuVec &ClosestPoint) {
     float denom = 1.0f / (va + vb + vc);
     float v = vb * denom;
     float w = vc * denom;
-    VuVec Q = A + ab * v + ac * w;
+    /* The original loads ac * w's component and adds the partial sum's (fld [esp+0x30];
+     * fadd [esp+0x50] at 0x5a1f2a, y and z likewise): the sum with AddFwd's operand order. */
+    VuVec Q = (A + ab * v).AddFwd(ac * w);
     ClosestPoint = Q;
     VuVec D = P - ClosestPoint;
     return D.y * D.y + D.z * D.z + D.x * D.x;

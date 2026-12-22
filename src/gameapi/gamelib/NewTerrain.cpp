@@ -217,7 +217,13 @@ static void NewCast(DynoTri *tri_list, int tri_cnt, VuVec &pos, float ytol, floa
 /* The reflection of L about N, into R. */
 // FUNCTION: BIONICLE 0x521ad0
 void FullReflect(NUVEC *N, NUVEC *L, NUVEC *R) {
-    float dotp = -(N->x * L->x) + -(N->z * L->z) + -(N->y * L->y);
+    /* The original negates each product before adding it, ((-x) + (-z)) + (-y) (fchs after
+     * each fmul at 0x521ae0, 0x521ae8, 0x521af2). Written as a sum of negations, MSVC merges
+     * them into one fchs on the sum, which gives -0.0 where the original gives +0.0 when the
+     * products cancel exactly; a subtraction is the addition of the negation in IEEE, so this
+     * form gives the original's value for every input that is not a NaN (a NaN from the z or y
+     * product keeps its sign here, where the original's fchs flips it). */
+    float dotp = -(N->x * L->x) - N->z * L->z - N->y * L->y;
 
     R->x = N->x * dotp * 2.0f + L->x;
     R->y = N->y * dotp * 2.0f + L->y;
