@@ -207,7 +207,6 @@ void NuCameraBuildClipPlanes(void) {
     float HalfWidth;
     _VUMTX CamSpaceFrustrumPlanes;
     _VUMTX CamSpaceScissorPlanes;
-    float fDot;
     float TB_InvLen;
     float NearDistSqr;
     float NearDist;
@@ -248,29 +247,37 @@ void NuCameraBuildClipPlanes(void) {
     NuMtxMulH(&ClipPlanes.FrustrumPlanes.m, &vmtx, &CamSpaceFrustrumPlanes.m);
     NuMtxMulH(&ClipPlanes.ScissorPlanes.m, &vmtx, &CamSpaceScissorPlanes.m);
 
-    fDot = global_camera.mtx._20 * global_camera.mtx._30 + global_camera.mtx._21 * global_camera.mtx._31 +
-           global_camera.mtx._22 * global_camera.mtx._32;
+    /* The dot product is written at each of its three uses, as the PS2's code computes it three times
+     * (its stdump lists three inlined fDot locals). MSVC evaluates it once and gives that temporary a
+     * stack home (fst [esp+8] at 0x538964): NearPlane.w and _31 use the unrounded value kept on x87,
+     * _30 adds farclip to the stored, rounded copy (fld [esp+8]; fadd at 0x5389a7). */
     ClipPlanes.NearPlane.v4.x = global_camera.mtx._20;
     ClipPlanes.NearPlane.v4.y = global_camera.mtx._21;
     ClipPlanes.NearPlane.v4.z = global_camera.mtx._22;
-    ClipPlanes.NearPlane.v4.w = -fDot - global_camera.nearclip;
+    ClipPlanes.NearPlane.v4.w = -(global_camera.mtx._20 * global_camera.mtx._30 +
+                                  global_camera.mtx._21 * global_camera.mtx._31 +
+                                  global_camera.mtx._22 * global_camera.mtx._32) - global_camera.nearclip;
 
-    ClipPlanes.NearFarPlanes.m._20 = -global_camera.mtx._22;
     ClipPlanes.NearFarPlanes.m._00 = -global_camera.mtx._20;
     ClipPlanes.NearFarPlanes.m._10 = -global_camera.mtx._21;
-    ClipPlanes.NearFarPlanes.m._30 = fDot + global_camera.farclip;
+    ClipPlanes.NearFarPlanes.m._20 = -global_camera.mtx._22;
+    ClipPlanes.NearFarPlanes.m._30 = (global_camera.mtx._20 * global_camera.mtx._30 +
+                                      global_camera.mtx._21 * global_camera.mtx._31 +
+                                      global_camera.mtx._22 * global_camera.mtx._32) + global_camera.farclip;
     ClipPlanes.NearFarPlanes.m._01 = ClipPlanes.NearPlane.v4.x;
     ClipPlanes.NearFarPlanes.m._11 = ClipPlanes.NearPlane.v4.y;
     ClipPlanes.NearFarPlanes.m._21 = ClipPlanes.NearPlane.v4.z;
-    ClipPlanes.NearFarPlanes.m._31 = ClipPlanes.NearPlane.v4.w;
+    ClipPlanes.NearFarPlanes.m._31 = -(global_camera.mtx._20 * global_camera.mtx._30 +
+                                       global_camera.mtx._21 * global_camera.mtx._31 +
+                                       global_camera.mtx._22 * global_camera.mtx._32) - global_camera.nearclip;
     ClipPlanes.NearFarPlanes.m._02 = NuFabs(ClipPlanes.NearFarPlanes.m._00);
     ClipPlanes.NearFarPlanes.m._12 = NuFabs(ClipPlanes.NearFarPlanes.m._10);
     ClipPlanes.NearFarPlanes.m._22 = NuFabs(ClipPlanes.NearFarPlanes.m._20);
     ClipPlanes.NearFarPlanes.m._32 = NuFabs(ClipPlanes.NearFarPlanes.m._30);
-    ClipPlanes.NearFarPlanes.m._13 = NuFabs(ClipPlanes.NearFarPlanes.m._11);
     ClipPlanes.NearFarPlanes.m._03 = NuFabs(ClipPlanes.NearFarPlanes.m._01);
-    ClipPlanes.NearFarPlanes.m._33 = NuFabs(ClipPlanes.NearFarPlanes.m._31);
+    ClipPlanes.NearFarPlanes.m._13 = NuFabs(ClipPlanes.NearFarPlanes.m._11);
     ClipPlanes.NearFarPlanes.m._23 = NuFabs(ClipPlanes.NearFarPlanes.m._21);
+    ClipPlanes.NearFarPlanes.m._33 = NuFabs(ClipPlanes.NearFarPlanes.m._31);
 
     ClipPlanes.AbsFrustrumPlanes.m._00 = NuFabs(ClipPlanes.FrustrumPlanes.m._00);
     ClipPlanes.AbsFrustrumPlanes.m._01 = NuFabs(ClipPlanes.FrustrumPlanes.m._01);

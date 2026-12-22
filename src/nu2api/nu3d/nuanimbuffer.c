@@ -476,8 +476,8 @@ void NuAnimBuffEvaluate_3(NUANIMBUFF *anim_buff2, NUHGOBJ *hgobj, NUMTX *mtx_arr
             t.y = ajoint->t.y;
             t.z = ajoint->t.z;
             trans1.x = t.x;
-            trans1.z = -t.z;
             trans1.y = t.y;
+            trans1.z = -t.z;
             NuMtxTranslate(WT, &t);
         }
         WT->_02 = -WT->_02;
