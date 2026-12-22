@@ -733,10 +733,14 @@ def main():
     if r.returncode:
         sys.exit(r.stdout)
 
+    # /OPT:ICF, as the original was linked: identical copies (each object's NuMtxCopy, vfx_sys.c's
+    # VuMtxRotateX/Y and debris.c's DebrisMtxRotateX/Y, derived destructors) become one body, so
+    # our calls to a copy reach the hooked function's body. The scored exe stays /OPT:NOICF
+    # (tools/build.py; docs/matching.md, "ICF in the hook DLL only").
     def link(extra, stem="xinput1_1", fixed=True):
         rsp = OUT / "link.rsp"
         rsp.write_text("\n".join(
-            ["/nologo", "/DLL"] + ["/FIXED"] * fixed + [f"/BASE:{DLL_BASE:#x}", "/OPT:NOREF", "/OPT:NOICF",
+            ["/nologo", "/DLL"] + ["/FIXED"] * fixed + [f"/BASE:{DLL_BASE:#x}", "/OPT:NOREF", "/OPT:ICF",
              f"/DEF:{winpath(HOOK_SRC / 'xinput1_1.def')}", f"/OUT:{winpath(OUT / f'{stem}.dll')}",
              f"/MAP:{winpath(OUT / f'{stem}.map')}", f'"{winpath(OUT / "hookmain.obj")}"']
             + [f'"{winpath(o)}"' for o in objs + extra]

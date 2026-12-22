@@ -7296,7 +7296,8 @@ New tools:
     in the function triggered it.
 - **Header statics the original's linker folded (`NuMtxCopy`) can be called from any file.**
   The `0x414140` marker sits in `numtx.h`; each object that calls it gets its own copy
-  (we link `/OPT:NOICF`; the original folded them). reccmp finds a function by the line of
+  in the scored exe (we link it `/OPT:NOICF`; the original folded them; corrected 2026-12-22:
+  the hook DLL links `/OPT:ICF` and folds its 24 copies into one). reccmp finds a function by the line of
   its marker, so with two copies it logs "Debug data out of sync", drops the match and
   `NuMtxCopy` leaves the report; callers then show our copy against the raw `0x414140`.
   `tools/offsetmatch.py` handles it (see its docstring): for every header-annotated
@@ -7308,6 +7309,30 @@ New tools:
   callers show as `=`). Call `NuMtxCopy` freely (`vfx_sys.c`, `debris.c`, `nuanimbuffer.c`
   do). Limit: only copies with address-free code (no relative calls or globals inside)
   are recognised.
+- **ICF in the hook DLL only (2026-12-22).** `tools/hook.py` links the DLL `/OPT:ICF`, as the
+  original was linked: identical copies become one body, so a call our code makes to a per-file
+  copy (`vfx_sys.c`'s `VuMtxRotateX`/`Y` against `debris.c`'s `0x4e35d0`/`0x4e36c0`, each object's
+  `NuMtxCopy`, a derived class's destructor) reaches the body hooked for the original's function.
+  The DLL has 193 fold groups, 72 of them holding a hooked function. No two hook-table entries
+  share a body. No group spans two original functions by the hook table, reccmp's pairing or
+  aligned calls. Vtable slots suggest two harmless over-folds: `SoundManager`'s deleting
+  destructor (`0x4a1530`) joins `EffectsManager`'s (`0x42f240`), and `CursorTool::Initialise`
+  (`0x5366d0`, a `jmp` in the original) joins the empty `ret 0xc` body. `0x414140` itself is not hooked: under NOICF it is missing from reccmp's report,
+  so the DLL's one folded `NuMtxCopy` runs unhooked. `tools/build.py` keeps the scored exe
+  `/OPT:NOICF`. ICF there cost 178 counted functions (6539 to 6361; exact 5925 to 5394), all
+  of them naming and pairing artifacts of identical code:
+  - `__real@00000000` folds with the wide string `L""`, so reccmp shows 0.0f as
+    `L"\x00" (WIDECHAR)` (717 functions; 91 drop out of the count);
+  - the `NuPCEmptyFolded` stub (`0x585070`) folds into the empty functions and loses its
+    pair: 70 of its counted callers then call `Thing::Display` against an unnamed address;
+  - an annotated function whose fold keeps another object's copy leaves the report, because
+    only the kept copy's line numbers survive (16 counted, e.g. `LinkedList<Island>::Remove`).
+  Counting through these needs a counting-tool change. MSVC 7.1's ICF folds read-only data
+  too: identical vtables and constants. Linked with ICF, our `GUIInteraction`/`GUIActionList`/
+  `GUIQueryList`/`GUINamedList`/`GUIWindowList` tables fold to one, as the original's do at
+  `0x5d9098` (the DLL binds the annotated `GUIWindowList` table to the exe's and folds the rest). No
+  code compares vtable pointers. The one function-pointer identity test,
+  `charbaseIteratePOIData`'s `ChannelFn == handler`, has no folded callback.
 
 - **`ANI_Ani3ExtractAllNodeCurves` (61%): `AHdr` and `CurveScalesMins` swap registers.** **Answered in round 69:** the exact sibling's macro converts IValue0 once per arm, which leaves it in its slot and frees a register; the setup block's statement order gives the slots (87%).
   - Control flow and every expression match. The original keeps `CurveScalesMins` in
