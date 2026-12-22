@@ -6284,10 +6284,11 @@ GAMEACT(RoodakaMove) {
                 fSplinePos = FloorF(fSplinePos + 0.9f);
                 FindBestSplinePoint(SPLINE, fSplinePos, &TERRCHAR(cr)->Velocity, 0);
                 *(PushVec *)&TERRCHAR(cr)->Velocity -= vCurrentPos;
-                t = fJumpTime - fJumpDelay;
-                if (t == 0.0f) {
-                    t = 1.0f;
-                }
+                /* A ternary, not an if: the original keeps the reciprocal of t on the x87 stack
+                 * for all three components (0x445415-0x445444: fdiv st(1), then fld st(0) for x and
+                 * y and the last fmul for z). With `if (t == 0.0f) t = 1.0f;` MSVC stored it and
+                 * reloaded a rounded copy for y and z. */
+                t = fJumpTime - fJumpDelay == 0.0f ? 1.0f : fJumpTime - fJumpDelay;
                 TERRCHAR(cr)->Velocity.x = 1.0f / t * TERRCHAR(cr)->Velocity.x;
                 TERRCHAR(cr)->Velocity.y = 1.0f / t * TERRCHAR(cr)->Velocity.y - t * cr->AIGravityAccel * 0.5f;
                 TERRCHAR(cr)->Velocity.z = 1.0f / t * TERRCHAR(cr)->Velocity.z;
