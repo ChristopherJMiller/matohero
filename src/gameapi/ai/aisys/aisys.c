@@ -1450,7 +1450,6 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
     float result;
     float rng;
     float cosdist;
-    float d;
 
     if (check_checksum) {
         if (cnx->last_checksum == path->search_checksum) {
@@ -1512,8 +1511,9 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
         vec.x = p->x - node1->p.x;
         vec.z = p->z - node1->p.z;
         result = vec.x * vec.x + vec.z * vec.z;
-        d = r1 * r1;
-        if (!(d >= result)) {
+        /* Each arm compares the squared radius as it comes off the x87 stack, never
+         * stored (0x4dbe20-0x4dbe2e; 0x4dbfc3 and 0x4dc02c-0x4dc037 jump into it). */
+        if (!(r1 * r1 >= result)) {
             return 0;
         }
         WC_FOUND();
@@ -1545,7 +1545,10 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
                 return 0;
             }
             result = NuVecXZDistSqr(p, &node1->p, &dp);
-            d = r1 * r1;
+            if (r1 * r1 >= result) {
+                WC_FOUND();
+            }
+            return 0;
         } else if (cosdist = NU_COS_LUT(theta) * cnx->xzdist, rotdp2.z > cosdist) {
             if (p->y < node2->miny) {
                 return 0;
@@ -1554,7 +1557,10 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
                 return 0;
             }
             result = NuVecXZDistSqr(p, &node2->p, &dp);
-            d = r2 * r2;
+            if (r2 * r2 >= result) {
+                WC_FOUND();
+            }
+            return 0;
         } else {
             if (rotdp.z < r1) {
                 miny = node1->miny;
@@ -1580,10 +1586,6 @@ __inline int WithinConnection(AISYS *aisys, NUVEC *p, AIPATH *path, AIPATHCNX *c
             return 0;
         }
     }
-    if (d >= result) {
-        WC_FOUND();
-    }
-    return 0;
 }
 
 /* The copy the original inlines into AISysGetPathPos (it also has the out-of-line one above). */
@@ -2824,27 +2826,29 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
             }
             AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->pathinfo.cnx, dir);
         }
-        tonodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
-        ai->goalnode = &path->nodes[tonodeix];
-        if (ai->nextcnx != NULL && ai->nextcnx->ix[0] != tonodeix && tonodeix != ai->nextcnx->ix[1]) {
-            ai->nextcnx = NULL;
+        /* goalix (the PS2's) keeps the goal node's index for the test after
+         * WithinConnection (0x4e0074); the next-connection test and the search
+         * re-read it into tonodeix (0x4dfe6a, 0x4dfe8f). */
+        goalix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
+        ai->goalnode = &path->nodes[goalix];
+        if (ai->nextcnx != NULL) {
+            tonodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
+            if (ai->nextcnx->ix[0] != tonodeix && ai->nextcnx->ix[1] != tonodeix) {
+                ai->nextcnx = NULL;
+            }
         }
         if (ai->nextcnx == NULL) {
             tonodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
-            tonode = &path->nodes[tonodeix];
+            tonode = &ai->pathinfo.path->nodes[tonodeix];
             start = NuRandInt() % tonode->ncnx;
-            i = 0;
-            if (i < tonode->ncnx) {
-                do {
-                    ai->nextcnx = tonode->cnxs[(i + start) % tonode->ncnx];
-                    if (ai->nextcnx != ai->pathinfo.cnx &&
-                        (ai->current_route == 255 || (ai->nextcnx->routes & (1LL << ai->current_route)) || (tonode->routeaccess & (1LL << ai->current_route))) &&
-                        ai->nextcnx->flags[ai->nextcnx->ix[0] != tonodeix] == 0) {
-                        break;
-                    }
-                    ai->nextcnx = NULL;
-                    i++;
-                } while (i < tonode->ncnx);
+            for (i = 0; i < tonode->ncnx; i++) {
+                ai->nextcnx = tonode->cnxs[(i + start) % tonode->ncnx];
+                if (ai->nextcnx != ai->pathinfo.cnx &&
+                    (ai->current_route == 255 || (ai->nextcnx->routes & (1LL << ai->current_route)) || (tonode->routeaccess & (1LL << ai->current_route))) &&
+                    ai->nextcnx->flags[ai->nextcnx->ix[0] != tonodeix] == 0) {
+                    break;
+                }
+                ai->nextcnx = NULL;
             }
             if (ai->nextcnx == NULL) {
                 ix = ai->pathinfo.cnx->ix[ai->pathinfo.dir];
@@ -2854,8 +2858,8 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
                     ai->nextcnx = tonode->cnxs[i];
                     if (ai->nextcnx != ai->pathinfo.cnx && ai->nextcnx->flags[ai->nextcnx->ix[0] != ix] == 0) {
                         AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->pathinfo.cnx, ai->pathinfo.dir == 0);
-                        tonodeix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
-                        ai->goalnode = &path->nodes[tonodeix];
+                        goalix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
+                        ai->goalnode = &path->nodes[goalix];
                         break;
                     }
                     ai->nextcnx = NULL;
@@ -2865,7 +2869,7 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
         }
         if (NULL != ai->nextcnx) {
             if (WithinConnection(aisys, &ai->aipos, ai->pathinfo.path, ai->nextcnx, ground, ai->pathinfo.cnx, ai->current_route, apiobj->objid, NULL, apiobj->RADIUS, 0)) {
-                if (ai->nextcnx->ix[0] == tonodeix) {
+                if (ai->nextcnx->ix[0] == goalix) {
                     AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->nextcnx, 0);
                 } else {
                     AISysCharacterSetPathCnx(ai, &apiobj->pos, ai->nextcnx, 1);
@@ -2876,8 +2880,9 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
                 ai->goalr = 0.0f;
                 return;
             }
-            ai->goalr = 0.0f;
+            /* goalp, then goalr (0x4e00fe-0x4e012e, 0x4e0140). */
             ai->goalp = ai->pathinfo.path->nodes[ai->nextcnx->ix[ai->nextdir == 0]].p;
+            ai->goalr = 0.0f;
             used_intersection = CalculateIntersection(aisys, ai, apiobj, ai->pathinfo.cnx, ai->nextcnx);
             if (used_intersection) {
                 if (ai->intersection_right_valid) {
@@ -2898,10 +2903,12 @@ static void AIFollowPathAwayFromDestination(AISYS *aisys, AIPACKET *ai, APIOBJEC
                         return;
                     }
                 }
+            }
         } else {
+            /* No way on (0x4e001d jumps here, 0x4e0241): head for the goal node. A
+             * CalculateIntersection of 0 returns with the next node's goal (0x4e0150). */
             ai->goalp = ai->goalnode->p;
             ai->goalr = 0.0f;
-        }
         }
     }
 }
@@ -3666,18 +3673,20 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
             AISysCharacterSetPathCnx(ai, &apiobj->pos, cnx, dir);
             ai->pathinfo.dist = rotdp.z / cnx->xzdist;
             ai->pathinfo.width = rotdp.x;
+            /* pathpos x, z, then y, then insidenodeix, as for node1
+             * (0x4e1f91-0x4e1fb5; 0x4e1fc5-0x4e202b). */
             if (dist <= r2) {
                 ai->pathpos.x = apiobj->pos.x;
                 ai->pathpos.z = apiobj->pos.z;
-                ai->insidenodeix = -1;
                 ai->pathpos.y = node2->p.y;
+                ai->insidenodeix = -1;
                 return 0;
             }
             ai->pathpos.x = dp.x * r2 / dist;
-            ai->pathpos.z = r2 * dp.z / dist;
             ai->pathpos.x = ai->pathpos.x + node2->p.x;
-            ai->pathpos.y = node2->p.y;
+            ai->pathpos.z = dp.z * r2 / dist;
             ai->pathpos.z = ai->pathpos.z + node2->p.z;
+            ai->pathpos.y = node2->p.y;
             ai->insidenodeix = -1;
             return 0;
         }
