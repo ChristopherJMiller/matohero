@@ -3781,7 +3781,7 @@ void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
         n++;
     }
     chardefs_free[0].prev = NULL;
-    chardefs_free[maxchardefs - 1].succ = NULL;
+    chardefs_free[n - 1].succ = NULL;
     if (maxpoireqs != 0) {
         memset(poireqs, 0, maxpoireqs * sizeof(CHARPOIREQ));
         n = 0;
