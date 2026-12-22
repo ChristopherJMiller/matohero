@@ -16,11 +16,37 @@ subprocess under the project's .venv python (it needs reccmp) and is cached in
 build/scratch/difftest/map.json (map.<exe stem>.json for --ours).
 
 Output, one line per function:
-  0xADDR name: same over N inputs (K faulted alike, P paths seen, C compared, ...)
+  0xADDR name: same over N inputs, C compared[, thin] (K faulted alike, P paths seen, ...)
   0xADDR name: DIFFERS: <first difference> [pc mode, seed, fill]
+  0xADDR name: DIFFERS in D of N runs (C compared[, thin]), at S original site(s): ...   (--all-diffs)
+  0xADDR name: pointee differs in D of N runs (C compared[, thin]), ...
+  0xADDR name: relies on caller-saved reg across call (<side> only: <reg> after <callee> called at
+               orig X / ours Y, read at Z ...; R differing runs counted here); otherwise <verdict>
   0xADDR name: untestable: <why>
 N counts every run (inputs x precision modes); C the runs actually compared (faulted alike
 included); the rest are listed by class: capped, layout-dependent, unmapped-global, unset-stack.
+"thin": fewer than 50 compared runs that did not fault alike, or fewer than a tenth of N: the
+result rests on little (UpdatePartEmits: 'same over 1000' on 22 compared runs).
+"pointee differs": the calls, stores and return agreed in every run; only the bytes of a local
+handed to a stubbed callee by pointer differed (often a field the source never sets, or an
+out-parameter's dead bytes the callee overwrites before it reads them: HingeJoint::AddConstraints'
+PlaneSpace). Softer than DIFFERS, but it can be real (RenderCapsule's dropped zero adds showed so):
+read the site. With --exec such a run is probed (see Comparison) and counted same when only bytes
+the original's callee writes before it reads differ.
+"relies on caller-saved reg across call": a stub leaves eax, ecx and edx random, as any callee may
+(a plugin's hook); after each stubbed call of the function under test the harness walks the blocks
+that run next and notes a read of one of them before a write (eax only after a callee our PDB types
+void or float, edx unless the callee returns 8 bytes), and a stale ecx/edx handed to the next
+call as `this` or a fastcall argument (`push ecx` that only makes an argument slot, as before an
+`fstp dword ptr [esp]`, is not a read). Such a read on one side only, at a call both sides reached
+(matched by its place among the recorded calls; a pure leaf's by callee and occurrence), is
+this class (a01's ClosestPointsLineLine: ours keeps its destination pointer in ecx across Clamp01,
+which works only because MSVC knew that Clamp01, compiled earlier in the file, leaves ecx alone; the
+original keeps it in esi). Both sides reading it at one call is not a difference. A run that differs
+and shows such a read (and is not layout-dependent first) is run again with every stub leaving
+ecx/edx (and a void or float callee's eax) as it found them: if the sides then agree it is counted
+here ("R differing runs counted here"), not as DIFFERS; if not, that rerun's difference is judged as
+any other. The verdict after "otherwise" covers the rest. With --exec an exact or counted callee runs for real, so the class shows only for stubbed ones.
 P counts the distinct branch edges (block -> block inside the function) of the original's runs.
 untestable: no match in our build; an unmapped global in more than half the runs; every run hit
 the step or page cap; no run could be compared; every compared run faulted alike (on both sides,
@@ -89,8 +115,27 @@ entry (orig: reccmp/report.json; ours: PDB), or a fake import is a callee:
     the same bytes (a string literal pooled elsewhere); a pointer one past the end of a PDB-sized
     variable (a pool's end) is that variable's end on the other side, not the variable after it;
   - recorded: callee, ecx (thiscall/fastcall by our PDB's call type), edx (fastcall), and the stack
-    arguments: their count from our PDB's signature of the matched callee; else ret N / 4; else the
-    caller's cleanup (add esp, K) after the call; else the pushes in the call's block (a raw target);
+    arguments: their count from our PDB's signature of the matched callee; else ret N / 4; else, for
+    a raw target, what the caller's own code says (Side.raw_pops: the straight line after the call,
+    through unconditional jumps, adding up esp changes: a `ret` there fixes the pop count, since esp
+    must then be back at the function's entry esp; an `add esp, K` taking more than was pushed since
+    the call, short of the epilogue's frame release, is a deferred or merged cdecl cleanup: the stub
+    pops nothing and the call's arguments are the pushes in its block); else the caller's cleanup
+    right after the call; else the pushes in the call's block (callee pops);
+  - a char/short/bool argument (our PDB's parameter type) is compared in its own width: MSVC pushes
+    it as a dword whose upper bytes are whatever the register or slot held (NuFParGetWord's
+    NuStrChr char);
+  - a pure leaf callee (both sides' code reads and writes no memory but its own frame and stack
+    arguments, and .rdata constants; it calls nothing but _ftol2) is recorded apart: its calls are
+    compared as a multiset over the run (runs that complete; per callee called equally often on both
+    sides: a call one side makes and the other skips has no effect but its result, which shows where
+    it is used), they close no store segment, and its stub results are keyed by its arguments, not
+    its place in the run: MSVC moves such a call past other calls and stores (BinkRoundSize past
+    malloc and memset);
+  - identical-function folding (/OPT:ICF in our link): the original's functions that report.json or
+    reccmp map to one of our addresses share one callee key (the lowest original address of the
+    group); a function pointer to any of them equals one to another; two original functions with the
+    same instructions and absolute operands are one callee;
   - stubbed: eax/edx/ecx get deterministic values keyed by (seed, callee key, occurrence), a float
     is pushed for callees whose PDB return type is float/double (raw targets: when the caller's next
     x87 instruction reads st0), the callee-pop bytes are popped (ret N of that side's callee, the
@@ -101,7 +146,10 @@ entry (orig: reccmp/report.json; ours: PDB), or a fake import is a callee:
     arguments point at the same local), and the bytes each one points at (sizeof(pointee) from our
     PDB, const pointers included) are compared where both sides have set them (not 0xcd, and not a
     byte an earlier stub's out-fill left at that address), dword by dword with image addresses
-    translated; two stack addresses, or two code addresses (a stale return address), count as equal;
+    translated; two stack addresses, or two code addresses (a stale return address), count as equal
+    (so do two values, stored, passed or returned, that both point into code at no function entry: a
+    return address left in a slot the function copies out unset, Creature::RoodakaMove's matrix w
+    column, FrontEnd::Process's third InsideBox argument);
   - always executed, each side its own copy, not recorded: CRT helpers (_ftol2, _chkstk, _allmul and
     friends, _CIpow etc., memset/memcpy/memmove/strlen/strcpy/strcat, __security_check_cookie,
     __EH_prolog), so an inlined intrinsic and a helper call agree;
@@ -110,6 +158,12 @@ entry (orig: reccmp/report.json; ours: PDB), or a fake import is a callee:
     that have no match on the other (a helper only one side has, or the same inline function
     emitted under different names, e.g. the original's unnamed 0x414140 vs our NuMtxCopy(N)).
   Noreturn callees (_CxxThrowException, exit, abort...) end the run after being recorded.
+
+Pointee probe (--exec): a run that differs only in the bytes a stubbed callee is handed in a local
+is run again on the original's side with that callee executed for real, a hook on the stack band
+recording the first access to each byte of each pointee; the run is compared again with the bytes
+the callee writes before it reads them (or never touches) left out. If the probed callee does not
+return (fault, cap), the difference stands as "pointee differs".
 
 Comparison: two runs agree when they make the same calls (callee + ecx/edx + arguments, in order),
 the same set of final bytes written outside the stack band between consecutive calls (by original
@@ -132,17 +186,33 @@ compared, when they differ and:
     raw pointer that lies past its image but inside the original's;
   - the first differing value pair (stored, passed or returned) is ours - orig = the offset between
     some matched variable's two addresses (&global[i] with i out of bounds);
+  - a callee run for real (--exec) returned with ebx, esi, edi or ebp changed: it wrote over its own
+    saved copy, at a stack address whose meaning differs between the two frame layouts
+    (NuFileExtRemove's NUL before a random string, under xAnimEntry);
+  - ours wrote, or read byte after byte, across the end of a variable our PDB sizes (a copy of
+    random input running past a static buffer into whatever each side lays out next: fullcodename;
+    a random-filled char array with no NUL read as a string: eduicbProcessTextPick's clipboard);
   - each side touched an image address (or a lazily mapped page, the arena included, or faulted on
     the null page or the harness band) the other did not, a layout delta apart (ours - orig = a
     variable's offset, or 0 for a raw pointer each side reads in its own layout): an index from
     random input ran off a global into different bytes on each side.
-A differing run after a raw indirect call whose argument count the heuristics read differently on
-the two sides (so the stubs popped different amounts) is counted with these too.
+  - both sides read one raw image address through a register-held pointer (not an image constant in
+    the instruction) and ours holds another entity there than the original: a pointer from random
+    input (an unaligned read of random bytes can form one) landed in both images, and each side read
+    its own image's bytes (PCRndrDrawItemSkin's item->0x20, 2 runs in 1000).
+  - a function with a /GS cookie (a local char array) whose only difference is a callee-saved
+    register left changed on one side: a string from random input ran past the array into a saved
+    register in one frame and elsewhere in the other (NuFileExtRemove run for real past xAnimEntry's
+    buffer under --exec).
+A differing run after a raw indirect call whose pop count only the push-count guess gave and which
+the two sides guessed differently (so the stubs popped different amounts) is counted with these too.
 A run where ours reads one of its writable bytes that no variable covers is "unmapped-global" and
 not compared; the function is untestable when that is more than half of its runs.
 
-Limits: raw indirect targets (pointers read from random memory) use push-count heuristics for their
-argument count and pops; ecx is recorded for them only when it is set in the call's block, is not
+Limits: raw indirect targets (pointers read from random memory) take their pop count from the
+caller's straight-line code; where it says nothing (a branch or another indirect call comes first, a
+frame-pointer epilogue) the push-count guess stands, which is wrong for a cdecl pointer whose
+cleanup comes after a branch; ecx is recorded for them only when it is set in the call's block, is not
 the call's base register and is not pushed; their calls are compared on the registers both sides
 recorded and the arguments both counted; so are varargs calls (each side's count comes from its own
 cleanup, which MSVC may defer or merge). Stores into the stack band are compared only through what a callee is
@@ -152,7 +222,11 @@ say how much was covered. Stubbed callees return random values, so a function wh
 depends on a callee's real result (a list walk through a getter, a search) is only partly
 exercised; --exec runs exact/counted callees for real. The layout-dependent and unset-stack classes
 can hide a real difference that happens in the same run as an out-of-bounds index; the counts are
-reported so a function that is mostly such runs reads as weak evidence.
+reported so a function that is mostly such runs reads as weak evidence. Narrow arguments are masked
+only where our PDB types the callee (not for raw targets or imports). A pure leaf's calls are
+compared as a multiset, so a pure call moved to another place is never reported (by definition it
+cannot be observed, but its arguments still are compared). The pointee probe trusts the original's
+callee under the run's own memory; without --exec a "pointee differs" line is not resolved.
 """
 import argparse
 import bisect
@@ -251,13 +325,14 @@ def dump_map(out):
             ft = T.from_key(se.func_type)
             rk, rs = tinfo(ft["return_type"])
             al = T.from_key(ft["arg_list_type"]).get("args", [])
-            args, outs, ins, varargs = [], [], [], False
+            args, outs, ins, varargs, narrow = [], [], [], False, []
             for a in al:
                 if a == 0:
                     varargs = True
                     continue
                 k, s = tinfo(a)
                 args.append(max(4, (s + 3) & ~3))
+                narrow.append(s if k == "int" and s in (1, 2) else 0)  # char/short/bool: pushed as a dword
                 outs.append(pointee(a) if k == "ptr" else 0)
                 ins.append(pointee(a, True) if k == "ptr" else 0)
             this_out = this_in = 0
@@ -266,7 +341,7 @@ def dump_map(out):
                 this_in = pointee(ft["this_type"], True)
             sigs[node.addr] = [ft.get("call_type"), rk, rs, args, outs, varargs, this_out,
                                ft.get("type") == "LF_MFUNCTION" and ft.get("call_type") == "ThisCall",
-                               ins, this_in]
+                               ins, this_in, narrow]
         except Exception:  # noqa: BLE001
             continue
     Path(out).write_text(json.dumps({"ents": ents, "sigs": sigs}))
@@ -518,6 +593,73 @@ HELPERS = {"_ftol", "_ftol2", "_ftol2_sse", "_chkstk", "_alloca_probe", "_allmul
 NORETURN = {"_CxxThrowException", "exit", "_exit", "abort", "_amsg_exit", "__amsg_exit", "_purecall",
             "__purecall", "ExitProcess"}
 
+REG_FAMILY = {r_: f for f in ("eax", "ecx", "edx") for r_ in (f, f[1:], f[1] + "l", f[1] + "h")}
+_PURE = {}
+PURE_CALLS_OK = {"_ftol", "_ftol2", "_ftol2_sse", "_ftol2_pentium4"}
+
+
+def pure_fn(img, va, size, names):
+    """The function at va (size bytes) touches no memory but its own frame and its stack arguments
+    (and constants in read-only sections), and calls nothing but _ftol2: a leaf whose result depends
+    on its arguments alone, so its calls may be compared as a multiset (MSVC moves such a call past
+    others: BinkRoundSize past malloc in BinkTexturesCreateTiled)."""
+    k = (img.path, va)
+    if k in _PURE:
+        return _PURE[k]
+    _PURE[k] = False
+    if not size or size > 0x400:
+        return False
+    try:
+        code = img.raw(va, size)
+    except KeyError:
+        return False
+    ok, ebp_frame, n = True, False, 0
+    for i in cs().disasm(code, va):
+        n += 1
+        mn = i.mnemonic
+        if n <= 3 and mn == "mov" and i.op_str == "ebp, esp":
+            ebp_frame = True
+        if mn == "call":
+            m = re.fullmatch(r"0x[0-9a-f]+", i.op_str)
+            if not m or names.get(int(i.op_str, 16)) not in PURE_CALLS_OK:
+                ok = False
+                break
+            continue
+        if mn.startswith("j") and not re.fullmatch(r"0x[0-9a-f]+", i.op_str):
+            ok = False  # a jump table or an indirect jump
+            break
+        if mn.startswith("j") and not va <= int(i.op_str, 16) < va + size:
+            ok = False  # a tail call
+            break
+        if mn in ("int", "int3", "hlt", "sysenter", "cpuid", "rdtsc", "in", "out") or mn.startswith("rep") \
+                or mn.startswith(("movs", "stos", "lods", "cmps", "scas")):
+            if mn == "int3":
+                continue  # padding after the last ret
+            ok = False
+            break
+        for o_ in i.operands:
+            if o_.type != 3:
+                continue
+            if o_.mem.segment:
+                ok = False
+                break
+            base = i.reg_name(o_.mem.base) if o_.mem.base else None
+            if base == "esp" or (base == "ebp" and ebp_frame):
+                continue
+            if base is None and not o_.mem.index and mn != "lea":
+                sec = img.section(o_.mem.disp & M32)
+                if sec and not sec[3] & 0x80000000 and not sec[3] & 0x20000020:
+                    continue  # a constant in .rdata
+            if mn == "lea":
+                continue
+            ok = False
+            break
+        if not ok:
+            break
+    _PURE[k] = ok and n > 0
+    return _PURE[k]
+
+
 # ---------------------------------------------------------------------------- layout
 NULL_LIMIT = 0x10000
 BAND_LO, BAND_HI = 0x0E000000, 0x0E400000
@@ -750,7 +892,25 @@ class World:
             for ln in COUNTED.read_text().split("\n"):
                 if ln.strip():
                     self.counted.add(int(ln.split()[0], 16))
+        # identical-function folding (/OPT:ICF): one of our addresses can stand for several original
+        # functions; they share one callee key (the lowest original address of the group)
+        fold = {}
+        for o, r, ty, *_ in mp["ents"]:
+            if ty in (1, 9, 10) and o is not None and r is not None:
+                fold.setdefault(r, set()).add(o)
+        for a, e in rep.items():
+            if "recomp" in e:
+                fold.setdefault(int(e["recomp"], 16), set()).add(a)
+        self.fold = {}
+        for r, os_ in fold.items():
+            if len(os_) > 1:
+                c = min(os_)
+                for o in os_:
+                    self.fold[o] = c
+        self.n_folded = sum(1 for o, c in self.fold.items() if o != c)
         self.exact = {a for a, e in rep.items() if e.get("matching") == 1.0}
+        self.exact |= {self.canon(a) for a in self.exact}
+        self.counted |= {self.canon(a) for a in self.counted}
         self.helpers_o = {a for a, n in self.names_o.items() if n in HELPERS}
         self.helpers_r = {r for r, n in self.names_r.items() if n in HELPERS} | \
             {self.f_o2r[a] for a in self.helpers_o if a in self.f_o2r}
@@ -790,6 +950,18 @@ class World:
                 return o + (a - lo), hi
         nxt = self.d_lo[i + 1] if i + 1 < len(self.d_lo) else a + PAGE
         return None, nxt
+
+    def canon(self, o):
+        """The callee key of the original's function o: the group's when our link folded it."""
+        return self.fold.get(o, o)
+
+    def pure(self, o):
+        """The original's callee o and our match are both pure leaves (pure_fn)."""
+        r = self.f_o2r.get(o)
+        if not isinstance(o, int) or r is None:
+            return False
+        return pure_fn(self.orig, o, self.size_o.get(o), self.names_o) and \
+            pure_fn(self.ours, r, self.size_r.get(r), self.names_r)
 
     def name_r(self, a):
         if a in self.names_r:
@@ -885,8 +1057,15 @@ class Side:
         hi = max(s[0] + s[1] for s in self.img.secs if s[3] & 0x80000000)
         uc.hook_add(UC_HOOK_MEM_READ, self._read_data if self.ours else self._read_data_o,
                     begin=lo, end=hi - 1)
+        for va, vs, _d, ch, _n in self.img.secs:
+            if not ch & 0x80000000 and not ch & 0x20000020:
+                uc.hook_add(UC_HOOK_MEM_READ, self._read_ro, begin=va, end=va + vs - 1)  # .rdata, .rsrc
+        self.ptr_memo = {}
         self.tb_cache, self.key_memo, self.disp_memo = {}, {}, {}
         self.lazy, self.lazy_set, self.pages = [], set(), {}
+        self.probe, self.probe_watch, self.probe_done = None, None, False
+        self.exec_stack, self.raw_how, self.keep_regs, self.exec_regs = [], None, False, {}
+        self.pend, self.reliance, self.rocc, self.sites = {}, [], {}, {}
 
     def segments(self):
         """Selectors (each run: a stray far return or segment load must not outlive its run)."""
@@ -981,9 +1160,33 @@ class Side:
         # landed in the image, where the two sides hold different bytes
         if not (self.top <= addr < self.top_end + 0x800):
             self.tainted = True
+        self.note_ptr_read(addr)
 
     def _read_data_o(self, uc, access, addr, size, value, ud):
         self.touched.setdefault(addr, addr)
+        self.note_ptr_read(addr)
+
+    def _read_ro(self, uc, access, addr, size, value, ud):
+        self.note_ptr_read(addr)
+
+    def note_ptr_read(self, addr):
+        """An image read through a register-held pointer (no image constant in the operand): kept
+        by raw address. When both sides read the same raw address and ours holds another entity
+        there, a pointer from random input landed inside both images and each side read its own
+        bytes (layout-dependent; see same_raw_reads)."""
+        pc = self.uc.reg_read(self.X.UC_X86_REG_EIP)
+        r = self.ptr_memo.get(pc)
+        if r is None:
+            r = False
+            for i in insns(self.img, pc, 16)[:1]:
+                for o_ in i.operands:
+                    if o_.type == 3 and (o_.mem.base or o_.mem.index) and \
+                            not IMG_LO <= (o_.mem.disp & M32) < IMG_HI and \
+                            i.reg_name(o_.mem.base) not in ("esp", "ebp"):
+                        r = True
+            self.ptr_memo[pc] = r
+        if r:
+            self.ptr_reads.add(addr)
 
     def off_entity(self, addr, o):
         """Ours: the instruction indexes off a global ([reg*4 + global]) into another variable (one
@@ -1008,6 +1211,13 @@ class Side:
     def _read_data(self, uc, access, addr, size, value, ud):
         o, _ = self.w.r2o_data(addr)
         self.off_entity(addr, o)
+        # a string read running byte after byte past the end of a variable into the next one (a
+        # random-filled char array with no NUL inside it: eduicbProcessTextPick's paste of the
+        # clipboard through NuStrNCpy)
+        if size == 1 and addr in self.w.ends and self.last_r == addr:
+            self.tainted = True
+        self.last_r = addr + size
+        self.note_ptr_read(addr)
         if o is not None:
             self.touched.setdefault(o, addr)
         a = addr
@@ -1027,6 +1237,13 @@ class Side:
                 self.tainted = True
             elif self.ours:
                 self.off_entity(addr, self.w.r2o_data(addr)[0])
+                # a copy running past the end of a variable our PDB sizes, into the next one (each
+                # side's next variable is another): fullcodename's strcpy of random bytes into a
+                # 0x100-byte static buffer
+                ends = self.w.ends
+                if (addr in ends and self.last_w == addr) or any(e in ends for e in range(addr + 1, addr + size)):
+                    self.tainted = True
+                self.last_w = addr + size
         pc = uc.reg_read(self.X.UC_X86_REG_EIP)
         ev = len(self.events)
         self.events.append(("w", pc, addr, size))
@@ -1155,20 +1372,28 @@ class Side:
                         cands = orig_code_index(self.w).get(ck[1], [])
                         if len(cands) == 1 and cands[0] in self.w.f_o2r:
                             return cands[0], self.w.f_o2r[cands[0]]  # folded by the original's linker; its signature
+                        # the same code as one of our matched functions, absolute operands included
+                        # (what /OPT:ICF would fold: our VuMtxRotateX and DebrisMtxRotateX, which the
+                        # original's linker folded into 0x4e35d0)
+                        twins = ours_icf_index(self.w).get(icf_hash(self.img, A, self.w.size_r.get(A)), [])
+                        keys = {self.w.canon(self.w.f_r2o[t]) for t in twins}
+                        if len(keys) == 1:
+                            return keys.pop(), twins[0]
                         return ck, None
                     return ("ours", A, self.w.names_r.get(A, "?")), A
-                return o, A
+                return self.w.canon(o), A
             if A not in self.w.f_o2r and A in self.w.entries_o:
                 return code_key(self.img, A, self.w.names_o.get(A)), None
-            return A, self.w.f_o2r.get(A)
+            return self.w.canon(A), self.w.f_o2r.get(A)
         return ("raw", A), None
 
-    def callee_info(self, key, recomp, A, call_ins, tb_ins):
+    def callee_info(self, key, recomp, A, call_ins, tb_ins, esp=None):
         """(nargs, pops, regs, float_ret, outs, this_out, ins, this_in); self.sret is set when
         the callee returns a struct through a hidden pointer (stack argument 0)."""
         w = self.w
         own_pops = None
         self.sret = False
+        self.argmask = {}  # stack argument index (or "ecx"/"edx") -> mask: a char/short pushed as a dword
         if self.img.lo <= A < self.img.hi:
             own_pops = ret_pops(self.img, A, w.pops_memo[1 if self.ours else 0])
         sig = w.sigs.get(recomp) if recomp is not None else None
@@ -1179,6 +1404,7 @@ class Side:
         if sig is not None:
             cc, rk, rs, args, outs, varargs, this_out, thiscall = sig[:8]
             ins_, this_in = (sig[8], sig[9]) if len(sig) > 9 else ([0] * len(args), 0)
+            narrow = list(sig[10]) if len(sig) > 10 else [0] * len(args)
             stack = sum(args)
             regs = ()
             souts, sins = list(outs), list(ins_)
@@ -1188,6 +1414,10 @@ class Side:
                 regs = ("ecx", "edx")[:len(args)]
                 stack = sum(args[2:])
                 souts, sins = souts[2:], sins[2:]
+                for r_, nw in zip(regs, narrow):
+                    if nw:
+                        self.argmask[r_] = (1 << (8 * nw)) - 1
+                narrow = narrow[2:]
             if rk == "struct" and not (rs in (1, 2, 4, 8)):
                 stack += 4
                 souts, sins = [rs] + souts, [0] + sins
@@ -1204,6 +1434,9 @@ class Side:
                 nargs = max(nargs, self.caller_cleanup(call_ins) // 4)
             pops = own_pops if own_pops is not None else (stack if cc in ("ThisCall", "STD Near", "Fast Near")
                                                           else 0)
+            for i, nw in enumerate(narrow):
+                if nw and i < len(offs) - (1 if self.sret else 0):
+                    self.argmask[offs[i + (1 if self.sret else 0)] // 4] = (1 << (8 * nw)) - 1
             outd = {offs[i] // 4: sz for i, sz in enumerate(souts) if i < len(offs)}
             ind = {offs[i] // 4: sz for i, sz in enumerate(sins) if i < len(offs) and sz}
             return (nargs, pops, regs, rk == "float", outd, this_out if "ecx" in regs else 0, ind,
@@ -1215,11 +1448,116 @@ class Side:
                 return own_pops // 4, own_pops, (), fl, {}, 0, {}, 0
             c = self.caller_cleanup(call_ins)
             return c // 4, 0, (), fl, {}, 0, {}, 0
+        # a raw target (a pointer from random memory): the caller's own code says who pops
+        self.raw_how = "walk"
+        p = self.raw_pops(call_ins, esp)
+        if p is not None:
+            n = p if p else self.pushes(call_ins, tb_ins)
+            return n // 4, p, self.raw_regs(call_ins, tb_ins), fl, {}, 0, {}, 0
+        self.raw_how = "guess"
         c = self.caller_cleanup(call_ins)
         if c:
             return c // 4, 0, self.raw_regs(call_ins, tb_ins), fl, {}, 0, {}, 0
         p = self.pushes(call_ins, tb_ins)
         return p // 4, p, self.raw_regs(call_ins, tb_ins), fl, {}, 0, {}, 0
+
+    def frame_entry(self):
+        """esp at the entry of the function now running (pointing at its return address): the
+        function under test, or the innermost callee --exec runs for real."""
+        return self.exec_stack[-1] if self.exec_stack else ENTRY_ESP
+
+    def raw_pops(self, call_ins, esp):
+        """Bytes an indirect call through a raw pointer pops, read off the caller's code after the
+        call (MSVC flushes a deferred cdecl cleanup before the block ends): follow the straight line
+        from the return address, through unconditional jumps, adding up esp changes (pushes, pops,
+        add/sub esp, direct calls with their own ret N). Evidence, first found:
+          - `ret`: the caller's esp must then be back at its entry esp: p = what makes it so;
+          - `add esp, K` (or `pop ecx` with nothing pushed since) taking more than was pushed since
+            the call, and not the epilogue's frame release: arguments were still pending, the
+            caller cleans (cdecl): p = 0.
+        None (no evidence) at a branch, an indirect call, a frame-pointer epilogue (mov esp, ebp)
+        or any esp write the walk does not model; the push-count heuristic then applies."""
+        if call_ins is None or esp is None:
+            return None
+        memo = self.w.pops_memo[1 if self.ours else 0]
+        a = call_ins.address + call_ins.size
+        d = pend = extra = 0
+        for _ in range(400):
+            ins = insns(self.img, a, 16)[:1] if self.img.lo <= a < self.img.hi else []
+            if not ins:
+                return None
+            i = ins[0]
+            mn, op = i.mnemonic, i.op_str
+            if mn == "ret":
+                p = self.frame_entry() - (esp + 4) - d
+                return p if 0 <= p <= MAXPOP and p % 4 == 0 else None
+            if mn == "push":
+                k = 2 if op.startswith("word") else 4
+                d -= k
+                pend += k
+            elif mn == "pop":
+                if op == "esp":
+                    return None
+                d += 4
+                if pend:
+                    pend -= 4
+                else:
+                    extra += 4
+            elif mn in ("add", "sub") and op.startswith("esp,"):
+                m = ESPDELTA_RE.match(op)
+                if not m:
+                    return None
+                k = int(m.group(1), 0)
+                if mn == "sub":
+                    d -= k
+                    pend += k
+                else:
+                    d += k
+                    if k > pend and not self._epilogue_after(i):
+                        return 0
+                    pend = max(0, pend - k)
+            elif mn == "call":
+                t = None
+                if re.fullmatch(r"0x[0-9a-f]+", op):
+                    tg = int(op, 16)
+                    nm = self.w.names_r.get(tg) if self.ours else self.w.names_o.get(tg)
+                    if nm in ("_chkstk", "_alloca_probe") or tg in self.noret:
+                        return None
+                    t = ret_pops(self.img, tg, memo)
+                else:
+                    m = re.fullmatch(r"dword ptr \[(0x[0-9a-f]+)\]", op)
+                    if m and int(m.group(1), 16) in self.img.imports:
+                        nm = self.img.imports[int(m.group(1), 16)].split("!")[1]
+                        if nm in NORETURN:
+                            return None
+                        t = self.w.imp_pops.get(nm, 0)
+                if t is None:
+                    return 0 if extra else None
+                d += t
+                pend = max(0, pend - t)
+            elif mn == "jmp" and re.fullmatch(r"0x[0-9a-f]+", op):
+                a = int(op, 16)
+                continue
+            elif mn.startswith("j") or mn in ("int3", "hlt", "jmp", "loop"):
+                return 0 if extra else None
+            else:
+                try:
+                    _, wr = i.regs_access()
+                    if any(i.reg_name(r) == "esp" for r in wr):
+                        return None  # mov esp, ebp; lea esp, [...]; and esp, -8
+                except Exception:  # noqa: BLE001
+                    return None
+            a = i.address + i.size
+        return None
+
+    def _epilogue_after(self, i):
+        """Only pops follow i up to a ret: `add esp, K` is the frame release, not a cleanup."""
+        for j in insns(self.img, i.address + i.size, 0x20)[:8]:
+            if j.mnemonic == "ret":
+                return True
+            if j.mnemonic != "pop":
+                return False
+        return False
 
     def next_insns(self, call_ins, n=3):
         if call_ins is None:
@@ -1303,6 +1641,18 @@ class Side:
             self.prev = (A, size)
             if STUBS <= A < IMPS:
                 return
+            if self.exec_stack:
+                esp0 = uc.reg_read(self.X.UC_X86_REG_ESP)
+                while self.exec_stack and esp0 > self.exec_stack[-1]:
+                    e_ = self.exec_stack.pop()
+                    if self.exec_regs.pop(e_, None) not in (None, self.saved_regs()):
+                        # a callee run for real came back with a callee-saved register changed: it
+                        # wrote over its own saved copy (NuFileExtRemove's NUL before the start of
+                        # a random string lands in a different saved register on each side's
+                        # stack: xAnimEntry under --exec)
+                        self.tainted = True
+                if self.probe_watch is not None and esp0 > self.probe_watch[0]:
+                    self.probe_done = True  # the probed callee returned
             if not self.started:
                 if A == self.top:
                     self.started = True
@@ -1322,6 +1672,8 @@ class Side:
             esp = uc.reg_read(self.X.UC_X86_REG_ESP)
             if via_call and self.rd32(esp) != last.address + last.size:
                 via_call = False
+            if self.pend and not via_call:
+                self.clobber_walk(A, size)
             if not via_call and not (self.text_lo <= A < self.text_hi or STUBS <= A < BAND_HI):
                 # a jump or return into data (a code pointer from random input): stop here rather
                 # than execute random bytes; compared as a fault class
@@ -1345,6 +1697,15 @@ class Side:
     def call(self, A, esp, call_ins, tb_ins):
         uc, X = self.uc, self.X
         key, recomp = self.callee_key(A)
+        stale, self.pend = self.pend, {}
+        if stale and A not in self.helpers:
+            # a caller-saved register a stubbed callee clobbered, handed to this one unwritten
+            sig = self.w.sigs.get(recomp) if recomp is not None else None
+            takes = ("ecx",) if sig and sig[0] == "ThisCall" else \
+                ("ecx", "edx")[:len(sig[3])] if sig and sig[0] == "Fast Near" else ()
+            for r_ in takes:
+                if r_ in stale:
+                    self.reliance.append(stale[r_] + (r_, call_ins.address if call_ins is not None else A))
         # executed transparently?
         if A in self.helpers:
             return
@@ -1356,12 +1717,35 @@ class Side:
             if one_side or (o is not None and (o in self.w.exact or o in self.w.counted)
                             and self.exec_depth_ok(esp)):
                 self.exec_stack.append(esp)
+                self.exec_regs[esp] = self.saved_regs()
                 return
-        nargs, pops, regs, fl, outs, this_out, ins_, this_in = self.callee_info(key, recomp, A, call_ins, tb_ins)
+        self.raw_how = None
+        nargs, pops, regs, fl, outs, this_out, ins_, this_in = self.callee_info(key, recomp, A, call_ins, tb_ins,
+                                                                                esp)
+        if self.probe is not None and self.probe_watch is None and len(self.calls) == self.probe:
+            # pointee probe (see Tester.pointee_live): run this callee for real, watching its locals
+            ptrs = {}
+            for i, sz in ins_.items():
+                p_ = self.rd32(esp + 4 + 4 * i) if i < nargs else 0
+                if STACK_LO <= p_ < STACK_HI:
+                    ptrs[i] = (p_, min(sz, 0x100, STACK_HI - p_))
+            ecx = uc.reg_read(X.UC_X86_REG_ECX)
+            if this_in and "ecx" in regs and STACK_LO <= ecx < STACK_HI:
+                ptrs["ecx"] = (ecx, min(this_in, 0x100, STACK_HI - ecx))
+            self.probe_watch = (esp, ptrs)
+            self.exec_stack.append(esp)
+            self.exec_regs[esp] = self.saved_regs()
+            return
         nargs = min(nargs, 32)
         args = [self.rd32(esp + 4 + 4 * i) for i in range(nargs)]
         rv = {r: uc.reg_read(getattr(X, "UC_X86_REG_" + r.upper())) for r in regs}
-        seg = self.close_segment()
+        # a char/short/bool argument is pushed (or passed in cl/dl) as a whole register whose upper
+        # bytes are whatever the caller left there: compare only the parameter's own width (our PDB)
+        for k_, m_ in self.argmask.items():
+            if isinstance(k_, int) and k_ < nargs:
+                args[k_] &= m_
+            elif k_ in rv:
+                rv[k_] &= m_
         # stack pointers by first occurrence (S0, S1...): which arguments alias is compared
         alias = {}
 
@@ -1371,6 +1755,31 @@ class Side:
                 x = "S%d" % alias.setdefault(v, len(alias))
             return x
         regs_n = tuple((r, nv(v)) for r, v in rv.items())
+        if isinstance(key, int) and self.w.pure(key):
+            # a pure leaf: recorded apart (compared as a multiset: MSVC may move it past other calls
+            # and stores), its results keyed by its arguments, not by its place in the run
+            args_n = tuple(self.norm(v) for v in args)
+            self.pure_calls.append((key, tuple((r_, self.norm(v)) for r_, v in rv.items()), args_n,
+                                    call_ins.address if call_ins is not None else A))
+            def canon(x):
+                return (x[2] if x[2] is not None else x[1]) if isinstance(x, tuple) and x[0] == "img" else x
+            kk = repr((key, tuple(canon(v) for v in args_n), tuple(canon(self.norm(v)) for v in rv.values())))
+            f = self.fill
+            kept = self.kept_regs(recomp)
+            uc.reg_write(X.UC_X86_REG_EAX, f.dword(("eax", kk)))
+            uc.reg_write(X.UC_X86_REG_EDX, f.dword(("edx", kk)))
+            uc.reg_write(X.UC_X86_REG_ECX, f.dword(("ecx", kk)))
+            for r_, v_ in kept.items():
+                uc.reg_write(getattr(X, "UC_X86_REG_" + r_.upper()), v_)
+            pops = max(0, min(MAXPOP, pops)) & ~3
+            self.arm_clobber(key, recomp, call_ins, A)
+            if fl:
+                uc.mem_write(VALS, struct.pack("<I", f.dword(("st0", kk), "float")))
+                uc.reg_write(X.UC_X86_REG_EIP, self.stub_flt[pops])
+            else:
+                uc.reg_write(X.UC_X86_REG_EIP, self.stub_int[pops])
+            return
+        seg = self.close_segment()
         # what stack pointers point at (sizeof(*p) from our PDB): locals handed to the callee
         blobs = []
         fm = self.fillmap
@@ -1385,7 +1794,7 @@ class Side:
         if this_in and "ecx" in rv and STACK_LO <= rv["ecx"] < STACK_HI:
             blobs.append(("ecx",) + blob(rv["ecx"], this_in))
         self.calls.append((key, regs_n, tuple(nv(v) for v in args), seg,
-                           call_ins.address if call_ins is not None else A, tuple(blobs)))
+                           call_ins.address if call_ins is not None else A, tuple(blobs), (pops, self.raw_how)))
         occ = self.occ.get(key, 0)
         self.occ[key] = occ + 1
         f = self.fill
@@ -1406,15 +1815,134 @@ class Side:
             self.noreturn = key
             raise Stop
         kk = repr(key)
+        kept = self.kept_regs(recomp)
+        self.arm_clobber(key, recomp, call_ins, A)
         uc.reg_write(X.UC_X86_REG_EAX, args[0] if self.sret and nargs else f.dword(("eax", kk, occ)))
         uc.reg_write(X.UC_X86_REG_EDX, f.dword(("edx", kk, occ)))
         uc.reg_write(X.UC_X86_REG_ECX, f.dword(("ecx", kk, occ)))
+        for r_, v_ in kept.items():
+            uc.reg_write(getattr(X, "UC_X86_REG_" + r_.upper()), v_)
         pops = max(0, min(MAXPOP, pops)) & ~3
         if fl:
             uc.mem_write(VALS, struct.pack("<I", f.dword(("st0", kk, occ), "float")))
             uc.reg_write(X.UC_X86_REG_EIP, self.stub_flt[pops])
         else:
             uc.reg_write(X.UC_X86_REG_EIP, self.stub_int[pops])
+
+    def clobbered(self, recomp):
+        """The caller-saved registers a stub's result does not use: ecx; edx unless the callee returns
+        8 bytes in edx:eax; eax for a callee our PDB types void or float."""
+        sig = self.w.sigs.get(recomp) if recomp is not None else None
+        regs = ["ecx"]
+        if not (sig and sig[1] == "int" and sig[2] == 8):
+            regs.append("edx")
+        if sig and sig[1] in ("void", "float"):
+            regs.append("eax")
+        return regs
+
+    def kept_regs(self, recomp):
+        """With keep_regs (a reliance rerun): those registers' values at the call, for the stub to leave."""
+        if not self.keep_regs or self.exec_stack:
+            return {}
+        return {r_: self.uc.reg_read(getattr(self.X, "UC_X86_REG_" + r_.upper())) for r_ in self.clobbered(recomp)}
+
+    def arm_clobber(self, key, recomp, call_ins, A):
+        """After a stub (which leaves eax, ecx and edx random, as a callee may): watch the function's
+        own code for a read of one of them before it writes it (Side.clobber_walk). eax only for a
+        callee our PDB types void or float, edx unless it returns 8 bytes in edx:eax."""
+        if self.exec_stack:
+            return  # inside a callee run for real: not the function under test's own code
+        sig = self.w.sigs.get(recomp) if recomp is not None else None
+        # which call: its place among the recorded calls (compared in order), or a pure leaf's callee
+        # and occurrence (pure calls may move)
+        if isinstance(key, int) and self.pure_calls and self.pure_calls[-1][3] == (
+                call_ins.address if call_ins is not None else A) and self.w.pure(key):
+            n = self.rocc.get(repr(key), 0)
+            self.rocc[repr(key)] = n + 1
+            k_ = ("pure", repr(key), n)
+        else:
+            k_ = ("call", len(self.calls) - 1)
+        site = call_ins.address if call_ins is not None else A
+        self.sites[k_] = (site, repr(key))
+        self.pend = {r_: (k_, site) for r_ in self.clobbered(recomp)}
+
+    @staticmethod
+    def push_slot(nxt):
+        """After a `push reg`: the next instructions overwrite [esp] before anything reads it or moves
+        esp (MSVC's `push ecx` that only makes room for a float argument, with other work scheduled
+        between it and the fstp)."""
+        for i in nxt:
+            t = i.mnemonic + " " + i.op_str
+            if re.match(r"(fstp|fst|fistp|fist|mov) (dword|qword) ptr \[esp\],?", t):
+                return True
+            if "[esp]" in t or i.mnemonic in ("push", "pop", "call", "ret", "leave") or \
+                    i.mnemonic.startswith("j") or re.match(r"\w+ esp,", t):
+                return False
+        return False
+
+    def clobber_walk(self, A, size):
+        """The block about to run, while a stub's clobbered registers are watched: a read before a
+        write of one of them is a reliance on a caller-saved register across the call (the
+        original's or ours' code expects the callee to leave it alone)."""
+        _, ins = self.tb_last(A, size)
+        for j, i in enumerate(ins):
+            mn = i.mnemonic
+            if mn == "push" and i.op_str in ("ecx", "eax", "edx") and self.push_slot(ins[j + 1:j + 17]):
+                continue  # push ecx; ...; fstp dword ptr [esp]: a slot made for an argument, not a read
+            if re.fullmatch(r"(lea (\w+), (dword ptr )?\[\2( \+ 0)?\]|mov (\w+), \5|nop.*|xchg (\w+), \6)",
+                            mn + " " + i.op_str):
+                continue  # lea ecx, [ecx]: alignment padding, neither a read nor a write (LoadCutScenes)
+            try:
+                rd, wr = i.regs_access()
+            except Exception:  # noqa: BLE001
+                rd, wr = [], []
+            rd = {REG_FAMILY.get(i.reg_name(r_)) for r_ in rd}
+            wr = {REG_FAMILY.get(i.reg_name(r_)) for r_ in wr}
+            if mn in ("xor", "sub", "sbb") and len(i.operands) == 2 and i.operands[0].type == 1 and \
+                    i.operands[1].type == 1 and i.operands[0].reg == i.operands[1].reg:
+                rd = set()  # xor ecx, ecx: a write
+            for fam in list(self.pend):
+                if fam in rd:
+                    self.reliance.append(self.pend.pop(fam) + (fam, i.address))
+                elif fam in wr:
+                    del self.pend[fam]
+            if not self.pend or mn == "ret":
+                self.pend = {}
+                return
+            if mn == "call":
+                return  # call() checks what the next callee is handed
+
+    def probe_run(self, top, fill, cw, fsig, i):
+        """Run again, executing the callee of recorded call #i (0-based) for real: {argument key:
+        {offset: "r" or "w"}}, the first access to each byte of the locals it is handed, or None if
+        the callee did not return."""
+        from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE
+        self.probe, self.probe_watch, self.probe_first, self.probe_done = i, None, {}, False
+        h = self.uc.hook_add(UC_HOOK_MEM_READ | UC_HOOK_MEM_WRITE, self._watch, begin=STACK_LO, end=STACK_HI - 1)
+        try:
+            self.run(top, fill, cw, fsig)
+        finally:
+            self.uc.hook_del(h)
+            self.probe = None
+        if self.probe_watch is None or not self.probe_done:
+            return None
+        return self.probe_first
+
+    def _watch(self, uc, access, addr, size, value, ud):
+        pw = self.probe_watch
+        if pw is None or self.probe_done:
+            return
+        if uc.reg_read(self.X.UC_X86_REG_ESP) > pw[0]:
+            self.probe_done = True
+            return
+        for k, (p_, n_) in pw[1].items():
+            for b in range(max(addr, p_), min(addr + size, p_ + n_)):
+                self.probe_first.setdefault(k, {}).setdefault(b - p_, "w" if access == 17 else "r")
+
+    def saved_regs(self):
+        X = self.X
+        return tuple(self.uc.reg_read(r) for r in (X.UC_X86_REG_EBX, X.UC_X86_REG_ESI, X.UC_X86_REG_EDI,
+                                                   X.UC_X86_REG_EBP))
 
     def exec_depth_ok(self, esp):
         while self.exec_stack and esp > self.exec_stack[-1]:
@@ -1433,12 +1961,16 @@ class Side:
         self.top = top
         self.top_end = top + ((self.w.size_r.get(top) if self.ours else self.w.size_o.get(top)) or 0x40)
         self.events, self.seg, self.calls, self.occ = [], {}, [], {}
+        self.pure_calls = []
+        self.pend, self.reliance, self.rocc, self.sites = {}, [], {}, {}
         self.edges, self.unmapped_reads, self.unmapped_writes = set(), set(), set()
+        self.ptr_reads = set()
         if not getattr(self, "keep_seen", False):
             self.seen = set()
         self.fault, self.err, self.noreturn, self.started = None, None, None, False
         self.pagecap, self.last_top, self.tainted = False, None, False
-        self.prev, self.blocks, self.exec_stack = None, 0, []
+        self.last_w = self.last_r = None
+        self.prev, self.blocks, self.exec_stack, self.exec_regs = None, 0, [], {}
         # stack, TEB
         uc.mem_write(STACK_LO, stack_init or STACK_INIT)
         uc.mem_write(ENTRY_ESP + 4, fill.block(("args",), 0x100))
@@ -1499,10 +2031,10 @@ class Side:
             ret = (rv, (esp - ENTRY_ESP) if status == "ok" else None, top_ if status == "ok" else None,
                    kept if status == "ok" else None)
         final = self.close_segment()
-        return dict(status=status, calls=self.calls, final=final, ret=ret, fault=self.fault,
+        return dict(status=status, calls=self.calls, pure=self.pure_calls, final=final, ret=ret, fault=self.fault,
                     err=self.err, edges=self.edges, unmapped=self.unmapped_reads | self.unmapped_writes,
                     noreturn=self.noreturn, pc=pc, pages=self.pages, tainted=self.tainted,
-                    touched=self.touched)
+                    touched=self.touched, ptr_reads=self.ptr_reads, reliance=self.reliance, sites=self.sites)
 
 
 # ---------------------------------------------------------------------------- compare
@@ -1571,6 +2103,16 @@ def layout_pages(po, pr):
     return any(near_delta(r - o) for o in oo for r in rr)
 
 
+def same_raw_reads(w, po, pr):
+    """Both sides read one raw image address through a pointer, and ours holds another entity there
+    than the original (or none it maps): a pointer from random input (an unaligned read of random
+    bytes can form one) landed inside both images, and each side read its own image's bytes."""
+    for a in po & pr:
+        if w.r2o_value(a) != a:
+            return True
+    return False
+
+
 def near_delta(x, slack=0x40):
     """x (ours - orig) is within `slack` of a layout delta: the first bytes each side touched in a
     struct can differ (stores scheduled in another order)."""
@@ -1622,6 +2164,63 @@ def same_name_code(ko, kr):
     return no == nr and no not in ("?", "None")
 
 
+def same_callee(w, ko, kr):
+    """The original's callee key ko and ours kr name one function: equal keys; the same code where
+    one side has no match (an inline function emitted once per object file, or a function either
+    linker folded: the original's 0x414140 stands for every NuMtxCopy); two original functions with
+    the same instructions, absolute addresses included (what /OPT:ICF folds); one name on both sides
+    for two unmatched functions."""
+    if ko == kr:
+        return True
+    if isinstance(ko, int) and isinstance(kr, tuple) and kr[0] == "code":
+        return code_key(w.orig, ko, w.names_o.get(ko)) == kr
+    if isinstance(kr, int) and isinstance(ko, tuple) and ko[0] == "code":
+        return code_key(w.orig, kr, w.names_o.get(kr)) == ko
+    if isinstance(ko, int) and isinstance(kr, int):
+        k = (ko, kr)
+        if k not in _ICF:
+            sa, sb = icf_sig(w.orig, ko, w.size_o.get(ko)), icf_sig(w.orig, kr, w.size_o.get(kr))
+            _ICF[k] = bool(sa) and sa == sb
+        return _ICF[k]
+    return same_name_code(ko, kr)
+
+
+_ICF = {}
+_OURS_ICF = {}
+
+
+def icf_hash(img, va, size):
+    sig = icf_sig(img, va, size)
+    return hashlib.blake2b(repr(sig).encode(), digest_size=8).hexdigest() if sig else None
+
+
+def ours_icf_index(w):
+    """icf_sig hash -> our matched functions with that code (built once)."""
+    if not _OURS_ICF:
+        _OURS_ICF[None] = []
+        for r in w.f_r2o:
+            if w.ours.section(r) and w.ours.section(r)[3] & 0x20000020:
+                _OURS_ICF.setdefault(icf_hash(w.ours, r, w.size_r.get(r)), []).append(r)
+        _OURS_ICF.pop(None, None)
+        _OURS_ICF[None] = []
+    return _OURS_ICF
+
+
+def icf_sig(img, va, size):
+    """The instructions of the function at va with absolute operands (what /OPT:ICF compares: the
+    same code and the same relocation targets); jumps inside the function as offsets."""
+    size = size or 0x400
+    out = []
+    for i in insns(img, va, min(size, 0x2000)):
+        op = i.op_str
+        if (i.mnemonic.startswith("j") or i.mnemonic.startswith("loop")) and re.fullmatch(r"0x[0-9a-f]+", op):
+            t = int(op, 16)
+            if va <= t < va + size:
+                op = f"+{t - va:#x}"
+        out.append((i.mnemonic, op))
+    while out and out[-1][0] in ("int3", "nop"):
+        out.pop()  # alignment padding
+    return tuple(out)
 _CODE_INDEX = {}
 
 
@@ -1672,8 +2271,12 @@ def eqv(o, r):
     if isinstance(r, tuple) and r and r[0] == "img":
         if o == r[1] or (r[2] is not None and o == r[2]):
             return True
+        if W is not None and r[2] is not None and isinstance(o, int) and W.fold and W.canon(o) == W.canon(r[2]):
+            return True  # one function of a group our link folded (/OPT:ICF)
         if W is not None and W.ends.get(r[1]) == o:
             return True  # &array[n]: one past the end, where another variable starts
+        if isinstance(o, int) and stale_ret(o, r[1]):
+            return True  # code addresses at no function entry on both sides: stale return addresses
         if W is not None and isinstance(o, int) and IMG_LO <= o < IMG_HI:
             if r[1] in W.entries_r and o in W.entries_o and (r[1] not in W.f_r2o or o not in W.f_o2r):
                 return same_code(o, r[1])
@@ -1712,7 +2315,7 @@ def seg_diff(a, b):
             ob = [a.get(k + i) for i in range(4)]
             if all(x is not None and isinstance(x[0], int) for x in ob):
                 od = ob[0][0] | ob[1][0] << 8 | ob[2][0] << 16 | ob[3][0] << 24
-                if eqv(od, tb):
+                if eqv(od, tb) or stale_ret(od, tb[1]):
                     skip.update(k + i for i in range(1, 4))
                     continue
                 if layout_pair(od, tb[1]):
@@ -1734,6 +2337,17 @@ def seg_diff(a, b):
             sb = f"{fmt_val(vb[0])} (at {vb[1]:#x})" if vb else "not written"
             return f"[{ka}]: orig {sa}, ours {sb}"
     return None
+
+
+def stale_ret(o, r):
+    """o (the original's dword) and r (ours) both point into code but at no function entry: return
+    addresses a call left in a stack slot that the function then copies out uninitialised (a matrix's
+    unset w column copied by NuMtxCopy: Creature::RoodakaMove under --exec). Garbage on both sides."""
+    if W is None or not (IMG_LO <= o < IMG_HI and IMG_LO <= r < IMG_HI):
+        return False
+    so, sr = W.orig.section(o), W.ours.section(r)
+    return bool(so and sr and so[3] & 0x20000020 and sr[3] & 0x20000020 and o not in W.entries_o
+                and r not in W.entries_r)
 
 
 def blob_diff(a, b, w=None):
@@ -1762,18 +2376,21 @@ def blob_diff(a, b, w=None):
     return None
 
 
-def compare(w, o, r):
-    """None if the runs agree, else the first difference as text."""
+BLOB_AT = []  # set by compare(): the call index of a pointee difference it returned
+
+
+def compare(w, o, r, dead=None):
+    """None if the runs agree, else the first difference as text. dead: {call index: {argument
+    key: offsets}} pointee bytes not to compare (the callee writes them before it reads them)."""
+    BLOB_AT.clear()
     n = min(len(o["calls"]), len(r["calls"]))
     for i in range(n):
         co, cr = o["calls"][i], r["calls"][i]
         d = seg_diff(co[3], cr[3])
         if d:
             return f"store before call #{i + 1} {d}"
-        if co[0] != cr[0] and not (isinstance(co[0], int) and isinstance(cr[0], tuple) and cr[0][0] == "code"
-                                   and code_key(w.orig, co[0], w.names_o.get(co[0])) == cr[0]) \
-                and not same_name_code(co[0], cr[0]):
-            # (the original's linker folded identical functions: a matched one stands for ours-only code)
+        if not same_callee(w, co[0], cr[0]):
+            # (a linker folded identical functions: a matched one stands for ours-only code)
             return (f"call #{i + 1}: orig calls {fmt_key(w, co[0])} at {co[4]:#x}, "
                     f"ours {fmt_key(w, cr[0])} at {cr[4]:#x}")
         vsig = w.sigs.get(w.f_o2r.get(co[0])) if isinstance(co[0], int) else None
@@ -1793,12 +2410,19 @@ def compare(w, o, r):
             # code: compare the registers both recorded and the arguments both counted
             names = {x[0] for x in co[1]} & {x[0] for x in cr[1]}
             k = min(len(co[2]), len(cr[2]))
-            if len(co[2]) != len(cr[2]):
-                LAYOUT.append(1)  # the stubs popped different amounts: the rest of the run is moot
+            if co[6][0] != cr[6][0] and "guess" in (co[6][1], cr[6][1]):
+                LAYOUT.append(1)  # the stubs popped different amounts by the push-count guess: moot
             co = (co[0], tuple(x for x in co[1] if x[0] in names), co[2][:k]) + co[3:]
             cr = (cr[0], tuple(x for x in cr[1] if x[0] in names), cr[2][:k]) + cr[3:]
-        bd = blob_diff(co[5], cr[5], w)
+        bo, br = co[5], cr[5]
+        if dead and i in dead:
+            def unmask(bl):
+                return tuple((k, x, bytes(1 if j in dead[i].get(k, ()) else mk for j, mk in enumerate(m)))
+                             for k, x, m in bl)
+            bo, br = unmask(bo), unmask(br)
+        bd = blob_diff(bo, br, w)
         if bd and seq_eq(co[1], cr[1]) and seq_eq(co[2], cr[2]):
+            BLOB_AT.append(i)
             return (f"call #{i + 1} {fmt_key(w, co[0])}: the local its argument {bd} "
                     f"(orig at {co[4]:#x}, ours at {cr[4]:#x})")
         if not seq_eq(co[1], cr[1]) or not seq_eq(co[2], cr[2]):
@@ -1812,6 +2436,11 @@ def compare(w, o, r):
                 return ", ".join([f"{r_}={fmt_val(v)}" for r_, v in c[1]] + [fmt_val(v) for v in c[2]])
             return (f"call #{i + 1} {fmt_key(w, co[0])} arguments: orig ({show(co)}) at {co[4]:#x}, "
                     f"ours ({show(cr)}) at {cr[4]:#x}")
+    if o["status"] == r["status"] == "ok" and len(o["calls"]) == len(r["calls"]):
+        # (a run that faulted alike may have faulted before a pure call the other side made earlier)
+        d = pure_diff(w, o["pure"], r["pure"])
+        if d:
+            return d
     if o["status"] in ("fault",) or r["status"] in ("fault",):
         if o["status"] == r["status"]:
             if len(o["calls"]) != len(r["calls"]):
@@ -1849,6 +2478,30 @@ def compare(w, o, r):
                 if k == 0 and isinstance(vo, str) and isinstance(vr, str):
                     vo, vr = f"st0 {f80(vo)}", f"st0 {f80(vr)}"
                 return f"{what[k]}: orig {fmt_val(vo)}, ours {fmt_val(vr)}"
+    return None
+
+
+def pure_diff(w, po, pr):
+    """The two runs' calls to pure leaves as multisets: for each pure callee both sides call equally
+    often, each of the original's calls matched by an equal one of ours (registers and arguments), in
+    any order. A pure call one side makes and the other does not is not itself a difference: its
+    result is its only effect, and the stub keys that result by the arguments, so any use of it shows
+    in later calls, stores or the return (BinkTexturesCreateTiled calls BinkRoundSize before malloc;
+    ours after it, and not at all when malloc returns NULL)."""
+    keys = {c[0] for c in po} | {c[0] for c in pr}
+    for k in keys:
+        a = [c for c in po if c[0] == k]
+        left = [c for c in pr if c[0] == k]
+        if len(a) != len(left):
+            continue
+        for c in a:
+            for j, d in enumerate(left):
+                if seq_eq(c[1], d[1]) and seq_eq(c[2], d[2]):
+                    del left[j]
+                    break
+            else:
+                return (f"pure call {fmt_key(w, c[0])}({', '.join(fmt_val(v) for v in c[2])}) at {c[3]:#x}: "
+                        f"ours makes no such call ({len(a)} calls on each side, other arguments)")
     return None
 
 
@@ -1909,7 +2562,8 @@ class Tester:
         if not (uses_x87(w.orig, addr, w.size_o.get(addr)) or uses_x87(w.ours, r, w.size_r.get(r))):
             modes = modes[:1]
         stats = dict(n=0, alike=0, capped=0, noreturn=0, edges=set(), unmapped=set(), errors=0, modes=modes,
-                     layout=0, unmapped_runs=0, uninit=0, diffs={})
+                     layout=0, unmapped_runs=0, uninit=0, diffs={}, dead_pointee=0, reliance={},
+                     reliance_runs=0)
         for mode in modes:
             cw = CW[mode]
             for i in range(opts.n):
@@ -1938,8 +2592,11 @@ class Tester:
                     continue
                 LAYOUT.clear()
                 d = compare(w, ro, rr)
+                blob_at = list(BLOB_AT)
                 if d and (layout_pages(ro["pages"], rr["pages"]) or ro["tainted"] or rr["tainted"] or LAYOUT
-                          or layout_touched(ro["touched"], rr["touched"])):
+                          or layout_touched(ro["touched"], rr["touched"])
+                          or same_raw_reads(w, ro["ptr_reads"], rr["ptr_reads"])
+                          or d.startswith("ebx/esi/edi/ebp preserved") and self.has_gs(addr)):
                     stats["layout"] += 1
                     if log:
                         log(f"  {mode} seed {seed} {fm}: layout-dependent addresses "
@@ -1947,6 +2604,30 @@ class Tester:
                     if stats["layout"] == 1:
                         stats["layout_first"] = f"{d} [{mode}, seed {seed} {fm}]"
                     continue
+                # a caller-saved register read after a stubbed call before it is written, on one side
+                # only (the stub leaves eax/ecx/edx random, as a hooked callee may)
+                rel = self.reliance_diff(ro, rr)
+                for k_, v_ in rel.items():
+                    e_ = stats["reliance"].setdefault(k_, [0, v_])
+                    e_[0] += 1
+                if d and rel:
+                    # the same run again with every stub leaving those registers as it found them: if the
+                    # sides then agree, the difference is the reliance's; if not, it stands on its own
+                    self.so.keep_regs = self.sr.keep_regs = True
+                    try:
+                        ro2 = self.so.run(addr, fill, cw, fsig)
+                        rr2 = self.sr.run(r, fill, cw, fsig)
+                    finally:
+                        self.so.keep_regs = self.sr.keep_regs = False
+                    if not (ro2["err"] or rr2["err"]):
+                        LAYOUT.clear()
+                        d2 = compare(w, ro2, rr2)
+                        if not d2:
+                            stats["reliance_runs"] += 1
+                            if log:
+                                log(f"  {mode} seed {seed} {fm}: relies on a caller-saved register: {d}")
+                            continue
+                        ro, rr, d, blob_at = ro2, rr2, d2, list(BLOB_AT)
                 if log:
                     log(f"  {mode} seed {seed} {fm}: orig {ro['status']} {len(ro['calls'])} calls, ours "
                         f"{rr['status']} {len(rr['calls'])} calls: {d or 'same'}")
@@ -1964,7 +2645,18 @@ class Tester:
                         continue
                     note = (f"; ours reads unset stack (its own result changes with the unset stack "
                             f"bytes, the original's does not: {ur})") if ur else ""
-                    if not getattr(self.opts, "all_diffs", False):
+                    soft = "the local its argument" in d
+                    if soft and getattr(self.opts, "exec_mode", False):
+                        d, live = self.pointee_live(addr, fill, cw, fsig, ro, rr, d, blob_at)
+                        if d is None:
+                            stats["dead_pointee"] += 1
+                            continue
+                        if live:
+                            # the original's callee reads those bytes first: a real difference
+                            d = d.replace("the local its argument", "(bytes the original's callee reads "
+                                          "before it writes them) the local its argument")
+                        soft = "the local its argument" in d and not live
+                    if not getattr(self.opts, "all_diffs", False) and not soft:
                         return f"{head}: DIFFERS: {d}{note} [{mode}, seed {seed} {fm}]", stats
                     # --all-diffs: keep going; group differing runs by the original's address(es)
                     m = re.search(r"\bat (0x[0-9a-f]+)", d)  # the first is the original's in every format
@@ -1977,26 +2669,43 @@ class Tester:
                     stats["alike"] += 1
                 if ro["status"] == "noreturn":
                     stats["noreturn"] += 1
+        cmp_n = stats["n"] - stats["capped"] - stats["unmapped_runs"]
+        full = cmp_n - stats["layout"] - stats["uninit"] - stats["reliance_runs"]
+        line, st_ = self._verdict(head, stats, fsig, modes, cmp_n, full)
+        if stats["reliance"]:
+            rel = " | ".join(f"{v[1]}, in {v[0]} runs" for _, v in sorted(stats["reliance"].items(),
+                                                                         key=lambda kv: -kv[1][0]))
+            line = (f"{head}: relies on caller-saved reg across call ({rel}; {stats['reliance_runs']} differing "
+                    f"runs counted here); otherwise {line[len(head) + 2:]}")
+        return line, st_
+
+    def _verdict(self, head, stats, fsig, modes, cmp_n, full):
+        w = self.w
+        # thin: few compared runs that did not just fault alike (under 50, or under a tenth of all runs)
+        live = full - stats["alike"]
+        thin = ", thin" if live < 50 or live * 10 < stats["n"] else ""
         if stats["diffs"]:
             # differences in what a callee is handed in a local (often a field the source never sets,
-            # e.g. a VuVec's w, holding each frame's own stale bytes) rank after calls/stores/returns
+            # e.g. a VuVec's w, holding each frame's own stale bytes) rank after calls/stores/returns;
+            # when they are all there is, the line says "pointee differs", not DIFFERS
             def blob(v):
-                return "the local its argument" in v[1]
+                return "the local its argument" in v[1] and "the original's callee reads" not in v[1]
             ds = sorted(stats["diffs"].items(), key=lambda kv: (blob(kv[1]), -kv[1][0]))
             nd = sum(v[0] for _, v in ds)
             nb = sum(v[0] for _, v in ds if blob(v))
-            kind = (" (only in the contents of locals passed by pointer)" if nb == nd else
-                    f" ({nd - nb} in calls/stores/return, {nb} only in locals passed by pointer)" if nb else "")
-            return (f"{head}: DIFFERS in {nd} of {stats['n']} runs{kind}, at {len(ds)} original site(s): "
-                    + " | ".join(f"[{k}] x{v[0]}: {v[1]}" for k, v in ds)), stats
-        cmp_n = stats["n"] - stats["capped"] - stats["unmapped_runs"]
+            kind = (f" ({nd - nb} in calls/stores/return, {nb} only in locals passed by pointer)" if nb and nb < nd
+                    else "")
+            verdict = "pointee differs" if nb == nd else "DIFFERS"
+            dead = (f", {stats['dead_pointee']} only in bytes the callee writes before it reads them"
+                    if stats["dead_pointee"] else "")
+            return (f"{head}: {verdict} in {nd} of {stats['n']} runs ({full} compared{thin}{dead}){kind}, at "
+                    f"{len(ds)} original site(s): " + " | ".join(f"[{k}] x{v[0]}: {v[1]}" for k, v in ds)), stats
         names = sorted({w.name_r(a) + f"@{a:#x}" for a in stats["unmapped"]})[:3]
         if stats["unmapped_runs"] * 2 > stats["n"]:
             return (f"{head}: untestable: unmapped global in {stats['unmapped_runs']} of {stats['n']} inputs "
                     f"({', '.join(names)})"), stats
         if cmp_n == 0:
             return f"{head}: untestable: every input hit the step cap", stats
-        full = cmp_n - stats["layout"] - stats["uninit"]
         if full == 0:
             return (f"{head}: untestable: no run could be compared ({stats['layout']} layout-dependent, "
                     f"{stats['uninit']} unset-stack, {stats['capped']} capped, "
@@ -2013,11 +2722,90 @@ class Tester:
                       f"its signature does not show), first: {stats['uninit_first']}")
         if stats["unmapped_runs"]:
             extra += f", {stats['unmapped_runs']} unmapped-global ({', '.join(names)})"
+        if stats["dead_pointee"]:
+            extra += (f", {stats['dead_pointee']} differing only in pointee bytes the callee writes "
+                      f"before it reads them")
         md = "/".join(modes)
         if fsig["ret"][0] == "unknown":
             extra += "; no PDB signature: return value not compared"
-        return (f"{head}: same over {stats['n']} inputs ({stats['alike']} faulted alike, "
-                f"{len(stats['edges'])} paths seen, {full} compared{extra}; {md})"), stats
+        return (f"{head}: same over {stats['n']} inputs, {full} compared{thin} ({stats['alike']} faulted alike, "
+                f"{len(stats['edges'])} paths seen{extra}; {md})"), stats
+
+
+def _pointee_live(self, addr, fill, cw, fsig, ro, rr, d, blob_at):
+    """--exec, a run that differs only in the bytes a stubbed callee is handed in a local: run the
+    original again with that callee executed for real, watching which bytes of each pointee it
+    reads before it writes them (the original's callee is the reference), and compare the run again
+    on those bytes only. Returns (the next difference, d itself when the probe cannot tell (the
+    callee faulted or did not return), or None when only dead bytes differed; whether the probe
+    showed the original's callee reading the differing bytes first: then it is a real difference).
+    """
+    dead = {}
+    BLOB_AT[:] = blob_at
+    for _ in range(4):
+        if not BLOB_AT:
+            return d, False
+        i = BLOB_AT[-1]
+        first = self.so.probe_run(addr, fill, cw, fsig, i)
+        if first is None:
+            return d, False
+        dead[i] = {k: {off for off in range(len(x)) if first.get(k, {}).get(off) != "r"}
+                   for k, x, _m in ro["calls"][i][5]}
+        LAYOUT.clear()
+        d2 = compare(self.w, ro, rr, dead)
+        if d2 is None or "the local its argument" not in d2:
+            return d2, False
+        if BLOB_AT and BLOB_AT[-1] == i:
+            return d2, True
+        d = d2
+    return d, False
+
+
+Tester.pointee_live = _pointee_live
+
+
+def _has_gs(self, addr):
+    """The original's function has a /GS cookie (it calls __security_check_cookie): it has a local
+    char array. When only a callee-saved register's preservation differs in such a function, a string
+    from random input ran past the array (NuFileExtRemove's 0 written past xAnimEntry's buffer), into
+    a saved register in one frame and elsewhere in the other: the frames differ, so the run is
+    layout-dependent."""
+    memo = self.__dict__.setdefault("_gs", {})
+    if addr not in memo:
+        memo[addr] = any(i.mnemonic == "call" and re.fullmatch(r"0x[0-9a-f]+", i.op_str) and
+                         self.w.names_o.get(int(i.op_str, 16)) == "__security_check_cookie"
+                         for i in insns(self.w.orig, addr, min(self.w.size_o.get(addr) or 0x400, 0x4000)))
+    return memo[addr]
+
+
+Tester.has_gs = _has_gs
+
+
+def _reliance_diff(self, ro, rr):
+    """{(side, register, callee): text} for each read of a stub-clobbered caller-saved register that
+    one side makes and the other does not (by callee and occurrence; see Side.clobber_walk)."""
+    w = self.w
+    ko = {(k, r_): (site, pc) for k, site, r_, pc in ro["reliance"]}
+    kr = {(k, r_): (site, pc) for k, site, r_, pc in rr["reliance"]}
+    out = {}
+    for side, a, b, me, other in (("ours", kr, ko, rr, ro), ("orig", ko, kr, ro, rr)):
+        for (k, r_), (site, pc) in a.items():
+            if (k, r_) in b or k not in other["sites"]:
+                continue  # both rely on it there, or the other side never got to that call
+            osite = (other["sites"].get(k) or (None,))[0]
+            ck = me["sites"][k][1]
+            nm = next((fmt_key(w, c[0]) for c in me["calls"] + me["pure"] if repr(c[0]) == ck), ck)
+            if side == "ours":
+                where = f"called at orig {osite:#x} / ours {site:#x}" if osite else f"called at ours {site:#x}"
+            else:
+                where = f"called at orig {site:#x}" + (f" / ours {osite:#x}" if osite else "")
+            how = "handed to the next call" if pc and any(c[4] == pc for c in me["calls"]) else "read"
+            out[(side, r_, ck, site)] = (f"{side} only: {r_} after {nm} {where}, {how} at {side} {pc:#x} "
+                                        f"without being written; the other side does not rely on it there")
+    return out
+
+
+Tester.reliance_diff = _reliance_diff
 
 
 def selfcheck():
