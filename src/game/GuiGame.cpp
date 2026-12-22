@@ -7808,34 +7808,31 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                         }
                         i++;
                     } else {
+                        /* The cursor glyph (0xa3) is chosen by these tests alone; a text character takes its fade
+                         * timer's alpha even when it is itself 0xa3 (every buffer[i] arm jumps to 0x463f50). */
                         if (isEnd == 0 && i != iProgress) {
                             letter[0] = buffer[i];
                             alpha = caller->alpha * CurrentUnlockTimer[i];
-                        } else {
-                            if ((int)param != 0) {
-                                if (((int)param > 0 &&
-                                     ((top->age - 0.33333334f * PREPRINTWAIT) / TELEPRINTSPEEDPERCHAR) * 0.0009765625f >
-                                         0.01171875f) ||
-                                    ((int)param == -1 && isEnd != 0)) {
-                                    letter[0] = 0xa3;
-                                } else {
-                                    letter[0] = buffer[i];
-                                }
-                            } else letter[0] = !((float)stringLength * 0.0009765625f > fProgress) ? buffer[i] : 0xa3;
-                            if (letter[0] == 0xa3) {
-                                cycle = NuFmod(top->age, 1.0f);
-                                if (i == iProgress && age != 0.0f) {
-                                    alpha = caller->alpha;
-                                } else if (isEnd == 0 && age != 0.0f) {
-                                    alpha = caller->alpha;
-                                } else if (cycle < 0.8f) {
-                                    alpha = (1.0f - cycle * 1.25f) * caller->alpha;
-                                } else {
-                                    alpha = 0.0f;
-                                }
+                        } else if ((int)param == 0 ? (float)stringLength * 0.0009765625f > fProgress
+                                                   : ((int)param > 0 &&
+                                                      ((top->age - 0.33333334f * PREPRINTWAIT) / TELEPRINTSPEEDPERCHAR) *
+                                                              0.0009765625f >
+                                                          0.01171875f) ||
+                                                         ((int)param == -1 && isEnd != 0)) {
+                            letter[0] = 0xa3;
+                            cycle = NuFmod(top->age, 1.0f);
+                            if (i == iProgress && age != 0.0f) {
+                                alpha = caller->alpha;
+                            } else if (isEnd == 0 && age != 0.0f) {
+                                alpha = caller->alpha;
+                            } else if (cycle < 0.8f) {
+                                alpha = (1.0f - cycle * 1.25f) * caller->alpha;
                             } else {
-                                alpha = caller->alpha * CurrentUnlockTimer[i];
+                                alpha = 0.0f;
                             }
+                        } else {
+                            letter[0] = buffer[i];
+                            alpha = caller->alpha * CurrentUnlockTimer[i];
                         }
                         if ((firstPass == 1 || letter[0] == 0xa3) && (firstPass == 0 || letter[0] != 0xa3)) {
                             colB = ((unsigned char *)&Style[1].fontColour)[2];

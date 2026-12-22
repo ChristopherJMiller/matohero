@@ -1535,12 +1535,12 @@ void WeaponManager::ProcessBullets() {
             if ((HitSomething != 0 && 0 == Bullet->Def->DetonateMode) ||
                 (Bullet->Def->DetonateMode == 1 && (Bullet->Life <= 0.0f || Bullet->HitGroundTimer > BulletMaxHitGroundTime)) ||
                 Bullet->DetonateImmediately != 0) {
-                VuVec Back;
+                VuVec Back = Bullet->RayDir;
 
-                Back = Bullet->RayDir;
-                Back.y = Back.y * m_ShortenImpactPosDist;
-                Back.x = Back.x * m_ShortenImpactPosDist;
-                Back.z = Back.z * m_ShortenImpactPosDist;
+                /* The original copies RayDir whole, loads the scale once and keeps only Back.x on the x87
+                 * stack; Back.y and Back.z are rounded to their slots before both subtractions
+                 * (0x4b2d7f-0x4b2e2e). */
+                Back *= m_ShortenImpactPosDist;
                 Bullet->Mtx.m[3][0] = Bullet->Mtx.m[3][0] - Back.x;
                 Bullet->Mtx.m[3][1] = Bullet->Mtx.m[3][1] - Back.y;
                 Bullet->Mtx.m[3][2] = Bullet->Mtx.m[3][2] - Back.z;
@@ -1621,7 +1621,10 @@ void WeaponManager::ProcessBullets() {
                 if (Bullet->Def->AttachedParticleBehindDist != 0.0f) {
                     drawpos = NewPos;
                     v = *(VuVec *)&Bullet->Mtx.m[2][0] * Bullet->Def->AttachedParticleBehindDist;
-                    *(VuVec *)&fxMtx.m[3][0] = drawpos + v;
+                    /* fxMtx.m[3][3] takes drawpos.w (NewPos.w), as the original's (0x4b331c, 0x4b3359, 0x4b3383);
+                     * drawpos + v left it an unwritten slot of the sum's temporary. */
+                    drawpos += v;
+                    *(VuVec *)&fxMtx.m[3][0] = drawpos;
                 }
                 DebrisPosOrientationMtx(Bullet->AttachedParticleHandle, (NUMTX *)&fxMtx);
                 if (Bullet->RequiresReflection) {

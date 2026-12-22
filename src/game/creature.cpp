@@ -945,9 +945,12 @@ void Creature::UpdateAiJump() {
         } else {
             *(NUVEC *)&Dest2 = *(NUVEC *)(ai_x218 + 4);
         }
-        Rel.x = Dest2.x - GetPos().x + TERRCHAR(this).RadiusOffset.x;
-        Rel.y = Dest2.y - GetPos().y + TERRCHAR(this).RadiusOffset.y;
-        Rel.z = Dest2.z - GetPos().z + TERRCHAR(this).RadiusOffset.z;
+        /* The original rounds Dest2.z - Pos.z into Rel.z before adding the radius offset (0x406ff4, reloaded at
+         * 0x40700c); x and y stay on the x87 stack. */
+        Rel.x = Dest2.x - GetPos().x;
+        Rel.y = Dest2.y - GetPos().y;
+        Rel.z = Dest2.z - GetPos().z;
+        Rel += TERRCHAR(this).RadiusOffset;
         Sxz = NuFsqrt(Rel.x * Rel.x + Rel.z * Rel.z);
         if (Sxz == 0.0f) {
             Sxz = 0.0001f;
