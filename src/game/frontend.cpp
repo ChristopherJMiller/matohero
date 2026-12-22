@@ -1378,8 +1378,10 @@ void CreatureRoomStuff::Process(gamepad_s *GamePad) {
             if (PLAYER->State1444 == 2) {
                 if (GamePad->MenuCancel || (CTX(ContextArea)->ForcedInterestPoint == 1 && GamePad->MenuActivate)) {
                     CTX(ContextArea)->ForcedExit = 1;
-                    PLAYER->State1444 = 1;
+                    /* The original stores Field14b4 before State1444, reloading the player pointer for
+                     * each store (0x432352-0x432364). */
                     PLAYER->Field14b4 = 0;
+                    PLAYER->State1444 = 1;
                     return;
                 }
             }
