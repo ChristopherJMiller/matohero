@@ -217,7 +217,9 @@ void NuWindUpdateArray(NUVEC **pos) {
                                     if (yd < 0.0f) {
                                         d *= 0.2f;
                                     } else {
-                                        d = (0.5f * yd + 0.2f) * radius * mtx->_33;
+                                        /* (a * radius) * _33, as the original multiplies (0x5644e6-0x5644fa):
+                                         * MSVC regroups the unparenthesised chain to (a * _33) * radius. */
+                                        d = ((0.5f * yd + 0.2f) * radius) * mtx->_33;
                                     }
                                 } else {
                                     d *= 0.2f;

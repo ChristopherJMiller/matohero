@@ -1041,8 +1041,10 @@ static void ReadTexAnimSet(NUFILE fh) {
             for (j = 0; j < tex->numtids; j++) {
                 tex->tids[j] |= 0x8000;
             }
-            tex->scriptname = gscene->nametable + (int)tex->scriptname;
+            /* ntaname before scriptname, each after its own nametable read, as the original
+             * (0x54a2f8-0x54a30b): the stores go through tex and the reads through gscene. */
             tex->ntaname = gscene->nametable + (int)tex->ntaname;
+            tex->scriptname = gscene->nametable + (int)tex->scriptname;
             tex->mtl = gscene->mtls[(int)tex->mtl];
             tex->dynalloc = 0;
             prog = NuTexAnimProgFind(tex->scriptname);
@@ -1086,8 +1088,10 @@ static void ReadTexAnimSet2(NUFILE fh) {
             for (j = 0; j < tex->numtids; j++) {
                 tex->tids[j] |= 0x8000;
             }
-            tex->scriptname = gscene->nametable + (int)tex->scriptname;
+            /* ntaname before scriptname, each after its own nametable read, as the original
+             * (0x54a4b8-0x54a4cb): the stores go through tex and the reads through gscene. */
             tex->ntaname = gscene->nametable + (int)tex->ntaname;
+            tex->scriptname = gscene->nametable + (int)tex->scriptname;
             tex->mtl = gscene->mtls[(int)tex->mtl];
             tex->dynalloc = 0;
             prog = NuTexAnimProgFind(tex->scriptname);
