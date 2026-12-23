@@ -7,7 +7,7 @@
  * Game Explorer check (Vista only: always granted here), the game's main, PcShutdown. What it does
  * only for Windows is left out: the accessibility hotkeys and the screen saver and power settings
  * (SystemParametersInfoA; SDL keeps the screen saver off while it has a window), COM, and the
- * process and thread priorities. Before it, SDL's video and events, and DXVK's window system
+ * process and thread priorities. Before it, SDL's video, events and game controllers, and DXVK's window system
  * (DXVK_WSI_DRIVER=SDL3 unless the environment says otherwise). */
 #include <SDL3/SDL.h>
 
@@ -38,7 +38,7 @@ int __wrap_main(int argc, char **argv) {
     bh_port_log("main(\"%s\"), game folder BH_GAME_DIR=%s", command_line,
                 getenv("BH_GAME_DIR") != NULL ? getenv("BH_GAME_DIR") : "(unset: the current directory)");
     setenv("DXVK_WSI_DRIVER", "SDL3", 0);
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMEPAD)) {
         bh_port_log("SDL_Init: %s", SDL_GetError());
         return 1;
     }

@@ -50,10 +50,11 @@ int CreateGameWindow(HINSTANCE instance, int show) {
 }
 
 /* DirectInput's exclusive mouse (port/shim/dinput.c): SDL's relative mode, which hides the cursor and
- * reports motion past the window's edges. Where SDL can't (its X11 driver needs XInput2, which the SDL in
- * build/deps is built without), the port measures the motion itself (bh_sdl_mouse_poll): the pointer's
- * position once a frame, and the pointer put back in the window's middle when it nears an edge. Only once
- * the window exists, and only on a change. */
+ * reports motion past the window's edges (on X11 from XInput2's raw motion: build/deps' SDL has it since L5,
+ * and it works under Xvfb, xdotool's relative moves included). Where SDL can't (an SDL or X server without
+ * XInput2: SDL_SetWindowRelativeMouseMode fails), the port measures the motion itself (bh_sdl_mouse_poll):
+ * the pointer's position once a frame, and the pointer put back in the window's middle when it nears an
+ * edge (L4's way). Only once the window exists, and only on a change. */
 static int mouse_poll = 0;
 static float mouse_last_x, mouse_last_y;
 

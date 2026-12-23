@@ -1,0 +1,41 @@
+#!/bin/sh
+# BIONICLE Heroes on Linux (port/package/package.sh puts this next to the exe): the game's data come from a
+# Windows install of the game (its folder, with bionicle.dat, Audio and Movies), which is only read.
+#
+#   bionicle-heroes [GAME_FOLDER] [-- GAME_ARGS...]
+#
+# The game folder: GAME_FOLDER, else $BH_GAME_DIR, else the one remembered from the last run
+# ($XDG_CONFIG_HOME/bionicle-heroes/game-folder), else a folder or link named "game" next to this script.
+# The user's files (saves, nuconfig.txt, Mappings.dat) go to $XDG_DATA_HOME/EIDOS/BIONICLE Heroes/
+# (~/.local/share; BH_USER_DIR overrides), as Windows keeps them in %LOCALAPPDATA%\EIDOS\BIONICLE Heroes\, so
+# saves copied from there load here. DXVK's shader cache and log go to $XDG_CACHE_HOME/bionicle-heroes.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+config=${XDG_CONFIG_HOME:-$HOME/.config}/bionicle-heroes
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/bionicle-heroes
+state=${XDG_STATE_HOME:-$HOME/.local/state}/bionicle-heroes
+
+if [ $# -gt 0 ] && [ "$1" != "--" ]; then
+    BH_GAME_DIR=$1
+    shift
+fi
+[ "$1" = "--" ] && shift
+if [ -z "$BH_GAME_DIR" ] && [ -r "$config/game-folder" ]; then
+    BH_GAME_DIR=$(cat "$config/game-folder")
+fi
+: "${BH_GAME_DIR:=$here/game}"
+# Any case: the installer's names vary, and the game looks its files up case-insensitively (port/shim/path.c).
+if ! ls "$BH_GAME_DIR" 2>/dev/null | grep -qix 'bionicle\.dat'; then
+    echo "bionicle-heroes: no bionicle.dat in \"$BH_GAME_DIR\"." >&2
+    echo "Give the folder of a Windows install of BIONICLE Heroes: bionicle-heroes /path/to/BIONICLE\\ Heroes" >&2
+    exit 1
+fi
+BH_GAME_DIR=$(cd "$BH_GAME_DIR" && pwd)
+mkdir -p "$config" "$cache" "$state"
+printf '%s\n' "$BH_GAME_DIR" > "$config/game-folder"
+export BH_GAME_DIR
+export DXVK_WSI_DRIVER=SDL3
+export DXVK_SHADER_CACHE_PATH=${DXVK_SHADER_CACHE_PATH:-$cache} DXVK_LOG_PATH=${DXVK_LOG_PATH:-$cache}
+# The current directory takes the game's relative writes, if any (none are known): never the game folder.
+cd "$state"
+exec "$here/bionicle" "$@"

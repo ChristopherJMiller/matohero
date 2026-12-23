@@ -3,7 +3,7 @@
 #
 #   nix/       nix/linux-deps.nix from flake.lock's nixpkgs: Mesa (lavapipe), the Vulkan loader, X11 libraries,
 #              meson, glslang, pkg-config, the audio headers, the SDL3 and FFmpeg sources (an out-link, so a GC root)
-#   sdl3/      SDL 3.4.16 (nixpkgs' source): X11 video (dlopen) and Vulkan; audio through PipeWire, PulseAudio
+#   sdl3/      SDL 3.4.16 (nixpkgs' source): X11 video with XInput2 (dlopen) and Vulkan; audio through PipeWire, PulseAudio
 #              or ALSA (all dlopen: built from their headers alone, no library linked), and SDL's disk and dummy
 #              drivers (the headless runs: SDL_AUDIO_DRIVER=disk writes the output to a file)
 #   dxvk/      DXVK 3.2.1 native (git tag v3.2.1, commit checked below): d3d9 only, SDL3 window system
@@ -82,8 +82,9 @@ step_sdl3() {
         -DPKG_CONFIG_EXECUTABLE="$D/nix/pkg-config/bin/pkg-config" \
         -DX11_INCLUDE_DIR="$x11/include" -DX11_X11_INCLUDE_PATH="$x11/include" -DX11_X11_LIB="$x11/lib/libX11.so" \
         -DX11_Xext_INCLUDE_PATH="$x11/include" -DX11_Xext_LIB="$x11/lib/libXext.so" \
+        -DX11_Xi_INCLUDE_PATH="$x11/include" -DX11_Xi_LIB="$x11/lib/libXi.so" \
         -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_TESTS=OFF \
-        -DSDL_X11=ON -DSDL_X11_SHARED=ON -DSDL_X11_XCURSOR=OFF -DSDL_X11_XINPUT=OFF -DSDL_X11_XRANDR=OFF \
+        -DSDL_X11=ON -DSDL_X11_SHARED=ON -DSDL_X11_XCURSOR=OFF -DSDL_X11_XINPUT=ON -DSDL_X11_XRANDR=OFF \
         -DSDL_X11_XFIXES=OFF -DSDL_X11_XSCRNSAVER=OFF -DSDL_X11_XSHAPE=OFF -DSDL_X11_XTEST=OFF \
         -DSDL_X11_XSYNC=OFF -DSDL_X11_XDBE=ON \
         -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF -DSDL_VULKAN=ON \
@@ -103,6 +104,9 @@ step_sdl3() {
     for b in ALSA PULSEAUDIO PIPEWIRE; do
         grep -q "define SDL_AUDIO_DRIVER_${b}_DYNAMIC \"lib" "$config"
     done
+    # XInput2 (relative mouse mode), libXi loaded by soname too.
+    grep -q "define SDL_VIDEO_DRIVER_X11_XINPUT2 1" "$config"
+    grep -q "define SDL_VIDEO_DRIVER_X11_DYNAMIC_XINPUT2 \"libXi.so" "$config"
     ninja -C "$D/sdl3-build" -j"$J"
     ninja -C "$D/sdl3-build" install
 }

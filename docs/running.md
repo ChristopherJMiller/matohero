@@ -159,9 +159,10 @@ The same commands drive the native Linux build (docs/linux.md), with `--linux` o
 ninja).
 
 ```sh
-tools/playgame start --linux [--exe build-linux/bionicle] [--deps build/deps] [--wait] [--sound]
+tools/playgame start --linux [--exe build-linux/bionicle] [--deps build/deps] [--wait] [--sound] [--saves DIR]
 tools/playgame key --linux Return      # or: tools/playgame --linux key Return
 tools/playgame shot --linux hub        # run/play-linux/hub.png
+tools/playgame pad --linux attach      # a virtual gamepad (L5); pad press 0 a, pad axis 0 leftx -32768 ...
 tools/playgame stop --linux
 ```
 
@@ -190,6 +191,23 @@ tools/playgame stop --linux
 - **No saves:** the session sets `BH_NO_SAVES=1`, so the port sends writes of `savegame.bin` and
   `code.bin` to /dev/null (a slipped key on the save screen saves nothing; refusing the `fopen`
   would crash the game, which writes through the result unchecked).
+- **Saves, for a save test only (`--saves DIR`, L5):** the session runs as a user's install would:
+  no `BH_USER_DIR`, no `BH_NO_SAVES`, and `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` set to
+  DIR/data, DIR/config and DIR/cache, so the user folder is `DIR/data/EIDOS/BIONICLE Heroes/` and
+  is kept between sessions (saves, Mappings.dat, nuconfig.txt). No nuconfig.txt is written for it:
+  on a first run the port seeds one itself (docs/linux.md 1.17), so the game runs at the installer's
+  640x480 until it is changed in the options. DIR must be a scratch folder; never the main tree's.
+  Never save under Wine: the Wine prefix's save folder must stay empty.
+- **Gamepads (`pad`, L5):** the session's `pads` FIFO (`BH_PAD_FIFO`) takes lines for SDL's virtual
+  joysticks (port/sdl/pads.c): `attach [NAME]` (a gamepad: an XInput pad to the game; NAME one
+  word), `attachjoy VID PID AXES BUTTONS HATS [NAME]` (a DirectInput joystick), `detach N`,
+  `button N B 0|1` (a b x y back guide start leftstick rightstick leftshoulder rightshoulder up down
+  left right, or an index), `axis N A VALUE` (leftx lefty rightx righty lefttrigger righttrigger, or
+  an index; SDL's -32768..32767, y down), `hat N I MASK` (SDL's bits: 1 up, 2 right, 4 down, 8
+  left); `pad press N B [SECS]` presses and releases a button. N counts attaches from 0 in the
+  session, detached ones included. The game rescans 2 s after a plug event; the pad that presses a
+  button at "Press any button" is player 1 (docs/linux.md 1.17). `BH_PAD_LOG=1` (set before
+  `start`) logs every pad state change to game.log.
 - **Never aloud:** SDL's dummy audio driver; `--sound` (unlike the Wine mode's) records instead,
   with SDL's disk driver: `audio.raw` in the session folder (interleaved stereo 32-bit floats at
   44.1 kHz, in real time: about 350 KB/s, so only for short sessions), as port/deps/run.sh does.
@@ -229,6 +247,17 @@ reached per checkpoint) and cmp/NAME.png (Linux left, reference right). About 6.
 check sits at its 0.2 limit). The route runs faster than under Wine (no hook
 trace, quicker key steps), so from 02 on a checkpoint meets another phase of the hub's 160 s
 day/night cycle than the reference: compare places, not sky colours.
+
+### Key table and package (L5)
+
+- `tools/diktable.py [--nuconfig FILE] [--mappings FILE]` checks port/shim/dinput.c's SDL-to-DIK
+  table against SDL's scancode names and the game's key names, and that every key the built-in
+  keyboard configurations (and the given nuconfig.txt or Mappings.dat) bind can be pressed; it
+  prints `DIKTABLE PASS` or the failures (docs/linux.md 1.17).
+- `port/package/package.sh [OUT]` (in the dev shell, after building build-linux) makes
+  build/package/bionicle-heroes-linux-i686/ and its .tar.xz: the exe, its libraries and licences,
+  the `bionicle-heroes` launcher and a README (docs/linux.md 7). To try it here, where the system
+  loader isn't at /lib/ld-linux.so.2, start the exe through the store's loader on a private Xvfb.
 
 ## The standalone exe (M4, 2026-12-23)
 

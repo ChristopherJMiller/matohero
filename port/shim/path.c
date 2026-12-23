@@ -183,14 +183,78 @@ static int is_save_write(const char *native, int for_write) {
            (strcasecmp(name, "savegame.bin") == 0 || strcasecmp(name, "code.bin") == 0);
 }
 
+/* mkdir -p of path's folder. */
+static void make_parents(const char *path) {
+    char dir[PATH_MAX];
+    char *p;
+
+    snprintf(dir, sizeof(dir), "%s", path);
+    for (p = dir + 1; *p != '\0'; p++) {
+        if (*p == '/') {
+            *p = '\0';
+            mkdir(dir, 0755);
+            *p = '/';
+        }
+    }
+}
+
+/* The first run (docs/linux.md 1.17): the user folder has no nuconfig.txt yet, so the game would read the game
+ * folder's, the installer's, whose NU_PCSHADERVER 0 makes PCInitGraphicsCaps pick shader model 1 with software
+ * vertex processing (as on Windows, where nothing else writes that setting until the player changes it in the
+ * video options); vkd3d-shader can't write all of shader model 1 (1.14). So the port puts a copy of the game
+ * folder's file there first, with NU_PCSHADERVER -1: the game then asks the device's caps (3.0 on DXVK) and
+ * writes the user's nuconfig.txt with what it chose (PCWriteNuConfig), as its own code does for -1. */
+static void seed_nuconfig(const char *native) {
+    char user[PATH_MAX], game[PATH_MAX], line[512];
+    FILE *in, *out;
+    int seen = 0;
+    struct stat st;
+    size_t n;
+
+    /* Only the user folder's (the path the game makes from SHGetFolderPathA's, which may not exist yet). */
+    bh_user_folder(user, sizeof(user));
+    n = strlen(user);
+    while (n > 1 && user[n - 1] == '/') {
+        n--;
+    }
+    if (stat(native, &st) == 0 || strncmp(native, user, n) != 0 || native[n] != '/' ||
+        bh_path_native("nuconfig.txt", 0, game, sizeof(game)) == NULL || (in = fopen(game, "rb")) == NULL) {
+        return;
+    }
+    make_parents(native);
+    if ((out = fopen(native, "wb")) == NULL) {
+        fclose(in);
+        return;
+    }
+    while (fgets(line, sizeof(line), in) != NULL) {
+        if (strncasecmp(line, "NU_PCSHADERVER", 14) == 0 && (line[14] == ' ' || line[14] == '\t')) {
+            fputs("NU_PCSHADERVER\t\t-1\r\n", out);
+            seen = 1;
+        } else {
+            fputs(line, out);
+        }
+    }
+    if (!seen) {
+        fputs("NU_PCSHADERVER\t\t-1\r\n", out);
+    }
+    fclose(in);
+    fclose(out);
+    bh_port_log("first run: \"%s\" seeded from \"%s\" with NU_PCSHADERVER -1 (the device's best)", native, game);
+}
+
 FILE *bh_fopen(const char *path, const char *mode) {
     char native[PATH_MAX];
     int for_write = strpbrk(mode, "wa+") != NULL;
+    const char *name;
     FILE *f;
 
     if (bh_path_native(path, for_write, native, sizeof(native)) == NULL) {
         errno = EACCES;
         return NULL;
+    }
+    name = strrchr(native, '/');
+    if (!for_write && strcasecmp(name != NULL ? name + 1 : native, "nuconfig.txt") == 0) {
+        seed_nuconfig(native);
     }
     if (is_save_write(native, for_write)) {
         bh_port_log("save discarded (BH_NO_SAVES): fopen(\"%s\", \"%s\") -> /dev/null", path, mode);

@@ -506,9 +506,25 @@ def supervise_linux(args):
         for d in (user, cwd):
             shutil.rmtree(d, ignore_errors=True)
             d.mkdir()
-        cfg = user / "EIDOS" / "BIONICLE Heroes" / "nuconfig.txt"
-        cfg.parent.mkdir(parents=True)
-        screen = write_nuconfig(cfg, log)
+        if args.saves:
+            # A user's install: the XDG folders (DIR/data is $XDG_DATA_HOME, where the port puts the user folder),
+            # kept between sessions; on a first run the port seeds nuconfig.txt itself (docs/linux.md 1.17).
+            xdg = Path(args.saves)
+            for d in ("data", "config", "cache"):
+                (xdg / d).mkdir(parents=True, exist_ok=True)
+            cfg = xdg / "data" / "EIDOS" / "BIONICLE Heroes" / "nuconfig.txt"
+            text = (cfg if cfg.exists() else GAME / "nuconfig.txt").read_bytes().decode("latin-1")
+            w = re.search(r"(?m)^NU_PCRESW[ \t]+(\d+)", text)
+            h = re.search(r"(?m)^NU_PCRESH[ \t]+(\d+)", text)
+            screen = f"{w.group(1) if w else 640}x{h.group(1) if h else 480}"
+            log(f"saves allowed: XDG folders in {xdg} ({'its' if cfg.exists() else 'no'} nuconfig.txt)")
+        else:
+            cfg = user / "EIDOS" / "BIONICLE Heroes" / "nuconfig.txt"
+            cfg.parent.mkdir(parents=True)
+            screen = write_nuconfig(cfg, log)
+        pads = PLAY / "pads"
+        pads.unlink(missing_ok=True)
+        os.mkfifo(pads)
         conf = PLAY / "dxvk.conf"
         conf.write_text(f"# tools/playgame --linux: the GPU the Wine runs report\n"
                         f"d3d9.customVendorId = {LINUX_GPU[0]:04x}\nd3d9.customDeviceId = {LINUX_GPU[1]:04x}\n")
@@ -522,12 +538,18 @@ def supervise_linux(args):
         icd = deps / "nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json"
         libs = f"{deps}/nix/vulkan-loader/lib:{deps}/nix/x11/lib"
         env.update(DISPLAY=display, BH_GAME_DIR=str(GAME), BH_USER_DIR=str(user), BH_WINDOWED="1",
-                   BH_KEEP_ACTIVE="1", BH_NO_SAVES="1", BH_FPS_LOG="30", VK_DRIVER_FILES=str(icd), VK_ICD_FILENAMES=str(icd),
+                   BH_KEEP_ACTIVE="1", BH_NO_SAVES="1", BH_FPS_LOG="30", BH_PAD_FIFO=str(pads),
+                   VK_DRIVER_FILES=str(icd), VK_ICD_FILENAMES=str(icd),
                    LD_LIBRARY_PATH=libs + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
                    DXVK_WSI_DRIVER="SDL3", DXVK_LOG_PATH=str(PLAY), DXVK_SHADER_CACHE_PATH=str(PLAY),
                    DXVK_CONFIG_FILE=str(conf), MESA_SHADER_CACHE_DIR=str(PLAY / "mesa-cache"))
         # never aloud: SDL's dummy driver, or with --sound its disk driver into the session folder (audio.raw:
         # stereo 32-bit floats at 44.1 kHz in real time, about 350 KB/s; as port/deps/run.sh)
+        if args.saves:
+            for k in ("BH_USER_DIR", "BH_NO_SAVES"):
+                env.pop(k)
+            env.update(XDG_DATA_HOME=str(xdg / "data"), XDG_CONFIG_HOME=str(xdg / "config"),
+                       XDG_CACHE_HOME=str(xdg / "cache"))
         env.pop("SDL_AUDIO_DISK_OUTPUT_FILE", None)
         if args.sound:
             env.update(SDL_AUDIO_DRIVER="disk", SDL_AUDIO_DISK_OUTPUT_FILE=str(PLAY / "audio.raw"))
@@ -622,7 +644,8 @@ def cmd_start_linux(args):
     SESSION.unlink(missing_ok=True)
     cmd = [sys.executable, str(Path(__file__).resolve()), "_supervise", "--linux", "--exe", str(copy),
            "--deps", str(deps), "--owner", caller_owner(), "--timeout", str(args.timeout)] + (["--wait"] if args.wait else []) + \
-          (["--sound"] if args.sound else []) + ["--", *args.game_args]
+          (["--sound"] if args.sound else []) + (["--saves", str(Path(args.saves).resolve())] if args.saves else []) + \
+          ["--", *args.game_args]
     env = dict(os.environ)
     if os.environ.get("BH_PLAY_DIR"):
         env["BH_PLAY_DIR"] = str(PLAY_LINUX)
@@ -769,6 +792,33 @@ def cmd_down(args):
 def cmd_up(args):
     press(session_or_die(), args.key, False)
     print(f"up {args.key}")
+
+
+def cmd_pad(args):
+    """--linux: a line for the port's virtual pads (BH_PAD_FIFO: port/sdl/pads.c), e.g. `pad attach`,
+    `pad button 0 a 1`, `pad axis 0 leftx -32768`, `pad detach 0`; `pad press 0 a [SECS]` presses and
+    releases a gamepad button."""
+    s = session_or_die()
+    if not s.get("linux"):
+        die("pad: Linux sessions only (--linux)")
+    a = args.args
+    if not a:
+        die("pad attach [NAME] | attachjoy VID PID AXES BUTTONS HATS [NAME] | detach N | button N B 0|1 | "
+            "axis N A VALUE | hat N I MASK | press N B [SECS]")
+    lines = [" ".join(a)]
+    if a[0] == "press" and len(a) in (3, 4):
+        lines = [f"button {a[1]} {a[2]} 1", None, f"button {a[1]} {a[2]} 0"]
+    for line in lines:
+        if line is None:
+            time.sleep(float(a[3]) if len(a) == 4 else 0.3)
+            continue
+        try:
+            fd = os.open(PLAY / "pads", os.O_WRONLY | os.O_NONBLOCK)
+        except OSError as e:
+            die(f"pad: {PLAY / 'pads'}: {e} (is the game up?)")
+        os.write(fd, (line + "\n").encode())
+        os.close(fd)
+    print("pad " + " ".join(a))
 
 
 def cmd_mouse(args):
@@ -957,6 +1007,8 @@ def main():
     p.add_argument("--deps", help="--linux: the port's libraries (default: build/deps beside the exe's build-linux)")
     p.add_argument("--wait", action="store_true", help="queue on the game lock instead of exiting 75")
     p.add_argument("--sound", action="store_true")
+    p.add_argument("--saves", metavar="DIR", help="--linux: saves allowed, the user folder in DIR's XDG folders "
+                   "(kept between sessions; docs/running.md)")
     p.add_argument("--timeout", type=float, default=120, help="minutes before the session ends itself")
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("_supervise")
@@ -965,8 +1017,11 @@ def main():
     p.add_argument("--deps")
     p.add_argument("--wait", action="store_true")
     p.add_argument("--sound", action="store_true")
+    p.add_argument("--saves")
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("game_args", nargs="*")
+    p = sub.add_parser("pad")
+    p.add_argument("args", nargs=argparse.REMAINDER)
     p = sub.add_parser("key")
     p.add_argument("key")
     p.add_argument("hold", type=float, nargs="?", default=0.3)

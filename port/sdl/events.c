@@ -6,11 +6,12 @@
  *   WM_ACTIVATE's PC_SET_CURSOR does. BH_KEEP_ACTIVE=1 ignores losing it (tests: Xvfb has no
  *   window manager to give the focus back);
  * - close or quit: as WM_CLOSE, which shuts the game down and exits;
- * - gamepads and joysticks arriving or leaving: as WM_DEVICECHANGE, a rescan of the input devices
- *   (nu_keyboard_owner.ScheduleRescan(2.0f, 3));
+ * - gamepads and joysticks arriving or leaving: opened or closed (port/sdl/pads.c), then as
+ *   WM_DEVICECHANGE, a rescan of the input devices (nu_keyboard_owner.ScheduleRescan(2.0f, 3));
  * - keys, mouse motion, buttons and the wheel: to the DirectInput devices (port/shim/dinput.c), which the
- *   game polls; the exclusive mouse's motion, where SDL's relative mode is missing, from the pointer's
- *   position after the events (port/sdl/window.c).
+ *   game polls; the exclusive mouse's motion, where SDL's relative mode is missing (no XInput2), from the
+ *   pointer's position after the events (port/sdl/window.c);
+ * - before the events, the virtual pads' test commands (BH_PAD_FIFO, pads.c).
  *
  * It returns 1, as PCProcessMessages does until WM_QUIT, which only follows the window's
  * destruction (and WM_CLOSE has exited by then). */
@@ -63,6 +64,7 @@ int PCProcessMessages(void) {
         keep_active = bh_env_flag("BH_KEEP_ACTIVE");
     }
     fps_log();
+    bh_pads_test_poll();
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
@@ -104,6 +106,7 @@ int PCProcessMessages(void) {
         case SDL_EVENT_GAMEPAD_REMOVED:
         case SDL_EVENT_JOYSTICK_ADDED:
         case SDL_EVENT_JOYSTICK_REMOVED:
+            bh_pads_event(&e);
             bh_game_schedule_input_rescan();
             break;
         default:

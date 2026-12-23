@@ -49,8 +49,9 @@ Each with its options and my recommendation (**rec**). The sections give the rea
    the `.ogg` at run time (stb_vorbis or libvorbisfile) when no `.wgt` is found; (b) a converter script in
    tools/; (c) require the Windows-installed `.wgt`. **Rec: (a).**
 8. **User folder on Linux** (2.7). The game writes saves, `nuconfig.txt` and input mappings under
-   `%LOCALAPPDATA%\TTales\<title>\`. (a) `$XDG_DATA_HOME/TTales/<title>/` (`~/.local/share/...`); (b) next to
-   the game; (c) a Wine prefix's AppData, to share saves with a Wine install. **Rec: (a)**, with an
+   `%LOCALAPPDATA%\EIDOS\BIONICLE Heroes\` (`PcCompanyName` is TTales until biomain.cpp sets EIDOS).
+   (a) `$XDG_DATA_HOME/EIDOS/BIONICLE Heroes/` (`~/.local/share/...`); (b) next to the game; (c) a Wine
+   prefix's AppData, to share saves with a Wine install. **Rec: (a)**, with an
    environment variable to point it elsewhere (tests, and (c) by hand).
 9. **Struct layout on i686 Linux** (4.3). (a) `-malign-double -mms-bitfields` on every TU; (b) on the
    decompiled source only, never on the platform layer that calls glibc, SDL, DXVK and FFmpeg; (c) neither,
@@ -186,14 +187,22 @@ turns the background loader off. With it on, the device is created `D3DCREATE_MU
   the dat, or loose; streams are RIFF/WAVE files (`WavReader`, `.wgt` from biomain.cpp:52).
 - nufile_pc.c: `MoveFileA`, `DeleteFileA`, `CreateDirectoryA`; pcapi.cpp: `GetFileAttributesA`,
   `CreateDirectoryA` (3), `GetModuleFileNameA`.
-- **User folder:** `PcGetUserFolder` = `SHGetFolderPathA(CSIDL_LOCAL_APPDATA)`. Saves:
-  `<user>\TTales\<title>\savegame_N\savegame.bin` and `code.bin` (saveload.c, `fopen` + `GetTickCount`).
-  `PCBuildUserFilePath` (3534) opens a file in the user folder (flags 1) or as given (0), creating the folders
-  on failure.
+- **User folder:** `PcGetUserFolder` = `SHGetFolderPathA(CSIDL_LOCAL_APPDATA)` plus `EIDOS\BIONICLE Heroes\`
+  (`PCSetGameNames`' company and title, biomain.cpp:191; not TTales). Saves:
+  `<user>\EIDOS\BIONICLE Heroes\savegame_N\savegame.bin` and `code.bin` (saveload.c, `fopen` +
+  `GetTickCount`; N is 0-2, three slots). `PCBuildUserFilePath` (3534) opens a file in the user folder (flags 1)
+  or as given (0), creating the folders on failure.
 - **Config:** `nuconfig.txt` (the config table, index 0x13 the shader model; controller mappings), read by
-  `PCLoadNuConfig` (3479) and nuconfig.c through `PCBuildUserFilePath` with flags 0 (the current directory)
-  and written with flags 1 (the user folder); input mappings in `Mappings.dat` and `<name>.dat/.txt`,
-  written with flags 0.
+  `PCLoadNuConfig` (3479) and nuconfig.c through `PCBuildUserFilePath`, the user folder's first (flags 1),
+  then the current directory's (flags 0), and written with flags 1 (the user folder); input mappings in
+  `Mappings.dat` and `<name>.dat/.txt`, written with flags 0 but to a path that already starts with the user
+  folder (`WriteConfiguration`'s directory), so they land there too. The `.dat`/`.txt` per configuration
+  only when `PcInputWriteDatConfigs`/`PcInputWriteTextConfigs` are set, which nothing does.
+- **The files' formats** (L5, 1.17): `savegame.bin` is `Profile::SaveMem` (4096 bytes) and a 4-byte checksum
+  (the sum of the data as 4-byte ints): a memory-file stream written field by field (`GameToMemState`:
+  version 14, then chunks with a 12-byte header, type, subversion, size), not a struct; `code.bin` is the
+  4-byte `SaveHashFn` value. `Mappings.dat` is a raw dump: `VPAM`, version 4, 16 `PC_INPUT_CONFIG`s of 0xdc
+  bytes (chars and ints, no pointers). `nuconfig.txt` is text.
 - **Registry:** read-only, once: `PcReadRegistryLanguage` (3012) reads `LanguageVal` under an HKCR key the
   installer wrote, and maps the LCID to `NuLanguageSet`. Nothing is written.
 - Case: the shipped tree mixes case (`Movies/files_EFIGSD/Bionicle_IntroV3_PC_1109.bik`); names inside
@@ -501,7 +510,12 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   (port/sdl/window.c). A first try warped after every motion event and measured from the middle, which
   counted queued events against the wrong origin: the route's turns came out different and it lost its way
   at the second checkpoint. With libXi added to the deps (a store addition), SDL's own relative mode would
-  take over without a change here.
+  take over without a change here. **L5 (linux7):** libXi and libXfixes are in nix/linux-deps.nix and SDL3 is
+  built with `SDL_X11_XINPUT` (dlopen of libXi.so.6); relative mode now works, under Xvfb too (raw XInput2
+  motion: xdotool's `mousemove_relative` arrives as the same deltas; an absolute `mousemove` once gives one
+  large jump, which playgame only sends before the game takes the mouse), and the game log says "mouse
+  exclusive (SDL's relative mode)". The pointer-following code stays as the fallback when relative mode
+  fails (no libXi on the system).
 - **Keyboard focus under Xvfb.** With no window manager, SDL takes key events only after a FocusIn on its
   window; a `windowfocus` sent before the window is viewable is lost, and the game then ignores every key
   (the logo can't be skipped). playgame --linux focuses the window once it is visible and again before
@@ -513,6 +527,63 @@ Left as they are (decompiled behaviour), to settle in a later stage:
 - **No save by accident:** `BH_NO_SAVES=1` makes port/shim/path.c send writes of `savegame.bin` and
   `code.bin` to /dev/null (test runs; playgame --linux sets it). A failed `fopen` would not do:
   `saveloadASSave` writes through it unchecked, as the original, and the game crashed (seen once).
+
+### 1.17 Met in L5
+
+- **Gamepads, the game's way.** `NuKeyboardOwner::Setup`/`RescanDevices` enumerate game controllers with
+  DirectInput (`EnumDevices(DI8DEVCLASS_GAMECTRL)`); `InputEnumDevices` asks `IsXInputDevice` (Microsoft's
+  sample, verbatim: WMI's `Win32_PNPEntity`, a `DeviceID` containing `IG_`, its `VID_`/`PID_` against the
+  product GUID's first DWORD) and puts an XInput pad at the next of ports 0-3, read with `XInputGetState`
+  (pcapi.cpp `SampleDevice`), and any other joystick at ports 4-9 through a DirectInput device
+  (`c_dfDIJoystick2`, `DIPROP_RANGE` -32768..32767 per axis). Its configuration is found by product ID in
+  Mappings.dat, then in `PcStaticInputConfigs` ("XBOX 360 For Windows (Controller)", 0x028E045E). The port
+  (port/sdl/pads.c) keeps SDL's joysticks in arrival order: those SDL knows as gamepads are XInput users 0-3
+  and report 045E:028E, so the game binds its own 360 configuration whatever the pad; the rest are
+  DirectInput joysticks with their real VID/PID. port/shim/wmi.c answers the WMI walk with one
+  `USB\VID_045E&PID_028E&IG_0N\...` entry per XInput pad; port/shim/xinput.c and dinput.c's joystick
+  device read the state from SDL. Hot plug is the game's own: SDL's added/removed events go to
+  `ScheduleRescan` (WindowProc's `WM_DEVICECHANGE`), and the game re-enumerates three times, 2 s apart.
+- **Who is player 1.** Before the title is dismissed the game follows any pad; at "Press any button"
+  (GuiGame.cpp's key scan) the device that is pressed becomes game pad 0, and afterwards only a pad that
+  presses Start or Back takes over (and only if game pad 0's device went away: `NuPadUpdatePads`). So a pad
+  plugged in after the keyboard took the title does nothing until it is unplugged and plugged back with
+  Start, as on Windows.
+- **Tested without hardware** (SDL's virtual joysticks; /dev/uinput is not writable here): `BH_PAD_FIFO`
+  takes lines (`attach`, `attachjoy VID PID AXES BUTTONS HATS`, `button`, `axis`, `hat`, `detach`) and
+  `tools/playgame pad --linux ...` writes them (docs/running.md). Seen, with screenshots in
+  build/scratch/linux7/play: the pad's A took the title, its d-pad moved the main menu to Load Game, A
+  and Up/A confirmed the load, the left stick walked the Toa into the hub's corridor; unplugged, the game
+  re-enumerated and found no pad; a pad plugged back opened the pause menu with Start and drove Options >
+  Configure Controls > Accept, which wrote Mappings.dat with its 360 configuration. A virtual 4-axis,
+  8-button, 1-hat joystick (1234:5678) went the DirectInput way: `CreateDevice`, `GetCapabilities` (4, 8, 1),
+  `SetCooperativeLevel(9)`, and `GetDeviceState` gave lX 32767, rgbButtons[3] 0x80 and POV 9000 for the
+  right hat (`BH_PAD_LOG=1` logs both kinds of state).
+- **The DIK table** (tools/diktable.py, 5.4): every SDL scancode the port maps has a DIK code with the name
+  dinput.h gives it, every key the game's two keyboard configurations bind is reachable, and the game's key
+  names (`NuConfigKeyNames`, src/stubs/0x6115c8.c, checked against the exe) agree with the codes except
+  where the original is wrong: its table is two off at 0x54-0x57 (it calls 0x55 F11 and 0x57 F13, so the F11
+  key shows as "NUKEY_F13", the <> key as "NUKEY_F12", and F12 has no name) and it names NEXTTRACK at 0x98
+  (the key sends 0x99). 15 named keys can't be pressed on a USB keyboard (NEC PC-98 and J3100 keys, the
+  launch keys SDL 3 dropped). The table gained keypad =, F13-F24, the international and media keys
+  (Microsoft's USB HID to scan code table). Mappings.dat and the user's nuconfig.txt can be checked too.
+- **Saves and loads** (in a scratch `XDG_DATA_HOME`, `tools/playgame start --linux --saves DIR`): New Game,
+  slot 1, Confirm Save's Yes wrote `EIDOS/BIONICLE Heroes/savegame_0/savegame.bin` (4100 bytes: version 14,
+  chunks 1, 7, 5, 2, 3, 4, 6, the checksum right) and `code.bin` (4 bytes, 0); the next session's Load Game
+  showed slot 1 at 0%, loaded it with no "corrupt" message and went on to the hub. The format is a field
+  stream (1.6: docs/64bit.md 3.6 found it first), so a Windows save loads byte for byte; not compared with a
+  save the Windows build wrote, as no Wine run may save (a save from a real Windows install would settle it).
+- **The first run's shader model.** On Windows nothing sets `NU_PCSHADERVER` on a first run: the installer
+  copies the same nuconfig.txt (`NU_PCSHADERVER 0`, 640x480) into each language folder (files_UK etc. on the
+  disc; orig/nuconfig.txt), its MSI custom actions only set ARPINSTALLLOCATION and the all-users profile,
+  and the game writes the user folder's copy only from the video options (`GUI_SetShader`, slider 0 to 0,
+  else slider + 1) or when the value is -1 (`PCInitGraphicsCaps` detects the caps' shader model and calls
+  `PCWriteNuConfig`). So a first run on Windows is shader model 1 with software vertex processing until the
+  player raises it; the Wine prefix's 4 came from tools/gamesettings.py. On Linux shader model 1 is the
+  path vkd3d-shader can't fully write (1.14), so port/shim/path.c seeds the user folder's nuconfig.txt from
+  the game folder's with `NU_PCSHADERVER -1` before the game first reads it; the game then wrote 4 (shader
+  model 3.0) itself. A departure from the original's first run, for the port's sake.
+- **Paths.** The game's user-folder files all go to the user folder (2.7: Mappings.dat's flags-0 path
+  already holds it); nothing writes the game folder or the current directory on the routes tried.
 
 ## 2. Options per subsystem
 
@@ -779,15 +850,24 @@ reads the same bytes as reading through. 169 files are stereo, one mono (1.15).
   directory), so `Movies\files_EFIGSD\...` and the dat's own names work on a case-sensitive file system. On
   Linux `fopen` is redirected only in game TUs (a force-included `#define fopen bh_fopen`), not in the shims.
 - **User folder:** `SHGetFolderPathA(CSIDL_LOCAL_APPDATA)` returns `$XDG_DATA_HOME` (default
-  `~/.local/share`), so saves land in `~/.local/share/TTales/<title>/savegame_N/`; `BH_USER_DIR` overrides it.
-  The save files are raw structs: with the layout of 4.3 they are byte-compatible with Windows saves.
+  `~/.local/share`; a relative one is ignored, as the XDG specification says), so saves land in
+  `~/.local/share/EIDOS/BIONICLE Heroes/savegame_N/`; `BH_USER_DIR` overrides it (port/shim/system.c,
+  `bh_user_folder`). `savegame.bin` is a stream of fields (1.6), so it is byte-compatible with Windows saves
+  whatever the struct layout; `Mappings.dat` is a raw dump of a pointer-free struct, the same on i686 Linux
+  (L5 checked both: 1.17).
 - **Registry:** `RegOpenKeyExA` fails, so the language stays US English unless `nuconfig.txt` or a
   command-line option sets it; a `BH_LANGUAGE` variable can stand in for the installer's key.
-- **Writes into the game folder:** `nuconfig.txt` is read from the current directory and written to the user
-  folder, but `Mappings.dat` and the per-config `.dat`/`.txt` are written with flags 0, into the current
-  directory (pcapi.cpp:429, 537, 562), which on Vista went to the VirtualStore. The path layer does the same:
-  a write outside the user folder goes to a mirror under it, and reads look there first. The game folder
-  can then stay read-only.
+- **Writes into the game folder:** none. `nuconfig.txt` is read from the user folder, then the current
+  directory, and written to the user folder; `Mappings.dat` (and the per-config `.dat`/`.txt`, never enabled)
+  go to the user folder too: `PCBuildUserFilePath`'s flags are 0 at pcapi.cpp:429, 537 and 562, but the path
+  the caller passes already starts with the user folder (seen on Linux, 1.17). So no mirror was needed: the
+  game folder stays read-only, and the path layer refuses writes there (`bh_path_native` for writing), which
+  nothing in the game triggers on the routes tried. The packaged launcher runs the game in
+  `$XDG_STATE_HOME/bionicle-heroes` (port/package/bionicle-heroes), so a relative write would land there.
+- **First run:** the user folder has no `nuconfig.txt`, so the game reads the installer's (`NU_PCSHADERVER
+  0`: shader model 1, software vertex processing; 1.14) and Windows does nothing else (1.17). The port seeds
+  the user folder's from the game folder's with `NU_PCSHADERVER -1` before the game first reads it
+  (port/shim/path.c, `seed_nuconfig`), and the game then picks the device's best and writes it itself.
 
 ## 3. Structure
 
@@ -956,6 +1036,11 @@ records the libraries' sonames for dlopen (build.sh gives CMake empty stand-in f
 themselves, so nothing links against them and no library joins the store). Store: 6.3 MiB (1.24 GiB in all
 for the Linux stages). stb_vorbis is a source file in the tree (port/mixer/stb_vorbis.c).
 
+L5 (linux7) added libXi 1.8.3 and libXfixes 6.0.2 (i686 libraries and their `.dev` headers) to the `x11` tree
+of nix/linux-deps.nix, for SDL3's XInput2 (relative mouse, 1.16), which dlopens libXi.so.6 at run time.
+Store: 1.6 MiB (df's used bytes, 39193686016 before and 39195340800 after; 1.24 GiB in all for the Linux
+stages). Nothing else joined the store: the package step uses the dev shell's patchelf and xz.
+
 L0 added only nix/linux32.nix to the default shell: two wrapper scripts and the generated stubs header (a few
 KB of store paths; the i686 glibc, libgcc and libstdc++ were already in the store for sdk1's
 `i686-linux-gnu-cc`, which now shares its crt stand-ins).
@@ -965,7 +1050,7 @@ KB of store paths; the i686 glibc, libgcc and libstdc++ were already in the stor
 i386 SysV aligns `double` and `long long` to 4 inside structs; cl aligns them to 8, and lays out bit-fields
 its own way. The layouts matter more than usual here:
 
-- data files are loaded in place and fixed up (6), and saves are raw structs;
+- data files are loaded in place and fixed up (6); `Mappings.dat` is a raw struct (saves are a field stream: 1.6);
 - 36 accesses in 12 files read fields by raw offset (`((char *)mtl)[0xfc]`, `MTL_U(0xb8)`);
 - the layout checks (`typedef char chk[...]`) assert cl's offsets throughout.
 
@@ -1054,23 +1139,25 @@ replayed through the hook DLL hooking the same two functions. tools/smoke.py's c
   effects cancel, correlated against the `.wgt`), the rest by subtracting it (residual.py).
 - **Movies:** frame N of each movie from FFmpeg vs `binkw32.dll` under Wine, compared as images (colour
   conversion), and the audio track sync.
-- **Input:** a table test that every `DIK_*` the default and saved mappings use has an SDL scan code.
+- **Input:** a table test that every `DIK_*` the default and saved mappings use has an SDL scan code:
+  tools/diktable.py (L5, 1.17), with `--mappings FILE` and `--nuconfig FILE` for a user's files.
 
 ## 6. 64-bit later
 
 Not designed here; what the choices above do to it:
 
-- **Helps:** SDL3, DXVK, vkd3d-shader and FFmpeg are 64-bit first; the shims define Win32 types by size
-  (`DWORD` = `uint32_t`, `LONG` = `int32_t`, never `long`), so they don't change meaning under LP64; bhdx9 is
-  ours to keep 64-bit clean.
+- **Helps:** SDL3, DXVK, vkd3d-shader and FFmpeg are 64-bit first; bhdx9 is ours to keep 64-bit clean.
+  The shims' Win32 types are not all fixed-size: port/include/windows.h defines `DWORD`, `ULONG`, `LONG` and
+  `HRESULT` as `long`/`unsigned long`, 4 bytes on i686 but 8 under LP64, so an x86_64 build needs them as
+  `uint32_t`/`int32_t` first (docs/64bit.md).
 - **The game's own blockers, unchanged by this plan:** data files loaded in place with 32-bit offsets fixed up
   into pointer fields (about 20 routines: `ANI_FixUpAddrs` (nuanimv3.c), `NuAnimData2Fixup` (nuanim.c),
   `NuGHGFixup`/`NuGHGFixupGobj` (nuhgobj.c), `NuGCutSceneFixUp` and its trigger, rigid and locator systems
   (gcutscn.c), `FixUpCreatureData` (creaturedata.cpp), `charbaseRelocateCharDef` (charbase.cpp),
   `charvfxFixup`, `charsfxFixup`, `charptlFixup`, `FixupVFX` (download.cpp), `FixUpAnims` (GenWeapon.cpp),
   `MemStateFixUpWeapon` (profile.cpp), and the loaders' inline `base + offset` in nugscn.c); raw-offset
-  field accesses (4.3); `__asm` in 22 files; `unsigned int` sizes in `operator new`; 8 `long`s in headers;
-  saves as raw structs.
+  field accesses (4.3); `__asm` in 22 files; `unsigned int` sizes in `operator new`; 8 `long`s in headers.
+  Saves are not one: they are a field stream (1.6); `Mappings.dat` is a raw struct of chars and ints.
 - **Hurts slightly:** decision 9 (b) ties the i686 layout to cl's rules; on x86-64, SysV already aligns 8-byte
   types to 8, so the flags go away and the pointer-size problem replaces them.
 - **macOS:** the shims, the mixer, bhdx9's loaders and SDL3 carry over; rendering needs (b) as a second
@@ -1257,7 +1344,24 @@ trees, sunset red-brown), the same phases as the original's. What it took:
   playgame --linux never plays aloud: L3's mixer runs on SDL's dummy driver, or with `--sound` on its
   disk driver into the session folder's audio.raw.
 Not done (items 15 and 16): joysticks and XInput pads on SDL gamepads, the DIK table test, hot plug; saves
-and loads (never made here: test runs don't save), `Mappings.dat` written by the controls menu.
+and loads (never made here: test runs don't save), `Mappings.dat` written by the controls menu. Done in L5.
+
+**Items 15 and 16 as done, with packaging (linux7, 2026-12-23).** 1.17 has what was found. SDL's relative
+mouse through XInput2 (1.16); gamepads as XInput pads and other joysticks as DirectInput joysticks, hot plug,
+on SDL's virtual joysticks (`tools/playgame pad`); tools/diktable.py; a save written and loaded in a
+scratch XDG folder (`tools/playgame start --linux --saves DIR`), Mappings.dat from the controls menu; the
+first run's nuconfig.txt seed; `SHGetFolderPathA` and the seed share `bh_user_folder`. tools/smoke_linux.py
+passed all 142 steps and 18 checkpoints twice, with relative mode alone and with everything here
+(03-shop-door's report-only colour 0.229 and 0.203). Packaging:
+port/package/package.sh makes build/package/bionicle-heroes-linux-i686/ (31 MB) and its .tar.xz (9.5 MB):
+the exe with the system loader and `$ORIGIN/lib`, lib/ with SDL3, DXVK's d3d9, FFmpeg's three libraries,
+vkd3d-shader and the i686 libstdc++/libgcc_s, licenses/ with each library's licence and SOURCES.txt, the
+launcher `bionicle-heroes` (the game folder as an argument, remembered in
+`$XDG_CONFIG_HOME/bionicle-heroes/game-folder`; DXVK's cache and log in `$XDG_CACHE_HOME/bionicle-heroes`;
+runs in `$XDG_STATE_HOME/bionicle-heroes`) and a README. All its libraries resolve from lib/ but glibc's
+(`ld-linux.so.2 --list`). Before a release: the build needs glibc 2.44 (libm's new i386 symbol versions:
+sqrtf, atan2f, fmod, cosh ...), newer than any distribution ships, so the release build wants an older
+sysroot (the Steam runtime's, glibc 2.31) or a container; the package was not run on another distribution.
 
 **L5: equivalence (M each).** 18. DXVK-on-Wine reference runs of the original (5.3, step 1). 19. The Windows
 portable flavour and the per-subsystem A/B. 20. Shader and effect comparisons (5.4). 21. Replay comparison

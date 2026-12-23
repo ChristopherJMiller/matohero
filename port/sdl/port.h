@@ -43,5 +43,9 @@ int bh_env_flag(const char *name);
 /* The exclusive mouse followed by its position where SDL has no relative mode (window.c), for the event
  * pump: with read 0 only whether it is on; with read 1 the motion since the last call, to DirectInput. */
 int bh_sdl_mouse_poll(int read);
+/* pads.c: a joystick or gamepad event (arrival, removal), and the test commands of BH_PAD_FIFO, once a frame. */
+union SDL_Event;
+void bh_pads_event(const union SDL_Event *e);
+void bh_pads_test_poll(void);
 
 #endif

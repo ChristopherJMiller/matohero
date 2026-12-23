@@ -11,7 +11,8 @@
 # never play aloud). The game is stopped after SECONDS. The game folder is
 # BH_GAME_DIR (default run/game, read only). BH_WINDOWED (default 1) asks for a window rather than full screen,
 # BH_KEEP_ACTIVE (default 1) keeps the game running when the window loses the focus, BH_NUCONFIG (below) seeds
-# the user folder's nuconfig.txt. OUT/display names the private display (for xdotool).
+# the user folder's nuconfig.txt. OUT/display names the private display (for xdotool). BH_EXE runs another
+# program instead of build-linux/bionicle (a wrapper that starts port/package's exe, for one).
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 D=${BH_DEPS:-$root/build/deps}
@@ -54,7 +55,7 @@ export DXVK_WSI_DRIVER=SDL3 DXVK_LOG_PATH=$out DXVK_SHADER_CACHE_PATH=${DXVK_SHA
 export SDL_AUDIO_DRIVER=${SDL_AUDIO_DRIVER:-disk} SDL_AUDIO_DISK_OUTPUT_FILE=${SDL_AUDIO_DISK_OUTPUT_FILE:-$out/audio.raw}
 
 cd "$out/cwd"
-"$root/build-linux/bionicle" "$@" > "$out/log.txt" 2>&1 &
+"${BH_EXE:-$root/build-linux/bionicle}" "$@" > "$out/log.txt" 2>&1 &
 game=$!
 t=0
 while [ "$t" -lt "$seconds" ] && kill -0 $game 2>/dev/null; do
