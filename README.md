@@ -64,6 +64,8 @@ tools/permute.py NuVecRotateX            # search source variants of a near-miss
 tools/permute.py NuVecRotateX --try f   # score hand-written bodies (separated by ----)
 tools/msvctest.py t.c                   # emission order + remaining calls of a test file
 tools/workspace.py create NAME          # a worker's own worktree (docs/parallel.md)
+cmake -S . -B build-clang -G Ninja --toolchain cmake/clang-cl-i686.cmake && ninja -C build-clang -j4
+                                         # the clang build of the same source (docs/clang.md)
 ```
 
 `tools/reccmp` writes `reccmp-user.yml` and `reccmp-build.yml` (paths relative to the tree)

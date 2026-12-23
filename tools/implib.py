@@ -2,6 +2,7 @@
 """Make an import library whose import names keep their C decoration.
 
   tools/implib.py tools/lib/binkw32.def build/binkw32.lib
+  tools/implib.py --llvm-lib LLVM-LIB tools/lib/binkw32.def build-clang/binkw32.lib
 
 lib.exe /DEF turns `BinkOpen@8` into the symbol `_BinkOpen@8` but imports it by the
 name `BinkOpen@8` ("no prefix"). binkw32.dll exports `_BinkOpen@8`, so after lib.exe
@@ -30,7 +31,7 @@ def nametype(deffile):
     return IMPORT_NAME
 
 
-def patch(lib, nametype=IMPORT_NAME):
+def patch(lib, nametype=IMPORT_NAME, patch_types=(IMPORT_NAME_NOPREFIX,)):
     data = bytearray(lib.read_bytes())
     assert data[:8] == b"!<arch>\n"
     pos = 8
@@ -41,7 +42,7 @@ def patch(lib, nametype=IMPORT_NAME):
         # Short import header: Sig1 = 0, Sig2 = 0xffff, then the Type word at offset 18.
         if data[body:body + 4] == b"\0\0\xff\xff":
             ty = int.from_bytes(data[body + 18:body + 20], "little")
-            if (ty >> 2) & 7 == IMPORT_NAME_NOPREFIX:
+            if (ty >> 2) & 7 in patch_types:
                 ty = (ty & ~(7 << 2)) | (nametype << 2)
                 data[body + 18:body + 20] = ty.to_bytes(2, "little")
                 patched += 1
@@ -62,5 +63,31 @@ def make(deffile, out):
     return patch(out, nametype(deffile))
 
 
+def make_llvm(deffile, out, llvm_lib):
+    """The same library with llvm-lib, for the clang build (CMakeLists.txt). llvm-lib takes a
+    name with @N as already decorated and adds no underscore, so the .def's names get it
+    here; it then imports every name as IMPORT_NAME, which is patched to the .def's type."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".def")
+    lines = []
+    exports = False
+    for line in deffile.read_text().splitlines():
+        if exports and line[:1].isspace() and line.strip() and not line.strip().startswith(";"):
+            line = line[:len(line) - len(line.lstrip())] + "_" + line.lstrip()
+        exports = exports or line.strip() == "EXPORTS"
+        lines.append(line)
+    tmp.write_text("\n".join(lines) + "\n")
+    res = subprocess.run([str(llvm_lib), "/nologo", "/machine:x86", f"/def:{tmp}", f"/out:{out}"],
+                         capture_output=True, text=True)
+    if res.returncode or not out.exists():
+        sys.exit(res.stdout + res.stderr)
+    return patch(out, nametype(deffile), (IMPORT_NAME, IMPORT_NAME_NOPREFIX))
+
+
 if __name__ == "__main__":
-    print(f"{make(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())} imports patched")
+    args = sys.argv[1:]
+    if args[:1] == ["--llvm-lib"]:
+        n = make_llvm(Path(args[2]).resolve(), Path(args[3]).resolve(), args[1])
+    else:
+        n = make(Path(args[0]).resolve(), Path(args[1]).resolve())
+    print(f"{n} imports patched")

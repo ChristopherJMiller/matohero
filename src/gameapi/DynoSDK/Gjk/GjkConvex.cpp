@@ -245,7 +245,11 @@ bool GjkSimplex::GetClosestPoint(VuVec &v) {
 
 // FUNCTION: BIONICLE 0x5a8eb0
 VuVec MinkowskiDiff::SupportPoint(VuVec &v) {
+#ifdef __clang__ /* cl binds the temporary to VuVec & (cmake/clang-compat.h) */
+    return ConvexA->SupportPoint(v) - ConvexB->SupportPoint(bh_lvalue(-v));
+#else
     return ConvexA->SupportPoint(v) - ConvexB->SupportPoint(-v);
+#endif
 }
 
 // FUNCTION: BIONICLE 0x5a94c0
@@ -299,7 +303,11 @@ float GjkConvex::Distance(GjkConvex &A, GjkConvex &B, VuVec &Pa, VuVec &Pb, floa
     v.Set(1.0f, 0.0f, 0.0f);
     SqrDist = FLT_MAX_;
     do {
+#ifdef __clang__ /* cl binds the temporary to VuVec & (cmake/clang-compat.h) */
+        VuVec p = A.SupportPoint(bh_lvalue(-v));
+#else
         VuVec p = A.SupportPoint(-v);
+#endif
         VuVec q = B.SupportPoint(v);
         VuVec w = p - q;
         fDot = w.x * v.x + v.y * w.y + v.z * w.z;
@@ -392,7 +400,11 @@ bool GjkConvex::TimeOfImpact(GjkConvex &A, GjkConvex &B, VuVec &VelA, VuVec &Vel
     Direction = VelA - VelB;
     MinkowskiDiff MDiff(&A, &B);
 
+#ifdef __clang__ /* cl binds the temporary to VuVec & (cmake/clang-compat.h) */
+    return MDiff.GjkRayCast(bh_lvalue(VuVec(0.0f, 0.0f, 0.0f)), bh_lvalue(-Direction), Tofi);
+#else
     return MDiff.GjkRayCast(VuVec(0.0f, 0.0f, 0.0f), -Direction, Tofi);
+#endif
 }
 
 // FUNCTION: BIONICLE 0x5a9a10

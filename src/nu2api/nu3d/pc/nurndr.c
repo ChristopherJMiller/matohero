@@ -27,7 +27,9 @@ void d3dBeginScene(void);
 void d3dClear(unsigned long count, const void *rects, unsigned long flags, unsigned long colour, float z, unsigned long stencil);
 void d3dSetRenderTarget(unsigned long index, void *surface);
 void *PCGetBackBuffer(void);
+#ifndef __clang__ /* nurndr.h declares it with other integer types; cl warns (C4028), clang rejects. Same 32-bit arguments */
 void d3dSetRenderState(unsigned long state, unsigned long value);
+#endif
 void PCFrameLock(void);
 void PCFrameUnlock(void);
 void PCCopyBackBuffer(void *surface);

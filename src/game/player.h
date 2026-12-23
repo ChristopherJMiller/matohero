@@ -466,7 +466,14 @@ struct FPSPlayer : Thing, Creature {
     int CalcRanking(int level_no);
 };
 
+#ifdef __clang__
+/* clang folds &((FPSPlayer *)0)->Target with the null pointer converted to Creature * first,
+ * which stays null: the Creature subobject's offset (0x10) is lost. offsetof keeps it. */
+typedef char chk_FPSPlayer_Target[__builtin_offsetof(FPSPlayer, Target) == 0x890 ? 1 : -1];
+typedef char chk_FPSPlayer_Hurt[__builtin_offsetof(FPSPlayer, MaxHealth) == 0xb10 ? 1 : -1];
+#else
 typedef char chk_FPSPlayer_Target[(int)&((FPSPlayer *)0)->Target == 0x890 ? 1 : -1];
 typedef char chk_FPSPlayer_Hurt[(int)&((FPSPlayer *)0)->MaxHealth == 0xb10 ? 1 : -1];
+#endif
 
 #endif

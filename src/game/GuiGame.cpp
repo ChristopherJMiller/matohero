@@ -5055,8 +5055,12 @@ void GUI_GetGodModeText(GUIWindow *caller, void *destination, int param) {
         *(NUWCHAR **)destination = theGuiMaker->GetTempTextBuffer();
         // STRING: BIONICLE 0x5d0f6c
         NuStrCpy(Name, "GOD MODE...");
+#ifdef __clang__ /* the literals' conditional is const char *; cl 7.1 converts it to char * as it does a literal */
+        NuStrCat(Name, (char *)(Game.GenFlags[2] != 0 ? "ON" : "OFF"));
+#else
         // STRING: BIONICLE 0x5d0628
         NuStrCat(Name, Game.GenFlags[2] != 0 ? "ON" : "OFF");
+#endif
         NuAsciiToUnicode(*(NUWCHAR **)destination, Name);
     }
 }

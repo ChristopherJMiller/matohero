@@ -6393,7 +6393,7 @@ exact; `tools/permute.py` automates some of them.
   value.** `Action_NidhikiGroundedState` returned 1 for a dead creature where the original
   returns 0 (89.4% to exact with the fix, 2026-11-30).
   - Its `-TC_ROW(...)` was read through `operator-`'s returned pointer:
-    `const VuVec *n = &(-x);`, an MSVC extension that the GCC port must replace. A
+    `const VuVec *n = &(-x);`, an MSVC extension the clang build replaces (docs/clang.md). A
     `const VuVec &n` reads the stack copy.
 - **Answered in round 69 (the rule is in the Round 69 bullet): `fld z; fmul st(1); fstp; fstp st(0)` on the last of three scaled components,
   against our in-place `fmul [mem]`** (`CreatureManager::ProcessPush`,

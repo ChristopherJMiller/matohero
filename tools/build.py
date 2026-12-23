@@ -12,6 +12,10 @@ against the original with reccmp, not for running.
 An object is rebuilt when it is missing or older than its source or any header it
 included last time, or when its compile flags, include path or the compiler changed. cl 7.1
 has /showIncludes; its output is saved next to each object as <obj>.d.json.
+
+The clang build (CMakeLists.txt, docs/clang.md) takes its sources, PROJECTS, include paths,
+flags, FILE_FLAGS and link line from here through tools/cmakegen.py, whose table translates
+each cl flag: a new flag needs an entry there.
 """
 import argparse
 import hashlib
@@ -80,6 +84,7 @@ LINK_FLAGS = [
     "/nologo", "/DEBUG", "/OPT:NOREF", "/OPT:ICF", "/FORCE:UNRESOLVED",
     "/SUBSYSTEM:WINDOWS", "/BASE:0x400000", "/FIXED",
 ]
+SYSTEM_LIBS = ["kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "oleaut32.lib", "shell32.lib"]
 
 
 def winpath(p):
@@ -354,7 +359,7 @@ def main():
         LINK_FLAGS
         + [f"/OUT:{winpath(exe)}", f"/PDB:{winpath(BUILD / 'Bionicle.pdb')}", f"/MAP:{winpath(BUILD / 'Bionicle.map')}"]
         + [f'"{winpath(o)}"' for o in objs]
-        + ["kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "oleaut32.lib", "shell32.lib"]
+        + SYSTEM_LIBS
         + [f'"{winpath(lib)}"' for lib in implibs]
     ) + "\n")
     res = subprocess.run([str(MSVC), "link", f"@{winpath(rsp)}"], capture_output=True, text=True)

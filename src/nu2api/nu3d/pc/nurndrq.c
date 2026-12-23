@@ -33,7 +33,9 @@ typedef struct nurndrqvbobj_s {
 /* The PC layer (d3d names from their error-check strings, the rest ours). */
 extern int pc_app_active;
 extern int pc_render_inactive;
+#ifndef __clang__ /* nurndr.h declares it with other integer types; cl warns (C4028), clang rejects. Same 32-bit arguments */
 void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb);
+#endif
 void d3dSetStreamSource(int stream, void *vb, int offset, int stride);
 void d3dDrawPrimitive(int type, int start, int count);
 void d3dSetVertexShader(void *shader);

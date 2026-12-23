@@ -4387,8 +4387,13 @@ GAMEACT(NidhikiGroundedState) {
             vToOpponent.Normalise();
             /* MSVC extension: the address of operator-'s temporary, read through the returned
              * pointer as the original does (a reference reads the stack copy). Not portable: the
-             * GCC port needs a named local here. */
+             * clang build has a named local (below). */
+#ifdef __clang__ /* the temporary ends at the ';' in clang, which may reuse its slot; cl's stays put */
+            const VuVec negZ = -TC_ROW(TERRCHAR(cr), 2);
+            const VuVec *n = &negZ;
+#else
             const VuVec *n = &(-TC_ROW(TERRCHAR(cr), 2));
+#endif
             if (vToOpponent.x * n->x + vToOpponent.y * n->y + vToOpponent.z * n->z >= NuTrigTable[12288]) {
                 processor->action_data1 = 1;
             } else {
@@ -6274,7 +6279,11 @@ GAMEACT(RoodakaMove) {
             return 1;
         }
         FindBestSplinePoint(SPLINE, fSplineSize, &vCurrentPos, 0);
+#ifdef __clang__ /* cl binds the temporary to VuVec & (cmake/clang-compat.h) */
+        TERRCHAR(cr)->SetPos(bh_lvalue(vCurrentPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset)));
+#else
         TERRCHAR(cr)->SetPos(vCurrentPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset));
+#endif
         return 1;
     }
     if (iFlags & 1) {
@@ -6351,7 +6360,11 @@ GAMEACT(RoodakaMove) {
         VuVec vTargetPos;
         if (init) {
             FindBestSplinePoint(SPLINE, fSplineSize, &vTargetPos, 0);
+#ifdef __clang__ /* cl binds the temporary to VuVec & (cmake/clang-compat.h) */
+            TERRCHAR(cr)->SetPos(bh_lvalue(vTargetPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset)));
+#else
             TERRCHAR(cr)->SetPos(vTargetPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset));
+#endif
             TERRCHAR(cr)->Velocity.x = 0.0f;
             TERRCHAR(cr)->Velocity.y = 0.0f;
             TERRCHAR(cr)->Velocity.z = 0.0f;
@@ -6363,7 +6376,11 @@ GAMEACT(RoodakaMove) {
             // STRING: BIONICLE 0x5cc38c
             cr->RequestSpecialAnim("topdropland", "attack", 0.5f, -1.0f);
             vCurrentPos.y = vTargetPos.y;
+#ifdef __clang__ /* cl binds the temporary to VuVec & (cmake/clang-compat.h) */
+            TERRCHAR(cr)->SetPos(bh_lvalue(vCurrentPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset)));
+#else
             TERRCHAR(cr)->SetPos(vCurrentPos + ScaleVec(1, &TERRCHAR(cr)->RadiusOffset));
+#endif
             TERRCHAR(cr)->Velocity.x = 0.0f;
             TERRCHAR(cr)->Velocity.y = 0.0f;
             TERRCHAR(cr)->Velocity.z = 0.0f;

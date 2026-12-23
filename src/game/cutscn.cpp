@@ -33,6 +33,12 @@ extern "C" {
 #include "gameai.h"
 #include "camera.h"
 
+#ifdef __clang__
+/* cl 7.1 takes the explicit specialization below (FreeAll, 0x41ee50) after its first use
+ * (ProcessEvenWhenPaused) and calls it there; clang needs it declared before that use. */
+template <> void CSListHdr<CutSfx>::FreeAll();
+#endif
+
 /* game/cutscn.cpp (PS2: Bionicle.ps2/cutscn.cpp): 0x41dc40-0x4218b0. */
 
 /* Placeholder globals of other game files. */

@@ -38,7 +38,11 @@ struct ShaderLexicalReader {
 };
 
 /* Placement new over the builder's arena. */
+#ifdef __clang__ /* cl 7.1 takes a static operator new at namespace scope; clang wants it extern (inline) */
+__inline void *operator new(size_t size, VirtualStackAllocator &arena) {
+#else
 static __inline void *operator new(size_t size, VirtualStackAllocator &arena) {
+#endif
     char *p = arena.top;
 
     arena.top = p + size;

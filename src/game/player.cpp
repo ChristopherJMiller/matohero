@@ -1515,7 +1515,11 @@ void FPSPlayer::GetPredictedPosition(VuVec &pos, float delay, float amount) {
         return;
     found:
         dt = Game.LevelTime - PredictionData[ix].Time;
+#ifdef __clang__ /* cl binds the temporary to VuVec & (cmake/clang-compat.h) */
+        pos = VuVecAddInl(PredictionData[ix].Pos, VuVecScaleInl(bh_lvalue(VuVecScaleInl(PredictionData[ix].Vel, dt)), amount));
+#else
         pos = VuVecAddInl(PredictionData[ix].Pos, VuVecScaleInl(VuVecScaleInl(PredictionData[ix].Vel, dt), amount));
+#endif
     }
 }
 

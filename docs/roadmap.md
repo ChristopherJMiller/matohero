@@ -1,10 +1,11 @@
 # Roadmap
 
-**End goal:** build the game from source for other platforms, starting with Linux via GCC.
+**End goal:** build the game from source for other platforms, starting with Linux via clang.
 
 The path: a matching decompilation against the shipped PC exe (MSVC 7.1 SP1), testable
-in-game early through a hook DLL, then a second compiler (MinGW-GCC on Windows), then a
-portable platform layer for Linux.
+in-game early through a hook DLL, then a second compiler (clang on Windows, Chris's choice of
+2026-12-23: one compiler for Windows and Linux, MSVC-style `__asm { }` accepted, LLVM shared with
+the Rust plugin SDK; docs/clang.md), then a portable platform layer for Linux.
 
 ## Milestones
 
@@ -15,8 +16,8 @@ portable platform layer for Linux.
 | M2 | Nu2 engine core | `nu2api` modules (nucore, numath, nufile, …) matched |
 | M3 | Game code | game-side objects matched (charsys, gui, gamelib, …) |
 | M4 | Standalone exe | the recompiled exe runs the game without the original |
-| M5 | Second compiler | same source builds with MinGW-GCC for Windows and runs |
-| M6 | Linux | platform layer (D3D9, DirectInput, DirectSound, Bink, Win32) replaced; GCC build runs natively |
+| M5 | Second compiler | same source builds with clang (clang-cl, i686-pc-windows-msvc, CMake + Ninja; docs/clang.md) for Windows and runs |
+| M6 | Linux | platform layer (D3D9, DirectInput, DirectSound, Bink, Win32) replaced; clang build runs natively |
 
 After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2026-12-23, decisions pending).
 

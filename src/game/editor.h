@@ -39,10 +39,22 @@ public:
     }
     static void operator delete(void *, MemoryManager *) {
     }
+#ifdef __clang__
+    /* With only the placement form in the class, cl 7.1 sends `delete obj`
+     * (EdShootableHelper::DestroyObject) to the global operator delete; clang rejects it. */
+    static void operator delete(void *p) {
+        ::operator delete(p);
+    }
+#endif
 };
 
 typedef char SizeCheck_EdShootable[sizeof(EdShootable) == 0x630 ? 1 : -1];
+#ifdef __clang__
+/* next is in the CSListLink base: see FPSPlayer's checks (player.h). */
+typedef char OffsetCheck_EdShootable_next[__builtin_offsetof(EdShootable, next) == 0x190 ? 1 : -1];
+#else
 typedef char OffsetCheck_EdShootable_next[(int)&((EdShootable *)0)->next == 0x190 ? 1 : -1];
+#endif
 typedef char OffsetCheck_EdShootable_pos[(int)&((EdShootable *)0)->EditorPos == 0x1a0 ? 1 : -1];
 typedef char OffsetCheck_EdShootable_special[(int)&((EdShootable *)0)->EdSpecInst == 0x1b0 ? 1 : -1];
 

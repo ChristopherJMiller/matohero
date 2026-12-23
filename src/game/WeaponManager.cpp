@@ -1409,7 +1409,12 @@ void WeaponManager::ProcessBullets() {
                         Dir->w = 1.0f;
                         {
                             VuVec (VuVec::*Neg)() const = &VuVec::operator-;
+#ifdef __clang__ /* the temporary ends at the ';' in clang, which may reuse its slot; cl's stays put */
+                            VuVec negDir = (Dir->*Neg)();
+                            NUVEC *NegDir = (NUVEC *)&negDir;
+#else
                             NUVEC *NegDir = (NUVEC *)&(Dir->*Neg)();
+#endif
                             NuMtxAlignZ((NUMTX *)&Bullet->ErraticMtx, NegDir);
                             NuMtxAlignZ((NUMTX *)&Bullet->Mtx, NegDir);
                         }

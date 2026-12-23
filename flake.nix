@@ -31,6 +31,12 @@
             msitools
             unar         # RAR (p7zip in nixpkgs is built without it)
 
+            # The clang build (docs/clang.md): clang-cl; lld-link and llvm-lib are in
+            # bintools-unwrapped above
+            llvmPackages.clang-unwrapped
+            cmake
+            ninja
+
             # Running the game / the period MSVC toolchain
             wineWow64Packages.stable  # cached; runs 32-bit PEs via new WoW64 mode
             xvfb-run     # headless runs of the game (tools/rungame --headless)

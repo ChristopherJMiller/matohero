@@ -33,7 +33,9 @@ typedef struct gsc_load_context_s {
 void PCFrameLock(void);
 void PCFrameUnlock(void);
 void d3dRelease(void **obj);
+#ifndef __clang__ /* nurndr.h declares it with other integer types; cl warns (C4028), clang rejects. Same 32-bit arguments */
 void d3dCreateVertexBuffer(int length, int usage, int fvf, int pool, void **vb);
+#endif
 void d3dCreateIndexBuffer(int length, int usage, int format, int pool, void **ib, void *unknown);
 void d3dCreateTextureFromMemory(void *data, int size, void **tex);
 void d3dCreateCubeTextureFromMemory(void *data, int size, void **tex);
