@@ -421,11 +421,17 @@ void NuPartSetRepeatBox(NUVEC *box) {
 /* Placed in the exe's .bss in this order: the queue of vertices (100000 of them), the
  * matrix the batch's quads are placed with (above), the batches (up to 0x200), and the
  * counts. */
+/* 100000 vertices: the rest of the pool is reserved right after this head (.bhp$06b, tools/pools.py). */
+#pragma bss_seg(".bhp$06a")
 // GLOBAL: BIONICLE 0x6cb9b0
 DEBRISVTX debris_verts[1];
+#pragma bss_seg()
 
+/* Up to 0x200 batches: the rest of the pool is reserved right after this head (.bhp$07b, tools/pools.py). */
+#pragma bss_seg(".bhp$07a")
 // GLOBAL: BIONICLE 0x9239f0
 DEBRISBATCH debris_batches[1];
+#pragma bss_seg()
 
 // GLOBAL: BIONICLE 0x9689f8
 int debris_nverts;

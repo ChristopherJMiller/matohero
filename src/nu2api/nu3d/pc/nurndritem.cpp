@@ -635,8 +635,11 @@ typedef struct pcfaceonvert_s {
 
 /* The sprites' vertices: six for each sprite of a geometry, drawn together (a pool; only the
  * first is declared). */
+/* The sprites' vertices: the rest of the pool is reserved right after this head (.bhp$08b, tools/pools.py). */
+#pragma bss_seg(".bhp$08a")
 // GLOBAL: BIONICLE 0x3493730
 PCFACEONVERT pc_faceon_verts[1];
+#pragma bss_seg()
 
 /* Sets the effect's diffuse texture from a material's texture id (0: the white texture;
  * bit 15: one of the material's animated textures). */

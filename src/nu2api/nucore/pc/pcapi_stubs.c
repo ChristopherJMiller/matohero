@@ -6,8 +6,10 @@ int pc_app_active = 1;
 
 /* A PC device flag; with it set, materials with fxid 0x90 also go to the fx item list
  * (name ours). */
+#pragma bss_seg(".bhf$db0") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513db0
 int pc_unknown_3513db0;
+#pragma bss_seg()
 
 /* PC render flags; materials only cull with bit 3 set while their cull option is on
  * (name ours). */

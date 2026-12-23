@@ -1,0 +1,674 @@
+#!/usr/bin/env python3
+"""Interactive headless game session: the game keeps running on its own Xvfb between commands.
+
+  tools/playgame start [--exe PATH] [--wait] [--sound] [--timeout MIN] [-- GAME ARGS]
+  tools/playgame key KEY [HOLD]          press one key, held HOLD seconds (default 0.3)
+  tools/playgame keys "K1 K2:HOLD wait:SECS K3 ..." [--gap SECS]
+                                         press keys in order (gap 0.5 s after each)
+  tools/playgame hold "K1 K2 ..." SECS   hold several keys together (walk + turn, ...)
+  tools/playgame down KEY / up KEY       press or release a key and leave it so
+                                         (KEY names are xdotool's: Return, Up, space, KP_0,
+                                         Control_R ...; mouse1..mouse5 are mouse buttons)
+  tools/playgame mouse move X Y | rel DX DY [STEPS] | click [BUTTON] [HOLD] | down B | up B
+  tools/playgame shot NAME               screenshot to run/play/NAME.png (prints the path)
+  tools/playgame wait SECS               wait, returning early if the game ends
+  tools/playgame log [LINES] [--all]     the game's log (Wine noise filtered) and any crash
+  tools/playgame status                  running or not, uptime, crash
+  tools/playgame stop                    end the session: kills only its own wineserver,
+                                         releases the game lock
+
+The session runs the game (default the original, run/game/Bionicle.exe; --exe for a build) from
+the main tree's run/game with the shared prefix run/prefix (a build runs as a copy in
+run/play/exe/, so rebuilding during a session is safe), under the machine-wide game lock
+(busy: exit 75; --wait queues), in a Wine virtual desktop on a private Xvfb (1024x768). A
+supervisor process holds the lock for the session's life and tears it down on `stop`, when the
+game exits or crashes, or after --timeout minutes (default 120). Headless runs are muted (a
+throwaway PipeWire null sink) unless --sound. Never the desktop: DISPLAY is always the Xvfb.
+
+Crashes: for the session's life the prefix's AeDebug debugger is `winedbg --auto` with its
+output appended to run/play/crash.txt, and Wine's crash dialog is off; both are put back on
+teardown. `log` and `status` show the crash. Files: run/play/ (session.json, game.log, crash.txt,
+supervisor.log, screenshots). Works from a workspace too: run/ is always the main tree's.
+"""
+import argparse
+import fcntl
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+
+
+def main_tree():
+    """The main tree (run/ lives there), also from a workspace (a git worktree)."""
+    try:
+        common = subprocess.run(["git", "-C", str(HERE), "rev-parse", "--path-format=absolute",
+                                 "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
+        return Path(common).parent
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return HERE
+
+
+ROOT = main_tree()
+RUN = ROOT / "run"
+GAME = RUN / "game"
+PREFIX = RUN / "prefix"
+PLAY = RUN / "play"
+SESSION = PLAY / "session.json"
+GAMELOG = PLAY / "game.log"
+CRASHLOG = PLAY / "crash.txt"
+SUPLOG = PLAY / "supervisor.log"
+LOCKDIR = Path(os.environ.get("BH_LOCK_DIR") or (os.environ.get("XDG_RUNTIME_DIR") or "/tmp") + "/biheroes-locks")
+LOCKFILE = LOCKDIR / "game"
+SCREEN = "1024x768"
+
+AEDEBUG = r"HKLM\Software\Microsoft\Windows NT\CurrentVersion\AeDebug"
+WINEDBG_KEY = r"HKCU\Software\Wine\WineDbg"
+DEFAULT_DEBUGGER = "winedbg --auto %ld %ld"
+NOISE = re.compile(r"^(MESA: |radv/amdgpu: |fixme:|err:ole:|err:winediag:)")
+
+
+def die(msg, code=1):
+    print("playgame: " + msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def wine_env(display=None):
+    env = dict(os.environ)
+    for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"):
+        env.pop(k, None)
+    if display:
+        env["DISPLAY"] = display
+    env["WINEPREFIX"] = str(PREFIX)
+    env.setdefault("WINEDEBUG", "-all")
+    env["WINEDLLOVERRIDES"] = env.get("WINEDLLOVERRIDES") or "mscoree,mshtml="
+    return env
+
+
+def load_session():
+    try:
+        return json.loads(SESSION.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except (ProcessLookupError, TypeError):
+        return False
+    except PermissionError:
+        return True
+
+
+def session_or_die():
+    s = load_session()
+    if not s or not alive(s.get("supervisor")):
+        die("no session running (tools/playgame start)")
+    if not s.get("display"):
+        die("session still starting")
+    return s
+
+
+def game_pids(exe_name):
+    """Wine processes of this prefix running EXE_NAME (Wine puts the Windows command line in
+    /proc/PID/cmdline). Never matches this script."""
+    pids, me, name = [], os.getpid(), exe_name.lower()
+    for d in Path("/proc").iterdir():
+        if not d.name.isdigit() or int(d.name) == me:
+            continue
+        try:
+            cmd = (d / "cmdline").read_bytes().replace(b"\0", b" ").decode("latin-1").lower()
+            if name not in cmd or "playgame" in cmd:
+                continue
+            env = (d / "environ").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if ("WINEPREFIX=" + str(PREFIX)).encode() in env:
+            pids.append(int(d.name))
+    return pids
+
+
+# ---------------------------------------------------------------- supervisor
+
+def reg_query(key, value, view):
+    r = subprocess.run(["wine", "reg", "query", key, "/v", value, f"/reg:{view}"], env=wine_env(),
+                       capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) >= 2 and parts[0].lower() == value.lower():
+            return parts[2] if len(parts) == 3 else ""
+    return None
+
+
+def reg_set(key, value, typ, data, view):
+    subprocess.run(["wine", "reg", "add", key, "/v", value, "/t", typ, "/d", data, "/f", f"/reg:{view}"],
+                   env=wine_env(), capture_output=True, text=True)
+
+
+def reg_delete(key, value, view):
+    subprocess.run(["wine", "reg", "delete", key, "/v", value, "/f", f"/reg:{view}"], env=wine_env(),
+                   capture_output=True, text=True)
+
+
+def crash_capture_on(log):
+    """The crash debugger writes to CRASHLOG instead of a dialog. Returns what to put back."""
+    saved = {}
+    crashlog_w = subprocess.run(["winepath", "-w", str(CRASHLOG)], env=wine_env(), capture_output=True,
+                                text=True).stdout.strip() or "Z:" + str(CRASHLOG).replace("/", "\\")
+    # `winedbg --auto` prints the registers, 24 stack words and a backtrace. Our builds omit frame
+    # pointers, so the backtrace stops early: `log` resolves the stack words against the exe's map.
+    # (winedbg --file CMDS PID EVENT, for a longer dump, fails under Wine 11: "Can't attach, error 5".)
+    for view in ("32", "64"):
+        saved["debugger" + view] = reg_query(AEDEBUG, "Debugger", view)
+        reg_set(AEDEBUG, "Debugger", "REG_SZ", f"cmd /c winedbg --auto %ld %ld >> {crashlog_w} 2>&1", view)
+    saved["showcrash"] = reg_query(WINEDBG_KEY, "ShowCrashDialog", "64")
+    reg_set(WINEDBG_KEY, "ShowCrashDialog", "REG_DWORD", "0", "64")
+    log(f"crash capture on (saved {saved})")
+    return saved
+
+
+def crash_capture_off(saved, log):
+    for view in ("32", "64"):
+        reg_set(AEDEBUG, "Debugger", "REG_SZ", saved.get("debugger" + view) or DEFAULT_DEBUGGER, view)
+    if saved.get("showcrash") is None:
+        reg_delete(WINEDBG_KEY, "ShowCrashDialog", "64")
+    else:
+        v = saved["showcrash"].split()[-1]
+        reg_set(WINEDBG_KEY, "ShowCrashDialog", "REG_DWORD", str(int(v, 0)), "64")
+    log("crash capture off (registry restored)")
+
+
+def mute_on(log):
+    name = f"bionicle-mute-{os.getpid()}"
+    if not shutil.which("pw-cli"):
+        return None, {"PULSE_SERVER": "unix:/nonexistent"}
+    props = (f'{{ factory.name=support.null-audio-sink node.name={name} node.description="BIONICLE (muted)" '
+             'media.class=Audio/Sink object.linger=true priority.session=1 priority.driver=1 audio.position=[ FL FR ] }')
+    r = subprocess.run(["pw-cli", "create-node", "adapter", props], capture_output=True, text=True)
+    if r.returncode != 0:
+        return None, {"PULSE_SERVER": "unix:/nonexistent"}
+    node, cur = None, None
+    for line in subprocess.run(["pw-cli", "ls", "Node"], capture_output=True, text=True).stdout.splitlines():
+        m = re.match(r"\s*id (\d+),", line)
+        if m:
+            cur = m.group(1)
+        elif re.match(rf'\s*node\.name = "{re.escape(name)}"', line):
+            node = cur
+    log(f"muted: null sink {name} (node {node})")
+    return node, {"PULSE_SINK": name}
+
+
+def supervise(args):
+    PLAY.mkdir(parents=True, exist_ok=True)
+    logf = open(SUPLOG, "a", buffering=1)
+
+    def log(msg):
+        logf.write(time.strftime("%H:%M:%S ") + msg + "\n")
+
+    # The game lock (tools/gamelock, tools/rungame): reuse an inherited holder's fd.
+    LOCKDIR.mkdir(parents=True, exist_ok=True)
+    fd = None
+    inh = os.environ.get("BH_GAME_LOCK_FD")
+    if inh and inh.isdigit():
+        try:
+            if os.fstat(int(inh))[1:3] == os.stat(LOCKFILE)[1:3]:
+                fd = int(inh)
+        except OSError:
+            fd = None
+    if fd is None:
+        fd = os.open(LOCKFILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | (0 if args.wait else fcntl.LOCK_NB))
+    except BlockingIOError:
+        holder = LOCKFILE.read_text().strip()
+        SESSION.write_text(json.dumps({"state": "busy", "holder": holder}))
+        log("busy: " + holder)
+        return 75
+    with open(LOCKFILE, "w") as f:
+        f.write(f"pid {os.getpid()} since {time.strftime('%F %T')} in {os.getcwd()}: tools/playgame start "
+                f"--exe {args.exe}\n")
+
+    state = {"supervisor": os.getpid(), "state": "starting", "exe": args.exe, "started": time.time(),
+             "timeout_min": args.timeout}
+    SESSION.write_text(json.dumps(state))
+    stopping = {"why": None}
+
+    def on_term(sig, frm):
+        stopping["why"] = stopping["why"] or "stop requested"
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+
+    node, xvfb, wine, saved = None, None, None, None
+    try:
+        exe = Path(args.exe)
+        extra = {}
+        if (GAME / "xinput1_1.dll").exists():
+            if exe.resolve() == (GAME / "Bionicle.exe").resolve():
+                extra["WINEDLLOVERRIDES"] = wine_env()["WINEDLLOVERRIDES"] + ";xinput1_1=n,b"
+                log("run/game/xinput1_1.dll present: the hook DLL is loaded (xinput1_1=n,b)")
+            else:
+                log("WARNING: run/game/xinput1_1.dll present (the hook DLL); not overridden for this exe")
+        if not args.sound:
+            node, env_mute = mute_on(log)
+            extra.update(env_mute)
+        CRASHLOG.unlink(missing_ok=True)
+        saved = crash_capture_on(log)
+
+        r, w = os.pipe()
+        xvfb = subprocess.Popen(["Xvfb", "-displayfd", str(w), "-screen", "0", SCREEN + "x24", "-nolisten", "tcp"],
+                                pass_fds=(w,), stdin=subprocess.DEVNULL, stdout=logf, stderr=logf,
+                                env=wine_env())
+        os.close(w)
+        num = b""
+        deadline = time.time() + 20
+        while not num.endswith(b"\n") and time.time() < deadline:
+            chunk = os.read(r, 16)
+            if not chunk:
+                break
+            num += chunk
+        os.close(r)
+        if not num.strip():
+            raise RuntimeError("Xvfb did not start")
+        display = ":" + num.decode().strip()
+        log(f"Xvfb {display} pid {xvfb.pid}")
+
+        env = wine_env(display)
+        env.update(extra)
+        with open(GAMELOG, "w") as glog:
+            wine = subprocess.Popen(["wine", "explorer", f"/desktop=bionicle,{SCREEN}", str(exe), *args.game_args],
+                                    cwd=GAME, env=env, stdin=subprocess.DEVNULL, stdout=glog, stderr=glog)
+        log(f"game started: wine pid {wine.pid}: {exe} {' '.join(args.game_args)}")
+        state.update(state="running", display=display, xvfb=xvfb.pid, wine=wine.pid)
+        SESSION.write_text(json.dumps(state))
+
+        seen, gone, t0 = False, 0, time.time()
+        name = exe.name
+        while not stopping["why"]:
+            time.sleep(1)
+            if game_pids(name):
+                seen, gone = True, 0
+            elif seen or time.time() - t0 > 60:
+                gone += 1
+                if gone >= 3:
+                    stopping["why"] = "game exited" + (" (crashed: see crash.txt)" if CRASHLOG.exists()
+                                                       and CRASHLOG.stat().st_size else "")
+            if CRASHLOG.exists() and CRASHLOG.stat().st_size and not state.get("crashed"):
+                state["crashed"] = time.time()
+                SESSION.write_text(json.dumps(state))
+                log("crash: winedbg is writing crash.txt")
+            if args.timeout and time.time() - t0 > args.timeout * 60:
+                stopping["why"] = f"timeout ({args.timeout} min)"
+        log("stopping: " + stopping["why"])
+        state.update(state="stopping", why=stopping["why"])
+        SESSION.write_text(json.dumps(state))
+    except Exception as e:  # noqa: BLE001 - always tear down
+        log(f"error: {e!r}")
+        state["why"] = f"error: {e!r}"
+    finally:
+        # Give a crashing debugger a moment to finish writing.
+        if state.get("crashed"):
+            time.sleep(2)
+        if saved is not None:
+            crash_capture_off(saved, log)
+        subprocess.run(["wineserver", "-k"], env=wine_env(), capture_output=True)
+        for p in (wine, xvfb):
+            if p is not None and p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(10)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+        if node:
+            subprocess.run(["pw-cli", "destroy", node], capture_output=True)
+        state.update(state="ended", ended=time.time())
+        state.pop("display", None)
+        SESSION.write_text(json.dumps(state))
+        log("ended")
+        if fd != (int(inh) if inh and inh.isdigit() else None):
+            os.close(fd)
+    return 0
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_start(args):
+    PLAY.mkdir(parents=True, exist_ok=True)
+    if not GAME.is_dir():
+        die(f"{GAME} missing: run tools/rungame setup in the main tree first")
+    s = load_session()
+    if s and alive(s.get("supervisor")) and s.get("state") in ("starting", "running"):
+        die(f"a session is already running (pid {s['supervisor']}, {s.get('exe')}); tools/playgame stop")
+    exe = Path(args.exe).resolve() if args.exe else GAME / "Bionicle.exe"
+    if not exe.is_file():
+        die(f"{exe}: no such exe")
+    if exe != (GAME / "Bionicle.exe").resolve():
+        # Run a copy (with its map, for the crash stack scan), so a rebuild during the session
+        # can't pull the image from under the running game (the linker rewrites the file in
+        # place; the game then exits without a word).
+        copy = PLAY / "exe" / exe.name
+        copy.parent.mkdir(exist_ok=True)
+        shutil.copy2(exe, copy)
+        if exe.with_suffix(".map").exists():
+            shutil.copy2(exe.with_suffix(".map"), copy.with_suffix(".map"))
+        else:
+            copy.with_suffix(".map").unlink(missing_ok=True)
+        print(f"running a copy of {exe}: {copy}")
+        exe = copy
+    SESSION.unlink(missing_ok=True)
+    cmd = [sys.executable, str(Path(__file__).resolve()), "_supervise", "--exe", str(exe),
+           "--timeout", str(args.timeout)] + (["--wait"] if args.wait else []) + \
+          (["--sound"] if args.sound else []) + ["--", *args.game_args]
+    inh = os.environ.get("BH_GAME_LOCK_FD")
+    with open(SUPLOG, "a") as sl:
+        sup = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=sl, stderr=sl,
+                               cwd=str(HERE), env=wine_env(),
+                               pass_fds=(int(inh),) if inh and inh.isdigit() else ())
+    deadline = time.time() + (24 * 3600 if args.wait else 180)
+    while time.time() < deadline:
+        s = load_session()
+        if sup.poll() is not None:
+            if s and s.get("state") == "busy":
+                die(f"the game is busy: {s.get('holder')} (--wait queues)", 75)
+            die(f"supervisor exited ({sup.returncode}); see {SUPLOG}")
+        if s and s.get("state") == "running":
+            break
+        time.sleep(0.5)
+    else:
+        die(f"session did not start in time; see {SUPLOG}")
+    # Wait for the game process itself.
+    t0 = time.time()
+    while time.time() - t0 < 30 and not game_pids(exe.name):
+        time.sleep(0.5)
+    print(f"started: {exe} on Xvfb {s['display']} (supervisor pid {s['supervisor']}; "
+          f"game {'running' if game_pids(exe.name) else 'not seen yet'}); log {GAMELOG}")
+
+
+def xdo(s, *a, check=True):
+    env = dict(os.environ)
+    env.pop("WAYLAND_DISPLAY", None)
+    env["DISPLAY"] = s["display"]
+    r = subprocess.run(["xdotool", *a], env=env, capture_output=True, text=True)
+    if check and r.returncode != 0:
+        die(f"xdotool {' '.join(a)}: {r.stderr.strip()}")
+
+
+def press(s, key, down, check=True):
+    """Press or release a key, or a mouse button named mouse1..mouse9 (as smoke.py's route does)."""
+    if key.startswith("mouse") and key[5:].isdigit():
+        xdo(s, "mousedown" if down else "mouseup", key[5:], check=check)
+    else:
+        xdo(s, "keydown" if down else "keyup", key, check=check)
+
+
+def tap(s, key, hold):
+    press(s, key, True)
+    time.sleep(hold)
+    press(s, key, False)
+
+
+def cmd_key(args):
+    s = session_or_die()
+    tap(s, args.key, args.hold)
+    print(f"key {args.key} ({args.hold}s)")
+
+
+def cmd_keys(args):
+    s = session_or_die()
+    done = []
+    for tok in args.seq.split():
+        if tok.startswith(("wait:", "sleep:")):
+            time.sleep(float(tok.split(":", 1)[1]))
+            done.append(tok)
+            continue
+        key, _, hold = tok.partition(":")
+        tap(s, key, float(hold) if hold else args.hold)
+        done.append(tok)
+        time.sleep(args.gap)
+    print("keys " + " ".join(done))
+
+
+def cmd_hold(args):
+    s = session_or_die()
+    keys = args.keys.replace("+", " ").split()
+    for k in keys:
+        press(s, k, True)
+    try:
+        time.sleep(args.secs)
+    finally:
+        for k in reversed(keys):
+            press(s, k, False, check=False)
+    print(f"held {'+'.join(keys)} {args.secs}s")
+
+
+def cmd_down(args):
+    press(session_or_die(), args.key, True)
+    print(f"down {args.key} (playgame up {args.key} releases it)")
+
+
+def cmd_up(args):
+    press(session_or_die(), args.key, False)
+    print(f"up {args.key}")
+
+
+def cmd_mouse(args):
+    s = session_or_die()
+    a = args.args
+    if not a:
+        die("mouse move X Y | rel DX DY [STEPS] | click [BUTTON] [HOLD] | down B | up B")
+    op = a[0]
+    if op == "move" and len(a) == 3:
+        xdo(s, "mousemove", a[1], a[2])
+    elif op == "rel" and len(a) in (3, 4):
+        for _ in range(int(a[3]) if len(a) == 4 else 1):
+            xdo(s, "mousemove_relative", "--", a[1], a[2])
+            time.sleep(0.05)
+    elif op == "click":
+        b = a[1] if len(a) > 1 else "1"
+        hold = float(a[2]) if len(a) > 2 else 0.3
+        xdo(s, "mousedown", b)
+        time.sleep(hold)
+        xdo(s, "mouseup", b)
+    elif op in ("down", "up") and len(a) == 2:
+        xdo(s, "mouse" + op, a[1])
+    else:
+        die("mouse move X Y | rel DX DY [STEPS] | click [BUTTON] [HOLD] | down B | up B")
+    print("mouse " + " ".join(a))
+
+
+def cmd_shot(args):
+    s = session_or_die()
+    name = args.name if args.name.endswith(".png") else args.name + ".png"
+    out = Path(name) if "/" in name else PLAY / name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env.pop("WAYLAND_DISPLAY", None)
+    env["DISPLAY"] = s["display"]
+    xwd = subprocess.run(["xwd", "-root", "-silent"], env=env, capture_output=True)
+    if xwd.returncode != 0:
+        die("xwd failed: " + xwd.stderr.decode(errors="replace").strip())
+    r = subprocess.run(["magick", "xwd:-", str(out)], input=xwd.stdout, capture_output=True)
+    if r.returncode != 0:
+        die("magick failed: " + r.stderr.decode(errors="replace").strip())
+    print(out)
+
+
+def map_symbols(exe):
+    """Functions from the MSVC map next to EXE (build/Bionicle.map), sorted by address."""
+    m = Path(exe).with_suffix(".map") if exe else None
+    syms = []
+    if m and m.exists():
+        for line in m.read_text(errors="replace").splitlines():
+            r = re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+f\b", line)
+            if r:
+                syms.append((int(r.group(2), 16), r.group(1)))
+    return sorted(syms)
+
+
+def stack_scan(lines, exe):
+    """Code addresses among the dumped stack words: the likely return addresses, innermost first."""
+    import bisect
+    syms = map_symbols(exe)
+    if not syms:
+        return []
+    addrs = [a for a, _ in syms]
+    out = []
+    for l in lines:
+        r = re.match(r"\s*(0x[0-9a-f]{8}):\s+((?:[0-9a-f]{8}\s*)+)$", l)
+        if not r:
+            continue
+        at = int(r.group(1), 16)
+        for i, w in enumerate(r.group(2).split()):
+            v = int(w, 16)
+            if addrs[0] <= v < addrs[-1] + 0x1000:
+                k = bisect.bisect_right(addrs, v) - 1
+                out.append(f"  [{at + 4 * i:08x}] {v:08x} {syms[k][1]}+0x{v - syms[k][0]:x}")
+    return out
+
+
+def crash_summary():
+    if not CRASHLOG.exists() or not CRASHLOG.stat().st_size:
+        return None
+    lines = CRASHLOG.read_text(errors="replace").splitlines()
+    s = load_session() or {}
+    scan = stack_scan(lines, s.get("exe"))
+    dump = re.compile(r"\s*0x[0-9a-f]{8}:\s+(?:[0-9a-f]{8}\s*)+$")
+    out = []
+    for l in lines:
+        if l.startswith(("Modules:", "Threads:", "System information:")):
+            break  # winedbg's module and thread lists: in crash.txt
+        if l.strip() and not dump.match(l):
+            out.append(l)
+    if scan:
+        out += ["Stack scan (code addresses on the stack, from the exe's map; innermost first):"] + scan
+    return out
+
+
+def cmd_log(args):
+    if not GAMELOG.exists():
+        die("no game log yet")
+    lines = GAMELOG.read_text(errors="replace").splitlines()
+    if not args.all:
+        lines = [l for l in lines if not NOISE.match(l)]
+    for l in lines[-args.lines:]:
+        print(l)
+    c = crash_summary()
+    if c:
+        print(f"--- crash ({CRASHLOG}):")
+        for l in c[:args.crash_lines]:
+            print(l)
+
+
+def describe(s):
+    if not s:
+        return "no session"
+    st = s.get("state")
+    if st in ("starting", "running", "stopping") and not alive(s.get("supervisor")):
+        st = "dead (supervisor gone)"
+    t = time.time() - s.get("started", time.time())
+    out = f"{st}: {s.get('exe')}; up {t:.0f}s"
+    if s.get("display"):
+        out += f"; Xvfb {s['display']}"
+    if s.get("crashed") or (CRASHLOG.exists() and CRASHLOG.stat().st_size):
+        out += f"; CRASHED (tools/playgame log; {CRASHLOG})"
+    if s.get("why"):
+        out += f"; ended: {s['why']}"
+    return out
+
+
+def cmd_status(args):
+    print(describe(load_session()))
+
+
+def cmd_wait(args):
+    s = session_or_die()
+    end = time.time() + args.secs
+    while time.time() < end:
+        s2 = load_session()
+        if not s2 or s2.get("state") != "running" or not alive(s2.get("supervisor")):
+            break
+        time.sleep(min(1.0, max(0.0, end - time.time())))
+    print(describe(load_session()))
+
+
+def cmd_stop(args):
+    s = load_session()
+    if not s:
+        print("no session")
+        return
+    pid = s.get("supervisor")
+    if alive(pid) and s.get("state") != "ended":
+        os.kill(pid, signal.SIGTERM)
+        end = time.time() + 40
+        while alive(pid) and time.time() < end:
+            time.sleep(0.5)
+        if alive(pid):
+            os.kill(pid, signal.SIGKILL)
+            # The lock goes with the supervisor; finish its teardown here.
+            subprocess.run(["wineserver", "-k"], env=wine_env(), capture_output=True)
+            for k in ("xvfb", "wine"):
+                if s.get(k) and alive(s[k]):
+                    os.kill(s[k], signal.SIGKILL)
+            print("supervisor killed; registry may need tools/playgame start/stop once more to restore")
+    print(describe(load_session()))
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="tools/playgame", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("start")
+    p.add_argument("--exe")
+    p.add_argument("--wait", action="store_true", help="queue on the game lock instead of exiting 75")
+    p.add_argument("--sound", action="store_true")
+    p.add_argument("--timeout", type=float, default=120, help="minutes before the session ends itself")
+    p.add_argument("game_args", nargs="*")
+    p = sub.add_parser("_supervise")
+    p.add_argument("--exe", required=True)
+    p.add_argument("--wait", action="store_true")
+    p.add_argument("--sound", action="store_true")
+    p.add_argument("--timeout", type=float, default=120)
+    p.add_argument("game_args", nargs="*")
+    p = sub.add_parser("key")
+    p.add_argument("key")
+    p.add_argument("hold", type=float, nargs="?", default=0.3)
+    p = sub.add_parser("keys")
+    p.add_argument("seq")
+    p.add_argument("--gap", type=float, default=0.5)
+    p.add_argument("--hold", type=float, default=0.3)
+    p = sub.add_parser("hold")
+    p.add_argument("keys")
+    p.add_argument("secs", type=float)
+    p = sub.add_parser("down")
+    p.add_argument("key")
+    p = sub.add_parser("up")
+    p.add_argument("key")
+    p = sub.add_parser("mouse")
+    p.add_argument("args", nargs=argparse.REMAINDER)
+    p = sub.add_parser("shot")
+    p.add_argument("name")
+    p = sub.add_parser("wait")
+    p.add_argument("secs", type=float)
+    p = sub.add_parser("log")
+    p.add_argument("lines", type=int, nargs="?", default=40)
+    p.add_argument("--all", action="store_true")
+    p.add_argument("--crash-lines", type=int, default=150)
+    sub.add_parser("status")
+    sub.add_parser("stop")
+    args = ap.parse_args()
+    if args.cmd == "_supervise":
+        sys.exit(supervise(args))
+    globals()["cmd_" + args.cmd](args)
+
+
+if __name__ == "__main__":
+    main()

@@ -4,6 +4,8 @@
 extern "C" {
 #include "numtx.h"
 #include "nuvec.h"
+#include "nufpar.h"
+#include "nustring.h"
 #include "nuvu0.h"
 #include "gamelib/audio.h"
 }
@@ -16,11 +18,34 @@ static int charsfx_id;
 // GLOBAL: BIONICLE 0x6c7594
 static int charsfx_console_id;
 
-/* gameapi/charsys/charsfx.cpp (PS2: charsfx.cpp), from 0x4f6040. */
+/* gameapi/charsys/charsfx.cpp (PS2: charsfx.cpp), from 0x4f6010. */
+
+void charsfxInit(int id, VARIPTR *ptr, VARIPTR end);
+void charsfxProcess(CHARINST *i, void *data);
 
 /* How many looping sounds a character can have (the module's parameter). */
 // GLOBAL: BIONICLE 0x608edc
 int numLoopingSFX = 1;
+
+/* The module: each character holds numLoopingSFX CHARSFXHNDLs. */
+// GLOBAL: BIONICLE 0x608ee0
+CHARMODULE CharModuleC = {"sfx", 1 * sizeof(CHARSFXHNDL), 15, charsfxInit, NULL, NULL, charsfxProcess, NULL};
+
+/* Once a frame: a looping sound no point of interest kept wanted this frame frees its slot. */
+// FUNCTION: BIONICLE 0x4f6010
+void charsfxProcess(CHARINST *i, void *data) {
+    CHARSFXHNDL *h;
+    int n;
+
+    h = (CHARSFXHNDL *)data;
+    for (n = 0; n < numLoopingSFX; n++, h++) {
+        if (h->active) {
+            h->active = 0;
+        } else {
+            h->used = 0;
+        }
+    }
+}
 
 /* Starts a looping sound at a point of interest, or marks the one already playing for the same
  * sound and point as still wanted; it plays at the position. */
@@ -83,6 +108,18 @@ void charsfxPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s
     }
 }
 
+/* Reads an SFX point of interest's data: the sound's name, looked up at once. */
+// FUNCTION: BIONICLE 0x4f61b0
+void xcharsfxPoiCB(NUFPAR *fp, struct charanimpoiinfo_s *poi) {
+    CHARSFXPOI *sp;
+
+    sp = (CHARSFXPOI *)charbaseAlloc(sizeof(CHARSFXPOI), 4);
+    poi->data = sp;
+    NuFParGetWord(fp);
+    sp->name = charbaseStringAlloc(fp->wbuff);
+    sp->id = GetSfxId(sp->name);
+}
+
 // FUNCTION: BIONICLE 0x4f61f0
 void charsfxFixup(void) {
     CHARDEF *cd;
@@ -95,6 +132,13 @@ void charsfxFixup(void) {
             sp->id = GetSfxId(sp->name);
         }
     }
+}
+
+/* The module's initialiser: keeps its id and registers the "SFX" point of interest data. */
+// FUNCTION: BIONICLE 0x4f6280
+void charsfxInit(int id, VARIPTR *ptr, VARIPTR end) {
+    charsfx_id = id;
+    charbaseAddPOIDataHandler("SFX", xcharsfxPoiCB, charsfxPoiCB);
 }
 
 /* Sets how many looping sounds each character holds (PS2: charsfxParams). */

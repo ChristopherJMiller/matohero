@@ -17,7 +17,7 @@ extern "C" int NOSOUND;
 
 
 // GLOBAL: BIONICLE 0x5f90d8
-char *DefaultArgv[16] = {
+char *DefaultArgv[17] = {
     // STRING: BIONICLE 0x5c73cc
     "bionicle.exe",
     // STRING: BIONICLE 0x5c73c0
@@ -50,6 +50,7 @@ char *DefaultArgv[16] = {
     "stream_ext",
     // STRING: BIONICLE 0x5c7344
     ".wgt",
+    NULL,
 };
 
 // FUNCTION: BIONICLE 0x401ee0

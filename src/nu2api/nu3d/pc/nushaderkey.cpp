@@ -129,9 +129,41 @@ void NuShaderObjectKeyGenerate4(unsigned int *key, NUSHADERMTLDESC *desc, int ma
     NuShaderObjectKeyGenerate3(key, &filter);
 }
 
-/* The CRC-16 table (poly 0x1021), filled by Crc16TableInit at startup. */
+/* The CRC-16 table (poly 0x1021), filled at startup by crc16_table_init's constructor. */
 // GLOBAL: BIONICLE 0x3532e28
 unsigned int crc16_table[256];
+
+/* A static object whose constructor fills crc16_table (name ours). The original keeps the
+ * first unrolled step's `and edx, 0xffff`, which ours folds away (96%). */
+struct Crc16TableInit {
+    Crc16TableInit();
+};
+
+// FUNCTION: BIONICLE 0x58df10
+Crc16TableInit::Crc16TableInit() {
+    int i;
+    int j;
+    int c;
+    int crc;
+
+    for (i = 0; i < 256; i++) {
+        crc = 0;
+        c = i << 8;
+        for (j = 0; j < 8; j++) {
+            if ((c ^ crc) & 0x8000) {
+                crc = (crc << 1) ^ 0x1021;
+            } else {
+                crc <<= 1;
+            }
+            crc &= 0xffff;
+            c <<= 1;
+        }
+        crc16_table[i] = crc;
+    }
+}
+
+// GLOBAL: BIONICLE 0x3533228
+static Crc16TableInit crc16_table_init;
 
 // FUNCTION: BIONICLE 0x58e010
 unsigned short Crc16(const unsigned char *data, int length) {

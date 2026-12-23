@@ -4,6 +4,8 @@
 extern "C" {
 #include "numtx.h"
 #include "nuvec.h"
+#include "nufpar.h"
+#include "nustring.h"
 #include "vfx/vfx_sys.h"
 }
 
@@ -11,11 +13,39 @@ extern "C" {
 // GLOBAL: BIONICLE 0x6c7588
 static int charvfx_id;
 
-/* gameapi/charsys/charvfx.cpp (PS2: charvfx.cpp), from 0x4f5870. */
+/* gameapi/charsys/charvfx.cpp (PS2: charvfx.cpp), from 0x4f5820. */
+
+void charvfxInit(int id, VARIPTR *ptr, VARIPTR end);
+void charvfxProcess(CHARINST *i, void *data);
 
 /* How many tracking effects a character can have (the module's parameter). */
 // GLOBAL: BIONICLE 0x608e94
 int numTrackingVFX = 8;
+
+/* The module: each character holds numTrackingVFX CHARVFXHNDLs (0x48 bytes each); no create or
+ * destroy on the PC (the PS2 had both). */
+// GLOBAL: BIONICLE 0x608e98
+CHARMODULE CharModuleVfx = {"vfx", 8 * sizeof(CHARVFXHNDL), 15, charvfxInit, NULL, NULL, charvfxProcess, NULL};
+
+/* Once a frame: a tracking effect no point of interest kept wanted this frame is released. */
+// FUNCTION: BIONICLE 0x4f5820
+void charvfxProcess(CHARINST *i, void *data) {
+    CHARVFXHNDL *h;
+    int n;
+
+    h = (CHARVFXHNDL *)data;
+    for (n = 0; n < numTrackingVFX; n++, h++) {
+        if (h->active) {
+            h->active = 0;
+        } else {
+            if (h->key >= 0) {
+                VFX_Release(h->key);
+                h->key = -1;
+            }
+            h->used = 0;
+        }
+    }
+}
 
 /* Starts a tracking effect at a point of interest, or marks the one already running for the
  * same effect and point as still wanted; its matrix follows the point. */
@@ -88,6 +118,29 @@ void charvfxPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s
     }
 }
 
+/* Reads a VFX point of interest's data: the effect's name, and the words ATTACHED (it follows
+ * the point) and ONCE. */
+// FUNCTION: BIONICLE 0x4f5a00
+void xcharvfxPoiCB(NUFPAR *fp, struct charanimpoiinfo_s *poi) {
+    CHARVFXPOI *vp;
+
+    vp = (CHARVFXPOI *)charbaseAlloc(sizeof(CHARVFXPOI), 4);
+    poi->data = vp;
+    NuFParGetWord(fp);
+    while (fp->wbuff[0] != 0 && fp->wbuff[0] != ';') {
+        // STRING: BIONICLE 0x5dba88
+        if (NuStrICmp(fp->wbuff, "ATTACHED") == 0) {
+            vp->attached = 1;
+        // STRING: BIONICLE 0x5dba80
+        } else if (NuStrICmp(fp->wbuff, "ONCE") == 0) {
+            vp->once = 1;
+        } else {
+            vp->name = charbaseStringAlloc(fp->wbuff);
+        }
+        NuFParGetWord(fp);
+    }
+}
+
 // FUNCTION: BIONICLE 0x4f5aa0
 void charvfxFixup(void) {
     CHARDEF *cd;
@@ -100,6 +153,14 @@ void charvfxFixup(void) {
             vp->id = VFX_GetByName(vp->name);
         }
     }
+}
+
+/* The module's initialiser: keeps its id and registers the "VFX" point of interest data. */
+// FUNCTION: BIONICLE 0x4f5b30
+void charvfxInit(int id, VARIPTR *ptr, VARIPTR end) {
+    charvfx_id = id;
+    // STRING: BIONICLE 0x5da16c
+    charbaseAddPOIDataHandler("VFX", xcharvfxPoiCB, charvfxPoiCB);
 }
 
 /* Sets how many tracking effects each character holds (PS2: charvfxParams). */

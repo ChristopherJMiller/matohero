@@ -4,6 +4,8 @@
 extern "C" {
 #include "numtx.h"
 #include "nuvec.h"
+#include "nufpar.h"
+#include "nustring.h"
 #include "debris.h"
 }
 
@@ -11,11 +13,70 @@ extern "C" {
 // GLOBAL: BIONICLE 0x6c758c
 static int charptl_id;
 
-/* gameapi/charsys/charptl.cpp (PS2: charptl.cpp), from 0x4f5c40. */
+/* gameapi/charsys/charptl.cpp (PS2: charptl.cpp), from 0x4f5b80. */
+
+void charptlInit(int id, VARIPTR *ptr, VARIPTR end);
+void charptlCreate(CHARINST *i, void *data);
+void charptlDestroy(CHARINST *i, void *data);
+void charptlProcess(CHARINST *i, void *data);
 
 /* How many tracking particle effects a character can have (the module's parameter). */
 // GLOBAL: BIONICLE 0x608eb8
 int numTrackingPLT = 8;
+
+/* The module: each character holds numTrackingPLT CHARPTLHNDLs. Its name is "sfx" in the
+ * original too (the same string as the sound module's). */
+// GLOBAL: BIONICLE 0x608ebc
+CHARMODULE CharModuleB = {"sfx", 8 * sizeof(CHARPTLHNDL), 15, charptlInit, charptlCreate, charptlDestroy, charptlProcess, NULL};
+
+/* A new character's tracking particle effects start with no debris key. */
+// FUNCTION: BIONICLE 0x4f5b80
+void charptlCreate(CHARINST *i, void *data) {
+    CHARPTLHNDL *h;
+    int n;
+
+    h = (CHARPTLHNDL *)data;
+    for (n = 0; n < numTrackingPLT; n++) {
+        h[n].key = -1;
+    }
+}
+
+/* A character going away frees its tracking particle effects' debris. */
+// FUNCTION: BIONICLE 0x4f5bb0
+void charptlDestroy(CHARINST *i, void *data) {
+    CHARPTLHNDL *h;
+    int n;
+
+    h = (CHARPTLHNDL *)data;
+    for (n = 0; n < numTrackingPLT; n++) {
+        if (h[n].key >= 0) {
+            DebFree(&h[n].key);
+        }
+    }
+}
+
+/* Once a frame: a tracking particle effect no point of interest kept wanted this frame is freed
+ * and its slot cleared. */
+// FUNCTION: BIONICLE 0x4f5be0
+void charptlProcess(CHARINST *i, void *data) {
+    CHARPTLHNDL *h;
+    int n;
+
+    h = (CHARPTLHNDL *)data;
+    for (n = 0; n < numTrackingPLT; n++, h++) {
+        if (h->active) {
+            h->active = 0;
+        } else {
+            if (h->key >= 0) {
+                DebFree(&h->key);
+                h->key = -1;
+            }
+            h->used = 0;
+            h->ptl_id = -1;
+            h->poi_id = -1;
+        }
+    }
+}
 
 /* Starts a tracking particle effect at a point of interest, or marks the one already running
  * for the same effect and point as still wanted; it follows the matrix. */
@@ -95,6 +156,35 @@ void charptlPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, struct charanimpoiinfo_s
     }
 }
 
+/* Reads a PTL point of interest's data: the effect's name, the words ATTACHED, LOOPING and
+ * ONCE, and COUNT n (default 1). */
+// FUNCTION: BIONICLE 0x4f5e40
+void xcharptlPoiCB(NUFPAR *fp, struct charanimpoiinfo_s *poi) {
+    CHARPTLPOI *pp;
+
+    pp = (CHARPTLPOI *)charbaseAlloc(sizeof(CHARPTLPOI), 4);
+    poi->data = pp;
+    pp->name = NULL;
+    pp->id = -1;
+    pp->count = 1;
+    NuFParGetWord(fp);
+    while (fp->wbuff[0] != 0 && fp->wbuff[0] != ';') {
+        if (NuStrICmp(fp->wbuff, "ATTACHED") == 0) {
+            pp->attached = 1;
+        } else if (NuStrICmp(fp->wbuff, "LOOPING") == 0) {
+            pp->finite = 1;
+        } else if (NuStrICmp(fp->wbuff, "ONCE") == 0) {
+            pp->once = 1;
+        // STRING: BIONICLE 0x5dba94
+        } else if (NuStrICmp(fp->wbuff, "COUNT") == 0) {
+            pp->count = NuFParGetInt(fp);
+        } else {
+            pp->name = charbaseStringAlloc(fp->wbuff);
+        }
+        NuFParGetWord(fp);
+    }
+}
+
 // FUNCTION: BIONICLE 0x4f5f30
 void charptlFixup(void) {
     CHARDEF *cd;
@@ -110,6 +200,14 @@ void charptlFixup(void) {
 }
 
 /* Sets how many tracking particle effects each character holds (PS2: charptlParams). */
+/* The module's initialiser: keeps its id and registers the "PTL" point of interest data. */
+// FUNCTION: BIONICLE 0x4f5fc0
+void charptlInit(int id, VARIPTR *ptr, VARIPTR end) {
+    charptl_id = id;
+    // STRING: BIONICLE 0x5dba9c
+    charbaseAddPOIDataHandler("PTL", xcharptlPoiCB, charptlPoiCB);
+}
+
 // FUNCTION: BIONICLE 0x4f5ff0
 void CharModuleBSetMax(int n) {
     numTrackingPLT = n;

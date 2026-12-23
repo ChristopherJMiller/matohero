@@ -2,6 +2,7 @@
 #include "nufloat.h"
 #include "numtx.h"
 #include "nurand.h"
+#include <stdlib.h>
 #include "nuvec.h"
 #include "nuportal.h"
 #include "nucamera.h"
@@ -696,6 +697,65 @@ uv1deb *GenDebIndexRadialStar(debkeydatatype *current_deb_key, debinftype *debin
     }
     return deb;
 }
+
+/* The particle generation codes (debinftype.gencode, through gencodetab): each sets a new
+ * particle's velocity from its start position (names ours; static on the PS2 too). */
+
+/* Outward in x and z at twice the offset. */
+// FUNCTION: BIONICLE 0x4e4940
+static void GenCodeOutward2(debkeydatatype *current_deb_key, debinftype *debinfo, uv1deb *deb) {
+    deb->mx = deb->x * 2.0f;
+    deb->mz = deb->z * 2.0f;
+}
+
+/* Outward in all three axes at 5.4 times the offset. */
+// FUNCTION: BIONICLE 0x4e4960
+static void GenCodeBurst(debkeydatatype *current_deb_key, debinftype *debinfo, uv1deb *deb) {
+    deb->mx = deb->x * 5.4f;
+    deb->my = deb->y * 5.4f;
+    deb->mz = deb->z * 5.4f;
+}
+
+/* Inward in x and z. */
+// FUNCTION: BIONICLE 0x4e4990
+static void GenCodeInward(debkeydatatype *current_deb_key, debinftype *debinfo, uv1deb *deb) {
+    deb->mx = -deb->x;
+    deb->mz = -deb->z;
+}
+
+/* Outward in x and z at four times the offset. */
+// FUNCTION: BIONICLE 0x4e49b0
+static void GenCodeOutward4(debkeydatatype *current_deb_key, debinftype *debinfo, uv1deb *deb) {
+    deb->mx = deb->x * 4.0f;
+    deb->mz = deb->z * 4.0f;
+}
+
+/* Outward in x and z at sixteen times the offset. */
+// FUNCTION: BIONICLE 0x4e49d0
+static void GenCodeOutward16(debkeydatatype *current_deb_key, debinftype *debinfo, uv1deb *deb) {
+    deb->mx = deb->x * 16.0f;
+    deb->mz = deb->z * 16.0f;
+}
+
+/* Pulled in towards the axis, the start lowered by the distance from it, with a random life. */
+// FUNCTION: BIONICLE 0x4e49f0
+static void GenCodeImplode(debkeydatatype *current_deb_key, debinftype *debinfo, uv1deb *deb) {
+    float x;
+    float z;
+
+    z = deb->z;
+    x = deb->x;
+    deb->mx -= deb->x * 0.6f;
+    deb->mz -= deb->z * 0.6f;
+    deb->y -= NuFsqrt(z * z + x * x) * 0.4f;
+    deb->etime = 64.0f / ((float)rand() * debinfo->etime / 1503238528.0f + debinfo->etime);
+}
+
+/* By debinftype.gencode (0: none). */
+// GLOBAL: BIONICLE 0x608cd0
+DEBGENCODEFN gencodetab[7] = {
+    NULL, GenCodeOutward2, GenCodeInward, GenCodeOutward4, GenCodeOutward16, GenCodeImplode, GenCodeBurst,
+};
 
 /* A copy of a material with other settings. */
 // FUNCTION: BIONICLE 0x4e4a90

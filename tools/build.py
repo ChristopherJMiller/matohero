@@ -83,6 +83,8 @@ FILE_FLAGS = {
 LINK_FLAGS = [
     "/nologo", "/DEBUG", "/OPT:NOREF", "/OPT:ICF", "/FORCE:UNRESOLVED",
     "/SUBSYSTEM:WINDOWS", "/BASE:0x400000", "/FIXED",
+    # The pools' reserved rest and the ordered feature block (tools/pools.py) go into .bss.
+    "/MERGE:.bhp=.bss", "/MERGE:.bhf=.bss",
 ]
 SYSTEM_LIBS = ["kernel32.lib", "user32.lib", "gdi32.lib", "advapi32.lib", "ole32.lib", "oleaut32.lib", "shell32.lib"]
 
@@ -327,6 +329,9 @@ def main():
     if args.clean and BUILD.exists():
         shutil.rmtree(BUILD)
     BUILD.mkdir(exist_ok=True)
+    # The original's data blobs (build/gen/*.inc) that some sources include.
+    import blobs
+    blobs.generate()
 
     jobs = list(sources())
     batched = {src for lib, _, src in jobs if src.parent == SRC / "stubs"}
@@ -345,6 +350,9 @@ def main():
         sys.exit("compile failed")
 
     objs = [obj for obj, _ in results]
+    # The reserved rest of the pools whose heads the sources declare (tools/pools.py).
+    import pools
+    objs.append(pools.generate())
     # Import libraries for DLLs the toolchain has none for (tools/lib/*.def).
     import implib
     implibs = []

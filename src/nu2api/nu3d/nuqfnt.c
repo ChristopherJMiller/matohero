@@ -32,10 +32,12 @@ static float justify_squash = 1.0f;
 // GLOBAL: BIONICLE 0x611d8c
 static float justify_stretch = 1.0f;
 
-/* The built-in font: a pointer block (NuPtrBlockFix) holding a VUFNT and its texture.
- * The original's 18736 bytes of font data aren't reproduced here (game data). */
+/* The built-in font: a pointer block (NuPtrBlockFix) holding a VUFNT and its texture. Its
+ * 18736 bytes are game data: they come from the original at build time (tools/blobs.py). */
 // GLOBAL: BIONICLE 0x611d90
-unsigned char sysfont[18736] = {0};
+unsigned char sysfont[18736] = {
+#include "../../../build/gen/sysfont.inc"
+};
 
 // GLOBAL: BIONICLE 0x968b18
 float qfnt_offscale_x = 0.0f;

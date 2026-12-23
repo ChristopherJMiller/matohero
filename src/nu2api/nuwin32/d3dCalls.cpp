@@ -546,33 +546,49 @@ D3DDISPLAYMODE pc_found_mode;
 
 /* Feature flags the display sets from the device caps (names ours): a supported flag, set
  * when the formats are there, and the matching enabled flag the options clear. */
+#pragma bss_seg(".bhf$e2c") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e2c
 int pc_depth_texture_supported;
+#pragma bss_seg()
 
 extern "C" {
+#pragma bss_seg(".bhf$dc0") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513dc0
 int pc_depth_texture_enabled;
+#pragma bss_seg()
 }
 
+#pragma bss_seg(".bhf$e30") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e30
 int pc_extra_targets_supported;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$dc4") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513dc4
 int pc_extra_targets_enabled;
+#pragma bss_seg()
 
 extern "C" {
+#pragma bss_seg(".bhf$e34") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e34
 int pc_shadow_map_supported;
+#pragma bss_seg()
 }
 
+#pragma bss_seg(".bhf$dc8") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513dc8
 int pc_shadow_map_enabled;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$e3c") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e3c
 int pc_feature_3513e3c;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$dd0") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513dd0
 int pc_feature_3513dd0;
+#pragma bss_seg()
 
 /* The multisample types tried, by index. */
 // GLOBAL: BIONICLE 0x618be8
@@ -642,8 +658,10 @@ IUnknown *shadow_unknown_7a8;
 IUnknown *shadow_unknown_7ac;
 
 /* The offscreen render targets and textures (names ours). */
+#pragma bss_seg(".bhf$e1c") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e1c
 int pc_feature_3513e1c;
+#pragma bss_seg()
 
 // GLOBAL: BIONICLE 0x3518768
 IDirect3DTexture9 *pc_offscreen_768;

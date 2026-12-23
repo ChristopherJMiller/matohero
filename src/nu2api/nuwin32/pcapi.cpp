@@ -4188,41 +4188,65 @@ extern "C" int pc_depth_texture_supported;
 extern int pc_feature_3513dd0;
 extern int pc_feature_3513e3c;
 
+#pragma bss_seg(".bhf$dbc") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513dbc
 int pc_hw_feature_1;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$e28") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e28
 int pc_hw_feature_1_supported;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$db8") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513db8
 int pc_hw_feature_4;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$e24") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e24
 int pc_hw_feature_4_supported;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$da8") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513da8
 int pc_hw_feature_5;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$e14") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e14
 int pc_hw_feature_5_supported;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$dac") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513dac
 int pc_hw_feature_7;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$e18") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e18
 int pc_hw_feature_7_supported;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$db4") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513db4
 int pc_hw_feature_8;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$e20") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e20
 int pc_hw_feature_8_supported;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$dcc") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513dcc
 int pc_hw_feature_10;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$e38") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e38
 int pc_hw_feature_10_supported;
+#pragma bss_seg()
 
 // FUNCTION: BIONICLE 0x5802d0
 extern "C" int PCGetHwFeature(int feature) {
@@ -4804,11 +4828,15 @@ int pc_copy_back_buffer_pending;
 int pc_unknown_3518780;
 
 /* Two more hardware feature flags: only the init memset writes them (names ours). */
+#pragma bss_seg(".bhf$dec") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513dec
 int pc_feature_3513dec;
+#pragma bss_seg()
 
+#pragma bss_seg(".bhf$e0c") /* the feature block PCInitGraphicsCaps clears, in the original's order */
 // GLOBAL: BIONICLE 0x3513e0c
 int pc_feature_3513e0c;
+#pragma bss_seg()
 
 /* A pretransformed, coloured, textured vertex (D3DFVF_XYZRHW | DIFFUSE | TEX1; name
  * ours). */

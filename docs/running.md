@@ -56,6 +56,81 @@ and loading screen. This is the baseline smoke test for modified builds (hook DL
 Log: `run/game.log`. Wine debug channels go through `WINEDEBUG`, e.g.
 `WINEDEBUG=err+all,warn+d3d tools/rungame --headless=20`.
 
+## Interactive sessions (`tools/playgame`, 2026-12-23)
+
+`tools/playgame` keeps the game running headless between commands, so an agent can play it a step
+at a time: press keys, look at a screenshot, decide, press more.
+
+```sh
+tools/playgame start [--exe build/Bionicle.exe] [--wait] [--sound] [--timeout MIN] [-- ARGS]
+tools/playgame wait 90                 # wait (returns early if the game exits or crashes)
+tools/playgame shot title              # run/play/title.png (prints the path)
+tools/playgame key Return              # one key, held 0.3 s (key Return 0.8 holds longer)
+tools/playgame keys "Return wait:4 Down Return"   # in order, 0.5 s apart (--gap); KEY:HOLD
+tools/playgame hold "Up Left" 2        # several keys held together for 2 s (walk and turn);
+                                       # mouse1..mouse5 are mouse buttons: hold "Down mouse1" 3
+tools/playgame down Up / up Up         # press or release and leave it so
+tools/playgame mouse rel 40 0 5        # mouse look: 5 relative moves; also move X Y,
+                                       # click [BUTTON] [HOLD], down B, up B
+tools/playgame log                     # the game's log (Wine noise filtered) and any crash
+tools/playgame status                  # running or not, uptime, crash
+tools/playgame stop                    # always: kills only its own wineserver, frees the lock
+```
+
+- **One session at a time, under the game lock.** `start` exits 75 when another run holds it
+  (`--wait` queues). A supervisor process holds the lock for the session's life and tears the
+  session down on `stop`, when the game exits or crashes, or after `--timeout` minutes (default
+  120), so a forgotten session doesn't block other runs for long. Don't wrap it in
+  `tools/gamelock`. Always `stop` when done.
+- **Headless only.** Each session has its own Xvfb (1024x768) and the Wine virtual desktop, as
+  `rungame --headless`; the game draws into the 640x480 top-left corner (the rest stays white or
+  black, as with the original). Muted by default (a PipeWire null sink); `--sound` plays aloud.
+- **From a workspace too:** the game always runs from the main tree's `run/game` with the shared
+  prefix `run/prefix`; `--exe` takes any build (default: the original, `run/game/Bionicle.exe`).
+  A build runs as a copy (with its map) in `run/play/exe/`, so rebuilding during a session is
+  safe; running the build in place, a relink would kill the game silently (seen once).
+  With the original, a hook DLL in `run/game` is loaded as with rungame; with another exe it is
+  not (and `start` logs a warning: move it aside for standalone runs).
+- **Files:** `run/play/`: `session.json` (state), `game.log`, `crash.txt`, `supervisor.log`, and
+  the screenshots (`shot NAME`; a name with a `/` is a path).
+- **Crashes come back as text.** For the session's life the prefix's AeDebug debugger is
+  `cmd /c winedbg --auto %ld %ld >> run/play/crash.txt` and Wine's crash dialog is off
+  (`HKCU\Software\Wine\WineDbg\ShowCrashDialog=0`); both are put back on teardown (the dialog
+  value removed, the debugger back to `winedbg --auto %ld %ld`). `log` shows the exception, the
+  registers, winedbg's backtrace and a **stack scan**: the code addresses among the 24 stack
+  words winedbg dumps, resolved against the exe's map file (`build/Bionicle.map`). Our builds
+  omit frame pointers, so winedbg's own backtrace usually stops after a frame or two; the scan
+  is the useful part. (`winedbg --file CMDS PID EVENT` for a longer dump fails under Wine 11
+  with "Can't attach process: error 5".)
+- **Input timing.** The game samples the keyboard once a frame through DirectInput; keys are
+  held 0.3 s by default so a slow frame doesn't miss them. Under heavy machine load (software
+  rendering) give menus a few seconds between keys and check with `shot`.
+- **Timeline (original exe, idle machine):** the title ("Press any button") at about 80 s after
+  the intro movies; Return opens the main menu. Under load the movies run slower (our exe reached
+  the title at 240 s with the load average at 46). `shot` before pressing: a Return during the
+  title's attract movie is a different screen than at the title.
+
+## The standalone exe (M4, 2026-12-23)
+
+`build/Bionicle.exe` runs the game alone (no original exe, no hook DLL): intro movies, title,
+New Game, the save prompt and the hub, and tools/smoke.py's whole route played through
+playgame passes all 18 checkpoints against build/smoke-ref. Run it with
+`tools/playgame start --exe build/Bionicle.exe` (or `tools/rungame --headless=N --exe ...`).
+The hook DLL must not be in run/game for these runs (our exe would load it and be patched at
+the original's addresses); playgame warns when it is.
+
+Two build steps exist only for it (tools/build.py runs both):
+- `tools/blobs.py` extracts the original's opaque data (the six D3DX effects, the built-in font,
+  the shader builder's HLSL) from orig/Bionicle.exe into build/gen/*.inc, which the defining
+  sources include; nothing of it is committed.
+- `tools/pools.py` writes build/gen/pools.obj: the reserved rest of the big pools the source
+  declares with one element (reccmp reads immediates inside a declared array as offsets), and
+  the gaps of the PC feature block PCInitGraphicsCaps clears whole. Their sources put the heads
+  and the block's globals in sections named `.bhp$NNa` / `.bhf$<address>` (`#pragma bss_seg`);
+  the linker orders them by name and `/MERGE` folds them into .bss. Neither changes code.
+
+`tools/datacheck.py` lists what is still different from the original's initial data.
+
 ## Hook DLL: decompiled code in the original game
 
 ```sh
