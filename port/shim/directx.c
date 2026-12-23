@@ -13,36 +13,7 @@
 #define D3DERR_NOTAVAILABLE ((HRESULT)0x8876086aL)
 #define ERROR_DEVICE_NOT_CONNECTED 1167L
 
-/* d3dx9_30: bhdx9 (port/bhdx9) has the matrices, the buffer, the font and the compilers; the
- * textures and effects fail until L2. */
-
-HRESULT WINAPI D3DXCreateTextureFromFileInMemory(void *device, const void *data, UINT size, void **texture) {
-    BH_STUB("(%p, %u bytes) = D3DERR_NOTAVAILABLE", device, size);
-    *texture = NULL;
-    return D3DERR_NOTAVAILABLE;
-}
-
-HRESULT WINAPI D3DXCreateCubeTextureFromFileInMemory(void *device, const void *data, UINT size, void **texture) {
-    BH_STUB("(%p, %u bytes) = D3DERR_NOTAVAILABLE", device, size);
-    *texture = NULL;
-    return D3DERR_NOTAVAILABLE;
-}
-
-HRESULT WINAPI D3DXCreateEffectPool(void **pool) {
-    BH_STUB("() = D3DERR_NOTAVAILABLE");
-    *pool = NULL;
-    return D3DERR_NOTAVAILABLE;
-}
-
-HRESULT WINAPI D3DXCreateEffect(void *device, const void *src_data, UINT src_data_len, const void *defines,
-                                void *include, DWORD flags, void *pool, void **effect, void **errors) {
-    BH_STUB("(%p, %u bytes, %#lx) = D3DERR_NOTAVAILABLE", device, src_data_len, flags);
-    *effect = NULL;
-    if (errors != NULL) {
-        *errors = NULL;
-    }
-    return D3DERR_NOTAVAILABLE;
-}
+/* d3dx9_30: all in bhdx9 (port/bhdx9). */
 
 /* xinput1_1: no pads. */
 

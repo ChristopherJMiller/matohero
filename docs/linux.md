@@ -401,7 +401,40 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   match. The port's own COM objects (dinput.c, dsound.c, bhdx9/core.c) are C structs whose first member
   points at a table of functions with `this` first.
 - `D3DXCompileShader` is asked for `vs_1_1` (ShaderGen's vertex programs) although DXVK reports shader
-  model 3: to look at with L2's compiler.
+  model 3: answered in 1.14.
+
+### 1.14 Met in L2
+
+- Shader model 1 is the game's choice, not the device's: `PCInitGraphicsCaps` (matched) takes the shader
+  version from nuconfig.txt's `NU_PCSHADERVER` (config 0x13): above 0 it is used as is, -1 asks the caps, and
+  anything else leaves it 0, which the "no ps 1.1" branch turns into shader model 1 with software vertex
+  processing. run/game's nuconfig.txt (the installed one) says 0; the Wine prefix's user nuconfig.txt, which the
+  smoke references ran with, says 4 (and 1024x768). The original on Windows would do the same with these files.
+  `port/deps/run.sh`'s `BH_NUCONFIG` seeds the user folder's nuconfig.txt, and the L2 runs use the prefix's.
+  With 4, every program compiles as `vs_3_0`/`ps_3_0`. With shader model 1 (the installed file), vkd3d-shader
+  2.1 can't write faceon's `ps_1_1` (`tex2D` becomes `texld`, which it doesn't allow below ps_1_4), so faceon
+  is NULL as under Wine, and the game reaches the main menu at 640x480 with its flythrough strongly blurred
+  (not compared: no reference was made at shader model 1). Before the textures loaded (run r1), many `ps_1_1`
+  material programs failed too ("Register r2 exceeds limits", `texld`) and lavapipe reported a hung device.
+  A fallback to `ps_2_0` bytecode when vkd3d-shader refuses ps_1_x would be a small change in compile.c, left
+  for a decision. Who writes `NU_PCSHADERVER 4` on Windows (the options menu,
+  a launcher, or a harness worker by hand) wasn't checked: L4's user-folder work should find out.
+- The localized intro: the installer's MSI Directory table gives the `files_<languages>` folders (Movies'
+  `files_EFIGSD`, the data folder's, the outro's, `files_UK` and the rest) the target `.`, the parent itself,
+  with the source name after the `|` (`.:FILES_~1|files_EFIGSD`), and the components carry the language
+  conditions. So the installed game has `Movies/Bionicle_IntroV3_PC_1109.bik`, and the game only ever asks
+  for `movies\X`; msiextract (tools/extract_orig.py) kept the source folders. port/shim/path.c looks in a
+  `files_<BH_LANGUAGE_SET, default EFIGSD>` subfolder, then any `files_*`, when a read under the game folder
+  misses, which is where the installer would have put the file.
+- vkd3d-shader 2.1 can't write all of an fx_2_0 effect from text: `VertexShader` and `PixelShader` are
+  keywords (the faceon text names its entry points so), sampler_state initialisers aren't written, nor are
+  `VertexShader = compile vs_2_0 f()` assignments. port/bhdx9/fx2.c builds around it (2.2).
+- Wine's d3dx9 calls DXT through bcdec.h (decoding) and stb_dxt.h (encoding), MIT and public-domain
+  libraries: not copied (the orders allow only LGPL code without asking); port/bhdx9/dxt.c is ours, under
+  their names. stb_dxt's encoder does a refinement step ours doesn't, so DXT mips made at load differ in
+  their low bits from Wine's, as Wine's already differ from D3DX's.
+- DXVK 3.2.1 native writes its shader cache to `~/.cache/dxvk` unless `DXVK_SHADER_CACHE_PATH` is set:
+  run.sh now keeps it in the run folder.
 
 ## 2. Options per subsystem
 
@@ -496,6 +529,31 @@ Wine's `effect.c` loads binaries tagged 0xFEFF0901, runs preshaders in `preshade
 (the game uses one, d3dCalls.cpp:1671) and applies states in `CommitChanges`; its font is GDI-based (we
 stub it). MojoShader's `mojoshader_effects.c` (zlib) parses effects and runs preshaders too, but has no
 pools; it is the better choice only if bhdx9 must avoid LGPL code.
+
+**bhdx9 as built (L2, linux4).** Where each file came from; Wine's and vkd3d's code is LGPL-2.1-or-later and
+keeps its copyright and licence header, file by file (LGPL-2.1+ code can be combined into this GPLv3 tree):
+
+| File | From | Changes |
+|---|---|---|
+| port/bhdx9/wine/effect.c | Wine 11.0 (tag `wine-11.0`), dlls/d3dx9_36/effect.c | `#if 0 /* bhdx9: ... */` around Wine's effect compiler (a stub; ours is core.c's), effects from files and resources and `D3DXDisassembleEffect`; text effects (`D3DCompile` to fx_2_0) return `E_NOTIMPL` under `#ifdef BHDX9`; `winternl.h` left out; `bhdx9_effect_state_index` added at the end (a state's index in its state table, for fx2.c) |
+| port/bhdx9/wine/preshader.c | Wine 11.0, dlls/d3dx9_36/preshader.c | none |
+| port/bhdx9/wine/shader.c | Wine 11.0, dlls/d3dx9_36/shader.c | only the profile and comment helpers and the constant table (`ID3DXConstantTable`, `D3DXGetShaderConstantTable(Ex)`); assembler, compiler entry points, preprocessor, fragment linker, texture shader and semantics queries cut (marked) |
+| port/bhdx9/wine/texture.c, surface.c, util.c | Wine 11.0, dlls/d3dx9_36/ | files, resources, volume textures, saving (WIC) and normal maps under `#if 0 /* bhdx9 */`; `D3DXFilterTexture`'s volume branch fails |
+| port/bhdx9/wine/d3dx_helpers.c, .h | Wine 11.0, dlls/d3dx9_36/ | WIC (images other than DDS and TGA) and saving under `#if 0`; bcdec.h and stb_dxt.h replaced by port/bhdx9/dxt.h (below) |
+| port/bhdx9/wine/d3dx9_private.h | Wine 11.0, dlls/d3dx9_36/ | the file-include declarations under `#ifndef BHDX9` |
+| port/bhdx9/include/wine/list.h, rbtree.h | Wine 11.0, include/wine/ | none |
+| port/bhdx9/include/wine/debug.h, bhdx9_wine.h, debug.c | ours | Wine's debug macros (`BHDX9_DEBUG=1..3`), and what the Wine files need from Wine's Windows headers that DXVK's lack (`THIS_` for C interfaces, `_recalloc`, `InterlockedIncrement`, rectangle helpers, GDI type stand-ins) |
+| port/bhdx9/dxt.c, dxt.h | ours | DXT1-5/BC4/BC5 block decoder and encoder (principal-axis fit) under bcdec's and stb_dxt's function names: Wine uses those two MIT/public-domain libraries, which were not copied (a question for Chris) |
+| port/bhdx9/compile.c | ours | `D3DXCompileShader` on vkd3d-shader (the options Wine 11.0 picks for d3dx9_30: backward-compatibility semantics and half globals, stripped debug information, no truncation warnings), `CompileEffect` for the effect compiler, and `BHDX9_SHADER_LOG` (a folder for every HLSL source and vkd3d's messages) |
+| port/bhdx9/fx2.c | ours | fx_2_0 from text where vkd3d-shader 2.1 refuses it (the faceon effect): the text split at its top level into the declarations and techniques, which vkd3d-shader writes as fx_2_0, and the functions, compiled per pass with `D3DXCompileShader` (entry points renamed); then the samplers' parameters and states and the passes' shader states and bytecode added to the binary in the layout effect.c's parser reads |
+| port/bhdx9/core.c, math.c | ours (L1) | the effect compiler now keeps its text for compile.c |
+
+The Wine files compile against DXVK native's headers (build/deps/dxvk/include/dxvk: mingw-w64's d3d9 and d3dx9
+headers, themselves from Wine) in C, through their C interfaces, with `D3DX_SDK_VERSION 30` (cmake/linux.cmake's
+`bh_dx9` target, force-including bhdx9_wine.h). debug.c asserts the vtable slots of `ID3DXEffect`,
+`ID3DXConstantTable` and `ID3DXEffectCompiler` that the game's own declarations (d3dx9_api.h) call.
+vkd3d-shader is libvkd3d-shader 2.1 (git tag `vkd3d-2.1`, commit fb7f9ff3c1f8), built by port/deps/build.sh
+into build/deps/vkd3d and linked dynamically.
 
 ### 2.3 Window, input, threads, timing: SDL3 or raw
 
@@ -748,6 +806,12 @@ Built locally instead of from nixpkgs:
   `pkgsi686Linux.ffmpeg-headless`'s 217 MiB.
 `port/deps/build.sh` at `-j2` took about 6 minutes from nothing, once the store paths were there.
 
+L2 (linux4) added vkd3d-shader 2.1 (git tag `vkd3d-2.1`, commit fb7f9ff3c1f8), libvkd3d-shader only, built by
+build.sh's `vkd3d` step without autotools: its two parsers through bison and flex, its IDL headers through the
+dev shell's widl (Wine 11.0), the SPIR-V grammar tables through perl with JSON, the SPIR-V and Vulkan headers
+from DXVK's clone: 5 MB in build/deps/vkd3d. The store gained bison 3.8.2, flex 2.6.4 and perl 5.42.3 with
+JSON in nix/linux-deps.nix: about 8 MiB (1.23 GiB in all for the Linux stages).
+
 L0 added only nix/linux32.nix to the default shell: two wrapper scripts and the generated stubs header (a few
 KB of store paths; the i686 glibc, libgcc and libstdc++ were already in the store for sdk1's
 `i686-linux-gnu-cc`, which now shares its crt stand-ins).
@@ -950,6 +1014,28 @@ is NULL because `D3DXCreateEffect` fails (L2, 9). What it took:
 11. bhdx9 textures: Wine's DDS path, mip generation with DXT re-encoding, the power-of-two stretch (M-L).
 12. DirectInput keyboard and mouse shim (M). **Done when:** loading screen and "Press any button", and a key
     press reaches the main menu.
+
+**L2 as done (linux4, 2026-12-23).** Headless under `port/deps/run.sh` (with `BH_NUCONFIG` set to the Wine
+prefix's nuconfig.txt, 1.14) and keys sent with xdotool to the private display, the Linux build plays the
+Eidos/TT movie and the intro (both skippable with Return), the legal screen, the title's "Press any button"
+over the flythrough, and the main menu (New Game, Load Game, Options, Extras, Quit), moves through it with the
+arrow keys, and opens the save slot screen and its "Confirm Save?" prompt. The flythrough's camera matches
+the real PC screenshot (build/scratch/port/look/online/launchbox-pc-mainmenu.png) and the Wine references'
+title and menu (build/smoke-ref/17-title.png, 18-main-menu.png) at other moments of the same path. What it
+took:
+- bhdx9's effects, constant tables and textures from Wine 11.0 (2.2's table): the six fx_2_0 effects the game
+  embeds load in Wine's runtime (effects 4 and 6's preshaders through preshader.c), the faceon effect's text
+  compiles (fx2.c around vkd3d-shader) where Wine's `CompileEffect` is a stub, the DDS loaders make D3DX's
+  mip chains.
+- `D3DXCompileShader` on vkd3d-shader 2.1 with Wine's d3dx9_30 options; `BHDX9_SHADER_LOG=DIR` keeps every
+  source and vkd3d's messages. `BHDX9_DEBUG=1..3` turns on Wine's ERR/FIXME, WARN and TRACE lines.
+- DirectInput's keyboard and mouse report SDL's events (port/shim/dinput.c): SDL scancodes to DIK codes, the
+  mouse's motion and wheel summed until the next poll, a press shorter than a frame latched until the game
+  reads it.
+- The intro from `Movies/files_EFIGSD` (1.14).
+Not done: no sound (L3); the font that draws nothing (the game's text is its own, the D3DX font is only for
+debug output); volume textures (none in the game); shader model 1 on vkd3d-shader (1.14); faceon's rendering
+not compared with Windows (the Wine references don't have it).
 
 **L3: sound (M, M).**
 13. The mixer and the DirectSound 8 shim (voices, 3D pan, notifications, offline mode).

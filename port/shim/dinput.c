@@ -1,9 +1,8 @@
-/* DirectInput 8 for the Linux build, stage L1 (docs/linux.md 1.4, 3.1): the system mouse and
- * keyboard as devices that exist, accept the game's set-up (data format, co-operative level, axis
- * properties) and report no input; no joysticks are enumerated. NuKeyboardOwner::Setup
- * (pcapi.cpp) uses DirectInput8Create's object and the two devices without checking them, so start-up
- * needs this much. L2 fills GetDeviceState from SDL's keyboard and mouse (SDL_Scancode to DIK_*), L4
- * adds SDL joysticks.
+/* DirectInput 8 for the Linux build (docs/linux.md 1.4, 3.1): the system mouse and keyboard as devices
+ * that accept the game's set-up (data format, co-operative level, axis properties) and report what SDL's
+ * events said (L2: GetDeviceState, the only way the game reads them; SDL_Scancode to DIK_*). No joysticks
+ * are enumerated yet (L4: SDL joysticks). NuKeyboardOwner::Setup (pcapi.cpp) uses DirectInput8Create's
+ * object and the two devices without checking them.
  *
  * The objects are C structs whose first member points at a table of functions in the interfaces'
  * order (pcapi.h's NuDirectInput and NuKeyboardDevice): the Itanium C++ ABI's layout for a class of
@@ -85,9 +84,89 @@ static HRESULT dev_set_property(bh_didevice *self, const void *prop, const void 
     return DI_OK;
 }
 
-/* No keys down, the mouse still (L2: SDL's state). */
+/* SDL_Scancode (USB HID usage) to DirectInput's key codes (DIK_*, PC set-1 scan codes); 0 for none. */
+static const unsigned char sdl_to_dik[232] = {
+    [4] = 0x1e, [5] = 0x30, [6] = 0x2e, [7] = 0x20, [8] = 0x12, [9] = 0x21, [10] = 0x22, [11] = 0x23,
+    [12] = 0x17, [13] = 0x24, [14] = 0x25, [15] = 0x26, [16] = 0x32, [17] = 0x31, [18] = 0x18, [19] = 0x19,
+    [20] = 0x10, [21] = 0x13, [22] = 0x1f, [23] = 0x14, [24] = 0x16, [25] = 0x2f, [26] = 0x11, [27] = 0x2d,
+    [28] = 0x15, [29] = 0x2c, [30] = 0x02, [31] = 0x03, [32] = 0x04, [33] = 0x05, [34] = 0x06, [35] = 0x07,
+    [36] = 0x08, [37] = 0x09, [38] = 0x0a, [39] = 0x0b, [40] = 0x1c, [41] = 0x01, [42] = 0x0e, [43] = 0x0f,
+    [44] = 0x39, [45] = 0x0c, [46] = 0x0d, [47] = 0x1a, [48] = 0x1b, [49] = 0x2b, [50] = 0x2b, [51] = 0x27,
+    [52] = 0x28, [53] = 0x29, [54] = 0x33, [55] = 0x34, [56] = 0x35, [57] = 0x3a, [58] = 0x3b, [59] = 0x3c,
+    [60] = 0x3d, [61] = 0x3e, [62] = 0x3f, [63] = 0x40, [64] = 0x41, [65] = 0x42, [66] = 0x43, [67] = 0x44,
+    [68] = 0x57, [69] = 0x58, [70] = 0xb7, [71] = 0x46, [72] = 0xc5, [73] = 0xd2, [74] = 0xc7, [75] = 0xc9,
+    [76] = 0xd3, [77] = 0xcf, [78] = 0xd1, [79] = 0xcd, [80] = 0xcb, [81] = 0xd0, [82] = 0xc8, [83] = 0x45,
+    [84] = 0xb5, [85] = 0x37, [86] = 0x4a, [87] = 0x4e, [88] = 0x9c, [89] = 0x4f, [90] = 0x50, [91] = 0x51,
+    [92] = 0x4b, [93] = 0x4c, [94] = 0x4d, [95] = 0x47, [96] = 0x48, [97] = 0x49, [98] = 0x52, [99] = 0x53,
+    [100] = 0x56, [101] = 0xdd, [224] = 0x1d, [225] = 0x2a, [226] = 0x38, [227] = 0xdb, [228] = 0x9d,
+    [229] = 0x36, [230] = 0xb8, [231] = 0xdc,
+};
+
+/* What SDL's events (port/sdl/events.c) have reported. A key or button pressed and released between two of
+ * the game's polls still reads as down once (latched), so short presses (xdotool's, a slow frame) aren't
+ * lost. The mouse's motion and wheel add up until the next poll (DIPROPAXISMODE_REL, DirectInput's default,
+ * which the game keeps). The main thread does both, so no lock. */
+static unsigned char key_down[256], key_latch[256];
+static LONG mouse_dx, mouse_dy, mouse_dz;
+static unsigned char button_down[4], button_latch[4];
+
+void bh_dinput_key(int scancode, int down) {
+    int dik = scancode >= 0 && scancode < (int)sizeof(sdl_to_dik) ? sdl_to_dik[scancode] : 0;
+
+    if (dik == 0) {
+        return;
+    }
+    key_down[dik] = down != 0;
+    if (down) {
+        key_latch[dik] = 1;
+    }
+}
+
+void bh_dinput_mouse_motion(float dx, float dy) {
+    mouse_dx += (LONG)dx;
+    mouse_dy += (LONG)dy;
+}
+
+void bh_dinput_mouse_wheel(float dy) {
+    mouse_dz += (LONG)(dy * 120.0f); /* WHEEL_DELTA a notch */
+}
+
+/* button: SDL's (1 left, 2 middle, 3 right), to DirectInput's 0 left, 1 right, 2 middle. */
+void bh_dinput_mouse_button(int button, int down) {
+    int i = button == 1 ? 0 : button == 3 ? 1 : button == 2 ? 2 : button == 4 ? 3 : -1;
+
+    if (i < 0) {
+        return;
+    }
+    button_down[i] = down != 0;
+    if (down) {
+        button_latch[i] = 1;
+    }
+}
+
+/* The keyboard: 256 bytes, 0x80 for a key down. The mouse: DIMOUSESTATE (lX, lY, lZ, rgbButtons[4]). */
 static HRESULT dev_get_device_state(bh_didevice *self, DWORD size, void *data) {
+    unsigned char *b = data;
+    int i;
+
     memset(data, 0, size);
+    if (self->keyboard) {
+        for (i = 0; i < 256 && i < (int)size; i++) {
+            b[i] = (key_down[i] || key_latch[i]) ? 0x80 : 0;
+        }
+        memset(key_latch, 0, sizeof(key_latch));
+    } else if (size >= 16) {
+        LONG *axes = data;
+
+        axes[0] = mouse_dx;
+        axes[1] = mouse_dy;
+        axes[2] = mouse_dz;
+        for (i = 0; i < 4; i++) {
+            b[12 + i] = (button_down[i] || button_latch[i]) ? 0x80 : 0;
+        }
+        mouse_dx = mouse_dy = mouse_dz = 0;
+        memset(button_latch, 0, sizeof(button_latch));
+    }
     return DI_OK;
 }
 
@@ -172,7 +251,7 @@ static HRESULT di_create_device(bh_dinput *self, const GUID *guid, bh_didevice *
     d->vtbl = device_vtbl;
     d->keyboard = keyboard;
     d->refs = 1;
-    BH_STUB("(%s) = DI_OK, %p (no input until L2)", keyboard ? "GUID_SysKeyboard" : "GUID_SysMouse", (void *)d);
+    BH_STUB("(%s) = DI_OK, %p (input from SDL's events)", keyboard ? "GUID_SysKeyboard" : "GUID_SysMouse", (void *)d);
     *out = d;
     return DI_OK;
 }

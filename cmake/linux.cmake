@@ -91,6 +91,8 @@ set(BH_DXVK_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/dxvk" CACHE PATH "DXVK native
 set(BH_FFMPEG_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/ffmpeg" CACHE PATH "FFmpeg for i686 (libavformat, libavcodec)")
 find_library(BH_SDL3_LIB SDL3 PATHS "${BH_SDL3_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
 find_library(BH_DXVK_D3D9_LIB dxvk_d3d9 PATHS "${BH_DXVK_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
+set(BH_VKD3D_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/vkd3d" CACHE PATH "vkd3d-shader for i686 (lib/libvkd3d-shader.so)")
+find_library(BH_VKD3D_SHADER_LIB vkd3d-shader PATHS "${BH_VKD3D_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
 foreach(_lib avformat avcodec avutil)
   find_library(BH_${_lib}_LIB ${_lib} PATHS "${BH_FFMPEG_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
   list(APPEND BH_FFMPEG_LIBS "${BH_${_lib}_LIB}")
@@ -98,11 +100,24 @@ endforeach()
 
 # The port layer: Win32/DirectX stand-ins (port/shim), D3DX (port/bhdx9), Bink (port/bink) and the
 # entry point, the window and the event pump (port/sdl), compiled without the layout flags.
-file(GLOB BH_PORT_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/shim/*.c" "${BH_PORT}/sdl/*.c" "${BH_PORT}/bhdx9/*.c"
-     "${BH_PORT}/bink/*.c")
+file(GLOB BH_PORT_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/shim/*.c" "${BH_PORT}/sdl/*.c" "${BH_PORT}/bhdx9/core.c"
+     "${BH_PORT}/bhdx9/math.c" "${BH_PORT}/bink/*.c")
 add_library(bh_port OBJECT ${BH_PORT_SOURCES})
 target_include_directories(bh_port PRIVATE "${BH_PORT}/include" "${BH_SDL3_PREFIX}/include" "${BH_FFMPEG_PREFIX}/include")
 target_compile_options(bh_port PRIVATE -O2 -g ${BH_LINUX_LANG_FLAGS} -Wall -Wno-unused-parameter)
+
+# bhdx9's effects, constant tables, compiler and textures (port/bhdx9: the Wine files in wine/ and ours beside
+# them), against DXVK native's Windows and DirectX headers (mingw-w64's d3d9 and d3dx9 headers, with their C
+# interfaces) instead of port/include, and vkd3d-shader's.
+file(GLOB BH_DX9_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/bhdx9/wine/*.c" "${BH_PORT}/bhdx9/debug.c"
+     "${BH_PORT}/bhdx9/compile.c" "${BH_PORT}/bhdx9/fx2.c" "${BH_PORT}/bhdx9/dxt.c")
+add_library(bh_dx9 OBJECT ${BH_DX9_SOURCES})
+target_include_directories(bh_dx9 PRIVATE "${BH_PORT}/bhdx9/include" "${BH_PORT}/bhdx9/wine"
+                           "${BH_DXVK_PREFIX}/include/dxvk" "${BH_VKD3D_PREFIX}/include")
+target_compile_options(bh_dx9 PRIVATE -O2 -g -std=gnu11 -fno-pic -march=pentium4 -mfpmath=sse -fwrapv
+                       -fno-strict-aliasing "SHELL:-include \"${BH_PORT}/bhdx9/include/bhdx9_wine.h\""
+                       -Wall -Wno-unused-parameter -Wno-missing-declarations -Wno-pragma-pack
+                       -Wno-unused-but-set-variable -Wno-unused-variable)
 
 # Port files that use the game's structs (port/shim/*.cpp): the game's flags and include path.
 file(GLOB BH_PORT_GAME_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/shim/*.cpp")
@@ -110,7 +125,8 @@ add_library(bh_port_game OBJECT ${BH_PORT_GAME_SOURCES})
 target_include_directories(bh_port_game PRIVATE ${bh_game_INCLUDES} "${BH_PORT}/include")
 target_compile_options(bh_port_game PRIVATE -O2 -g ${BH_LINUX_LANG_FLAGS} ${BH_GAME_FLAGS})
 
-add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS:bh_port_game> "${BH_POOLS_ASM}")
+add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS:bh_dx9> $<TARGET_OBJECTS:bh_port_game>
+               "${BH_POOLS_ASM}")
 set_target_properties(bionicle PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 # /alternatename on ELF (port/alternatename.cmake): symbols the linker defines as others.
 include("${BH_PORT}/alternatename.cmake")
@@ -125,5 +141,7 @@ target_link_options(bionicle PRIVATE -no-pie -Wl,--wrap=main -Wl,--no-dependent-
 set_property(TARGET bionicle APPEND PROPERTY LINK_DEPENDS "${BH_PORT}/linux.ld")
 # SDL3, DXVK and FFmpeg by their own folders (run path), and everything they load at run time (the Vulkan
 # loader and driver, X11) from the environment (port/deps/run.sh).
-target_link_libraries(bionicle PRIVATE "${BH_SDL3_LIB}" "${BH_DXVK_D3D9_LIB}" ${BH_FFMPEG_LIBS} m pthread dl)
-set_target_properties(bionicle PROPERTIES BUILD_RPATH "${BH_SDL3_PREFIX}/lib;${BH_DXVK_PREFIX}/lib;${BH_FFMPEG_PREFIX}/lib")
+target_link_libraries(bionicle PRIVATE "${BH_SDL3_LIB}" "${BH_DXVK_D3D9_LIB}" ${BH_FFMPEG_LIBS} "${BH_VKD3D_SHADER_LIB}"
+                      m pthread dl)
+set_target_properties(bionicle PROPERTIES BUILD_RPATH
+                      "${BH_SDL3_PREFIX}/lib;${BH_DXVK_PREFIX}/lib;${BH_FFMPEG_PREFIX}/lib;${BH_VKD3D_PREFIX}/lib")

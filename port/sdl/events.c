@@ -7,7 +7,9 @@
  *   window manager to give the focus back);
  * - close or quit: as WM_CLOSE, which shuts the game down and exits;
  * - gamepads and joysticks arriving or leaving: as WM_DEVICECHANGE, a rescan of the input devices
- *   (nu_keyboard_owner.ScheduleRescan(2.0f, 3)).
+ *   (nu_keyboard_owner.ScheduleRescan(2.0f, 3));
+ * - keys, mouse motion, buttons and the wheel: to the DirectInput devices (port/shim/dinput.c), which the
+ *   game polls.
  *
  * It returns 1, as PCProcessMessages does until WM_QUIT, which only follows the window's
  * destruction (and WM_CLOSE has exited by then). */
@@ -54,6 +56,22 @@ int PCProcessMessages(void) {
             PcWindowQuit = 1;
             PcShutdown();
             exit(0);
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            if (!e.key.repeat) {
+                bh_dinput_key(e.key.scancode, e.type == SDL_EVENT_KEY_DOWN);
+            }
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            bh_dinput_mouse_motion(e.motion.xrel, e.motion.yrel);
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            bh_dinput_mouse_button(e.button.button, e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            bh_dinput_mouse_wheel(e.wheel.y);
+            break;
         case SDL_EVENT_GAMEPAD_ADDED:
         case SDL_EVENT_GAMEPAD_REMOVED:
         case SDL_EVENT_JOYSTICK_ADDED:

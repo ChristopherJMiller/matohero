@@ -6,9 +6,13 @@
 #   sdl3/      SDL 3.4.16 (nixpkgs' source): X11 video (dlopen) and Vulkan; no audio backends yet (L3)
 #   dxvk/      DXVK 3.2.1 native (git tag v3.2.1, commit checked below): d3d9 only, SDL3 window system
 #   ffmpeg/    FFmpeg 9.0.1 (nixpkgs' source): the Bink demuxer and decoders only, no assembly
+#   vkd3d/     vkd3d-shader 2.1 (git tag vkd3d-2.1, commit checked below; LGPL-2.1+): bhdx9's HLSL compiler
+#              (D3DXCompileShader). libvkd3d-shader only, compiled directly (no autotools): the parsers through
+#              bison and flex, the IDL headers through Wine's widl (the dev shell's), the SPIR-V grammar through
+#              perl, the SPIR-V and Vulkan headers from DXVK's clone
 #
 # Run it in the dev shell (i686-linux-gnu-clang, cmake, ninja): port/deps/build.sh [step...], steps nix sdl3 dxvk
-# ffmpeg (default: all; a step whose result is installed is skipped, delete its folder to redo it). BH_DEPS sets
+# ffmpeg vkd3d (default: all; a step whose result is installed is skipped, delete its folder to redo it). BH_DEPS sets
 # the folder (default build/deps), BH_JOBS the parallelism (default 2). cmake/linux.cmake finds the libraries
 # there; port/deps/run.sh runs the game with them.
 set -e
@@ -17,13 +21,15 @@ D=${BH_DEPS:-$root/build/deps}
 J=${BH_JOBS:-2}
 mkdir -p "$D"
 D=$(cd "$D" && pwd)
-steps=${*:-nix sdl3 dxvk ffmpeg}
+steps=${*:-nix sdl3 dxvk ffmpeg vkd3d}
 
 dxvk_tag=v3.2.1
 dxvk_commit=83247ae03db742faee609d31619a86dcdbfe0a3e
+vkd3d_tag=vkd3d-2.1
+vkd3d_commit=fb7f9ff3c1f8d972ee6f1b8c6a92caf6c8ba1e10
 
 step_nix() {
-    [ -e "$D/nix/mesa" ] && return
+    [ -e "$D/nix/bison" ] && return
     nix build --cores "$J" --max-jobs 1 --impure -o "$D/nix" --expr "
       let
         n = (builtins.fromJSON (builtins.readFile $root/flake.lock)).nodes.nixpkgs.locked;
@@ -114,10 +120,52 @@ step_ffmpeg() {
     )
 }
 
+step_vkd3d() {
+    [ -e "$D/vkd3d/lib/libvkd3d-shader.so" ] && return
+    if [ ! -d "$D/src/vkd3d" ]; then
+        git clone --depth 1 --branch "$vkd3d_tag" https://gitlab.winehq.org/wine/vkd3d.git "$D/src/vkd3d"
+    fi
+    test "$(git -C "$D/src/vkd3d" rev-parse HEAD)" = "$vkd3d_commit"
+    [ -d "$D/src/dxvk/include/spirv/include/spirv/unified1" ] || step_dxvk
+    S=$D/src/vkd3d
+    B=$D/vkd3d-build
+    rm -rf "$B"
+    mkdir -p "$B/include/private" "$B/obj" "$D/vkd3d/lib" "$D/vkd3d/include"
+    # What configure finds on glibc with clang.
+    printf '%s\n' '#define PACKAGE_VERSION "2.1"' '#define HAVE_ATOMIC_EXCHANGE_N 1' \
+        '#define HAVE_BUILTIN_ADD_OVERFLOW 1' '#define HAVE_BUILTIN_CLZ 1' '#define HAVE_BUILTIN_CTZ 1' \
+        '#define HAVE_BUILTIN_POPCOUNT 1' '#define HAVE_DLFCN_H 1' '#define HAVE_GETTID 1' '#define HAVE_PTHREAD_H 1' \
+        '#define HAVE_PTHREAD_SETNAME_NP_2 1' '#define HAVE_SPIRV_UNIFIED1_SPIRV_H 1' \
+        '#define HAVE_SPIRV_UNIFIED1_GLSL_STD_450_H 1' '#define HAVE_STRTOF_L 1' '#define HAVE_SYNC_ADD_AND_FETCH 1' \
+        '#define HAVE_SYNC_BOOL_COMPARE_AND_SWAP 1' > "$B/include/private/config.h"
+    printf '#define VKD3D_VCS_ID " (git %s)"\n' "$(echo $vkd3d_commit | cut -c1-12)" \
+        > "$B/include/private/vkd3d_version.h"
+    for h in vkd3d_d3dcommon vkd3d_d3dx9shader vkd3d_d3d10shader vkd3d_d3d10_1shader vkd3d_d3d11shader vkd3d_d3d12 vkd3d_d3d12sdklayers \
+             vkd3d_d3d12shader vkd3d_dxgibase vkd3d_dxgiformat vkd3d_dxgitype; do
+        widl -I"$S/include" -h -o "$B/include/$h.h" "$S/include/$h.idl"
+    done
+    "$D/nix/perl/bin/perl" "$S/libs/vkd3d-shader/make_spirv" "$S/include/private/spirv.core.grammar.json" \
+        > "$B/include/private/spirv_grammar.h"
+    for y in hlsl preproc; do
+        "$D/nix/bison/bin/bison" -d -o "$B/$y.tab.c" "$S/libs/vkd3d-shader/$y.y"
+        "$D/nix/flex/bin/flex" -o "$B/$y.yy.c" "$S/libs/vkd3d-shader/$y.l"
+    done
+    # One object per source, $J at a time.
+    ls "$S"/libs/vkd3d-common/*.c "$S"/libs/vkd3d-shader/*.c "$B"/*.tab.c "$B"/*.yy.c |
+        xargs -P "$J" -I{} sh -c 'i686-linux-gnu-clang -c -O2 -g -fPIC -pipe -w -D_GNU_SOURCE -D_WIN32_WINNT=0x0600 \
+            -DLIBVKD3D_SHADER_SOURCE -DVKD3D_DEBUG_ENV=VKD3D_SHADER_DEBUG \
+            -I"$1/include" -I"$1/include/private" -I"$2/include" -I"$2/include/private" -I"$1/libs/vkd3d-shader" \
+            -I"$2" -I"$3/src/dxvk/include/spirv/include" -I"$3/src/dxvk/include/vulkan/include" -o "$2/obj/$(basename "$0" .c).o" "$0"' {} "$S" "$B" "$D"
+    i686-linux-gnu-clang -shared -o "$D/vkd3d/lib/libvkd3d-shader.so.1" -Wl,-soname,libvkd3d-shader.so.1 \
+        -Wl,--version-script="$S/libs/vkd3d-shader/vkd3d_shader.map" "$B"/obj/*.o -lm -lpthread -ldl
+    ln -sf libvkd3d-shader.so.1 "$D/vkd3d/lib/libvkd3d-shader.so"
+    cp "$S/include/vkd3d_shader.h" "$S/include/vkd3d_types.h" "$D/vkd3d/include/"
+}
+
 for s in $steps; do
     case $s in
     nix) step_nix ;;
-    sdl3 | dxvk | ffmpeg) toolchains; "step_$s" ;;
+    sdl3 | dxvk | ffmpeg | vkd3d) toolchains; "step_$s" ;;
     *) echo "port/deps/build.sh: unknown step $s" >&2; exit 1 ;;
     esac
 done

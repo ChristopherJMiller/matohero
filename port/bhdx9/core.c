@@ -2,13 +2,10 @@
  *
  * - D3DXCreateBuffer: a zero-filled heap blob (ID3DXBuffer), as d3dx9's.
  * - D3DXCreateFontA: a font object the game only releases (it draws its own text, NuQFnt).
- * - D3DXCreateEffectCompiler: a compiler whose CompileEffect fails (E_NOTIMPL) and leaves the
- *   output alone, as Wine's d3dx9 does, which is what the smoke references were made with. Its only
- *   caller, ShaderGenCompile (shadergen.cpp, the faceon effect), then passes the 128 zero bytes of the
- *   buffer it made before to D3DXCreateEffect, which fails, and PCEFFECT::Create carries on without
- *   the effect. L2 builds the effect from vkd3d-shader output.
- * - D3DXCompileShader: fails with an error buffer (its caller, nushaderobject_pc.cpp, reads the
- *   errors unconditionally), no code and no constant table. L2 compiles with vkd3d-shader.
+ * - D3DXCreateEffectCompiler: a compiler that keeps the effect's text for CompileEffect
+ *   (bhdx9_compile_effect, compile.c). Its only caller is ShaderGenCompile (shadergen.cpp, the
+ *   faceon effect).
+ * The effects, D3DXCompileShader and the constant tables are in wine/ and compile.c (L2).
  *
  * Objects are C structs whose first member points at the interface's functions in order (the
  * Itanium C++ layout of d3dx9_api.h's classes; `this` first, cdecl). A cdecl caller removes its own
@@ -131,14 +128,21 @@ HRESULT WINAPI D3DXCreateFontA(void *device, int height, UINT width, UINT weight
 }
 
 /* ID3DXEffectCompiler: IUnknown, ID3DXBaseEffect's 54 methods, SetLiteral, GetLiteral,
- * CompileEffect (slot 59), CompileShader. */
+ * CompileEffect (slot 59), CompileShader. The compiler keeps the source; compile.c compiles it. */
 
-static HRESULT compiler_compile_effect(bh_object *self, DWORD flags, void **effect, void **errors) {
-    BH_STUB("(%#lx) = E_NOTIMPL (L2)", flags);
-    if (errors != NULL) {
-        *errors = NULL;
-    }
-    return E_NOTIMPL_;
+typedef struct {
+    bh_object o;
+    UINT size;
+    char text[];
+} bh_compiler;
+
+HRESULT bhdx9_compile_effect(const char *src, UINT size, DWORD flags, void **effect, void **errors);
+
+static HRESULT compiler_compile_effect(bh_compiler *self, DWORD flags, void **effect, void **errors) {
+    HRESULT hr = bhdx9_compile_effect(self->text, self->size, flags, effect, errors);
+
+    BH_STUB("(%#lx) = %#lx", flags, (unsigned long)hr);
+    return hr;
 }
 
 static const void *compiler_vtbl[61];
@@ -156,28 +160,17 @@ HRESULT WINAPI D3DXCreateEffectCompiler(const char *src, UINT src_len, const voi
         compiler_vtbl[59] = (void *)compiler_compile_effect;
         compiler_vtbl[0] = (void *)obj_query_interface;
     }
-    *compiler = new_object(sizeof(bh_object), compiler_vtbl);
+    bh_compiler *c = new_object(sizeof(bh_compiler) + src_len + 1, compiler_vtbl);
+
+    *compiler = c;
     if (errors != NULL) {
         *errors = NULL;
     }
     BH_STUB("(%u bytes, %#lx) = S_OK, %p", src_len, flags, *compiler);
-    return *compiler != NULL ? S_OK : E_OUTOFMEMORY_;
-}
-
-HRESULT WINAPI D3DXCompileShader(const char *src, UINT src_len, const void *defines, void *include,
-                                 const char *function, const char *profile, DWORD flags, void **shader, void **errors,
-                                 void **constants) {
-    char message[160];
-
-    snprintf(message, sizeof(message), "bhdx9: D3DXCompileShader(%s, %s): no HLSL compiler yet (L2: vkd3d-shader)",
-             function != NULL ? function : "", profile != NULL ? profile : "");
-    BH_STUB("(%u bytes, \"%s\", \"%s\", %#lx) = D3DERR_INVALIDCALL, with errors", src_len, function, profile, flags);
-    *shader = NULL;
-    if (errors != NULL) {
-        *errors = text_buffer(message);
+    if (c == NULL) {
+        return E_OUTOFMEMORY_;
     }
-    if (constants != NULL) {
-        *constants = NULL;
-    }
-    return D3DERR_INVALIDCALL;
+    memcpy(c->text, src, src_len);
+    c->size = src_len;
+    return S_OK;
 }

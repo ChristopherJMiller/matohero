@@ -109,6 +109,44 @@ static int inside(const char *path, const char *dir) {
     return strncmp(real_path, real_dir, n) == 0 && (real_path[n] == '\0' || real_path[n] == '/');
 }
 
+/* The installer's language folders. BIONICLE Heroes.msi installs some files from per-language source folders
+ * whose target is their parent ("." in the Directory table: Movies' NEW_DIRECTORY14 is ".:files_EFIGSD"), so on
+ * Windows the localized intro is Movies\Bionicle_IntroV3_PC_1109.bik, which is the path the game asks for (it
+ * knows nothing of languages there). msiextract, which made run/game, puts them in the source folders instead
+ * (Movies/files_EFIGSD/...). So a read the game folder can't satisfy looks in the same folder's files_<set>
+ * folders, BH_LANGUAGE_SET's first (default EFIGSD, the set this tree's bionicle.dat is). Returns 1 if found. */
+static int resolve_language_folder(const char *game, const char *rel, char *out, size_t size) {
+    const char *set = getenv("BH_LANGUAGE_SET");
+    char dir_rel[PATH_MAX], dir[PATH_MAX], try_rel[PATH_MAX], wanted[64];
+    const char *slash = strrchr(rel, '/'), *name = slash != NULL ? slash + 1 : rel;
+    struct dirent *e;
+    DIR *d;
+    int pass, found = 0;
+
+    snprintf(dir_rel, sizeof(dir_rel), "%.*s", slash != NULL ? (int)(slash - rel) : 0, rel);
+    if (!resolve(game, dir_rel[0] != '\0' ? dir_rel : ".", dir, sizeof(dir))) {
+        return 0;
+    }
+    snprintf(wanted, sizeof(wanted), "files_%s", set != NULL ? set : "EFIGSD");
+    for (pass = 0; pass < 2 && !found; pass++) {
+        if ((d = opendir(dir)) == NULL) {
+            return 0;
+        }
+        while (!found && (e = readdir(d)) != NULL) {
+            if (pass == 0 ? strcasecmp(e->d_name, wanted) != 0 : strncasecmp(e->d_name, "files_", 6) != 0) {
+                continue;
+            }
+            snprintf(try_rel, sizeof(try_rel), "%s/%s", e->d_name, name);
+            found = resolve(dir, try_rel, out, size);
+        }
+        closedir(d);
+    }
+    if (found) {
+        bh_port_log("\"%s\": installed from the language folder, \"%s\"", rel, out);
+    }
+    return found;
+}
+
 char *bh_path_native(const char *path, int for_write, char *out, size_t size) {
     const char *game = getenv("BH_GAME_DIR");
     char rel[PATH_MAX];
@@ -124,7 +162,13 @@ char *bh_path_native(const char *path, int for_write, char *out, size_t size) {
         return out;
     }
     /* Reading something the current directory doesn't have: the game's copy. */
-    resolve(game, rel, out, size);
+    if (!resolve(game, rel, out, size)) {
+        char alt[PATH_MAX];
+
+        if (resolve_language_folder(game, rel, alt, sizeof(alt))) {
+            snprintf(out, size, "%s", alt);
+        }
+    }
     return out;
 }
 

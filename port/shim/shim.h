@@ -37,4 +37,10 @@ int bh_close_sync(void *handle);
 #define ERROR_NOT_ENOUGH_MEMORY 8L
 #define ERROR_NEGATIVE_SEEK 131L
 
+/* dinput.c: SDL's keyboard and mouse events (port/sdl/events.c) for the DirectInput devices. */
+void bh_dinput_key(int scancode, int down);
+void bh_dinput_mouse_motion(float dx, float dy);
+void bh_dinput_mouse_wheel(float dy);
+void bh_dinput_mouse_button(int button, int down);
+
 #endif

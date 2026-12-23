@@ -5,9 +5,11 @@
 #   port/deps/run.sh OUT SECONDS [SHOT_SECONDS...] [-- GAME_ARGS...]
 #
 # OUT gets log.txt (the game's and the port's output), bionicle_d3d9.log (DXVK's), shot-T.png (the screen T
-# seconds in) and user/ (BH_USER_DIR: saves, config). The game is stopped after SECONDS. The game folder is
+# seconds in), user/ (BH_USER_DIR: saves, config) and DXVK's shader cache (DXVK_SHADER_CACHE_PATH, default OUT
+# rather than ~/.cache/dxvk). The game is stopped after SECONDS. The game folder is
 # BH_GAME_DIR (default run/game, read only). BH_WINDOWED (default 1) asks for a window rather than full screen,
-# BH_KEEP_ACTIVE (default 1) keeps the game running when the window loses the focus.
+# BH_KEEP_ACTIVE (default 1) keeps the game running when the window loses the focus, BH_NUCONFIG (below) seeds
+# the user folder's nuconfig.txt. OUT/display names the private display (for xdotool).
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 D=${BH_DEPS:-$root/build/deps}
@@ -25,6 +27,7 @@ mkdir -p "$out/user" "$out/cwd"
 out=$(cd "$out" && pwd)
 unset DISPLAY WAYLAND_DISPLAY
 display=:$((90 + $(od -An -N1 -tu1 /dev/urandom) % 100))
+echo "$display" > "$out/display"
 Xvfb "$display" -screen 0 1024x768x24 -nolisten tcp > "$out/xvfb.log" 2>&1 &
 xvfb=$!
 trap 'kill $xvfb 2>/dev/null || true' EXIT
@@ -36,10 +39,16 @@ if [ ! -e "$BH_GAME_DIR/bionicle.dat" ]; then
     exit 1
 fi
 export BH_WINDOWED=${BH_WINDOWED:-1} BH_KEEP_ACTIVE=${BH_KEEP_ACTIVE:-1}
+# BH_NUCONFIG: a nuconfig.txt for the user folder (the game reads the user's before the game folder's), to
+# run with the settings of another install (the Wine prefix's: NU_PCSHADERVER 4, 1024x768).
+if [ -n "$BH_NUCONFIG" ]; then
+    mkdir -p "$out/user/EIDOS/BIONICLE Heroes"
+    cp "$BH_NUCONFIG" "$out/user/EIDOS/BIONICLE Heroes/nuconfig.txt"
+fi
 export VK_DRIVER_FILES=$D/nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json
 export VK_ICD_FILENAMES=$VK_DRIVER_FILES
 export LD_LIBRARY_PATH=$D/nix/vulkan-loader/lib:$D/nix/x11/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
-export DXVK_WSI_DRIVER=SDL3 DXVK_LOG_PATH=$out
+export DXVK_WSI_DRIVER=SDL3 DXVK_LOG_PATH=$out DXVK_SHADER_CACHE_PATH=${DXVK_SHADER_CACHE_PATH:-$out}
 
 cd "$out/cwd"
 "$root/build-linux/bionicle" "$@" > "$out/log.txt" 2>&1 &
@@ -50,12 +59,18 @@ while [ "$t" -lt "$seconds" ] && kill -0 $game 2>/dev/null; do
     t=$((t + 1))
     for s in $shots; do
         if [ "$s" = "$t" ]; then
-            xwd -root -silent -display "$display" | magick xwd:- "$out/shot-$t.png" || true
+            timeout 20 xwd -root -silent -display "$display" | magick xwd:- "$out/shot-$t.png" || true
         fi
     done
 done
 if kill -0 $game 2>/dev/null; then
     kill $game
     echo "killed after ${seconds}s" >> "$out/log.txt"
+    # A game stuck in the driver (a lost device) may not stop on SIGTERM.
+    for i in 1 2 3 4 5; do
+        kill -0 $game 2>/dev/null || break
+        sleep 1
+    done
+    kill -9 $game 2>/dev/null || true
 fi
 wait $game || echo "exit status $?" >> "$out/log.txt"

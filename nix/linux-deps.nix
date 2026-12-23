@@ -7,6 +7,9 @@
 # - Build time: meson and glslang (DXVK), pkg-config, the X11 headers (the x86_64 ones: the same files) and the
 #   sources of SDL3 and FFmpeg as nixpkgs pins them. DXVK 3.2.1 isn't in nixpkgs (dxvk_2 is 2.7.1): its
 #   source is git's, at a checked commit (port/deps/build.sh).
+# - vkd3d-shader (bhdx9's HLSL compiler, L2): its source is git's too (the tag nixpkgs' vkd3d 2.1 builds),
+#   built by port/deps/build.sh without autotools; it needs bison and flex (the HLSL and preprocessor
+#   parsers) and perl with JSON (the SPIR-V grammar table). widl (its IDL headers) is Wine's, in the dev shell.
 { pkgs }:
 let
   i686 = pkgs.pkgsi686Linux;
@@ -29,4 +32,7 @@ pkgs.linkFarm "bh-linux-deps" {
   pkg-config = pkgs.pkg-config;
   sdl3-src = pkgs.sdl3.src;
   ffmpeg-src = pkgs.ffmpeg-headless.src;
+  bison = pkgs.bison;
+  flex = pkgs.flex;
+  perl = pkgs.perl.withPackages (p: [ p.JSON ]);
 }
