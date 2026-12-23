@@ -213,11 +213,12 @@ machine-wide lock and exit 75 with the holder's command line when busy. A hook t
 it across install and run:
 
 ```sh
-tools/gamelock sh -c 'tools/hook.py --trace --install && tools/rungame --headless=125 --keys "…"'
+tools/gamelock sh -c 'tools/hook.py --trace --install && tools/rungame --headless=40'
 tools/gamelock --wait …        # queue instead of failing
 ```
 
-(The smoke test's keys are in [running.md](running.md).)
+(tools/smoke.py takes the lock itself and queues; `tools/smoke.py --quick` is the short hook test,
+[running.md](running.md). Fixed `--keys` boot timelines are out of step since the intro plays, route1.)
 
 **Ghidra.** Headless runs on one project queue on `ghidra/.bh-lock` instead of failing,
 and each takes a job slot.

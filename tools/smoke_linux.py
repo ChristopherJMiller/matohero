@@ -5,50 +5,32 @@
     tools/smoke_linux.py [--exe build-linux/bionicle] [--out DIR] [--ref DIR] [--wait]
 
 The route, its checkpoints and their checks are tools/smoke.py's (imported, so they follow it);
-only the driver differs.  There is no hook trace on Linux, so the route's trace waits sleep their
-`fallback` seconds, as the unhooked reference run does, and the boot keeps the original's timing
-(the hub's day/night cycle colours every scene checkpoint, docs/running.md): the logo plays out,
-the intro (which the Wine install lacks: run/game has it only in Movies/files_EFIGSD) is skipped as
-soon as it opens, and the original's fixed key sequence starts TITLE_TO_KEYS seconds after the
-title shows (BOOT_KEYS_AT 112 less the title's 80 s there), each screen checked from a screenshot
-before the next key (title and main menu by their text band against the references, the save
-screens by being dark): a lost key is pressed again instead of sending the route into the save
-slots.  The save prompt is cancelled as in the original's timeline (Down to Cancel, Return, Up to
-Yes, Return); the session discards saves anyway (BH_NO_SAVES).
+only the driver differs.  The boot is smoke.boot_by_screens, as in the Wine runs: the movies play
+out, the keys come at fixed times after the title's music starts (smoke.MusicWatch on run/game's music
+folder, counting only this session's game: BH_RUN_MARK in its environment), each sent only when a
+screenshot shows the screen it is meant for, so the hub's day/night cycle (docs/running.md) is in the
+references' phase at every checkpoint and a lost key cannot reach a save slot (the session discards
+saves anyway: BH_NO_SAVES).
 
-Each checkpoint is compared with the references (default the main tree's build/smoke-ref: the
+Each checkpoint is compared with the references (default this tree's build/smoke-ref, as smoke.py's: the
 original under Wine) by smoke.check(); OUT gets the screenshots, steps.log, results.txt and
 cmp/NAME.png (Linux left, reference right).  Exit status 0 = all pass.
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
 import sys
 import time
+import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import smoke  # noqa: E402
 
 PLAYGAME = os.path.join(HERE, "playgame")
-TITLE_AT = 80          # the original under Wine: the title is up about 80 s after the start
-KEYS_AT = getattr(smoke, "BOOT_KEYS_AT", 112)
-SETTLE = getattr(smoke, "BOOT_SETTLE", 14)
-TITLE_TO_KEYS = KEYS_AT - TITLE_AT
-TITLE_CROP = "120x60+100+110"  # the title's text band in the 320x240 reduction (smoke.MENU_CROP)
-
-
-def title_distance(png, ref):
-    """smoke.menu_distance on the title's text band only (the hub behind it outweighs the text)."""
-    masks = []
-    for src in (png, ref):
-        masks.append(src + ".band.png")
-        smoke.im(src, "-resize", "320x240!", "-crop", TITLE_CROP, "+repage", "-colorspace", "gray", "-lat",
-                 "7x7-8%", masks[-1])
-    diff = float(smoke.im("compare", "-metric", "AE", masks[0], masks[1], "null:").split()[0])
-    total = smoke.white(masks[0]) + smoke.white(masks[1])
-    return diff / total if total else 1.0
+SETTLE = smoke.BOOT_SETTLE
 
 
 def pg(*args, check=True):
@@ -62,6 +44,7 @@ class Run:
     def __init__(self, out):
         self.out = out
         self.t0 = time.time()
+        self.route0 = None
 
     def log(self, msg):
         with open(os.path.join(self.out, "steps.log"), "a") as f:
@@ -75,68 +58,23 @@ class Run:
         pg("shot", path)
         return path
 
-    def gamelog(self):
-        play = os.environ.get("BH_PLAY_DIR") or os.path.join(smoke.ROOT, "run/play-linux")
-        try:
-            with open(os.path.join(play, "game.log"), errors="replace") as f:
-                return f.read()
-        except OSError:
-            return ""
-
-    def screen(self, name="boot"):
-        """What the screen shows: dark (the save screens), title, menu (the main menu), or other."""
-        png = self.shot(name)
-        mean, sd = smoke.stats(png)
-        if mean < 0.06:
-            return "dark"
-        d = {k: title_distance(png, os.path.join(REFDIR, ref)) for k, ref in
-             (("title", "17-title.png"), ("menu", "18-main-menu.png")) if os.path.exists(os.path.join(REFDIR, ref))}
-        best = min(d, key=d.get) if d else None
-        return best if best and d[best] <= 0.08 else "other"
-
     def boot(self, step):
-        """Logo, intro skipped, title, then the original's keys at the original's pace, each screen checked
-        before the next key (a lost key must not send the route into the save slots)."""
-        deadline = time.time() + step.get("timeout", 300)
-        while time.time() < deadline and "Bionicle_IntroV3" not in self.gamelog():
-            time.sleep(0.5)
-        for _ in range(10):  # skip the intro (the Wine install has none: the original goes straight on)
-            pg("key", "Return", "0.2")
-            time.sleep(1.5)
-            if "BinkClose" in self.gamelog().split("Bionicle_IntroV3", 1)[-1]:
-                break
-        self.log("boot: intro skipped")
-        t_title = None
-        while time.time() < deadline and t_title is None:
-            if self.screen() == "title":
-                t_title = time.time()
-            else:
-                time.sleep(1)
-        self.log("boot: title" if t_title else "boot: title not seen (TIMEOUT)")
-        time.sleep(max(0.0, (t_title or time.time()) + TITLE_TO_KEYS - time.time()))
-        # Press any button (again if the attract movie had started, or the key was lost), then New Game.
-        for want, key, gap in (("menu", "Return", 4), ("dark", "Return", 6)):
-            for attempt in range(4):
-                pg("key", key)
-                self.log("boot: %s" % key)
-                time.sleep(gap)
-                seen = self.screen()
-                if seen == want:
-                    break
-                self.log("boot: %s, not %s" % (seen, want))
-        # The save screen: Down to Cancel, Return; the prompt: Up to Yes, Return.
-        for key, gap in (("Down", 1), ("Return", 3), ("Up", 1), ("Return", 0)):
-            pg("key", key)
-            self.log("boot: %s" % key)
-            time.sleep(gap)
-        t_last = time.time()
-        while time.time() < t_last + 40 and self.screen() == "dark":
-            time.sleep(1)
-        self.log("boot: level" if self.screen() != "dark" else "boot: still dark (TIMEOUT)")
+        """smoke.boot_by_screens through playgame, then BOOT_SETTLE after the last key."""
+        t_last = smoke.boot_by_screens(lambda: smoke.title_anchor(os.path.join(self.out, "music.log")),
+                                       lambda path: pg("shot", path), lambda key: pg("key", key), self.log,
+                                       REFDIR, step.get("timeout", 420), self.out)
+        with open(os.path.join(self.out, "anchor.json"), "w") as f:
+            json.dump({"t0": self.t0, "title": smoke.title_anchor(os.path.join(self.out, "music.log"))}, f)
+        if t_last is None:
+            self.log("boot: TIMEOUT")
+            return
         time.sleep(max(0.0, t_last + SETTLE - time.time()))
+        self.route0 = t_last + SETTLE
+        self.log("boot: done")
 
     def step(self, i, step):
         k = step["k"]
+        smoke.on_schedule(smoke.ROUTE, i, self.route0)  # the Wine runs' times after the boot
         if k == "boot":
             self.boot(step)
         elif k == "tap":
@@ -151,6 +89,9 @@ class Run:
             self.log("%d move %s,%s x%s" % (i, step["dx"], step["dy"], step.get("n", 1)))
         elif k == "sleep":
             time.sleep(step["s"])
+        elif k == "face":
+            smoke.face_prompt(lambda path: pg("shot", path), lambda dx, n: pg("mouse", "rel", str(dx), "0", str(n)),
+                              lambda m: self.log("%d %s" % (i, m)), REFDIR, self.out)
         elif k == "at":
             time.sleep(max(0.0, self.t0 + step["t"] - time.time()))
         elif k == "wait":  # no hook trace on Linux: the unhooked run's fallback
@@ -174,7 +115,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--exe", help="default: this tree's build-linux/bionicle")
     ap.add_argument("--out", default=os.path.join(smoke.BASE, "build/smoke-linux"))
-    ap.add_argument("--ref", default=os.path.join(smoke.ROOT, "build/smoke-ref"))
+    ap.add_argument("--ref", default=smoke.REFDIR, help="default: this tree's build/smoke-ref (smoke.py's)")
     ap.add_argument("--wait", action="store_true", help="queue for the Linux session lock")
     a = ap.parse_args()
     REFDIR = smoke.REFDIR = os.path.abspath(a.ref)
@@ -182,6 +123,10 @@ def main():
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
     run = Run(out)
+    mark = uuid.uuid4().hex
+    os.environ["BH_RUN_MARK"] = mark  # the game inherits it: MusicWatch counts only its opens
+    watch = smoke.MusicWatch(os.path.join(out, "music.log"), "BH_RUN_MARK=" + mark)
+    watch.start()
     start = ["start"] + (["--exe", a.exe] if a.exe else []) + (["--wait"] if a.wait else [])
     while True:
         r = subprocess.run([PLAYGAME, "start", "--linux", *start[1:]], capture_output=True, text=True)
@@ -205,9 +150,10 @@ def main():
         status = pg("status", check=False)
         crash = pg("log", "1", check=False)
         pg("stop", check=False)
+        watch.stop()
     results = smoke.check(out)
     compare_images(out, smoke.CHECKPOINTS)
-    lines = ["route steps done: %d of %d; %s" % (reached, len(smoke.ROUTE), status)]
+    lines = ["route steps done: %d of %d; %s" % (reached, len(smoke.ROUTE), status), "  " + smoke.phase_summary(out)]
     failed = reached < len(smoke.ROUTE)
     for name, ok, detail in results:
         if detail == "no screenshot":

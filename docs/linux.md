@@ -439,7 +439,8 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   `files_EFIGSD`, the data folder's, the outro's, `files_UK` and the rest) the target `.`, the parent itself,
   with the source name after the `|` (`.:FILES_~1|files_EFIGSD`), and the components carry the language
   conditions. So the installed game has `Movies/Bionicle_IntroV3_PC_1109.bik`, and the game only ever asks
-  for `movies\X`; msiextract (tools/extract_orig.py) kept the source folders. port/shim/path.c looks in a
+  for `movies\X`; msiextract (tools/extract_orig.py) kept the source folders (fixed by route1: extract_orig.py
+  now moves them where the installer puts them, from the MSI's Directory table). port/shim/path.c looks in a
   `files_<BH_LANGUAGE_SET, default EFIGSD>` subfolder, then any `files_*`, when a read under the game folder
   misses, which is where the installer would have put the file.
 - vkd3d-shader 2.1 can't write all of an fx_2_0 effect from text: `VertexShader` and `PixelShader` are
@@ -520,10 +521,11 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   window; a `windowfocus` sent before the window is viewable is lost, and the game then ignores every key
   (the logo can't be skipped). playgame --linux focuses the window once it is visible and again before
   each key (docs/running.md).
-- **The intro is not in the Wine install.** run/game has the localized intro only in
-  `Movies/files_EFIGSD`, so the original under Wine (the smoke references) goes from the logo straight to
-  the title, while the Linux build finds it (1.14) and plays its 88 s. The Linux smoke runner skips it as
-  soon as it opens, to keep the references' timing (the hub's day/night cycle).
+- **The intro is not in the Wine install** (until route1, 2026-12-23). run/game had the localized intro only
+  in `Movies/files_EFIGSD`, so the original under Wine went from the logo straight to the title, while the
+  Linux build found it (1.14) and played its 88 s. route1 moved it to `Movies/` in run/game and orig/game
+  and taught tools/extract_orig.py the MSI's layout (docs/running.md, "What setup does"); now both play it,
+  and the smoke runners let it play out (the boot's keys follow the title music, smoke.py `MusicWatch`).
 - **No save by accident:** `BH_NO_SAVES=1` makes port/shim/path.c send writes of `savegame.bin` and
   `code.bin` to /dev/null (test runs; playgame --linux sets it). A failed `fopen` would not do:
   `saveloadASSave` writes through it unchecked, as the original, and the game crashed (seen once).

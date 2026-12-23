@@ -2,37 +2,44 @@
 """Scripted gameplay smoke test: boot, play into the first level, move/fight/pause, and
 check what the screen and the hook trace show.  See docs/running.md ("Smoke route").
 
-    tools/smoke.py [--also LIST] [--skip LIST] [--original | --exe PATH] [--out DIR] [--no-retry]
+    tools/smoke.py [--also LIST] [--skip LIST] [--original | --exe PATH] [--out DIR] [--no-retry] [--quick]
     tools/smoke.py --route route.json --explore       (development: trace snapshots)
 
 How it drives the game: tools/rungame (headless, muted, under tools/gamelock) is the
 launcher.  Its --keys option only taps keys at whole seconds, so this script puts a shim
-`xdotool` first on PATH.  rungame's key slots "1:S0 2:S1 ..." each run one route step
-(the shim, a mode of this file): hold keys or mouse buttons for a given time, wait until a
-hook-trace counter has risen (the game reached a state), sleep, or grab a checkpoint
-screenshot.  The slots are only the order: a step that waits delays the later ones, so the
-route follows the game's real speed (a loaded machine stretches the intro by 20 s).
+`xdotool` first on PATH, and rungame's first key slot ("1:ALL") runs the whole route in the
+shim (a mode of this file): the boot (keys at fixed times after the title music, each checked
+from a screenshot: boot_by_screens), then each step on its schedule (schedule()): hold keys or
+mouse buttons for a given time, move the mouse, turn until the shop's prompt shows (FACE),
+sleep, or grab a checkpoint screenshot.  The schedule pins the hub's day/night phase at every
+checkpoint (docs/running.md, "What drives it").
 
 Checkpoints compare screenshots (the game's picture: tools/gamesettings.py's resolution, which fills
 the virtual desktop) against references
 in build/smoke-ref/ (made by `--original --update-ref`, the unhooked exe) by mean absolute
 pixel difference on a 64x48 reduction, and against simple conditions (a level frame
 is not blank; the HUD hearts are there); scene frames also by colour (4x3 cells, COLOUR_MAX:
-the hub's day/night cycle makes the boot timing matter, see BOOT_KEYS_AT).  Exit status 0 = all
-pass.  `--exe PATH` runs another exe (our build/Bionicle.exe) unhooked the same way.
+the hub's day/night cycle makes the boot timing matter, see TITLE_MUSIC).  Exit status 0 = all
+pass.  `--exe PATH` runs another exe (our build/Bionicle.exe) unhooked the same way: every mode
+plays the same route at the same times (boot_by_screens; no trace waits).
 
 A hooked run first makes sure the main tree's build/counted.json, what tools/hook.py may hook,
 counts the current build, and reruns tools/progress.py --no-write (about 8 minutes) when it
 doesn't (refresh_counted; its output in OUT-counted.log).
 """
 import argparse
+import ctypes
 import json
 import os
 import re
+import select
 import shutil
+import struct
 import subprocess
 import sys
+import threading
 import time
+import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -93,6 +100,11 @@ def MV(dx, dy, n):
     return {"k": "move", "dx": dx, "dy": dy, "n": n}
 
 
+def FACE():
+    """Turn until the "Enter Shop" prompt shows (face_prompt)."""
+    return {"k": "face"}
+
+
 # name -> (kind, args): what each checkpoint screenshot must show.
 #   "scene": a rendered 3D frame (not blank: standard deviation and mean in range)
 #   "menu":  a menu screen: its bright text pixels match the reference's (needs build/smoke-ref)
@@ -104,37 +116,27 @@ def CP(name, kind):
     return SHOT(name)
 
 
-def SHOP(name):
-    # CShopRoom::Process (once per frame in the shop). The trace counts calls between hooked
-    # functions too (hook.py routes the DLL's own call sites through the counters, 2026-12-04),
-    # so a wait's function may have hooked callers; it must not be inlined into them.
-    return W("CShopRoom::Process", 30, timeout=20, fallback=10, abs=False)
-
-
 ROUTE = [
-    {"k": "boot", "timeout": 300},                       # title -> New Game -> cancel save -> level
+    {"k": "boot", "timeout": 420},   # the movies, the title, New Game, cancel the save prompt (boot_by_screens)
     S(2), CP("01-level", "scene"),
-    # The level is the hub.  Walk its ledges (the legs below are timed holds: the path is
-    # repeatable to within a few metres), shooting, constructing, switching Toa and the canister
-    # HUD on the way; Lego studs on the route are collected (HUD counter 50..600).
-    H("Down+mouse1", 3000), H("Down+mouse1", 3000), T("Control_R"), H("Right+mouse1", 3000),
-    H("Right", 3000), T("mouse3"), MV(20, 0, 20), H("Down+mouse1", 3000), H("Down", 3000),
-    T("KP_0"), H("mouse1", 1500), MV(20, 0, 20), H("Down+mouse1", 3000), MV(20, 0, 20),
-    H("Down", 3000), T("KP_0"), H("Left+mouse1", 3000), H("Left", 3000), T("Control_R"),
-    CP("02-hub-ledges", "scene"),
-    W("PickupManager::AddLegoCount", 4, timeout=30, fallback=1),
-    H("Up", 3000), H("Up", 3000), MV(-20, 0, 20), H("Up", 3000), H("Up", 3000),
-    H("Up+mouse1", 3000), H("Up", 3000), MV(20, 0, 20), H("Up", 3000), H("Up", 3000),
-    MV(20, 0, 20), H("Up", 3000), H("Up", 3000), MV(-20, 0, 20), H("Up", 3000),
-    H("Up+mouse1", 3000), MV(-20, 0, 20), H("Up", 3000), H("Up", 3000), MV(0, 10, 10),
-    H("Up", 3000), H("Left", 3000),
-    # the "Enter Shop" button: shoot it (a shoot icon shows), then browse the shop: arrows move,
-    # mouse1 selects (on an item the 700 studs cannot pay for: runs CanBuy and the refusal;
-    # nothing is bought, nothing saved), Esc leaves
+    # The level is the hub, the Toa at its spawn.  Nothing before the shop turns or moves the Toa except
+    # the walk itself (route1, 2026-12-23): at 1024x768 the old tour of the ledges (timed holds and mouse
+    # turns, shooting on the way) drifted, and the original itself left it.  In place first: the
+    # canister HUD and a change of Toa.
+    T("Control_R"), S(2), T("KP_0"), S(3),
+    # The shop is straight behind the spawn: walk backwards, no turn (so no mouse error: Wine's and the
+    # port's turns differ by tens of degrees for the same moves), 12 s, into the "Enter Shop" spot.
+    H("Down", 12000), CP("02-hub-shop-back", "scene"),
+    # Face the shop, about 180 degrees.  The "Enter Shop" prompt (fire: the shop) shows only when the Toa
+    # faces it: FACE turns in small steps until it does.
+    MV(20, 0, 30), FACE(),
+    # the shop: fire enters it, then browse: arrows move, mouse1 selects (on an item the studs cannot pay
+    # for: runs CanBuy and the refusal; nothing is bought, nothing saved), Esc leaves
     CP("03-shop-door", "scene"),
-    H("mouse1", 1500), SHOP("shop"), S(3), CP("04-shop", "scene"),
+    H("mouse1", 1500), S(6), CP("04-shop", "scene"),
     T("Right"), S(1), T("Right"), S(1), T("mouse1"), S(2), T("Down"), S(1), T("Left"), S(1),
     T("Down"), S(1), T("Up"), S(1), T("Right"), S(1), T("Up"), S(1),
+    # Leaving the shop puts the Toa at a fixed place facing it, whatever happened before.
     T("Escape"), S(3), CP("05-shop-left", "scene"),
     # back in the hub: change Toa, construct, wheel, shoot
     T("KP_0"), S(1), T("mouse3"), T("mouse4"), T("mouse5"), H("mouse1", 1500),
@@ -149,7 +151,11 @@ ROUTE = [
     T("Down"), T("Return"), S(2), CP("13-movements", "menu"), T("Escape"), S(1),
     T("Escape"), S(1), T("Escape"), S(2), CP("14-pause-again", "menu"),
     T("Return"), S(3), CP("15-resumed", "scene"),
-    H("Up+mouse1", 2500), MV(20, 0, 15), H("Up", 2000),
+    # The ledges beside the shop, for the code they run (shooting things, constructing, changing Toa,
+    # strafing, the canister HUD, studs; hooked runs count it): no checkpoint depends on where it ends.
+    MV(20, 0, 20), H("Up+mouse1", 3000), T("mouse3"), H("Up", 2000), T("KP_0"),
+    H("Left+mouse1", 3000), T("Control_R"), H("Right+mouse1", 3000), H("Down+mouse1", 3000),
+    T("mouse4"), H("Down", 2000), T("mouse3"), H("mouse1", 1500),
     # quit to the title (the prompt's default is Cancel: Up selects Quit)
     T("Escape"), S(2), T("Down"), T("Down"), T("Return"), S(2), CP("16-quit-prompt", "menu"),
     T("Up"), T("Return"), S(10), CP("17-title", "menu"),
@@ -218,12 +224,149 @@ def fresh(timeout=9):
     return read_trace()
 
 
-# The hub's day/night cycle (the level's DAY_NIGHT: 160 s of day, sunset, night and dawn tints
-# and lights) colours every scene checkpoint, so all runs keep the original's boot timing: the
-# first key BOOT_KEYS_AT s after rungame starts (the title is up at about 80 s), the route's first
-# step BOOT_SETTLE s after the last key (Yes on the cancel prompt; the level is up ~2 s after it).
-BOOT_KEYS_AT = 112
+# The hub's day/night cycle (the level's DAY_NIGHT: 160 s of day, sunset, night and dawn tints and
+# lights) colours every scene checkpoint.  Its timer (DayNightStuff::StateTimers, counted down by
+# FRAMETIME, the real frame time, in DayNightStuff::Process) starts when the hub loads behind the title
+# (DayNightStuff::Init from the LevelManager's constructor); New Game's soft reset keeps it running; it
+# runs at the title (DemoPan) and stops in blocking menus (Game.Field3c0).  So the phase at a
+# checkpoint is the time since the title came up, less the time in blocking menus.  Every run pins it
+# the same way (route1, 2026-12-23): the boot's keys at fixed times after the title's music starts
+# (TITLE_MUSIC, the anchor: MusicWatch), the route's first step BOOT_SETTLE s after the last key, and a
+# route without waits that depend on the mode (no trace waits).
+TITLE_MUSIC = "Titles.wgt"
+# (seconds after the anchor, the screen it must be on, key): title -> main menu -> New Game -> the save
+# screen -> Escape: "cancel the save?" -> Up (Yes) -> Return: the hub.  The title's attract movie starts
+# about 28 s after the title; Return on a save slot would save, so the boot never presses Return there.
+BOOT_PLAN = [(6, "title", "Return"), (10, "menu", "Return"), (15, "save", "Escape"), (18, "cancel", "Up"),
+             (20, "cancel-yes", "Return")]
 BOOT_SETTLE = 14
+MUSIC_DIR = os.path.join(ROOT, "run/game/Audio/_Music")
+
+
+class MusicWatch(threading.Thread):
+    """Logs this run's game opening music streams (MUSIC_DIR's .wgt files) to `path`, one line each:
+    "UNIX-TIME NAME".  Titles.wgt opens when the title comes up (the boot's anchor); Hub_Day/Hub_Night
+    follow the hub's day/night cycle (a check on the phase).  Another unit's game (a Wine session, a Linux
+    one) reads the same files, so an open counts only when a process that has the file open carries
+    `mark` (NAME=VALUE) in its environment; the others are logged with "?" (owner unknown: closed
+    again before the look) or "other"."""
+    IN_OPEN = 0x20
+
+    def __init__(self, path, mark, folder=MUSIC_DIR):
+        super().__init__(daemon=True)
+        self.path, self.mark, self.folder = path, mark.encode(), folder
+        self.libc = ctypes.CDLL(None, use_errno=True)
+        self.fd = self.libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+        if self.fd < 0 or self.libc.inotify_add_watch(self.fd, folder.encode(), self.IN_OPEN) < 0:
+            raise OSError(ctypes.get_errno(), "inotify on " + folder)
+        self.done = False
+
+    def owner(self, name):
+        target = os.path.join(self.folder, name)
+        other = False
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                fds = os.listdir("/proc/%s/fd" % pid)
+                if not any(os.readlink("/proc/%s/fd/%s" % (pid, fd)) == target for fd in fds):
+                    continue
+                with open("/proc/%s/environ" % pid, "rb") as f:
+                    if self.mark in f.read().split(b"\0"):
+                        return "ours"
+                other = True
+            except OSError:
+                continue
+        return "other" if other else "?"
+
+    def run(self):
+        while not self.done:
+            if not select.select([self.fd], [], [], 0.5)[0]:
+                continue
+            try:
+                buf = os.read(self.fd, 65536)
+            except BlockingIOError:
+                continue
+            t = time.time()
+            off = 0
+            while off + 16 <= len(buf):
+                _, mask, _, n = struct.unpack_from("iIII", buf, off)
+                name = buf[off + 16:off + 16 + n].split(b"\0")[0].decode(errors="replace")
+                off += 16 + n
+                if name:
+                    with open(self.path, "a") as f:
+                        f.write("%.3f %s %s\n" % (t, name, self.owner(name)))
+
+    def stop(self):
+        self.done = True
+        self.join(2)
+        os.close(self.fd)
+
+
+def music_events(path):
+    """[(unix time, name, owner)] from a MusicWatch log."""
+    out = []
+    try:
+        with open(path) as f:
+            for line in f:
+                p = line.split()
+                if len(p) == 3:
+                    out.append((float(p[0]), p[1], p[2]))
+    except OSError:
+        pass
+    return out
+
+
+def title_anchor(path):
+    """When this run's title music started (unix time), or None.  An open nobody could be seen holding
+    ("?") counts when no other game's was seen."""
+    ev = [e for e in music_events(path) if e[1].lower() == TITLE_MUSIC.lower()]
+    ours = [t for t, _, who in ev if who == "ours"]
+    if ours:
+        return ours[0]
+    if ev and all(who == "?" for _, _, who in ev):
+        return ev[0][0]
+    return None
+
+
+# The "Enter Shop" prompt: white text at a fixed place on the screen, compared thresholded with the
+# reference 03-shop-door.png's (0.000 with the prompt over any background, Wine or Linux; 0.16-0.45
+# without).
+PROMPT_CROP, PROMPT_REF = "218x38+401+558", "03-shop-door.png"
+FACE_STEP, FACE_TRIES = 40, 7       # px per try (about 12 degrees); tries: 0, +1, -1, +2, -2, +3, -3 steps
+
+
+def prompt_shown(png, refdir):
+    ref = os.path.join(refdir, PROMPT_REF)
+    d = mae(png, ref, "%dx%d!" % (GAME_W, GAME_H), PROMPT_CROP, "90%") if os.path.exists(ref) else 1.0
+    return d < 0.05, d
+
+
+def face_prompt(shot, move, log, refdir, out):
+    """Turn (move(dx, n): n relative mouse moves of dx px) in FACE_STEP steps around the current heading
+    until the shop's prompt shows.  Returns the offset in px, or None."""
+    png = os.path.join(out, "face-now.png")
+    at = 0
+    for k in range(FACE_TRIES):
+        want = ((k + 1) // 2) * FACE_STEP * (1 if k % 2 else -1)
+        if want != at:
+            d = want - at
+            move(10 if d > 0 else -10, abs(d) // 10)
+            at = want
+            time.sleep(0.8)
+        shot(png)
+        ok, d = prompt_shown(png, refdir)
+        log("face: %+d px: prompt %s (%.3f)" % (at, "shown" if ok else "not shown", d))
+        if ok:
+            return at
+    log("face: no prompt (TIMEOUT)")
+    return None
+
+
+def xdo_move(dx, n):
+    for _ in range(n):
+        subprocess.run([XDOTOOL, "mousemove_relative", "--", str(dx), "0"])
+        time.sleep(0.05)
 
 
 def tap(key, ms=300):
@@ -232,74 +375,143 @@ def tap(key, ms=300):
     subprocess.run([XDOTOOL, "keyup", key])
 
 
-def boot_to_level(i, step):
-    """Title -> New Game -> cancel the save prompt -> the level, driven by what the trace shows
-    (a missed key must never reach a save slot: the first slip wrote a save game).  Each loop
-    classifies the screen from the per-frame counters of the menu code, then presses one key:
-      level:    ProcessCharInst rising          done
-      cancel:   MenuUpdateSaveCancel rising     Up (Yes), Return
-      confirm:  MenuUpdateSaveConfirm rising    Escape (back out; never Return)
-      save:     MenuUpdateSave rising           Escape (cancel prompt), then Down+Return if it didn't
-      otherwise title/main menu: Return (Press any button, New Game)."""
-    # The day/night timer also runs behind the title (its background is the hub), so the first key
-    # comes no earlier than in the original's fixed timeline (BOOT_KEYS_AT); with BOOT_SETTLE
-    # after the last key, a run that boots as fast as the original shoots its checkpoints in
-    # the same phase.  A slower boot still goes by the trace.
-    time.sleep(max(0.0, float(os.environ["BH_T0"]) + BOOT_KEYS_AT - time.time()))
-    deadline = time.time() + step.get("timeout", 300) * float(os.environ.get("BH_SCALE", "1"))
-    escapes = 0
+def boot_by_screens(anchor, shot, press, log, refdir, timeout, out=None):
+    """Title -> New Game -> cancel the save prompt -> the hub, the same in every mode (Wine: original,
+    hooked, --exe; Linux): wait for the title's music (`anchor()`: unix time or None), then BOOT_PLAN's
+    keys at their times after it, each sent only if a screenshot shows the screen it is meant for
+    (screen_state); anything else goes to recover(), which never presses Return on the save screens.
+    `shot(path)` grabs the screen, `press(key)` taps a key, `log(msg)`.  Keeps each boot screen as
+    out/boot-STATE.png (the templates `--update-ref` stores).  Returns the time of the last key."""
+    deadline = time.time() + timeout
+    t0 = None
+    while time.time() < deadline and t0 is None:
+        t0 = anchor()
+        if t0 is None:
+            time.sleep(0.5)
+    if t0 is None:
+        log("boot: no title music (TIMEOUT)")
+        return None
+    log("boot: title music at %+.1f s" % (t0 - time.time()))
+    scratch = os.path.join(out or "/tmp", "boot-now.png")
+
+    def state():
+        shot(scratch)
+        st, why = screen_state(scratch, refdir)
+        if out and st not in ("other", "dark"):
+            shutil.copy(scratch, os.path.join(out, "boot-%s.png" % st))
+        return st, why
+
     t_last = None
-    c0 = fresh()
+    for at, want, key in BOOT_PLAN:
+        time.sleep(max(0.0, t0 + at - 1.5 - time.time()))
+        while True:
+            st, why = state()
+            ok = st == want or (want == "title" and st == "other")
+            log("boot: %+.1f %s (%s), want %s" % (time.time() - t0, st, why, want))
+            # a screen still changing (the prompt's highlight fades over about a second): look again
+            if ok or time.time() > t0 + at - 0.5:
+                break
+            time.sleep(0.3)
+        if not ok:
+            return recover(state, press, log, deadline)
+        if want == "title" and out:
+            shutil.copy(scratch, os.path.join(out, "boot-title.png"))
+        time.sleep(max(0.0, t0 + at - time.time()))
+        press(key)
+        t_last = time.time()
+        log("boot: %+.1f %s" % (t_last - t0, key))
+    time.sleep(2)
+    st, why = state()
+    log("boot: %+.1f %s (%s), want the hub" % (time.time() - t0, st, why))
+    if st != "other":
+        return recover(state, press, log, deadline)
+    return t_last
+
+
+def recover(state, press, log, deadline):
+    """The boot off its plan: one key per look at the screen until the hub shows.  Return only on a
+    screen that is not dark (title, attract movie, main menu) or on "cancel the save?" with Yes chosen."""
+    left = False
+    t_last = None
     while time.time() < deadline:
-        c1 = fresh()
-
-        def up(f, n=15):
-            return c1.get(f, 0) - c0.get(f, 0) >= n
-        if up("FPSPlayer::ProcessCharInst", 30):
-            # The hub's day/night cycle colours every scene checkpoint: start the route as long
-            # after the last key as the original's fixed timeline does (BOOT_SETTLE).
-            wait = t_last + BOOT_SETTLE - time.time() if t_last else 0
-            log("%d boot_to_level: level (settling %.1f s)" % (i, max(0.0, wait)))
-            time.sleep(max(0.0, wait))
-            return
-        if up("MenuUpdateSaveCancel"):
-            st, acts = "cancel", ["Up", "Return"]
-        elif up("MenuUpdateSaveConfirm"):
-            st, acts = "confirm", ["Escape"]
-        elif up("MenuUpdateSave"):
-            escapes += 1
-            st, acts = "save", ["Escape"] if escapes % 3 else ["Down", "Return"]
-        elif c1.get("GameSystem::LoadLoadingScreen", 0) == 0:
-            st, acts = "booting", []
-        else:
-            st, acts = "title/menu", ["Return"]
-        log("%d boot_to_level: %s -> %s" % (i, st, "+".join(acts)))
-        for a in acts:
-            tap(a)
+        st, why = state()
+        if st == "other" and left:
+            log("boot: recover: the hub")
+            return t_last
+        key, gap = {"other": ("Return", 3), "menu": ("Return", 4), "save": ("Escape", 2),
+                    "confirm": ("Escape", 2), "cancel": ("Up", 1), "cancel-yes": ("Return", 2)}.get(st, (None, 1))
+        log("boot: recover: %s (%s) -> %s" % (st, why, key))
+        if key:
+            press(key)
             t_last = time.time()
-            time.sleep(1.2)
-        c0 = c1
-        if st == "title/menu":
-            time.sleep(4)
-    log("%d boot_to_level TIMEOUT" % i)
-    with open(os.path.join(os.environ["BH_OUT"], "timeouts"), "a") as fh:
-        fh.write("%d boot_to_level\n" % i)
+            left = st == "cancel-yes"
+        time.sleep(gap)
+    log("boot: recover TIMEOUT")
+    return None
 
 
-def run_step(i, step):
+def boot_shim(i, step):
+    """The route's boot step in a rungame run (the shim): boot_by_screens with xwd screenshots."""
+    out = os.environ["BH_OUT"]
+    scale = float(os.environ.get("BH_SCALE", "1"))
+    t_last = boot_by_screens(lambda: title_anchor(os.path.join(out, "music.log")), grab, tap,
+                             lambda m: log("%d %s" % (i, m)), REFDIR, step.get("timeout", 420) * scale, out)
+    with open(os.path.join(out, "anchor.json"), "w") as f:
+        json.dump({"t0": float(os.environ["BH_T0"]), "title": title_anchor(os.path.join(out, "music.log"))}, f)
+    if t_last is None:
+        with open(os.path.join(out, "timeouts"), "a") as fh:
+            fh.write("%d boot\n" % i)
+        return
+    time.sleep(max(0.0, t_last + BOOT_SETTLE - time.time()))
+    with open(os.path.join(out, "route0"), "w") as f:
+        f.write("%.3f\n" % (t_last + BOOT_SETTLE))
+    log("%d boot: done" % i)
+
+
+# The route after the boot runs on a schedule (route1): step i starts STEP_GAP s after the previous step's
+# own time (step_time) is up, counted from the boot's end, so the checkpoints meet the day/night cycle at
+# the same moments whatever the driver (smoke.py's shim, playgame's commands for smoke_linux.py) or the
+# load (a late step catches up at the next).  STEP_GAP covers a playgame command's start and a screenshot.
+STEP_GAP = 2.0
+
+
+def step_time(step):
+    k = step["k"]
+    return {"key": step.get("ms", 0) / 1000.0, "tap": 0.3, "move": 0.07 * step.get("n", 1), "sleep": step.get("s", 0),
+            "shot": 0.6, "snap": 2.0, "wait": step.get("fallback", 0), "face": 1.5}.get(k, 0.0)
+
+
+def schedule(route):
+    """Seconds after the boot's end at which each step starts (the boot itself: None)."""
+    out, t = [], STEP_GAP
+    for step in route:
+        if step["k"] == "boot":
+            out.append(None)
+            continue
+        out.append(t)
+        t += step_time(step) + STEP_GAP
+    return out
+
+
+def on_schedule(route, i, route0):
+    """Sleep until step i's time (route0: when the boot ended, unix time; None: no schedule)."""
+    at = schedule(route)[i]
+    if route0 is not None and at is not None:
+        time.sleep(max(0.0, route0 + at - time.time()))
+
+
+def run_step(i, step, route=None):
     scale = float(os.environ.get("BH_SCALE", "1"))
     out = os.environ["BH_OUT"]
     k = step["k"]
+    if route is not None and k != "boot":
+        try:
+            route0 = float(open(os.path.join(out, "route0")).read())
+        except (OSError, ValueError):
+            route0 = None
+        on_schedule(route, i, route0)
     if k == "boot":
-        if os.environ.get("BH_HOOKED") == "1":
-            boot_to_level(i, step)
-        else:  # the unhooked reference run has no trace: the old fixed timeline
-            time.sleep(max(0.0, float(os.environ["BH_T0"]) + BOOT_KEYS_AT - time.time()))
-            for key, gap in (("Return", 4), ("Return", 6), ("Down", 1), ("Return", 3),
-                             ("Up", 1), ("Return", BOOT_SETTLE)):
-                tap(key)
-                time.sleep(gap)
-            log("%d boot (fixed timeline)" % i)
+        boot_shim(i, step)
     elif k in ("tap", "key"):
         keys = step["keys"]
         ms = 300 if k == "tap" else step["ms"]
@@ -323,6 +535,10 @@ def run_step(i, step):
     elif k == "sleep":
         time.sleep(step["s"])
         log("%d sleep %s" % (i, step["s"]))
+    elif k == "face":
+        if face_prompt(grab, xdo_move, lambda m: log("%d %s" % (i, m)), REFDIR, out) is None:
+            with open(os.path.join(out, "timeouts"), "a") as fh:
+                fh.write("%d face\n" % i)
     elif k == "at":
         t = float(os.environ["BH_T0"]) + step["t"]
         time.sleep(max(0.0, t - time.time()))
@@ -364,12 +580,25 @@ def run_step(i, step):
 
 
 def shim_main(argv):
+    if len(argv) >= 2 and argv[0] == "keydown" and argv[1] == "ALL":
+        # The whole route in one process (route1): its steps keep their schedule to the frame, without
+        # rungame's one-second slots or a Python start per step.
+        with open(os.environ["BH_ROUTE"]) as f:
+            route = json.load(f)
+        for i, step in enumerate(route):
+            try:
+                run_step(i, step, route)
+            except Exception as e:  # never let the shim break rungame's loop
+                log("%d ERROR %r" % (i, e))
+        return 0
+    if len(argv) >= 2 and argv[0] == "keyup" and argv[1] == "ALL":
+        return 0
     if len(argv) >= 2 and argv[0] == "keydown" and re.fullmatch(r"S\d+", argv[1]):
         with open(os.environ["BH_ROUTE"]) as f:
             route = json.load(f)
         i = int(argv[1][1:])
         try:
-            run_step(i, route[i])
+            run_step(i, route[i], route)
         except Exception as e:  # never let the shim break rungame's loop
             log("%d ERROR %r" % (i, e))
         return 0
@@ -416,7 +645,7 @@ def refresh_counted(logpath):
     return why and "after tools/progress.py --no-write: " + why
 
 
-def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900, exe=None):
+def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=1200, exe=None):
     """One run of `route` under the game lock.  Returns the rungame exit status.  `timeout`
     bounds the run once it holds the game lock (hook install, boot, route) and scales with the
     waits."""
@@ -430,9 +659,12 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900,
     routefile = os.path.join(out, "route.json")
     with open(routefile, "w") as f:
         json.dump(route, f)
-    keys = " ".join("%d:S%d" % (i + 1, i) for i in range(len(route)))
+    keys = "1:ALL"  # rungame's first key slot runs the whole route (shim_main)
     env = dict(os.environ)
-    env.update(BH_ROUTE=os.path.abspath(routefile), BH_OUT=os.path.abspath(out),
+    mark = uuid.uuid4().hex
+    watch = MusicWatch(os.path.join(os.path.abspath(out), "music.log"), "BH_RUN_MARK=" + mark)
+    watch.start()
+    env.update(BH_RUN_MARK=mark, BH_ROUTE=os.path.abspath(routefile), BH_OUT=os.path.abspath(out),
                BH_T0=str(time.time()), BH_SCALE=str(scale), BH_HOOKED="1" if hooked else "0", BH_XDOTOOL=XDOTOOL,
                PATH=os.path.abspath(shim) + os.pathsep + env["PATH"])
     if os.path.exists(TRACE):
@@ -449,11 +681,11 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900,
     hlog = os.path.join(out, "hook.log")
     pre = ("(for i in 1 2 3 4; do %s >%s 2>&1 && exit 0; sleep 40; done; exit 1)" % (hook, hlog)
            if hooked else "rm -f run/game/xinput1_1.dll")
-    # BH_T0 (the original's fixed timeline, the shim's log times) starts with the game, not
+    # BH_T0 (the shim's log times) starts with the game, not
     # before the lock wait or the hook install: a run queued behind another game pressed the boot
     # keys during the intro movies.
     inner = "%s && BH_T0=$(date +%%s.%%N) tools/rungame --headless=%d%s --keys '%s' >%s 2>&1" % (
-        pre, len(route) + 4, (" --exe '%s'" % exe) if exe else "", keys, os.path.join(out, "rungame.log"))
+        pre, 5, (" --exe '%s'" % exe) if exe else "", keys, os.path.join(out, "rungame.log"))
     cmd = ["tools/gamelock", "--wait", "sh", "-c", inner]
     # The timeout runs from when this run holds the game lock (gamelock writes its pid into the
     # lock file): a run queued behind another worker's game was killed in mid-route.
@@ -478,6 +710,7 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900,
                 proc.kill()
                 proc.wait()
                 rc = 124
+    watch.stop()
     if os.path.exists(TRACE):
         shutil.copy(TRACE, os.path.join(out, "trace.txt"))
         if os.path.exists(TRACE.replace("trace.txt", "offmain.txt")):  # calls off the main thread
@@ -538,16 +771,70 @@ MENU_CROP = {"17-title": "120x60+100+110", "18-main-menu": "120x60+100+110"}
 
 
 # Scene colour check: the largest per-cell (4x3) mean absolute RGB difference from the reference.
-# Two original runs (2026-12-23) differ by at most 0.12 (05-shop-left) away from 02-hub-ledges;
-# day against sunset in the same view is 0.35, a frame with no 3D (only the HUD and the tint) 0.43.
-# 02-hub-ledges isn't repeatable enough for it: there the two original runs differed by 0.44, the
-# camera facing another way and the cycle in another phase.
+# Day against sunset in the same view is 0.35, a frame with no 3D (only the HUD and the tint) 0.43.  Since
+# route1 (2026-12-23) every run pins the day/night phase to the title (TITLE_MUSIC) and the route's
+# walk is re-anchored by walls, so the check is enforced again (BH_SMOKE_COLOUR=0: report only).
 COLOUR_MAX = 0.2
-COLOUR_SKIP = {"02-hub-ledges"}
-# Report-only until the route is re-tuned for the 1024x768 settings (2026-12-23): at their frame rate
-# the route's holds drift, and the unmodified original itself left the route in one of two runs, so
-# a colour failure there says more about the route than the build. Set BH_SMOKE_COLOUR=1 to enforce.
-COLOUR_ENFORCED = os.environ.get("BH_SMOKE_COLOUR") == "1"
+COLOUR_SKIP = set()
+COLOUR_ENFORCED = os.environ.get("BH_SMOKE_COLOUR", "1") != "0"
+
+
+# The boot's screens (boot_by_screens): the save screens are text on black, compared whole with the
+# templates the reference run keeps (boot-STATE.png in REFDIR); the main menu by its bright text
+# ("New Game") in MENU_TEXT against 18-main-menu.png.  Measured on the original (route1): a save screen
+# against its own template 0.0000, against the others 0.0026 (confirm and cancel) to 0.013; the menu's
+# text 0.007-0.008 against 0.035-0.06 for the title, the attract movie and the rest.
+BOOT_DARK = ("save", "confirm", "cancel", "cancel-yes")
+# the cancel prompt's Yes and No rows at the game's resolution, and the mean brightness of a lit row
+# (lit 0.13-0.15, dim 0.05-0.07)
+YES_NO_ROWS, YES_NO_LIT = ("70x30+477+640", "70x30+477+681"), 0.095
+MENU_TEXT = "120x40+100+115"
+
+
+def mae(a, b, geom, crop=None, thr=None):
+    """Mean absolute gray difference (0..1) of two images resized to `geom`, optionally cropped and
+    thresholded."""
+    args = []
+    for p in (a, b):
+        args += ["(", p, "-resize", geom] + (["-crop", crop, "+repage"] if crop else []) + ["-colorspace", "gray"]
+        args += (["-threshold", thr] if thr else []) + [")"]
+    r = im(*args, "-metric", "MAE", "-compare", "-format", "%[distortion]", "info:")
+    try:
+        return float(r.split()[0])
+    except (ValueError, IndexError):
+        return 1.0
+
+
+def screen_state(png, refdir):
+    """(state, detail): one of BOOT_DARK, "dark" (another dark screen: a fade, loading), "menu" (the main
+    menu) or "other" (the title, the attract movie, the hub)."""
+    mean = float(im(png, "-colorspace", "gray", "-format", "%[fx:mean]", "info:") or 0)
+    if mean < 0.06:
+        d = {k: mae(png, os.path.join(refdir, "boot-%s.png" % k), "160x120!") for k in BOOT_DARK
+             if os.path.exists(os.path.join(refdir, "boot-%s.png" % k))}
+        if not d:
+            return "dark", "mean %.3f, no templates" % mean
+        best = min(d, key=d.get)
+        detail = " ".join("%s %.4f" % kv for kv in sorted(d.items()))
+        # "cancel the save?" must stand clear of "confirm save?" (Return is pressed on cancel-yes only)
+        if d[best] < 0.008 and (not best.startswith("cancel") or d.get("confirm", 1) - d[best] >= 0.0012):
+            if best.startswith("cancel"):
+                # Yes or No: the chosen item blinks, and in its dim phase both items are dim and the two
+                # templates equally near (0.0002 against 0.0003), so read the brighter row instead
+                yes, no = (float(im(png, "-resize", "%dx%d!" % (GAME_W, GAME_H), "-crop", crop, "+repage",
+                                    "-colorspace", "gray", "-format", "%[fx:mean]", "info:") or 0)
+                           for crop in YES_NO_ROWS)
+                detail += ", Yes %.3f No %.3f" % (yes, no)
+                if max(yes, no) < YES_NO_LIT:
+                    return "dark", detail + " (highlight dim)"
+                best = "cancel-yes" if yes > no else "cancel"
+            return best, detail
+        return "dark", detail
+    ref = os.path.join(refdir, "18-main-menu.png")
+    if not os.path.exists(ref):
+        return "other", "mean %.3f, no menu reference" % mean
+    dm = mae(png, ref, "320x240!", MENU_TEXT, "70%")
+    return ("menu" if dm < 0.02 else "other"), "menu text %.3f" % dm
 
 
 def region_colours(png, cols=4, rows=3):
@@ -605,8 +892,36 @@ def check(out):
     return res
 
 
+def phase_summary(out):
+    """When things happened after the title music (the day/night anchor): each scene checkpoint, and the
+    hub's music opens (Hub_Day/Hub_Night follow the cycle), from steps.log, anchor.json and music.log."""
+    try:
+        anchor = json.load(open(os.path.join(out, "anchor.json")))
+    except (OSError, ValueError):
+        return "phase: no anchor"
+    if anchor.get("title") is None:
+        return "phase: no title music seen"
+    t0, title = anchor["t0"], anchor["title"]
+    parts = ["title music at %.1f s" % (title - t0)]
+    for line in open(os.path.join(out, "steps.log")):
+        m = re.match(r"\s*([\d.]+) \d+ shot (\S+)", line)
+        if m and CHECKPOINTS.get(m.group(2)) == "scene":
+            parts.append("%s +%.1f" % (m.group(2)[:2], float(m.group(1)) + t0 - title))
+    for t, name, who in music_events(os.path.join(out, "music.log")):
+        if who != "other" and name.lower().startswith("hub_"):
+            parts.append("%s +%.1f" % (name[:-4], t - title))
+    return "phase (s after the title music): " + ", ".join(parts)
+
+
+def quick_route():
+    """--quick: the boot and the first checkpoint (01-level), about 4 minutes; replaces the fixed-time
+    `rungame --keys` checks, which the intro (route1) put out of step."""
+    end = next(i for i, st in enumerate(ROUTE) if st["k"] == "shot" and st["name"] == "01-level")
+    return ROUTE[:end + 1]
+
+
 def one_run(a, scale):
-    route = json.load(open(a.route)) if a.route else ROUTE
+    route = json.load(open(a.route)) if a.route else quick_route() if a.quick else ROUTE
     t0 = time.time()
     exe = None
     if a.exe:  # a copy, so a build can replace the file while the game runs
@@ -622,6 +937,8 @@ def one_run(a, scale):
         problems.append("waits timed out (the game did not reach the state): " +
                         ", ".join(l.strip() for l in open(tf)))
     results = check(a.out) if not a.route else []
+    if a.quick:
+        results = [r for r in results if r[0] == "01-level"]
     called, total = trace_called(os.path.join(a.out, "trace.txt"))
     return rc, problems, results, called, total, time.time() - t0
 
@@ -632,15 +949,18 @@ def main():
     ap.add_argument("--also", default="", help="hook these mismatching functions too (hook.py --also)")
     ap.add_argument("--skip", default="", help="leave these to the exe (hook.py --skip)")
     ap.add_argument("--original", action="store_true", help="run the unhooked exe (reference frames)")
-    ap.add_argument("--exe", help="run this exe unhooked through the original's fixed timeline (our standalone "
+    ap.add_argument("--exe", help="run this exe unhooked through the same route and schedule (our standalone "
                     "build/Bionicle.exe against the references)")
     ap.add_argument("--update-ref", action="store_true", help="store this run's screenshots as the references")
     ap.add_argument("--out", default=os.path.join(BASE, "build/smoke-out"))
     ap.add_argument("--route", help="a JSON route instead of the built-in one (development)")
     ap.add_argument("--no-retry", action="store_true", help="do not rerun once on failure")
+    ap.add_argument("--quick", action="store_true", help="only the boot and 01-level (about 4 minutes; "
+                    "no coverage check)")
     a = ap.parse_args()
     if a.shim is not None:
         return shim_main(a.shim)
+    a.out = os.path.abspath(a.out)  # the run's shell works in the main tree
     if not a.original and not a.exe:
         problem = refresh_counted(os.path.abspath(a.out).rstrip("/") + "-counted.log")
         if problem:
@@ -652,12 +972,13 @@ def main():
         rc, problems, results, called, total, secs = one_run(a, scale)
         failed = bool(problems)
         print("run %d: %.0f s, hooked functions called: %d of %d" % (attempt, secs, called, total))
+        print("  " + phase_summary(a.out))
         for pr in problems:
             print("  PROBLEM", pr)
         for name, ok, detail in results:
             print("  %s %s: %s" % ("PASS" if ok else "FAIL", name, detail))
             failed |= not ok
-        if not a.original and not a.exe and not a.route:
+        if not a.original and not a.exe and not a.route and not a.quick:
             ok = called >= COVERAGE_MIN
             print("  %s coverage: %d hooked functions called (minimum %d)" % ("PASS" if ok else "FAIL", called, COVERAGE_MIN))
             failed |= not ok
@@ -665,9 +986,9 @@ def main():
             break
         print("retrying once with longer waits (a missed key or a slow boot is the usual cause)")
         scale = 1.6
-    if a.update_ref:
+    if a.update_ref and not a.quick:
         os.makedirs(REFDIR, exist_ok=True)
-        for name in CHECKPOINTS:
+        for name in list(CHECKPOINTS) + ["boot-" + k for k in BOOT_DARK]:
             src = os.path.join(a.out, name + ".png")
             if os.path.exists(src):
                 shutil.copy(src, os.path.join(REFDIR, name + ".png"))

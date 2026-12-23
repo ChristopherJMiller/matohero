@@ -34,6 +34,14 @@ steps, which `setup` repeats:
 - **Controller config:** the disc's per-language `files_<LANG>/nuconfig.txt` goes next to
   the exe. We use the UK one (`orig/nuconfig.txt`, saved by `tools/extract_orig.py`).
 
+The intro movie is in `Movies/` itself (2026-12-23, route1): the MSI's Directory table installs its
+`files_<languages>` folders into their parents (target `.`), and `tools/extract_orig.py` now does the same
+after `msiextract`, which kept `Movies/files_EFIGSD/Bionicle_IntroV3_PC_1109.bik` where the game, asking for
+`movies\Bionicle_IntroV3_PC_1109.bik`, never found it (docs/linux.md 1.14). Until then the original under
+Wine went from the logo straight to the title; now it plays the intro (88 s) and the title comes at about
+160 s. A tree extracted before: rerun `tools/extract_orig.py IMAGE` (it fixes an existing orig/game too)
+and `tools/rungame setup`, or move the file up by hand in orig/game and run/game.
+
 One game runs at a time: `tools/rungame` and `tools/hook.py --install` take a machine-wide
 lock and exit 75 when it's held; `tools/gamelock` holds it across a hook install and its
 run (see [parallel.md](parallel.md)). Neither runs from a worker workspace.
@@ -50,8 +58,9 @@ switches to fullscreen at startup, Xvfb can't change display modes, and without 
 desktop Direct3D device creation fails ("d3d device unavailable").
 
 Rendering is software (Mesa llvmpipe through WineD3D). The original exe reaches the
-**"Press any button" title screen at about 80 s** after the intro movies (Bink), TT logo
-and loading screen. This is the baseline smoke test for modified builds (hook DLL).
+**"Press any button" title screen at about 160 s** after the Eidos/TT logo (57 s), the intro
+(88 s, since route1's install fix; before it, about 80 s), the legal screen and the loading
+screen. About 28 s after the title its attract movie starts (the intro again). This is the baseline smoke test for modified builds (hook DLL).
 
 ### Video settings (`tools/gamesettings.py`, 2026-12-23)
 
@@ -87,8 +96,7 @@ With these the player's Toa shows, third person at the bottom left, as in real P
 (build/scratch/port/look/online/); with the shipped settings it never did, for the original or
 ours. The original's hub runs at 45-63 fps at 1024x768 against 35-44 with the shipped settings
 (Wine's fps trace; shader model 1 with software vertex processing is the slower path under
-WineD3D), ours about 5% slower than the original; the title still comes at about 77 s and the
-level about 2 s after the last boot key, so the smoke route's timing holds.
+WineD3D), ours about 5% slower than the original; the level is up about 2 s after the last boot key.
 
 Log: `run/game.log`. Wine debug channels go through `WINEDEBUG`, e.g.
 `WINEDEBUG=err+all,warn+d3d tools/rungame --headless=20`.
@@ -147,8 +155,8 @@ tools/playgame stop                    # always: kills only its own wineserver, 
 - **Input timing.** The game samples the keyboard once a frame through DirectInput; keys are
   held 0.3 s by default so a slow frame doesn't miss them. Under heavy machine load (software
   rendering) give menus a few seconds between keys and check with `shot`.
-- **Timeline (original exe, idle machine):** the title ("Press any button") at about 80 s after
-  the intro movies; Return opens the main menu. Under load the movies run slower (our exe reached
+- **Timeline (original exe, idle machine):** the title ("Press any button") at about 160 s after
+  the logo and the intro (route1's install fix; 80 s before it); Return opens the main menu. Under load the movies run slower (our exe reached
   the title at 240 s with the load average at 46). `shot` before pressing: a Return during the
   title's attract movie is a different screen than at the title.
 
@@ -224,29 +232,25 @@ tools/playgame stop --linux
   N/s`); the hub runs at 17-37 frames a second on lavapipe here (the menus' and movies' lines count
   their own loops).
 - **Timeline (idle machine):** the long Eidos/TT logo (57 s; Return skips it only in a window
-  counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s: the port finds it in `Movies/files_EFIGSD`, which
-  the Wine install lacks, so the original skips it there), the legal screen, then the title about
-  10 s after the intro. New Game: the save screen (Down selects Cancel), the cancel prompt (Up
+  counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s; in `Movies/` since route1, as under Wine; the port also
+  looks in `Movies/files_EFIGSD`, where older extractions left it), the legal screen, then the title
+  about 10 s after the intro. New Game: the save screen (Down selects Cancel), the cancel prompt (Up
   selects Yes), and the hub is up a few seconds later.
 
 ### Smoke route on Linux (`tools/smoke_linux.py`, L4)
 
 `tools/smoke_linux.py [--exe build-linux/bionicle] [--out build/smoke-linux] [--ref DIR]` plays
-tools/smoke.py's route (imported: the same steps and checkpoints, judged by `smoke.check()`) through
-`playgame --linux`, and compares each checkpoint with the references (default the main tree's
-build/smoke-ref, the original under Wine). There is no hook trace on Linux, so the route's trace
-waits sleep their fallback time, as the unhooked reference run does. The boot keeps the original's
-timing for the day/night cycle: the logo plays out, the intro is skipped as soon as it opens (the
-Wine install has none), and the original's keys (Return, Return, Down, Return, Up, Return) start
-32 s after the title shows (its 112 s less its 80 s), each of the first two checked from a
-screenshot (the main menu's and the title's text bands against the references, the save screen by
-being dark) and pressed again when the screen hasn't changed (a lost Return once sent the route's
-keys into the save slots). OUT gets the screenshots, steps.log, results.txt (pass, fail or not
-reached per checkpoint) and cmp/NAME.png (Linux left, reference right). About 6.5 minutes. On
-2026-12-23 (linux6) all 18 checkpoints passed in four runs (03-shop-door's report-only colour
-check sits at its 0.2 limit). The route runs faster than under Wine (no hook
-trace, quicker key steps), so from 02 on a checkpoint meets another phase of the hub's 160 s
-day/night cycle than the reference: compare places, not sky colours.
+tools/smoke.py's route (imported: the same steps, checkpoints and schedule, judged by `smoke.check()`)
+through `playgame --linux`, and compares each checkpoint with the references (default this tree's
+build/smoke-ref, as smoke.py; the original under Wine). Since route1 (2026-12-23) the boot is smoke.py's
+`boot_by_screens` (the movies play out, the keys at fixed times after the title music, which a
+`MusicWatch` on run/game's music folder sees this session's game open, each key checked from a
+screenshot) and the route keeps smoke.py's schedule, so the checkpoints meet the day/night cycle in the
+references' phase and the colour check applies as under Wine. Set `BH_PLAY_DIR` to a folder of your
+own (the session's files). OUT gets the screenshots, steps.log, music.log, results.txt (pass, fail or
+not reached per checkpoint, and the phase line) and cmp/NAME.png (Linux left, reference right). About
+10 minutes. The port's mouse turns differ from Wine's for the same moves (the half turn before the shop
+lands tens of degrees apart), so `FACE` matters more here.
 
 ### Key table and package (L5)
 
@@ -318,22 +322,23 @@ rm run/game/xinput1_1.dll        # back to the unmodified game
 ```
 
 **Gameplay smoke test** (the standard hook test since 2026-11-18). It plays into the first
-level without writing a save: New Game, then Cancel on the save screen, then Yes. The
-prompts default to No.
+level without writing a save: New Game, then cancel the save screen, then Yes. The prompts
+default to No.
 
 ```sh
-tools/rungame --headless=125 --keys "90:Return 92:Return 98:Down 100:Return 104:Up 106:Return"
-magick run/shots/t120.png -crop 640x340+0+0 -colorspace gray -format '%[fx:standard_deviation]\n' info:
+tools/smoke.py --quick            # hooked; --original or --exe PATH for the unhooked exes
 ```
 
-The level is on screen from about 110 s. A rendered level scores about 0.2 (the unmodified
-game: 0.21 at 120 s). A blank level with only the HUD scores about 0. In this run about 365
-hooked functions execute, including cutscenes, wind, fading scenery and the material
-renderer, against far fewer at the save prompt. Timeline: title at about 80 s, main menu at
-90, save slots at 95.
-
-The older check `--headless=115 --keys "90:Return 92:Return 100:Return"` stops at the save
-prompt. It covers boot and input only.
+`--quick` (route1, 2026-12-23) is the full route's boot and its first checkpoint, 01-level (about
+4 minutes, no coverage check): the keys follow the title music and each is checked on the screen
+first (see "Smoke route"). It replaces the fixed-time keys this section used to give (`--headless=125
+--keys "90:Return 92:Return 98:Down 100:Return 104:Up 106:Return"`, then t120's standard deviation:
+a rendered level scores about 0.2, a blank one with only the HUD about 0): they assumed the title at
+80 s, and with the intro installed (route1) it comes at 157-180 s under Wine, with the title's attract
+movie 28 s later. **Don't use fixed key times for the boot any more**: a key that lands a screen
+early or late can reach a save slot (a Return on a slot, then Up and Return, writes a save into the
+shared prefix). The level run reaches about 365 hooked functions (cutscenes, wind, fading scenery,
+the material renderer), against far fewer at the save prompt.
 
 **Running mismatching code:** the hook replaces only matched functions (exact, or effective
 or identical and counted by `tools/progress.py`, from `build/counted.json`: Chris's decision,
@@ -428,30 +433,9 @@ The listman-only run:
        259 00565890 NuLstAlloc
 ```
 
-A run can miss the level when a slow boot (machine load) shifts the timeline: the title
-screen still showing at t90 means the first `Return` only left it and the later keys landed
-one screen early (Down picks Load Game: "No BIONICLE Heroes data present"). Rerun once
-before suspecting the code (2026-11-25, the creaturedata merge).
-
-**A stuck main menu is usually the harness, not the code.** Twice on 2026-11-27/28 a hooked run
-stayed on the main menu (t110-t125 standard deviation 0.13-0.18 instead of ~0.207: the scripted
-`--keys` missed); rerunning the same hook set reached the level both times (three times by 2026-11-28 01:00;
-the third with the machine's load average at 11, so the menus came up after the fixed key
-times). Rerun once before bisecting, ideally when the load is lower. If it sticks twice, check
-t90: still the title (standard deviation ~0.225, against ~0.12 in a passing run) means the boot
-is slow and the keys came early; rerun with every key 15 s later, `--headless=140 --keys
-'105:Return 107:Return 113:Down 115:Return 119:Up 121:Return'`, and read t125-t140 (this
-passed on 2026-11-28 at load 7.5 after two stuck runs). Since then (five stalls in a day, one at
-load 3.9 with t90 at 0.167) the shifted keys are the default for loop smoke tests: 15 s longer
-per run, against a 2.5-minute rerun per stall. Compare t140 with a base capture's t125.
-
-**A level frame that darkens to a red-brown tint after t125 with full health is a one-off.**
-(2026-12-23: it is the hub's sunset, see "The hub's day/night cycle" above.) On
-2026-11-28 one run's t135/t140 dropped to 0.159/0.087 (the same scene, tinted) while no newly
-hooked function had been called; the rerun held ~0.207 to t140. Rerun before suspecting code.
-It happened again later that day, again with none of the new functions called and the rerun
-clean; both times the boot was fast (t90 ~0.12), so the level had run longer by t140: likely a
-timed in-game overlay.
+The fixed-time boots (`--keys` at 90-106 s) missed the level now and then when the machine's load
+shifted the menus (a stuck main menu, keys landing one screen early); the advice for them (rerun,
+shift every key 15 s) is in git history before route1. smoke.py's boot checks each screen instead.
 
 ## Data check (`tools/datacheck.py`, 2026-12-23)
 
@@ -490,43 +474,43 @@ way, 160 s a cycle (`DayNightStuff::Process`), each phase with its `TINT_COLOURP
 and light fades. Day is a cyan sky with dark shadows, sunset red-brown, night blue-grey, dawn
 olive. Every scene checkpoint is shot in some phase of it, and the phase depends on timing, not
 code: our exe and the original, booted the same way, draw the same view identically in every
-phase (colour distance 0.001 day and sunset, 0.01 night; build/scratch/look1/phases.png). The
-timer also runs behind the title (its background is the hub) and stops in the blocking menus,
-so a run that presses the title's key earlier or starts the route sooner after the last boot key
-is earlier in the cycle; the "red-brown tint after t125" below and the cyan-against-orange sky
-of the first standalone runs were this. All runs therefore keep the original's fixed boot
-timing: the first key at `BOOT_KEYS_AT` (112 s after rungame starts; the hooked, trace-driven
-boot waits for it too) and the route's first step `BOOT_SETTLE` (14 s) after the last key
-(the hooked boot now waits that long after the level is up).
+phase (colour distance 0.001 day and sunset, 0.01 night; look1).
 
-**Colour check (2026-12-23).** Scene checkpoints also compare colour with the reference: each
-frame is reduced to 4x3 cells (mean RGB per cell, `region_colours`), and the largest mean
-absolute channel difference over the cells (`colour_distance`, 0..1) must stay within
-`COLOUR_MAX` (0.2). Two original runs differed by 0.002-0.12 away from 02-hub-ledges; the same
-view in day and in sunset is 0.35 apart, a frame with no 3D (only the HUD and the tint, as with
-Wine's D3DX) 0.43, the first standalone runs' cyan-against-orange 02-hub-ledges 0.49. So it
-fails a frame in a grossly different phase or colour, not run-to-run noise. 02-hub-ledges is
-reported but not checked: there the two original runs differed by 0.44 (the camera faced
-another way, and the cycle was in another phase: the phase still varies by 10-20 s between
-original runs, with the boot's speed). The title and the main menu are also drawn over the
-hub, so their text check (`MENU_CROP`) now looks only at the band with their text.
+**What drives it, and how the route pins it (route1, 2026-12-23).** `DayNightStuff::Init` (state 0,
+day, its timers full) runs when the hub's LevelManager is built, at the load before the title (the
+title's background is the hub). Each frame `LevelManager::ProcessEvenWhenPaused` calls
+`DayNightStuff::Process` unless a blocking menu is up (`Game.Field3c0`; the title's demo pan runs it
+anyway), and `ProcessTimer` counts the state's timer down by `FRAMETIME`, the real frame time from
+`NuFrameEnd`. New Game's soft reset (`LevelManager::Reset`, `Initialise(1)`) doesn't touch it. So the
+phase at a checkpoint is the time since the title came up, less the time spent in blocking menus (the
+save screens, the pause menu), and every run pins it by doing everything at fixed times after the
+title: there is no switch for it in the original (only the editor's "Force Day/NightState" slider,
+`Game.ForceDayNight`, reset to -1 by every level load). The anchor is the moment the game opens
+`Audio/_Music/Titles.wgt` (the title music starts with the title): `smoke.MusicWatch` watches the
+music folder with inotify and counts an open only when a process holding the file carries the run's
+`BH_RUN_MARK` in its environment (another unit's game, Wine or Linux, reads the same files; theirs are
+logged as `other` in OUT/music.log). The boot's keys come at fixed times after it (`BOOT_PLAN`: +6 s
+Return, the main menu; +10 New Game; +15 Escape on the save screen, the "cancel the save?" prompt; +18
+Up, Yes; +20 Return), each sent only if a screenshot shows the screen it is meant for
+(`screen_state`: the save screens against templates kept with the references, `boot-*.png`, and the
+"cancel the save?" prompt's Yes or No by the brighter of the two rows, since the chosen item blinks
+and in its dim phase both templates are equally near; the main menu by its "New Game" text). A
+screen still changing is looked at again until half a second before the key; then `recover()`
+takes over, one key per look, never Return on a save screen. The route starts `BOOT_SETTLE` (14 s) after the last key and runs on a schedule
+(`schedule()`: each step `STEP_GAP` 2 s after the previous step's own time), the same in every mode,
+Wine (`--original`, hooked, `--exe`) and Linux (smoke_linux.py), so a slow step catches up at the next
+and the driver's speed (rungame's one-second key slots, playgame's commands) doesn't move the
+checkpoints. smoke.py prints the result per run (`phase (s after the title music): ...`). The colour
+check could instead have been made phase-aware (normalising each frame's tint, or references per
+phase), but that throws away what it is for: a frame in the wrong colours.
 
-**Report-only for now (2026-12-23):** until the route is re-tuned (below), a colour distance over
-`COLOUR_MAX` is printed as `OVER, report-only` and doesn't fail the checkpoint; `BH_SMOKE_COLOUR=1`
-enforces it. The mean/sd "rendered" test and every text check still fail as before.
-
-**Open (2026-12-23):** the first all-hooked run at these settings left the route after
-02-hub-ledges (same view there as the reference): its `PickupManager::AddLegoCount` wait (4
-studs in all) timed out after 30 s, no stud counted yet (the 640x480 hooked run of 2026-12-23
-had 7 there; this one counted 7 only later), and the Toa then walked to the Thok's Mountain
-portal instead of the shop door (as clang2's playgame run k2 also did), so the colour check
-failed 03-06 and 15 (the old checks would have passed those frames). The unhooked original
-does it too: of two check runs after the reference run, one stayed on the route and one left
-it after 02 (a corridor at 03, Hakann's Volcano at 05); our exe (`--exe`) stayed on it as far
-as it was seen. At 640x480 the hooked runs kept to the route, so the route needs re-tuning at
-these settings before the colour check can be trusted to mean a code difference. The camera
-follows the Toa in third person, so idle time (the 30 s wait) or a different frame rate can turn
-later camera-relative moves; the ledge holds may need re-tuning so the studs are collected again.
+**Colour check (2026-12-23, enforced again since route1).** Scene checkpoints also compare colour
+with the reference: each frame is reduced to 4x3 cells (mean RGB per cell, `region_colours`), and the
+largest mean absolute channel difference over the cells (`colour_distance`, 0..1) must stay within
+`COLOUR_MAX` (0.2). The same view in day and in sunset is 0.35 apart, a frame with no 3D (only the HUD
+and the tint, as with Wine's D3DX) 0.43. `BH_SMOKE_COLOUR=0` makes it report-only. The title and the
+main menu are also drawn over the hub, so their text check (`MENU_CROP`) looks only at the band with
+their text.
 
 **`--exe PATH` (2026-12-23):** runs another exe unhooked through the same route and fixed
 timeline as the references (our standalone build: `tools/smoke.py --exe build/Bionicle.exe`;
@@ -551,38 +535,54 @@ that became hooked (`GUIMaker::DrawBox`, `PCShaderCreateD3DShaders`, `instNuGCut
 so an outer `gamelock --wait` deadlocks it (the inner request waits on the outer lock forever;
 seen 2026-11-28, 15 minutes before it was noticed).
 
-The route boots, cancels the save prompt, and plays into the first level, which is the hub. It
-tours the hub's ledges (shooting, constructing, switching Toa, the canister HUD, collecting Lego
-studs), shoots the "Enter Shop" button, browses the shop (arrows, one refused purchase), leaves
-it, then opens the pause menu and its Options screens (video, audio, controls, actions,
-movements), resumes, quits to the title and reaches the main menu. 18 checkpoints; 1334 hooked
-functions called on 2026-11-28 (minimum 1320; the first version reached 1302, the old
-key-timeline test 1228, of ~5810). A run takes about 9.5 minutes: give the Bash call the full
-600 s timeout and no `timeout` wrapper (with a queue on the game lock it can still move to the
-background). Not reached: enemies, damage, deaths (every zone is locked in a fresh game and the
-hub has no creatures), the map room (it can't be left once entered; the first version of the
-route walked into it, reaching `MapRoomStuff::Process`, so test map-room changes with
-`--also` on the quick test or that version from git history), the Trophy Room and the Unlock
-Room screens. The hub legs are timed holds; the path repeated to within a few metres over about
-ten runs. Hooked functions outside the default set (below 100%) are only called when passed
-with `--also`.
+The route boots, cancels the save prompt, and plays into the first level, which is the hub. Since
+route1 (2026-12-23) it goes straight to the shop: at the spawn the canister HUD and a change of Toa,
+then 12 s walking backwards (the shop is straight behind the spawn; no turn, so no mouse error), a
+half turn (600 px) and `FACE` (small turns until the "Enter Shop" prompt shows: it shows only when
+the Toa faces the shop, and is found on the screen against the reference 03-shop-door.png), fire
+(the shop), browse the shop (arrows, one refused purchase), leave it (which puts the Toa at a fixed
+place facing the shop, whatever came before), change Toa, construct, wheel, shoot, the pause menu and
+its Options screens (video, audio, controls, actions, movements), resume, then the ledges beside the
+shop for the code they run (shooting things, constructing, changing Toa, strafing, the canister HUD;
+no checkpoint depends on where that walk ends), quit to the title and the main menu. 18 checkpoints
+(02 is now `02-hub-shop-back`, the hub seen from the shop). The old tour of the ledges before the shop
+(git history before route1) drifted at 1024x768: timed holds and nine mouse turns, shooting on the
+way (a locked target turns the Toa: `FPSPlayer::ProcessMove`'s `TargetLocked`), and Wine's mouse turns
+are only good to a few degrees (+400 and -400 px don't come back to the same view; the port's turn
+for the same moves differs by tens of degrees); the original left it in one of two runs.
+
+Verified on 2026-12-23 (route1), colour check enforced: the unmodified original 5 of 5, our exe
+(`--exe build/Bionicle.exe`) 3 of 3, all-hooked 3 of 3 (coverage 2950-2952), Linux (smoke_linux.py)
+2 of 2, all 18 checkpoints each; colour distances 0.002-0.050 except 05-shop-left (0.035-0.106: the
+light changes there), text distances up to 0.044 of 0.05 (the menus drawn over the hub: 08, 11, 14,
+16, 17). FACE found the prompt without turning in every run.
+
+A run takes about 10 minutes (the intro adds 88 s to the boot): run it in the background (with a
+queue on the game lock it waits). Not reached: enemies, damage, deaths (every zone is locked in a
+fresh game and the hub has no creatures), the map room (it can't be left once entered; the first
+version of the route walked into it, reaching `MapRoomStuff::Process`, so test map-room changes with
+`--also` on the quick test or that version from git history), the Trophy Room and the Unlock Room
+screens. Hooked functions outside the default set (below 100%) are only called when passed with
+`--also`.
 
 It installs the hook with `--trace` (`--also` and `--skip` pass through), runs under
-`tools/gamelock --wait`, checks the checkpoints (a 3D frame must not be blank; menu screens must
-match references in `build/smoke-ref/`, or without references just not be blank), prints PASS or
-FAIL for each plus the coverage count, and exits non-zero on failure (it retries once with
-longer waits). The route drives the game through a shim `xdotool` on PATH (rungame stays the
-launcher): it holds keys and mouse buttons for chosen times and waits for trace counters (a game
-state) instead of fixed times. Controls: arrow keys walk and strafe, the mouse looks, left button
-shoots, right button constructs, Num 0 changes Toa, the wheel cycles Toa, right Ctrl shows the
-canister HUD, Esc pauses (no jump key). The boot loop never presses Return unless the trace shows
-the title or main menu: a Return on the save screen's slot writes a save into the shared prefix
-(one was written by accident during the route's development:
-`run/prefix/drive_c/users/chris/AppData/Local/EIDOS/BIONICLE Heroes/savegame_0`, kept pending
-Chris's decision). `--original --update-ref` runs the unhooked exe on a fixed timeline (no trace
-guard, so a slip could save) to make the menu references: not yet run in the main tree. Use it
-as the standard smoke test for merges that touch gameplay code; the quick key-timeline test
-still suits boot-only changes.
+`tools/gamelock --wait`, checks the checkpoints (a 3D frame must not be blank and must be within
+`COLOUR_MAX` of the reference's colours; menu screens must match references in `build/smoke-ref/`),
+prints PASS or FAIL for each plus the coverage count, and exits non-zero on failure (it retries once
+with longer waits). The route drives the game through a shim `xdotool` on PATH (rungame stays the
+launcher): it holds keys and mouse buttons for chosen times on the schedule above. Controls: arrow
+keys walk and strafe, the mouse turns and looks, left button shoots, right button constructs, Num 0
+changes Toa, the wheel cycles Toa, right Ctrl shows the canister HUD, Esc pauses (no jump key). No mode
+waits on the trace any more (the hooked run used to, and so took other times than the references);
+the trace still gives the coverage count. The boot never presses Return on a save screen: a Return on
+a slot asks to confirm and a second writes a save into the shared prefix (one was written by accident
+during the route's development, `run/prefix/drive_c/users/dev/AppData/Local/EIDOS/BIONICLE
+Heroes/savegame_0`; on Chris's decision, 2026-12-23, it was moved to
+build/scratch/route1/old-save/ in the main tree, so the runs start from a fresh install's state).
+`--original --update-ref` runs the unhooked exe the same way to make the references; it also stores
+the boot's save-screen templates (`boot-*.png`). Use it as the standard smoke test for merges that
+touch gameplay code; the quick key-timeline test still suits boot-only changes (with the intro, its
+keys come about 85 s later).
 
 ## Variant search (`tools/permute.py`, `tools/permbatch.py`, 2026-11-29)
 

@@ -14,7 +14,7 @@ Produces (all gitignored):
   orig/ps2proto/     prototype ELF with symbols/.mdebug, its linker map, and SLES/SYSTEM.CNF
   orig/nuconfig.txt  the UK controller config the installer puts next to the exe
 
-Requires the dev shell (7z, msiextract, unar).
+Requires the dev shell (7z, msiextract and msiinfo from msitools, unar).
 """
 import argparse
 import hashlib
@@ -99,6 +99,74 @@ def extract(iso, member, dest):
     run("7z", "e", "-y", f"-o{dest}", str(iso), member)
 
 
+def msi_directories(msi):
+    """The MSI's Directory table: id -> (parent id, target name, source name), each name the long form
+    ("" for ".", the parent itself).  DefaultDir is `target[:source]`, each `short|long`."""
+    out = subprocess.run(["msiinfo", "export", str(msi), "Directory"], check=True, capture_output=True,
+                         text=True).stdout
+    dirs = {}
+    for line in out.splitlines()[3:]:  # column names, types, key
+        cols = line.rstrip("\r\n").split("\t")
+        if len(cols) != 3:
+            continue
+        ident, parent, default = cols
+        target, _, source = default.partition(":")
+        names = [n.split("|")[-1] for n in (target, source or target)]
+        dirs[ident] = (parent, *("" if n == "." else n for n in names))
+    return dirs
+
+
+def find_ci(base, rel):
+    """base/rel with each part matched case-insensitively, or None."""
+    path = base
+    for part in rel.parts:
+        hit = next((p for p in path.iterdir() if p.name.lower() == part.lower()), None) if path.is_dir() else None
+        if hit is None:
+            return None
+        path = hit
+    return path
+
+
+def install_layout(msi, tree):
+    """Put files where the installer does.  msiextract lays the tree out by the Directory table's source
+    names, an install by its target names; they differ where a target is "." (the parent itself): the
+    per-language folders, Movies' files_EFIGSD among them, which holds the localized intro the game asks
+    for as movies\\Bionicle_IntroV3_PC_1109.bik (docs/linux.md 1.14).  Moves each such folder's files
+    into its target folder; idempotent.  `tree` is INSTALLDIR (orig/game)."""
+    dirs = msi_directories(msi)
+
+    def rel(ident, which):  # the path under INSTALLDIR by source (2) or target (1) names, or None
+        parts = []
+        while ident != "INSTALLDIR":
+            if ident not in dirs:
+                return None
+            if dirs[ident][which]:
+                parts.append(dirs[ident][which])
+            ident = dirs[ident][0]
+        return Path(*reversed(parts))
+
+    moves = []
+    for ident in dirs:
+        src, dst = rel(ident, 2), rel(ident, 1)
+        if src is not None and src != dst:
+            moves.append((src, dst))
+    for src, dst in sorted(moves, key=lambda m: -len(m[0].parts)):  # deepest first
+        folder = find_ci(tree, src)
+        if folder is None or not folder.is_dir():
+            continue
+        target = find_ci(tree, dst) or tree / dst
+        target.mkdir(parents=True, exist_ok=True)
+        for f in sorted(folder.iterdir()):
+            if f.is_file():
+                if (target / f.name).exists():  # another language's copy is there: an install picks one
+                    print(f"install layout: kept {f.relative_to(tree)} ({(target / f.name).relative_to(tree)} exists)")
+                    continue
+                shutil.move(str(f), target / f.name)
+                print(f"install layout: {f.relative_to(tree)} -> {(target / f.name).relative_to(tree)}")
+        if not any(folder.iterdir()):
+            folder.rmdir()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("images", nargs="+", type=Path, help="disc images / zips (retail and/or No-DRM)")
@@ -158,6 +226,14 @@ def main():
                 tree = next(unpacked.glob("Program Files/Eidos/BIONICLE Heroes"))
                 shutil.move(str(tree), ORIG / "game")
                 print("installed game tree -> orig/game")
+            # msiextract keeps the MSI's source folders; an install merges some into their parents
+            # (2026-12-23, route1). Also run on a tree extracted before that: rerun this script on the image,
+            # then `tools/rungame setup` (or move run/game's files the same way).
+            if "bionicle heroes.msi" in lower and (ORIG / "game").exists():
+                inst = work / "inst"
+                if not (inst / "BIONICLE Heroes.msi").exists():
+                    extract(iso, lower["bionicle heroes.msi"], inst)
+                install_layout(inst / "BIONICLE Heroes.msi", ORIG / "game")
 
     ref = ORIG / "Bionicle.exe"
     if not ref.exists():
