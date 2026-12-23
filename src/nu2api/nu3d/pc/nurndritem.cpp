@@ -636,10 +636,16 @@ typedef struct pcfaceonvert_s {
 /* The sprites' vertices: six for each sprite of a geometry, drawn together (a pool; only the
  * first is declared). */
 /* The sprites' vertices: the rest of the pool is reserved right after this head (.bhp$08b, tools/pools.py). */
+#ifdef __clang__
+/* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
+ * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
+PCFACEONVERT pc_faceon_verts[BH_POOL_BYTES_pc_faceon_verts / sizeof(PCFACEONVERT)];
+#else
 #pragma bss_seg(".bhp$08a")
 // GLOBAL: BIONICLE 0x3493730
 PCFACEONVERT pc_faceon_verts[1];
 #pragma bss_seg()
+#endif
 
 /* Sets the effect's diffuse texture from a material's texture id (0: the white texture;
  * bit 15: one of the material's animated textures). */

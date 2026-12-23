@@ -75,16 +75,51 @@ for 7.1's directories only and replaces CMake's default flags (`/DWIN32 /D_WINDO
 - **Startup.** `/include:_WinMainCRTStartup`: lld-link looks for the entry point only after the
   objects' references are resolved, by which time the CRT's own `_amsg_exit` reference has loaded
   the console startup (`crt0.obj`), which clashes with `wincrt0.obj`.
-- **C++ EH.** clang's tables are for the 2005 CRT's `__CxxFrameHandler3` (FuncInfo magic
-  0x19930522); 7.1's CRT has `__CxxFrameHandler`, which the link takes in its place
-  (`/alternatename`). The game throws no C++ exceptions; the handler runs only while an SEH
-  exception unwinds through a frame with destructors. 7.1's frame.obj compares only throw-info
-  magics (0x19930520/21), not an upper bound on FuncInfo's, and version 3 adds fields after
-  version 2's, so the tables should unwind there; untested.
+- **C++ EH.** clang's tables are for the 2005 CRT's `__CxxFrameHandler3` (FuncInfo version 3,
+  magic 0x19930522); 7.1's CRT has only `__CxxFrameHandler`, whose `__InternalCxxFrameHandler`
+  takes version 1 alone (`and eax, 0x1fffffff; cmp eax, 0x19930520`, else `_inconsistency()`,
+  then `terminate()` and `abort()`). Aliased to it at first (`/alternatename`), the clang exe
+  ended with "Runtime Error! ... terminate it in an unusual way" at the first exception
+  dispatched through a frame with destructors (clang2's first run: an access violation, below).
+  `port/msvc71/cxxframehandler3.c` is the handler now: it gives 7.1's a copy of FuncInfo's first
+  seven fields with version 1's magic (version 3 only appends fields; the unwind and try block
+  maps and the funclets' EBP convention are the same). The game throws no C++ exceptions; the
+  handler runs while an SEH exception unwinds through such a frame. clang also drops a
+  `__try` whose body it thinks can't fault: cpuid.cpp's SSE probe (`__asm orps xmm0, xmm0`) has
+  no handler in the clang object, which matters only on a CPU without SSE.
 - **PE header.** Subsystem 4.0, no NX or terminal-server flags and no manifest, as link.exe 7.1
   wrote the shipped exe (lld-link's defaults are 6.0, NX, TSAWARE).
 - Import libraries for `tools/lib/*.def` with llvm-lib (`tools/implib.py --llvm-lib`), name
   types patched as for lib.exe's.
+
+## The standalone exe's build-time pieces (clang2, 2026-12-23)
+
+`tools/build.py` runs two generators for the runnable exe (docs/running.md, "The standalone
+exe"); the CMake build runs the same ones into `build-clang/gen`:
+
+- **Blobs.** `tools/blobs.py --out build-clang/gen` writes the original's opaque data (the D3DX
+  effects, the font, the HLSL) as C initialisers. The sources include them as
+  `build/gen/<name>.inc` by a path relative to themselves; a second VFS overlay
+  (`build-clang/gen-vfs.yaml`, `tools/vfsoverlay.py --file`) serves this build's copies at that
+  path, so the clang build still never writes to `build/`. clang reports the real file in its
+  dependencies, so ninja rebuilds on a new blob.
+- **Pools.** The MSVC build declares the big pools with one element and links
+  `build/gen/pools.obj`, whose `.bhp$NNb` sections the linker sorts right after each head's
+  `.bhp$NNa`. clang-cl can't take part: it ignores `#pragma bss_seg` for C's tentative
+  definitions (they are completed at the end of the file, after `#pragma bss_seg()`, so the
+  heads land in plain `.bss`), and it puts C++ ones in *initialised* sections, which lld-link
+  never places next to an uninitialised one (output sections are keyed by name and
+  characteristics). So under `__clang__` each pool is declared whole, sized from tools/pools.py's
+  table: `tools/pools.py --header` writes `build-clang/gen/pools.h` (`BH_POOL_BYTES_<name>`, the
+  original's extent), which the build force-includes; the externs in debris.h and nurndr.c have
+  no bound there. The feature block is cleared global by global (above). The clang build links
+  no object from tools/pools.py.
+- **Link.** `/MERGE:.bhp=.bss /MERGE:.bhf=.bss` from `LINK_FLAGS` (cmakegen passes them on), and
+  `/SAFESEH:NO`: lld-link makes a safe-handler table for x86 by default; the original's load
+  config has none, as link.exe 7.1 wrote it.
+
+For an ELF build the same holds: the blobs are plain C, and with `__clang__` the pools are whole
+and the block cleared by name, so it needs neither pools.obj nor a linker script.
 
 ## Source changes
 
@@ -120,7 +155,7 @@ What needed a change, and how (TUs failing on it at first, of 548; `ninja -k 0`)
 | HRESULT case label narrowed to int | 1 | `-Wno-error` |
 | Link: crt0.obj and wincrt0.obj both loaded | link | `/include:_WinMainCRTStartup` |
 | Link: 7.1's type-server PDB | link | PDB-less symlinks |
-| Link: 69 undefined (inline functions cl kept out of line; `__CxxFrameHandler3`) | link | `used` (compat header); `/alternatename` |
+| Link: 69 undefined (inline functions cl kept out of line; `__CxxFrameHandler3`) | link | `used` (compat header); port/msvc71's handler (clang2; `/alternatename` before) |
 
 ## Known differences from the MSVC build
 
@@ -129,16 +164,34 @@ Behaviour the source relies on that clang doesn't promise; kept as cl has it whe
 
 - Float: cl's x87 code (with D3D9's single-precision control word) against clang's SSE2; `/Op`
   and `#pragma optimize("p")` have no clang meaning.
+- Alignment: `VuVec`, `VuMtx` and a few other types are `__declspec(align(16))` (the PS2's VU0
+  needed it), and the source reads plain `NUMTX`s, `float[4]` arrays and data loaded in place
+  through them (`*(VuMtx *)&numtx_identity`, `*(VuMtx *)NuSpecialGetMtx(obj)`: 737 such casts in
+  61 files). clang trusts the type: it copied and computed those with `movaps` and packed SSE
+  operations, which fault on an address that isn't 16-aligned (clang2's runs crashed in
+  GenWeapon::Reset on numtx_identity, then in ButtonWall::Init on a special object's matrix);
+  cl's x87 and integer code never cared. `-mno-implicit-float` (`BH_CLANG_FLAGS`) keeps float
+  arithmetic SSE2 scalar but stops clang's own vector code (the vectorizers, struct copies through
+  xmm registers): packed operations on memory went from thousands to about 100, all of them the
+  original's inline SSE asm (support.cpp's `VuVecMagOut`, NuVecMtxTransformOutcodePC) or loads of
+  clang's constants. `tools/alignscan.py` lists aligned SSE instructions whose operand is a global
+  at an address that isn't 16-aligned, alone or indexed (none); the original keeps such globals
+  16-aligned (numtx_identity at 0x6174e0, Local2dPickupPos at 0x605910), our builds don't.
+  Operands through a pointer show up only at run time. The game's allocator returns 16-aligned
+  blocks.
+- Inline assembly naming a reference: cl reads the reference's own slot (the address), clang the
+  object it refers to. camera.cpp's `VU_MAGNITUDE` did `__asm mov eax, vec` on a `VuVec &`
+  parameter (the original: 0x402dd3 `mov eax, [ebp+0x14]`), so under clang eax got the vector's x
+  and the following `movaps` faulted on entering the hub; under `__clang__` the address goes through
+  a pointer local, as the other files' `VU_MAGNITUDE` do. No other `__asm` names a reference.
 - Uninitialized reads (cl reads whatever the slot holds; clang may assume anything):
   creature.cpp:2567 `lastMask`, gameaiscript.cpp:2034 `unset`, gameaiscript.cpp:3362 `LastTime`,
   GuiGame.cpp:3892 `col`, GuiGame.cpp:5350 `level`.
-- Global layout: pcapi.cpp:4964 (`PCInitGraphicsCaps`) clears 0x98 bytes from `&pc_hw_feature_5`,
-  the original's feature block 0x3513da8-0x3513e40 (globals now declared in pcapi.cpp,
-  d3dCalls.cpp, pcapi_stubs.c and two stubs). No rebuild keeps that order: in the MSVC exe the
-  memset clears `pc_hw_feature_5`, `pc_feature_3513e0c` and 0x90 bytes of `pc_user_file_path`
-  (build/Bionicle.map), and the other feature globals not at all; clang and lld-link place them
-  their own way. It matters for M4 as much as for clang: the block wants to be one struct or an
-  explicit clear of each global.
+- Global layout: `PCInitGraphicsCaps` clears 0x98 bytes from `&pc_hw_feature_5`, the original's
+  feature block 0x3513da8-0x3513e40 (26 globals declared in pcapi.cpp, d3dCalls.cpp,
+  pcapi_stubs.c and two stubs). The MSVC build lays them out as the original (`.bhf$<address>`
+  sections, tools/pools.py's fillers); clang can't (below), so under `__clang__` the function
+  clears the 26 globals one by one, in the original's order.
 - `__FILE__` is project-relative as in cl, but `listman.c` rather than `.\listman.c` (clang drops
   the `.\`); only `NuMemAllocFn`'s debug name sees it.
 - `va_start` after a promoted parameter (dsplay_bink.cpp:246, nusound.cpp:1282) and casts between

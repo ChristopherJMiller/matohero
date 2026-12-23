@@ -4993,13 +4993,51 @@ int pc_intel_extreme_graphics;
  * game's language. Then the hardware features each model allows, the input, the effects
  * and the vertex declarations. memset clears the feature block from pc_hw_feature_5 to
  * shader_model (0x98 bytes; declared as separate globals here). */
+#ifdef __clang__
+extern "C" int pc_unknown_3513de8;
+extern "C" int pc_unknown_3513e08;
+#endif
 // FUNCTION: BIONICLE 0x57d820
 extern "C" int PCInitGraphicsCaps(void) {
     int config;
     HRESULT hr;
     D3DADAPTER_IDENTIFIER9 adapter;
 
+#ifdef __clang__
+    /* The block's 26 globals, each cleared, in the original's order (0x3513da8-0x3513e3c). The
+     * MSVC build lays them out as the original through `.bhf$<address>` sections and
+     * tools/pools.py's fillers; clang ignores bss_seg for C's tentative definitions and puts
+     * C++'s in initialised sections, so lld-link can't keep that order (docs/clang.md). The
+     * words between them no source declares, so nothing reads them. */
+    pc_hw_feature_5 = 0;
+    pc_hw_feature_7 = 0;
+    pc_unknown_3513db0 = 0;
+    pc_hw_feature_8 = 0;
+    pc_hw_feature_4 = 0;
+    pc_hw_feature_1 = 0;
+    pc_depth_texture_enabled = 0;
+    pc_extra_targets_enabled = 0;
+    pc_shadow_map_enabled = 0;
+    pc_hw_feature_10 = 0;
+    pc_feature_3513dd0 = 0;
+    pc_unknown_3513de8 = 0;
+    pc_feature_3513dec = 0;
+    pc_unknown_3513e08 = 0;
+    pc_feature_3513e0c = 0;
+    pc_hw_feature_5_supported = 0;
+    pc_hw_feature_7_supported = 0;
+    pc_feature_3513e1c = 0;
+    pc_hw_feature_8_supported = 0;
+    pc_hw_feature_4_supported = 0;
+    pc_hw_feature_1_supported = 0;
+    pc_depth_texture_supported = 0;
+    pc_extra_targets_supported = 0;
+    pc_shadow_map_supported = 0;
+    pc_hw_feature_10_supported = 0;
+    pc_feature_3513e3c = 0;
+#else
     memset(&pc_hw_feature_5, 0, 0x98);
+#endif
     pc_unknown_3513db0 = 1;
     pc_display.InitializeFactory();
     PCDetectGpuVendor();

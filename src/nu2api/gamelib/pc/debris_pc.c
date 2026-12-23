@@ -422,28 +422,28 @@ void NuPartSetRepeatBox(NUVEC *box) {
  * matrix the batch's quads are placed with (above), the batches (up to 0x200), and the
  * counts. */
 /* 100000 vertices: the rest of the pool is reserved right after this head (.bhp$06b, tools/pools.py). */
-#pragma bss_seg(".bhp$06a")
 #ifdef __clang__
-/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
- * section by attribute. */
-__attribute__((section(".bhp$06a"))) DEBRISVTX debris_verts[1];
+/* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
+ * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
+DEBRISVTX debris_verts[BH_POOL_BYTES_debris_verts / sizeof(DEBRISVTX)];
 #else
+#pragma bss_seg(".bhp$06a")
 // GLOBAL: BIONICLE 0x6cb9b0
 DEBRISVTX debris_verts[1];
-#endif
 #pragma bss_seg()
+#endif
 
 /* Up to 0x200 batches: the rest of the pool is reserved right after this head (.bhp$07b, tools/pools.py). */
-#pragma bss_seg(".bhp$07a")
 #ifdef __clang__
-/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
- * section by attribute. */
-__attribute__((section(".bhp$07a"))) DEBRISBATCH debris_batches[1];
+/* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
+ * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
+DEBRISBATCH debris_batches[BH_POOL_BYTES_debris_batches / sizeof(DEBRISBATCH)];
 #else
+#pragma bss_seg(".bhp$07a")
 // GLOBAL: BIONICLE 0x9239f0
 DEBRISBATCH debris_batches[1];
-#endif
 #pragma bss_seg()
+#endif
 
 // GLOBAL: BIONICLE 0x9689f8
 int debris_nverts;

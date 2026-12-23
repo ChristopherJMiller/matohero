@@ -39,7 +39,8 @@ endif()
 include("${BH_GENERATED}")
 # Configure again when build.py's lists change or a source appears or goes.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-             "${CMAKE_SOURCE_DIR}/tools/build.py" "${CMAKE_SOURCE_DIR}/tools/cmakegen.py")
+             "${CMAKE_SOURCE_DIR}/tools/build.py" "${CMAKE_SOURCE_DIR}/tools/cmakegen.py"
+             "${CMAKE_SOURCE_DIR}/tools/blobs.py" "${CMAKE_SOURCE_DIR}/tools/vfsoverlay.py")
 file(GLOB_RECURSE _bh_watch CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.c" "${CMAKE_SOURCE_DIR}/src/*.cpp")
 
 if(BH_LINUX)
@@ -62,6 +63,11 @@ set(BH_CLANG_FLAGS
   /clang:-fwrapv
   # Keeps `if (this != NULL)` (the list constructors') and the like, as cl does.
   -fno-delete-null-pointer-checks
+  # Float arithmetic stays SSE2 scalar, but no vector code of clang's own (the vectorizers, struct
+  # copies through xmm registers): it moves the __declspec(align(16)) types (VuVec, VuMtx) with
+  # movaps and packed operations, which fault on the unaligned NUMTXs and float arrays the source
+  # reads through those types (data loaded in place, globals). cl 7.1 emitted no vector code.
+  /clang:-mno-implicit-float
   # C89, as cl 7.1's C: a call to an undeclared function declares it `int f()`.
   "$<$<COMPILE_LANGUAGE:C>:-Wno-error=implicit-function-declaration>"
   # cl takes the address of a temporary (`&(a + b)`); it lives to the end of the full expression
@@ -110,9 +116,46 @@ if(BH_MSVC71)
   set(CMAKE_EXE_LINKER_FLAGS "\"/libpath:${CMAKE_BINARY_DIR}/msvc71-lib\" ${CMAKE_EXE_LINKER_FLAGS}")
 endif()
 
+# What tools/build.py generates at build time, from the same generators, into build-clang/gen
+# (docs/running.md, "The standalone exe"; docs/clang.md):
+# - tools/blobs.py: the original's opaque data (the D3DX effects, the font, the HLSL) as C
+#   initialisers. The sources include them as build/gen/<name>.inc by a path relative to
+#   themselves; a VFS overlay serves this build's copies at that path, so it never writes to
+#   build/.
+# - tools/pools.py --header: the big pools' extents, force-included. Under __clang__ the sources
+#   declare those pools whole: clang can't put the MSVC build's reserved rest (pools.obj) after a
+#   one-element head (tools/pools.py).
+set(BH_GEN "${CMAKE_BINARY_DIR}/gen")
+set(BH_BLOB_FILES)
+set(_bh_gen_vfs_args)
+foreach(name IN LISTS BH_BLOBS)
+  list(APPEND BH_BLOB_FILES "${BH_GEN}/${name}.inc")
+  list(APPEND _bh_gen_vfs_args --file "${BH_BLOBS_INCLUDED_FROM}/${name}.inc=${BH_GEN}/${name}.inc")
+endforeach()
+add_custom_command(OUTPUT ${BH_BLOB_FILES}
+                   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/blobs.py" --out "${BH_GEN}"
+                   DEPENDS "${CMAKE_SOURCE_DIR}/tools/blobs.py" "${BH_BLOBS_ORIG}"
+                   COMMENT "Blobs from orig/Bionicle.exe" VERBATIM)
+set(BH_GEN_VFS "${CMAKE_BINARY_DIR}/gen-vfs.yaml")
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/vfsoverlay.py" "${BH_GEN_VFS}"
+                        ${_bh_gen_vfs_args}
+                RESULT_VARIABLE _bh_rc)
+if(_bh_rc)
+  message(FATAL_ERROR "tools/vfsoverlay.py failed")
+endif()
+list(APPEND BH_CLANG_FLAGS "SHELL:-vfsoverlay \"${BH_GEN_VFS}\"")
+set(BH_POOLS_H "${BH_GEN}/pools.h")
+add_custom_command(OUTPUT "${BH_POOLS_H}"
+                   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/pools.py" --header "${BH_POOLS_H}"
+                   DEPENDS "${CMAKE_SOURCE_DIR}/tools/pools.py"
+                   COMMENT "Pools' extents (tools/pools.py)" VERBATIM)
+list(APPEND BH_CLANG_FLAGS "/FI${BH_POOLS_H}")
+add_custom_target(bh_gen DEPENDS ${BH_BLOB_FILES} "${BH_POOLS_H}")
+
 set(BH_OBJECTS)
 foreach(t IN LISTS BH_PROJECTS)
   add_library(${t} OBJECT ${${t}_SOURCES})
+  add_dependencies(${t} bh_gen)
   target_include_directories(${t} PRIVATE ${${t}_INCLUDES})
   # __FILE__ relative to the project root, as each original project compiled from its own
   # directory (".\\listman.c" there; clang drops the leading ".\\", so "listman.c" here).
@@ -121,6 +164,15 @@ foreach(t IN LISTS BH_PROJECTS)
                          "/clang:-fmacro-prefix-map=${${t}_ROOT}/=")
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:${t}>")
 endforeach()
+
+# Glue between clang's code and MSVC 7.1's CRT (port/msvc71): the C++ EH handler clang's tables
+# name, for 7.1's.
+if(BH_MSVC71)
+  add_library(bh_port_msvc71 OBJECT port/msvc71/cxxframehandler3.c)
+  target_compile_options(bh_port_msvc71 PRIVATE ${BH_COMMON_FLAGS} ${BH_CLANG_FLAGS})
+  add_dependencies(bh_port_msvc71 bh_gen)
+  list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_port_msvc71>")
+endif()
 
 # Import libraries for the DLLs the 2003 SDK has none for (tools/lib/*.def), as tools/build.py
 # makes them, with llvm-lib.
@@ -147,12 +199,9 @@ target_link_options(Bionicle PRIVATE ${BH_LINK_FLAGS} ${BH_CLANG_LINK_FLAGS}
   # own references (_amsg_exit, from crt0dat.obj) have loaded the console startup, crt0.obj,
   # which defines the same symbols as wincrt0.obj.
   /include:_WinMainCRTStartup
-  # clang's C++ EH tables are for the VS2005 CRT's handler (__CxxFrameHandler3, FuncInfo magic
-  # 0x19930522); 7.1's CRT has __CxxFrameHandler. The game throws no C++ exceptions, so it runs
-  # only while an SEH exception (a crash) unwinds through a C++ frame.
-  /alternatename:___CxxFrameHandler3=___CxxFrameHandler
   # link.exe 7.1's defaults where lld-link's differ, as the shipped exe has them: subsystem 4.0
-  # (lld-link: 6.0), no DEP or terminal-server flags, no manifest.
-  /SUBSYSTEM:WINDOWS,4.0 /NXCOMPAT:NO /TSAWARE:NO /MANIFEST:NO
+  # (lld-link: 6.0), no DEP or terminal-server flags, no manifest, and no safe exception handler
+  # table (lld-link makes one for x86 by default; the original's load config has none).
+  /SUBSYSTEM:WINDOWS,4.0 /NXCOMPAT:NO /TSAWARE:NO /MANIFEST:NO /SAFESEH:NO
   "/MAP:${CMAKE_BINARY_DIR}/Bionicle.map")
 target_link_libraries(Bionicle PRIVATE ${BH_SYSTEM_LIBS} ${BH_IMPLIBS})

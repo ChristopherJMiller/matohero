@@ -173,6 +173,14 @@ Two build steps exist only for it (tools/build.py runs both):
 
 `tools/datacheck.py` lists what is still different from the original's initial data.
 
+The clang-cl build (docs/clang.md) runs the same way: `tools/playgame start --exe
+build-clang/Bionicle.exe`. It takes the blobs from the same generator into build-clang/gen, and
+declares the pools whole instead of linking pools.obj (docs/clang.md, "The standalone exe's
+build-time pieces"). playgame's stack scan reads lld-link's map as well as link.exe's.
+`tools/smoke.py --exe build-clang/Bionicle.exe` passes all 18 checkpoints (clang2, 2026-12-23,
+look1's 1024x768 settings; our MSVC exe in the run after it: 17, the title's blinking prompt caught
+dark).
+
 ## Hook DLL: decompiled code in the original game
 
 ```sh

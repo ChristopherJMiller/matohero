@@ -163,16 +163,16 @@ char nurndr_vtxbuf[0x2000];
  * takes any large immediate that falls inside a declared array for an offset into it
  * (0x7f7f7f in NuRndrShadowDirCol), and no section placement avoids that. */
 /* 0xef00 elements: the rest of the pool is reserved right after this head (.bhp$05b, tools/pools.py). */
-#pragma bss_seg(".bhp$05a")
 #ifdef __clang__
-/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
- * section by attribute. */
-__attribute__((section(".bhp$05a"))) char nurndr_dwa_pool[0x208];
+/* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
+ * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
+char nurndr_dwa_pool[BH_POOL_BYTES_nurndr_dwa_pool];
 #else
+#pragma bss_seg(".bhp$05a")
 // GLOBAL: BIONICLE 0xd61f18
 char nurndr_dwa_pool[0x208];
-#endif
 #pragma bss_seg()
+#endif
 
 // GLOBAL: BIONICLE 0x97ee48
 DEFORMERWEIGHTSARRAY *nurndr_dwaptr_pool[0x800];
@@ -624,9 +624,16 @@ int nurndr_unk_337a2c8;
 int nurndr_unknown_3513d64;
 
 extern int nurndr_unknown_3513d60;
+#ifdef __clang__
+/* The whole pools, defined below. */
+extern NURNDRITEM nurndr_items[];
+extern NURNDRITEMGEOM nurndr_itemdata[];
+extern NUMTX nurndr_mtx_pool[];
+#else
 extern NURNDRITEM nurndr_items[1];
 extern NURNDRITEMGEOM nurndr_itemdata[1];
 extern NUMTX nurndr_mtx_pool[1];
+#endif
 extern int nurndr_unk_337a288;
 extern int nurndr_unk_2cb9f18;
 extern NUMTL *nurndr_override_mtl;
@@ -851,16 +858,16 @@ done:
 /* The alphas the burst's objects are drawn with: carved from the top like the matrices,
  * 0x2000 of them (name ours). */
 /* The alphas: the rest of the pool is reserved right after this head (.bhp$04b, tools/pools.py). */
-#pragma bss_seg(".bhp$04a")
 #ifdef __clang__
-/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
- * section by attribute. */
-__attribute__((section(".bhp$04a"))) float nurndr_alpha_pool[1];
+/* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
+ * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
+float nurndr_alpha_pool[BH_POOL_BYTES_nurndr_alpha_pool / sizeof(float)];
 #else
+#pragma bss_seg(".bhp$04a")
 // GLOBAL: BIONICLE 0xd51ed8
 float nurndr_alpha_pool[1];
-#endif
 #pragma bss_seg()
+#endif
 
 /* Ends a burst: copies the objects' matrices and alphas into the pools, then queues one
  * item (type 5) per geometry and one (type 6) per face-on geometry of the burst's graphics
@@ -983,16 +990,16 @@ int pc_shadstore_enabled = 1;
 int pc_shadstore_id;
 
 /* 0x1800 matrices: the rest of the pool is reserved right after this head (.bhp$03b, tools/pools.py). */
-#pragma bss_seg(".bhp$03a")
 #ifdef __clang__
-/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
- * section by attribute. */
-__attribute__((section(".bhp$03a"))) NUMTX nurndr_mtx_pool[1];
+/* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
+ * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
+NUMTX nurndr_mtx_pool[BH_POOL_BYTES_nurndr_mtx_pool / sizeof(NUMTX)];
 #else
+#pragma bss_seg(".bhp$03a")
 // GLOBAL: BIONICLE 0x980e50
 NUMTX nurndr_mtx_pool[1];
-#endif
 #pragma bss_seg()
+#endif
 
 extern int pc_hw_feature_8; /* pcapi.cpp (C++ name) */
 #pragma comment(linker, "/alternatename:_pc_hw_feature_8=?pc_hw_feature_8@@3HA")
@@ -1619,28 +1626,28 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
  * ours). Only the first of each is declared (as for nurndr_dwa_pool: reccmp reads any
  * immediate inside a declared array as an offset into it, and these span 14 MB). */
 /* 0x4000 items: the rest of the pool is reserved right after this head (.bhp$01b, tools/pools.py). */
-#pragma bss_seg(".bhp$01a")
 #ifdef __clang__
-/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
- * section by attribute. */
-__attribute__((section(".bhp$01a"))) NURNDRITEM nurndr_items[1];
+/* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
+ * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
+NURNDRITEM nurndr_items[BH_POOL_BYTES_nurndr_items / sizeof(NURNDRITEM)];
 #else
+#pragma bss_seg(".bhp$01a")
 // GLOBAL: BIONICLE 0x2bd9f18
 NURNDRITEM nurndr_items[1];
-#endif
 #pragma bss_seg()
+#endif
 
 /* 0x4000 entries: the rest of the pool is reserved right after this head (.bhp$02b, tools/pools.py). */
-#pragma bss_seg(".bhp$02a")
 #ifdef __clang__
-/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
- * section by attribute. */
-__attribute__((section(".bhp$02a"))) NURNDRITEMGEOM nurndr_itemdata[1];
+/* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
+ * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
+NURNDRITEMGEOM nurndr_itemdata[BH_POOL_BYTES_nurndr_itemdata / sizeof(NURNDRITEMGEOM)];
 #else
+#pragma bss_seg(".bhp$02a")
 // GLOBAL: BIONICLE 0x2cb9fe0
 NURNDRITEMGEOM nurndr_itemdata[1];
-#endif
 #pragma bss_seg()
+#endif
 
 // GLOBAL: BIONICLE 0x337a288
 int nurndr_unk_337a288;

@@ -520,14 +520,16 @@ def cmd_shot(args):
 
 
 def map_symbols(exe):
-    """Functions from the MSVC map next to EXE (build/Bionicle.map), sorted by address."""
+    """Functions from the map next to EXE, sorted by address: link.exe's (build/Bionicle.map; a
+    function's line has `f`) or lld-link's (build-clang/Bionicle.map; 16-digit addresses, no flags,
+    so every symbol of section 1, the code)."""
     m = Path(exe).with_suffix(".map") if exe else None
     syms = []
     if m and m.exists():
         for line in m.read_text(errors="replace").splitlines():
-            r = re.match(r"\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{8})\s+f\b", line)
-            if r:
-                syms.append((int(r.group(2), 16), r.group(1)))
+            r = re.match(r"\s*([0-9a-f]{4}):[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{16}|[0-9a-f]{8})\s+(f\b)?", line)
+            if r and (r.group(4) or (len(r.group(3)) == 16 and r.group(1) == "0001")):
+                syms.append((int(r.group(3), 16), r.group(2)))
     return sorted(syms)
 
 

@@ -9,13 +9,15 @@ project each belongs to (PROJECTS: the deepest project root containing it), each
 include path (build.include_dirs), its compile flags (COMMON_FLAGS, CXX_FLAGS, the project's
 own, FILE_FLAGS) and the link line (LINK_FLAGS, SYSTEM_LIBS, tools/lib/*.def). This script
 imports it and writes those as CMake variables for CMakeLists.txt, which runs it at configure
-time. cl 7.1's flags are translated for clang-cl below; a flag with no entry stops the
+time, along with the blobs' names (tools/blobs.py, which CMakeLists.txt runs into its own
+directory). cl 7.1's flags are translated for clang-cl below; a flag with no entry stops the
 generator, so a new one in build.py has to be decided here, not silently dropped.
 """
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import blobs  # noqa: E402
 import build  # noqa: E402
 
 # cl 7.1 flag -> clang-cl flags. CMake adds /nologo and /c itself; the CRT and the debug
@@ -69,7 +71,9 @@ SETTINGS = {
 }
 # lld-link takes link.exe's flags as they are.
 LINK = {"/nologo", "/DEBUG", "/OPT:NOREF", "/OPT:ICF", "/FORCE:UNRESOLVED", "/SUBSYSTEM:WINDOWS",
-        "/BASE:0x400000", "/FIXED"}
+        "/BASE:0x400000", "/FIXED",
+        # tools/pools.py's sections into .bss; lld-link sorts `$` groups and merges as link.exe.
+        "/MERGE:.bhp=.bss", "/MERGE:.bhf=.bss"}
 
 
 GNU = False
@@ -135,6 +139,10 @@ def main():
     lines.append(f"set(BH_SYSTEM_LIBS {cmake_list(build.SYSTEM_LIBS)})")
     defs = sorted((build.ROOT / "tools" / "lib").glob("*.def"))
     lines.append(f"set(BH_IMPLIB_DEFS {cmake_list(defs)})")
+    # The blobs' names, the directory the sources include them from (build/gen) and their input.
+    lines.append(f"set(BH_BLOBS {cmake_list(name for name, _, _ in blobs.BLOBS)})")
+    lines.append(f"set(BH_BLOBS_INCLUDED_FROM {cmake_list([blobs.GEN])})")
+    lines.append(f"set(BH_BLOBS_ORIG {cmake_list([blobs.ORIG])})")
     text = "\n".join(lines) + "\n"
     # Rewrite only on change, so a reconfigure that changes nothing rebuilds nothing.
     if not out.exists() or out.read_text() != text:

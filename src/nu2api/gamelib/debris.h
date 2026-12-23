@@ -396,8 +396,14 @@ typedef struct debrisbatch_s {
 #ifdef __cplusplus
 extern "C" {
 #endif
+#ifdef __clang__
+/* The whole pools there (debris_pc.c), of unknown bound here. */
+extern DEBRISVTX debris_verts[];
+extern DEBRISBATCH debris_batches[];
+#else
 extern DEBRISVTX debris_verts[1];
 extern DEBRISBATCH debris_batches[1];
+#endif
 extern int debris_nverts;
 extern int debris_nbatches;
 extern char debris_glass_used;

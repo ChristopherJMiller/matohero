@@ -352,12 +352,13 @@ byte-identical apart from line numbers in their debug records.
   port/alternatename.cmake defines one as the other.
 - `#pragma bss_seg` (the pools' heads and the feature block, tools/pools.py): clang applies it to C++
   definitions only, from C++11 on (C++98 mode ignores it), and never to a C tentative definition
-  (`int x;`), in the GNU driver and clang-cl alike. The C ones (10: nurndr.c, debris_pc.c, pcapi_stubs.c,
-  two src/stubs files) also get `__attribute__((section))` under `#ifdef __clang__`. That fixes the
-  clang-cl build too, whose C heads sat in `.bss`, away from their rests. The C++ ones need `-std=gnu++14`
-  (the clang-cl build's default). On ELF the sections are ordered by port/linux.ld (`SORT_BY_NAME`,
-  `NOLOAD`); checked in bionicle.map: each head right before its rest, and the feature block 0x98 bytes in
-  the original's order.
+  (`int x;`), in the GNU driver and clang-cl alike. L0 gave the 10 C ones `__attribute__((section))` under
+  `#ifdef __clang__` and ordered the sections with a linker script, which works on ELF (all `NOLOAD`) but
+  not for clang-cl: a section clang is given is an initialised one, and lld-link never puts it next to
+  pools.obj's uninitialised rests (clang2 checked the map). Since clang2 both clang builds declare the
+  pools whole under `__clang__`, sized by `tools/pools.py --header` (force-included), and
+  PCInitGraphicsCaps clears the feature block global by global there (docs/clang.md, "The standalone
+  exe's build-time pieces"): no attributes, rests or linker script.
 - `#pragma comment(lib, ...)`: ELF keeps them as `.deplibs` entries, so the link uses `--no-dependent-libraries`.
 - `main`: pcapi.cpp's `WinMain` calls the game's `main` (biomain.cpp), but on Linux the C runtime calls
   `main`. The link uses `-Wl,--wrap=main`, so the runtime's call goes to port/sdl/main.c's `__wrap_main`,
@@ -803,8 +804,8 @@ L0 has `include/` (bh-linux.h, force-included into the game; windows.h, mmsystem
 wbemidl.h: the only system headers the source includes besides the C library's and `<new>`/`<vector>`;
 D3D9, DirectInput, XInput and Bink are declared by the source's own d3d9_api.h, pcapi.h and bink.h), `shim/`
 (kernel32.c, user32.c, system.c for COM, the registry and the shell, directx.c, bink.c, path.c, log.c,
-alternatename.cpp) and `sdl/main.c` (the entry point; no SDL yet), plus port/linux.ld and
-port/alternatename.cmake.
+alternatename.cpp) and `sdl/main.c` (the entry point; no SDL yet), plus port/alternatename.cmake
+(port/linux.ld until clang2).
 
 L1 adds `shim/` sync.c (threads, events, waits, critical sections), file.c, dinput.c, dsound.c and game.cpp (the
 C bridge to `pc_display` and `nu_keyboard_owner` for the SDL files, compiled with the game's flags); `sdl/`
@@ -852,10 +853,10 @@ ninja -C build-linux -j4          # build-linux/bionicle (ELF i386), bionicle.ma
   manager's view casts that failed clang1's pass compile without it.
 - The game only: `-malign-double -mms-bitfields` (4.3), the clang-cl build's warning downgrades, and
   `-include port/include/bh-linux.h`.
-- Link: `-no-pie -Wl,--wrap=main -Wl,--no-dependent-libraries -Wl,-T,port/linux.ld` (inserted after
-  `.bss`: the `.bhp`/`.bhf` sections), port/alternatename.cmake's `--defsym`s, `-lm -lpthread -ldl`. The
-  pools' rests come from `tools/pools.py --elf` (an assembly file of `@nobits` sections), and the blobs from
-  tools/blobs.py, as in the other builds.
+- Link: `-no-pie -Wl,--wrap=main -Wl,--no-dependent-libraries`, port/alternatename.cmake's `--defsym`s,
+  `-lm -lpthread -ldl`. The pools' extents come from `tools/pools.py --header` (force-included; L0 linked
+  `tools/pools.py --elf`'s rests with port/linux.ld, replaced by clang2), and the blobs from tools/blobs.py,
+  as in the other builds.
 - `cmakegen.py --gnu` writes the GNU driver's spelling of tools/build.py's cl flags (`/O2` -> `-O2`, `/Od`
   -> `-O0`, `/Ob1` -> `-finline-hint-functions`, `/GS` -> `-fstack-protector`, `/Op`, `/GF`, `/EHsc`, `/MT`
   -> nothing) and skips the link-flag table, which is lld-link's. Without `--gnu` its output is byte for

@@ -8,8 +8,13 @@ files (orig/, gitignored), they stay out of git: each source defines its global 
 initialiser that includes build/gen/<name>.inc by a path relative to itself, and this script
 writes those files from orig/Bionicle.exe (the same bytes, as a C initialiser list).
 
-  tools/blobs.py           write any missing or stale build/gen/*.inc
-  tools/blobs.py --check   list the blobs and whether each is up to date
+  tools/blobs.py             write any missing or stale build/gen/*.inc
+  tools/blobs.py --out DIR   write them into DIR instead
+  tools/blobs.py --check     list the blobs and whether each is up to date
+
+The .inc files are plain C, the same for every compiler and object format. The clang build
+(CMakeLists.txt) writes its own into build-clang/gen and serves them at the path the sources
+include (build/gen/<name>.inc) through a VFS overlay, so it never writes to build/.
 """
 import argparse
 import hashlib
@@ -63,15 +68,16 @@ def render(blob):
     return "\n".join(lines) + "\n"
 
 
-def generate(check=False):
+def generate(check=False, gen=GEN):
     if not ORIG.exists():
         sys.exit(f"tools/blobs.py: {ORIG} missing (tools/extract_orig.py)")
     data = ORIG.read_bytes()
     secs = sections(data)
-    GEN.mkdir(parents=True, exist_ok=True)
+    gen = Path(gen)
+    gen.mkdir(parents=True, exist_ok=True)
     for name, va, size in BLOBS:
         text = render(read(data, secs, va, size))
-        out = GEN / f"{name}.inc"
+        out = gen / f"{name}.inc"
         fresh = out.exists() and out.read_text() == text
         if check:
             print(f"{name:20} {va:#x} {size:6} {'ok' if fresh else 'stale'} "
@@ -83,4 +89,6 @@ def generate(check=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
-    generate(ap.parse_args().check)
+    ap.add_argument("--out", type=Path, default=GEN, help="the directory to write (default build/gen)")
+    args = ap.parse_args()
+    generate(args.check, args.out)

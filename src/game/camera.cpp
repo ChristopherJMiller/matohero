@@ -179,10 +179,20 @@ void BaseCamera::Process(gamepad_s *GPad, NUPAD **Pad) {
 }
 
 /* VuVec::Magnitude expanded in place (SSE inline assembly on PC). `vec` is a reference parameter: the original
- * loads its address straight from the parameter slot (0x402dd3: mov eax, [ebp+0x14]), with no pointer local. */
+ * loads its address straight from the parameter slot (0x402dd3: mov eax, [ebp+0x14]), with no pointer local.
+ * clang reads a reference named in __asm as the object it refers to (the vector's x, not its address), so
+ * there the address goes through a pointer local, as the other files' VU_MAGNITUDE do. */
+#ifdef __clang__
+#define BH_VU_MAGNITUDE_ADDR(vec) \
+        VuVec *vp_ = &(vec); \
+        __asm mov eax, vp_
+#else
+#define BH_VU_MAGNITUDE_ADDR(vec) \
+        __asm mov eax, vec
+#endif
 #define VU_MAGNITUDE(vec, result) \
     { \
-        __asm mov eax, vec \
+        BH_VU_MAGNITUDE_ADDR(vec) \
         __asm movaps xmm0, [eax] \
         __asm mulps xmm0, xmm0 \
         __asm movaps xmm1, xmm0 \

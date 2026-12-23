@@ -24,7 +24,7 @@ set(BH_LINUX_LANG_FLAGS
   -fno-pic
   # C89 as cl 7.1's C (gnu89: a non-static inline function is also an external definition, as
   # cl keeps one for other files). C++14 as the clang-cl build (its default): the source compiles
-  # as both, and clang applies #pragma bss_seg only from C++11 (tools/pools.py's sections).
+  # as both.
   "$<$<COMPILE_LANGUAGE:C>:-std=gnu89>"
   "$<$<COMPILE_LANGUAGE:CXX>:-std=gnu++14>"
   # 7.1 has no RTTI unless /GR.
@@ -55,6 +55,9 @@ set(BH_GAME_FLAGS
   # -mms-bitfields on classes with bases or virtual functions: cl's rules are what is wanted.
   -Wno-incompatible-ms-struct
   "SHELL:-include \"${BH_PORT}/include/bh-linux.h\""
+  # The big pools' extents (tools/pools.py --header): under __clang__ the sources declare those
+  # pools whole, where tools/build.py's link reserves the rest after a one-element head.
+  "SHELL:-include \"${CMAKE_BINARY_DIR}/gen/pools.h\""
 )
 
 # The game's own <windows.h>, <dsound.h>, ... (port/include), after each project's include path.
@@ -76,13 +79,18 @@ if(_bh_rc)
   message(FATAL_ERROR "tools/blobs.py failed")
 endif()
 
-# The pools' reserved rest and the feature block's fillers (tools/pools.py), as an ELF assembly
-# file; port/linux.ld orders them after their heads.
-set(BH_POOLS_ASM "${CMAKE_BINARY_DIR}/gen/pools.s")
-add_custom_command(OUTPUT "${BH_POOLS_ASM}"
-                   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/pools.py" --elf "${BH_POOLS_ASM}"
+# The big pools' extents, force-included (BH_GAME_FLAGS). No section tricks: under __clang__ the
+# pools are declared whole and PCInitGraphicsCaps clears the feature block global by global
+# (tools/pools.py, docs/clang.md), so this build needs neither the rests nor a linker script.
+set(BH_POOLS_H "${CMAKE_BINARY_DIR}/gen/pools.h")
+add_custom_command(OUTPUT "${BH_POOLS_H}"
+                   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/pools.py" --header "${BH_POOLS_H}"
                    DEPENDS "${CMAKE_SOURCE_DIR}/tools/pools.py"
-                   COMMENT "Pools (tools/pools.py --elf)" VERBATIM)
+                   COMMENT "Pools' extents (tools/pools.py --header)" VERBATIM)
+add_custom_target(bh_gen DEPENDS "${BH_POOLS_H}")
+foreach(t IN LISTS BH_PROJECTS)
+  add_dependencies(${t} bh_gen)
+endforeach()
 
 # The port's libraries (docs/linux.md 4.2): SDL3, DXVK native's d3d9 and FFmpeg's Bink decoder, i686,
 # built into build/deps by port/deps/build.sh (each prefix can be set to another build).
@@ -127,9 +135,9 @@ file(GLOB BH_PORT_GAME_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/shim/*.cpp")
 add_library(bh_port_game OBJECT ${BH_PORT_GAME_SOURCES})
 target_include_directories(bh_port_game PRIVATE ${bh_game_INCLUDES} "${BH_PORT}/include")
 target_compile_options(bh_port_game PRIVATE -O2 -g ${BH_LINUX_LANG_FLAGS} ${BH_GAME_FLAGS})
+add_dependencies(bh_port_game bh_gen)
 
-add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS:bh_dx9> $<TARGET_OBJECTS:bh_port_game>
-               "${BH_POOLS_ASM}")
+add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS:bh_dx9> $<TARGET_OBJECTS:bh_port_game>)
 set_target_properties(bionicle PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 # /alternatename on ELF (port/alternatename.cmake): symbols the linker defines as others.
 include("${BH_PORT}/alternatename.cmake")
@@ -139,9 +147,8 @@ include("${BH_PORT}/alternatename.cmake")
 # --no-dependent-libraries: the source's #pragma comment(lib, "dsound.lib") and the like name
 # Windows libraries (ELF keeps them in .deplibs, which lld would look for).
 target_link_options(bionicle PRIVATE -no-pie -Wl,--wrap=main -Wl,--no-dependent-libraries -Wl,--error-limit=0
-                    "-Wl,-T,${BH_PORT}/linux.ld" ${BH_ALTERNATENAME_LINK_FLAGS}
+                    ${BH_ALTERNATENAME_LINK_FLAGS}
                     "-Wl,-Map,${CMAKE_BINARY_DIR}/bionicle.map")
-set_property(TARGET bionicle APPEND PROPERTY LINK_DEPENDS "${BH_PORT}/linux.ld")
 # SDL3, DXVK and FFmpeg by their own folders (run path), and everything they load at run time (the Vulkan
 # loader and driver, X11) from the environment (port/deps/run.sh).
 target_link_libraries(bionicle PRIVATE "${BH_SDL3_LIB}" "${BH_DXVK_D3D9_LIB}" ${BH_FFMPEG_LIBS} "${BH_VKD3D_SHADER_LIB}"
