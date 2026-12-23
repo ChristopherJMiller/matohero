@@ -4,6 +4,7 @@
 # 1. the bindings are current and agree with sdk/tests/abi_layout.c (tools/bindgen-sdk.sh --check);
 # 2. the header compiles as C99 and C++ on its own, and abi_layout.c's asserts hold for clang on
 #    i686-unknown-linux-gnu, i686-w64-windows-gnu and i686-pc-windows-msvc, and for mingw-w64 gcc;
+#    the game host's plugin.toml parser and load order (src/plugin/manifest_test.c);
 # 3. cargo test on the host (x86_64) and on i686-unknown-linux-gnu (run natively, 32-bit glibc);
 # 4. the plugins cross-built as i686-pc-windows-gnu DLLs: each exports only bh_plugin_entry and imports
 #    only system DLLs (rustc's layout asserts in bh-sys compile for that target on the way);
@@ -36,6 +37,11 @@ for target in i686-unknown-linux-gnu i686-w64-windows-gnu i686-pc-windows-msvc; 
 done
 i686-windows-gnu-cc -std=c11 -Wall -Wextra -Werror -pedantic -fsyntax-only -I include tests/abi_layout.c
 echo "mingw-w64 gcc: ok"
+
+step "the game host's manifest parser and load order (src/plugin/manifest_test.c)"
+i686-linux-gnu-clang -std=c99 -Wall -Wextra -Werror -I ../src/plugin ../src/plugin/manifest_test.c \
+  ../src/plugin/manifest.c -o target/manifest_test
+target/manifest_test
 
 step "cargo test (host)"
 cargo test --workspace --quiet

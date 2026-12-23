@@ -1,8 +1,8 @@
 # The plugin SDK
 
 The C ABI and the Rust SDK for game plugins, as docs/plugins.md designs them, with a mock host so that all of it
-builds and is tested without the game. This is the v0 prototype (docs/plugins.md 4.9): the game's side, the host in
-`src/plugin/` and the hook points, isn't written yet.
+builds and is tested without the game (docs/plugins.md 4.9). The game's side, the host in `src/plugin/` and the hook
+points, is built into the port builds with the CMake option `BH_PLUGINS=ON` (docs/plugins.md 4.10).
 
 ## Layout
 
@@ -24,6 +24,7 @@ examples/hello-c/           the same plugin in C (hello.c, the header alone); bu
 tests/abi_layout.c          the i686 size, alignment and field offset of every header struct, as _Static_asserts
 tests/wine/loader.c         a tiny Windows host, to run the plugin DLLs under Wine
 check.sh                    everything below, in order
+stage.sh                    builds examples for a target and lays them out as plugin folders for the game
 ```
 
 `tools/bindgen-sdk.sh` (in the repository's tools/) regenerates bh-sys; `--check` fails if the committed bindings
@@ -49,6 +50,19 @@ cargo build --target i686-pc-windows-gnu -p hello   # target/i686-pc-windows-gnu
 - A plugin crate is `crate-type = ["cdylib", "rlib"]`: with `rlib` too, cargo builds the library for the package's
   integration tests, which load it with `bh_mock::Host::load_library(&bh_mock::built_library("name"), "id")`.
 - A plugin must keep `panic = "unwind"`; `bh` refuses to build with `panic = "abort"`.
+
+## Running a plugin in the game
+
+Build the game with `-DBH_PLUGINS=ON` (docs/plugins.md 4.10), then lay the plugins out as folders:
+
+```sh
+sdk/stage.sh i686-pc-windows-gnu OUT          # OUT/hello/{plugin.toml,hello.dll}, OUT/hello-panic/...
+sdk/stage.sh i686-unknown-linux-gnu OUT       # OUT/hello/{plugin.toml,libhello.so}, ...
+```
+
+The game loads every `<id>/plugin.toml` folder from `BH_PLUGIN_DIR` if it is set (under Wine, a Windows path such
+as `Z:\home\...`), otherwise from the user folder's `plugins/` and then the `plugins/` beside the exe, and writes
+`plugins.log` in the user folder (docs/running.md, "Plugins").
 
 ## Writing a plugin
 

@@ -108,10 +108,17 @@ def include_dirs(lib):
     return [SRC / p for p in roots if (SRC / p).exists()]
 
 
+# Folders under src/ that only the port builds compile (CMake): the plugin host, src/plugin/, is
+# added by CMakeLists.txt when BH_PLUGINS=ON (docs/plugins.md 2.6). The matching build never sees it.
+PORT_ONLY = ("plugin",)
+
+
 def sources():
     for src in sorted(SRC.rglob("*")):
         # Hidden directories hold scratch files (tools/permute.py variants).
         if any(part.startswith(".") for part in src.relative_to(SRC).parts):
+            continue
+        if src.relative_to(SRC).parts[0] in PORT_ONLY:
             continue
         if src.suffix.lower() in (".c", ".cpp"):
             proj = project_of(src)

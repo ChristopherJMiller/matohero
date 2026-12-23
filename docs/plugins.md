@@ -1,7 +1,8 @@
 # Plugins: design for the plugin system and its Rust SDK
 
 Unit plugin1, 2026-12-23, on main 82f16986. This is a design. Unit sdk1 (2026-12-23) built its SDK side against a
-mock host: `sdk/` (sdk/README.md), with what the prototype changed in 4.9. The game's side is not built yet.
+mock host: `sdk/` (sdk/README.md), with what the prototype changed in 4.9. Unit plugv0 (2026-12-23) built the game's
+side, v0 on both port builds (clang-cl under Wine and native Linux): `src/plugin/` and three hook points, 4.10.
 Chris's aim (2026-12-23): "I'm kind of hoping for plugins we can build a rust plugin sdk for it? so we can build in
 safe languages most of the time, and it'll hook into our systems here effectively." The design below takes that as
 three goals: plugins written mostly in safe Rust, hooks placed in the game's own systems (not only at the edges), and
@@ -733,7 +734,7 @@ sdk/examples/hello-c/          the same plugin in C, to prove the header alone i
 sdk/tests/wine/loader.c        a stub host for Windows, to run the plugin DLLs under Wine
 sdk/check.sh                   the whole SDK check
 tools/bindgen-sdk.sh           regenerates bh-sys; --check diffs it and compares it with abi_layout.c
-src/plugin/                    the host (port builds only): loader, manifests, dispatch, the API tables (not yet)
+src/plugin/                    the host (port builds only): loader, manifests, dispatch, the API tables (4.10)
 ```
 
 - **bh-sys** contains only what bindgen produces: `#[repr(C)]` structs, constants and function-pointer types, plus
@@ -855,6 +856,11 @@ incompatible = []
   manifest and calls `init`. `BH_EV_GAME_READY` fires from `StartGame`.
 - `plugins.log` next to the exe: the order, each decision (loaded, disabled and why, conflicts), and the plugins' log
   lines. SKSE's lesson is to give a precise reason for every plugin it refuses.
+- *As built (4.10):* the loader is `src/plugin/loader.c`; plugins.log is in the user folder (or `BH_PLUGIN_DIR`);
+  the user folder's `plugins/` is searched before the exe's; `-noplugins` exists but `-plugin=<id>` doesn't. A
+  command-line switch has a cost here: with any argument at all, biomain.cpp's `main` no longer substitutes its 16
+  default arguments (`DefaultArgv`: `DFS bionicle.dat`, `mouse`, `music`, ...), so `BH_NO_PLUGINS=1` is the switch
+  that changes nothing else.
 - Packaging: `cargo xtask package` writes the folder as a zip. That's a convenience for later, not part of v0.
 
 ### 4.6 Hot reload: not yet
@@ -873,7 +879,8 @@ incompatible = []
 ### 4.7 Hello world
 
 ```rust
-// sdk/examples/hello/src/lib.rs (the design's sketch; the built one also tracks the player, 4.9)
+// sdk/examples/hello/src/lib.rs (the design's sketch; the built one also tracks the player, 4.9, and draws a
+// translucent box behind its line, 4.10)
 use bh::prelude::*;
 
 struct Hello {
@@ -1006,6 +1013,80 @@ i686-w64-windows-gnu and i686-pc-windows-msvc and with mingw-w64 gcc; 17 tests a
 i686-pc-windows-gnu, each exporting only `bh_plugin_entry` and importing only system DLLs; and under Wine, the stub
 host drives each DLL: hello and hello-c draw their lines, hello-panic is disabled at frame 100 with its panic
 logged, and no call changes the FPU state.
+
+### 4.10 The game's side as built (unit plugv0, 2026-12-23)
+
+v0 on both port builds: the clang-cl exe under Wine and the native Linux exe. The header is unchanged (ABI 0.1,
+`sdk/include/bh_plugin.h` as sdk1 left it), and so is the Rust SDK; the same plugin source builds as
+`hello.dll` (`i686-pc-windows-gnu`) and `libhello.so` (`i686-unknown-linux-gnu`).
+
+**Files.** `src/plugin/`: `bh_hooks.h` (the macros, 2.6), `loader.c` (discovery, load order, libraries, the core
+table, dispatch, the guards, plugins.log), `manifest.c` (plugin.toml and the sort), `game.cpp` (what `bh.game` reads
+and `bh.render2d` draws) and `host.h` between them. tools/build.py skips `src/plugin/` (`PORT_ONLY`), so the matching
+build never compiles it. The CMake option `BH_PLUGINS` (default OFF) defines `BH_PLUGINS=1` for the game's projects
+and adds the host: on clang-cl one object library with the game's flags; on Linux `loader.c` and `manifest.c` are
+compiled as the port layer is (they call glibc and `dlopen` and include no game header, so no `-malign-double
+-mms-bitfields`) and `game.cpp` with the game's flags. Only ints, floats and char pointers cross between the halves.
+
+```sh
+cmake -S . -B build-clang -G Ninja --toolchain cmake/clang-cl-i686.cmake -DBH_PLUGINS=ON
+cmake -S . -B build-linux -G Ninja --toolchain cmake/clang-linux-i686.cmake -DBH_PLUGINS=ON
+```
+
+**Hook points** (src/game/main.cpp), each a statement next to a call the code already makes, where no float is
+live (2.2): `BH_PLUGINS_LOAD(argc, argv)` right after `SetOverrides` in `NuMain`; `BH_HOOK_GAME_READY()` in
+`StartGame` just before `for (;;) PlayLevel();` (after "Splash" opens, the buffer fill and `SetGameFont`);
+`BH_HOOK_FRAME()` in `MainProcessFrame` before `Game.UpdatePauseFlagAtEndOfFrame()`; `BH_HOOK_RENDER_2D()` in
+`MainRender2d` before its `NuRndrEndScene()`. `BH_PLUGINS_LOAD` is a fifth macro the 2.6 listing lacked (a call, not a
+`bh_live` test). With MSVC every macro is `((void)0)`: exact 6282 -> 6282.
+
+**Where plugins come from** (`loader.c`'s header), each folder holding `<id>/plugin.toml`:
+
+- `BH_PLUGIN_DIR` if set (tests; under Wine a Windows path, `Z:\home\...`): that folder only.
+- Otherwise the user folder's `plugins/` and then `plugins/` beside the exe. The user folder is the game's:
+  `PcGetUserFolder()` (`SHGetFolderPathA(CSIDL_LOCAL_APPDATA)`, the port's on Linux: `$BH_USER_DIR`, else
+  `$XDG_DATA_HOME`, else `~/.local/share`) plus `EIDOS/BIONICLE Heroes`, the names biomain.cpp gives
+  `NuInitHardware` (which runs after the loader, so the host names them itself). On Windows that is
+  `%LOCALAPPDATA%\EIDOS\BIONICLE Heroes\plugins\`, on Linux `~/.local/share/EIDOS/BIONICLE Heroes/plugins/`.
+- A second folder with an id already found is reported and skipped; `-noplugins` or `BH_NO_PLUGINS=1` loads none.
+- **plugins.log** is written to the user folder, not beside the exe (4.5): the game folder may be read-only
+  (docs/linux.md 2.7), and playgame runs a copy of the exe. With `BH_PLUGIN_DIR` it goes into that folder, so a
+  test writes nowhere else. It is written only when some plugin folder was found,
+  so the plugin build without plugins writes nothing; every line also goes to stderr (`plugins: ...`: in
+  playgame's game.log on Linux; under Wine the exe's stderr doesn't reach it).
+
+**Loading** follows 4.5 and 2.5: the manifest's `abi` is checked before the library loads, `incompatible` refuses
+both plugins, `after`/`before` are hard edges (an id that isn't installed is no edge), ties go by `priority` and
+then id, and a cycle refuses the plugins in or after it, naming the cycle. Libraries load with
+`LoadLibraryExW(..., LOAD_WITH_ALTERED_SEARCH_PATH)` or `dlopen(RTLD_NOW | RTLD_LOCAL)`; the descriptor must match
+the manifest's id and the host's ABI (major equal, minor not newer) before `init` runs. `subscribe` works only
+during the plugin's own `init`. `get_interface` gives `bh.game` and `bh.render2d` version 0, and NULL for anything
+else (with a log line: the SDK asks for `bh.creature` at init). A data-only plugin (no `library`) is accepted and
+does nothing until v2.
+
+**The tables.** `frame_count` counts frame events (the frame point is live whenever a plugin is enabled, so the
+count doesn't depend on who subscribed), `frame_time` is `FRAMETIME`, `paused` is `Game.Paused()`, `level_name` is
+`CURLEV->Name`. The title screen and the hub are both `frontend_hub`: the front end is the hub level. The engine's
+2D units are the PS2's field, `PS2_VREZ_W` x `PS2_VREZ_H` = 640x224 (not 640x480 or 640x448), which coordinate
+mode 0 scales to the viewport; the host pushes mode 0 for the dispatch and maps the ABI's 640x480 onto the field.
+`text` draws with `NuQFntPrintEx(system_qfont, x, y, 0, "%s", ...)` in the qfont's pixel coordinate system at
+scale 1 (the font's own size: about 7.5 units a character and 13 high on the 640x480 screen). Its `y` is the top
+of the line: NuQFnt's own y is the baseline, so the host adds the font's baseline back. UTF-8 becomes printable
+ASCII with '?' for anything else. The system font's colour, scale, inter-character gap and the global space width
+are saved before each render_2d dispatch, set for plugins, and restored after, so the game's own debug text is
+unaffected. `rect` is `NuRndrRect2di` (12.4 fixed point on the field) with a host material (untextured, blended
+as the player tint), made at `game_ready` only when some plugin is loaded: it takes a slot of the material store,
+which the game without plugins doesn't. Coordinates are clamped to +-8192 before they are scaled. hello draws a
+translucent box behind its line with `rect`; there is no text width in v0, so it estimates.
+
+**Dispatch and guards.** Subscribers run by (order, load order, subscription order). Each event has one static
+`bh_ctx`, live only during a callback, so a kept context gets `BH_ERR_CONTEXT`. The x87 control word and MXCSR are
+saved before every call into a plugin (entry, init, callbacks, shutdown) and restored after it; a change to a
+control bit is logged once per plugin (MXCSR's sticky exception flags don't count). On Linux the host's entry
+points have `force_align_arg_pointer` (3.9). A callback that returns an error disables its plugin: no more
+callbacks, the library stays loaded, a log line, and a red line at the bottom left for 8 seconds of game time
+("Plugin hello-panic disabled (panic in frame): see plugins.log"). Shutdown runs from
+`atexit`, in reverse load order, for enabled plugins only.
 
 ## 5. Other languages
 
@@ -1177,6 +1258,12 @@ changes the game. Factorio's lesson (Appendix A): document which plugin actions 
   - the same build without the folder passes the smoke route;
   - the matching build's reccmp counts are unchanged;
   - a hello variant that panics on frame 100 is disabled with a log line and the game continues.
+- *Done on both port builds, 2026-12-23 (unit plugv0, 4.10).* Under Wine (the clang-cl exe, playgame) and on Linux
+  (playgame --linux), with `BH_PLUGIN_DIR` pointing at `sdk/stage.sh`'s folders: hello draws "Hello from Rust: frame
+  N in frontend_hub" on the title and in the hub; hello-panic is disabled at frame 100 with its panic in plugins.log,
+  and hello and the game go on. Without plugins smoke_linux.py passes 18/18; smoke.py --exe passes 17/18 in both
+  runs, missing 02-hub-ledges on the save prompt (route1 had just moved the shared prefix's old save, which the
+  route then assumed). The matching build stays exact 6282 -> 6282.
 - **Depends on:** a port build that boots to the title screen. That's the clang-cl build (clang1) together with the
   boot fixes (boot1). It also needs Rust in the dev shell (Decision 6).
 - **Doesn't depend on the game:** the header, `bh-sys`, `bh`, the mock host and the C example can all be done now.

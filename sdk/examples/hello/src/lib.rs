@@ -26,12 +26,10 @@ impl Plugin for Hello {
             }
         })?;
         reg.on_render_2d(0, |me, r2d| {
-            r2d.text(
-                16,
-                16,
-                Rgba::WHITE,
-                &format!("Hello from Rust: frame {} in {}", me.frames, me.level),
-            )?;
+            let line = format!("Hello from Rust: frame {} in {}", me.frames, me.level);
+            // A translucent box behind the line (the game's system font: about 7.5 units a character, 13 high).
+            r2d.rect(10, 12, line.len() as i32 * 15 / 2 + 12, 21, Rgba::new(0, 0, 0, 0x80))?;
+            r2d.text(16, 16, Rgba::WHITE, &line)?;
             if let Some(id) = me.player {
                 let line = match r2d.creature(id) {
                     Some(p) => format!("player health {}", p.health()?),

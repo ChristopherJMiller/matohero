@@ -259,6 +259,27 @@ day/night cycle than the reference: compare places, not sky colours.
   the `bionicle-heroes` launcher and a README (docs/linux.md 7). To try it here, where the system
   loader isn't at /lib/ld-linux.so.2, start the exe through the store's loader on a private Xvfb.
 
+### Plugins (`BH_PLUGINS=ON`, plugv0, 2026-12-23)
+
+The port builds configured with `-DBH_PLUGINS=ON` load plugins (docs/plugins.md 4.10). `sdk/stage.sh TARGET OUT`
+builds the example plugins and lays them out as folders (`OUT/hello/plugin.toml` with `hello.dll` or
+`libhello.so`); `BH_PLUGIN_DIR` points the game at such a folder, and playgame passes the environment through:
+
+```sh
+sdk/stage.sh i686-pc-windows-gnu build/scratch/me/plugins-win
+BH_PLUGIN_DIR='Z:\home\dev\...\build\scratch\me\plugins-win' tools/playgame start --exe build-clang/Bionicle.exe
+sdk/stage.sh i686-unknown-linux-gnu build/scratch/me/plugins-linux
+BH_PLUGIN_DIR=$PWD/build/scratch/me/plugins-linux tools/playgame start --linux --exe build-linux/bionicle
+```
+
+Without `BH_PLUGIN_DIR` the game looks in the user folder's `plugins/` and beside the exe, and writes `plugins.log`
+in the user folder (under Wine `run/prefix/drive_c/users/$USER/AppData/Local/EIDOS/BIONICLE Heroes/`, on Linux
+`$BH_PLAY_DIR/user/EIDOS/BIONICLE Heroes/`). With the variable, `plugins.log` goes into that folder, so a test
+writes nothing into run/game or the shared prefix. On Linux its lines are in playgame's game.log too
+(`plugins: ...`). The hello plugin draws "Hello from Rust: frame N in frontend_hub" at the top left, on a
+translucent box, on the title and in the hub; hello-panic panics at frame 100 and a red line at the bottom left
+says it was disabled. `BH_NO_PLUGINS=1` loads none.
+
 ## The standalone exe (M4, 2026-12-23)
 
 `build/Bionicle.exe` runs the game alone (no original exe, no hook DLL): intro movies, title,

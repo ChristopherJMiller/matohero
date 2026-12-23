@@ -10,7 +10,8 @@ cmake -S . -B build-clang -G Ninja --toolchain cmake/clang-cl-i686.cmake
 ninja -C build-clang -j4          # build-clang/Bionicle.exe, .pdb, .map
 ```
 
-It needs clang-cl, lld-link, llvm-lib, cmake and ninja on PATH (the dev shell has them) and
+`-DBH_PLUGINS=ON` adds the plugin host and the game's hook points (docs/plugins.md 4.10); the default build has
+neither. It needs clang-cl, lld-link, llvm-lib, cmake and ninja on PATH (the dev shell has them) and
 `toolchain/msvc71` (`tools/setup_msvc.py`). The first target is Windows: `i686-pc-windows-msvc`
 with clang-cl against the same MSVC 7.1 SP1 CRT, Dinkumware C++ headers and Platform SDK that
 cl compiles with, linked by lld-link against 7.1's LIBCMT.

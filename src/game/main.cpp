@@ -53,6 +53,8 @@ void NuPCEmptyFolded(...);
 #include "creaturemgr.h"
 #include "scenemgr.h"
 #include "Engine/DynoScene.h"
+/* The plugin hook points (docs/plugins.md 2.6): empty unless the port build has BH_PLUGINS=ON. */
+#include "../plugin/bh_hooks.h"
 
 /* A flag the game start-up sets (name unknown). */
 // GLOBAL: BIONICLE 0x616c68
@@ -1322,6 +1324,7 @@ void MainRender2d(int rtarget, int ztarget) {
             NuTimeBarSetRender(0);
         }
     }
+    BH_HOOK_RENDER_2D();
     NuRndrEndScene();
 }
 
@@ -1454,6 +1457,7 @@ void MainProcessFrame() {
         NuWindUpdate((NUVEC *)&DAT_00652cbc->GetPos());
         NuFadeObjUpdate((NUVEC *)&DAT_00652cbc->GetPos());
     }
+    BH_HOOK_FRAME();
     Game.UpdatePauseFlagAtEndOfFrame();
 }
 
@@ -2096,6 +2100,7 @@ int NuMain(int argc, char **argv) {
     Game.MinFCompFrames = 1;
     Game.MaxFCompFrames = 6;
     SetOverrides(argc, argv);
+    BH_PLUGINS_LOAD(argc, argv);
     if (gui_text_raised_65245c != 0) {
         // STRING: BIONICLE 0x5d5028
         platform = "PAL";
@@ -2255,6 +2260,7 @@ void StartGame() {
     if (theGuiMaker != NULL) {
         SetGameFont(theGuiMaker->FindFont("default")->qfnt);
     }
+    BH_HOOK_GAME_READY();
     for (;;) {
         PlayLevel();
     }

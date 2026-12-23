@@ -43,6 +43,13 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
              "${CMAKE_SOURCE_DIR}/tools/blobs.py" "${CMAKE_SOURCE_DIR}/tools/vfsoverlay.py")
 file(GLOB_RECURSE _bh_watch CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.c" "${CMAKE_SOURCE_DIR}/src/*.cpp")
 
+# The plugin host and the game's hook points (docs/plugins.md): src/plugin/, which tools/build.py
+# never compiles, and BH_PLUGINS=1 for the game, which turns its hook macros (src/plugin/bh_hooks.h)
+# from empty statements into calls. Off, the game's code is the same as without plugin support.
+option(BH_PLUGINS "Build the plugin host and the hook points (docs/plugins.md)" OFF)
+set(BH_PLUGIN_SRC "${CMAKE_SOURCE_DIR}/src/plugin")
+set(BH_SDK_INCLUDE "${CMAKE_SOURCE_DIR}/sdk/include")
+
 if(BH_LINUX)
   include(cmake/linux.cmake)
   return()
@@ -164,6 +171,21 @@ foreach(t IN LISTS BH_PROJECTS)
                          "/clang:-fmacro-prefix-map=${${t}_ROOT}/=")
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:${t}>")
 endforeach()
+
+# The plugin host: the loader (LoadLibraryExW) and the game half, with the game's flags and include
+# path, and BH_PLUGINS=1 for the game's projects.
+if(BH_PLUGINS)
+  foreach(t IN LISTS BH_PROJECTS)
+    target_compile_definitions(${t} PRIVATE BH_PLUGINS=1)
+  endforeach()
+  add_library(bh_plugin OBJECT "${BH_PLUGIN_SRC}/loader.c" "${BH_PLUGIN_SRC}/manifest.c" "${BH_PLUGIN_SRC}/game.cpp")
+  add_dependencies(bh_plugin bh_gen)
+  target_compile_definitions(bh_plugin PRIVATE BH_PLUGINS=1)
+  target_include_directories(bh_plugin PRIVATE ${bh_game_INCLUDES} "${BH_SDK_INCLUDE}")
+  target_compile_options(bh_plugin PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"
+                         ${BH_CLANG_FLAGS})
+  list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_plugin>")
+endif()
 
 # Glue between clang's code and MSVC 7.1's CRT (port/msvc71): the C++ EH handler clang's tables
 # name, for 7.1's.
