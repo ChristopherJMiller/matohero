@@ -42,5 +42,7 @@ void bh_dinput_key(int scancode, int down);
 void bh_dinput_mouse_motion(float dx, float dy);
 void bh_dinput_mouse_wheel(float dy);
 void bh_dinput_mouse_button(int button, int down);
+/* The game's window takes the mouse for itself (SDL's relative mode) or gives it back (port/sdl/window.c). */
+void bh_sdl_mouse_exclusive(int on);
 
 #endif

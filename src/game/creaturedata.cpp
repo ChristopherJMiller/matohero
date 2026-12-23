@@ -70,6 +70,17 @@ struct MEMFN16 {
     int w[4];
 };
 
+/* Copies the member function pointer SRC into the int[4] field DST. cl's pointers to member of a
+ * class not yet defined are 16 bytes, and the original copies them as such. The Itanium C++ ABI's
+ * (Linux) are 8 bytes in a 0xc-byte table entry, so a 16-byte copy would read the next entry's
+ * first bytes, or past a table's end: on Linux only the pointer is copied, and the rest of the
+ * field is left as it was (the calls read the first 8 bytes; docs/linux.md 1.12). */
+#ifdef _MSC_VER
+#define MEMFN_COPY(dst, src) (*(MEMFN16 *)(dst) = *(MEMFN16 *)&(src))
+#else
+#define MEMFN_COPY(dst, src) memcpy((dst), &(src), sizeof(src))
+#endif
+
 struct INVULNERABLEDATA {
     float MaxAlpha;
     int PoiChannel;
@@ -860,8 +871,8 @@ void CreatureData::xCreature(NUFPAR *Fp) {
     }
     cd->ChargeAttack.Anim1 = -1;
     cd->ChargeAttack.Anim2 = -1;
-    *(MEMFN16 *)cd->MoveFn = *(MEMFN16 *)&MoveFuncs[0].func;
-    *(MEMFN16 *)cd->MoveAnimFn = *(MEMFN16 *)&MoveAnimFuncs[0].func;
+    MEMFN_COPY(cd->MoveFn, MoveFuncs[0].func);
+    MEMFN_COPY(cd->MoveAnimFn, MoveAnimFuncs[0].func);
     cd->ShieldPoi = -1;
     NuFParPushCom(Fp, creat_tab);
     NumCreatureSFX = 0;
@@ -1604,7 +1615,7 @@ static void xAttackFunc(NUFPAR *Fp) {
     NuFParGetWord(Fp);
     for (i = 0; i < ATTACKFUNCNAMETOFUNCSIZE; i++) {
         if (NuStrICmp(Fp->wbuff, attackFuncs[i].name) == 0) {
-            *(MEMFN16 *)parAttack->Fn = *(MEMFN16 *)&attackFuncs[i].func;
+            MEMFN_COPY(parAttack->Fn, attackFuncs[i].func);
             return;
         }
     }
@@ -1659,7 +1670,7 @@ static void xAttack(NUFPAR *Fp) {
 
     slot = NuFParGetInt(Fp);
     parAttack = &parCData->Attacks[slot];
-    *(MEMFN16 *)parAttack->Fn = *(MEMFN16 *)&attackFuncs[0].func;
+    MEMFN_COPY(parAttack->Fn, attackFuncs[0].func);
     parAttack->Anim = -1;
     parAttack->AnimSet = -1;
     parAttack->BulletName = NULL;
@@ -1893,7 +1904,7 @@ static void xMove(NUFPAR *Fp) {
     NuFParGetWord(Fp);
     for (i = 0; i < MOVEFUNCNAMETOFUNCSIZE; i++) {
         if (NuStrICmp(Fp->wbuff, MoveFuncs[i].name) == 0) {
-            *(MEMFN16 *)parCData->MoveFn = *(MEMFN16 *)&MoveFuncs[i].func;
+            MEMFN_COPY(parCData->MoveFn, MoveFuncs[i].func);
             return;
         }
     }
@@ -1906,7 +1917,7 @@ static void xMoveAnim(NUFPAR *Fp) {
     NuFParGetWord(Fp);
     for (i = 0; i < MOVEANIMFUNCNAMETOFUNCSIZE; i++) {
         if (NuStrICmp(Fp->wbuff, MoveAnimFuncs[i].name) == 0) {
-            *(MEMFN16 *)parCData->MoveAnimFn = *(MEMFN16 *)&MoveAnimFuncs[i].func;
+            MEMFN_COPY(parCData->MoveAnimFn, MoveAnimFuncs[i].func);
             return;
         }
     }

@@ -368,15 +368,20 @@ byte-identical apart from line numbers in their debug records.
 
 Left as they are (decompiled behaviour), to settle in a later stage:
 
-- creaturedata.cpp copies pointers to member functions as 16 bytes (`MEMFN16`; lines 863, 864, 1607, 1662)
-  into `int MoveFn[4]`-style fields. On Itanium a pointer to member is 8 bytes in a 0xc-byte table entry,
-  so each copy also reads the next entry's first 8 bytes, or 8 bytes past the end for a table's last
-  entry. The calls read the first 8 bytes, which are right. The fix is to copy `sizeof` the pointer under
-  `#if` (L4, before creatures run).
-- shader_lexical.cpp:96 `SHADER_CLASS(-128) = 4` writes 128 bytes before `shader_lexical_table` (char 0x80
-  as a signed index). In the original that hits a fixed neighbouring global; in either clang build it hits
-  whatever the linker put there. It doesn't run in L0 (shader parsing); L2 should find what the original
-  hits.
+- creaturedata.cpp copies pointers to member functions as 16 bytes (`MEMFN16`; six copies: the defaults,
+  `xAttack`, `xAttackFunc`, `xMove`, `xMoveAnim`) into `int MoveFn[4]`-style fields. On Itanium a pointer to
+  member is 8 bytes in a 0xc-byte table entry, so each copy also read the next entry's first 8 bytes, or 8
+  bytes past the end for a table's last entry. The calls read the first 8 bytes, which are right. **Fixed in
+  L4:** a `MEMFN_COPY(dst, src)` macro, cl's 16-byte copy under `_MSC_VER` and `memcpy` of `sizeof` the
+  pointer otherwise (the rest of the field keeps what it had).
+- shader_lexical.cpp `SHADER_CLASS(-128) = 4` writes 128 bytes before `shader_lexical_table` (char 0x80
+  as a signed index). In the original the table is at 0x3533230, so the write lands at 0x35331b0:
+  `crc16_table` (0x3532e28, 256 `unsigned int`s, filled by a static constructor before main) + 0x388, the
+  low byte of `crc16_table[226]`. `ShaderLexicalClassesInit` runs when the shader manager starts, so every
+  `Crc16` of a shader key in the original uses 226's entry with its low byte 4 (0x...04 instead of the
+  table's value). In either clang build the write hit whatever the linker put there (in ours, not the CRC
+  table). **Fixed in L4** (`#ifndef _MSC_VER`): the Linux build writes that byte of `crc16_table[226]`, so
+  the shader keys are the original's. Only `NuShaderObjectKeyGenerate` uses `Crc16`.
 - PCInitGraphicsCaps clears 0x98 bytes from `pc_hw_feature_5` (clang: `-Wfortify-source`). That works
   because of the ordered `.bhf` sections, as on Windows.
 - `va_start` after a promoted parameter (nusound.cpp, dsplay_bink.cpp; `-Wvarargs`): undefined by the
@@ -470,6 +475,44 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   the movie, and keys at 12, 30 and 40 s did nothing. On Windows' default 15.6 ms timer it would be about
   25 s, unless binkw32 or the game raises the timer resolution (not checked). Timing-dependent in the
   original too; the intro has no such window.
+
+### 1.16 Met in L4
+
+- **References in MS inline assembly.** camera.cpp's `VU_MAGNITUDE` (inside `Camera::CalcPlayerCamera`)
+  does `mov eax, vec` with `vec` a reference parameter (`VuVec &TempDir`): cl loads the pointer from the
+  parameter slot (the original's `mov eax, [ebp+0x14]`), clang takes the reference as the object and loads
+  `TempDir.x` (a float, 0x3f5e6dd0, then `movaps` from it: SIGSEGV as soon as the hub's camera ran). The
+  clang builds' copy of the macro goes through a pointer local, as the macro's nine other copies in the
+  game already do: found here and by clang2 for the clang-cl exe at the same time; main keeps clang2's
+  form (`BH_VU_MAGNITUDE_ADDR` under `__clang__`, docs/clang.md). Checked: no other `__asm` block names
+  a reference (the rest take pointers, `this`, or locals).
+- **DirectInput's mouse axes are absolute.** `NuKeyboardOwner::Setup` sets `DIPROP_AXISMODE` to
+  `DIPROPAXISMODE_ABS` and `UpdateMouse` takes the difference of two polls; L2's shim reported the
+  motion since the last poll (relative mode's meaning), so the game saw differences of differences.
+  port/shim/dinput.c now follows the property: absolute axes sum all the motion so far.
+- **The exclusive mouse.** After start-up the game takes the mouse exclusively (`SetMouseCooperative(1)`:
+  `DISCL_EXCLUSIVE | DISCL_FOREGROUND`): Windows hides the cursor and the motion has no screen edge.
+  `SDL_SetWindowRelativeMouseMode` fails here ("That operation is not supported"): SDL3's X11 driver
+  needs XInput2 for relative mode, our SDL in build/deps has none (no libXi in nix/linux-deps.nix:
+  `SDL_X11_XINPUT` off), and SDL3 dropped SDL2's warp emulation. So the port follows the pointer: while
+  the mouse is exclusive, the cursor is hidden, motion events are ignored, and once a frame (after the
+  event pump) the pointer's position on the screen (`SDL_GetGlobalMouseState`: XQueryPointer) less the
+  last one is the motion; within a quarter of the window from an edge the pointer goes back to the middle
+  (port/sdl/window.c). A first try warped after every motion event and measured from the middle, which
+  counted queued events against the wrong origin: the route's turns came out different and it lost its way
+  at the second checkpoint. With libXi added to the deps (a store addition), SDL's own relative mode would
+  take over without a change here.
+- **Keyboard focus under Xvfb.** With no window manager, SDL takes key events only after a FocusIn on its
+  window; a `windowfocus` sent before the window is viewable is lost, and the game then ignores every key
+  (the logo can't be skipped). playgame --linux focuses the window once it is visible and again before
+  each key (docs/running.md).
+- **The intro is not in the Wine install.** run/game has the localized intro only in
+  `Movies/files_EFIGSD`, so the original under Wine (the smoke references) goes from the logo straight to
+  the title, while the Linux build finds it (1.14) and plays its 88 s. The Linux smoke runner skips it as
+  soon as it opens, to keep the references' timing (the hub's day/night cycle).
+- **No save by accident:** `BH_NO_SAVES=1` makes port/shim/path.c send writes of `savegame.bin` and
+  `code.bin` to /dev/null (test runs; playgame --linux sets it). A failed `fopen` would not do:
+  `saveloadASSave` writes through it unchecked, as the original, and the game crashed (seen once).
 
 ## 2. Options per subsystem
 
@@ -1187,6 +1230,34 @@ end at the menus); DirectSound's hardware-voice and `DSERR_BUFFERLOST` paths don
 16. User folder, saves, `nuconfig.txt`, `Mappings.dat`; the registry and COM "not available" paths.
 17. smoke.py on the Linux exe (headless, scripted input, screenshots). **Done when:** the gameplay smoke
     route passes its checkpoints on Linux.
+
+**L4 as done (linux6, 2026-12-23), item 17.** Under `tools/playgame start --linux` (docs/running.md) the
+Linux build goes New Game, the save screen's Cancel, the prompt's Yes, the hub's load on the background
+loader thread, and the hub: it walks, turns with the mouse, shoots, enters and leaves the shop, opens the
+pause and options menus, quits to the title and the main menu. `tools/smoke_linux.py` plays tools/smoke.py's
+route (all 142 steps) and judges it with `smoke.check()`: all 18 checkpoints pass against the 1024x768
+references of the original under Wine (build/smoke-ref), in each of four runs (two before L3's sound came in,
+one after, one more after clang2's pool layout). The colour check, report-only on main, is within its 0.2 at
+every scene checkpoint it covers but 03-shop-door, which sits at the limit (0.184, 0.198, 0.208, 0.221 in
+the four runs: the same door from another angle; 01 0.002-0.004, 04 0.15-0.16, 05 0.13-0.16, 06 0.16-0.19,
+15 0.06-0.09).
+01-level is the reference's picture; the later scenes are the same places a little apart (the route's holds
+drift with the frame rate, as look1 found for the original itself: the hub runs at 17-37 frames a second
+on lavapipe here, 45-63 under Wine), and their sky phase differs because the Linux route is paced faster
+(42 s from 01 to 02, against about 66 s in a Wine run). The hub's day/night cycle runs at real time on
+Linux (one period measured: 160 s, night blue-grey fog, dawn olive, day with the cyan sky between the
+trees, sunset red-brown), the same phases as the original's. What it took:
+- Three of the game's own constructs, undefined or MSVC-only, fixed behind `#ifndef _MSC_VER`: the member
+  pointer copies (1.12), the `table[-128]` write (1.12), a reference in MS inline assembly (1.16).
+- Input: DirectInput's absolute mouse axes and the exclusive mouse (1.16).
+- Nothing in bhdx9, the render states, the timing or the loader thread: the hub's textures, effects and
+  shaders load with no bhdx9 error, and L1's threads, events and file I/O carried the background load. The
+  stubs the log names are all start-up ones (COM, the registry, XInput's absent pads).
+- For the test runs: `BH_NO_SAVES` (1.16) and `BH_FPS_LOG=N` (the pump's rate every N seconds).
+  playgame --linux never plays aloud: L3's mixer runs on SDL's dummy driver, or with `--sound` on its
+  disk driver into the session folder's audio.raw.
+Not done (items 15 and 16): joysticks and XInput pads on SDL gamepads, the DIK table test, hot plug; saves
+and loads (never made here: test runs don't save), `Mappings.dat` written by the controls menu.
 
 **L5: equivalence (M each).** 18. DXVK-on-Wine reference runs of the original (5.3, step 1). 19. The Windows
 portable flavour and the per-subsystem A/B. 20. Shader and effect comparisons (5.4). 21. Replay comparison

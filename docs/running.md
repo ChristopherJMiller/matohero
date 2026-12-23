@@ -152,6 +152,84 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   the title at 240 s with the load average at 46). `shot` before pressing: a Return during the
   title's attract movie is a different screen than at the title.
 
+### The Linux build (`playgame --linux`, L4, 2026-12-23)
+
+The same commands drive the native Linux build (docs/linux.md), with `--linux` on each of them
+(before or after the command name). Build it first (docs/linux.md 4.1: `port/deps/build.sh`, cmake,
+ninja).
+
+```sh
+tools/playgame start --linux [--exe build-linux/bionicle] [--deps build/deps] [--wait] [--sound]
+tools/playgame key --linux Return      # or: tools/playgame --linux key Return
+tools/playgame shot --linux hub        # run/play-linux/hub.png
+tools/playgame stop --linux
+```
+
+- **Its own lock, not the game lock.** A Linux session shares nothing with the Wine runs (no
+  prefix, no wineserver, no writes to run/game), so it takes the `linux` lock beside the game lock
+  (`$XDG_RUNTIME_DIR/biheroes-locks/linux`): one Linux session at a time on the machine, which
+  keeps the load predictable, while Wine runs go on. `start` exits 75 if another Linux session
+  runs (`--wait` queues). A command without `--linux` always means the Wine session, so an agent
+  can't send keys to the wrong game, and `stop --linux` can only end the Linux session. Owners
+  as for Wine sessions: `start` records `$PLAYGAME_OWNER` (else the working directory), and
+  `stop --linux` refuses another owner's live session unless `--force`.
+- **What it runs:** a copy of the exe (default: this tree's `build-linux/bionicle`) in
+  `run/play-linux/exe/`, with the libraries of the exe's tree (`build/deps` beside its
+  `build-linux`, or `--deps`): lavapipe for Vulkan, DXVK's SDL3 window system, on a private Xvfb
+  at the game's resolution. The game folder is the main tree's `run/game`, read only
+  (`BH_GAME_DIR`); every write goes to the session folder: `user/` (`BH_USER_DIR`: nuconfig.txt,
+  Mappings.dat, the save folder) and `cwd/` (the current directory), both emptied at each start,
+  and DXVK's log and shader cache and Mesa's shader cache (`DXVK_SHADER_CACHE_PATH`,
+  `MESA_SHADER_CACHE_DIR`: never `~/.cache`), kept between sessions. `BH_PLAY_DIR` moves the
+  session folder (workers: their scratch folder; set it for every command).
+- **Settings as the Wine runs:** user/'s nuconfig.txt is run/game's with tools/gamesettings.py's
+  values (1024x768, shader version 3.0, High textures; `BH_NUCONFIG=FILE` gives another file), and
+  DXVK reports the Wine runs' GPU, a GeForce 7800 GT (`d3d9.customVendorId`/`customDeviceId` in the
+  session's dxvk.conf; without an NVIDIA card in pc_gpu_table the game turns off shadow maps, depth
+  textures and the extra render targets).
+- **No saves:** the session sets `BH_NO_SAVES=1`, so the port sends writes of `savegame.bin` and
+  `code.bin` to /dev/null (a slipped key on the save screen saves nothing; refusing the `fopen`
+  would crash the game, which writes through the result unchecked).
+- **Never aloud:** SDL's dummy audio driver; `--sound` (unlike the Wine mode's) records instead,
+  with SDL's disk driver: `audio.raw` in the session folder (interleaved stereo 32-bit floats at
+  44.1 kHz, in real time: about 350 KB/s, so only for short sessions), as port/deps/run.sh does.
+- **Focus:** Xvfb has no window manager, and SDL takes keys only after its window has had the
+  focus: the supervisor moves the pointer into the window and focuses it once it shows, and each
+  key press focuses it again (xdotool `windowfocus`). The exclusive mouse follows the pointer and
+  puts it back in the window's middle near an edge (docs/linux.md 1.16), so `mouse rel` turns the
+  camera without limit.
+- **Crashes:** the port prints the signal, the faulting address and a backtrace to game.log; when
+  the game dies of a signal the supervisor writes crash.txt with those addresses resolved by
+  `llvm-symbolizer` against the copy (it has its debug information), and `log`/`status` show it.
+  No core files (the limit is 0).
+- **Frame rate:** game.log gets the event pump's rate every 30 s (`BH_FPS_LOG=30`: `frames:
+  N/s`); the hub runs at 17-37 frames a second on lavapipe here (the menus' and movies' lines count
+  their own loops).
+- **Timeline (idle machine):** the long Eidos/TT logo (57 s; Return skips it only in a window
+  counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s: the port finds it in `Movies/files_EFIGSD`, which
+  the Wine install lacks, so the original skips it there), the legal screen, then the title about
+  10 s after the intro. New Game: the save screen (Down selects Cancel), the cancel prompt (Up
+  selects Yes), and the hub is up a few seconds later.
+
+### Smoke route on Linux (`tools/smoke_linux.py`, L4)
+
+`tools/smoke_linux.py [--exe build-linux/bionicle] [--out build/smoke-linux] [--ref DIR]` plays
+tools/smoke.py's route (imported: the same steps and checkpoints, judged by `smoke.check()`) through
+`playgame --linux`, and compares each checkpoint with the references (default the main tree's
+build/smoke-ref, the original under Wine). There is no hook trace on Linux, so the route's trace
+waits sleep their fallback time, as the unhooked reference run does. The boot keeps the original's
+timing for the day/night cycle: the logo plays out, the intro is skipped as soon as it opens (the
+Wine install has none), and the original's keys (Return, Return, Down, Return, Up, Return) start
+32 s after the title shows (its 112 s less its 80 s), each of the first two checked from a
+screenshot (the main menu's and the title's text bands against the references, the save screen by
+being dark) and pressed again when the screen hasn't changed (a lost Return once sent the route's
+keys into the save slots). OUT gets the screenshots, steps.log, results.txt (pass, fail or not
+reached per checkpoint) and cmp/NAME.png (Linux left, reference right). About 6.5 minutes. On
+2026-12-23 (linux6) all 18 checkpoints passed in four runs (03-shop-door's report-only colour
+check sits at its 0.2 limit). The route runs faster than under Wine (no hook
+trace, quicker key steps), so from 02 on a checkpoint meets another phase of the hub's 160 s
+day/night cycle than the reference: compare places, not sky colours.
+
 ## The standalone exe (M4, 2026-12-23)
 
 `build/Bionicle.exe` runs the game alone (no original exe, no hook DLL): intro movies, title,

@@ -1,6 +1,7 @@
 /* DirectInput 8 for the Linux build (docs/linux.md 1.4, 3.1): the system mouse and keyboard as devices
  * that accept the game's set-up (data format, co-operative level, axis properties) and report what SDL's
- * events said (L2: GetDeviceState, the only way the game reads them; SDL_Scancode to DIK_*). No joysticks
+ * events said (GetDeviceState, the only way the game reads them; SDL_Scancode to DIK_*; L4: absolute axes and
+ * the exclusive mouse). No joysticks
  * are enumerated yet (L4: SDL joysticks). NuKeyboardOwner::Setup (pcapi.cpp) uses DirectInput8Create's
  * object and the two devices without checking them.
  *
@@ -40,6 +41,9 @@ struct bh_didevice {
     const void *const *vtbl;
     int keyboard;
     LONG refs;
+    int absolute;  /* DIPROP_AXISMODE: DIPROPAXISMODE_ABS (the game's choice) or _REL (DirectInput's default) */
+    DWORD coop;    /* SetCooperativeLevel's flags */
+    int acquired;
 };
 
 static HRESULT dev_query_interface(bh_didevice *self, const void *iid, void **out) {
@@ -80,7 +84,15 @@ static HRESULT dev_get_property(bh_didevice *self, const void *prop, void *heade
     return DIERR_UNSUPPORTED;
 }
 
+#define DIPROP_AXISMODE_ ((const void *)2)
+#define DISCL_EXCLUSIVE_ 0x1
+
+/* DIPROPDWORD: a DIPROPHEADER (size, header size, object, how) and the value. Only the axis mode matters:
+ * NuKeyboardOwner::Setup asks for absolute axes and computes the motion itself (UpdateMouse). */
 static HRESULT dev_set_property(bh_didevice *self, const void *prop, const void *header) {
+    if (prop == DIPROP_AXISMODE_ && !self->keyboard) {
+        self->absolute = ((const DWORD *)header)[4] == 0; /* DIPROPAXISMODE_ABS */
+    }
     return DI_OK;
 }
 
@@ -104,10 +116,12 @@ static const unsigned char sdl_to_dik[232] = {
 
 /* What SDL's events (port/sdl/events.c) have reported. A key or button pressed and released between two of
  * the game's polls still reads as down once (latched), so short presses (xdotool's, a slow frame) aren't
- * lost. The mouse's motion and wheel add up until the next poll (DIPROPAXISMODE_REL, DirectInput's default,
- * which the game keeps). The main thread does both, so no lock. */
+ * lost. The mouse reports its motion and wheel summed since the last poll (DIPROPAXISMODE_REL, DirectInput's
+ * default) or since the start (DIPROPAXISMODE_ABS, which NuKeyboardOwner::Setup asks for: UpdateMouse takes
+ * the difference of two polls). The main thread does both, so no lock. */
 static unsigned char key_down[256], key_latch[256];
-static LONG mouse_dx, mouse_dy, mouse_dz;
+static LONG mouse_dx, mouse_dy, mouse_dz; /* since the last poll (DIPROPAXISMODE_REL) */
+static LONG mouse_x, mouse_y, mouse_z;    /* all the motion so far (DIPROPAXISMODE_ABS) */
 static unsigned char button_down[4], button_latch[4];
 
 void bh_dinput_key(int scancode, int down) {
@@ -122,13 +136,28 @@ void bh_dinput_key(int scancode, int down) {
     }
 }
 
+/* SDL reports fractions of a pixel in relative mode: kept until they make a whole one. */
 void bh_dinput_mouse_motion(float dx, float dy) {
-    mouse_dx += (LONG)dx;
-    mouse_dy += (LONG)dy;
+    static float fx, fy;
+    LONG ix, iy;
+
+    fx += dx;
+    fy += dy;
+    ix = (LONG)fx;
+    iy = (LONG)fy;
+    fx -= (float)ix;
+    fy -= (float)iy;
+    mouse_dx += ix;
+    mouse_dy += iy;
+    mouse_x += ix;
+    mouse_y += iy;
 }
 
 void bh_dinput_mouse_wheel(float dy) {
-    mouse_dz += (LONG)(dy * 120.0f); /* WHEEL_DELTA a notch */
+    LONG dz = (LONG)(dy * 120.0f); /* WHEEL_DELTA a notch */
+
+    mouse_dz += dz;
+    mouse_z += dz;
 }
 
 /* button: SDL's (1 left, 2 middle, 3 right), to DirectInput's 0 left, 1 right, 2 middle. */
@@ -158,9 +187,9 @@ static HRESULT dev_get_device_state(bh_didevice *self, DWORD size, void *data) {
     } else if (size >= 16) {
         LONG *axes = data;
 
-        axes[0] = mouse_dx;
-        axes[1] = mouse_dy;
-        axes[2] = mouse_dz;
+        axes[0] = self->absolute ? mouse_x : mouse_dx;
+        axes[1] = self->absolute ? mouse_y : mouse_dy;
+        axes[2] = self->absolute ? mouse_z : mouse_dz;
         for (i = 0; i < 4; i++) {
             b[12 + i] = (button_down[i] || button_latch[i]) ? 0x80 : 0;
         }
@@ -179,7 +208,31 @@ static HRESULT dev_set_data_format(bh_didevice *self, const void *format) {
     return DI_OK;
 }
 
+/* An exclusive mouse (SetMouseCooperative(1), once the game has started) is the game's alone: on Windows
+ * the cursor is hidden and the motion has no screen edge. Here SDL's relative mouse mode does the same
+ * while the device is acquired (port/sdl/window.c). */
+static void dev_update_mouse_mode(bh_didevice *self) {
+    if (!self->keyboard) {
+        bh_sdl_mouse_exclusive(self->acquired && (self->coop & DISCL_EXCLUSIVE_) != 0);
+    }
+}
+
 static HRESULT dev_set_cooperative_level(bh_didevice *self, void *hwnd, DWORD flags) {
+    BH_STUB("(%s, %p, %#lx) = DI_OK", self->keyboard ? "keyboard" : "mouse", hwnd, flags);
+    self->coop = flags;
+    dev_update_mouse_mode(self);
+    return DI_OK;
+}
+
+static HRESULT dev_acquire(bh_didevice *self) {
+    self->acquired = 1;
+    dev_update_mouse_mode(self);
+    return DI_OK;
+}
+
+static HRESULT dev_unacquire(bh_didevice *self) {
+    self->acquired = 0;
+    dev_update_mouse_mode(self);
     return DI_OK;
 }
 
@@ -196,8 +249,7 @@ static const void *const device_vtbl[] = {
     (void *)dev_query_interface, (void *)dev_add_ref, (void *)dev_release, (void *)dev_get_capabilities,
     (void *)dev_unsupported,     /* EnumObjects */
     (void *)dev_get_property, (void *)dev_set_property,
-    (void *)dev_ok,              /* Acquire */
-    (void *)dev_ok,              /* Unacquire */
+    (void *)dev_acquire, (void *)dev_unacquire,
     (void *)dev_get_device_state, (void *)dev_get_device_data, (void *)dev_set_data_format,
     (void *)dev_ok,              /* SetEventNotification */
     (void *)dev_set_cooperative_level,

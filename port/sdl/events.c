@@ -9,7 +9,8 @@
  * - gamepads and joysticks arriving or leaving: as WM_DEVICECHANGE, a rescan of the input devices
  *   (nu_keyboard_owner.ScheduleRescan(2.0f, 3));
  * - keys, mouse motion, buttons and the wheel: to the DirectInput devices (port/shim/dinput.c), which the
- *   game polls.
+ *   game polls; the exclusive mouse's motion, where SDL's relative mode is missing, from the pointer's
+ *   position after the events (port/sdl/window.c).
  *
  * It returns 1, as PCProcessMessages does until WM_QUIT, which only follows the window's
  * destruction (and WM_CLOSE has exited by then). */
@@ -30,6 +31,30 @@ static void set_cursor(void) {
     }
 }
 
+/* BH_FPS_LOG=N: every N seconds, how many times the pump ran per second (NuFrameEnd pumps once a frame, the
+ * loading screens and the focus wait too), for checks on the frame rate (playgame --linux sets 30). */
+static void fps_log(void) {
+    static int every = -1;
+    static Uint64 since, calls;
+    Uint64 now;
+
+    if (every < 0) {
+        const char *v = getenv("BH_FPS_LOG");
+        every = v ? atoi(v) : 0;
+        since = SDL_GetTicks();
+    }
+    if (every <= 0) {
+        return;
+    }
+    calls++;
+    now = SDL_GetTicks();
+    if (now - since >= (Uint64)every * 1000) {
+        bh_port_log("frames: %.1f/s over %.0f s", calls * 1000.0 / (double)(now - since), (now - since) / 1000.0);
+        since = now;
+        calls = 0;
+    }
+}
+
 int PCProcessMessages(void) {
     static int keep_active = -1;
     SDL_Event e;
@@ -37,6 +62,7 @@ int PCProcessMessages(void) {
     if (keep_active < 0) {
         keep_active = bh_env_flag("BH_KEEP_ACTIVE");
     }
+    fps_log();
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
@@ -63,7 +89,9 @@ int PCProcessMessages(void) {
             }
             break;
         case SDL_EVENT_MOUSE_MOTION:
-            bh_dinput_mouse_motion(e.motion.xrel, e.motion.yrel);
+            if (!bh_sdl_mouse_poll(0)) { /* the exclusive mouse without SDL's relative mode: below */
+                bh_dinput_mouse_motion(e.motion.xrel, e.motion.yrel);
+            }
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -82,5 +110,6 @@ int PCProcessMessages(void) {
             break;
         }
     }
+    bh_sdl_mouse_poll(1);
     return 1;
 }

@@ -48,3 +48,72 @@ int CreateGameWindow(HINSTANCE instance, int show) {
     pc_hwnd = (HWND)window;
     return 1;
 }
+
+/* DirectInput's exclusive mouse (port/shim/dinput.c): SDL's relative mode, which hides the cursor and
+ * reports motion past the window's edges. Where SDL can't (its X11 driver needs XInput2, which the SDL in
+ * build/deps is built without), the port measures the motion itself (bh_sdl_mouse_poll): the pointer's
+ * position once a frame, and the pointer put back in the window's middle when it nears an edge. Only once
+ * the window exists, and only on a change. */
+static int mouse_poll = 0;
+static float mouse_last_x, mouse_last_y;
+
+static void mouse_recentre(SDL_Window *window) {
+    int wx, wy, w, h;
+
+    SDL_GetWindowPosition(window, &wx, &wy);
+    SDL_GetWindowSize(window, &w, &h);
+    SDL_WarpMouseInWindow(window, (float)(w / 2), (float)(h / 2));
+    mouse_last_x = (float)(wx + w / 2);
+    mouse_last_y = (float)(wy + h / 2);
+}
+
+void bh_sdl_mouse_exclusive(int on) {
+    static int current = -1;
+    SDL_Window *window = (SDL_Window *)pc_hwnd;
+
+    if (window == NULL || on == current) {
+        return;
+    }
+    current = on;
+    mouse_poll = 0;
+    if (SDL_SetWindowRelativeMouseMode(window, on != 0)) {
+        bh_port_log("mouse %s", on ? "exclusive (SDL's relative mode)" : "shared");
+        return;
+    }
+    if (on) {
+        SDL_HideCursor();
+        mouse_recentre(window);
+        mouse_poll = 1;
+        bh_port_log("mouse exclusive (SDL's relative mode: %s; the pointer is followed instead)", SDL_GetError());
+    } else {
+        SDL_ShowCursor();
+        bh_port_log("mouse shared");
+    }
+}
+
+/* Once a frame, after the events (port/sdl/events.c): in poll mode, the pointer's motion since the last
+ * frame from its position on the screen (XQueryPointer: exact, whatever the events queued), and back to the
+ * middle within a quarter of the window from an edge. Returns whether poll mode is on (the motion events
+ * are then not counted). */
+int bh_sdl_mouse_poll(int read) {
+    SDL_Window *window = (SDL_Window *)pc_hwnd;
+    float x, y;
+    int wx, wy, w, h;
+
+    if (!mouse_poll || window == NULL) {
+        return 0;
+    }
+    if (!read) {
+        return 1;
+    }
+    SDL_GetGlobalMouseState(&x, &y);
+    bh_dinput_mouse_motion(x - mouse_last_x, y - mouse_last_y);
+    mouse_last_x = x;
+    mouse_last_y = y;
+    SDL_GetWindowPosition(window, &wx, &wy);
+    SDL_GetWindowSize(window, &w, &h);
+    if (x < wx + w / 4 || x > wx + w - w / 4 || y < wy + h / 4 || y > wy + h - h / 4) {
+        mouse_recentre(window);
+    }
+    return 1;
+}

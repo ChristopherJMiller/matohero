@@ -172,6 +172,17 @@ char *bh_path_native(const char *path, int for_write, char *out, size_t size) {
     return out;
 }
 
+/* BH_NO_SAVES=1 (test runs; tools/playgame --linux sets it): writes of the save slots' files go to /dev/null,
+ * so a key that slips through the save screen can't make a save. Not a failed fopen: saveloadASSave writes
+ * through the FILE * unchecked, as the original. */
+static int is_save_write(const char *native, int for_write) {
+    const char *name = strrchr(native, '/'), *env = getenv("BH_NO_SAVES");
+
+    name = name != NULL ? name + 1 : native;
+    return for_write && env != NULL && *env != '\0' && strcmp(env, "0") != 0 &&
+           (strcasecmp(name, "savegame.bin") == 0 || strcasecmp(name, "code.bin") == 0);
+}
+
 FILE *bh_fopen(const char *path, const char *mode) {
     char native[PATH_MAX];
     int for_write = strpbrk(mode, "wa+") != NULL;
@@ -180,6 +191,10 @@ FILE *bh_fopen(const char *path, const char *mode) {
     if (bh_path_native(path, for_write, native, sizeof(native)) == NULL) {
         errno = EACCES;
         return NULL;
+    }
+    if (is_save_write(native, for_write)) {
+        bh_port_log("save discarded (BH_NO_SAVES): fopen(\"%s\", \"%s\") -> /dev/null", path, mode);
+        return fopen("/dev/null", mode);
     }
     f = fopen(native, mode);
     bh_port_log("fopen(\"%s\", \"%s\") -> \"%s\": %s", path, mode, native, f != NULL ? "ok" : strerror(errno));

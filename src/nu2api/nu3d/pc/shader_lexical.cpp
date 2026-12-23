@@ -13,6 +13,10 @@ signed char shader_lexical_table[128];
 
 #define SHADER_CLASS(c) (shader_lexical_table[(c)])
 
+#ifndef _MSC_VER
+extern unsigned int crc16_table[256]; /* nushaderkey.cpp */
+#endif
+
 /* The class bit for a digit, as an inline on the table entry (the original's movsx; shr; test al, 1). */
 static __inline bool IsDigitClass(int v) {
     return ((unsigned)v >> 1) & 1;
@@ -93,7 +97,14 @@ void ShaderLexicalClassesInit(void) {
         SHADER_CLASS('!') = 4;
         SHADER_CLASS('-') = 4;
         SHADER_CLASS('+') = 4;
+#ifdef _MSC_VER
         SHADER_CLASS(-128) = 4;
+#else
+        /* 128 bytes before the table: in the original (0x3533230 - 0x80) the low byte of
+         * crc16_table[226] (0x3532e28 + 0x388), which this sets instead of whatever the linker put
+         * there, so that Crc16 and the shader keys come out as the original's (docs/linux.md 1.12). */
+        ((unsigned char *)&crc16_table[226])[0] = 4;
+#endif
         SHADER_CLASS('\t') = 8;
         SHADER_CLASS(' ') = 8;
         SHADER_CLASS('\n') = 0x10;
