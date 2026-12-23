@@ -18,6 +18,8 @@ portable platform layer for Linux.
 | M5 | Second compiler | same source builds with MinGW-GCC for Windows and runs |
 | M6 | Linux | platform layer (D3D9, DirectInput, DirectSound, Bink, Win32) replaced; GCC build runs natively |
 
+After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2026-12-23, decisions pending).
+
 ## Working rules (each loop iteration)
 
 1. Read this file and `docs/progress.md`; take the first unchecked task in the queue
