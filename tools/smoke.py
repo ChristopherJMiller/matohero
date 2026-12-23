@@ -2,7 +2,7 @@
 """Scripted gameplay smoke test: boot, play into the first level, move/fight/pause, and
 check what the screen and the hook trace show.  See docs/running.md ("Smoke route").
 
-    tools/smoke.py [--also LIST] [--skip LIST] [--original] [--out DIR] [--no-retry]
+    tools/smoke.py [--also LIST] [--skip LIST] [--original | --exe PATH] [--out DIR] [--no-retry]
     tools/smoke.py --route route.json --explore       (development: trace snapshots)
 
 How it drives the game: tools/rungame (headless, muted, under tools/gamelock) is the
@@ -13,10 +13,13 @@ hook-trace counter has risen (the game reached a state), sleep, or grab a checkp
 screenshot.  The slots are only the order: a step that waits delays the later ones, so the
 route follows the game's real speed (a loaded machine stretches the intro by 20 s).
 
-Checkpoints compare screenshots (640x480 corner the game draws into) against references
+Checkpoints compare screenshots (the game's picture: tools/gamesettings.py's resolution, which fills
+the virtual desktop) against references
 in build/smoke-ref/ (made by `--original --update-ref`, the unhooked exe) by mean absolute
 pixel difference on a 64x48 reduction, and against simple conditions (a level frame
-is not blank; the HUD hearts are there).  Exit status 0 = all pass.
+is not blank; the HUD hearts are there); scene frames also by colour (4x3 cells, COLOUR_MAX:
+the hub's day/night cycle makes the boot timing matter, see BOOT_KEYS_AT).  Exit status 0 = all
+pass.  `--exe PATH` runs another exe (our build/Bionicle.exe) unhooked the same way.
 
 A hooked run first makes sure the main tree's build/counted.json, what tools/hook.py may hook,
 counts the current build, and reruns tools/progress.py --no-write (about 8 minutes) when it
@@ -46,6 +49,8 @@ def find_root():
 
 
 ROOT = find_root()
+sys.path.insert(0, HERE)
+from gamesettings import WIDTH as GAME_W, HEIGHT as GAME_H  # noqa: E402
 TRACE = os.path.join(ROOT, "run/game/bhhook-trace.txt")
 XDOTOOL = os.environ.get("BH_XDOTOOL") or shutil.which("xdotool") or "xdotool"
 
@@ -186,8 +191,9 @@ def trace_called(path=TRACE):
 
 
 def grab(path):
-    """Screenshot of the Xvfb root, cropped to the 640x480 corner the game draws into."""
-    cmd = "xwd -root -silent | magick xwd:- -crop 640x480+0+0 +repage '%s'" % path
+    """Screenshot of the Xvfb root, cropped to the game's picture (top left; tools/gamesettings.py's
+    resolution, the whole virtual desktop)."""
+    cmd = "xwd -root -silent | magick xwd:- -crop %dx%d+0+0 +repage '%s'" % (GAME_W, GAME_H, path)
     subprocess.run(cmd, shell=True, check=False)
 
 
@@ -212,6 +218,14 @@ def fresh(timeout=9):
     return read_trace()
 
 
+# The hub's day/night cycle (the level's DAY_NIGHT: 160 s of day, sunset, night and dawn tints
+# and lights) colours every scene checkpoint, so all runs keep the original's boot timing: the
+# first key BOOT_KEYS_AT s after rungame starts (the title is up at about 80 s), the route's first
+# step BOOT_SETTLE s after the last key (Yes on the cancel prompt; the level is up ~2 s after it).
+BOOT_KEYS_AT = 112
+BOOT_SETTLE = 14
+
+
 def tap(key, ms=300):
     subprocess.run([XDOTOOL, "keydown", key])
     time.sleep(ms / 1000.0)
@@ -227,8 +241,14 @@ def boot_to_level(i, step):
       confirm:  MenuUpdateSaveConfirm rising    Escape (back out; never Return)
       save:     MenuUpdateSave rising           Escape (cancel prompt), then Down+Return if it didn't
       otherwise title/main menu: Return (Press any button, New Game)."""
+    # The day/night timer also runs behind the title (its background is the hub), so the first key
+    # comes no earlier than in the original's fixed timeline (BOOT_KEYS_AT); with BOOT_SETTLE
+    # after the last key, a run that boots as fast as the original shoots its checkpoints in
+    # the same phase.  A slower boot still goes by the trace.
+    time.sleep(max(0.0, float(os.environ["BH_T0"]) + BOOT_KEYS_AT - time.time()))
     deadline = time.time() + step.get("timeout", 300) * float(os.environ.get("BH_SCALE", "1"))
     escapes = 0
+    t_last = None
     c0 = fresh()
     while time.time() < deadline:
         c1 = fresh()
@@ -236,7 +256,11 @@ def boot_to_level(i, step):
         def up(f, n=15):
             return c1.get(f, 0) - c0.get(f, 0) >= n
         if up("FPSPlayer::ProcessCharInst", 30):
-            log("%d boot_to_level: level" % i)
+            # The hub's day/night cycle colours every scene checkpoint: start the route as long
+            # after the last key as the original's fixed timeline does (BOOT_SETTLE).
+            wait = t_last + BOOT_SETTLE - time.time() if t_last else 0
+            log("%d boot_to_level: level (settling %.1f s)" % (i, max(0.0, wait)))
+            time.sleep(max(0.0, wait))
             return
         if up("MenuUpdateSaveCancel"):
             st, acts = "cancel", ["Up", "Return"]
@@ -252,6 +276,7 @@ def boot_to_level(i, step):
         log("%d boot_to_level: %s -> %s" % (i, st, "+".join(acts)))
         for a in acts:
             tap(a)
+            t_last = time.time()
             time.sleep(1.2)
         c0 = c1
         if st == "title/menu":
@@ -269,9 +294,9 @@ def run_step(i, step):
         if os.environ.get("BH_HOOKED") == "1":
             boot_to_level(i, step)
         else:  # the unhooked reference run has no trace: the old fixed timeline
-            time.sleep(max(0.0, float(os.environ["BH_T0"]) + 112 - time.time()))
+            time.sleep(max(0.0, float(os.environ["BH_T0"]) + BOOT_KEYS_AT - time.time()))
             for key, gap in (("Return", 4), ("Return", 6), ("Down", 1), ("Return", 3),
-                             ("Up", 1), ("Return", 14)):
+                             ("Up", 1), ("Return", BOOT_SETTLE)):
                 tap(key)
                 time.sleep(gap)
             log("%d boot (fixed timeline)" % i)
@@ -391,9 +416,10 @@ def refresh_counted(logpath):
     return why and "after tools/progress.py --no-write: " + why
 
 
-def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900):
+def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900, exe=None):
     """One run of `route` under the game lock.  Returns the rungame exit status.  `timeout`
-    bounds the whole run (game lock, hook install, boot, route) and scales with the waits."""
+    bounds the run once it holds the game lock (hook install, boot, route) and scales with the
+    waits."""
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
     shim = os.path.join(out, "bin")
@@ -423,14 +449,35 @@ def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900)
     hlog = os.path.join(out, "hook.log")
     pre = ("(for i in 1 2 3 4; do %s >%s 2>&1 && exit 0; sleep 40; done; exit 1)" % (hook, hlog)
            if hooked else "rm -f run/game/xinput1_1.dll")
-    inner = "%s && tools/rungame --headless=%d --keys '%s' >%s 2>&1" % (
-        pre, len(route) + 4, keys, os.path.join(out, "rungame.log"))
+    # BH_T0 (the original's fixed timeline, the shim's log times) starts with the game, not
+    # before the lock wait or the hook install: a run queued behind another game pressed the boot
+    # keys during the intro movies.
+    inner = "%s && BH_T0=$(date +%%s.%%N) tools/rungame --headless=%d%s --keys '%s' >%s 2>&1" % (
+        pre, len(route) + 4, (" --exe '%s'" % exe) if exe else "", keys, os.path.join(out, "rungame.log"))
     cmd = ["tools/gamelock", "--wait", "sh", "-c", inner]
-    try:
-        r = subprocess.run(cmd, cwd=ROOT, env=env, timeout=timeout * scale)
-        rc = r.returncode
-    except subprocess.TimeoutExpired:
-        rc = 124
+    # The timeout runs from when this run holds the game lock (gamelock writes its pid into the
+    # lock file): a run queued behind another worker's game was killed in mid-route.
+    lockfile = os.path.join(os.environ.get("BH_LOCK_DIR") or os.path.join(
+        os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "biheroes-locks"), "game")
+    proc = subprocess.Popen(cmd, cwd=ROOT, env=env)
+    started = None
+    rc = None
+    while rc is None:
+        try:
+            rc = proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            if started is None:
+                try:
+                    with open(lockfile) as f:
+                        held = f.read(32).startswith("pid %d " % proc.pid)
+                except OSError:
+                    held = False
+                if held:
+                    started = time.time()
+            elif time.time() - started > timeout * scale:
+                proc.kill()
+                proc.wait()
+                rc = 124
     if os.path.exists(TRACE):
         shutil.copy(TRACE, os.path.join(out, "trace.txt"))
         if os.path.exists(TRACE.replace("trace.txt", "offmain.txt")):  # calls off the main thread
@@ -460,27 +507,65 @@ def stats(png):
     return mean, sd
 
 
-def textmask(png, out):
+def textmask(png, out, crop=None):
     # strokes brighter than their surroundings (local threshold): the text and ornaments of a
     # menu, whatever 3D frame is frozen behind it
-    im(png, "-resize", "320x240!", "-colorspace", "gray", "-lat", "7x7-8%", out)
+    im(png, "-resize", "320x240!", *(["-crop", crop, "+repage"] if crop else []), "-colorspace", "gray",
+       "-lat", "7x7-8%", out)
 
 
 def white(png):
     return float(im(png, "-format", "%[fx:mean*w*h]", "info:"))
 
 
-def menu_distance(a, b):
-    """How far apart two menu screens' bright (text) pixels are: 0 same, 1 disjoint."""
+def menu_distance(a, b, crop=None):
+    """How far apart two menu screens' bright (text) pixels are: 0 same, 1 disjoint.  `crop`: only
+    that part of the 320x240 reduction."""
     ma, mb = a + ".mask.png", b + ".mask.png"
-    textmask(a, ma)
-    textmask(b, mb)
+    textmask(a, ma, crop)
+    textmask(b, mb, crop)
     diff = float(im("compare", "-metric", "AE", ma, mb, "null:").split()[0])
     total = white(ma) + white(mb)
     return diff / total if total else 1.0
 
 
 MENU_MAX = 0.05  # a matching screen scores 0.00-0.03, a different one 0.05-0.07, a blank 1.0
+# The title and the main menu are drawn over the hub itself, its camera panning and its day/night
+# phase changing: at 1024x768 with High textures that background outweighed the text (two original
+# runs: 0.078 and 0.104 on the whole screen), so they compare only the band with their text
+# ("Press any button" blinks: 0.02-0.05 there, the other screen 0.064).
+MENU_CROP = {"17-title": "120x60+100+110", "18-main-menu": "120x60+100+110"}
+
+
+# Scene colour check: the largest per-cell (4x3) mean absolute RGB difference from the reference.
+# Two original runs (2026-12-23) differ by at most 0.12 (05-shop-left) away from 02-hub-ledges;
+# day against sunset in the same view is 0.35, a frame with no 3D (only the HUD and the tint) 0.43.
+# 02-hub-ledges isn't repeatable enough for it: there the two original runs differed by 0.44, the
+# camera facing another way and the cycle in another phase.
+COLOUR_MAX = 0.2
+COLOUR_SKIP = {"02-hub-ledges"}
+
+
+def region_colours(png, cols=4, rows=3):
+    """Mean colour of each cell of a cols x rows grid, row by row: [(r, g, b)] in 0..1."""
+    txt = im(png, "-scale", "%dx%d!" % (cols, rows), "-depth", "16", "txt:-")
+    out = []
+    for line in txt.splitlines():
+        m = re.match(r"(\d+),(\d+):\s*\(([\d.]+),([\d.]+),([\d.]+)", line)
+        if m:
+            out.append(tuple(float(v) / 65535 for v in m.groups()[2:5]))
+    return out
+
+
+def colour_distance(a, b):
+    """How far apart two frames' colours are: the largest per-cell mean channel difference (0..1)
+    over a coarse grid, and the cell."""
+    ca, cb = region_colours(a), region_colours(b)
+    if len(ca) != len(cb) or not ca:
+        return 1.0, -1
+    d = [sum(abs(x - y) for x, y in zip(p, q)) / 3 for p, q in zip(ca, cb)]
+    i = max(range(len(d)), key=d.__getitem__)
+    return d[i], i
 
 
 def check(out):
@@ -494,13 +579,22 @@ def check(out):
         mean, sd = stats(png)
         if kind == "scene":
             ok = 0.01 < mean < 0.95 and sd > 0.02
-            res.append((name, ok, "mean %.3f sd %.3f" % (mean, sd)))
+            detail = "mean %.3f sd %.3f" % (mean, sd)
+            ref = os.path.join(REFDIR, name + ".png")
+            if os.path.exists(ref):
+                cd, cell = colour_distance(png, ref)
+                if name in COLOUR_SKIP:
+                    detail += ", colour %.3f (not checked here)" % cd
+                else:
+                    ok = ok and cd <= COLOUR_MAX
+                    detail += ", colour %.3f (max %.2f; cell %d)" % (cd, COLOUR_MAX, cell)
+            res.append((name, ok, detail))
         else:
             ref = os.path.join(REFDIR, name + ".png")
             if not os.path.exists(ref):
                 res.append((name, mean > 0.01, "no reference (mean %.3f)" % mean))
                 continue
-            d = menu_distance(png, ref)
+            d = menu_distance(png, ref, MENU_CROP.get(name))
             res.append((name, d <= MENU_MAX, "text distance %.3f (max %.2f)" % (d, MENU_MAX)))
     return res
 
@@ -508,7 +602,12 @@ def check(out):
 def one_run(a, scale):
     route = json.load(open(a.route)) if a.route else ROUTE
     t0 = time.time()
-    rc = run_route(route, a.out, hooked=not a.original, also=a.also, skip=a.skip, scale=scale)
+    exe = None
+    if a.exe:  # a copy, so a build can replace the file while the game runs
+        exe = os.path.join(os.path.abspath(a.out) + "-exe", "Bionicle.exe")
+        os.makedirs(os.path.dirname(exe), exist_ok=True)
+        shutil.copy(a.exe, exe)
+    rc = run_route(route, a.out, hooked=not (a.original or a.exe), also=a.also, skip=a.skip, scale=scale, exe=exe)
     problems = []
     if rc != 0:
         problems.append("rungame/install exit %d (see %s)" % (rc, os.path.join(a.out, "hook.log")))
@@ -527,6 +626,8 @@ def main():
     ap.add_argument("--also", default="", help="hook these mismatching functions too (hook.py --also)")
     ap.add_argument("--skip", default="", help="leave these to the exe (hook.py --skip)")
     ap.add_argument("--original", action="store_true", help="run the unhooked exe (reference frames)")
+    ap.add_argument("--exe", help="run this exe unhooked through the original's fixed timeline (our standalone "
+                    "build/Bionicle.exe against the references)")
     ap.add_argument("--update-ref", action="store_true", help="store this run's screenshots as the references")
     ap.add_argument("--out", default=os.path.join(BASE, "build/smoke-out"))
     ap.add_argument("--route", help="a JSON route instead of the built-in one (development)")
@@ -534,7 +635,7 @@ def main():
     a = ap.parse_args()
     if a.shim is not None:
         return shim_main(a.shim)
-    if not a.original:
+    if not a.original and not a.exe:
         problem = refresh_counted(os.path.abspath(a.out).rstrip("/") + "-counted.log")
         if problem:
             print("  PROBLEM", problem)
@@ -550,7 +651,7 @@ def main():
         for name, ok, detail in results:
             print("  %s %s: %s" % ("PASS" if ok else "FAIL", name, detail))
             failed |= not ok
-        if not a.original and not a.route:
+        if not a.original and not a.exe and not a.route:
             ok = called >= COVERAGE_MIN
             print("  %s coverage: %d hooked functions called (minimum %d)" % ("PASS" if ok else "FAIL", called, COVERAGE_MIN))
             failed |= not ok

@@ -53,6 +53,43 @@ Rendering is software (Mesa llvmpipe through WineD3D). The original exe reaches 
 **"Press any button" title screen at about 80 s** after the intro movies (Bink), TT logo
 and loading screen. This is the baseline smoke test for modified builds (hook DLL).
 
+### Video settings (`tools/gamesettings.py`, 2026-12-23)
+
+Headless runs show the game as on period hardware: 1024x768 (the virtual desktop's size, so the
+picture fills it), shader version 3.0, texture quality High, no antialiasing, 4:3. `tools/rungame`
+(headless) and `tools/playgame` run `tools/gamesettings.py` before each start; it is idempotent
+(`--check` reports, `--undo` takes everything back out) and makes the same three changes in
+`run/prefix` for every exe:
+
+- **`nuconfig.txt` in the user folder** (`drive_c/users/$USER/AppData/Local/EIDOS/BIONICLE
+  Heroes/`). `PCLoadNuConfig` reads that copy first and falls back to the game folder's, the
+  disc's (640x480, `NU_PCSHADERVER 0`, `NU_PCTEXQUALITY 0`). The written copy is the disc's
+  with `NU_PCRESW/H 1024/768`, `NU_PCSHADERVER 4` and `NU_PCTEXQUALITY 1`. Shader version 0 is
+  neither "auto" (-1) nor a model: `PCInitGraphicsCaps` then falls back to shader model 1 with
+  software vertex processing, which is what every run had before (video menu: 640x480, 1.1, Low).
+  Texture quality 1 loads the `hr_` (high-resolution) character definitions. The game rewrites
+  this file only when the video options are accepted with a change (or with shader version -1).
+- **The GPU Wine reports** (`HKCU\Software\Wine\Direct3D`: `VideoPciVendorID` 0x10de,
+  `VideoPciDeviceID` 0x0092, `VideoMemorySize` 256): a GeForce 7800 GT. `PCDetectGpuVendor`
+  looks NVIDIA cards up in `pc_gpu_table` (0x0090-0x0095 are "NVIDIA Other", feature bits 0x43);
+  for any other vendor `PCDetectHardwareFeatures` turns off shadow maps, depth textures and the
+  extra render targets. Wine accepts only ids from its own GPU list (it logs "Invalid GPU
+  override" and ignores the 7800 GTX's 0x0091).
+- **Microsoft's `d3dx9_30.dll`** in `drive_c/windows/syswow64` with `HKCU\Software\Wine\
+  DllOverrides` `d3dx9_30=native,builtin`, taken with `cabextract` from the game's own DirectX
+  redistributable (`run/game/DirectX_9c_Runtime_aug/Apr2006_d3dx9_30_x86.cab`; on Windows the
+  installer's DirectX setup installs it). The game compiles its generated HLSL at run time
+  (`D3DXCompileShader` in `PCShaderCreateD3DShaders`); Wine's builtin d3dx9_30 fails the shader
+  model 2.0 and 3.0 programs, and then no 3D is drawn at all (only the HUD, the menus and the
+  day/night tint): seen with shader versions 2.0 and 3.0.
+
+With these the player's Toa shows, third person at the bottom left, as in real PC screenshots
+(build/scratch/port/look/online/); with the shipped settings it never did, for the original or
+ours. The original's hub runs at 45-63 fps at 1024x768 against 35-44 with the shipped settings
+(Wine's fps trace; shader model 1 with software vertex processing is the slower path under
+WineD3D), ours about 5% slower than the original; the title still comes at about 77 s and the
+level about 2 s after the last boot key, so the smoke route's timing holds.
+
 Log: `run/game.log`. Wine debug channels go through `WINEDEBUG`, e.g.
 `WINEDEBUG=err+all,warn+d3d tools/rungame --headless=20`.
 
@@ -83,8 +120,8 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   120), so a forgotten session doesn't block other runs for long. Don't wrap it in
   `tools/gamelock`. Always `stop` when done.
 - **Headless only.** Each session has its own Xvfb (1024x768) and the Wine virtual desktop, as
-  `rungame --headless`; the game draws into the 640x480 top-left corner (the rest stays white or
-  black, as with the original). Muted by default (a PipeWire null sink); `--sound` plays aloud.
+  `rungame --headless`, and the video settings above: the game fills the screen at 1024x768.
+  Muted by default (a PipeWire null sink); `--sound` plays aloud.
 - **From a workspace too:** the game always runs from the main tree's `run/game` with the shared
   prefix `run/prefix`; `--exe` takes any build (default: the original, `run/game/Bionicle.exe`).
   A build runs as a copy (with its map) in `run/play/exe/`, so rebuilding during a session is
@@ -267,7 +304,8 @@ passed on 2026-11-28 at load 7.5 after two stuck runs). Since then (five stalls 
 load 3.9 with t90 at 0.167) the shifted keys are the default for loop smoke tests: 15 s longer
 per run, against a 2.5-minute rerun per stall. Compare t140 with a base capture's t125.
 
-**A level frame that darkens to a red-brown tint after t125 with full health is a one-off.** On
+**A level frame that darkens to a red-brown tint after t125 with full health is a one-off.**
+(2026-12-23: it is the hub's sunset, see "The hub's day/night cycle" above.) On
 2026-11-28 one run's t135/t140 dropped to 0.159/0.087 (the same scene, tinted) while no newly
 hooked function had been called; the rerun held ~0.207 to t140. Rerun before suspecting code.
 It happened again later that day, again with none of the new functions called and the rerun
@@ -301,6 +339,61 @@ unhooked original run (`tools/smoke.py --original --update-ref`, approved by Chr
 every checkpoint and wrote no save). Menu checkpoints now compare against them instead of only
 testing "not blank". Regenerate them only if the route changes. The run uses fixed waits (no
 trace), so a slow machine can shift a frame: compare by eye before trusting a failure there.
+**Since 2026-12-23 (look1)** they are 1024x768 frames under the video settings above (shader 3.0,
+High textures, the player's Toa visible); the 640x480 set of 2026-11-29 is in
+build/smoke-ref-640/.
+
+**The hub's day/night cycle (2026-12-23).** The hub's cfg has `DAY_NIGHT 40 10 20 10 40 10 20
+10`: day 40 s, 10 s into sunset, sunset 20 s, 10 s into night, night 40 s, and dawn the same
+way, 160 s a cycle (`DayNightStuff::Process`), each phase with its `TINT_COLOURPC` screen tint
+and light fades. Day is a cyan sky with dark shadows, sunset red-brown, night blue-grey, dawn
+olive. Every scene checkpoint is shot in some phase of it, and the phase depends on timing, not
+code: our exe and the original, booted the same way, draw the same view identically in every
+phase (colour distance 0.001 day and sunset, 0.01 night; build/scratch/look1/phases.png). The
+timer also runs behind the title (its background is the hub) and stops in the blocking menus,
+so a run that presses the title's key earlier or starts the route sooner after the last boot key
+is earlier in the cycle; the "red-brown tint after t125" below and the cyan-against-orange sky
+of the first standalone runs were this. All runs therefore keep the original's fixed boot
+timing: the first key at `BOOT_KEYS_AT` (112 s after rungame starts; the hooked, trace-driven
+boot waits for it too) and the route's first step `BOOT_SETTLE` (14 s) after the last key
+(the hooked boot now waits that long after the level is up).
+
+**Colour check (2026-12-23).** Scene checkpoints also compare colour with the reference: each
+frame is reduced to 4x3 cells (mean RGB per cell, `region_colours`), and the largest mean
+absolute channel difference over the cells (`colour_distance`, 0..1) must stay within
+`COLOUR_MAX` (0.2). Two original runs differed by 0.002-0.12 away from 02-hub-ledges; the same
+view in day and in sunset is 0.35 apart, a frame with no 3D (only the HUD and the tint, as with
+Wine's D3DX) 0.43, the first standalone runs' cyan-against-orange 02-hub-ledges 0.49. So it
+fails a frame in a grossly different phase or colour, not run-to-run noise. 02-hub-ledges is
+reported but not checked: there the two original runs differed by 0.44 (the camera faced
+another way, and the cycle was in another phase: the phase still varies by 10-20 s between
+original runs, with the boot's speed). The title and the main menu are also drawn over the
+hub, so their text check (`MENU_CROP`) now looks only at the band with their text.
+
+**Open (2026-12-23):** the first all-hooked run at these settings left the route after
+02-hub-ledges (same view there as the reference): its `PickupManager::AddLegoCount` wait (4
+studs in all) timed out after 30 s, no stud counted yet (the 640x480 hooked run of 2026-12-23
+had 7 there; this one counted 7 only later), and the Toa then walked to the Thok's Mountain
+portal instead of the shop door (as clang2's playgame run k2 also did), so the colour check
+failed 03-06 and 15 (the old checks would have passed those frames). The unhooked original
+does it too: of two check runs after the reference run, one stayed on the route and one left
+it after 02 (a corridor at 03, Hakann's Volcano at 05); our exe (`--exe`) stayed on it as far
+as it was seen. At 640x480 the hooked runs kept to the route, so the route needs re-tuning at
+these settings before the colour check can be trusted to mean a code difference. The camera
+follows the Toa in third person, so idle time (the 30 s wait) or a different frame rate can turn
+later camera-relative moves; the ledge holds may need re-tuning so the studs are collected again.
+
+**`--exe PATH` (2026-12-23):** runs another exe unhooked through the same route and fixed
+timeline as the references (our standalone build: `tools/smoke.py --exe build/Bionicle.exe`;
+smoke.py runs a copy, next to OUT). Like a hooked run it ends with SMOKE PASS/FAIL, without the
+coverage check. A playgame script that walks the route with its own waits (boot1's hub.sh)
+reaches the checkpoints sooner, in another phase of the day/night cycle, so its scene colours
+and the title's background differ from the references for timing reasons alone.
+
+**The timeout counts from the game lock (2026-12-23):** `run_route`'s timeout (900 s) used to
+include the wait for the lock, and a run queued behind another worker's game was killed in
+mid-route; it now starts when the lock file names this run's gamelock. `BH_T0` (the fixed
+timeline's clock) likewise starts with rungame, not before the lock wait.
 
 **Coverage drifts down as matching grows:** the trace counts calls that enter through the
 original's entry point, so a callee of a newly hooked caller is called inside our DLL and stops

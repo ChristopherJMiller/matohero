@@ -5,7 +5,8 @@
 #   tools/rungame [--headless[=SECS]] [--keys "T:KEY ..."] [--mute|--sound] [--exe PATH]
 #                 [--display DPY|kde] [-- game args]
 #                                       run the game; --headless runs it in Xvfb for SECS
-#                                       seconds (default 40), saving a screenshot every 5 s
+#                                       seconds (default 40) with tools/gamesettings.py's video
+#                                       settings, saving a screenshot every 5 s
 #                                       to run/shots/; --keys presses xdotool KEYs at those
 #                                       times, e.g. --keys "15:Escape 25:Return".
 #                                       Headless runs are muted unless --sound is given;
@@ -135,11 +136,16 @@ run() {
         wine "$exe" "$@"
         return
     fi
+    # Headless runs use the same video settings for every exe (tools/gamesettings.py: the user
+    # folder's nuconfig.txt and the GPU Wine reports; idempotent), at the desktop's resolution.
+    "$root/tools/gamesettings.py"
+    local screen
+    screen="$("$root/tools/gamesettings.py" --screen)"
     mkdir -p "$root/run/shots"
     rm -f "$root/run/shots/"*.png
-    KEYS="$keys" xvfb-run -a -s "-screen 0 1024x768x24" bash -c '
+    KEYS="$keys" SCREEN="$screen" xvfb-run -a -s "-screen 0 ${screen}x24" bash -c '
         # A Wine virtual desktop absorbs the fullscreen mode switch Xvfb cannot do.
-        wine explorer /desktop=bionicle,1024x768 "$1" "${@:3}" > "$2/run/game.log" 2>&1 &
+        wine explorer /desktop=bionicle,$SCREEN "$1" "${@:3}" > "$2/run/game.log" 2>&1 &
         for t in $(seq 1 '"$headless"'); do
             sleep 1
             for k in $KEYS; do
@@ -161,7 +167,7 @@ run() {
 # Usage first: an unknown option used to fall through to the game as an argument and
 # start a windowed, unmuted run.
 case "${1:-}" in
-    -h|--help) sed -n '2,17p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
+    -h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}" | cut -c3-; exit 0 ;;
 esac
 game_lock "$@"
 case "${1:-}" in

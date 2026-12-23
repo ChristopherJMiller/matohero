@@ -20,7 +20,8 @@
 The session runs the game (default the original, run/game/Bionicle.exe; --exe for a build) from
 the main tree's run/game with the shared prefix run/prefix (a build runs as a copy in
 run/play/exe/, so rebuilding during a session is safe), under the machine-wide game lock
-(busy: exit 75; --wait queues), in a Wine virtual desktop on a private Xvfb (1024x768). A
+(busy: exit 75; --wait queues), in a Wine virtual desktop on a private Xvfb (1024x768, the game's
+resolution: tools/gamesettings.py sets the video settings before each start). A
 supervisor process holds the lock for the session's life and tears it down on `stop`, when the
 game exits or crashes, or after --timeout minutes (default 120). Headless runs are muted (a
 throwaway PipeWire null sink) unless --sound. Never the desktop: DISPLAY is always the Xvfb.
@@ -67,7 +68,10 @@ CRASHLOG = PLAY / "crash.txt"
 SUPLOG = PLAY / "supervisor.log"
 LOCKDIR = Path(os.environ.get("BH_LOCK_DIR") or (os.environ.get("XDG_RUNTIME_DIR") or "/tmp") + "/biheroes-locks")
 LOCKFILE = LOCKDIR / "game"
-SCREEN = "1024x768"
+sys.path.insert(0, str(HERE / "tools"))
+from gamesettings import WIDTH, HEIGHT  # noqa: E402
+
+SCREEN = f"{WIDTH}x{HEIGHT}"  # the virtual desktop: the game's resolution (tools/gamesettings.py)
 
 AEDEBUG = r"HKLM\Software\Microsoft\Windows NT\CurrentVersion\AeDebug"
 WINEDBG_KEY = r"HKCU\Software\Wine\WineDbg"
@@ -261,6 +265,13 @@ def supervise(args):
         if not args.sound:
             node, env_mute = mute_on(log)
             extra.update(env_mute)
+        # the video settings every headless run uses (tools/gamesettings.py; idempotent)
+        gs = subprocess.run([sys.executable, str(HERE / "tools/gamesettings.py")], env=wine_env(),
+                            capture_output=True, text=True)
+        for line in (gs.stdout + gs.stderr).splitlines():
+            log(line)
+        if gs.returncode:
+            raise RuntimeError("tools/gamesettings.py failed")
         CRASHLOG.unlink(missing_ok=True)
         saved = crash_capture_on(log)
 
