@@ -1,11 +1,16 @@
-/* binkw32 for the Linux build (docs/linux.md 2.5), stage L1: the movies' video through FFmpeg's
- * Bink 1 demuxer and decoder (libavformat, libavcodec), behind the 11 functions the movie player
- * imports (bink.h). No sound yet: the audio tracks are skipped and the movie runs on its own frame
- * clock (L3 puts Bink audio into the mixer and times the frames by it).
+/* binkw32 for the Linux build (docs/linux.md 2.5): the movies through FFmpeg's Bink 1 demuxer and
+ * decoders (libavformat, libavcodec), behind the 11 functions the movie player imports (bink.h).
  *
  * The game reads Width, Height, Frames and FrameNum (1 for the first frame) and drives it as Bink
  * is driven: BinkWait until the frame is due, BinkDoFrame to decode it, BinkCopyToBufferRect into
  * each locked texture tile, BinkNextFrame; BinkGoto rewinds the in-game material movies.
+ *
+ * Sound (L3): the audio track BinkSetSoundTrack named for the next BinkOpen with BINKSNDTRACK (a track ID,
+ * the demuxer's stream id; track 0 otherwise) is decoded by FFmpeg's binkaudio decoders as its packets come
+ * in the file, between the video frames, and played by the port's mixer (port/mixer) as a queue, at
+ * BinkSetVolume's level (linear, 32768 the file's own). Nothing plays unless BinkSetSoundSystem was called
+ * (dsplay_bink.cpp does, with the game's DirectSound). The audio starts with the first frame and the frames
+ * follow it (BinkWait); BinkClose logs where the wall clock and the audio ended.
  *
  * Colour: Bink's frames are YUV 4:2:0; they are converted with BT.601's studio-range matrix, which
  * is a guess at binkw32's own (to be compared with binkw32.dll's output under Wine, linux.md 5.4). */
@@ -19,7 +24,10 @@
 #include <string.h>
 #include <time.h>
 
+#include "../mixer/mixer.h"
 #include "../shim/shim.h"
+
+#define BINKSNDTRACK 0x00004000
 
 /* BinkCopyToBufferRect's surface types (the low bits of its flags). */
 #define BINKSURFACE24 1
@@ -47,13 +55,83 @@ typedef struct {
     double fps;
     unsigned long long clock_start;
     unsigned int clock_frame;
+    /* Sound: the track's stream (-1 for none), its decoder and the mixer's queue. */
+    int audio;
+    AVCodecContext *audio_codec;
+    AVFrame *audio_frame;
+    bh_mix_queue *queue;
+    float *samples;
+    unsigned samples_size;
+    unsigned long long audio_decoded;
+    unsigned long long waits; /* BinkWait calls (the movie loop's iterations) */
+    unsigned long long audio_over; /* decoded samples beyond full scale (the mix clips them) */
+    /* The audio clock's last reading (media seconds since the frame clock_frame) and when it was read. */
+    double anchor_media;
+    unsigned long long anchor_wall;
 } bh_bink;
+
+/* BinkSetSoundSystem was called; the track BinkSetSoundTrack asked for. */
+static int sound_on;
+static unsigned int sound_track;
 
 static unsigned long long now_us(void) {
     struct timespec ts;
 
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (unsigned long long)ts.tv_sec * 1000000ull + (unsigned long long)(ts.tv_nsec / 1000);
+}
+
+/* An audio packet of the track into the mixer's queue, as interleaved floats. */
+static void decode_audio(bh_bink *b, AVPacket *packet) {
+    if (avcodec_send_packet(b->audio_codec, packet) < 0) {
+        return;
+    }
+    while (avcodec_receive_frame(b->audio_codec, b->audio_frame) == 0) {
+        AVFrame *f = b->audio_frame;
+        unsigned channels = (unsigned)f->ch_layout.nb_channels, n = (unsigned)f->nb_samples, i, c;
+
+        if (channels < 1 || channels > 2 || n == 0) {
+            continue;
+        }
+        if (b->samples_size < n * channels) {
+            free(b->samples);
+            b->samples_size = n * channels;
+            b->samples = malloc(b->samples_size * sizeof(float));
+            if (b->samples == NULL) {
+                b->samples_size = 0;
+                return;
+            }
+        }
+        for (i = 0; i < n; i++) {
+            for (c = 0; c < channels; c++) {
+                float v;
+
+                switch (f->format) {
+                case AV_SAMPLE_FMT_FLTP:
+                    v = ((const float *)f->extended_data[c])[i];
+                    break;
+                case AV_SAMPLE_FMT_FLT:
+                    v = ((const float *)f->extended_data[0])[i * channels + c];
+                    break;
+                case AV_SAMPLE_FMT_S16P:
+                    v = ((const short *)f->extended_data[c])[i] / 32768.0f;
+                    break;
+                case AV_SAMPLE_FMT_S16:
+                    v = ((const short *)f->extended_data[0])[i * channels + c] / 32768.0f;
+                    break;
+                default:
+                    v = 0.0f;
+                    break;
+                }
+                b->samples[i * channels + c] = v;
+                if (v > 1.0f || v < -1.0f) {
+                    b->audio_over++;
+                }
+            }
+        }
+        bh_mix_queue_push(b->queue, b->samples, n);
+        b->audio_decoded += n;
+    }
 }
 
 /* The next video frame into b->frame; 0 at the end or on an error. */
@@ -80,6 +158,8 @@ static int decode_next(bh_bink *b) {
         }
         if (b->packet->stream_index == b->stream) {
             avcodec_send_packet(b->codec, b->packet);
+        } else if (b->packet->stream_index == b->audio && b->queue != NULL) {
+            decode_audio(b, b->packet);
         }
         av_packet_unref(b->packet);
     }
@@ -127,10 +207,47 @@ void *WINAPI BinkOpen(const char *name, unsigned int flags) {
     b->fps = st->avg_frame_rate.num > 0 && st->avg_frame_rate.den > 0 ? av_q2d(st->avg_frame_rate)
              : st->time_base.num > 0                                   ? 1.0 / av_q2d(st->time_base)
                                                                        : 30.0;
-    b->clock_start = now_us();
+    b->audio = -1;
+    if (sound_on) {
+        unsigned int track = flags & BINKSNDTRACK ? sound_track : 0, i, tracks = 0;
+        const AVCodec *audio_decoder;
+
+        for (i = 0; i < b->format->nb_streams; i++) {
+            AVStream *as = b->format->streams[i];
+
+            if (as->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
+                tracks++;
+                if ((unsigned int)as->id == track && b->audio < 0) {
+                    b->audio = (int)i;
+                }
+            }
+        }
+        if (b->audio >= 0) {
+            AVStream *as = b->format->streams[b->audio];
+
+            audio_decoder = avcodec_find_decoder(as->codecpar->codec_id);
+            if (audio_decoder == NULL || (b->audio_codec = avcodec_alloc_context3(audio_decoder)) == NULL ||
+                avcodec_parameters_to_context(b->audio_codec, as->codecpar) < 0 ||
+                avcodec_open2(b->audio_codec, audio_decoder, NULL) < 0 || (b->audio_frame = av_frame_alloc()) == NULL ||
+                (b->queue = bh_mix_queue_new((unsigned)as->codecpar->sample_rate,
+                                             (unsigned)as->codecpar->ch_layout.nb_channels)) == NULL) {
+                bh_port_log("BinkOpen(\"%s\"): audio track %u not decoded", name, track);
+                avcodec_free_context(&b->audio_codec);
+                av_frame_free(&b->audio_frame);
+                b->audio = -1;
+            } else {
+                bh_port_log("BinkOpen(\"%s\"): audio track %u of %u (stream %d, %s), %d Hz, %d channels", name, track,
+                            tracks, b->audio, audio_decoder->name, as->codecpar->sample_rate,
+                            as->codecpar->ch_layout.nb_channels);
+            }
+        } else if (tracks != 0) {
+            bh_port_log("BinkOpen(\"%s\"): no audio track %u (%u tracks): silent", name, track, tracks);
+        }
+    }
+    b->clock_start = b->anchor_wall = now_us();
     b->clock_frame = 1;
-    bh_port_log("BinkOpen(\"%s\", %#x) -> \"%s\": %ux%u, %u frames at %.3f fps (video only)", name, flags, native,
-                b->Width, b->Height, b->Frames, b->fps);
+    bh_port_log("BinkOpen(\"%s\", %#x) -> \"%s\": %ux%u, %u frames at %.3f fps", name, flags, native, b->Width,
+                b->Height, b->Frames, b->fps);
     return b;
 }
 
@@ -140,7 +257,23 @@ void WINAPI BinkClose(void *bink) {
     if (b == NULL) {
         return;
     }
-    bh_port_log("BinkClose: at frame %u of %u", b->FrameNum, b->Frames);
+    if (b->queue != NULL) {
+        unsigned rate = (unsigned)b->audio_codec->sample_rate;
+        double wall = (now_us() - b->clock_start) / 1e6 + (b->clock_frame - 1) / b->fps;
+        double audio = (double)bh_mix_queue_played(b->queue) / rate;
+
+        /* Where the clocks ended: the wall clock's since BinkOpen, and the audio's (what the mixer played). */
+        bh_port_log("BinkClose: at frame %u of %u, %.3f s; audio %.3f s played of %.3f s decoded (%u frames queued); "
+                    "%llu BinkWait calls; %llu samples decoded beyond full scale",
+                    b->FrameNum, b->Frames, wall, audio, (double)b->audio_decoded / rate, bh_mix_queue_queued(b->queue),
+                    b->waits, b->audio_over);
+        bh_mix_queue_free(b->queue);
+    } else {
+        bh_port_log("BinkClose: at frame %u of %u; %llu BinkWait calls", b->FrameNum, b->Frames, b->waits);
+    }
+    avcodec_free_context(&b->audio_codec);
+    av_frame_free(&b->audio_frame);
+    free(b->samples);
     av_frame_free(&b->frame);
     av_packet_free(&b->packet);
     avcodec_free_context(&b->codec);
@@ -168,13 +301,30 @@ void WINAPI BinkNextFrame(void *bink) {
     }
 }
 
-/* Nonzero while the current frame isn't due yet: frame n is shown (n - 1) / fps after the first,
- * on a clock that restarts at BinkOpen and BinkGoto. */
+/* Nonzero while the current frame isn't due yet: frame n is shown (n - 1) / fps after the first, on a clock that
+ * restarts at BinkOpen and BinkGoto. With sound it is the audio's, as binkw32 times frames by its sound: the
+ * frames the mixer has played of the track (the files carry about 0.75 s of audio ahead of the frames, so it
+ * doesn't run dry while frames are decoded); while nothing is queued it runs on from its last reading by the
+ * wall clock. Without sound, the wall clock from BinkOpen. */
 int WINAPI BinkWait(void *bink) {
     bh_bink *b = bink;
-    unsigned long long due = b->clock_start + (unsigned long long)((b->FrameNum - b->clock_frame) * 1000000.0 / b->fps);
+    double due = (b->FrameNum - b->clock_frame) / b->fps;
+    unsigned long long now = now_us();
 
-    return now_us() < due;
+    b->waits++;
+    if (b->queue != NULL) {
+        double media;
+
+        if (bh_mix_queue_queued(b->queue) != 0) {
+            media = (double)bh_mix_queue_played(b->queue) / b->audio_codec->sample_rate;
+            b->anchor_media = media;
+            b->anchor_wall = now;
+        } else {
+            media = b->anchor_media + (now - b->anchor_wall) / 1e6;
+        }
+        return media < due;
+    }
+    return now < b->clock_start + (unsigned long long)(due * 1e6);
 }
 
 /* To a frame: back to the start and forward again (the in-game movies only rewind). */
@@ -191,9 +341,17 @@ void WINAPI BinkGoto(void *bink, unsigned int frame, int flags) {
         av_seek_frame(b->format, b->stream, 0, AVSEEK_FLAG_BACKWARD | AVSEEK_FLAG_FRAME);
         avcodec_flush_buffers(b->codec);
         b->decoded = 0;
+        if (b->queue != NULL) {
+            avcodec_flush_buffers(b->audio_codec);
+        }
+    }
+    /* The audio clock starts again with the frame clock (a forward jump plays the skipped frames' audio). */
+    if (b->queue != NULL) {
+        bh_mix_queue_clear(b->queue);
     }
     b->FrameNum = frame;
-    b->clock_start = now_us();
+    b->clock_start = b->anchor_wall = now_us();
+    b->anchor_media = 0;
     b->clock_frame = frame;
 }
 
@@ -260,21 +418,35 @@ int WINAPI BinkCopyToBufferRect(void *bink, void *dest, int dest_pitch, unsigned
     return 0;
 }
 
-/* Sound: none yet (L3). */
+/* Sound: the game's DirectSound is the mixer's anyway, so the sound system only turns sound on and starts the
+ * output. */
 
 int WINAPI BinkSetSoundSystem(void *open, unsigned int param) {
-    BH_STUB("(%p, %#x) = 1 (no sound yet)", open, param);
+    BH_STUB("(%p, %#x) = 1 (the port's mixer)", open, param);
+    /* The game calls this before its own sound starts (param is its DirectSound object, NULL then), and binkw32
+     * then opens DirectSound itself: the mixer starts here too. */
+    bh_mix_start();
+    sound_on = 1;
     return 1;
 }
 
+/* What BinkSetSoundSystem would call to open the DirectSound output: not needed. */
 void *WINAPI BinkOpenDirectSound(unsigned int param) {
     BH_STUB("(%#x) = NULL", param);
     return NULL;
 }
 
+/* 0 silent, 32768 the track's own level (65536 twice it): a linear gain. */
 void WINAPI BinkSetVolume(void *bink, unsigned int track, int volume) {
+    bh_bink *b = bink;
+
+    if (b != NULL && b->queue != NULL && (b->audio < 0 || (unsigned int)b->format->streams[b->audio]->id == track)) {
+        bh_mix_queue_set_gain(b->queue, (volume < 0 ? 0 : volume) / 32768.0f);
+    }
 }
 
+/* The track ID the next BinkOpen with BINKSNDTRACK plays (the game asks for one). */
 void WINAPI BinkSetSoundTrack(unsigned int total_tracks, unsigned int *tracks) {
     BH_STUB("(%u, track %u)", total_tracks, tracks != NULL ? tracks[0] : 0);
+    sound_track = total_tracks != 0 && tracks != NULL ? tracks[0] : 0;
 }

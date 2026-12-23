@@ -216,8 +216,9 @@ nusound.cpp, all DirectSound 8 (`DirectSoundCreate8`, primary buffer `SetFormat`
   by `PCSoundStreamWorker` on `SetNotificationPositions` events, reading the WAV through Win32 files
   (`WavReader`, 1368). Music and cut-scene audio ship as `.ogg` (170 files, 67 MB, `Audio/_Music`,
   `Audio/_Cutscenes`); the installer runs `Ogg2Wav.exe`/`oggdec.exe` to make the `.wgt` files the game reads.
-- **Movies:** Bink plays its own sound on the game's DirectSound object (`BinkSetSoundSystem(
-  BinkOpenDirectSound, factory)`, dsplay_bink.cpp:548).
+- **Movies:** Bink plays its own sound (`BinkSetSoundSystem(BinkOpenDirectSound, factory)`,
+  dsplay_bink.cpp:548). `factory` is the game's DirectSound object, but the start-up movies play before
+  `DirectSoundCreate8` is called, so it is 0 there and binkw32 opens a DirectSound of its own (1.15).
 
 ### 1.8 Video (Bink 1)
 
@@ -436,6 +437,39 @@ Left as they are (decompiled behaviour), to settle in a later stage:
 - DXVK 3.2.1 native writes its shader cache to `~/.cache/dxvk` unless `DXVK_SHADER_CACHE_PATH` is set:
   run.sh now keeps it in the run folder.
 
+### 1.15 Met in L3
+
+- The order at start-up: `BinkSetSoundSystem(BinkOpenDirectSound, 0)` (the game's DirectSound doesn't exist
+  yet), the Eidos/TT movie, the intro, and only then `DirectSoundCreate8` (`SoundVoiceManagerPC::Init`), the
+  two stream buffers and the samples. So the movies' sound can't wait for the game's DirectSound: the port's
+  `BinkSetSoundSystem` starts the mixer itself.
+- What the game makes (run r4, `BH_DSOUND_LOG`): a primary buffer (flags 0x11, `CTRL3D`, for the listener),
+  two stream buffers (0x180: volume and position notify; 529200 bytes, 3 s of 44.1 kHz stereo, four
+  notifications at the quarters), and about 160 sample buffers (0xb8; mono 16-bit, 22050 Hz mostly, some
+  11025 and 44100), voices as `DuplicateSoundBuffer`s of them. Nothing uses `CTRLPAN`, stereo 3D buffers or
+  8-bit data.
+- Levels as the game sets them: the volume table (`SetVolumeTableIndex`) is 2000 log10(i / 16383) mB, so the
+  game's linear volumes become DirectSound's decibels and the mixer's 10^(mB/2000) gives the linear gain
+  back. With run/game's nuconfig.txt (`NU_PCSOUNDVOLUME 8`, `NU_PCMUSICVOLUME 10`) a menu click plays at
+  -793 mB (0.40) and centred (3D at the listener: 0.707 each side, so 0.284), the title music at 0 mB after a
+  fade-in from -2063 over 3 s (SoundManager's fader).
+- After New Game the save slot screen draws on black, and the game's screen fade (`DAT_0065173c`, 1 = black,
+  levelmgr.cpp) mutes music and effects with it: `SoundManager::ProcessEvenWhenPaused` multiplies both
+  faders by 1 - fade, so the music stream restarts at -10000 and the clicks play at -10000. Whether the
+  original is black and silent there too wasn't compared.
+- The streams take the stream buffer's format (config 6, 44.1 kHz stereo) whatever the file says
+  (`WavReader::Open`'s format is read into `format2` and not used). One cut-scene file is mono
+  (`_Cutscenes/S3/S3_Krekka_Intro`, 11.6 s), as is the installer's .wgt of it, so it would play at twice
+  the speed on Windows as here; not heard in-game.
+- The Eidos/TT movie can be skipped only in a window, and the window is counted in iterations of the movie
+  loop, not in time: `cbPlayVideo` (main.cpp) runs once per iteration with `FRAMETIME` 1/60, `FMVTimer`
+  (3) must have run out and `FMVSkipDelay` (`LogoSkipDelay`, 50) must not have, so Return works from
+  iteration 180 to 3000. An iteration is a frame shown or a `BinkSleep(500)`, which calls `Sleep(1)` every
+  other time: on Linux (1 ms sleeps) the loop ran 430 times a second, so the window closed about 7 s into
+  the movie, and keys at 12, 30 and 40 s did nothing. On Windows' default 15.6 ms timer it would be about
+  25 s, unless binkw32 or the game raises the timer resolution (not checked). Timing-dependent in the
+  original too; the intro has no such window.
+
 ## 2. Options per subsystem
 
 ### 2.1 Rendering
@@ -605,6 +639,45 @@ Notes: OpenAL Soft (LGPL-2+) has head-relative sources and `AL_SOFT_deferred_upd
 mmdevapi, not reusable outside Wine (its 3D panning is adapted from OpenAL Soft's). isle-portable's shims
 replace DirectSound with SDL3 plus miniaudio.
 
+**As built (L3, linux5).** port/mixer/mixer.c mixes every playing buffer and the movie's audio to 44.1 kHz
+stereo float in blocks of 512 frames (11.6 ms) on SDL3's audio thread (`SDL_OpenAudioDeviceStream` with a
+callback), so play positions and notifications follow what the device takes; with no device (or
+`BH_AUDIO=none`) a thread of its own renders at real time and drops the mix. Sources: linear interpolation
+for any rate (8- or 16-bit, mono or stereo), a gain ramp over one block when a level changes (none at the
+start of a sound), up to 128 at once. port/shim/dsound.c is the DirectSound 8 shim on it (its header lists
+what it does). The levels, all in hundredths of a decibel as DirectSound's:
+
+- **Volume:** gain = 10^(mB/2000); -10000 (`DSBVOLUME_MIN`) is silence. That is DirectSound's definition
+  (Wine computes the same as 2^(mB/600)).
+- **Pan** (`SetPan`, 2D buffers; the game has none): the far channel is attenuated by |pan| mB, the near one
+  stays at the volume, as DirectSound's documentation and Wine's mixer do.
+- **3D pan law** (the game's voices: head-relative, minimum and maximum distance 1e9, rolloff 0, so
+  direction only): Wine 11.0's (`DSOUND_Calc3DBuffer`, sound3d.c, itself after OpenAL Soft), re-written in
+  mixer.c, not copied. The azimuth of the position in the listener's frame (x right, y up, z ahead) puts
+  the sound between two speakers at -90 and +90 degrees with the constant-power law left = sqrt(1 - a),
+  right = sqrt(a), a = (azimuth + 90) / 180, mirrored behind. Measured through the shim (run as the game
+  runs its voices, mix rendered offline):
+
+  | azimuth | 0 | 30 | 45 | 60 | 90 | 120 | 180 | -45 | -90 | at the listener, or above |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | left dB | -3.01 | -4.77 | -6.02 | -7.78 | silent | -7.78 | -3.01 | -1.25 | 0 | -3.01 |
+  | right dB | -3.01 | -1.76 | -1.25 | -0.79 | 0 | -0.79 | -3.01 | -6.02 | silent | -3.01 |
+
+  So a sound in front or at the listener plays 3 dB down on each side (the game's `NuSoundPlayPri` sounds
+  are 3D buffers left at the origin: centred, 0.707). Distance, for completeness: clamped to [min, max],
+  rolloff applied, attenuation 20 log10(distance / min) dB, as Wine's. Windows' own software 3D wasn't
+  measured (8); its documentation doesn't give the law.
+- **Frequency:** a buffer plays at `SetFrequency`'s rate (0 = its format's) against the mixer's 44.1 kHz.
+- **Notifications and cursors:** a notification is signalled in the block where the play position passes
+  its offset (so up to 11.6 ms late, as DirectSound's also come in mixer periods), `DSBPN_OFFSETSTOP` on
+  `Stop` and when a one-shot ends (it stops at position 0, `GetStatus` says stopped). The write cursor is
+  10 ms ahead of the play cursor while playing (Wine's lead).
+- Offline check (build/scratch/linux5/dstest, not in the tree): the shim and the mixer linked into a test
+  that makes buffers as nusound.cpp does and renders with `bh_mix_render`: volumes 0 to -9999 give
+  10^(mB/2000) exactly, the pans and azimuths above, deferred 3D settings apply only at
+  `CommitDeferredSettings`, a 0.1 s one-shot stops after 0.100 s and 0.051 s at double frequency, and a
+  stream buffer's four quarter notifications fire at 0, 0.75, 1.5 and 2.25 s and every 3 s after.
+
 ### 2.5 Bink 1
 
 The game uses 11 functions and 4 fields (1.8). **Rec:** a `binkw32`-shaped library on FFmpeg's libavformat
@@ -616,6 +689,15 @@ The game uses 11 functions and 4 fields (1.8). **Rec:** a `binkw32`-shaped libra
   `binkw32.dll`'s under Wine, 5.4); `BinkWait` answers from the audio clock (or the frame clock when muted),
   `BinkNextFrame`/`BinkGoto` step and seek, `BinkSetVolume` sets the movie stream's gain in the mixer.
 - `BinkSetSoundSystem`/`BinkOpenDirectSound` become no-ops that remember the mixer.
+- As built (L3): `BinkSetSoundSystem` starts the mixer (1.15) and turns sound on; `BinkOpen` with
+  `BINKSNDTRACK` decodes the audio stream whose FFmpeg stream `id` is the track `BinkSetSoundTrack` named (the
+  intro's six tracks have IDs 0-5, the game's language values), into a mixer queue at the file's rate
+  (48 kHz for the Eidos/TT movie, 44.1 kHz for the intro); `BinkSetVolume` is a linear gain (32768 = 1).
+  `BinkWait` times frames by the audio: frame n is due when the mixer has played (n - 1) / fps of the track,
+  so picture follows sound as in binkw32; while nothing is queued (before the first audio, or a dry spell)
+  it runs on from its last reading by the wall clock; without sound it is the wall clock from `BinkOpen`.
+  `BinkGoto` clears the queue and restarts both clocks. The Bink files carry their audio about 0.75 s ahead
+  of the frames, so the queue doesn't run dry while frames decode.
 - The Windows native build keeps `binkw32.dll` (ours to load, not to ship); the portable flavour on Windows
   uses the FFmpeg one, so both paths are tested on one machine.
 - Option (b), converting the movies at install time (to VP9/Opus, say), removes FFmpeg from the game but adds
@@ -635,6 +717,16 @@ image in memory, or streaming with a synthetic header). stb_vorbis or libvorbisf
 run time; **rec: stb_vorbis** (MIT or public domain, one file, no new library; it lacks floor 0, used only by
 pre-2004 encoders: check the game's files once, else libvorbisfile). A `.wgt` from a Windows install still
 wins, so a converted install behaves exactly as on Windows.
+
+**As built (L3).** port/mixer/ogg.c: `CreateFileA` of a `.wgt` that isn't there opens the `.ogg` beside it
+with stb_vorbis 1.25 and serves the WAVE file oggdec would have written (the canonical 44-byte header,
+16-bit PCM), decoding 4096 frames at a time as it is read and seeking the decoder when a read jumps (the
+loops back to the start, start times). Checked once against all 170 files (build/scratch/linux5/tools/
+oggcheck.c, reading through ogg.c in the stream worker's 132300-byte reads): every file opens, so all are
+floor 1 (stb_vorbis refuses floor 0 at open); every header is byte-identical to the installer's `.wgt` and
+every length the same (91.1 minutes in all); the samples differ from oggdec's (libvorbis) by at most 1 LSB
+in 158 files and 2 LSB in 12 (15 % of samples differ, rounding); a seek into the middle and back to the start
+reads the same bytes as reading through. 169 files are stereo, one mono (1.15).
 
 ### 2.7 Files, paths, saves, config
 
@@ -798,8 +890,9 @@ SDL3 source, plus 0.11 GiB for the FFmpeg source (its store path was there but n
 1.22 GiB in all, against the 4 GB allowed.
 Built locally instead of from nixpkgs:
 - SDL3 (3.4.16, nixpkgs' source): `pkgsi686Linux.sdl3` isn't cached and its build would fetch about 1.3 GiB
-  of i686 build inputs (Wayland, PipeWire, ...). Ours has X11 (loaded with dlopen) and Vulkan only, no audio
-  backends yet (L3): 7 MB.
+  of i686 build inputs (Wayland, PipeWire, ...). Ours has X11 (loaded with dlopen) and Vulkan, and since
+  L3 the PipeWire, PulseAudio and ALSA audio backends (each loaded with dlopen when present, so none is
+  needed at build or run time) and the disk and dummy drivers: 7 MB.
 - DXVK 3.2.1 (git tag v3.2.1, commit 83247ae03db7, with its submodules): nixpkgs has only `dxvk_2` (2.7.1).
   d3d9 only, SDL3 window system: 11 MB.
 - FFmpeg 9.0.1 (nixpkgs' source): the Bink demuxer and decoders only, without assembly: 3 MB, against
@@ -811,6 +904,13 @@ build.sh's `vkd3d` step without autotools: its two parsers through bison and fle
 dev shell's widl (Wine 11.0), the SPIR-V grammar tables through perl with JSON, the SPIR-V and Vulkan headers
 from DXVK's clone: 5 MB in build/deps/vkd3d. The store gained bison 3.8.2, flex 2.6.4 and perl 5.42.3 with
 JSON in nix/linux-deps.nix: about 8 MiB (1.23 GiB in all for the Linux stages).
+
+L3 (linux5) added the ALSA, PulseAudio and PipeWire headers (the `.dev` outputs of alsa-lib 1.2.16.1,
+libpulseaudio 17.0 and pipewire 1.6.9, with libcap 2.78 that pipewire's headers pull in) as one symlink tree
+in nix/linux-deps.nix (`audio`). SDL3's build finds them through pkg-config files of that tree only and
+records the libraries' sonames for dlopen (build.sh gives CMake empty stand-in files for the libraries
+themselves, so nothing links against them and no library joins the store). Store: 6.3 MiB (1.24 GiB in all
+for the Linux stages). stb_vorbis is a source file in the tree (port/mixer/stb_vorbis.c).
 
 L0 added only nix/linux32.nix to the default shell: two wrapper scripts and the generated stubs header (a few
 KB of store paths; the i686 glibc, libgcc and libstdc++ were already in the store for sdk1's
@@ -903,7 +1003,11 @@ replayed through the hook DLL hooking the same two functions. tools/smoke.py's c
   the generated mip levels (decoded) within a tolerance.
 - **Audio:** the mixer's offline mode writes the mix of a scripted sequence (one-shots, loops, pitch, pan
   sweeps, a stream) to WAV; the same sequence through the DirectSound shim on Windows and through real
-  DirectSound (Wine's, and Windows when available) gives the pan law and volume curve to match.
+  DirectSound (Wine's, and Windows when available) gives the pan law and volume curve to match. L3 did the
+  shim's half offline (2.4's dstest) and the game's half from recordings: `SDL_AUDIO_DRIVER=disk` (run.sh's
+  default) writes the device's float stream to `audio.raw` in real time, and a music stream can be found in
+  it sample for sample (build/scratch/linux5/tools/streamfind.c: the side channel, L - R, where the centred
+  effects cancel, correlated against the `.wgt`), the rest by subtracting it (residual.py).
 - **Movies:** frame N of each movie from FFmpeg vs `binkw32.dll` under Wine, compared as images (colour
   conversion), and the audio track sync.
 - **Input:** a table test that every `DIK_*` the default and saved mappings use has an SDL scan code.
@@ -1041,6 +1145,42 @@ not compared with Windows (the Wine references don't have it).
 13. The mixer and the DirectSound 8 shim (voices, 3D pan, notifications, offline mode).
 14. Streams: `.wgt`, or `.ogg` through stb_vorbis; Bink audio into the mixer.
 
+**L3 as done (linux5, 2026-12-23).** Everything the game plays goes through our mixer to SDL3's audio, and
+headless runs record it with SDL's disk driver (`audio.raw` in the run folder; never a sound card). Heard in
+the recordings (runs r2-r8 in build/scratch/linux5/run):
+- the Eidos/TT movie's sound from its first frame (48 kHz, -10 to -16 dB RMS; 5759 of its samples decode past
+  full scale and are clipped, as 16-bit output would), then the intro's English track (track 0 of 6) until
+  Return skips it. Since frames follow the audio clock, the 1708-frame movie ends with 56.96 s of its 57.0 s
+  of audio played; the wall clock says 57.5 s (the audio starts about 0.5 s after `BinkOpen`, while the
+  first frames and packets decode).
+- the title music (`Audio/_Music/Titles.wgt`) from the stream's `Play`: frame 0 of the file lands exactly at
+  the block after the call (r7: 72.052 s in the recording, `BH_DSOUND_LOG`'s stamp), and 30 s of it (ten trips
+  round the 3 s stream buffer, the worker refilling a quarter per notification) match the file sample for
+  sample at gain 1.0000 with zero residual: no gap, skip or repeat. It fades in from -2063 mB over 3 s.
+- the same from `Titles.ogg` in a game folder with only the .ogg files (r8, build/scratch/linux5/oggame:
+  symlinks, Audio from orig/game): the residual against the installer's `.wgt` is 1e-5 RMS (the 1-LSB
+  decoder rounding of 2.6).
+- menu clicks: each arrow key that moves the main menu's selection plays a 4762-byte 22050 Hz sample
+  0.2-0.5 s after the key (the game's input and frame latency under load), centred, 0.108 s long, peak 0.27
+  above the music, starting at the block after its `Play` and stopping at its end.
+- the save slot screen is silent by the game's own fade (1.15).
+Changes: port/mixer (mixer.c/h, ogg.c/h, stb_vorbis.c), port/shim/dsound.c rewritten on the mixer,
+port/shim/file.c (the `.ogg` fallback), port/bink/bink.c (sound, the audio clock), port/deps (SDL3 audio
+backends; run.sh's disk-driver default), nix/linux-deps.nix (audio headers), cmake/linux.cmake. src/ untouched;
+MSVC exact unchanged (6282).
+Origins (L3):
+
+| File | Origin | Notes |
+|---|---|---|
+| port/mixer/stb_vorbis.c | stb_vorbis v1.25, github.com/nothings/stb (master at 21866938dc82; the file last changed in 033efa1bcb75), unchanged | public domain or MIT, its notice at the end of the file kept |
+| port/mixer/mixer.c, mixer.h | ours | the 3D pan law re-written after Wine 11.0's dlls/dsound/sound3d.c (LGPL-2.1+), no code copied |
+| port/mixer/ogg.c, ogg.h, port/shim/dsound.c | ours | DirectSound 8's semantics after its documentation and Wine 11.0's dsound (cursor lead, notification and one-shot behaviour, DS8's buffer checks), no code copied |
+
+Not done in L3: a capture of the original under Wine for comparison (the game lock was in use by other units'
+runs and `tools/rungame` writes into the main tree's run/; the shim's law is Wine's, so the comparison would
+mostly test the game's own levels); `NuSoundPlayPri`-style and in-level 3D sounds weren't heard (the runs
+end at the menus); DirectSound's hardware-voice and `DSERR_BUFFERLOST` paths don't arise.
+
 **L4: playable (M each).**
 15. XInput and DirectInput joysticks on SDL gamepads; `DIK` table test; hot plug.
 16. User folder, saves, `nuconfig.txt`, `Mappings.dat`; the registry and COM "not available" paths.
@@ -1062,17 +1202,18 @@ About 20 units: 4 at S-M for L0, 4 M for L1, two L-sized and two M for L2, then 
   smoke route), and how close its bytecode is to Microsoft's.
 - How much of Wine's effect.c the game's effects need (state assignment types, preshader opcodes): the
   binaries were only scanned for chunk names.
-- DirectSound's actual pan law for head-relative 3D buffers, and Bink's YUV conversion matrix.
+- Windows' own software 3D pan law for head-relative buffers (the port uses Wine's, 2.4), and Bink's YUV
+  conversion matrix.
+- The original's sound under Wine, recorded from `tools/rungame`'s null sink, against the port's (L3 didn't
+  capture it), and whether the save slot screen is silent there too (1.15).
 - D3DX's exact mip generation for DDS files without a full chain (filter, DXT re-encoding) and its
   non-power-of-two stretch: inferred from its documented defaults, to be compared (5.4).
 - Whether Wine's d3dx9 renders the faceon effect (its effect compiler is mostly stubs): what the Wine smoke
   references show there.
 - Whether `pkgsi686Linux.vkd3d` builds (not in the binary cache). (DXVK native does run on lavapipe under
   Xvfb: L1; SDL3 and DXVK were built locally, 4.2.)
-- L1 ran the Linux exe through the Eidos/TT movie to the first frame's bloom; past that nothing has run.
-  The silent DirectSound's clock and notifications haven't been checked against the streams' use of them
-  (the music and speech workers wait on them).
+- L1 ran the Linux exe through the Eidos/TT movie to the first frame's bloom. (L3: the streams' workers on
+  the mixer's notifications play the title music sample-exact, 7.)
 - Whether SDL3's public headers compile against the 2003 Platform SDK (the Windows portable flavour).
-- The floor type of the game's `.ogg` files (stb_vorbis lacks floor 0).
 - The Windows portable flavour's DLL sources (prebuilt SDL3 and FFmpeg for Windows): not looked up.
 - What `GameSystem`'s own recorder (`RecActive`, gamesys.cpp) does, for the replay harness.

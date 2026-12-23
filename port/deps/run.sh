@@ -5,8 +5,10 @@
 #   port/deps/run.sh OUT SECONDS [SHOT_SECONDS...] [-- GAME_ARGS...]
 #
 # OUT gets log.txt (the game's and the port's output), bionicle_d3d9.log (DXVK's), shot-T.png (the screen T
-# seconds in), user/ (BH_USER_DIR: saves, config) and DXVK's shader cache (DXVK_SHADER_CACHE_PATH, default OUT
-# rather than ~/.cache/dxvk). The game is stopped after SECONDS. The game folder is
+# seconds in), user/ (BH_USER_DIR: saves, config), DXVK's shader cache (DXVK_SHADER_CACHE_PATH, default OUT
+# rather than ~/.cache/dxvk) and audio.raw, the sound (SDL's disk audio driver: interleaved stereo 32-bit floats
+# at 44.1 kHz, in real time; SDL_AUDIO_DRIVER and SDL_AUDIO_DISK_OUTPUT_FILE override it, but headless runs
+# never play aloud). The game is stopped after SECONDS. The game folder is
 # BH_GAME_DIR (default run/game, read only). BH_WINDOWED (default 1) asks for a window rather than full screen,
 # BH_KEEP_ACTIVE (default 1) keeps the game running when the window loses the focus, BH_NUCONFIG (below) seeds
 # the user folder's nuconfig.txt. OUT/display names the private display (for xdotool).
@@ -49,6 +51,7 @@ export VK_DRIVER_FILES=$D/nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json
 export VK_ICD_FILENAMES=$VK_DRIVER_FILES
 export LD_LIBRARY_PATH=$D/nix/vulkan-loader/lib:$D/nix/x11/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export DXVK_WSI_DRIVER=SDL3 DXVK_LOG_PATH=$out DXVK_SHADER_CACHE_PATH=${DXVK_SHADER_CACHE_PATH:-$out}
+export SDL_AUDIO_DRIVER=${SDL_AUDIO_DRIVER:-disk} SDL_AUDIO_DISK_OUTPUT_FILE=${SDL_AUDIO_DISK_OUTPUT_FILE:-$out/audio.raw}
 
 cd "$out/cwd"
 "$root/build-linux/bionicle" "$@" > "$out/log.txt" 2>&1 &

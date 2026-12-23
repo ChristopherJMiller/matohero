@@ -2,8 +2,10 @@
 # The Linux build's third-party libraries (docs/linux.md 4.2), i686, into build/deps (not the store):
 #
 #   nix/       nix/linux-deps.nix from flake.lock's nixpkgs: Mesa (lavapipe), the Vulkan loader, X11 libraries,
-#              meson, glslang, pkg-config, the SDL3 and FFmpeg sources (an out-link, so a GC root)
-#   sdl3/      SDL 3.4.16 (nixpkgs' source): X11 video (dlopen) and Vulkan; no audio backends yet (L3)
+#              meson, glslang, pkg-config, the audio headers, the SDL3 and FFmpeg sources (an out-link, so a GC root)
+#   sdl3/      SDL 3.4.16 (nixpkgs' source): X11 video (dlopen) and Vulkan; audio through PipeWire, PulseAudio
+#              or ALSA (all dlopen: built from their headers alone, no library linked), and SDL's disk and dummy
+#              drivers (the headless runs: SDL_AUDIO_DRIVER=disk writes the output to a file)
 #   dxvk/      DXVK 3.2.1 native (git tag v3.2.1, commit checked below): d3d9 only, SDL3 window system
 #   ffmpeg/    FFmpeg 9.0.1 (nixpkgs' source): the Bink demuxer and decoders only, no assembly
 #   vkd3d/     vkd3d-shader 2.1 (git tag vkd3d-2.1, commit checked below; LGPL-2.1+): bhdx9's HLSL compiler
@@ -69,8 +71,15 @@ EOF
 step_sdl3() {
     [ -e "$D/sdl3/lib/libSDL3.so" ] && return
     x11=$D/nix/x11
+    audio=$D/nix/audio
+    # The audio libraries are loaded at run time by soname: SDL's configure takes the soname from a library's
+    # file name, so it is given empty files of those names (sonames/) rather than libraries to link.
+    mkdir -p "$D/sonames"
+    for f in libasound.so.2 libpulse.so.0 libpipewire-0.3.so.0; do : > "$D/sonames/$f"; done
+    PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$audio/lib/pkgconfig" \
     cmake -S "$D/nix/sdl3-src" -B "$D/sdl3-build" -G Ninja --toolchain "$D/i686-toolchain.cmake" \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$D/sdl3" -DCMAKE_PREFIX_PATH="$x11" \
+        -DPKG_CONFIG_EXECUTABLE="$D/nix/pkg-config/bin/pkg-config" \
         -DX11_INCLUDE_DIR="$x11/include" -DX11_X11_INCLUDE_PATH="$x11/include" -DX11_X11_LIB="$x11/lib/libX11.so" \
         -DX11_Xext_INCLUDE_PATH="$x11/include" -DX11_Xext_LIB="$x11/lib/libXext.so" \
         -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_TESTS=OFF \
@@ -78,9 +87,22 @@ step_sdl3() {
         -DSDL_X11_XFIXES=OFF -DSDL_X11_XSCRNSAVER=OFF -DSDL_X11_XSHAPE=OFF -DSDL_X11_XTEST=OFF \
         -DSDL_X11_XSYNC=OFF -DSDL_X11_XDBE=ON \
         -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF -DSDL_OPENGL=OFF -DSDL_OPENGLES=OFF -DSDL_VULKAN=ON \
-        -DSDL_ALSA=OFF -DSDL_PULSEAUDIO=OFF -DSDL_PIPEWIRE=OFF -DSDL_JACK=OFF -DSDL_SNDIO=OFF \
+        -DSDL_AUDIO=ON -DSDL_DISKAUDIO=ON -DSDL_DUMMYAUDIO=ON -DSDL_DEPS_SHARED=ON \
+        -DSDL_ALSA=ON -DSDL_ALSA_SHARED=ON -DALSA_INCLUDE_DIR="$audio/include" \
+        -DALSA_LIBRARY="$D/sonames/libasound.so.2" -DASOUND_LIB="$D/sonames/libasound.so.2" \
+        -DSDL_PULSEAUDIO=ON -DSDL_PULSEAUDIO_SHARED=ON -DPULSE_LIB="$D/sonames/libpulse.so.0" \
+        -DSDL_PIPEWIRE=ON -DSDL_PIPEWIRE_SHARED=ON -DPIPEWIRE_0.3_LIB="$D/sonames/libpipewire-0.3.so.0" \
+        -DSDL_JACK=OFF -DSDL_SNDIO=OFF \
         -DSDL_DBUS=OFF -DSDL_IBUS=OFF -DSDL_LIBUDEV=OFF -DSDL_CAMERA=OFF -DSDL_HIDAPI_LIBUSB=OFF \
         -DSDL_LIBURING=OFF -DSDL_DISABLE_INSTALL_DOCS=ON
+    # Each backend must be there, loaded by soname.
+    config=$(find "$D/sdl3-build" -name SDL_build_config.h | head -1)
+    for b in ALSA PULSEAUDIO PIPEWIRE DISK DUMMY; do
+        grep -q "define SDL_AUDIO_DRIVER_$b 1" "$config"
+    done
+    for b in ALSA PULSEAUDIO PIPEWIRE; do
+        grep -q "define SDL_AUDIO_DRIVER_${b}_DYNAMIC \"lib" "$config"
+    done
     ninja -C "$D/sdl3-build" -j"$J"
     ninja -C "$D/sdl3-build" install
 }

@@ -98,13 +98,16 @@ foreach(_lib avformat avcodec avutil)
   list(APPEND BH_FFMPEG_LIBS "${BH_${_lib}_LIB}")
 endforeach()
 
-# The port layer: Win32/DirectX stand-ins (port/shim), D3DX (port/bhdx9), Bink (port/bink) and the
-# entry point, the window and the event pump (port/sdl), compiled without the layout flags.
+# The port layer: Win32/DirectX stand-ins (port/shim), D3DX (port/bhdx9), Bink (port/bink), the audio mixer and
+# the music decoder (port/mixer) and the entry point, the window and the event pump (port/sdl), compiled without
+# the layout flags.
 file(GLOB BH_PORT_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/shim/*.c" "${BH_PORT}/sdl/*.c" "${BH_PORT}/bhdx9/core.c"
-     "${BH_PORT}/bhdx9/math.c" "${BH_PORT}/bink/*.c")
+     "${BH_PORT}/bhdx9/math.c" "${BH_PORT}/bink/*.c" "${BH_PORT}/mixer/*.c")
 add_library(bh_port OBJECT ${BH_PORT_SOURCES})
 target_include_directories(bh_port PRIVATE "${BH_PORT}/include" "${BH_SDL3_PREFIX}/include" "${BH_FFMPEG_PREFIX}/include")
 target_compile_options(bh_port PRIVATE -O2 -g ${BH_LINUX_LANG_FLAGS} -Wall -Wno-unused-parameter)
+# stb_vorbis as it comes (its own warnings aren't ours to fix).
+set_source_files_properties("${BH_PORT}/mixer/stb_vorbis.c" PROPERTIES COMPILE_OPTIONS "-w")
 
 # bhdx9's effects, constant tables, compiler and textures (port/bhdx9: the Wine files in wine/ and ours beside
 # them), against DXVK native's Windows and DirectX headers (mingw-w64's d3d9 and d3dx9 headers, with their C

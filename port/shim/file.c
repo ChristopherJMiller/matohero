@@ -2,7 +2,8 @@
  * descriptors, through bh_path_native (path.c), so names are Windows-style, matched
  * case-insensitively, read from BH_GAME_DIR when the current directory hasn't got them, and never
  * written there. nusound.cpp reads samples (inside bionicle.dat, at an offset, or loose) and the
- * streams' RIFF/WAVE files this way; nufile_pc.c and pcapi.cpp make folders, rename and delete. */
+ * streams' RIFF/WAVE files this way (a .wgt that isn't there comes from its .ogg: port/mixer/ogg.c);
+ * nufile_pc.c and pcapi.cpp make folders, rename and delete. */
 #include <windows.h>
 #include <shlobj.h>
 
@@ -15,6 +16,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../mixer/ogg.h"
 #include "shim.h"
 
 #define FILE_MAGIC 0x46494c45u
@@ -86,6 +88,16 @@ HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_ATT
         return INVALID_HANDLE_VALUE;
     }
     fd = open(native, oflags | O_CLOEXEC, 0644);
+    if (fd < 0 && errno == ENOENT && !writes) {
+        /* A stream's .wgt from its .ogg (the music path, port/mixer/ogg.c). */
+        void *ogg = bh_ogg_open(name);
+
+        if (ogg != NULL) {
+            bh_last_error = ERROR_SUCCESS;
+            return ogg;
+        }
+        errno = ENOENT;
+    }
     if (fd < 0) {
         bh_last_error = error_from_errno(errno);
         bh_port_log("CreateFileA(\"%s\", %#lx, %lu) -> \"%s\": %s", name, access, disposition, native,
@@ -120,6 +132,16 @@ BOOL WINAPI ReadFile(HANDLE handle, LPVOID buffer, DWORD size, LPDWORD read_byte
 
     if (read_bytes != NULL) {
         *read_bytes = 0;
+    }
+    if (f == NULL && handle != NULL && handle != INVALID_HANDLE_VALUE &&
+        ((struct bh_handle *)handle)->kind == BH_OGG_MAGIC) {
+        unsigned n = 0;
+        int ok = bh_ogg_read(handle, buffer, size, &n);
+
+        if (read_bytes != NULL) {
+            *read_bytes = n;
+        }
+        return ok;
     }
     if (f == NULL) {
         bh_last_error = ERROR_INVALID_HANDLE;
@@ -186,6 +208,20 @@ DWORD WINAPI SetFilePointer(HANDLE handle, LONG distance, PLONG distance_high, D
     int whence = method == FILE_CURRENT ? SEEK_CUR : method == FILE_END ? SEEK_END : SEEK_SET;
     off_t pos;
 
+    if (f == NULL && handle != NULL && handle != INVALID_HANDLE_VALUE &&
+        ((struct bh_handle *)handle)->kind == BH_OGG_MAGIC) {
+        long long p = bh_ogg_seek(handle, offset, method == FILE_CURRENT ? 1 : method == FILE_END ? 2 : 0);
+
+        if (p < 0) {
+            bh_last_error = ERROR_NEGATIVE_SEEK;
+            return INVALID_SET_FILE_POINTER;
+        }
+        if (distance_high != NULL) {
+            *distance_high = (LONG)(p >> 32);
+        }
+        bh_last_error = ERROR_SUCCESS;
+        return (DWORD)p;
+    }
     if (f == NULL) {
         bh_last_error = ERROR_INVALID_HANDLE;
         return INVALID_SET_FILE_POINTER;
@@ -215,6 +251,10 @@ BOOL WINAPI CloseHandle(HANDLE handle) {
     if (h == NULL || h == INVALID_HANDLE_VALUE) {
         bh_last_error = ERROR_INVALID_HANDLE;
         return FALSE;
+    }
+    if (h != BH_PSEUDO_PROCESS && h != BH_PSEUDO_THREAD && h->kind == BH_OGG_MAGIC) {
+        bh_ogg_close(h);
+        return TRUE;
     }
     if (h == BH_PSEUDO_PROCESS || h == BH_PSEUDO_THREAD || h->kind == BH_MUTEX_MAGIC) {
         return TRUE;
