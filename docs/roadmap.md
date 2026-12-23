@@ -2503,7 +2503,7 @@ portable platform layer for Linux.
       value-neutral, differing in register assignment, push/pop order or scheduling only: ProcessFaceOn3D,
       FPSPlayer::ResetToCheckpoint, xDefinePOI, xDefineJoint, eduiItemSetText, NuHGobjEval, ReadAnimationLibrary,
       BoxGeom::SqrDistance, ClipQuadToBoxFace (the forms tried are in held notes). reccmp exact 6245.
-    - **c02: the stricter counting check** (Decisions, 2026-12-22 and 2026-12-23; six rounds and five audits,
+    - **c02: the stricter counting check** (Decisions, 2026-12-22 and 2026-12-23; six rounds and four audits,
       merged on Chris's decision after the worker's own tests, fuzzers and measurement, with no further audit).
       tools/relocsafe.py counts a reccmp-effective function only when it proves it the same code under a pairing of
       the two listings' lines (docs/matching.md, reccmp limits, has the rules and the assumptions): branches in
@@ -2526,7 +2526,7 @@ portable platform layer for Linux.
         conditional jump reads EFLAGS, cmovcc/bsf/bsr/cmpxchg read their destination, a partial store into a
         saved slot, flags read after a call rejected. Chris's standing rule from here: the check is sound, and
         what stays unproven stops counting. (Not measured: the disk floor.)
-      - Round 6 (2eac0948 and the docs commit; the final audit's F1, F2, G, H, I and B4/B5, on e341dea9): only a
+      - Round 6 (2eac0948 and fad29a1c; the final audit's F1, F2, G, H, I and B4/B5, on e341dea9): only a
         switch's dispatch through a listed table goes to the table's labels; lines the walk from the entry can't
         reach (exception handlers, catch blocks) are checked from an entry with every register in place, and see
         an escaped frame; an address the image holds as a value is a function of its own in the call graph; an
@@ -7597,7 +7597,7 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
     NuMtxCopy), so a plugin hooking one sees our callers: yes. Done in c01: hook.py hooks 0x414140 and 10 more.
   - **reccmp's effective check is tightened** (asked after v01's sweep of the 614 effective functions found that it
     excuses reordered x87 instructions as relocations, which let NuMtxPreTranslate's regrouped sums count): yes,
-    with an independent audit before merge (unit c02; done after six rounds and five audits, above).
+    with an independent audit before merge (unit c02; done after six rounds and four audits, above).
   - **The original's order is restored in the 21 counted functions that differ in order only** (v01's list B); any
     that would stop counting is held and reported (unit e21). The 6 counted functions with a value difference (list
     A) are fixed as behaviour fixes (unit e20). Done: e20 (adfb0fdb) and e21 (234802c7); all 27 still counted, 19

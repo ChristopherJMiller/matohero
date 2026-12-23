@@ -7316,7 +7316,7 @@ New tools:
   sum passed (`NuMtxPreTranslate`, `VuVecDistSqr` and five more, v01's sweep), as did a load moved
   past a store through another pointer (`GameProgressList::InsertBefore`, `CSListHeader::Insert`).
   `tools/progress.py` now counts a reccmp-effective function only when `tools/relocsafe.py` proves
-  it the same code under a pairing of the two listings' lines (unit c02, six rounds and five audits;
+  it the same code under a pairing of the two listings' lines (unit c02, six rounds and four audits;
   Chris's standing rule of 2026-12-22: the check is sound, and what stays unproven stops counting):
   - **Control flow.** Branches and jump targets stay in place and land on paired lines. Only a
     switch's dispatch (`jmp dword ptr [reg*4 + TABLE]`, TABLE a jump table reccmp lists) goes to the
