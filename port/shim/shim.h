@@ -21,4 +21,20 @@ void bh_port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
  * written to. Returns out, or NULL when the path is refused (a write into BH_GAME_DIR). */
 char *bh_path_native(const char *path, int for_write, char *out, size_t size);
 
+/* Win32 handles (sync.c, file.c, kernel32.c): each object starts with its kind. */
+struct bh_handle {
+    unsigned kind;
+};
+#define BH_MUTEX_MAGIC 0x4d555458u
+#define BH_PSEUDO_PROCESS ((void *)(long)-1)
+#define BH_PSEUDO_THREAD ((void *)(long)-2)
+/* GetLastError's value, per thread. */
+extern __thread unsigned long bh_last_error;
+/* CloseHandle of an event or a thread (sync.c); 0 if it is neither. */
+int bh_close_sync(void *handle);
+
+/* Win32 error codes the shims set beyond windows.h's. */
+#define ERROR_NOT_ENOUGH_MEMORY 8L
+#define ERROR_NEGATIVE_SEEK 131L
+
 #endif

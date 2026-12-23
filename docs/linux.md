@@ -384,6 +384,25 @@ Left as they are (decompiled behaviour), to settle in a later stage:
 - GenWeapon.cpp jumps past initialised locals (`VuVec mom` in a `case`), which cl accepts. On Linux the
   same lines sit in a block (`#ifdef _MSC_VER`), and the behaviour is the same.
 
+### 1.13 Met in L1
+
+- clang moves 16-byte aligned types (`VuVec`, `VuMtx`, declared `__declspec(align(16))`) with `movaps`, but
+  the game reads them through pointers to 4-aligned globals (`numtx_identity` is at a 16-byte boundary in
+  the original, 0x6174e0, not in ours): `GenWeapon::Reset` faulted on the loader thread. cl never uses
+  aligned moves for these copies. `-mno-implicit-float` on the game's files keeps clang from making SSE
+  copies of its own, as clang2's clang-cl build does (its branch, not merged yet, counts 737 such casts in
+  61 files).
+- Interfaces the original uses without checking them, so that a failing stand-in crashes where Windows
+  would have worked: `DirectInput8Create`'s object and devices (`NuKeyboardOwner::Setup`), DirectSound's
+  factory in the sample worker (`SoundVoiceManagerPC::LoadSample`, nusound.cpp:476), the effects
+  (`PCRndrBloom`, `pc_effects[8].effect`), the effect compiler's output (`ShaderGenCompile`).
+- DXVK native's COM objects are called through the game's own interface declarations as C++ virtual calls:
+  `__stdcall` is defined away (bh-linux.h), DXVK's `IUnknown` has no virtual destructor, so the vtables
+  match. The port's own COM objects (dinput.c, dsound.c, bhdx9/core.c) are C structs whose first member
+  points at a table of functions with `this` first.
+- `D3DXCompileShader` is asked for `vs_1_1` (ShaderGen's vertex programs) although DXVK reports shader
+  model 3: to look at with L2's compiler.
+
 ## 2. Options per subsystem
 
 ### 2.1 Rendering
@@ -637,6 +656,11 @@ D3D9, DirectInput, XInput and Bink are declared by the source's own d3d9_api.h, 
 alternatename.cpp) and `sdl/main.c` (the entry point; no SDL yet), plus port/linux.ld and
 port/alternatename.cmake.
 
+L1 adds `shim/` sync.c (threads, events, waits, critical sections), file.c, dinput.c, dsound.c and game.cpp (the
+C bridge to `pc_display` and `nu_keyboard_owner` for the SDL files, compiled with the game's flags); `sdl/`
+main.c, window.c, events.c and port.h; `bhdx9/` math.c and core.c; `bink/bink.c` (moved from shim/); and
+`deps/` build.sh and run.sh (4.2, 7).
+
 ### 3.3 Builds
 
 | Build | Compiler | Platform | D3D9 | D3DX | Movies | Purpose |
@@ -707,6 +731,22 @@ The closures overlap heavily (X11, Wayland, PipeWire, LLVM); the i686 set is lik
 11 GB free in the store today. sdl3, dxvk_2 and vkd3d for i686 build from source on first use (SDL3 and
 vkd3d in minutes; DXVK's meson build longer). A `devShells.linux32` beside the default shell keeps the
 current shell's size unchanged.
+
+L1 (linux3) put what the port's libraries need in nix/linux-deps.nix, outside the dev shell:
+`port/deps/build.sh` builds it from flake.lock's nixpkgs with `nix build --impure --expr` (an out-link in
+build/deps/nix) and then builds SDL3, DXVK and FFmpeg into build/deps, not the store. Measured on the store:
+1.08 GiB for Mesa's i686 closure (lavapipe), the i686 Vulkan loader and X11 libraries, meson, glslang and the
+SDL3 source, plus 0.11 GiB for the FFmpeg source (its store path was there but not valid, so nix fetched it):
+1.22 GiB in all, against the 4 GB allowed.
+Built locally instead of from nixpkgs:
+- SDL3 (3.4.16, nixpkgs' source): `pkgsi686Linux.sdl3` isn't cached and its build would fetch about 1.3 GiB
+  of i686 build inputs (Wayland, PipeWire, ...). Ours has X11 (loaded with dlopen) and Vulkan only, no audio
+  backends yet (L3): 7 MB.
+- DXVK 3.2.1 (git tag v3.2.1, commit 83247ae03db7, with its submodules): nixpkgs has only `dxvk_2` (2.7.1).
+  d3d9 only, SDL3 window system: 11 MB.
+- FFmpeg 9.0.1 (nixpkgs' source): the Bink demuxer and decoders only, without assembly: 3 MB, against
+  `pkgsi686Linux.ffmpeg-headless`'s 217 MiB.
+`port/deps/build.sh` at `-j2` took about 6 minutes from nothing, once the store paths were there.
 
 L0 added only nix/linux32.nix to the default shell: two wrapper scripts and the generated stubs header (a few
 KB of store paths; the i686 glibc, libgcc and libstdc++ were already in the store for sdk1's
@@ -864,6 +904,46 @@ asks for one before the device), then the window and the device (5, 6).
    Eidos/TT logo movie plays in a window on Linux and an in-process screenshot shows it, then the game runs on
    until it needs an effect.
 
+**L1 as done (linux3, 2026-12-23).** `port/deps/run.sh` (a private Xvfb, lavapipe) shows the Eidos/TT logo
+movie playing in the game's window: SDL 3.4.16's X11 window, the D3D9 device from DXVK 3.2.1 native on
+lavapipe (Mesa 26.2.3), the frames decoded by FFmpeg and drawn by the game's own movie player (`BinkTextures*`
+into D3D textures, a quad per tile). Screenshots are taken from outside (`xwd` on the Xvfb root), not in
+process. Then the game runs on, as planned, until it needs an effect: after the movies `MainLevelLoop` draws
+the first frame and `PCRndrBloom` (nurndritem.cpp:937) calls `SetTechnique` on `pc_effects[8].effect`, which
+is NULL because `D3DXCreateEffect` fails (L2, 9). What it took:
+- kernel32 for real (port/shim/sync.c, file.c, kernel32.c): `CreateThread` on detached pthreads (created
+  suspended, `ResumeThread` starts them), events (manual and auto reset, named ones shared), `WaitFor*`
+  with time-outs on one lock and a monotonic condition variable, critical sections as recursive mutexes,
+  `Sleep`, `QueryPerformanceCounter` in microseconds, files on file descriptors through `bh_path_native`
+  (`CreateFileA`/`ReadFile`/`WriteFile`/`SetFilePointer`/`CloseHandle`), `CreateDirectoryA`,
+  `SHCreateDirectoryExA`, `GetFileAttributesA`, `MoveFileA`, `DeleteFileA`. Four threads run: the spot
+  manager, the background loader (`BGWorkToDo`) and two sound workers.
+- port/sdl: `main` (the C runtime's, `-Wl,--wrap=main`) does `WinMain`'s work and calls the game's `main`;
+  `CreateGameWindow` makes an `SDL_WINDOW_VULKAN` window (`pc_hwnd` is the `SDL_Window *`, which DXVK's SDL3
+  window system takes as the `HWND`); `PCProcessMessages` pumps SDL's events (focus, close, device changes).
+  pcapi.cpp keeps its four functions behind `#ifdef _MSC_VER`. `BH_WINDOWED=1` asks for a window (the
+  game's default is full screen); `BH_KEEP_ACTIVE=1` keeps it running without the focus (Xvfb has no window
+  manager to give it). user32's window calls (`ShowWindow`, `MoveWindow`, `IsIconic`, `GetSystemMetrics`)
+  go to SDL.
+- DXVK native linked directly (`Direct3DCreate9` is its export). The device is created windowed at the
+  game's 640x480 (B8G8R8A8, FIFO). DXVK sets the x87 control word to 24-bit precision and round to nearest
+  on the creating thread unless `D3DCREATE_FPU_PRESERVE`, as d3d9.dll does (its `SetupFPU` has a GCC
+  i386 path).
+- bhdx9's trivial parts (port/bhdx9): the three matrix helpers, `ID3DXBuffer`, a font that draws nothing,
+  an effect compiler whose `CompileEffect` returns `E_NOTIMPL` (as Wine's), `D3DXCompileShader` failing
+  with an error buffer. `D3DXCreateEffect`, the effect pool and the texture loaders fail.
+- Not planned for L1 but needed to get past start-up: a DirectInput 8 whose keyboard and mouse exist and
+  report nothing (`NuKeyboardOwner::Setup` uses `DirectInput8Create`'s object unchecked), and a silent
+  DirectSound 8 (port/shim/dsound.c: buffers keep their bytes, play on a clock, signal position
+  notifications; `SoundVoiceManagerPC::Init` stops when `DirectSoundCreate8` fails, but the sample worker
+  then calls `CreateSoundBuffer` on the NULL object, as the original would on a machine without sound).
+- Bink on FFmpeg (port/bink/bink.c): `BinkOpen` through libavformat's Bink demuxer, frames through
+  libavcodec's decoder, `BinkCopyToBufferRect` converting YUV 4:2:0 with BT.601's studio-range matrix (a
+  guess, 8), frames timed by their own clock; no audio. The intro (`movies\Bionicle_IntroV3_PC_1109.bik`)
+  isn't found: run/game has it only as `Movies/files_EFIGSD/...`, the path the game doesn't ask for.
+- `-mno-implicit-float` on the game's files (1.13).
+- The libraries are built into build/deps by `port/deps/build.sh` (4.2).
+
 **L2: the title screen (L, M, M-L, M).**
 9. bhdx9 effects: Wine's effect runtime and preshaders ported (L).
 10. bhdx9 `D3DXCompileShader` + constant tables on vkd3d-shader, and the faceon effect compiler (M).
@@ -889,8 +969,6 @@ About 20 units: 4 at S-M for L0, 4 M for L1, two L-sized and two M for L2, then 
 
 ## 8. Not checked
 
-- L0 built and ran the stubbed exe only as far as `PCInitGraphicsCaps`. Code past that point has
-  compiled and linked but not run on Linux, and the shims return failures that later stages replace.
 - The layout asserts against cl's sizes (`port/test/layout.c`, 4.3) aren't written yet. L0's headers keep
   Windows' types and `WAVEFORMATEX`'s packing, and the source's own `typedef char` checks pass with
   `-malign-double -mms-bitfields`.
@@ -903,8 +981,11 @@ About 20 units: 4 at S-M for L0, 4 M for L1, two L-sized and two M for L2, then 
   non-power-of-two stretch: inferred from its documented defaults, to be compared (5.4).
 - Whether Wine's d3dx9 renders the faceon effect (its effect compiler is mostly stubs): what the Wine smoke
   references show there.
-- Whether `pkgsi686Linux.dxvk_2`, `sdl3` and `vkd3d` build (not in the binary cache, so their sizes are
-  unknown); whether DXVK native runs on lavapipe under Xvfb (no report found).
+- Whether `pkgsi686Linux.vkd3d` builds (not in the binary cache). (DXVK native does run on lavapipe under
+  Xvfb: L1; SDL3 and DXVK were built locally, 4.2.)
+- L1 ran the Linux exe through the Eidos/TT movie to the first frame's bloom; past that nothing has run.
+  The silent DirectSound's clock and notifications haven't been checked against the streams' use of them
+  (the music and speech workers wait on them).
 - Whether SDL3's public headers compile against the 2003 Platform SDK (the Windows portable flavour).
 - The floor type of the game's `.ogg` files (stb_vorbis lacks floor 0).
 - The Windows portable flavour's DLL sources (prebuilt SDL3 and FFmpeg for Windows): not looked up.

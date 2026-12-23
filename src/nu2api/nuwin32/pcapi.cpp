@@ -2858,6 +2858,7 @@ int pc_cursor_mode;
         d3dShowCursor(FALSE);                           \
     }
 
+#ifdef _MSC_VER /* Linux: port/sdl/events.c */
 /* The game window's messages. */
 // FUNCTION: BIONICLE 0x57a6e0
 extern "C" LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -2907,6 +2908,7 @@ extern "C" LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam,
     }
     return 0;
 }
+#endif
 
 /* The accessibility settings at startup, to put back on the way out (saga-pc's names). */
 // GLOBAL: BIONICLE 0x6189f4
@@ -3185,6 +3187,7 @@ HWND PcInstanceWindow = NULL;
 #pragma data_seg()
 #pragma comment(linker, "/SECTION:.shr,RWS")
 
+#ifdef _MSC_VER /* Linux: port/sdl/window.c */
 /* Registers the window class and opens the game window, unless the game is already
  * running: then brings that one forward and fails.
  * Locals named for their /Od stack order (tools/odrank.py). */
@@ -3262,6 +3265,9 @@ extern "C" int CreateGameWindow(HINSTANCE instance, int show) {
     pc_hwnd = myWindow;
     return 1;
 }
+#else
+extern "C" int CreateGameWindow(HINSTANCE instance, int show);
+#endif
 
 /* The instance and the show command WinMain was given (names ours). */
 // GLOBAL: BIONICLE 0x34b6ce4
@@ -3270,6 +3276,7 @@ HINSTANCE pc_hinstance;
 // GLOBAL: BIONICLE 0x34b6cec
 int pc_show_command;
 
+#ifdef _MSC_VER /* Linux: port/sdl/main.c */
 /* Saves and switches off the accessibility hotkeys, the screen saver and power saving,
  * starts COM, reads the command line and, if the user may play, runs the game at high
  * priority; then puts it all back. */
@@ -3303,6 +3310,7 @@ extern "C" int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR comm
     PcShutdown();
     return 0;
 }
+#endif
 
 /* The configuration table nuconfig.txt fills (src/stubs). */
 // FUNCTION: BIONICLE 0x57b450
@@ -3320,6 +3328,7 @@ extern "C" int PCGetConfigValue(int index) {
     return pc_config_table[index];
 }
 
+#ifdef _MSC_VER /* Linux: port/sdl/events.c */
 /* Handles the window messages waiting; 0 once the game is told to quit. */
 // FUNCTION: BIONICLE 0x57b490
 extern "C" int PCProcessMessages(void) {
@@ -3332,6 +3341,7 @@ extern "C" int PCProcessMessages(void) {
     }
     return 1;
 }
+#endif
 
 /* The user's local application data folder (name ours). */
 // GLOBAL: BIONICLE 0x34d7738

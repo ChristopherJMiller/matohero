@@ -1,8 +1,7 @@
-/* kernel32 and winmm for the Linux build, stage L0 (docs/linux.md 7): every call the game makes
- * (build/obj's imports), logged. Time, sleeping, the module's name and the memory figures answer
- * for real (a few lines each, and the start-up divides by the clock's frequency); threads, files
- * and libraries fail; synchronisation objects are dummies that never block (one thread). L1 makes
- * them real (port/shim on SDL3). */
+/* kernel32 and winmm for the Linux build (docs/linux.md 1.4-1.6): what isn't threads,
+ * synchronisation (sync.c) or files (file.c). Time, the module's name and the memory figures answer
+ * for real; priorities and affinity are accepted and ignored; libraries fail to load (nvcpl.cpp's
+ * NVCPL.dll). Calls are logged (shim.h) unless they are made every frame. */
 #include <windows.h>
 #include <mmsystem.h>
 
@@ -15,11 +14,10 @@
 
 #include "shim.h"
 
-static DWORD last_error;
-/* What the dummy handles point at: one per kind, so a log line says which it is. */
-static char dummy_event, dummy_mutex, dummy_module;
-#define PSEUDO_PROCESS ((HANDLE)(LONG_PTR)-1)
-#define PSEUDO_THREAD ((HANDLE)(LONG_PTR)-2)
+#define last_error bh_last_error
+static char dummy_module;
+/* The single-instance mutex (CreateGameWindow): no other process has it. */
+static struct bh_handle dummy_mutex = {BH_MUTEX_MAGIC};
 
 static unsigned long long now_ns(void) {
     struct timespec ts;
@@ -28,37 +26,11 @@ static unsigned long long now_ns(void) {
     return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
 }
 
-/* Threads */
-
-HANDLE WINAPI CreateThread(LPSECURITY_ATTRIBUTES attributes, SIZE_T stack_size, LPTHREAD_START_ROUTINE start,
-                           LPVOID parameter, DWORD flags, LPDWORD thread_id) {
-    BH_STUB("(stack %lu, start %p, parameter %p, flags %#lx) = NULL (L0: no threads)", stack_size, (void *)start,
-            parameter, flags);
-    if (thread_id != NULL) {
-        *thread_id = 0;
-    }
-    last_error = ERROR_ACCESS_DENIED;
-    return NULL;
-}
-
-DWORD WINAPI ResumeThread(HANDLE thread) {
-    BH_STUB("(%p) = -1", thread);
-    return (DWORD)-1;
-}
-
-BOOL WINAPI SetThreadPriority(HANDLE thread, int priority) {
-    BH_STUB("(%p, %d) = TRUE", thread, priority);
-    return TRUE;
-}
-
-HANDLE WINAPI GetCurrentThread(void) {
-    BH_STUB("() = %p", PSEUDO_THREAD);
-    return PSEUDO_THREAD;
-}
+/* The process: priorities and affinity are ignored (nutime_pc.c pins itself to CPU 0 around each
+ * clock read, which a monotonic clock doesn't need). */
 
 HANDLE WINAPI GetCurrentProcess(void) {
-    BH_STUB("() = %p", PSEUDO_PROCESS);
-    return PSEUDO_PROCESS;
+    return BH_PSEUDO_PROCESS;
 }
 
 BOOL WINAPI SetPriorityClass(HANDLE process, DWORD priority_class) {
@@ -67,31 +39,12 @@ BOOL WINAPI SetPriorityClass(HANDLE process, DWORD priority_class) {
 }
 
 BOOL WINAPI GetProcessAffinityMask(HANDLE process, PDWORD_PTR process_mask, PDWORD_PTR system_mask) {
-    BH_STUB("(%p) = TRUE, masks 1, 1", process);
     *process_mask = 1;
     *system_mask = 1;
     return TRUE;
 }
 
 BOOL WINAPI SetProcessAffinityMask(HANDLE process, DWORD_PTR mask) {
-    BH_STUB("(%p, %#lx) = TRUE", process, mask);
-    return TRUE;
-}
-
-/* Synchronisation: dummies (one thread in L0) */
-
-HANDLE WINAPI CreateEventA(LPSECURITY_ATTRIBUTES attributes, BOOL manual_reset, BOOL initial_state, LPCSTR name) {
-    BH_STUB("(manual %d, initial %d, \"%s\") = event", manual_reset, initial_state, name != NULL ? name : "");
-    return &dummy_event;
-}
-
-BOOL WINAPI SetEvent(HANDLE event) {
-    BH_STUB("(%p) = TRUE", event);
-    return TRUE;
-}
-
-BOOL WINAPI ResetEvent(HANDLE event) {
-    BH_STUB("(%p) = TRUE", event);
     return TRUE;
 }
 
@@ -106,81 +59,28 @@ BOOL WINAPI ReleaseMutex(HANDLE mutex) {
     return TRUE;
 }
 
-DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds) {
-    BH_STUB("(%p, %lu) = WAIT_OBJECT_0", handle, milliseconds);
-    return WAIT_OBJECT_0;
-}
-
-DWORD WINAPI WaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL wait_all, DWORD milliseconds) {
-    BH_STUB("(%lu, all %d, %lu) = WAIT_OBJECT_0", count, wait_all, milliseconds);
-    return WAIT_OBJECT_0;
-}
-
-BOOL WINAPI CloseHandle(HANDLE handle) {
-    BH_STUB("(%p) = TRUE", handle);
-    return TRUE;
-}
-
-void WINAPI InitializeCriticalSection(LPCRITICAL_SECTION section) {
-    BH_STUB("(%p)", (void *)section);
-    memset(section, 0, sizeof(*section));
-}
-
-void WINAPI DeleteCriticalSection(LPCRITICAL_SECTION section) {
-    BH_STUB("(%p)", (void *)section);
-}
-
-void WINAPI EnterCriticalSection(LPCRITICAL_SECTION section) {
-    BH_STUB("(%p)", (void *)section);
-    section->RecursionCount++;
-}
-
-void WINAPI LeaveCriticalSection(LPCRITICAL_SECTION section) {
-    BH_STUB("(%p)", (void *)section);
-    section->RecursionCount--;
-}
-
 /* Time */
 
-void WINAPI Sleep(DWORD milliseconds) {
-    struct timespec ts;
-
-    BH_STUB("(%lu)", milliseconds);
-    ts.tv_sec = milliseconds / 1000;
-    ts.tv_nsec = (long)(milliseconds % 1000) * 1000000L;
-    while (nanosleep(&ts, &ts) != 0 && errno == EINTR) {
-    }
-}
-
 DWORD WINAPI GetTickCount(void) {
-    DWORD t = (DWORD)(now_ns() / 1000000ull);
-
-    BH_STUB("() = %lu", t);
-    return t;
+    return (DWORD)(now_ns() / 1000000ull);
 }
 
 DWORD WINAPI timeGetTime(void) {
-    DWORD t = (DWORD)(now_ns() / 1000000ull);
-
-    BH_STUB("() = %lu", t);
-    return t;
+    return (DWORD)(now_ns() / 1000000ull);
 }
 
 /* The performance counter in microseconds. */
 BOOL WINAPI QueryPerformanceCounter(LARGE_INTEGER *count) {
     count->QuadPart = (LONGLONG)(now_ns() / 1000ull);
-    BH_STUB("() = TRUE, %lld", count->QuadPart);
     return TRUE;
 }
 
 BOOL WINAPI QueryPerformanceFrequency(LARGE_INTEGER *frequency) {
     frequency->QuadPart = 1000000;
-    BH_STUB("() = TRUE, 1000000");
     return TRUE;
 }
 
 DWORD WINAPI GetLastError(void) {
-    BH_STUB("() = %lu", last_error);
     return last_error;
 }
 
@@ -205,54 +105,6 @@ void WINAPI GlobalMemoryStatus(LPMEMORYSTATUS buffer) {
     buffer->dwTotalVirtual = 0x7ffe0000;
     buffer->dwAvailVirtual = 0x7ffe0000;
     BH_STUB("() total %lu, available %lu", buffer->dwTotalPhys, buffer->dwAvailPhys);
-}
-
-/* Files: Win32 file handles fail in L0 (the game's own files go through the CRT and bh_fopen) */
-
-HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES attributes, DWORD disposition,
-                          DWORD flags, HANDLE template_file) {
-    BH_STUB("(\"%s\", %#lx, %lu) = INVALID_HANDLE_VALUE", name, access, disposition);
-    last_error = ERROR_FILE_NOT_FOUND;
-    return INVALID_HANDLE_VALUE;
-}
-
-BOOL WINAPI ReadFile(HANDLE file, LPVOID buffer, DWORD size, LPDWORD read, LPOVERLAPPED overlapped) {
-    BH_STUB("(%p, %lu) = FALSE", file, size);
-    if (read != NULL) {
-        *read = 0;
-    }
-    last_error = ERROR_INVALID_HANDLE;
-    return FALSE;
-}
-
-DWORD WINAPI SetFilePointer(HANDLE file, LONG distance, PLONG distance_high, DWORD method) {
-    BH_STUB("(%p, %ld, %lu) = INVALID_SET_FILE_POINTER", file, distance, method);
-    last_error = ERROR_INVALID_HANDLE;
-    return INVALID_SET_FILE_POINTER;
-}
-
-DWORD WINAPI GetFileAttributesA(LPCSTR name) {
-    BH_STUB("(\"%s\") = INVALID_FILE_ATTRIBUTES", name);
-    last_error = ERROR_FILE_NOT_FOUND;
-    return INVALID_FILE_ATTRIBUTES;
-}
-
-BOOL WINAPI CreateDirectoryA(LPCSTR name, LPSECURITY_ATTRIBUTES attributes) {
-    BH_STUB("(\"%s\") = FALSE", name);
-    last_error = ERROR_ACCESS_DENIED;
-    return FALSE;
-}
-
-BOOL WINAPI MoveFileA(LPCSTR from, LPCSTR to) {
-    BH_STUB("(\"%s\", \"%s\") = FALSE", from, to);
-    last_error = ERROR_ACCESS_DENIED;
-    return FALSE;
-}
-
-BOOL WINAPI DeleteFileA(LPCSTR name) {
-    BH_STUB("(\"%s\") = FALSE", name);
-    last_error = ERROR_ACCESS_DENIED;
-    return FALSE;
 }
 
 DWORD WINAPI ExpandEnvironmentStringsA(LPCSTR src, LPSTR dst, DWORD size) {

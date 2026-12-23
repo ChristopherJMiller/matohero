@@ -37,6 +37,12 @@ set(BH_LINUX_LANG_FLAGS
 # glibc's structs.
 set(BH_GAME_FLAGS
   -malign-double -mms-bitfields
+  # No vector code of clang's own (struct copies through xmm registers, the vectorizers): it moves
+  # the __declspec(align(16)) types (VuVec, VuMtx) with movaps, which faults on the plain NUMTXs and
+  # float arrays the source reads through them (`*(VuMtx *)&numtx_identity` in GenWeapon::Reset,
+  # 4-aligned here). Float arithmetic stays SSE2 scalar. clang2's clang-cl build has the same flag
+  # (its docs/clang.md, not merged yet); cl 7.1 emitted no vector code.
+  -mno-implicit-float
   # As the clang-cl build (CMakeLists.txt, BH_CLANG_FLAGS): C89 implicit declarations,
   # addresses of temporaries, HRESULT case labels above INT_MAX.
   "$<$<COMPILE_LANGUAGE:C>:-Wno-error=implicit-function-declaration>"
@@ -63,12 +69,6 @@ foreach(t IN LISTS BH_PROJECTS)
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:${t}>")
 endforeach()
 
-# The game's `main` (biomain.cpp) is called by WinMain (pcapi.cpp), which the port's entry point
-# calls (port/sdl/main.c): the C runtime's reference to `main` goes to the port's __wrap_main
-# (-Wl,--wrap=main, below), and WinMain's, renamed __real_main, to the game's.
-set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/nu2api/nuwin32/pcapi.cpp" APPEND PROPERTY
-             COMPILE_DEFINITIONS "main=__real_main")
-
 # The original's data blobs (build/gen/*.inc), included by the sources by a path relative to
 # themselves (tools/blobs.py, shared with tools/build.py; written only when missing or stale).
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/blobs.py" RESULT_VARIABLE _bh_rc)
@@ -84,11 +84,24 @@ add_custom_command(OUTPUT "${BH_POOLS_ASM}"
                    DEPENDS "${CMAKE_SOURCE_DIR}/tools/pools.py"
                    COMMENT "Pools (tools/pools.py --elf)" VERBATIM)
 
-# The port layer: Win32/DirectX/Bink/D3DX stand-ins (port/shim) and the entry point (port/sdl),
-# compiled without the layout flags.
-file(GLOB BH_PORT_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/shim/*.c" "${BH_PORT}/sdl/*.c")
+# The port's libraries (docs/linux.md 4.2): SDL3, DXVK native's d3d9 and FFmpeg's Bink decoder, i686,
+# built into build/deps by port/deps/build.sh (each prefix can be set to another build).
+set(BH_SDL3_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/sdl3" CACHE PATH "SDL3 for i686 (include/, lib/)")
+set(BH_DXVK_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/dxvk" CACHE PATH "DXVK native for i686 (lib/libdxvk_d3d9.so)")
+set(BH_FFMPEG_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/ffmpeg" CACHE PATH "FFmpeg for i686 (libavformat, libavcodec)")
+find_library(BH_SDL3_LIB SDL3 PATHS "${BH_SDL3_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
+find_library(BH_DXVK_D3D9_LIB dxvk_d3d9 PATHS "${BH_DXVK_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
+foreach(_lib avformat avcodec avutil)
+  find_library(BH_${_lib}_LIB ${_lib} PATHS "${BH_FFMPEG_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
+  list(APPEND BH_FFMPEG_LIBS "${BH_${_lib}_LIB}")
+endforeach()
+
+# The port layer: Win32/DirectX stand-ins (port/shim), D3DX (port/bhdx9), Bink (port/bink) and the
+# entry point, the window and the event pump (port/sdl), compiled without the layout flags.
+file(GLOB BH_PORT_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/shim/*.c" "${BH_PORT}/sdl/*.c" "${BH_PORT}/bhdx9/*.c"
+     "${BH_PORT}/bink/*.c")
 add_library(bh_port OBJECT ${BH_PORT_SOURCES})
-target_include_directories(bh_port PRIVATE "${BH_PORT}/include")
+target_include_directories(bh_port PRIVATE "${BH_PORT}/include" "${BH_SDL3_PREFIX}/include" "${BH_FFMPEG_PREFIX}/include")
 target_compile_options(bh_port PRIVATE -O2 -g ${BH_LINUX_LANG_FLAGS} -Wall -Wno-unused-parameter)
 
 # Port files that use the game's structs (port/shim/*.cpp): the game's flags and include path.
@@ -101,10 +114,16 @@ add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS
 set_target_properties(bionicle PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 # /alternatename on ELF (port/alternatename.cmake): symbols the linker defines as others.
 include("${BH_PORT}/alternatename.cmake")
+# --wrap=main: the C runtime calls the game's `main` (biomain.cpp); the call goes to port/sdl/main.c's
+# __wrap_main, which does what WinMain does (pcapi.cpp's is Windows-only) and calls the game's main as
+# __real_main.
 # --no-dependent-libraries: the source's #pragma comment(lib, "dsound.lib") and the like name
 # Windows libraries (ELF keeps them in .deplibs, which lld would look for).
 target_link_options(bionicle PRIVATE -no-pie -Wl,--wrap=main -Wl,--no-dependent-libraries -Wl,--error-limit=0
                     "-Wl,-T,${BH_PORT}/linux.ld" ${BH_ALTERNATENAME_LINK_FLAGS}
                     "-Wl,-Map,${CMAKE_BINARY_DIR}/bionicle.map")
 set_property(TARGET bionicle APPEND PROPERTY LINK_DEPENDS "${BH_PORT}/linux.ld")
-target_link_libraries(bionicle PRIVATE m pthread dl)
+# SDL3, DXVK and FFmpeg by their own folders (run path), and everything they load at run time (the Vulkan
+# loader and driver, X11) from the environment (port/deps/run.sh).
+target_link_libraries(bionicle PRIVATE "${BH_SDL3_LIB}" "${BH_DXVK_D3D9_LIB}" ${BH_FFMPEG_LIBS} m pthread dl)
+set_target_properties(bionicle PROPERTIES BUILD_RPATH "${BH_SDL3_PREFIX}/lib;${BH_DXVK_PREFIX}/lib;${BH_FFMPEG_PREFIX}/lib")

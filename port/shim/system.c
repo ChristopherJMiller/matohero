@@ -78,11 +78,6 @@ HRESULT WINAPI SHGetFolderPathA(HWND window, int csidl, HANDLE token, DWORD flag
     return S_OK;
 }
 
-int WINAPI SHCreateDirectoryExA(HWND window, LPCSTR path, const SECURITY_ATTRIBUTES *attributes) {
-    BH_STUB("(\"%s\") = ERROR_ACCESS_DENIED", path);
-    return ERROR_ACCESS_DENIED;
-}
-
 HINSTANCE WINAPI ShellExecuteA(HWND window, LPCSTR operation, LPCSTR file, LPCSTR parameters, LPCSTR directory,
                                int show) {
     BH_STUB("(\"%s\", \"%s\") = 2 (not found)", operation != NULL ? operation : "", file != NULL ? file : "");

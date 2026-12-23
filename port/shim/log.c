@@ -1,6 +1,10 @@
 /* Logging of the stubbed calls (shim.h). */
+#define _GNU_SOURCE
+#include <execinfo.h>
 #include <pthread.h>
 #include <signal.h>
+#include <ucontext.h>
+#include <unistd.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +43,47 @@ static void abort_counts(int sig) {
     raise(sig);
 }
 
+/* A crash: the signal, the faulting address, the instruction pointer and the return addresses on
+ * stderr (llvm-symbolizer --obj=build-linux/bionicle turns them into lines), then the default
+ * action (a core dump). On its own stack, so an overflow reports too. */
+static void crash_report(int sig, siginfo_t *info, void *context) {
+    ucontext_t *uc = context;
+    void *frames[48];
+    int n = backtrace(frames, 48), i;
+    char line[160];
+    int len;
+
+    len = snprintf(line, sizeof(line), "bh-port: signal %d at address %p, eip %#lx esp %#lx\nbh-port: backtrace:", sig,
+                   info->si_addr, (unsigned long)uc->uc_mcontext.gregs[REG_EIP],
+                   (unsigned long)uc->uc_mcontext.gregs[REG_ESP]);
+    write(2, line, (size_t)len);
+    for (i = 0; i < n; i++) {
+        len = snprintf(line, sizeof(line), " %p", frames[i]);
+        write(2, line, (size_t)len);
+    }
+    write(2, "\n", 1);
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+static void install_crash_report(void) {
+    static char stack[64 * 1024];
+    stack_t ss;
+    struct sigaction sa;
+    int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE}, i;
+
+    ss.ss_sp = stack;
+    ss.ss_size = sizeof(stack);
+    ss.ss_flags = 0;
+    sigaltstack(&ss, NULL);
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_sigaction = crash_report;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    for (i = 0; i < 4; i++) {
+        sigaction(sigs[i], &sa, NULL);
+    }
+}
+
 void bh_stub_log_init(void) {
     pthread_mutex_lock(&lock);
     if (limit < 0) {
@@ -46,6 +91,7 @@ void bh_stub_log_init(void) {
         limit = env != NULL ? atoi(env) : 16;
         atexit(print_counts);
         signal(SIGABRT, abort_counts);
+        install_crash_report();
     }
     pthread_mutex_unlock(&lock);
 }
