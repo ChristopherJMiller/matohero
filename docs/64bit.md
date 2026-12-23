@@ -1,0 +1,492 @@
+# 64-bit: what it would take
+
+Chris asked what 64-bit support would involve (2026-12-23). This is the audit (unit audit64): an x86_64
+compiler pass over the Linux build's sources, an inventory of the data the game loads in place and the
+routines that turn its 32-bit offsets into pointers, the other 32-bit dependencies, an estimate and a
+staging plan. Nothing in the source or the builds changed for it; the counts come from
+`tools/syntax64.py` and `tools/scan64.py` (section 7 has the commands). docs/linux.md 6 was the
+starting list.
+
+**In short.** The port layer, the libraries and the plugin ABI are close to 64-bit clean. The game
+is not: x86_64 adds about 1,200 diagnostics in code (975 lines in 116 files once the Win32 types
+are fixed-size), and 463 of the 481 layout checks fail. The large item is the data loaded in
+place: about 60 struct types with some 220 pointer fields across the `.dat` index, paks, anims,
+objects, scenes, fonts, cutscenes, lights and splines; about 50 of them need converting loaders,
+the rest can keep 32-bit offsets. Saves are written field by field and stay compatible. Everything
+else (inline asm, `long`, raw offsets, allocator arithmetic, `operator new`, pools) is small or
+medium, and most of it can be done on today's i686 builds with the MSVC build kept exact,
+so each step is tested before an x86_64 binary exists. The first x86_64 milestone, booting to the
+title, needs the boot path's loaders (the `.dat` table, paks, fonts, textures, the GUI and the
+title scene) converted, not all of them.
+
+## 1. The compiler pass
+
+`tools/syntax64.py` takes the Linux build's own compile commands (a CMake configure of the i686
+build into a temporary directory: CMakeLists.txt stops any 64-bit configure and any binary directory
+under build/), and runs each twice with `-fsyntax-only`:
+
+- as it is, for i686 (the baseline);
+- for `x86_64-unknown-linux-gnu`: clang itself instead of the i686 wrapper, the x86_64 glibc and
+  libstdc++ headers the wrapper already uses (nix/linux32.nix: they are bi-arch, so the store did
+  not grow), `-march=x86-64` instead of `-march=pentium4`, and everything else the same:
+  port/include, the force-included bh-linux.h and pools.h, the game's flags (`-fms-extensions
+  -malign-double -mms-bitfields -mno-implicit-float ...`).
+
+Both runs add `-Wpointer-to-int-cast -Wvoid-pointer-to-int-cast -Wpointer-to-enum-cast
+-Wvoid-pointer-to-enum-cast -Wint-to-pointer-cast -Wint-to-void-pointer-cast -Wshorten-64-to-32
+-Wformat -Wint-conversion -Wincompatible-pointer-types` and `-ferror-limit=0`. A diagnostic counts
+when the baseline has none of the same kind on the same line, so the counts are what pointer width
+and LP64's 64-bit `long` add, not the source's existing warnings. With `-fms-extensions` clang
+makes C++'s pointer-to-smaller-int casts warnings instead of errors, so they are counted rather
+than stopping the file. Diagnostics in a header are counted once (key: file, line, column, kind).
+
+Two variants:
+
+- **lp64**: the headers as they are. port/include/windows.h defines `DWORD`, `LONG`, `HRESULT` as
+  `long` (so the source's mix of `DWORD` and `unsigned long` means what it did on Windows), which
+  LP64 makes 8 bytes.
+- **win32fixed**: a copy of windows.h ahead of port/include with those types `int`-based (not the
+  `_PTR` ones), as a 64-bit port would make them (docs/linux.md 6). What is left is pointers and
+  the source's own `long`s. This is the better measure of the pointer work.
+
+All 576 translation units of the Linux build were checked (258 of the game, 286 src/stubs data
+files, 32 of port/; the 17 port files that include SDL3, FFmpeg, DXVK or vkd3d headers need
+`--deps`, here another worktree's build/deps, read only). src/stubs produced nothing.
+
+### 1.1 By kind
+
+| kind | lp64 total | in code | win32fixed in code |
+|---|---:|---:|---:|
+| pointer-to-int-cast (`(int)p`) | 891 | 531 | 531 |
+| int-to-pointer-cast (`(T *)i`) | 385 | 385 | 385 |
+| int-to-void-pointer-cast | 132 | 132 | 132 |
+| void-pointer-to-int-cast | 54 | 54 | 54 |
+| shorten-64-to-32 `long` → `int` | 86 | 86 | 49 |
+| shorten-64-to-32 `unsigned long` → `unsigned int` (size_t, DWORD) | 29 | 29 | 17 |
+| shorten-64-to-32 `unsigned long` → `int` | 29 | 29 | 12 |
+| shorten-64-to-32 `long` → `unsigned int` | 3 | 3 | 3 |
+| constant-conversion (`HRESULT` constants into `int`) | 2 | 2 | 0 |
+| error: layout check fails | 463 | 0 | 0 |
+| error: `operator new`/`delete` taking `unsigned int` | 12 | 12 | 12 |
+| error: i386 register names (port/shim/log.c, `REG_EIP`) | 2 | 2 | 2 |
+| error: bhdx9's own size check (`D3DXCONSTANT_DESC` == 48) | 1 | 1 | 1 |
+| error: the guards (bh-linux.h `#error`, windows.h ILP32 check) | 2 | 1 | 1 |
+| **total** | **2091** | **1267** | **1199** |
+
+"In code" leaves out diagnostics on layout-check lines (`typedef char chk[(int)&((T *)0)->m == N ?
+1 : -1]` and its macros OFFCHK, GS_OFFSET, GW_OFFSET...: their `(int)` casts warn as well as fail).
+In lines: 1038 lines in 120 files (lp64), 975 lines in 116 files (win32fixed), plus 478 check
+lines. No `-Wformat` diagnostic is new on x86_64.
+
+What the pass does not see: inline asm (clang checks MS `__asm` only when it generates code: at
+`-fsyntax-only` the 22 files pass, and `mov eax, ptr` truncates silently; 3.1), raw offsets written
+as integers (3.2), pointers kept in `int` fields without a cast (copied by `memcpy`, through unions
+such as VARIPTR, through `int MoveFn[4]`-style arrays), file-backed struct sizes (section 2), and
+anything after the layout errors that only code generation reports.
+
+### 1.2 By subsystem (lp64, in code)
+
+| place | diagnostics | lines | notes |
+|---|---:|---:|---|
+| src/game | 479 | 426 | +821 on layout-check lines; GuiGame.cpp 73 lines, levelmgr.cpp 52, editor.cpp 49, help.cpp 24, support.cpp 23 |
+| src/nu2api/nu3d | 371 | 225 | nugscn.c 76 lines, nuhgobj.c 42, nuanim.c, nuanimv3.c, nudlist.c, nurndritem.cpp |
+| src/nu2api/nuwin32 | 73 | 70 | d3dCalls.cpp 57: `HRESULT` results into `int` (26 left in win32fixed) |
+| src/nu2api/gamelib | 73 | 57 | gcutscn.c 48 lines |
+| src/gameapi/edlevel | 70 | 70 | the level editor: pointers in menu values, `operator new` |
+| src/nu2api/nucore | 31 | 31 | nufile.c, nuptrblock.c, the allocator |
+| src/gameapi/vfx | 25 | 22 | vfx_sys.c, vfx_ed.c |
+| src/gameapi/charsys | 21 | 21 | charbase.cpp |
+| src/gameapi/rtl | 20 | 19 | rtl.c (lights: menu values, the light file) |
+| src/gameapi/edtools | 17 | 17 | edui.c (`EDUIITEM.uval` is `unsigned int`) |
+| src/gameapi/ai | 13 | 13 | aiscript.c pointer differences into `int` |
+| src/nu2api/nusound3 | 13 | 12 | `HRESULT`/`DWORD` (4 left in win32fixed) |
+| src/gameapi (gamelib, gui, DynoSDK, effects) | 30 | 25 | |
+| src/nu2api/nufmv | 4 | 4 | the Bink player's `DWORD`s |
+| port/bhdx9 | 19 | 19 | Wine's `size_t` → `UINT` and the size check: harmless |
+| port/shim, port/include | 8 | 7 | log.c's registers, dsound.c/file.c `DWORD`s, the two guards |
+
+### 1.3 What the lines do
+
+A heuristic over each line's text (`PATTERNS` in tools/syntax64.py; first match wins), lp64, in
+code, by lines:
+
+| pattern | lines | what it takes |
+|---|---:|---|
+| allocator: `VARIPTR.intaddr` (`ptr.intaddr = (unsigned int)p + n`, `(Buffer->intaddr + 15) & ~15`) | 203 | VARIPTR (nutypes.h:13) is a union of pointers and `unsigned int intaddr`, used 856 times in 78 files: `intaddr` as `uintptr_t` removes most of these at once; the rest are `int` sizes computed from it |
+| fix-up of a stored offset (`FIXUP(x)`, `(int)p + base`, `address_offset`) | 137 | section 2 |
+| pointer kept in an `int`: callback params, user data, handles, ids (`(int)param`, `(void *)i`, `ai_x218`, `AbilityTargetId`) | 262 | where only small ints travel in a `void *` (GuiGame.cpp's `(int)param`), a cast through `intptr_t`; where a pointer travels in an `int` field, the field's type |
+| editor menu values (`eduiItemSelCreate((unsigned int)ptr, ...)`) | 55 | `EDUIITEM.uval` and the create functions as `uintptr_t` |
+| member offset by subtraction (`(int)&dummy.x - (int)&dummy`) | 35 | `offsetof` |
+| D3D/Win32 results and handles | 59 | mostly `HRESULT` widths: gone with fixed-size Win32 types |
+| raw-offset access with a cast (`PL_I(0x7f8) = (int)this`) | 16 | 3.2 |
+| alignment arithmetic | 3 | `uintptr_t` |
+| other | 268 | mixed: pointers in `int` struct fields and globals (`DAT_...`), pointer differences into `int`, `strlen` into `int`, pointer hashing (`NuRndrStreamSlotFind((int)geom, ...)`) |
+
+## 2. Data loaded in place
+
+The engine reads a data file whole into a buffer carved from the level's memory (a `VARIPTR` bump
+pointer, `NuFileLoadBuffer`, or a pak item from `NuFilePakLoad`) and uses the bytes as its structs.
+The pointers in them are stored in five ways: offsets from the file start (GHG, ANI4, `.qfn`),
+self-relative offsets (the scene's `FIXUP`, pointer blocks, blend geometry), the exporter's
+absolute addresses rebased by a delta kept in the header (cutscenes, ANI3, version-2 anims),
+indices turned into pointers (materials, instances, rooms, portals, specials, cutscene locators),
+and one struct rewritten in place as another (`NUFSPECIAL` into `NUSPECIAL`). On x86_64 every such
+pointer field is 8 bytes: the struct no longer matches the file, later fields move, and arrays walk
+at the wrong stride. No header in src/nu2api has a layout check, so the 32-bit sizes below are
+computed from the declarations (cl's rules), not checked. Three read-only research passes did the
+detailed reading (nu3d; nucore, cutscenes and gameapi; charsys, src/game and the save); the
+references are theirs, spot-checked.
+
+### 2.1 The two ways
+
+- **(a) Separate structs.** An on-disk struct with `int32_t` fields where the file has pointers, and
+  today's struct as the in-memory one, filled by a converting loader into memory it allocates. Needed
+  where the structs are also the run-time ones with pointers among data (the renderer walks the
+  scene and the objects), where the game writes real pointers into them after loading (cutscene
+  characters, specials, D3D buffers in `int` slots), where one struct is rewritten in place as a
+  bigger one, or where offsets don't fit 32 bits (the cutscene's `address_offset`).
+- **(b) 32-bit offsets kept.** The pointer field becomes `int32_t` with an accessor
+  (`base + off`, or `(char *)&f + f` for self-relative ones) and the data stays in place; the fix-up
+  becomes a no-op or goes. Cheap where there are few fields and few uses.
+
+Either way the matching build keeps its code: the new declarations and loaders are under
+`#ifndef _MSC_VER`, and they run on i686 Linux too, where they can be checked against the in-place
+load before any x86_64 build exists.
+
+### 2.2 The loaders and their fix-ups
+
+| data | loader, fix-up | structs with pointers (32-bit size: pointer fields) | stored as | 64-bit |
+|---|---|---|---|---|
+| bionicle.dat index | `NuDatOpenEx` nufile.c:1186 | `NUDFNODE` nufile.h:79 (8: `txt` @4); `NUDATFINFO` (16, ints only) | offset into the leaf names, `+= hdr.s8` at :1242 | (b): 1 field, 2 uses (`NuDatFileFindTree`) |
+| every `.pak` (ai, cutscenes, GUI, characters) | `NuFilePakLoadKey` nufilepak.c:51, `GetItems` :120 | `NUFILEPAKITEM` nufilepak.h:37 (0x1c: `PreMove` @0x14, `PostMove` @0x18, function pointers never used) | (unused) | (b): declare them `uint32_t`; headers are all `u32` |
+| pointer blocks | `NuPtrBlockRead` nuptrblock.c:11 (no NULLs), `NuPtrBlockFix` :31 | the scene's TREE, BOXT, OCLU, ABSP, NKDT, DYNO, DNO2 blocks (nugscn.c:1518-1536), ANI5, `.fnt` | self-relative slots, `*slot += (u32)slot` | (b): self-relative `int32_t` with accessors; the blocks' own types (octree, kd-trees, dyno) not read |
+| animations (ANI3/4/5, version 2; `.bsa`) | `NuAnimData2LoadBuffEx` nuanim.c:767, `NuAnimData2Fixup` :737, `NuAnimData2FixPtrs` :60 (`NUANIM_RELOC`), `ANI_FixUpAddrs` nuanimv3.c:536 | `ANI3_ANIMHEADER` nuanimv3.h:16 (0x3c: 7, among data), `NUANIMDATAHDR` nuanim.h:149 (0xc: 1), `NUANIMDATA2` nuanim.h:137 (0x18: 3), `NUANIMCURVE2` (4: a float/pointer union in an array), `NUANIMCURVEDATA` (0xc: 3) | header-relative (ANI4), slot-relative (ANI5), absolute + delta (ANI3, v2; nuanim.c:758 writes `(int)ptr` back) | (b): 5 structs, about 15 fields; the curve array can't widen in place |
+| objects `.ghg`/`.ghp` (also every character pak's model) | `NuGHGLoad` nuhgobj.c:657, `NuGHGFixup` :448, `NuGHGFixupGobj` :290; header read as `int f[]` | `NUMTL` numtl.h:100 (0x214: 9, and `shader` an `int` holding a pointer, numtl.c:953), `NUJOINTDATA` (0x60), `NUPOINTOFINTEREST` (0x50), `NULAYERDATA` (0x14: 5, plus `gobjs[]` slot arrays), `NUGOBJ` (0x70), `NUGEOM` (0x98: 5, `int vbufs[]` get D3D pointers :380), `NUGEOMPRIM` (0x50), `NUBLENDGEOMPC` (0x14), `NUFACEONGEOM` (0x1c), collision headers, `NUTEXANIM` (0x20), `NUSHADOWDATA`, `NUSHADOWMESH`; texture and buffer tables reused as `void *[]` | offsets from the file start; blend geometry self-relative; materials by index | (a): about 13 structs, 45 pointer fields |
+| scenes `.gsc`/`.nup` | `NuGScnLoad` nugscn.c:455, `NuGScnLoadFix` :1415 dispatching blocks; `FIXUP` :110; `FixDisplayScene` :870; the `Read*Set` index fix-ups | display scene: `NUDISPLAYSCENE` (0x90: 25), `NUDISPLAYLISTITEM` (0x10, walked `tag++`), `NUGEOMCALLPC`, `NUGEOMDLSET`, `NUCLIPOBJECT`, `NUSPECIALOBJECT` (0xd0), `NUSORTPRI`, `NUDISPLAYLIST`, `NURNDRSTATE`, `NUGLOBALRNDRSTATE` (run-time caches); objects: `NUGEOM` (0x98, a hard-coded seek :627), `NUGEOMPRIM`, `NUFACEONGEOM`, `NUGEOMVBSET` (`u32 vb[]` get D3D pointers :1387-1400), `NUMTL`, `NUINSTANCE` (0x50), `NUSPECIAL` (written over `NUFSPECIAL`, 0x4c over 0x50: 0x58 on x86_64 overruns, :1283), `NUTEXANIM`, `NUROOM`/`NUPORTAL` (indices), the ALIB tree (4 structs), ALA3 and BINH slot arrays | self-relative (`FIXUP`), indices, positions in the file (`NuMemFileAddr`) | (a) for all but rooms and portals ((b), 4 fields, ~21 uses): about 26 types, 100 fields |
+| fonts `.fnt`, `.qfn`, the built-in `sysfont` (nuqfnt.c:38) | `NuQFntRead` nuqfnt.c:474, `NuQFntReadBuffer` :457 (a `void *header[2]`), `NuQFntLoadPtr` :654, `RemapAddr` :648 | `VUFNT` nuqfnt.h:59 (0x4c: 9) | pointer block; offsets from the file start (`.qfn`) | (a): 2 structs; the block's top table as `int32` |
+| textures in paks (GUI `.pnt`, fonts) | `NuTexCreateNative` nutex.c:193 via GuiMaker.cpp:441-454 | `NUTEX` nutex.h:37 laid over the 0x80-byte header: the DDS size is read through `int *pal` @0x14 | size in a pointer slot | (b): read the `int32` at 0x14 |
+| cutscenes `.cu2` (loose or in cutscene_cu2.pak) | `NuGCutSceneLoad` gcutscn.c:2716, `NuGCutSceneLoadAddr` :2808; `NuGCutSceneFixPtrs` :2270 (camera, locator, rigid, character, trigger walkers, `StateAnimFixPtrs` :1817); later `NuGCutSceneFixUp` :1836 with `NuGCutLocatorSysFixUp` :912, `NuGCutRigidSysFixUp` :1079, `NuGCutTriggerSysFixUp` :1748 | 12 types in gcutscn.h, 42 pointer fields: `NUGCUTSCENE` (0x70), `NUSTATEANIM`, `NUGCUTCAMSYS`, `NUGCUTLOCATORSYS`, `NUGCUTLOCATOR` (0x64), `NUGCUTLOCATORTYPE`, `NUGCUTRIGIDSYS`, `NUGCUTRIGID` (0x5c), `NUGCUTCHARSYS`, `NUGCUTCHAR` (0x64), `NUGCUTTRIGGERSYS`, `NUGCUTTRIGGER`, plus embedded `NUANIMDATA2` | exporter addresses + `address_offset` (an `int` holding `(int)cutscene - stored`, :2734); names as name-table indices; locators as indices | (a): the game writes real pointers into them afterwards (`NUGCUTCHAR.name`, `.face_anim`, cutscn.cpp:2303-2347; specials, characters, gscene), `copyAnims` (:367) moves pointers between buffers with different bases, and the delta doesn't fit an `int`; the stream buffers' layout has to be redone |
+| light sets `.rtl` | `rtlLoadSet` rtl.c:681 (versions 2 and 3 upgraded in place) | `RTL` rtl.h:84 (0x8c: `owner_array` @0x7c, overwritten at :728), in `RTLSET` (20356 bytes) | a stale editor pointer | (b): 1 field, ~5 uses; the editor's raw save keeps working |
+| editor splines `.led` | `SplineEditor::ReadSplines` edspline.cpp:366 (`ReadBuffer` edbase.cpp:74 points at the file when not editing) | `EdBSpline` edspline.h:23 (60: `knots` @0x20, overwritten :388) | a stale editor pointer | (a): 1 struct; the `.job` path already allocates |
+
+Portable already: AI data (`AISysLoadPakFile` aisys.c:3135, `AIPathSysLoad` :262: field by field,
+pointers rebuilt from indices), the editor's `.job` streams (members matched by name), RNC headers,
+sound headers (`DWORD`s: correct once `DWORD` is 4 bytes, 3.4), the pad recording (`gamepad_s`, no
+pointers), `Mappings.dat` (`PC_INPUT_CONFIG`, no pointers), and every text format (creature data,
+`.cha`, the config, scripts, string banks, texture-animation configs, nuconfig.txt).
+
+Not checked: the types inside the scene's pointer blocks (octree, box tree, occlusion, the two
+kd-trees, dyno), the NUTRIGGERSYS and cutscene stream-chunk loaders (not in src/ yet), and which of
+ANI3, version-2 anims, `.led` and `.job` the shipped data still uses (bionicle.dat not inspected).
+
+### 2.3 The fix-up routines
+
+linux.md 6 counted about 20. The file ones: `NuDatOpenEx`, `NuPtrBlockRead`, `NuPtrBlockFix`,
+`NuAnimData2Fixup`, `NuAnimData2FixPtrs`, `ANI_FixUpAddrs`, `NuGHGFixup`, `NuGHGFixupGobj`,
+`NuGScnLoadFix` with `FixDisplayScene` and the `Read*Set` functions, `RemapAddr`, `NuGCutSceneFixPtrs`
+with its five walkers, `NuGCutSceneFixUp` with `NuGCutLocatorSysFixUp`, `NuGCutRigidSysFixUp` and
+`NuGCutTriggerSysFixUp`, `rtlLoadSet`, `SplineEditor::ReadSplines` (and `NuFilePakLoadKey`'s table,
+which has no fix-up but the wrong stride). The rest are not file fix-ups:
+
+- `FixUpCreatureData` (creaturedata.cpp:2196), `charvfxFixup` (charvfx.cpp:145), `charsfxFixup`
+  (charsfx.cpp:124), `charptlFixup` (charptl.cpp:189), `ToyResidentManager::FixupVFX` (download.cpp:519),
+  `GenWeapon::FixUpAnims` (GenWeapon.cpp:946): names looked up into ids in structs parsed from text.
+  Nothing to do beyond the structs growing (`creaturedata_s` has 58 pointer-width fields; its 0x7a0
+  check fails).
+- `charbaseRelocateCharDef` (charbase.cpp:1695): compacts a CHARDEF in memory; never runs (both
+  callers pass a NULL buffer).
+- `Profile::MemStateFixUpWeapon` (profile.cpp:1940): re-initialises the weapons from `DAT_0063a7c0`
+  at the hard-coded offset `+0x2b0 + level * 0x130` (also gamesys.cpp:1342, 2175, charattrib.cpp:98,
+  download.cpp:591-593, player.cpp:3416): raw offsets (3.2), into `characterattrib_s`, whose
+  `pad_008[0x2a8]` stands for three pointer-holding structs that have to be declared.
+- `charbaseInitCharDef` (charbase.cpp:1877-1938) keeps a pak item handle in the `CHARANIM.anim`
+  pointer (:1924, read back :1933): a cast through `intptr_t` or a separate handle.
+
+### 2.4 Size
+
+About 60 struct types with some 220 pointer fields (the pointer blocks' contents not counted): (a)
+for scenes, objects, cutscenes, fonts and splines (about 50 of them, some shared by scenes and
+objects), (b) for the dat index, pak items, pointer blocks, anims, rooms and portals, lights and the
+texture header. The converting
+loaders are the largest single piece of a 64-bit port: by guess 2,000 to 3,000 lines, mostly in
+nugscn.c, nuhgobj.c and gcutscn.c, each testable on i686 against today's load.
+
+## 3. The rest
+
+### 3.1 Inline asm
+
+`__asm` in 22 files (147 lines naming it), `tools/scan64.py` "asm":
+
+- **20 files: one sequence**, VuVec's magnitude (`mov eax, v; movaps xmm0, [eax]; mulps xmm0, xmm0;
+  movaps xmm1, xmm0; shufps xmm1, xmm1, 0x55; addss xmm0, xmm1; movhlps xmm1, xmm0; addss xmm0,
+  xmm1; sqrtss xmm0, xmm0`), as the `VU_MAGNITUDE`/`VU_MAGNITUDE_OF` macros (45 uses) or small
+  inline functions (VuVec.cpp, support.cpp, gameaiscript.cpp, target.cpp, download.cpp ...). It
+  computes `sqrtf((x*x + y*y) + z*z)` in SSE scalar order, so one C function (or SSE intrinsics)
+  gives the same bits; `mov eax, v` loads a pointer into a 32-bit register, which x86_64 clang
+  accepts silently and which faults on any address above 4 GB (the stack, mmap'd heaps).
+- **nurndr.c:1362 `NuVecMtxTransformOutcodePC`**: about 120 lines of SSE (transform four points by
+  a matrix and build frustum outcodes; `push`/`pop` of esi, edi, ebx, ecx, edx, 32-bit pointers).
+  x86_64 rejects the pushes when it generates code. Rewritten with SSE intrinsics: an afternoon,
+  checked against the asm on i686.
+- **cpuid.cpp**: `pushfd`/`popfd`/`cpuid` (feature detection) and the `__try` SSE probe (already
+  `#ifdef _MSC_VER`). On x86_64, `__get_cpuid` or constants (SSE2 is baseline).
+
+All under `#ifndef _MSC_VER` (or `__x86_64__`), so the matching build keeps the asm. **Small.**
+Doing it for the i686 Linux build first tests it on the smoke route; `-fno-pic`/`-no-pie` (the asm
+addresses globals absolutely, cmake/linux.cmake) can go afterwards.
+
+### 3.2 Raw offsets
+
+Field accesses by byte offset instead of by name (`tools/scan64.py` "rawoff"): 145 lines written
+inline in 29 files (`*(int *)((char *)DAT_00652cbc + 0x146c)`, `((unsigned char *)HiddenNode)[0x29]`,
+`*(VuVec *)((char *)Opponent + 0x6d0)`), 15 macros (`PL_I(off)`, `PL_F`, `FE_I`, `MTL_F`, `MTL_I`,
+`CD_LOADTYPE`, `CD_MEMSTART` ...) used on 138 lines in 7 files (nushaderobject_pc.cpp 44,
+creaturemgr.cpp 43, download.cpp 16, player.cpp 13, levelmgr.cpp 11, target.cpp 9), and 51 byte
+offsets used as `int` indexes (`((int *)DAT_0064dc44)[0x76c / 4]`; 39 of them in nuhgobj.c, reading
+the file header, which section 2 covers). linux.md 4.3's "36 accesses in 12 files" was a narrower
+pattern. About 280 lines.
+
+Each offset is cl's layout; on x86_64 every field after the first pointer or vtable pointer moves.
+Most of these objects are classes with a vtable at 0 (Creature, Player, the managers), so nearly
+every offset moves. Each needs the named field: where the struct already names it, a rename;
+where it is an unknown run (`Field0a4`, `unknown_0c`, `DAT_` globals), naming it first. The
+matching build is unaffected by a named field at the same offset (the code is the same).
+**Medium**: mechanical where the field is known, research where it isn't. The layout checks keep
+each conversion honest on i686.
+
+### 3.3 Layout checks
+
+481 check lines in 33 files (gamesys.h 215, download.cpp 42, creature.h 23, levelmgr.h 22,
+creaturedata.cpp 21, ...); 463 fail on x86_64 (all in src/game, 2 in gameapi/ai). They state cl's
+32-bit offsets, which is what the raw offsets and the in-place data need, so on x86_64 they can't
+hold. Plan: keep them for 32-bit builds (`#if` on the pointer size, one macro), and add 64-bit
+checks only for the structs whose layout still matters there: the on-disk structs of section 2 and
+the save. **Small**, once the raw offsets are gone (until then the checks are what protects them).
+
+### 3.4 `long` and the Win32 types
+
+LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
+
+- port/include/windows.h: `DWORD`, `LONG`, `ULONG`, `HRESULT` (and the `_PTR` types, rightly) are
+  `long` (its own comment: kept so the source's mix of `DWORD` and `unsigned long` means what it
+  did; a 64-bit port makes them fixed-size). The ILP32 check (windows.h:17) and bh-linux.h's
+  `#error` stop the build first. The win32fixed variant shows what fixed sizes remove: 68
+  diagnostics on 63 lines (d3dCalls.cpp's and nusound.cpp's `HRESULT`s, `GetTickCount`, `DWORD`
+  fields). The sound loaders read `.rad` and WAVE headers into `DWORD` arrays and `WAVEFORMATEX`
+  (nusound.cpp:424, :1348, :1376-1379): right only with a 4-byte `DWORD`.
+- The source's own `long`: 48 lines in headers (pcapi.h 42: its DirectInput COM interface
+  `virtual long __stdcall ...`; library.h 4; nurndr.h 2) and 52 in .c/.cpp (27 in three src/stubs
+  DirectInput data formats with `unsigned long` fields; pcapi.cpp 9; nugscn.c, nuhgobj.c, nurndrq.c,
+  nutex.c, nulight.c: hand-written COM vtable views, `long (__stdcall *Lock)(...)`). The COM views
+  matter: DXVK native returns a 32-bit `HRESULT`, and a `long` return read on x86_64 takes the
+  upper half of rax as well, so `if (hr < 0)` can lie. They become `HRESULT`/`DWORD` (fixed-size).
+  In C++, `DWORD` as `unsigned int` mangles differently from `unsigned long`, so declarations that
+  mix the two have to agree (the link reports each).
+- **Small** (about 100 lines, plus the link errors the change uncovers).
+
+### 3.5 Allocator arithmetic, pools and memory budgets
+
+- VARIPTR's `unsigned int intaddr` (above, 203 lines): **medium**, mostly one type change. What
+  survives it (`tools/scan64.py` "mask32", "stride4"): 127 alignment masks on `intaddr`
+  written as unsigned 32-bit constants (`(p->intaddr + 15) & 0xfffffff0`: creaturedata.cpp 31,
+  lev.cpp 29, frontend.cpp 13, ...), which zero-extend and so clear the upper half even of a 64-bit
+  value (`~0xf` and `~(align - 1)` sign-extend and are fine), and 28 carves of `n * 4` bytes, among
+  them arrays of pointers (`charptrArray`, `BIOSPLINE **`: creaturedata.cpp:2091-2104,
+  charattrib.cpp:190-199, levelmgr.cpp 9, gameai.cpp:965, scenemgr.cpp:155), which overflow at 8
+  bytes a pointer. `DAT_0064eccc` is declared `unsigned int` and read as a VARIPTR (56 uses), and
+  soundmgr.cpp:948 copies `0x198c` bytes of `NUSOUND_FILENAME_INFO`s (which hold a `char *`):
+  `sizeof` instead.
+- The eight pools are declared under `__clang__` with tools/pools.py's extents **in bytes**
+  (`NURNDRITEM nurndr_items[BH_POOL_BYTES_nurndr_items / sizeof(NURNDRITEM)]`, pools.h): elements
+  with pointers grow on x86_64, so the same bytes give fewer elements than the code indexes (0x4000
+  render items). They have to be sized by element count. `nurndr_dwa_pool` (31 MB of `char`) is a
+  bump arena of pointer-holding records: it needs a 64-bit budget. **Small.**
+- Budgets in the data: the config files give byte sizes for character, weapon, Piraka and idle-anim
+  memory (`Game.CharPermMemSize[]`, `WeapPermMemSize[]`, `PirakaMemSlotSize` lev.cpp:1746,
+  `IdleAnimMemSize`, the level's `CharacterMemSize` lev.h:653; used at download.cpp:1105-1601), sized
+  for 32-bit objects and anims: a 64-bit build scales them.
+- Fixed budgets: the big buffer (`PC_BIGBUFFSIZE`, main.cpp:2119, the level buffer's bump allocator)
+  and the 64 MB heap (pcapi.cpp:5396) are sized for 32-bit data. Data converted to 64-bit in-memory
+  structs grows, so the budgets have to grow with it; how much is measurable only by running.
+- `operator new`/`delete` declared with `unsigned int` sizes: 10 declarations in 8 files (12 errors
+  counted, two from calls). `size_t` (the same type on MSVC). **Small.**
+
+### 3.6 The save
+
+`savegame.bin` (saveload.c:132-147 load, :160-184 save) is `Profile::SaveMem` (`char[4096]`,
+profile.h:130) plus a 4-byte checksum (the sum of the data as 4-byte ints, apisave.c:64, checked at
+:149): 4100 bytes. `SaveMem` is a memory-file stream: version 14, then chunks (a 12-byte `PHDR`,
+profile.h:25) whose fields are written one at a time with `NuFileWriteInt`, `WriteFloat` and
+`WriteChar` (profile.cpp:1957-1972: header, pending unlocks, preferences, level, character and mask
+unlocks, an end marker). No struct is written raw, and there is no pointer, `long` or `size_t` in
+the stream; the Profile's pointers lie after `SaveMem` and are never saved. `code.bin` is 4 bytes
+(profile.cpp:2082-2092). So an x86_64 build reads and writes the same bytes as the original
+(`int` stays 32-bit, little-endian), with nothing to do. `Mappings.dat` and the per-config `.dat`
+files are raw `PC_INPUT_CONFIG` (pcapi.h:149, 0xdc bytes, no pointers): compatible too.
+(linux.md 2.7, 4.3 and 6 call the saves raw structs; the bytes are a stream of fields.) **Nothing.**
+
+### 3.7 Bink and other dependencies
+
+- Bink: the port decodes with FFmpeg (port/bink), fine on 64-bit; binkw32.dll is Windows-only and
+  unused on Linux. The game's Bink player (src/nu2api/nufmv) has 4 lines (`DWORD`s).
+- SDL3, DXVK native, vkd3d-shader, FFmpeg: 64-bit first. port/deps/build.sh builds them for i686
+  only today; an x86_64 build needs a second prefix (x86_64 Mesa/lavapipe and the Vulkan loader for
+  the headless runs). Whether that grows the store was not checked.
+- bhdx9 (Wine's d3dx9 and ours): 18 `size_t` → `UINT` conversions (harmless) and debug.c's
+  `D3DXCONSTANT_DESC` size check (48 is the i686 size; the struct has pointers).
+- port/shim: log.c's crash handler reads `REG_EIP`/`REG_ESP` (x86_64: `REG_RIP`/`REG_RSP`);
+  dsound.c and file.c 4 `DWORD` lines. The shims define Win32 types themselves, so they follow
+  windows.h. **Small.**
+- The toolchain: nix/linux32.nix's wrapper has an x86_64 twin that should need nothing new in the
+  store (clang-unwrapped, the same bi-arch headers, the x86_64 glibc and libstdc++ the dev shell
+  already has; not built), and a
+  cmake/clang-linux-x86_64.cmake. CMakeLists.txt's pointer-size stop goes. -malign-double has no
+  effect there and `-mms-bitfields` still gives cl's bit-field packing; `-mno-implicit-float` works
+  on x86_64 (checked: struct copies go through general registers, float math stays SSE).
+- x32 (ILP32 on x86_64) would avoid all of this but has no SDL3/DXVK/Mesa builds and is often
+  disabled in kernels; not an option.
+
+### 3.8 The plugin ABI
+
+sdk/include/bh_plugin.h is pointer-width clean by design (docs/plugins.md 3.3): fixed-size integers,
+`float`, data and function pointers, handles as `uint32_t` (`bh_creature`), no `long`, `size_t`,
+`bool` or enums. What depends on the pointer size is only the layout: `bh_str` (`ptr`, `len`) is 8
+bytes on i686 and 16 on x86_64 (`len` at 8), and the tables (`bh_core` 28 → 48 bytes, `bh_game_v0`,
+`bh_render2d_v0`, `bh_creature_v0`, `bh_plugin_desc`) double their pointer slots. The tables carry
+their own `size`, so `BH_HAS` works on both. tools/bindgen-sdk.sh already generates
+bindings_x86_64.rs (for the mock host) and checks that the two bindings differ only in layout tests.
+For a 64-bit host: an x86_64 table in sdk/tests/abi_layout.c (it `#error`s on anything but i686),
+sdk/check.sh for x86_64-unknown-linux-gnu (and x86_64-pc-windows-* if Windows 64 ever matters),
+and plugins built per architecture (a 32-bit plugin can't load into a 64-bit game). `bh_str` by
+value is fine: each target's C compiler and Rust's `extern "C"` agree with themselves. **Small.**
+
+### 3.9 Vtables and pointers to members
+
+- Vtable pointers are 8 bytes: covered by the layout checks and the raw offsets (3.2, 3.3). The
+  hand-written vtable calls index by slot (`(*(void ***)tex)[0x48 / 4]`, nurndrshadow.c:43): the
+  index stays right on x86_64. levelmgr.cpp's view of CutSceneManager's vtable is a declared class,
+  so the compiler lays it out.
+- creaturedata.cpp's member-function pointers (linux.md 1.12, `MEMFN_COPY`): Itanium's pointer to
+  member is 16 bytes on x86_64, which is exactly the `int MoveFn[4]`/`int MoveAnimFn[4]`/`int Fn[4]`
+  fields in lev.h:185, 311-312; the Linux `memcpy` of `sizeof` the pointer copies all 16. The calls
+  cast the field back. Nothing to do on x86_64 Linux; the table entries (`ATTACKFUNCNAMETOFUNC`, 0xc
+  bytes on i686) become 0x18, which only the checks notice. (MSVC x64 sizes pointers to members
+  8-24 bytes by inheritance; a Windows 64 build would need the field checked.)
+- The other 40-odd pointer-to-member uses (`VuVec &(VuVec::*Assign)(...) = &VuVec::operator=`, the
+  `bh_keep_` keepers) are ordinary C++.
+
+### 3.10 Alignment
+
+`VuVec`, `VuMtx` and 9 other types are `__declspec(align(16))`, and the source reads plain `NUMTX`s,
+float arrays and in-place data through them (clang.md: 737 casts in 61 files); `-mno-implicit-float`
+keeps clang from moving them with `movaps`, and it works the same on x86_64. glibc's malloc and the
+stack are 16-aligned on x86_64. What changes: a converting loader (section 2, option (a)) allocates
+its in-memory structs and can align them; data left in place (option (b)) keeps the file's
+alignment, as today. The magnitude asm's `movaps [eax]` needs 16-aligned vectors either way (its C
+replacement doesn't).
+
+### 3.11 Pointers as numbers
+
+Beyond truncation, a few places use pointer values: `NuRndrStreamSlotFind((int)geom, ...)` keys a
+cache on a pointer, `Game.RemoveDependancies(2, (int)cr)` passes one as an id, GUI callbacks carry
+small ints in `void *`. Truncated keys on x86_64 could collide (two objects 4 GB apart); with
+`uintptr_t` they don't. Sorting or hashing by pointer would change order between i686 and x86_64,
+which the smoke route's checkpoints would show; not checked.
+
+## 4. Estimate
+
+| area | size | counts |
+|---|---|---|
+| Toolchain, CMake, guards, x86_64 deps | small | 1 toolchain file, 2 guards, port/deps/build.sh second prefix |
+| Win32 types and `long` | small | 63 lines from fixed-size types, ~100 `long` lines, COM views |
+| Inline asm | small | 20 files of one sequence (45 macro uses), nurndr.c's ~120-line transform, cpuid.cpp |
+| `operator new`, offsets by subtraction, port layer | small | 10 declarations, 35 lines, ~30 port lines |
+| Plugin ABI | small | an x86_64 layout table, per-arch plugins |
+| Pools and budgets | small to medium | 8 pools by count; big buffer and heap sizes (measured by running) |
+| VARIPTR and allocator arithmetic | medium | 203 lines (856 `intaddr` uses in 78 files), 127 32-bit masks, 28 `n * 4` carves |
+| Pointers in `int` fields, params, menu values | medium | ~585 lines (262 + 55 + 268 "other"), about 110 files |
+| Raw offsets | medium | ~280 lines in ~35 files, some fields unnamed |
+| Layout checks | small | 463 failing; gate on pointer size, new checks for on-disk structs |
+| Data loaded in place (section 2) | **large** | ~60 struct types, ~220 pointer fields, 11 file kinds; ~50 types need converting loaders (2,000-3,000 lines, a guess) |
+| Save | none | a field stream, byte-compatible (3.6) |
+
+Altogether about 1,600 changed lines outside the loaders (plus what the link and the first runs
+uncover), mostly mechanical, and the loaders on top. Most of it can be done and tested on i686
+(section 5).
+
+## 5. Staging
+
+Each step keeps the MSVC build exact (`tools/build.py`; the type changes are typedefs of the same
+types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passing the smoke route
+(`tools/smoke_linux.py`), and lowers `tools/syntax64.py`'s count, which serves as the ratchet.
+
+1. **Ratchet.** `tools/syntax64.py` (and `scan64.py`) as they are; record the counts per step.
+2. **Types on i686.** `bh_intptr_t`/`bh_uintptr_t` (int/unsigned int under `_MSC_VER`,
+   `intptr_t`/`uintptr_t` otherwise) for VARIPTR's `intaddr`, `EDUIITEM.uval` and the other
+   pointer-holding fields and params; `size_t` in `operator new`; `offsetof` for the
+   subtractions; fixed-size Win32 types in port/include/windows.h and the COM views'
+   `HRESULT`s (fixing the `DWORD`/`unsigned long` mixes the link reports). Nothing changes on i686;
+   these patterns cover about 600 of the 1,038 lines.
+3. **Asm in C** for non-MSVC builds (3.1), tested on the i686 smoke route.
+4. **Raw offsets to named fields** (3.2), file by file, the layout checks still on.
+5. **Loaders, on i686 first** (section 2): each converting loader (or 32-bit-offset accessor) is
+   written so it also runs on i686, where the on-disk and in-memory layouts are known to be the
+   same, and is checked there (the smoke route; a dump of the loaded structures compared with the
+   in-place load). Boot order: the `.dat` index and the pak item table (both (b), one or two
+   fields), the fonts (`sysfont`, `.fnt`), the GUI paks' textures, then the title screen's scene
+   and objects with their anims (which files it loads was not checked), then the characters (paks
+   of objects and anims), the levels (scenes and their pointer blocks), cutscenes, lights and
+   splines.
+6. **The x86_64 build**: toolchain, x86_64 deps, the guards gone, layout checks gated, pools by
+   count. Milestone: **boots to the title** (`tools/playgame start --linux` with an x86_64 exe,
+   `BH_NO_SAVES=1`): needs step 5's boot-path loaders and the movie (Bink via FFmpeg) and sound.
+   A test mode that maps the game's heaps above 4 GB catches truncations the pass missed at the
+   first use rather than at random.
+7. **New game to the hub**, then the smoke route on x86_64 against the same references (the
+   checkpoints already tolerate the differences between our builds).
+8. **The rest**: a check that x86_64 saves are byte-identical (3.6), the plugin ABI's x86_64
+   table, the editor (src/gameapi/edlevel, edtools and editor.cpp hold 136 of the lines; if it is
+   unreachable in the shipped game it can wait, not checked).
+
+## 6. Risks
+
+- **What the compiler can't see.** Pointers kept in `int` without a cast (memcpy, VARIPTR,
+  `int x[4]` arrays, unknown struct runs such as `unknown_0c`, `Field0a4`, `DAT_` globals): found only
+  by running. The heaps-above-4-GB mode turns them into early crashes.
+- **Unknown layouts.** Raw offsets and in-place data into structs the decompilation only partly
+  names; each needs the field identified before it can move.
+- **Memory budgets** sized for 32-bit data (big buffer, heap, pools, level slots such as
+  `0x200000`-byte loading-screen memory): converted data grows, and running out shows only in
+  levels.
+- **The matching build.** Every change has to leave cl's output identical; type changes through
+  typedefs do, code changes go under `#ifndef _MSC_VER`. A missed one costs exactness, which
+  tools/build.py reports.
+- **Behaviour drift**: pointer keys and orders (3.11); float code is already SSE2 scalar in the
+  i686 Linux build, so x86_64 doesn't change rounding.
+- **Saves**: none found; the stream format is width-independent (3.6). The risk is only a future
+  change that writes a struct raw.
+- **Store**: the x86_64 deps' closure (Mesa, the Vulkan loader, X11 for x86_64) was not checked; the
+  compiler pass needed nothing new.
+
+## 7. Reproducing
+
+In the dev shell, from the repository root (nothing is built; the configure goes to a temporary
+directory):
+
+```sh
+# The compiler pass (about 10 s at -j5): writes build/scratch/audit64/syntax64-<variant>/
+# summary.txt, diags.tsv (every diagnostic: kind, code/check, pattern, place, file, line) and the raw
+# output. --deps: port/deps/build.sh's prefix, for the 17 port files that include SDL3, FFmpeg, DXVK
+# or vkd3d headers (without it they are listed as not checked).
+python3 tools/syntax64.py -j 5 --deps build/deps --out build/scratch/audit64/syntax64-lp64-deps
+python3 tools/syntax64.py -j 5 --deps build/deps --variant win32fixed \
+    --out build/scratch/audit64/syntax64-win32fixed-deps
+# Lines rather than diagnostics:
+awk -F'\t' 'NR>1 && $3=="code"{print $6":"$7}' \
+    build/scratch/audit64/syntax64-lp64-deps/diags.tsv | sort -u | wc -l
+# The text counts (asm, raw offsets, checks, long, operator new, unions, pointers to members):
+python3 tools/scan64.py
+python3 tools/scan64.py --list rawoff      # every match of one kind
+```
+
+The numbers above are from main at 1bb3d1fb with clang 21.1.8.
