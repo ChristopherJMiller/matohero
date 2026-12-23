@@ -370,6 +370,10 @@ another way, and the cycle was in another phase: the phase still varies by 10-20
 original runs, with the boot's speed). The title and the main menu are also drawn over the
 hub, so their text check (`MENU_CROP`) now looks only at the band with their text.
 
+**Report-only for now (2026-12-23):** until the route is re-tuned (below), a colour distance over
+`COLOUR_MAX` is printed as `OVER, report-only` and doesn't fail the checkpoint; `BH_SMOKE_COLOUR=1`
+enforces it. The mean/sd "rendered" test and every text check still fail as before.
+
 **Open (2026-12-23):** the first all-hooked run at these settings left the route after
 02-hub-ledges (same view there as the reference): its `PickupManager::AddLegoCount` wait (4
 studs in all) timed out after 30 s, no stud counted yet (the 640x480 hooked run of 2026-12-23
