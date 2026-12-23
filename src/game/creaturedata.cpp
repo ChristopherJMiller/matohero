@@ -80,7 +80,14 @@ typedef char SizeCheck_attackdata[sizeof(CREATUREATTACKDATA) == 0x38 ? 1 : -1];
 typedef char SizeCheck_lookjoint[sizeof(LOOKJOINTDATA) == 0x28 ? 1 : -1];
 typedef char SizeCheck_subtarget[sizeof(SUBTARGET) == 0x48 ? 1 : -1];
 typedef char SizeCheck_collider[sizeof(COLLIDERDATA) == 0x20 ? 1 : -1];
+#ifdef _MSC_VER
 typedef char SizeCheck_funcnametofunc[sizeof(ATTACKFUNCNAMETOFUNC) == 0x18 ? 1 : -1];
+#else
+/* The Itanium C++ ABI (Linux) has 8-byte pointers to member (cl's, for a class not yet
+ * defined, make the entry 0x18). The tables are code, not file data or saves (docs/linux.md
+ * 1.11). */
+typedef char SizeCheck_funcnametofunc[sizeof(ATTACKFUNCNAMETOFUNC) == 0xc ? 1 : -1];
+#endif
 typedef char SizeCheck_creaturedatatab[sizeof(CreatureData) == 0x190 ? 1 : -1];
 typedef char check_Walk[(int)&((creaturedata_s *)0)->WALKSPEED == 0x18 ? 1 : -1];
 typedef char check_Flags[(int)&((creaturedata_s *)0)->IsBoss == 0x2a8 ? 1 : -1];

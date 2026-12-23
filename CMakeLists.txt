@@ -4,6 +4,9 @@
 #
 #   cmake -S . -B build-clang -G Ninja --toolchain cmake/clang-cl-i686.cmake
 #   ninja -C build-clang -j4
+#
+# The Linux build (docs/linux.md) is the same with --toolchain cmake/clang-linux-i686.cmake into
+# build-linux; its flags, port layer and link are cmake/linux.cmake's.
 cmake_minimum_required(VERSION 3.25)
 project(Bionicle LANGUAGES C CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -22,7 +25,13 @@ endif()
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(BH_GENERATED "${CMAKE_BINARY_DIR}/bh-sources.cmake")
-execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/cmakegen.py" "${BH_GENERATED}"
+set(BH_LINUX OFF)
+set(_bh_gen_args)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(BH_LINUX ON)
+  set(_bh_gen_args --gnu)
+endif()
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/cmakegen.py" ${_bh_gen_args} "${BH_GENERATED}"
                 RESULT_VARIABLE _bh_rc)
 if(_bh_rc)
   message(FATAL_ERROR "tools/cmakegen.py failed")
@@ -32,6 +41,11 @@ include("${BH_GENERATED}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
              "${CMAKE_SOURCE_DIR}/tools/build.py" "${CMAKE_SOURCE_DIR}/tools/cmakegen.py")
 file(GLOB_RECURSE _bh_watch CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.c" "${CMAKE_SOURCE_DIR}/src/*.cpp")
+
+if(BH_LINUX)
+  include(cmake/linux.cmake)
+  return()
+endif()
 
 # What cl 7.1 does by default and clang-cl does not, so both compile the same language.
 set(BH_CLANG_FLAGS

@@ -1,0 +1,143 @@
+/* Windows paths on Linux (shim.h): the CRT's fopen for the decompiled source (bh-linux.h sends
+ * every fopen here) and the path translation the other shims use.
+ *
+ * The game names files Windows-style: `\\` separators, any case (the shipped tree mixes it:
+ * Movies/files_EFIGSD/...), relative to its folder. Here a relative path is the current
+ * directory's, where everything the game writes goes; reading a file that isn't there looks in
+ * BH_GAME_DIR, the game's folder, matching each name case-insensitively. Nothing is ever written
+ * under BH_GAME_DIR. */
+#include <dirent.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "shim.h"
+
+/* path with '/' separators and no drive letter. */
+static void to_slashes(const char *path, char *out, size_t size) {
+    size_t i, n = 0;
+
+    if (((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z')) && path[1] == ':') {
+        path += 2;
+    }
+    for (i = 0; path[i] != '\0' && n + 1 < size; i++) {
+        char c = path[i] == '\\' ? '/' : path[i];
+
+        /* Collapse doubled separators. */
+        if (c == '/' && n > 0 && out[n - 1] == '/') {
+            continue;
+        }
+        out[n++] = c;
+    }
+    out[n] = '\0';
+}
+
+/* base/rel with each of rel's names matched case-insensitively where the exact one is missing.
+ * Returns 1 if the whole path exists. */
+static int resolve(const char *base, const char *rel, char *out, size_t size) {
+    char work[PATH_MAX];
+    char *name, *save = NULL;
+    size_t n;
+    struct stat st;
+    int exists = 1;
+
+    snprintf(out, size, "%s", base);
+    snprintf(work, sizeof(work), "%s", rel);
+    for (name = strtok_r(work, "/", &save); name != NULL; name = strtok_r(NULL, "/", &save)) {
+        n = strlen(out);
+        if (strcmp(name, ".") == 0) {
+            continue;
+        }
+        if (exists) {
+            snprintf(out + n, size - n, "%s%s", n > 0 && out[n - 1] != '/' ? "/" : "", name);
+            if (stat(out, &st) != 0) {
+                DIR *dir;
+                struct dirent *e;
+
+                out[n] = '\0';
+                exists = 0;
+                dir = opendir(n > 0 ? out : ".");
+                if (dir != NULL) {
+                    while ((e = readdir(dir)) != NULL) {
+                        if (strcasecmp(e->d_name, name) == 0) {
+                            name = e->d_name;
+                            exists = 1;
+                            break;
+                        }
+                    }
+                }
+                snprintf(out + n, size - n, "%s%s", n > 0 && out[n - 1] != '/' ? "/" : "", name);
+                if (dir != NULL) {
+                    closedir(dir);
+                }
+            }
+        } else {
+            snprintf(out + n, size - n, "%s%s", n > 0 && out[n - 1] != '/' ? "/" : "", name);
+        }
+    }
+    return exists;
+}
+
+/* Whether path is inside dir (both absolute or both relative to the current directory). */
+static int inside(const char *path, const char *dir) {
+    char real_dir[PATH_MAX], real_path[PATH_MAX], parent[PATH_MAX];
+    char *slash;
+    size_t n;
+
+    if (realpath(dir, real_dir) == NULL) {
+        return 0;
+    }
+    /* The file may not exist yet: its folder's real path. */
+    if (realpath(path, real_path) == NULL) {
+        snprintf(parent, sizeof(parent), "%s", path);
+        slash = strrchr(parent, '/');
+        if (slash == NULL) {
+            snprintf(parent, sizeof(parent), ".");
+        } else {
+            *slash = '\0';
+        }
+        if (realpath(parent[0] != '\0' ? parent : "/", real_path) == NULL) {
+            return 0;
+        }
+    }
+    n = strlen(real_dir);
+    return strncmp(real_path, real_dir, n) == 0 && (real_path[n] == '\0' || real_path[n] == '/');
+}
+
+char *bh_path_native(const char *path, int for_write, char *out, size_t size) {
+    const char *game = getenv("BH_GAME_DIR");
+    char rel[PATH_MAX];
+    int absolute;
+
+    to_slashes(path, rel, sizeof(rel));
+    absolute = rel[0] == '/';
+    if (resolve(absolute ? "/" : "", absolute ? rel + 1 : rel, out, size) || for_write || absolute || game == NULL) {
+        if (for_write && game != NULL && inside(out, game)) {
+            bh_port_log("refused a write into BH_GAME_DIR: \"%s\" (%s)", path, out);
+            return NULL;
+        }
+        return out;
+    }
+    /* Reading something the current directory doesn't have: the game's copy. */
+    resolve(game, rel, out, size);
+    return out;
+}
+
+FILE *bh_fopen(const char *path, const char *mode) {
+    char native[PATH_MAX];
+    int for_write = strpbrk(mode, "wa+") != NULL;
+    FILE *f;
+
+    if (bh_path_native(path, for_write, native, sizeof(native)) == NULL) {
+        errno = EACCES;
+        return NULL;
+    }
+    f = fopen(native, mode);
+    bh_port_log("fopen(\"%s\", \"%s\") -> \"%s\": %s", path, mode, native, f != NULL ? "ok" : strerror(errno));
+    return f;
+}

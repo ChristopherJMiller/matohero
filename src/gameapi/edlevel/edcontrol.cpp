@@ -793,3 +793,17 @@ void EdSpecialObjectNameControl::Render() {
         EdDrawSphere(pos, radius, 1.0f, 0x80808080);
     }
 }
+
+#ifndef _MSC_VER
+/* Linux: cl emits an inline function out of line wherever it doesn't inline a call, and other
+ * files call that copy (the declarations they see aren't inline); clang keeps a copy only when
+ * asked. These are the ones other files call (docs/linux.md 1.11). */
+#include <new>
+__attribute__((used, optnone)) static void bh_keep_edcontrol_inlines(void *p) {
+    ::new (p) EdControl();
+    ::new (p) EdStringControl();
+}
+static void (EdInputContext::*const bh_keep_Remove)(int) __attribute__((used)) = &EdInputContext::Remove;
+static void (EdStringControl::*const bh_keep_GetVal)(char *, int) __attribute__((used)) = &EdStringControl::GetVal;
+static void (EdStringControl::*const bh_keep_SetVal)(char *) __attribute__((used)) = &EdStringControl::SetVal;
+#endif

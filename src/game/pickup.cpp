@@ -2355,3 +2355,11 @@ void PickupManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
     ProcessMask();
     GenerateDynamicEllipseCheckStack();
 }
+
+#ifndef _MSC_VER
+/* Linux: cl emits an inline function out of line wherever it doesn't inline a call, and other
+ * files call that copy (the declarations they see aren't inline); clang keeps a copy only when
+ * asked. These are the ones other files call (docs/linux.md 1.11). */
+static LEGOSTATIC *(PickupManager::*const bh_keep_GetNextUnlockPickup)(int) __attribute__((used)) =
+    &PickupManager::GetNextUnlockPickup;
+#endif

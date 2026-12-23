@@ -310,23 +310,79 @@ makes a 14-point Arial font (pcapi.cpp:3660) that is never drawn with: the game'
 
 ### 1.11 Compiler-level items (not APIs)
 
+As L0 (7) built them; the Linux-only source changes are all under `#if`, and cl's objects stay
+byte-identical apart from line numbers in their debug records.
+
 - `__asm` blocks in 22 files, almost all game code (support.cpp, player.cpp, creature.cpp, camera.cpp,
   creaturemgr.cpp, levelmgr.cpp, pickup.cpp, AmbSounds.cpp, ...): mostly the inlined SSE `VuVec::Magnitude`
   sequence (`movaps; mulps; shufps; addss; movhlps; sqrtss`), plus cpuid.cpp and nurndr.c:1328. clang takes
-  MSVC-style blocks with `-fms-extensions` on Linux i686 too (clang1's pass), not on 64-bit or ARM.
-- 20 `#pragma comment(linker, "/alternatename:...")` in 8 files map C names to C++ mangled ones (nurndr.c's
-  `_cpu_sse=?cpu_sse@@3HA`, vfx_ed.c's `VuVec` members). ELF linkers ignore them: on Linux they become
-  aliases (`__attribute__((alias))`) or a corrected declaration, under `#if`.
+  MSVC-style blocks with `-fms-extensions` on Linux i686 too, not on 64-bit or ARM. They address globals
+  absolutely, so the game compiles `-fno-pic` and links `-no-pie`.
+- 20 `#pragma comment(linker, "/alternatename:...")` in 8 files. ELF linkers ignore them; L0 does them at
+  link time with no source change (port/alternatename.cmake). nurndr.c's `_cpu_sse=?cpu_sse@@3HA` and
+  `_pc_hw_feature_8` need nothing (Itanium doesn't mangle namespace-scope variables). 12 (10 symbols) are
+  `--defsym`s: C
+  names for C++ functions (`EdDrawCross`, `cbEdLevelDestroyOnSelect`, ...), and methods and default
+  constructors the original folded into `NuEmptyFolded`/`NuZeroFolded`. The rest are vfx_ed.c's and
+  vfx_sys.c's `__fastcall` stand-ins for `VuVec`/`VuMtx` methods (`VuVecScale(self, spare, result, s)`: ecx,
+  edx, then the stack, the way thiscall with a returned struct takes them). Once the conventions are defined
+  away, the spare argument and the result pointer no longer sit where the methods expect them, so these are
+  five small functions (6 pragmas; port/shim/alternatename.cpp).
 - Calling conventions: clang honours `__stdcall`, `__fastcall` and `__thiscall` on i686 Linux, but DXVK
-  native's COM methods are `cdecl` (2.1), so on Linux `__stdcall` is defined away for all of our code.
-  Member functions are `cdecl` with `this` on the stack (Itanium ABI), which matters only to code that passes
-  member functions through casts or reads `ecx` in asm (none found; plugins.md 2.1 notes the same for
-  detours).
-- Itanium-ABI layout: creaturedata.cpp's `ATTACKFUNCNAMETOFUNC` holds a pointer to member (8 bytes there; the
-  table is code, not file data, so only its size check changes), and `EdShootable::next` (editor.h) moves with
-  the second base's layout (editor-only, made at run time).
-- The `inline` keeper in clang-compat.h is for 7.1's headers; on Linux the out-of-line copies cl kept need
-  another route (`-fkeep-inline-functions`, or `used` only on the game's own inlines), per docs/clang.md.
+  native's COM methods are `cdecl` (2.1). On Linux, bh-linux.h defines all three away, and
+  port/include/windows.h defines away `WINAPI`, `CALLBACK` and `STDMETHODCALLTYPE`. Member functions are
+  `cdecl` with `this` on the stack (Itanium ABI), and a returned struct's pointer goes before `this`.
+- `__try`/`__except`: only cpuid.cpp's SSE probe (`orps xmm0, xmm0`). On Linux it is left out
+  (`#ifdef _MSC_VER`): the kernel saves SSE state, so there is nothing to probe.
+- Itanium-ABI layout, checked with `-fdump-record-layouts`: creaturedata.cpp's `ATTACKFUNCNAMETOFUNC` is
+  0xc bytes (an 8-byte pointer to member; cl's is 0x18). `EdShootable::next` (editor.h) is at 0x18c instead
+  of 0x190, because Itanium puts the second base (`CSListLink`) in `SHOOTABLEINIT`'s tail padding; the size
+  (0x630) and the members after it stay the same. Both are code or run-time only, so only the checks change
+  (`#ifndef _MSC_VER`).
+- Inline functions called from other files: cl emits an out-of-line copy of an inline function wherever it
+  doesn't inline a call, and the source relies on that. 22 functions in 10 files are defined
+  `inline`/`__inline` in one .cpp and called from others through a plain declaration (BaseCamera's
+  constructor, the Profile getters, `PushVec::operator-=`, `SceneManager::SphereCast`, ...); clang emits
+  none of them. `-fkeep-inline-functions` is GCC's (clang ignores it), and clang-compat.h's `used` macro
+  breaks libstdc++. So each of the 10 files ends in a `#ifndef _MSC_VER` block that keeps them (a `used`
+  static holding each function's address; constructors and the destructor through a `used` function that
+  calls them). clang emits only the base-object variants of those (C2/D2), while the other files call the
+  complete-object ones (C1/D1). For classes without virtual bases the two are the same, and
+  port/alternatename.cmake defines one as the other.
+- `#pragma bss_seg` (the pools' heads and the feature block, tools/pools.py): clang applies it to C++
+  definitions only, from C++11 on (C++98 mode ignores it), and never to a C tentative definition
+  (`int x;`), in the GNU driver and clang-cl alike. The C ones (10: nurndr.c, debris_pc.c, pcapi_stubs.c,
+  two src/stubs files) also get `__attribute__((section))` under `#ifdef __clang__`. That fixes the
+  clang-cl build too, whose C heads sat in `.bss`, away from their rests. The C++ ones need `-std=gnu++14`
+  (the clang-cl build's default). On ELF the sections are ordered by port/linux.ld (`SORT_BY_NAME`,
+  `NOLOAD`); checked in bionicle.map: each head right before its rest, and the feature block 0x98 bytes in
+  the original's order.
+- `#pragma comment(lib, ...)`: ELF keeps them as `.deplibs` entries, so the link uses `--no-dependent-libraries`.
+- `main`: pcapi.cpp's `WinMain` calls the game's `main` (biomain.cpp), but on Linux the C runtime calls
+  `main`. The link uses `-Wl,--wrap=main`, so the runtime's call goes to port/sdl/main.c's `__wrap_main`,
+  which calls `WinMain`; pcapi.cpp is compiled with `-Dmain=__real_main`, so its call reaches the game's.
+
+### 1.12 MSVC-only reliance met in L0
+
+Left as they are (decompiled behaviour), to settle in a later stage:
+
+- creaturedata.cpp copies pointers to member functions as 16 bytes (`MEMFN16`; lines 863, 864, 1607, 1662)
+  into `int MoveFn[4]`-style fields. On Itanium a pointer to member is 8 bytes in a 0xc-byte table entry,
+  so each copy also reads the next entry's first 8 bytes, or 8 bytes past the end for a table's last
+  entry. The calls read the first 8 bytes, which are right. The fix is to copy `sizeof` the pointer under
+  `#if` (L4, before creatures run).
+- shader_lexical.cpp:96 `SHADER_CLASS(-128) = 4` writes 128 bytes before `shader_lexical_table` (char 0x80
+  as a signed index). In the original that hits a fixed neighbouring global; in either clang build it hits
+  whatever the linker put there. It doesn't run in L0 (shader parsing); L2 should find what the original
+  hits.
+- PCInitGraphicsCaps clears 0x98 bytes from `pc_hw_feature_5` (clang: `-Wfortify-source`). That works
+  because of the ordered `.bhf` sections, as on Windows.
+- `va_start` after a promoted parameter (nusound.cpp, dsplay_bink.cpp; `-Wvarargs`): undefined by the
+  standard, but it works on i386 as it does with cl.
+- `int x : 1` bit-fields set to 1 read back as -1 (GuiGame.cpp, bgproc_pc.c). cl does the same (signed int
+  bit-fields), so nothing changes.
+- GenWeapon.cpp jumps past initialised locals (`VuVec mom` in a `case`), which cl accepts. On Linux the
+  same lines sit in a block (`#ifdef _MSC_VER`), and the behaviour is the same.
 
 ## 2. Options per subsystem
 
@@ -574,6 +630,13 @@ port/
 
 `port/include` is on the include path only for non-Windows targets, ahead of the system headers.
 
+L0 has `include/` (bh-linux.h, force-included into the game; windows.h, mmsystem.h, dsound.h, shlobj.h,
+wbemidl.h: the only system headers the source includes besides the C library's and `<new>`/`<vector>`;
+D3D9, DirectInput, XInput and Bink are declared by the source's own d3d9_api.h, pcapi.h and bink.h), `shim/`
+(kernel32.c, user32.c, system.c for COM, the registry and the shell, directx.c, bink.c, path.c, log.c,
+alternatename.cpp) and `sdl/main.c` (the entry point; no SDL yet), plus port/linux.ld and
+port/alternatename.cmake.
+
 ### 3.3 Builds
 
 | Build | Compiler | Platform | D3D9 | D3DX | Movies | Purpose |
@@ -594,23 +657,35 @@ headers need only C99 types, which clang's own `stdint.h` supplies (to be checke
 
 ### 4.1 CMake for i686 Linux
 
-A second toolchain file beside cmake/clang-cl-i686.cmake (`cmake/clang-linux-i686.cmake`), the same
-`CMakeLists.txt` and `cmakegen.py` file list:
+As built by L0. It uses the same `CMakeLists.txt`, which includes cmake/linux.cmake for this toolchain:
 
-- `clang --target=i686-unknown-linux-gnu`, with glibc and libstdc++ from `pkgsi686Linux` (sysroot or
-  `-isystem`/`-L` from the nix shell), `-march=pentium4 -mfpmath=sse` (the clang-cl build's SSE2 code, so
-  both clang builds round alike; plain x87 would keep 80-bit intermediates, unlike either Windows build).
-- The language flags of docs/clang.md that aren't cl-spelled: `-fms-extensions -fms-compatibility`
-  (GenWeapon.cpp's gotos; the shader manager view casts that failed clang1's pass), `-fwrapv`,
-  `-fno-delete-null-pointer-checks`, `-fno-strict-aliasing` (cl has no type-based alias analysis),
-  `-fno-threadsafe-statics`, `-std=gnu89`/`gnu++98`-ish dialects with the C89 implicit-declaration warning.
-- `-malign-double -mms-bitfields` on the decompiled source only (4.3), force-included
-  `port/include/bh-linux.h`: `__stdcall` defined away (2.1), `__int64`, the `fopen` redirect, the
-  `alternatename` stand-ins.
-- Link: `-m32`, `lld` or GNU ld, `-lSDL3 -lavformat -lavcodec -lavutil -lvkd3d-shader -ldxvk_d3d9`, plus `-lm
-  -lpthread`. DXVK native's `libdxvk_d3d9.so` exports `Direct3DCreate9`.
-- `cmakegen.py`'s cl-to-clang flag table needs a GNU-driver column; `/Od` for nuwin32 maps to `-O0`, `/Op` to
-  nothing (as on clang-cl), `/GS` to `-fstack-protector` or nothing.
+```
+cmake -S . -B build-linux -G Ninja --toolchain cmake/clang-linux-i686.cmake
+ninja -C build-linux -j4          # build-linux/bionicle (ELF i386), bionicle.map
+```
+
+- The compilers are `i686-linux-gnu-clang`/`clang++` (nix/linux32.nix): clang 21 with
+  `--target=i686-unknown-linux-gnu`, lld, and the i686 glibc and libgcc from the store. The headers come
+  from the x86_64 glibc and gcc packages already in the store, which are bi-arch and the same versions
+  (glibc 2.44, gcc 16.2.0), plus a generated `gnu/stubs-32.h`, so no 32-bit dev outputs had to be
+  fetched. libstdc++ is gcc's i686 runtime.
+- Language flags, both for the game and the port: `-fms-extensions` (asm blocks, `__int64`,
+  `__declspec`), `-fwrapv -fno-delete-null-pointer-checks -fno-strict-aliasing -fno-threadsafe-statics`,
+  `-march=pentium4 -mfpmath=sse`, `-fno-pic`, `-std=gnu89` (a non-static C `inline` is an external
+  definition, as cl keeps one) and `-std=gnu++14 -fno-rtti`. **Not `-fms-compatibility`:** on Linux it
+  leaves `__GNUC__` undefined, and glibc's headers then fail (`__extern_always_inline`; 212 TUs in the
+  first pass). Nothing turned out to need it. GenWeapon.cpp's gotos got a block (1.12), and the shader
+  manager's view casts that failed clang1's pass compile without it.
+- The game only: `-malign-double -mms-bitfields` (4.3), the clang-cl build's warning downgrades, and
+  `-include port/include/bh-linux.h`.
+- Link: `-no-pie -Wl,--wrap=main -Wl,--no-dependent-libraries -Wl,-T,port/linux.ld` (inserted after
+  `.bss`: the `.bhp`/`.bhf` sections), port/alternatename.cmake's `--defsym`s, `-lm -lpthread -ldl`. The
+  pools' rests come from `tools/pools.py --elf` (an assembly file of `@nobits` sections), and the blobs from
+  tools/blobs.py, as in the other builds.
+- `cmakegen.py --gnu` writes the GNU driver's spelling of tools/build.py's cl flags (`/O2` -> `-O2`, `/Od`
+  -> `-O0`, `/Ob1` -> `-finline-hint-functions`, `/GS` -> `-fstack-protector`, `/Op`, `/GF`, `/EHsc`, `/MT`
+  -> nothing) and skips the link-flag table, which is lld-link's. Without `--gnu` its output is byte for
+  byte what it was.
 
 ### 4.2 Nix
 
@@ -632,6 +707,10 @@ The closures overlap heavily (X11, Wayland, PipeWire, LLVM); the i686 set is lik
 11 GB free in the store today. sdl3, dxvk_2 and vkd3d for i686 build from source on first use (SDL3 and
 vkd3d in minutes; DXVK's meson build longer). A `devShells.linux32` beside the default shell keeps the
 current shell's size unchanged.
+
+L0 added only nix/linux32.nix to the default shell: two wrapper scripts and the generated stubs header (a few
+KB of store paths; the i686 glibc, libgcc and libstdc++ were already in the store for sdk1's
+`i686-linux-gnu-cc`, which now shares its crt stand-ins).
 
 ### 4.3 Struct layout
 
@@ -759,6 +838,21 @@ boots and M5's clang-cl exe at least starts; L0-L2 can begin before M5 plays.
 4. Every shim as a stub that logs and fails. **Done when:** all 548 TUs compile for i686 Linux, the exe
    links, starts, logs its way to `PCInitGraphicsCaps` and exits on the missing device.
 
+**L0 as done (linux2, 2026-12-23).** All 544 TUs that `build.sources()` yields today compile (548 was
+clang1's count), and `build-linux/bionicle` links. Run with no display (`env -u DISPLAY -u WAYLAND_DISPLAY`,
+current directory a scratch folder, `BH_GAME_DIR` the game's folder, `BH_USER_DIR` the "application data"
+folder), it gets through `WinMain`, the CPU and OS probes, the WMI GPU query (`CoCreateInstance` fails), the
+critical sections, `bionicle.dat` (opened from the game folder), the registry language (not found),
+`nuconfig.txt` (the user folder's is missing, so the game folder's is read), the window class, the window and
+the single-instance mutex, into `PCInitGraphicsCaps`. There `Direct3DCreate9` returns NULL and
+`PCGraphicsFatalDiagnostic` shows "Failed to initialize DirectX" and raises SIGABRT, as the original does.
+27 stubbed functions are called, 47 calls in all, plus 7 `fopen`s. Each one logs (`bh-stub:`, the first 16 calls of each, set by
+`BH_STUB_LOG_LIMIT`), and the counts are printed at exit or abort. Files go through `bh_fopen`
+(port/shim/path.c): `\` becomes `/`, a drive letter is dropped, names match case-insensitively, reads fall
+back to `BH_GAME_DIR`, and writes are refused inside it. What L1 needs first: a real `CreateFileA`/`ReadFile`
+(NuFile's other path), `CreateDirectoryA`, threads and events (`CreateThread` returns NULL in L0: nothing
+asks for one before the device), then the window and the device (5, 6).
+
 **L1: the first picture (M each).** The smallest visible milestone: an SDL window and the first intro movie.
 5. `port/sdl`: entry point, window (`pc_hwnd` = the `SDL_Window *`), event pump; kernel32 shim for real
    (files and `bh_path_native`, threads, events, critical sections, time, `Sleep`).
@@ -795,8 +889,11 @@ About 20 units: 4 at S-M for L0, 4 M for L1, two L-sized and two M for L2, then 
 
 ## 8. Not checked
 
-- No code was built: the Linux flags, layouts and link above are from clang1's syntax pass and reading, not
-  from a compile of the port.
+- L0 built and ran the stubbed exe only as far as `PCInitGraphicsCaps`. Code past that point has
+  compiled and linked but not run on Linux, and the shims return failures that later stages replace.
+- The layout asserts against cl's sizes (`port/test/layout.c`, 4.3) aren't written yet. L0's headers keep
+  Windows' types and `WAVEFORMATEX`'s packing, and the source's own `typedef char` checks pass with
+  `-malign-double -mms-bitfields`.
 - Whether vkd3d-shader compiles every material permutation the game builds (only that Wine's d3dx9 runs the
   smoke route), and how close its bytecode is to Microsoft's.
 - How much of Wine's effect.c the game's effects need (state assignment types, preshader opcodes): the

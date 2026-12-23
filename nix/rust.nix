@@ -23,17 +23,8 @@ let
 
   glibc32 = pkgs.pkgsi686Linux.glibc;
   gcclib32 = pkgs.pkgsi686Linux.stdenv.cc.cc.lib; # libgcc_s.so.1
-  crt32 = pkgs.runCommand "i686-linux-crt-stand-ins" { } ''
-    mkdir -p $out/lib && cd $out/lib
-    echo 'void *__dso_handle __attribute__((visibility("hidden"))) = &__dso_handle;' > crtbegin.c
-    echo 'typedef int bh_empty;' > crtend.c
-    for v in "" S T; do
-      ${clang}/bin/clang --target=i686-unknown-linux-gnu -O2 -fPIC -c crtbegin.c -o crtbegin$v.o
-      ${clang}/bin/clang --target=i686-unknown-linux-gnu -O2 -fPIC -c crtend.c -o crtend$v.o
-    done
-    rm crtbegin.c crtend.c
-    printf '!<arch>\n' > libgcc.a
-  '';
+  # The crtbegin*.o stand-ins and empty libgcc.a (nix/linux32.nix, shared with the game's Linux build).
+  crt32 = (import ./linux32.nix { inherit pkgs; }).crt32;
   linux32-cc = pkgs.writeShellScriptBin "i686-linux-gnu-cc" ''
     exec ${clang}/bin/clang --target=i686-unknown-linux-gnu --ld-path=${lld}/bin/ld.lld \
       -B${glibc32}/lib -B${crt32}/lib -L${glibc32}/lib -L${crt32}/lib -L${gcclib32}/lib \

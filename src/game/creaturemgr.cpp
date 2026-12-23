@@ -1776,3 +1776,12 @@ void CreatureSounds::LoadSounds() {
         }
     }
 }
+
+#ifndef _MSC_VER
+/* Linux: cl emits an inline function out of line wherever it doesn't inline a call, and other
+ * files call that copy (the declarations they see aren't inline); clang keeps a copy only when
+ * asked. These are the ones other files call (docs/linux.md 1.11). */
+static void (CreatureManager::*const bh_keep_SetAttackStatus)(Creature *, int) __attribute__((used)) =
+    &CreatureManager::SetAttackStatus;
+static PushVec &(PushVec::*const bh_keep_PushVec_sub)(const VuVec &) __attribute__((used)) = &PushVec::operator-=;
+#endif

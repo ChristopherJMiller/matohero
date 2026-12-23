@@ -1,0 +1,44 @@
+/* Force-included into every translation unit of the decompiled source in the Linux build
+ * (cmake/linux.cmake); cl 7.1, tools/build.py and the clang-cl build never see it. What cl and
+ * Windows give the source and Linux does not, kept with cl's meaning (docs/linux.md 4.1). The
+ * port layer (port/shim, port/sdl) is compiled without it. */
+#pragma once
+
+#if !defined(__i386__) || !defined(__linux__)
+#error "bh-linux.h: the Linux build is i686 only (docs/linux.md 6)"
+#endif
+
+/* The calling conventions are cdecl on Linux: DXVK native's COM methods are cdecl, and the
+ * source's __fastcall declarations stand for MSVC's thiscall (vfx_ed.c, levelmgr.cpp), which the
+ * Itanium C++ ABI also passes on the stack (port/shim/alternatename.cpp). */
+#define __stdcall
+#define __fastcall
+#define __thiscall
+#define _stdcall
+#define _fastcall
+
+/* cl's spelling of strdup (shadercompiler.h). */
+#define _strdup strdup
+
+#ifdef __cplusplus
+/* cl binds a temporary to a non-const reference (`void SetPos(VuVec &); SetPos(a + b);`), an
+ * extension clang does not have: the calls take bh_lvalue(a + b) under __clang__, as in the
+ * clang-cl build (cmake/clang-compat.h, which the Linux build doesn't include: its `inline`
+ * keeper is for 7.1's headers only). */
+template <class T> inline T &bh_lvalue(const T &t) {
+    return const_cast<T &>(t);
+}
+#endif
+
+/* The game names its files Windows-style (`\\` separators, any case) and opens them with the
+ * CRT: fopen goes through the port's path translation (port/shim/path.c), which also keeps every
+ * write out of the game's own folder. */
+#include <stdio.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+FILE *bh_fopen(const char *path, const char *mode);
+#ifdef __cplusplus
+}
+#endif
+#define fopen bh_fopen

@@ -379,9 +379,20 @@ void GenWeapon::ProcessPoiTrackingEffects() {
                 if (poiTrackingFx[i].duration != 0) {
                     poiTrackingFx[i].duration--;
                     lastmtx = &poiMtxLastFrame[poiTrackingFx[i].poi_id];
+#ifdef _MSC_VER
                     VuVec mom = *(VuVec *)&mtx->m[3] - *(VuVec *)&lastmtx->m[3];
                     mom *= momentum_scale;
                     AddVariableShotDebrisEffectTimed3(poiTrackingFx[i].fx_id, (NUVEC *)&mtx->m[3][0], (NUVEC *)&mom, -1, FRAMETIME, 0, 0);
+#else
+                    /* The gotos to clear jump past mom's initialisation, which MSVC (and clang-cl)
+                     * accept and clang's GNU mode doesn't: mom gets a block of its own, which
+                     * it isn't used past. */
+                    {
+                        VuVec mom = *(VuVec *)&mtx->m[3] - *(VuVec *)&lastmtx->m[3];
+                        mom *= momentum_scale;
+                        AddVariableShotDebrisEffectTimed3(poiTrackingFx[i].fx_id, (NUVEC *)&mtx->m[3][0], (NUVEC *)&mom, -1, FRAMETIME, 0, 0);
+                    }
+#endif
                     if (poiTrackingFx[i].duration == 0) {
 clear:
                         poiTrackingFx[i].handle = -1;

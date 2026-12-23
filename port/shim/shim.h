@@ -1,0 +1,24 @@
+/* The port layer's own declarations (port/shim, port/sdl): logging of stubbed calls and the path
+ * translation. Not seen by the decompiled source. */
+#ifndef BH_PORT_SHIM_H
+#define BH_PORT_SHIM_H
+
+#include <stddef.h>
+
+/* Logs a call of a stub: "bh-stub: <function><text>" on stderr, the first BH_STUB_LOG_LIMIT
+ * (environment, default 16) calls of each function; the counts of all go out at exit. */
+#define BH_STUB(...) bh_stub_log(__func__, __VA_ARGS__)
+/* Reads BH_STUB_LOG_LIMIT (calls of each function logged; default 16) and arranges the counts
+ * summary at exit or abort. The first bh_stub_log calls it if the entry point hasn't. */
+void bh_stub_log_init(void);
+void bh_stub_log(const char *function, const char *format, ...) __attribute__((format(printf, 2, 3)));
+/* A line of the port's own (not a stub call). */
+void bh_port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
+
+/* A Windows path (`\\` or `/`, any case) as a Linux one, in out (size bytes). Relative paths are
+ * resolved against the current directory, where everything the game writes goes; for reading,
+ * a file that isn't there is looked up in BH_GAME_DIR, the game's own folder, which is never
+ * written to. Returns out, or NULL when the path is refused (a write into BH_GAME_DIR). */
+char *bh_path_native(const char *path, int for_write, char *out, size_t size);
+
+#endif

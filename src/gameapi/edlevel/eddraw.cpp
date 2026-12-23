@@ -149,3 +149,10 @@ void EdDrawSphere(VuVec &pos, float radius, float f, int colour) {
         a += 0x1000;
     }
 }
+
+#ifndef _MSC_VER
+/* Linux: cl emits an inline function out of line wherever it doesn't inline a call, and other
+ * files call that copy (the declarations they see aren't inline); clang keeps a copy only when
+ * asked. These are the ones other files call (docs/linux.md 1.11). */
+static void (*const bh_keep_EdDrawLine)(VuVec &, VuVec &, int) __attribute__((used)) = &EdDrawLine;
+#endif

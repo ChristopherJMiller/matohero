@@ -499,3 +499,15 @@ void Camera::Process(gamepad_s *GamePad, NUPAD **Pad) {
     BaseFov = NuCam->fov;
     WidescreenCode();
 }
+
+#ifndef _MSC_VER
+/* Linux: cl emits an inline function out of line wherever it doesn't inline a call, and other
+ * files call that copy (the declarations they see aren't inline); clang keeps a copy only when
+ * asked. These are the ones other files call (docs/linux.md 1.11). */
+#include <new>
+__attribute__((used, optnone)) static void bh_keep_camera_inlines(void *p, NUCAMERA *cam, NUVIEWPORT2 *vp) {
+    ::new (p) BaseCamera(cam, vp);
+}
+static Geom *(SceneManager::*const bh_keep_SphereCast)(VuVec &, VuVec &, float, float, float &, RayResult *)
+    __attribute__((used)) = &SceneManager::SphereCast;
+#endif

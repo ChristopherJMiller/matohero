@@ -268,11 +268,16 @@ extern "C" void CpuDetectFeatures(void) {
     done:
     }
     if (cpu_vendor == 2 && cpu_sse != 0) {
+#ifdef _MSC_VER
         __try {
             __asm orps xmm0, xmm0
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             cpu_sse = 0;
         }
+#else
+        /* SEH is Windows-only. Linux has saved the SSE state of every process since 2.4: the
+         * instruction can't fault here, so cpu_sse stays. */
+#endif
     }
     cpu_detected = 1;
 }

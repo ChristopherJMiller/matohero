@@ -16,7 +16,11 @@
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
           # The plugin SDK's Rust toolchain and linkers
-          inputsFrom = [ (import ./nix/rust.nix { inherit pkgs; rust-bin = rust-overlay.lib.mkRustBin { } pkgs; }) ];
+          # and the game's Linux i686 compilers (cmake/clang-linux-i686.cmake, nix/linux32.nix)
+          inputsFrom = [
+            (import ./nix/rust.nix { inherit pkgs; rust-bin = rust-overlay.lib.mkRustBin { } pkgs; })
+            (import ./nix/linux32.nix { inherit pkgs; })
+          ];
 
           packages = with pkgs; [
             # Disassembly / decompilation

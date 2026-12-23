@@ -657,3 +657,11 @@ void EdRegistary::SerialiseObjects(EdStream &Stream, EdRegistary *FileRegistary)
         }
     }
 }
+
+#ifndef _MSC_VER
+/* Linux: cl emits an inline function out of line wherever it doesn't inline a call, and other
+ * files call that copy (the declarations they see aren't inline); clang keeps a copy only when
+ * asked. These are the ones other files call (docs/linux.md 1.11). */
+static void (EdClass::*const bh_keep_AddType)(EdRef *) __attribute__((used)) = &EdClass::AddType;
+static EdClass *(EdRegistary::*const bh_keep_GetClass)(int) __attribute__((used)) = &EdRegistary::GetClass;
+#endif

@@ -35,3 +35,6 @@ run/
 
 # The clang build (CMakeLists.txt)
 /build-clang/
+
+# The Linux build (cmake/linux.cmake)
+/build-linux/

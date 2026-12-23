@@ -2387,3 +2387,15 @@ int Profile::GetAllAchievements(char *unlocks) {
     }
     return numAchievments;
 }
+
+#ifndef _MSC_VER
+/* Linux: cl emits an inline function out of line wherever it doesn't inline a call, and other
+ * files call that copy (the declarations they see aren't inline); clang keeps a copy only when
+ * asked. These are the ones other files call (docs/linux.md 1.11). */
+static int (Profile::*const bh_keep_GetLocked)(int, int, int) __attribute__((used)) = &Profile::GetLocked;
+static LOCKITEM *(Profile::*const bh_keep_GetLockItem)(int, int, int) __attribute__((used)) = &Profile::GetLockItem;
+static int (Profile::*const bh_keep_GetPirakaUnlocked)(int) __attribute__((used)) = &Profile::GetPirakaUnlocked;
+static int (Profile::*const bh_keep_GetToaWeaponLevel)(int) __attribute__((used)) = &Profile::GetToaWeaponLevel;
+static void (Profile::*const bh_keep_SetPrefMusicVolume)(float) __attribute__((used)) = &Profile::SetPrefMusicVolume;
+static void (Profile::*const bh_keep_SetPrefSFXVolume)(float) __attribute__((used)) = &Profile::SetPrefSFXVolume;
+#endif

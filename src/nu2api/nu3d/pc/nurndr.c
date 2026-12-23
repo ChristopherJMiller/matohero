@@ -164,8 +164,14 @@ char nurndr_vtxbuf[0x2000];
  * (0x7f7f7f in NuRndrShadowDirCol), and no section placement avoids that. */
 /* 0xef00 elements: the rest of the pool is reserved right after this head (.bhp$05b, tools/pools.py). */
 #pragma bss_seg(".bhp$05a")
+#ifdef __clang__
+/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
+ * section by attribute. */
+__attribute__((section(".bhp$05a"))) char nurndr_dwa_pool[0x208];
+#else
 // GLOBAL: BIONICLE 0xd61f18
 char nurndr_dwa_pool[0x208];
+#endif
 #pragma bss_seg()
 
 // GLOBAL: BIONICLE 0x97ee48
@@ -846,8 +852,14 @@ done:
  * 0x2000 of them (name ours). */
 /* The alphas: the rest of the pool is reserved right after this head (.bhp$04b, tools/pools.py). */
 #pragma bss_seg(".bhp$04a")
+#ifdef __clang__
+/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
+ * section by attribute. */
+__attribute__((section(".bhp$04a"))) float nurndr_alpha_pool[1];
+#else
 // GLOBAL: BIONICLE 0xd51ed8
 float nurndr_alpha_pool[1];
+#endif
 #pragma bss_seg()
 
 /* Ends a burst: copies the objects' matrices and alphas into the pools, then queues one
@@ -972,8 +984,14 @@ int pc_shadstore_id;
 
 /* 0x1800 matrices: the rest of the pool is reserved right after this head (.bhp$03b, tools/pools.py). */
 #pragma bss_seg(".bhp$03a")
+#ifdef __clang__
+/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
+ * section by attribute. */
+__attribute__((section(".bhp$03a"))) NUMTX nurndr_mtx_pool[1];
+#else
 // GLOBAL: BIONICLE 0x980e50
 NUMTX nurndr_mtx_pool[1];
+#endif
 #pragma bss_seg()
 
 extern int pc_hw_feature_8; /* pcapi.cpp (C++ name) */
@@ -1602,14 +1620,26 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
  * immediate inside a declared array as an offset into it, and these span 14 MB). */
 /* 0x4000 items: the rest of the pool is reserved right after this head (.bhp$01b, tools/pools.py). */
 #pragma bss_seg(".bhp$01a")
+#ifdef __clang__
+/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
+ * section by attribute. */
+__attribute__((section(".bhp$01a"))) NURNDRITEM nurndr_items[1];
+#else
 // GLOBAL: BIONICLE 0x2bd9f18
 NURNDRITEM nurndr_items[1];
+#endif
 #pragma bss_seg()
 
 /* 0x4000 entries: the rest of the pool is reserved right after this head (.bhp$02b, tools/pools.py). */
 #pragma bss_seg(".bhp$02a")
+#ifdef __clang__
+/* clang applies #pragma bss_seg to C++ variables only (from C++11), never to C's: the
+ * section by attribute. */
+__attribute__((section(".bhp$02a"))) NURNDRITEMGEOM nurndr_itemdata[1];
+#else
 // GLOBAL: BIONICLE 0x2cb9fe0
 NURNDRITEMGEOM nurndr_itemdata[1];
+#endif
 #pragma bss_seg()
 
 // GLOBAL: BIONICLE 0x337a288
