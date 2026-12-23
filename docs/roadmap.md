@@ -2555,7 +2555,12 @@ portable platform layer for Linux.
     - **Smoke passed on main** after i01 (smoke-icf2 on 58717f00, 3093 hooked), e19, c01 (6652 hooked, 3100 called),
       e21 and e22. smoke.py runs the install and the game from the main tree whatever tree it starts in, and its
       `--out` is relative to the main tree, so a worker branch is merged to (local) main before its smoke.
-  - **6542 of 6790 (96.35%) after the follow-ups; reccmp exact 6245.** (Corrected 2026-12-22: the first pass ended
+  - **6502 of 6790 (95.76%) under the stricter counting rule (c02, 2026-12-23); 6542 (96.35%) before it; reccmp exact
+    6245.** progress.py on aed48218: `6502/6790 functions (95.76%), 1346961/1711780 bytes (78.69%)`; exact 6040; the
+    40 no longer counted are the ones c02's check cannot prove the same code (listed above), none shown to differ. The
+    final all-hooked smoke on that build passed (565 s, 3099 hooked functions called). tools/hook.py still selects by
+    reccmp's own effective flag, so the hook DLL replaces those 40 too; aligning it with the counting rule is open.
+    (Corrected 2026-12-22: the first pass ended
     at 6539 of 6789 (96.32%, +6), 1366709/1711775 bytes (79.84%), reccmp exact 6088.) c01 added 3 to the count and 1
     to the total (progress.py on b665b3da: `6542/6790 functions (96.35%), 1367432/1711780 bytes (79.88%)`); e20-e22
     left the count unchanged and raised reccmp's exact count: 6218 after e19 and c01, 6221 after e20, 6237 after
