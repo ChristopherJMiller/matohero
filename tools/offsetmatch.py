@@ -1000,6 +1000,18 @@ def aligned_rules(entry, orig_img, ours_img, trace=None, known=()):
         if not jumped or not find_effective_match(diff.get_opcodes(), to, tr):
             say("the other differences aren't register choices")
             return None
+        # reccmp's check also excuses relocated lines and positional renamings: they must pass
+        # tools/relocsafe.py (dependences and consistent renaming), as in tools/progress.py
+        # (Chris's decisions, 2026-12-22). The jump table entries go last, for their jump targets.
+        import relocsafe
+        rv = relocsafe.check(diff.get_opcodes(), list(zip(O.addrs, to)) + [(None, t) for t in table_o],
+                             list(zip(R.addrs, tr)) + [(None, t) for t in table_r], orig_img.read, ours_img.read,
+                             relocsafe.readonly(orig_img), relocsafe.readonly(ours_img),
+                             relocsafe.ret_live_out(reccmp_compare(), orig_img, ours_img, result.orig_addr,
+                                                    result.recomp_addr))
+        if not rv.safe:
+            say("tools/relocsafe.py does not prove it the same code: " + "; ".join(rv.rejects + rv.problems))
+            return None
         import pushdiff
         if pushdiff.permuted_arguments(entry):
             say("permuted call arguments")

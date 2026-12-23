@@ -10,6 +10,49 @@ original modules through orig/ps2proto/pc_objects.csv when it exists.
   tools/progress.py            run reccmp, rewrite docs/progress.md, print the summary
   tools/progress.py --no-write print only (always, in a worker workspace: docs are the
                                integrator's)
+  --list FILE                  also write the counted functions to FILE, and to FILE.relocsafe
+                               the reccmp-effective ones tools/relocsafe.py rejects, with why
+
+Effective functions and moved instructions (Chris's decision, 2026-12-22). reccmp's effective
+flag excuses an instruction deleted at one place and inserted with the same text at another
+when no instruction it moves past writes one of its general registers (relocate_instructions in
+reccmp/compare/asm/fixes.py). That is not a dependence check: it let float sums regrouped by a
+moved faddp, and loads moved past stores through another pointer, count as matched. A
+reccmp-effective function now counts as effective only when tools/relocsafe.py proves it the
+same code under a pairing of the two listings' lines: branches and jump targets in place; lines
+moved only within their basic block, and every two whose order differs independent on both sides
+(registers including EFLAGS, xmm and the x87 stack and status word; memory accesses provably
+disjoint: same base and disjoint offsets, frame against static, frame against a pointer before
+the frame's address is taken, a push's fresh slot, a read-only constant; a call reads and writes
+every register, as this exe passes arguments in any register, and all memory that may be
+reached); a block whose only conflicts are on the x87 stack is instead evaluated symbolically in
+both orders, with no re-association, and must store the same values and leave the same stack and
+status word. Every line whose text differs is a verified compare or commutative swap, or the
+original's line with registers renamed consistently (Chris's decision, 2026-12-22, "Consistency
+check"): a dataflow over the shared control flow proves each register part read holds the
+original's value. Since Chris's decision "Refine, then re-audit" (2026-12-22) what a ret and a
+call use is modelled by convention: at a ret the return registers our PDB's declaration gives,
+eax for a constructor, what the function's callers read after it returns (both images; a fixpoint
+over the call graph, as the original relies on custom conventions for globals too) and the
+callee-saved registers, which each side must restore or else must agree; a push that only saves
+a callee-saved register is no use of it; an indirect call reads ecx and edx and keeps the
+callee-saved registers; commutative operands and a scale-1 base and index match either way
+round; registers are tracked by part (al, ah, the upper half). Under Chris's standing rule
+(2026-12-22: the check is sound, and what stays unproven stops counting) the later audits'
+changes made it stricter where it had been unsound: a callee's restoring pop is no write of the
+register (round 5), a conditional jump reads EFLAGS, cmovcc/bsf/bsr/cmpxchg read their
+destination, flags left by a call may not be read after it; only a switch's dispatch through a
+listed table goes to the table's labels, any other indirect jump is unknown flow, and lines the
+walk from the entry cannot reach (exception handlers, catch blocks) are checked too, from an
+entry with every register in place (round 6); a function whose address the image holds is its
+own entry in the call graph and has eax and edx in its live-out (Chris's decision, 2026-12-23).
+Sound because two orders of the same instructions within basic blocks compute the same state
+when every pair whose order differs is independent, and a line reading the same values as its
+partner computes the same; the assumptions it rests on (C's object model for frames, no red
+zone, flags dead across calls, a callee reading only its own arguments, reccmp's listing giving
+the function's extent) are in tools/relocsafe.py's docstring and docs/matching.md. A function
+the check rejects counts only when tools/dfequiv.py proves it the same code (the existing proven
+route below), and else is partial; `--list` writes the rejections and their reasons.
 """
 import argparse
 import collections
@@ -114,6 +157,9 @@ def main():
     import offsetmatch
     identical = offsetmatch.find(REPORT)
     import pushdiff
+    import relocsafe
+    relocs = relocsafe.Checker()
+    reloc_rejected = {}  # reccmp-effective functions relocsafe does not prove the same code: the reasons
     status = {}
     for e in entries:
         a = int(e["address"], 16)
@@ -123,11 +169,21 @@ def main():
             status[a] = "stub"
         elif e["matching"] == 1.0:
             status[a] = "exact"
-        elif (e.get("effective") and not pushdiff.permuted_arguments(e)) or e["address"] in identical:
+        elif e["address"] in identical:
+            status[a] = "effective"
+        elif e.get("effective") and not pushdiff.permuted_arguments(e):
             # reccmp's effective match accepts relocated pushes; a call with its constant
             # arguments in another order behaves differently, so it doesn't count
-            # (tools/pushdiff.py, approved by Chris on 2026-11-28).
-            status[a] = "effective"
+            # (tools/pushdiff.py, approved by Chris on 2026-11-28). Every line it accepts as
+            # relocated must move only past instructions it is independent of
+            # (tools/relocsafe.py, Chris's decision of 2026-12-22); if not, the function is
+            # partial unless tools/dfequiv.py proves it below.
+            v = relocs.verdict(a, e.get("effective"))
+            if v.safe:
+                status[a] = "effective"
+            else:
+                status[a] = "partial"
+                reloc_rejected[a] = v.rejects + v.problems
         else:
             status[a] = "partial"
     # Header statics folded by the original's linker, which reccmp drops from the report
@@ -217,10 +273,19 @@ def main():
     fragments = [f for f in fragments if f[0] not in library]
     for proven in (equivalent, proven_same, proven_layout):
         proven -= library
+    for a in library:
+        reloc_rejected.pop(a, None)
     if args.list:
         with open(args.list + ".fragments", "w") as f:
             for a, n, o in fragments:
                 f.write(f"{a:#x} {n} inside {o:#x}\n")
+        with open(args.list + ".relocsafe", "w") as f:
+            for a in sorted(reloc_rejected):
+                proof = (" (dfequiv: same code up to block layout)" if a in proven_layout
+                         else " (dfequiv: same code)" if a in proven_same else "")
+                f.write(f"{a:#x} {names.get(a)}: {status.get(a)}{proof}\n")
+                for why in reloc_rejected[a]:
+                    f.write(f"    {why}\n")
     excluded, assumed = read_assumed()
     for a in excluded:
         if status.get(a) in ("exact", "effective"):
@@ -254,6 +319,10 @@ def main():
               f"({sum(funcs[a] for a in proven_same)} bytes; {len(proven_layout)} of them up to block "
               f"layout and branch sense); proven equivalent with different "
               f"instruction forms, not counted: {len(equivalent)} ({eq_bytes} bytes)")
+    rescued = sorted(a for a in reloc_rejected if a in proven_same)
+    print(f"reccmp-effective that tools/relocsafe.py does not prove the same code: {len(reloc_rejected)}; "
+          f"of them proven the same code by tools/dfequiv.py and counted: {len(rescued)}"
+          + (" (dfequiv skipped: --no-equivalent)" if args.no_equivalent else ""))
     print(f"left out as library code: {len(library_entries)} reccmp library entries and "
           f"{len(library_fragments)} fragments inside them ({library_bytes} bytes)")
     if assumed_done or excluded:

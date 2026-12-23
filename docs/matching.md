@@ -1624,7 +1624,9 @@ exact; `tools/permute.py` automates some of them.
   round from the original (our `ParseFile` was declared with them swapped). In our build it
   was consistent; hooked against the original `ParseFile`, it crashed the game at boot.
   When a call's pushes differ in order, check the callee's parameter order before calling
-  the caller effective.
+  the caller effective. (progress.py no longer counts these, tools/pushdiff.py; nor, since
+  2026-12-22, any other moved line that passes a dependence, or register renamed
+  inconsistently: tools/relocsafe.py, under reccmp limits.)
 - **A float copied through an early-loaded GPR (`mov esi, [g]` ... `mov [dst], esi`) is a
   punned int local**; a float local gives `fld`/`fstp` (`NuRndrGetShadowCamera`).
 - **A consistent 4-byte field-offset shift at every use is the neighbouring field**
@@ -7306,6 +7308,77 @@ New tools:
   start at a write, proves a pure slot permutation when the two sides' chain sets agree (e13).
 
 ## reccmp limits
+
+- **reccmp's effective flag excuses moved instructions without a dependence check, so it doesn't count
+  by itself** (Chris's decision, 2026-12-22). `relocate_instructions` (reccmp/compare/asm/fixes.py)
+  accepts a line deleted in one place and inserted with the same text in another when nothing it
+  passes writes one of its general registers. A moved `faddp st(1)` names none, so a regrouped float
+  sum passed (`NuMtxPreTranslate`, `VuVecDistSqr` and five more, v01's sweep), as did a load moved
+  past a store through another pointer (`GameProgressList::InsertBefore`, `CSListHeader::Insert`).
+  `tools/progress.py` now counts a reccmp-effective function only when `tools/relocsafe.py` proves
+  it the same code under a pairing of the two listings' lines (unit c02, six rounds and five audits;
+  Chris's standing rule of 2026-12-22: the check is sound, and what stays unproven stops counting):
+  - **Control flow.** Branches and jump targets stay in place and land on paired lines. Only a
+    switch's dispatch (`jmp dword ptr [reg*4 + TABLE]`, TABLE a jump table reccmp lists) goes to the
+    table's labels; any other indirect jump (`jmp eax`, a tail call through a pointer) is unknown
+    flow: no line may move, and every line is a possible entry with every register in place.
+  - **Moves.** A line moves only within its basic block, and every two lines whose order differs are
+    independent on both sides: registers (by 32-bit name), EFLAGS (a conditional jump reads them;
+    two writes may pass each other only where the flags are rewritten before any read on every
+    path), xmm and MXCSR, the x87 stack, status and control words; memory provably disjoint (same
+    base and disjoint offsets, a frame slot against a static, a frame slot against a pointer before
+    the frame's address can have been taken, a push's fresh slot, a read-only constant); a call reads
+    and writes every register and the memory it may reach. A block whose only conflicts are on the
+    x87 stack is run symbolically in both orders (no re-association; stores, stack and status word
+    equal).
+  - **Renamings.** Every line whose text differs is a verified compare or commutative swap, or the
+    original's line with registers renamed consistently ("Consistency check", 2026-12-22): a forward
+    dataflow over the shared control flow, by register part (al, ah and the upper half apart), proves
+    each part read holds the original's value; a value must sit in the same register along every
+    path into a join to be read after it; commutative operands and a scale-1 base and index match
+    either way round. Lines the walk from the entry can't reach (SEH filters and handlers, catch
+    blocks, continuations) are walked too, from each stretch's first line with every register in
+    place; padding the same on both sides (int3, nop, `lea esp, [esp]`) is not.
+  - **Calls and rets** ("Refine, then re-audit", 2026-12-22). A ret uses the registers our PDB's
+    declaration returns in, eax for a constructor, eax and edx when the function's address is taken
+    in either image (Chris's decision, 2026-12-23: a pointer may be called through a cast), what its
+    callers read after it returns in both images (a least fixpoint over the call graph, a caller's
+    own ret reading that caller's live-out: **the original relies on custom conventions for globals
+    too**, `call RigidMass::Initialise | mov eax, ecx | ret` at 0x5a18b0), and the callee-saved
+    registers, which each side must restore or else must agree. A call site belongs to the function
+    whose code, decoded from its entry, has an instruction there; an address the image holds as a
+    value (a pointer may reach it) or that is called is a function of its own, and a site in no known
+    function's code makes every register live. A push that only saves a callee-saved register is no
+    use of it, so `push ebx` for `push ebp` with the body renamed passes; a direct call uses what the
+    callee reads and keeps what it preserves, from its code (a restoring pop is no write); an
+    indirect call reads ecx and edx and keeps the callee-saved registers; flags a call leaves may
+    not be read after it.
+  - **What it assumes** (none of it checked; each is how MSVC's code behaves): C's object model for
+    frames (nothing reaches a frame through a pointer it did not get from that frame's address; a
+    callee reads and writes only its own stack arguments, never above them, where the caller's saved
+    registers are); the saved-slot exemption is keyed on the slot's value (a slot holding a
+    callee-saved register's entry value is read only by the pops that restore it, as no C object
+    lives there); no red zone (nothing reads below esp); EFLAGS dead across a call and at a
+    function's entry and ret; a function returns through its own return address with esp at its
+    entry value, and an ebp frame keeps ebp throughout; reccmp's listing gives the function's extent,
+    and its code lies between its entry and the next known function's; a function called through a
+    pointer has its address in the image as a value; code the runtime enters reads only ebp and esp
+    before writing a register; a fault (divide error, access violation) is undefined behaviour, so
+    stores aren't ordered against an instruction that may fault.
+  A function it rejects counts only when `tools/dfequiv.py` proves it the same code, and is partial
+  otherwise. `tools/relocsafe.py 0xADDR` names the dependence or the register (the original's address
+  and what conflicts); `progress.py --list F` writes all of them to `F.relocsafe`. When one is a real
+  difference, restore the original's order or registers in the source; when it's the check's precision
+  (a frame slot against a pointer after the frame's address is taken, a renamed register live at a
+  ret, a callee whose frame the walk can't follow), dfequiv is the route. Cost on cbecc369: 6542 -> 6502
+  of 6790 (of 251 reccmp-effective functions 48 rejected, 10 of them counted through dfequiv): e22's 9
+  order differences, 23 renamings it can't prove (saves through a callee, pushes paired crosswise, a
+  register a callee or the original's callers may read) and 8 address-taken callbacks whose eax or edx
+  differs at the ret (2026-12-23).
+  Tests: `tools/relocsafe_test.py` (85 cases: real hunks, the audits' constructed cases, each run
+  on both sides under unicorn when it was built); the audits' fuzzers (build/scratch/audit/) found no
+  accepted function that executes differently in the final runs (fuzzC 80000 pairs, cgfuzz
+  30000 call graphs, fuzzA 20000 callees, x87mut 40000, intfuzz 40000).
 
 - **An inline's out-of-line copy at an unmarked address (`call <OFFSETnn>`) isn't a source
   difference if its code equals our callee's.** `tools/offsetmatch.py` R8 bounds it by

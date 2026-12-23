@@ -2503,7 +2503,55 @@ portable platform layer for Linux.
       value-neutral, differing in register assignment, push/pop order or scheduling only: ProcessFaceOn3D,
       FPSPlayer::ResetToCheckpoint, xDefinePOI, xDefineJoint, eduiItemSetText, NuHGobjEval, ReadAnimationLibrary,
       BoxGeom::SqrDistance, ClipQuadToBoxFace (the forms tried are in held notes). reccmp exact 6245.
-    - **Pending: c02**, the stricter counting check (Decisions, 2026-12-22), is under audit and not merged.
+    - **c02: the stricter counting check** (Decisions, 2026-12-22 and 2026-12-23; six rounds and five audits,
+      merged on Chris's decision after the worker's own tests, fuzzers and measurement, with no further audit).
+      tools/relocsafe.py counts a reccmp-effective function only when it proves it the same code under a pairing of
+      the two listings' lines (docs/matching.md, reccmp limits, has the rules and the assumptions): branches in
+      place, lines moved only within their basic block and past lines they are independent of (registers, EFLAGS,
+      xmm, the x87 stack and status word, memory; a call reads and writes every register), x87 blocks run
+      symbolically in both orders, and every register renaming consistent (a dataflow over the shared control
+      flow, by register part); what it cannot prove counts only through dfequiv. The rounds:
+      - Round 1 (9cf4a525): the dependence check on reccmp's relocations. 6542 -> 6525 on 234802c7. The first
+        audit (of 09dd64e4): merge with seven named changes, among them constructed cases it accepted wrongly
+        (an fild and an fld of one slot taken as one value, stores capstone doesn't report, a call reading esi,
+        xmm registers, an indirect jump) and the register renamings reccmp excuses positionally unchecked.
+      - Round 2 (25fb4936-2a6f99dd): the seven changes, with Chris's "Consistency check" (each renaming proved by
+        a dataflow). 6542 -> 6498 on cbecc369: e22's 9 and 35 renamings it could not prove.
+      - Round 3 (0994318c, 7329212a; Chris's "Refine, then re-audit"): what a ret and a call use modelled by
+        convention, saves, values not names, partial registers, joins. 6515.
+      - Round 4 (e341dea9, the re-audit's named changes): the original relies on custom conventions for globals
+        too (`call RigidMass::Initialise | mov eax, ecx | ret`, 0x5a18b0), so every function's live-out takes
+        what its callers read after it returns, in both images (a least fixpoint over the call graph). 6510.
+      - Round 5 (437509b3, the fourth audit's A-E, on 7329212a): a callee's restoring pop is no write, a
+        conditional jump reads EFLAGS, cmovcc/bsf/bsr/cmpxchg read their destination, a partial store into a
+        saved slot, flags read after a call rejected. Chris's standing rule from here: the check is sound, and
+        what stays unproven stops counting. (Not measured: the disk floor.)
+      - Round 6 (2eac0948 and the docs commit; the final audit's F1, F2, G, H, I and B4/B5, on e341dea9): only a
+        switch's dispatch through a listed table goes to the table's labels; lines the walk from the entry can't
+        reach (exception handlers, catch blocks) are checked from an entry with every register in place, and see
+        an escaped frame; an address the image holds as a value is a function of its own in the call graph; an
+        address-taken function's live-out has eax and edx (Chris's decision, 2026-12-23); constructors of
+        template classes are recognised. Tests 85/85; the audits' fuzzers against the final code found no
+        accepted pair that executes differently (fuzzC 80000 pairs, 4980 accepted; cgfuzz 30000 call graphs;
+        fuzzA 20000 callees; x87mut 40000 --mix; intfuzz 40000).
+      - **The cost: 6542 -> 6502 of 6790 on cbecc369** (95.76%; 1346961/1711780 bytes, 78.69%): of the 251
+        reccmp-effective functions 48 are rejected and 10 of those counted through dfequiv. The 40: e22's 9 not
+        reached (order: ProcessFaceOn3D, FPSPlayer::ResetToCheckpoint, xDefinePOI, xDefineJoint, eduiItemSetText,
+        NuHGobjEval, ReadAnimationLibrary, BoxGeom::SqrDistance, ClipQuadToBoxFace); 23 renamings it can't prove
+        (saves the frame walk can't see through a callee, `push ebx` for `push ebp`: GUI_ChangeControlDevice,
+        AIPathNodeUpdatePos, edpartDoInput, AllocateVoice, edrtlDrawRTLInfo, edrtlDrawFogInfo; a callee that may
+        read a renamed register: UpdateAnimState, Action_VisorakAttackShort, Action_PlaySfx; an indirect call's
+        edx renamed: BinkTexturesSetStates; pushes paired crosswise: SetBodyAnim, GUIText::Draw,
+        DisplayListPrintItems, GetManifoldEllipseEllipse, BinkTexturesDrawTiled, NuHeapFree, AppendBytes; a
+        register the original's callers read after the call: MemWatchStop, NuLstCreateBuff, NuUTF8ToUnicode,
+        NuSoundPlay3dPri; EmitAttribute, two zeros; DrawMenu, whose `jmp eax` may land on any line); and round 6's
+        8, all from H: callbacks whose address the image holds and whose eax or edx at the ret differs from the
+        original's (GUI_MemActiveSlot, GUI_ToggleWidescreen, GUI_ToggleInvert, fnGUIWindowAlign and
+        fnGUIWindowVAlign, the two through offsetmatch's aligned rules, eduicbProcessSlider,
+        GetManifoldTerrainBox, and DynoTri::SphereCast, whose edx its callers MeshGeom::SphereCast and
+        ConvexMesh::EllipseCast, virtual and so address-taken, leave at their own rets).
+        Round 5's changes and F1, F2 and G changed no count. progress.py takes 7.6 minutes with the check, 2.5
+        without.
     - **Smoke passed on main** after i01 (smoke-icf2 on 58717f00, 3093 hooked), e19, c01 (6652 hooked, 3100 called),
       e21 and e22. smoke.py runs the install and the game from the main tree whatever tree it starts in, and its
       `--out` is relative to the main tree, so a worker branch is merged to (local) main before its smoke.
@@ -2532,7 +2580,6 @@ portable platform layer for Linux.
     e22_CollideAbilityTrigger records the forms tried before e22 found its fix).
   - **Open** (corrected 2026-12-22: the three follow-up units open here at the first pass, a01, i01 and t02, are done,
     above):
-    - c02 (pending, above).
     - A hook fragility: ClosestPointsLineLine keeps its destination pointer in ecx across both Clamp01 calls where the
       original holds it in esi (orig 0x5a43c2, 0x5a4443; ours 0x4ba9ed, 0x4baa6e; difftest's reliance class lists it).
     - A fidelity item for a later source pass: nuanimv3.c's CurveSetMask table `{2, 1, 8}` should be `static const`
@@ -7526,6 +7573,19 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   - **Next for the tester:** fix difftest's artifacts (raw-call cleanup, narrow arguments, pointers into the image,
     dead out-parameter data, pure-leaf call order, thin coverage, mapping ICF-folded callees), then run a fresh
     survey (unit t02; done, c61cdeb8, with a new class for reliance on a caller-saved register across a call).
+- **2026-12-22 and 2026-12-23, Chris's decisions on unit c02 (the counting check) as its rounds and audits
+  reported:**
+  - **"Consistency check"** (2026-12-22, after the first audit): the register renamings reccmp excuses
+    positionally are proved, each a consistent renaming by a dataflow over the shared control flow. Made in
+    round 2; it cost 35 renamings no one had shown to differ.
+  - **"Refine, then re-audit"** (2026-12-22, after round 2's 6542 -> 6498): narrow the over-strict rules
+    soundly (what a ret and a call use modelled by convention, saves, values not names, partial registers,
+    joins), remeasure, and have the same auditor review again. Made in rounds 3 and 4 (6515, then 6510).
+  - **The standing rule** (2026-12-22): the check must be sound, and whatever stays unproven stops counting.
+  - **An address-taken function's ret live-out always includes eax and edx** (2026-12-23, from the final
+    audit): a pointer to it may be called as returning a value. Made in round 6; it cost 8 callbacks.
+  - **The check merges after the worker's own tests, fuzzers and measurement, with no further audit**
+    (2026-12-23).
 - **2026-12-22 (the follow-ups, 15:49-20:29 UTC), asked with the question tool as the units reported**
   (build/scratch/equiv/questions.txt, items 10-15):
   - **Identical-function folding in both links** (asked after i01 measured that ICF in the scored exe would cost 178
@@ -7537,7 +7597,7 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
     NuMtxCopy), so a plugin hooking one sees our callers: yes. Done in c01: hook.py hooks 0x414140 and 10 more.
   - **reccmp's effective check is tightened** (asked after v01's sweep of the 614 effective functions found that it
     excuses reordered x87 instructions as relocations, which let NuMtxPreTranslate's regrouped sums count): yes,
-    with an independent audit before merge (unit c02; pending).
+    with an independent audit before merge (unit c02; done after six rounds and five audits, above).
   - **The original's order is restored in the 21 counted functions that differ in order only** (v01's list B); any
     that would stop counting is held and reported (unit e21). The 6 counted functions with a value difference (list
     A) are fixed as behaviour fixes (unit e20). Done: e20 (adfb0fdb) and e21 (234802c7); all 27 still counted, 19
@@ -7547,7 +7607,7 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
     9 it could not reach; the check is pending.
   - **After the check's audit:** the register renamings it excuses get a consistency check (each one bijection, the
     moves replayed), what it cannot prove goes to dfequiv, and it is audited again; the audit's other changes are
-    made too (they cost nothing). Pending (c02).
+    made too (they cost nothing). Made in c02.
 - **2026-12-21 (during round 83), asked with the question tool after r83c's /Ob2 research, Chris applied /Ob2 to
   edui.c only:** the original is /Ob1 in every project (it calls functions /Ob2 would inline: nusound3 11 sites,
   game 14, nu3d 11, nufmv 6, gui 3, ai 3, rtl 1), but edui.c's eduiMenuDetach is a plain function inlined into six
