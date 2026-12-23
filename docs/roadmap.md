@@ -17,7 +17,7 @@ the Rust plugin SDK; docs/clang.md), then a portable platform layer for Linux.
 | M3 | Game code | game-side objects matched (charsys, gui, gamelib, …) |
 | M4 | Standalone exe | the recompiled exe runs the game without the original |
 | M5 | Second compiler | same source builds with clang (clang-cl, i686-pc-windows-msvc, CMake + Ninja; docs/clang.md) for Windows and runs |
-| M6 | Linux | platform layer (D3D9, DirectInput, DirectSound, Bink, Win32) replaced; clang build runs natively |
+| M6 | Linux | platform layer (D3D9, DirectInput, DirectSound, Bink, Win32) replaced; clang build runs natively (plan: [linux.md](linux.md), 2026-12-23, decisions pending) |
 
 After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2026-12-23, decisions pending).
 

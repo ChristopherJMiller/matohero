@@ -1,0 +1,814 @@
+# Linux: plan for the platform layer
+
+Unit linux1, 2026-12-23, on main 78ec4d18. A design and an inventory, not code: nothing here is built yet.
+Roadmap M6 ("platform layer replaced; clang build runs natively") on top of M4 (our standalone exe plays)
+and M5 (the clang-cl build runs on Windows, docs/clang.md). 64-bit, macOS and plugins (docs/plugins.md) come
+later; section 6 notes where these choices help or hurt them.
+
+The short version: keep the Direct3D 9 renderer and run it on Linux through DXVK's native d3d9 (Vulkan).
+Replace D3DX9, which DXVK doesn't provide, with a library of our own (`bhdx9`): an effect runtime ported from
+Wine's d3dx9, HLSL compiled at run time by vkd3d-shader (the compiler Wine's d3dx9 already uses to run this
+game today), and a DDS loader. Put everything else on SDL3, behind small shims of exactly the
+Win32/DirectSound/DirectInput/XInput/Bink calls the game makes (counted below), so the decompiled files keep
+one copy of their logic and the MSVC matching build never changes. Bink 1 movies play through FFmpeg's
+decoder. The first milestone is an i686 Linux exe that opens an SDL window, creates a DXVK device and plays
+the first intro movie.
+
+## Decisions for Chris
+
+Each with its options and my recommendation (**rec**). The sections give the reasons.
+
+1. **Renderer on Linux** (2.1). (a) Keep the D3D9 renderer and link DXVK-native's d3d9 on Linux (Vulkan);
+   (b) port the renderer to a portable API (SDL3 GPU, OpenGL 3.3, bgfx, Vulkan); (c) a D3D9-to-something
+   translation layer of our own. **Rec: (a).** The game drives D3D9 through 65 wrappers in one file
+   (d3dCalls.cpp) and mixes fixed-function stages with SM1-SM3 shaders and fx_2_0 effects; (b) and (c) would
+   both mean writing a D3D9 emulator, which DXVK already is. macOS has no maintained DXVK D3D9, so a Mac port
+   later would add (b) as a second backend (MojoShader over SDL3's GPU API), with the D3D9 build as reference.
+2. **D3DX9 replacement** (2.2). (a) `bhdx9`, our own library: Wine's effect runtime (LGPL-2.1+) ported to run
+   on any `IDirect3DDevice9`, vkd3d-shader for `D3DXCompileShader`, Wine's DDS loading and mip generation,
+   trivial math, a font stub; (b) the same but an effect runtime written from scratch for the game's 7
+   effects (or MojoShader's, zlib, which has no effect pools); (c) shader bytecode harvested from the
+   original's own `d3dx9_30.dll` (run under Wine) as a cache. **Rec: (a)**, with (c) only as a test oracle (it
+   would be data derived from the game, so never committed).
+3. **Where the platform seam goes** (3.1). (a) Shims: implement the Win32/DirectX calls the game makes on top
+   of SDL3, so the decompiled source compiles unchanged; (b) the engine's own seam: new `*/sdl` versions of
+   the pc/ platform files, replacing them in the port build; (c) both, by subsystem. **Rec: (c)**: shims for
+   the library-style APIs (DirectSound, DirectInput, XInput, Bink, D3DX, a kernel32 subset), new port files
+   for the entry point, window and message loop, and `#if` seams for what they replace (`WinMain`,
+   `CreateGameWindow`, `WindowProc`, `PCProcessMessages`) and a few lines more (SEH in cpuid.cpp, the
+   `alternatename` pragmas). The matched files keep one copy of their logic while matching continues.
+4. **Platform library** (2.3). (a) SDL3; (b) SDL2 (sdl2-compat over SDL3 in nixpkgs now); (c) raw
+   X11/Wayland, ALSA/PipeWire, evdev. **Rec: (a).**
+5. **Audio** (2.4). (a) A small mixer of our own (64 voices, 2 streams, movie audio) on one SDL3 audio
+   stream, behind a DirectSound 8 shim; (b) the shim over OpenAL Soft (as DSOAL does); (c) miniaudio.
+   **Rec: (a)**: deterministic, no device needed in tests, and the game asks little of DirectSound 3D (2.4).
+6. **Bink 1 movies** (2.5). (a) FFmpeg's `bink`/`binkaudio` decoders behind the 11 Bink functions the game
+   imports (LGPL-2.1+); (b) convert the 4 movies to another format at install time; (c) none on Linux.
+   **Rec: (a)** for the Linux and portable builds; the Windows native build keeps the game's `binkw32.dll`.
+7. **Music** (2.6). The installer converts `Audio/**/*.ogg` to `.wgt` (WAV) with `Ogg2Wav.exe`. (a) Decode
+   the `.ogg` at run time (stb_vorbis or libvorbisfile) when no `.wgt` is found; (b) a converter script in
+   tools/; (c) require the Windows-installed `.wgt`. **Rec: (a).**
+8. **User folder on Linux** (2.7). The game writes saves, `nuconfig.txt` and input mappings under
+   `%LOCALAPPDATA%\TTales\<title>\`. (a) `$XDG_DATA_HOME/TTales/<title>/` (`~/.local/share/...`); (b) next to
+   the game; (c) a Wine prefix's AppData, to share saves with a Wine install. **Rec: (a)**, with an
+   environment variable to point it elsewhere (tests, and (c) by hand).
+9. **Struct layout on i686 Linux** (4.3). (a) `-malign-double -mms-bitfields` on every TU; (b) on the
+   decompiled source only, never on the platform layer that calls glibc, SDL, DXVK and FFmpeg; (c) neither,
+   with alignment attributes on the few 8-byte members. **Rec: (b)**, plus layout asserts at the boundary.
+10. **The Windows "portable" flavour** (3.3). (a) Also build the clang-cl Windows exe with each subsystem
+    switchable to the new layer (SDL3 window/input/audio, bhdx9, FFmpeg) and A/B one subsystem at a time under
+    Wine and Windows; (b) Linux only. **Rec: (a)**, after M5 boots; it needs prebuilt Windows SDL3 and FFmpeg
+    DLLs (downloads: ask-before).
+11. **Nix additions** (4.2). `pkgsi686Linux.{sdl3, dxvk_2, vkd3d, ffmpeg-headless, mesa}` plus the
+    Vulkan loader. sdl3, dxvk_2 and vkd3d for i686 aren't in the binary cache (local builds); mesa's closure
+    is about 1 GB, with 11 GB free in the store today. DXVK 3.x, which fixed 32-bit address-space crashes,
+    isn't in our locked nixpkgs (2.7.1 is). **Rec:** add them when L0 starts, not before, with DXVK 3.x
+    through a nixpkgs bump or an override; Chris frees space first if needed (ask-before applies).
+
+## 1. Inventory
+
+### 1.1 The surface
+
+The original exe imports 159 functions (`llvm-readobj --coff-imports orig/Bionicle.exe`); everything else
+it calls goes through COM vtables:
+
+| DLL | Imports | Of which the game's own code uses (not the CRT) |
+|---|---:|---|
+| KERNEL32 | 96 | about 45: files, threads, sync, time, affinity, version, modules, debug (1.4-1.6) |
+| USER32 | 21 | all: the window, messages, cursor, message boxes, accessibility keys (1.2) |
+| d3dx9_30 | 11 | all: `D3DXCreateEffect`, `D3DXCreateEffectPool`, `D3DXCreateEffectCompiler`, `D3DXCompileShader`, `D3DXCreateBuffer`, `D3DXCreateTextureFromFileInMemory`, `D3DXCreateCubeTextureFromFileInMemory`, `D3DXCreateFontA`, `D3DXMatrixOrthoLH`, `D3DXMatrixRotationX`, `D3DXMatrixScaling` |
+| binkw32 | 11 | all: `BinkOpen`, `BinkClose`, `BinkDoFrame`, `BinkNextFrame`, `BinkWait`, `BinkGoto`, `BinkCopyToBufferRect`, `BinkSetSoundSystem`, `BinkOpenDirectSound`, `BinkSetVolume`, `BinkSetSoundTrack` |
+| ole32 | 5 | `CoInitialize(Ex)`, `CoCreateInstance` (WMI, Game Explorer), `CoSetProxyBlanket`, `CoUninitialize` |
+| SHELL32 | 3 | `SHGetFolderPathA` (user folder), `SHCreateDirectoryExA`, `ShellExecuteA` (Media Center) |
+| ADVAPI32 | 3 | `RegOpenKeyExA`, `RegQueryValueExA`, `RegCloseKey` (the installer's language) |
+| XINPUT1_1 | 2 | `XInputGetState`, `XInputGetCapabilities` |
+| OLEAUT32 | 2 | ordinals 2 and 6: `SysAllocString`, `SysFreeString` (WMI, Game Explorer) |
+| WINMM | 1 | `timeGetTime` (sound) |
+| GDI32 | 1 | `DeleteObject` (CRT or unused: no call in our source) |
+| DSOUND | 1 | ordinal 11, `DirectSoundCreate8` |
+| DINPUT8 | 1 | `DirectInput8Create` |
+| d3d9 | 1 | `Direct3DCreate9` |
+
+The CRT is statically linked (LIBCMT); the game itself calls only standard C functions plus `_strdup`
+(shadercompiler.h) and `_ftol`. There are no MSVC intrinsics, no `_snprintf`/`_stricmp` (the engine has its
+own `NuStr*`), and no `wchar_t` outside nuwin32 (the engine's text is `NUWCHAR`).
+
+### 1.2 Where it is: the engine's pc/ folders mostly hold it
+
+The Nu2 engine is already split by platform: the PS2 prototype has `*/ps2` and `nups2`, the PC has `*/pc`
+and `nuwin32` (docs/ps2-prototype.md). But a pc/ folder means "this module's PC version", not "Windows
+code": clang1's Linux syntax pass (docs/clang.md) passes 14 of nu3d/pc's 33 files and 4 of gamelib/pc's 6
+unchanged. What needs Windows headers (42 TUs, plus 4 for compiler reasons):
+
+| Area | Files | What |
+|---|---|---|
+| nu2api/nuwin32 | pcapi.cpp (5593 lines, 168 functions), d3dCalls.cpp (2278, 116), cpuid.cpp, nudebug_pc.cpp, nvcpl.cpp | WinMain, the window and messages, DirectInput/XInput and the binding logic, config table, user folder, D3D9 device and display, effects, CPU detection |
+| nu2api/nu3d/pc | 19 of 33 (the shader system: nushader*.cpp, shader_*.cpp, shadergen*.cpp, nurndritem.cpp, nurndrstencil.cpp, nuhgobj.c) | D3D9 and D3DX types through d3d9_api.h and nushader.h, which include `<windows.h>` |
+| nu2api/nusound3/pc | nusound.cpp (1975, 66) | DirectSound 8 and 3D, two worker threads, Win32 file reads |
+| nu2api/nufmv/pc/Bink | dsplay_bink.cpp (1181, 39) | Bink, and D3D9 drawn directly (the only file that bypasses d3dCalls.cpp) |
+| nu2api/nucore/pc | nutime_pc.c, bgproc_pc.c, nuthread.c, nufile_pc.c, pcapi_cppstubs.cpp | QueryPerformanceCounter, the background loader thread, critical sections |
+| nu2api/nucore | nuapi.c | `Sleep(1)` and `PCProcessMessages` while the window is inactive |
+| nu2api/gamelib/pc | saveload.c, debris_d3d.cpp | the save folder; the debris effect's D3D9 calls |
+| game | GuiGame.cpp | the video options menu: `pc_display.caps`, multisample types, modes |
+| stubs | 7 | data placeholders declared with Windows types |
+
+**What leaks into game code** (outside pc/ and nuwin32), all through the engine's `PC*` functions rather
+than Windows itself:
+
+- the config table: `PCGetConfigValue`/`PCSetConfigValue` (biomain.cpp 16, GuiGame.cpp 31, profile.cpp 14,
+  main.cpp 2), nuconfig.c's `PCBuildUserFilePath` (6) and `PCWriteNuConfig`;
+- the video menu: GuiGame.cpp reads `pc_display.caps.{Vertex,Pixel}ShaderVersion` (8),
+  `pc_display.multisample_types`, and calls `PCSetVideoMode`, `PCGetRefreshRates`, `PCGetScreenWidth/Height`,
+  `PCSetGamma`; apivideo.c calls `PCGetResolutionEx` (4);
+- apiinput.cpp's key-binding menu: `PCGetKeyFlag` (8);
+- main.cpp's `STREAM_EXT` option: `PCSetSampleFilenameExtension`;
+- one Win32 call: gamesys.cpp:29 declares `Sleep` itself and calls it at 2551;
+- nuvport_gen.c (nu3d) calls `d3dSetViewport`/`d3dGetViewport` (3).
+
+None of these needs a change if the `PC*` functions and `Sleep` exist on Linux.
+
+### 1.3 Window and message loop
+
+All in pcapi.cpp. `WinMain` (3277) saves and disables sticky/toggle/filter keys and the screen saver
+(`SystemParametersInfoA`, 16 calls), runs `CpuDetectFeatures`, `CoInitializeEx`, the command line
+(`ParsePlatformArguments`), the Game Explorer check and `SetPriorityClass(HIGH)`, then calls the game's
+`main`. `CreateGameWindow` (3192): a single-instance mutex (`CreateMutexA`), `RegisterClassExA`,
+`LoadIconA`/`LoadCursorA`, `AdjustWindowRect`, `CreateWindowExA`, `ShowWindow`/`UpdateWindow`/
+`SetForegroundWindow`. `WindowProc` (2863) handles `WM_ACTIVATE` (sets `pc_app_active`), `WM_SETCURSOR`,
+`WM_DEVICECHANGE` (rescans input devices), `WM_CLOSE` (shuts down and `exit(0)`) and `WM_DESTROY`.
+`PCProcessMessages` (3325) is the Peek/Translate/Dispatch loop, called from `NuFrameEnd` (nuapi.c:58)
+every frame; while `pc_app_active` is 0 the game sleeps in a loop there and suspends sound. d3dCalls.cpp
+resizes the window for windowed modes (`AdjustWindowRect`, `MoveWindow`, 987-992) and closes it with
+`SendMessageA(WM_CLOSE)` on device failures. `PcShutdown` (2974) restores the settings and may relaunch
+Windows Media Center (`ShellExecuteA` of ehshell.exe when `SM_MEDIACENTER`).
+
+### 1.4 Input
+
+pcapi.cpp 221-2832: `PC_INPUT_RUNTIME` (about 50 methods: device sampling, binding records, config files
+`Mappings.dat` and per-config `.dat`/`.txt`, the binding capture UI) and `NuKeyboardOwner` (DirectInput
+setup, mouse and keyboard polling). The game reads it all through `NuPadRead` (2764) and the `PcInput_*`
+functions.
+
+| API | Calls | Notes |
+|---|---:|---|
+| `DirectInput8Create` | 2 | |
+| `IDirectInput8::CreateDevice`, `EnumDevices` | 3, 2 | keyboard (`GUID_SysKeyboard`), mouse, joysticks/gamepads (`DI8DEVTYPE_JOYSTICK`/`GAMEPAD`) |
+| `IDirectInputDevice8::SetDataFormat`, `SetCooperativeLevel`, `Acquire`, `Unacquire` | 3, 5, 7, 5 | |
+| `GetDeviceState`, `Poll`, `GetCapabilities`, `SetProperty` | 3, 4, 2, 33 | immediate state (256-byte key array, mouse state, `DIJOYSTATE`); 33 property sets are axis ranges, dead zones, axis mode |
+| `XInputGetState`, `XInputGetCapabilities` | 2, 3 | 4 ports |
+| WMI (`IWbemLocator`, `Win32_PNPEntity`) | 1 function | `IsXInputDevice` (2036): Microsoft's sample, to keep XInput pads out of the DirectInput list |
+
+Keys are DirectInput key codes (`DIK_*`, PC set-1 scan codes) in the saved mappings and in `PCGetKeyFlag`;
+the default pad bindings in `nuconfig.txt` use the engine's `NUSTICK1_*` names.
+
+### 1.5 Timing, threads and sync
+
+| What | Where | Calls |
+|---|---|---|
+| `QueryPerformanceCounter`/`Frequency` | nutime_pc.c (the engine clock, with the process pinned to CPU 0 around each read: `Get/SetProcessAffinityMask`, 6), d3dCalls.cpp (frame timer, 3+2), dsplay_bink.cpp (2+1) | 11 |
+| `timeGetTime`, `GetTickCount` | nusound.cpp; saveload.c | 1, 3 |
+| `Sleep` | dsplay_bink.cpp 3, nusound.cpp 3, gamesys.cpp 1, nuapi.c 1, bgproc_pc.c 1 | 9 |
+| `CreateThread`, `ResumeThread`, `SetThreadPriority` | bgproc_pc.c (`bgThreadMain`, the background loader), nusound.cpp (`PCSoundSampleWorker`, `PCSoundStreamWorker`), pcapi.cpp | 3, 3, 4 |
+| `CreateEventA`, `SetEvent`, `ResetEvent`, `WaitForSingleObject`, `WaitForMultipleObjects` | bgproc_pc.c, nusound.cpp (the stream thread waits on DirectSound position notifications) | 4, 4, 1, 3, 1 |
+| critical sections | nusound.cpp 11 enter/leave pairs, bgproc_pc.c 4, nuthread.c (`NuThreadCriticalSection*`, which `PCFrameLock` uses) | 16 pairs, 8 inits |
+| `GlobalMemoryStatus` | nuhgobj.c, 6 calls whose result is unused | 6 |
+
+Three threads besides the main one; `multithreaded = 0` (main.cpp:1797, pcapi.cpp:5316, d3dCalls.cpp:883)
+turns the background loader off. With it on, the device is created `D3DCREATE_MULTITHREADED`.
+
+### 1.6 Files, paths, saves and config
+
+- The engine's file layer opens with the CRT: `NuPSFileOpen` → `fopen` (nufile_pc.c:107), behind a device
+  table whose separator is `'\\'` (nufile_pc.c:14). nufile.c and nustring.c build paths with `\\` (about 20
+  places). Other `fopen` calls: saveload.c (4), `PCBuildUserFilePath` (2). That is all 7 `fopen`s.
+- nusound.cpp reads samples with `CreateFileA`/`ReadFile`/`SetFilePointer` (3, 6, 5): a sample is a `.rad`
+  file (16-byte header, raw PCM) inside `bionicle.dat`, found by `NuDatGetFileInfo` and read at its offset in
+  the dat, or loose; streams are RIFF/WAVE files (`WavReader`, `.wgt` from biomain.cpp:52).
+- nufile_pc.c: `MoveFileA`, `DeleteFileA`, `CreateDirectoryA`; pcapi.cpp: `GetFileAttributesA`,
+  `CreateDirectoryA` (3), `GetModuleFileNameA`.
+- **User folder:** `PcGetUserFolder` = `SHGetFolderPathA(CSIDL_LOCAL_APPDATA)`. Saves:
+  `<user>\TTales\<title>\savegame_N\savegame.bin` and `code.bin` (saveload.c, `fopen` + `GetTickCount`).
+  `PCBuildUserFilePath` (3534) opens a file in the user folder (flags 1) or as given (0), creating the folders
+  on failure.
+- **Config:** `nuconfig.txt` (the config table, index 0x13 the shader model; controller mappings), read by
+  `PCLoadNuConfig` (3479) and nuconfig.c through `PCBuildUserFilePath` with flags 0 (the current directory)
+  and written with flags 1 (the user folder); input mappings in `Mappings.dat` and `<name>.dat/.txt`,
+  written with flags 0.
+- **Registry:** read-only, once: `PcReadRegistryLanguage` (3012) reads `LanguageVal` under an HKCR key the
+  installer wrote, and maps the LCID to `NuLanguageSet`. Nothing is written.
+- Case: the shipped tree mixes case (`Movies/files_EFIGSD/Bionicle_IntroV3_PC_1109.bik`); names inside
+  `bionicle.dat` are looked up by the engine, so only loose files see Linux's case-sensitivity.
+
+### 1.7 Audio
+
+nusound.cpp, all DirectSound 8 (`DirectSoundCreate8`, primary buffer `SetFormat`, `DSSCL_PRIORITY`):
+
+- **Samples:** one static buffer per sample (`CreateSoundBuffer`, flags 0xb8: static, 3D, frequency,
+  volume), filled once; **voices:** 64 (32 one-shot, 32 loop), each a `DuplicateSoundBuffer` of a sample.
+  Per voice: `Play` (looping or not), `Stop`, `SetVolume` (hundredths of a dB from a table, -10000..0),
+  `SetFrequency` (pitch), `GetStatus`, `Restore` on `DSERR_BUFFERLOST`.
+- **3D:** `Setup3DVoice` (656) queries `IDirectSound3DBuffer`, sets min and max distance to 1e9 (so no
+  distance attenuation) and `DS3DMODE_HEADRELATIVE`, then `SetPosition` with the position already in the
+  listener's space. The game computes the distance fade itself (`PCSoundPositionVolume`, 629: full volume
+  inside 2, silent beyond 15). So DirectSound 3D only pans by direction. The listener gets
+  `SetOrientation`, `SetRolloffFactor` and `CommitDeferredSettings`.
+- **Streams:** two stereo streams (music, cut-scene audio) in `SoundQueue`, each a streaming buffer refilled
+  by `PCSoundStreamWorker` on `SetNotificationPositions` events, reading the WAV through Win32 files
+  (`WavReader`, 1368). Music and cut-scene audio ship as `.ogg` (170 files, 67 MB, `Audio/_Music`,
+  `Audio/_Cutscenes`); the installer runs `Ogg2Wav.exe`/`oggdec.exe` to make the `.wgt` files the game reads.
+- **Movies:** Bink plays its own sound on the game's DirectSound object (`BinkSetSoundSystem(
+  BinkOpenDirectSound, factory)`, dsplay_bink.cpp:548).
+
+### 1.8 Video (Bink 1)
+
+Four movies, 173 MB, all `BIKi` (Bink 1, revision i), 29.97 fps, no alpha: two 1280x720 logos, the 640x480
+attract loop and the 640x480 intro with 6 audio tracks (languages, chosen with `BinkSetSoundTrack`).
+dsplay_bink.cpp opens with `BINKSNDTRACK`, decodes with `BinkDoFrame`/`BinkNextFrame`/`BinkWait`, copies
+each frame with `BinkCopyToBufferRect` into locked D3D9 textures (single or tiled, `LockRect` 3), and draws
+them itself: `SetRenderState` 14, `SetTextureStageState` 15, `SetSamplerState` 5, `SetFVF`, `DrawPrimitiveUP`,
+`SetTransform` with `D3DXMatrixOrthoLH`, its own `BeginScene`/`EndScene`/`Present`. Movies also play on
+in-game materials (`NuFmvMtl*`, rewound by `BinkGoto` from GuiMaker.cpp). The game reads only `Width`,
+`Height`, `Frames` and `FrameNum` from the `BINK` struct (bink.h).
+
+### 1.9 Rendering
+
+**The device.** Every `IDirect3DDevice9` call except dsplay_bink.cpp's goes through d3dCalls.cpp's 65
+wrappers (each stores `d3d_result` and reports to an empty check). Wrapper call sites outside d3dCalls.cpp:
+`d3dSetRenderState` 206 (numtl.c 102, nurndritem.cpp 36, nurndrstencil.cpp 32, pcapi.cpp 18, nurndr.c 18),
+`d3dSetSamplerState` 56, `d3dSetTextureStageState` 53 (nutex.c 29, nurndrq.c 13), `d3dSetTexture` 31,
+`d3dCreateVertexDeclaration` 28 (pcapi.cpp 26), `d3dSetStreamSource` 18, `d3dGetRenderState` 14,
+`d3dDrawPrimitive` 13, `d3dSetRenderTarget` 12, `d3dCreateVertexBuffer` 11, `d3dSetVertex/PixelShader
+ConstantF` 11+11, `d3dSetTransform` 9, `d3dSetVertex/PixelShader` 8+8, and under 6 for the rest. The C files
+(nurndrq.c, nugscn.c, nuhgobj.c, nulight.c, nutex.c) lock and release buffers through small local vtables
+(`->lpVtbl->Lock`). `IDirect3D9`: adapter count, identifier (vendor/device ids: a GPU table and the Intel and
+GeForce FX special cases), mode enumeration, `CheckDeviceFormat`, `CheckDeviceMultiSampleType` (4),
+`CreateDevice` with hardware, mixed or software vertex processing and no `D3DCREATE_FPU_PRESERVE` (so
+Windows D3D9 puts the x87 unit in 24-bit precision).
+
+**Fixed function and shaders together.** The 2D queue (nurndrq.c), texture setup (nutex.c), stencil
+shadows and debris use transforms and texture stage states; materials use shaders. Vertex declarations
+(`PCCreateVertexDeclarations`, 26; nushaderdecl.cpp per material flag set) use `FLOAT1-4`, `D3DCOLOR`,
+`UBYTE4(N)`; `SetFVF` only in the movie player.
+
+**The shader model paths.** `PCInitGraphicsCaps` (pcapi.cpp:4959) picks `shader_model` from config value
+0x13 or the caps: 1 = vs/ps 1.1, 2 = 2.0, 3 = 2.a (`> 2.0`), 4 = 3.0, with software vertex processing for
+cards with only ps 1.0 or Intel chips, the GeForce FX 5200-5700 capped at 1, and a fatal message without
+ps 1.1. It then sets hardware feature bits (0-10; 2 = multiple render targets) that the renderer checks.
+`shader_model` is read in 49 places: debris_d3d.cpp, d3dCalls.cpp (effects 4-6 only from 2), nurndr.c,
+nurndritem.cpp, nushaderobject_pc.cpp, shadergen.cpp. On DXVK the caps say 3.0, so the default is 4, as on
+any current Windows machine; config 0x13 forces the others for tests.
+
+**Shaders are compiled at run time.** Three paths, all D3DX:
+
+- **Materials:** `ShaderManagerHLSLPc` (nushadermanager.cpp:198) loads the embedded shader library
+  (`nu_shader_source`, 0x1c602 bytes in the exe) into the engine's own shader builder (shader_lexical,
+  shader_parser, shader_dictionary, shader_compiler: names after saga-pc), which writes HLSL for each
+  material key. `PCShaderCreateD3DShaders` (nushaderobject_pc.cpp) compiles it with `D3DXCompileShader`
+  (entry points `vertexProgram`/`fragmentProgram`, profile from `shader_model`, flags 0x400; 0x420 for
+  vs_3_0), creates the shaders, and finds each of the 98 semantics' registers through
+  `ID3DXConstantTable::GetConstantByName`/`GetConstantDesc`.
+- **Built-in effects:** `PCCreateEffects` (d3dCalls.cpp:1670) makes an effect pool and 6 effects from
+  compiled fx_2_0 binaries embedded in the exe (magic 0xFEFF0901; 0x6c8 to 0x22a4 bytes; types 1, 3, 8 always,
+  4-6 from shader model 2). Their shaders are vs/ps 1.1 (effects 1, 3, 5, 8), vs/ps 2.0 and ps 1.4 (4, 6,
+  the bloom and floor effects), and 4 and 6 carry **preshaders** (`FXLC`/`CLIT`/`PRSI` chunks), so an effect
+  runtime must evaluate them. `PCEFFECT::Create` (1825) then looks up 77 parameters by semantic and the
+  techniques by name.
+- **Generated effect:** effect 2 ("faceon") has no binary: `ShaderGenCompile` (shadergen.cpp:1001) writes
+  HLSL effect text from a `PCEFFECTINFO` (tables in shadergen_tables.cpp: one technique
+  `TECHNIQUE_BUILTSHADER`, one pass, `compile vs_2_0`/`ps_2_0` or `1_1`), compiles it with
+  `D3DXCreateEffectCompiler` + `CompileEffect`, and loads the result with `D3DXCreateEffect`.
+
+`ID3DXEffect` calls, all files (d3dCalls.cpp, nurndritem.cpp, debris_d3d.cpp, nushaderobject_pc.cpp):
+`GetParameterBySemantic` 77, `SetVector` 22, `SetTexture` 8, `BeginPass`/`EndPass` 8 each, `SetTechnique`
+6, `SetMatrix` 5, `SetMatrixTranspose` 4, `GetTechniqueByName` 4, `CommitChanges` 3, `SetMatrixArray`,
+`SetVectorArray`, `SetFloatArray` 2 each, `Begin`/`End`, `GetDesc`, `OnLostDevice`/`OnResetDevice`. The
+embedded data (`pc_effect_*_data`, `nu_shader_source`) are zero-filled stubs in src/stubs today: the
+standalone exe (M4) needs the original's bytes, and Linux takes them the same way.
+
+**Textures.** Scene and object files carry DDS images (`d3dCreateTextureFromMemory` 8 and
+`d3dCreateCubeTextureFromMemory` 6, from nugscn.c and nuhgobj.c; loose `.dds` through nutex.c), all loaded
+with D3DX's defaults. A scan of `bionicle.dat` finds 8850 DDS headers: DXT3 4732, DXT5 3924, DXT5 cube maps
+171, DXT4 3, DXT3 cubes 3, DXT2 1, DXT1 1, and 15 uncompressed (16, 24 and 32 bit; 24-bit RGB is a format
+D3D9 drivers and DXVK don't take, which D3DX converts on load). 7645 have no mip levels and 428 a partial
+chain, so D3DX makes most mip chains at load time; one image is 1024x768. Render targets:
+X8R8G8B8/A8R8G8B8, the float formats A16B16G16R16F and G16R16F, D24S8 depth (shadow map, bloom chain,
+offscreen and water targets), `StretchRect` from the back buffer (4), and `SetGammaRamp`. `D3DXCreateFontA`
+makes a 14-point Arial font (pcapi.cpp:3660) that is never drawn with: the game's text is its own (`NuQFnt`).
+
+### 1.10 CPU detection, SEH, COM, the rest
+
+- cpuid.cpp: Intel's CPUID sample as `__asm` (vendor, features, extended features), then on Intel chips
+  `__try { orps xmm0, xmm0 } __except` to see whether the OS saves SSE state: the only SEH in the game.
+  `cpu_sse` picks a path in nurndr.c:1517.
+- COM: `CoInitialize(Ex)`, WMI for `IsXInputDevice`, `IGameExplorer::VerifyAccess` (`PcCheckGamePermissions`,
+  3727: Vista parental controls). On Linux both report "not available" and the game's own fallbacks apply
+  (no WMI: no pad is XInput by WMI; no Game Explorer: access granted).
+- nvcpl.cpp: `LoadLibraryA("NVCPL.dll")` + `GetProcAddress`; absent elsewhere, so skipped.
+- nudebug_pc.cpp: `MessageBoxA` (5 with pcapi.cpp), `OutputDebugStringA`, `DebugBreak`.
+- `VerifyVersionInfoA`/`VerSetConditionMask` (`PcIsVistaOrLater`), `ExpandEnvironmentStringsA`,
+  `GetSystemMetrics(SM_MEDIACENTER)`, the accessibility and power settings.
+
+### 1.11 Compiler-level items (not APIs)
+
+- `__asm` blocks in 22 files, almost all game code (support.cpp, player.cpp, creature.cpp, camera.cpp,
+  creaturemgr.cpp, levelmgr.cpp, pickup.cpp, AmbSounds.cpp, ...): mostly the inlined SSE `VuVec::Magnitude`
+  sequence (`movaps; mulps; shufps; addss; movhlps; sqrtss`), plus cpuid.cpp and nurndr.c:1328. clang takes
+  MSVC-style blocks with `-fms-extensions` on Linux i686 too (clang1's pass), not on 64-bit or ARM.
+- 20 `#pragma comment(linker, "/alternatename:...")` in 8 files map C names to C++ mangled ones (nurndr.c's
+  `_cpu_sse=?cpu_sse@@3HA`, vfx_ed.c's `VuVec` members). ELF linkers ignore them: on Linux they become
+  aliases (`__attribute__((alias))`) or a corrected declaration, under `#if`.
+- Calling conventions: clang honours `__stdcall`, `__fastcall` and `__thiscall` on i686 Linux, but DXVK
+  native's COM methods are `cdecl` (2.1), so on Linux `__stdcall` is defined away for all of our code.
+  Member functions are `cdecl` with `this` on the stack (Itanium ABI), which matters only to code that passes
+  member functions through casts or reads `ecx` in asm (none found; plugins.md 2.1 notes the same for
+  detours).
+- Itanium-ABI layout: creaturedata.cpp's `ATTACKFUNCNAMETOFUNC` holds a pointer to member (8 bytes there; the
+  table is code, not file data, so only its size check changes), and `EdShootable::next` (editor.h) moves with
+  the second base's layout (editor-only, made at run time).
+- The `inline` keeper in clang-compat.h is for 7.1's headers; on Linux the out-of-line copies cl kept need
+  another route (`-fkeep-inline-functions`, or `used` only on the game's own inlines), per docs/clang.md.
+
+## 2. Options per subsystem
+
+### 2.1 Rendering
+
+| | (a) D3D9 + DXVK native | (b) portable API (SDL3 GPU / GL 3.3 / bgfx / Vulkan) | (c) our own D3D9 translation layer |
+|---|---|---|---|
+| Effort | The renderer compiles as is; work is D3DX (2.2), the window handle and the build | A new backend under d3dCalls.cpp **plus** dsplay_bink.cpp, the effect framework, fixed-function emulation (53 texture stage state call sites, transforms), SM1-SM3 shaders translated to SPIR-V/GLSL/MSL, D3D9 render state semantics (206 call sites) | (b)'s work, written as a D3D9 implementation: DXVK's job, redone |
+| Faithfulness | DXVK is Proton's D3D9 for most D3D9 games; fixed function and SM1-3 are its normal path; the shader model logic runs as on Windows | Every state's meaning is ours to get right; the look drifts wherever the emulation is wrong | as (b) |
+| Shaders | D3D9 bytecode, as on Windows (from vkd3d-shader, 2.2) | on Linux the only SM1-3 HLSL compiler is vkd3d-shader; SDL3 GPU wants SPIR-V/MSL/DXIL, so a bytecode translator (vkd3d-shader, MojoShader) sits under it as well | as (b) |
+| macOS | no maintained DXVK D3D9 there (below) | best case (Metal through the API) | depends |
+| ARM64 / 64-bit | DXVK is 64-bit clean; the game's 64-bit work is separate (6) | same | same |
+| Plugins | `render_2d` text goes through the engine's `NuQFnt` and 2D queue, so it works on any backend | same | same |
+
+**Rec: (a).** It is the only option whose first picture doesn't depend on a large new component, and the one
+most likely to look like the original. Keep the renderer's D3D9 shape as the "engine API" for now; if a later
+target can't run DXVK (macOS, below; a console), (b) becomes a backend behind d3dCalls.cpp then, with the
+D3D9 build as its reference. Plugins should never see D3D9 objects (plugins.md's
+`bh.render2d` already doesn't).
+
+What DXVK native is today (checked 2026-12-23 in its repository and wiki):
+
+- Upstream builds native libraries for 32-bit Linux as well as 64-bit (`package-native.sh` builds `lib32` with
+  `-m32`); D3D9 is on by default; the library is `libdxvk_d3d9.so.0`, zlib licence. Release 3.2.1 is current
+  (2026-12-08); our nixpkgs has 2.7.1 as `dxvk_2`, built native on Linux (nixpkgs master has `dxvk_3` 3.1.1).
+- Window systems SDL3, SDL2 and GLFW (XCB and Wayland in the tree), chosen at run time by `DXVK_WSI_DRIVER`,
+  which must be set; SDL3 is loaded with `dlopen`. With SDL, an `HWND` is the `SDL_Window *`
+  (`include/native/wsi/native_sdl3.h`), so `pc_hwnd` can simply be the SDL window.
+- Vulkan: 2.7 needs 1.3 with `VK_KHR_maintenance5`; 3.x needs a 1.4 driver plus transform feedback,
+  robustness2 and maintenance6. DXVK itself is compiled for SSE3.
+- **Calling convention:** its native `windows_base.h` defines `STDMETHODCALLTYPE`, `WINAPI` and `__stdcall`
+  as nothing, so its COM methods are plain `cdecl` (Itanium) on i686. Our d3d9_api.h declares every method
+  `__stdcall`; on Linux the compat header must define `__stdcall` away too (as DXVK's does), or every call
+  into DXVK corrupts the stack. Since all code in the Linux exe is ours, making `__stdcall` empty everywhere
+  there is consistent; `__fastcall` stays.
+- **x87:** without `D3DCREATE_FPU_PRESERVE`, DXVK's `SetupFPU` sets 24-bit precision, round to nearest and
+  masked exceptions on the creating thread (`fnstcw`/`fldcw` with clang), as Windows D3D9 does.
+- 3.0 fixed "address space-related crashes in a number of 32-bit D3D9 games": a 32-bit process holding the
+  game's 48 MB of BSS, its heaps, DXVK and a Vulkan driver is tight, so prefer 3.x (a nixpkgs bump or an
+  override of `dxvk_3`).
+- Prior art: Valve's Linux Portal 2 and Left 4 Dead 2 and several console-to-PC ports use DXVK native;
+  among open source releases, Perimeter (GPL-3: D3D9 on DXVK native, SDL2, FFmpeg, a small Wine-derived
+  D3DX subset) and storm-engine (D3D9 on DXVK native, its effects replaced by precompiled shaders);
+  GeneralsX runs C&C Generals' D3D8 through DXVK with FFmpeg movies.
+
+**macOS** has no maintained DXVK D3D9: the DXVK-macOS fork does D3D10/11 only, KosmicKrisp (Mesa's Vulkan
+1.4 on Metal) lacks the transform feedback DXVK 3 requires, and CrossOver runs D3D9 games on wined3d. So a
+macOS port later most likely means (b) as a second backend under d3dCalls.cpp, and then not a rewrite of the
+shaders: MojoShader (zlib) translates SM1-3 bytecode to GLSL, SPIR-V and Metal and runs fx_2_0 effects with
+preshaders over SDL3's GPU API, as FNA3D does. The D3D9 build would be its reference.
+
+### 2.2 D3DX9
+
+DXVK provides `d3d9` only. The game needs, from d3dx9_30 (1.1, 1.9):
+
+| Piece | Calls | Replacement in `bhdx9` | Size |
+|---|---|---|---|
+| Effects: `D3DXCreateEffect`, `D3DXCreateEffectPool`, `ID3DXEffect` (21 methods declared, about 15 used), preshaders, state assignments, parameter blocks shared through the pool | 6 binaries + 1 generated, every material draw | port Wine's `dlls/d3dx9_36/effect.c` and its preshader evaluator to a standalone library over the D3D9 API (it only calls the device) | the largest piece: several thousand lines of Wine code, plus glue for Wine's debug, heap and list macros |
+| `D3DXCompileShader` + `ID3DXConstantTable` | per material key | vkd3d-shader: HLSL to D3D9 bytecode for the 8 profiles; the constant table read back from the `CTAB` comment block | a few hundred lines |
+| `D3DXCreateEffectCompiler` + `CompileEffect` | 1 (faceon) | vkd3d-shader's fx_2_0 output if complete enough; else compile the two entry points and build the one-technique, one-pass effect directly (shadergen's template is fixed) | small |
+| `D3DXCreateTextureFromFileInMemory`, `...Cube...` | 14 sites | DDS only (all the game uses), with the non-Ex defaults (`D3DX_DEFAULT` size, mip levels and filters, managed pool): DXT1-5 kept compressed, 24-bit expanded to X8R8G8B8, the one non-power-of-two image (1024x768) stretched to 1024x1024, and the missing mip levels made (7645 of 8850 images have none, 428 a partial chain): decompress, filter, re-encode DXT. Port Wine's DDS and mip paths (as Perimeter took its texture loader from Wine) rather than write our own | 1000-2000 lines with the DXT encoder |
+| `D3DXCreateFontA` | 1 | an object that only `Release`s (never drawn) | trivial |
+| `D3DXMatrixOrthoLH`, `RotationX`, `Scaling`, `D3DXCreateBuffer` | 5 | D3DX's documented formulas; a heap buffer | trivial |
+
+Evidence that (a) works: the smoke test runs the original exe under Wine with Wine's own `d3dx9_30`
+(docs/running.md), whose effects code is the one we would port and whose `D3DXCompileShader` goes to
+vkd3d-shader. So this game's material shaders, its 6 binary effects and their preshaders already run on that
+code. The faceon effect probably doesn't: Wine's `ID3DXEffectCompiler` is mostly stubs, so under Wine its
+`CompileEffect` likely fails and the game carries on without the effect (a NULL effect is tolerated). The
+Wine smoke references may therefore lack whatever faceon draws; the Windows reference won't.
+
+Faithfulness: vkd3d-shader's bytecode differs from Microsoft's compiler of 2006 (instruction choice,
+precision hints); the results should agree to within rounding, and section 5 compares them. For a stricter
+check, (c) harvests the original's bytecode: run the original under Wine with the redistributable's real
+`d3dx9_30.dll` (in the game's `DirectX_9c_Runtime_aug/Apr2006_d3dx9_30_x86.cab`) and log each
+`D3DXCompileShader` input and output; that gives a per-shader oracle for the smoke route's materials, kept in
+build/scratch only.
+
+vkd3d-shader (LGPL-2.1+, a standalone `libvkd3d-shader` plus the `vkd3d-compiler` CLI; 2.1 of 2026-08-24
+in our nixpkgs and checked in its source):
+
+- HLSL to D3D9 bytecode for every SM1-3 profile the game asks for (`vs_1_1` to `vs_3_0`, `ps_1_1` to `ps_3_0`,
+  both `_2_a`); loops in SM2-3 since 2.0; 2.1 brings its constant table layout closer to fxc's. Still
+  incomplete in places (`hlsl_fixme` paths), so some 2006-era shaders may fail: L2 finds out which.
+- fx_2_0 output is partial: 2.1 writes numeric states and shader objects but not sampler-state initialisers.
+  shadergen's faceon text has `sampler samplerDiffuse = sampler_state { Texture = ...; MinFilter = Linear;
+  ... }` (shadergen_tables.cpp:50), so the faceon effect takes the fallback above: compile its
+  `VertexShader`/`PixelShader` entry points and build the one pass and its sampler states in bhdx9.
+- It also translates d3dbc to SPIR-V (since 1.11, still filling in), which matters for (b) later.
+
+Wine's `effect.c` loads binaries tagged 0xFEFF0901, runs preshaders in `preshader.c`, supports effect pools
+(the game uses one, d3dCalls.cpp:1671) and applies states in `CommitChanges`; its font is GDI-based (we
+stub it). MojoShader's `mojoshader_effects.c` (zlib) parses effects and runs preshaders too, but has no
+pools; it is the better choice only if bhdx9 must avoid LGPL code.
+
+### 2.3 Window, input, threads, timing: SDL3 or raw
+
+| | SDL3 | SDL2 | raw Linux |
+|---|---|---|---|
+| Window, X11 and Wayland, fullscreen modes | yes | yes | two backends to write |
+| DXVK native window system | SDL3 or SDL2 WSI; `HWND` is the `SDL_Window *` | same | GLFW only otherwise |
+| Gamepads with an XInput-like layout, hot plug | `SDL_Gamepad` (and the mapping database) | `SDL_GameController` | evdev + our own mappings |
+| Keyboard scan codes | `SDL_Scancode` (USB HID), one 256-entry table to `DIK_*` | same | evdev codes |
+| Audio device | `SDL_AudioStream` | callback | ALSA/PipeWire |
+| Threads, mutexes, condition variables, timers | yes (portable to Windows and macOS) | yes | pthreads, `clock_gettime` |
+| Windows and macOS | yes, so the same layer runs in the Windows portable flavour | yes | no |
+
+**Rec: SDL3** (3.4.16 in our nixpkgs, also for i686). SDL2 in nixpkgs is now sdl2-compat over SDL3 anyway.
+Raw APIs buy nothing for a 2006 game and lose the Windows test path. Threads can use SDL3's (portable) or
+pthreads (Linux only); SDL3's, so the shims run on Windows too.
+
+SDL3 notes: stable is 3.4.22 (2026-12-01), our nixpkgs has 3.4.16. Distributions ship it for i386, but
+upstream CI has no 32-bit Linux job, so the i686 build is a less-travelled path. Audio is
+`SDL_AudioStream`s bound to a device, which SDL mixes; no 3D. Gamepad buttons are positional (`SOUTH`,
+`EAST`, ... = Xbox A, B, ...), which matches XInput's. `SDL_Scancode` is the USB HID usage. The GPU API takes
+SPIR-V, DXBC (SM 5.1), DXIL, MSL or WGSL, and SDL_shadercross compiles only SM 5.1/6 HLSL, never SM1-3: (b)
+on SDL_GPU needs a bytecode translator (vkd3d-shader or MojoShader).
+
+### 2.4 Audio
+
+The game's needs (1.7): mono and stereo 16-bit PCM samples, 64 voices with volume in hundredths of a dB,
+pitch, looping and stop, head-relative positions used only to pan, two streams with position notifications,
+and the movie audio. Options:
+
+- **(a) Our own mixer** on one SDL3 audio stream (44.1 kHz stereo float), behind a DirectSound 8 shim
+  (`IDirectSound8`, `IDirectSoundBuffer(8)`, `IDirectSound3DBuffer`, `IDirectSound3DListener`,
+  `IDirectSoundNotify`: about 25 methods). Per voice: linear-interpolated resampling for `SetFrequency`,
+  gain from millibels, a pan law from the head-relative direction. Notifications fire as the mixer's read
+  position passes them. In tests the mixer runs without a device, at a fixed step, and can write the mix to a
+  WAV: deterministic, which the replay harness needs. About 1000-1500 lines with the shim.
+- **(b) OpenAL Soft** under the same shim (sources for voices, `AL_SOURCE_RELATIVE`, `AL_PITCH`, buffer
+  queues for streams): real 3D panning (and HRTF) for free, but another LGPL dependency with its own threads
+  and output timing, and harder to run deterministically. DSOAL is this design as a drop-in `dsound.dll`.
+- **(c) miniaudio** (public domain, one header): a capable mixer and device layer, but it duplicates SDL3's
+  device and adds little over (a) for this load.
+
+**Rec: (a).** What DirectSound's software 3D does with a head-relative position and no distance attenuation
+is a stereo pan by azimuth; the pan law is the one thing to match, by capturing the Windows build's output
+for a few positions (5.4). Bink audio feeds the same mixer as a third stream.
+
+Notes: OpenAL Soft (LGPL-2+) has head-relative sources and `AL_SOFT_deferred_updates`, DirectSound's
+`CommitDeferredSettings` model; DSOAL is a Windows `dsound.dll` only. Wine's dsound is its own mixer over
+mmdevapi, not reusable outside Wine (its 3D panning is adapted from OpenAL Soft's). isle-portable's shims
+replace DirectSound with SDL3 plus miniaudio.
+
+### 2.5 Bink 1
+
+The game uses 11 functions and 4 fields (1.8). **Rec:** a `binkw32`-shaped library on FFmpeg's libavformat
+(`bink` demuxer) and libavcodec (`bink` video, `binkaudio_rdft`/`_dct`), LGPL-2.1+, dynamically linked:
+
+- `BinkOpen` opens the file (through the path layer, 2.7), picks audio track `bink_soundtrack`, and fills the
+  four fields; `BinkDoFrame` decodes; `BinkCopyToBufferRect` converts YUV 4:2:0 to the requested surface type
+  (BGRA, 32-bit) into the locked texture (match Bink's conversion matrix: compare a frame against
+  `binkw32.dll`'s under Wine, 5.4); `BinkWait` answers from the audio clock (or the frame clock when muted),
+  `BinkNextFrame`/`BinkGoto` step and seek, `BinkSetVolume` sets the movie stream's gain in the mixer.
+- `BinkSetSoundSystem`/`BinkOpenDirectSound` become no-ops that remember the mixer.
+- The Windows native build keeps `binkw32.dll` (ours to load, not to ship); the portable flavour on Windows
+  uses the FFmpeg one, so both paths are tested on one machine.
+- Option (b), converting the movies at install time (to VP9/Opus, say), removes FFmpeg from the game but adds
+  an install step and a second decoder anyway; not worth it for four files.
+
+FFmpeg's demuxer takes Bink 1 revisions b, f, g, h, i and k (Bink 2 is not implemented); the decoder has
+revision-dependent paths around `i`, alpha planes, and audio as `binkaudio_rdft` or `_dct` per track (up to
+256 tracks); all three files are LGPL-2.1+. Since 2022 `--enable-decoder=bink,binkaudio_rdft,binkaudio_dct
+--enable-demuxer=bink` pulls in only blockdsp, hpeldsp and rdft, so a minimal build is small. GeneralsX and
+Perimeter play their movies through FFmpeg.
+
+### 2.6 Music (.ogg and .wgt)
+
+`WavReader::Open` (nusound.cpp:1368) reads RIFF/WAVE. In the port's file shim, opening `X.wgt` that doesn't
+exist tries `X.ogg` and serves decoded PCM through the same `ReadFile`/`SetFilePointer` calls (a decoded WAVE
+image in memory, or streaming with a synthetic header). stb_vorbis or libvorbisfile (BSD-3) both decode at
+run time; **rec: stb_vorbis** (MIT or public domain, one file, no new library; it lacks floor 0, used only by
+pre-2004 encoders: check the game's files once, else libvorbisfile). A `.wgt` from a Windows install still
+wins, so a converted install behaves exactly as on Windows.
+
+### 2.7 Files, paths, saves, config
+
+- **Paths:** one function, `bh_path_native()`, used by the `fopen` and `CreateFileA` shims and the Bink
+  opener: `\` to `/`, then a case-insensitive lookup of each component under the game folder (cached per
+  directory), so `Movies\files_EFIGSD\...` and the dat's own names work on a case-sensitive file system. On
+  Linux `fopen` is redirected only in game TUs (a force-included `#define fopen bh_fopen`), not in the shims.
+- **User folder:** `SHGetFolderPathA(CSIDL_LOCAL_APPDATA)` returns `$XDG_DATA_HOME` (default
+  `~/.local/share`), so saves land in `~/.local/share/TTales/<title>/savegame_N/`; `BH_USER_DIR` overrides it.
+  The save files are raw structs: with the layout of 4.3 they are byte-compatible with Windows saves.
+- **Registry:** `RegOpenKeyExA` fails, so the language stays US English unless `nuconfig.txt` or a
+  command-line option sets it; a `BH_LANGUAGE` variable can stand in for the installer's key.
+- **Writes into the game folder:** `nuconfig.txt` is read from the current directory and written to the user
+  folder, but `Mappings.dat` and the per-config `.dat`/`.txt` are written with flags 0, into the current
+  directory (pcapi.cpp:429, 537, 562), which on Vista went to the VirtualStore. The path layer does the same:
+  a write outside the user folder goes to a mirror under it, and reads look there first. The game folder
+  can then stay read-only.
+
+## 3. Structure
+
+### 3.1 Shims, the engine's seam, or both
+
+| | (a) API shims | (b) engine seam (`*/sdl` files) | (c) both, by subsystem |
+|---|---|---|---|
+| Decompiled files | unchanged | replaced in the port build: pcapi.cpp's input logic (about 2600 lines), nusound.cpp (1975) and dsplay_bink.cpp (1181) rewritten or copied | unchanged except a few `#if` |
+| Logic copies while matching goes on | one | two (the matched file and the port's) | one |
+| Fidelity | the original's logic runs; only the OS is emulated | ours | the original's logic |
+| Testable against the real thing | yes: swap the shim for the real DLL on Windows/Wine | only end to end | yes |
+| Fit | good for COM-style libraries with documented semantics; poor for `WinMain`, the window and `WindowProc` | good for the entry point and window | each where it fits |
+
+**Rec: (c).** It is also what the LEGO Island port did: isle-portable's "miniwin" shims `windows`,
+`ddraw`, `dsound` and `d3drm` on SDL3 and miniaudio, under the decompiled source. Concretely:
+
+- **Shims** (port/shim/): kernel32 subset (files, threads, events, critical sections, `Sleep`, performance
+  counter, `GetTickCount`, affinity no-ops, `GlobalMemoryStatus`, module and version queries, `LoadLibraryA`
+  returning NULL), user32 subset (`MessageBoxA` through SDL, `GetSystemMetrics`, `SystemParametersInfoA`
+  no-ops, `SetCursor`, `MoveWindow`/`AdjustWindowRect` on the SDL window), ole32/oleaut32/shell32/advapi32
+  "not available" answers plus `SHGetFolderPathA`, `timeGetTime`, DirectSound 8 (2.4), DirectInput 8 and
+  XInput (2.3: SDL gamepads appear as XInput ports 0-3, other joysticks as DirectInput devices, keyboard and
+  mouse as `GUID_SysKeyboard`/`GUID_SysMouse` with SDL relative mouse motion), Bink (2.5), and bhdx9 (2.2).
+- **Port files** (port/sdl/): the entry point (`main` calling what `WinMain` does, minus the Windows-only
+  settings), `CreateGameWindow` (an SDL window whose pointer is `pc_hwnd`, which DXVK takes as the
+  `HWND`), the event pump in place of `PCProcessMessages`/`WindowProc` (focus to `pc_app_active`, close,
+  device changes to `ScheduleRescan`), and `CpuDetectFeatures` (`__get_cpuid`; SSE assumed on Linux).
+- **`#if` seams** in src/ (allowed by the gate; each checked with build.py, reccmp and regress.py, as
+  clang1 did): around `WinMain`, `CreateGameWindow`, `WindowProc` and `PCProcessMessages` in pcapi.cpp
+  (whole functions, `// FUNCTION:` marker inside the `#else` side), cpuid.cpp's `__try`, the 20
+  `alternatename` pragmas, and the windows.h includes (d3d9_api.h, nushader.h, nuapi.c and the pc/ files
+  pick up `port/include/windows.h` on Linux simply by include path: no source change).
+
+Later, once the matching gate is lifted, any shim can be inlined into its caller (nusound.cpp calling the
+mixer directly, say); nothing in this plan makes that harder.
+
+### 3.2 The tree
+
+`tools/build.py` compiles every `.c`/`.cpp` under src/ (`SRC.rglob`), so new port code must live outside
+src/ (or build.py must learn to skip a folder; `tools/` is not this unit's to change):
+
+```
+port/
+  include/        windows.h, mmsystem.h, dsound.h, dinput.h, xinput.h, shlobj.h for non-Windows targets:
+                  only the types, constants and functions the game uses; layouts asserted
+  shim/           kernel32.c, user32.c, ole.c, shell.c, dsound.c, dinput.c, xinput.c, path.c
+  mixer/          the audio mixer (2.4)
+  bink/           the Bink API on FFmpeg (2.5)
+  bhdx9/          effect.c, preshader.c (from Wine), compile.c (vkd3d-shader), dds.c, math.c
+  sdl/            main.c, window.c, events.c, cpu.c (the port files of 3.1)
+  test/           layout asserts, shim unit tests, screenshot and state-hash helpers
+```
+
+`port/include` is on the include path only for non-Windows targets, ahead of the system headers.
+
+### 3.3 Builds
+
+| Build | Compiler | Platform | D3D9 | D3DX | Movies | Purpose |
+|---|---|---|---|---|---|---|
+| matching | MSVC 7.1 (build.py) | Win32 | d3d9.dll | d3dx9_30.dll | binkw32.dll | reccmp, counting; never changes |
+| Windows native | clang-cl (CMake) | Win32 | d3d9.dll | d3dx9_30.dll | binkw32.dll | M5; the reference for the port |
+| Windows portable | clang-cl (CMake) | SDL3 + shims, per subsystem | d3d9.dll or DXVK's | either | either | A/B of one subsystem at a time, under Wine and Windows |
+| Linux | clang, i686-linux-gnu (CMake) | SDL3 + shims | DXVK native | bhdx9 | FFmpeg | M6 |
+
+The Windows portable switches are CMake options (`BH_PLATFORM=win32|sdl`, `BH_D3DX=system|bhdx9`,
+`BH_FMV=bink|ffmpeg`, `BH_AUDIO=dsound|mixer`); Linux has one value for each. `BH_PLUGINS` (plugins.md) is
+orthogonal. The Windows portable flavour links SDL3 and FFmpeg as DLLs through import libraries made from
+`.def` files (tools/implib.py already does this for the system DLLs): SDL3 itself can't be built against
+the 2003 Platform SDK our clang-cl build uses, but its prebuilt DLL's C ABI is plain `cdecl`, and its public
+headers need only C99 types, which clang's own `stdint.h` supplies (to be checked).
+
+## 4. Build
+
+### 4.1 CMake for i686 Linux
+
+A second toolchain file beside cmake/clang-cl-i686.cmake (`cmake/clang-linux-i686.cmake`), the same
+`CMakeLists.txt` and `cmakegen.py` file list:
+
+- `clang --target=i686-unknown-linux-gnu`, with glibc and libstdc++ from `pkgsi686Linux` (sysroot or
+  `-isystem`/`-L` from the nix shell), `-march=pentium4 -mfpmath=sse` (the clang-cl build's SSE2 code, so
+  both clang builds round alike; plain x87 would keep 80-bit intermediates, unlike either Windows build).
+- The language flags of docs/clang.md that aren't cl-spelled: `-fms-extensions -fms-compatibility`
+  (GenWeapon.cpp's gotos; the shader manager view casts that failed clang1's pass), `-fwrapv`,
+  `-fno-delete-null-pointer-checks`, `-fno-strict-aliasing` (cl has no type-based alias analysis),
+  `-fno-threadsafe-statics`, `-std=gnu89`/`gnu++98`-ish dialects with the C89 implicit-declaration warning.
+- `-malign-double -mms-bitfields` on the decompiled source only (4.3), force-included
+  `port/include/bh-linux.h`: `__stdcall` defined away (2.1), `__int64`, the `fopen` redirect, the
+  `alternatename` stand-ins.
+- Link: `-m32`, `lld` or GNU ld, `-lSDL3 -lavformat -lavcodec -lavutil -lvkd3d-shader -ldxvk_d3d9`, plus `-lm
+  -lpthread`. DXVK native's `libdxvk_d3d9.so` exports `Direct3DCreate9`.
+- `cmakegen.py`'s cl-to-clang flag table needs a GNU-driver column; `/Od` for nuwin32 maps to `-O0`, `/Op` to
+  nothing (as on clang-cl), `/GS` to `-fstack-protector` or nothing.
+
+### 4.2 Nix
+
+Our nixpkgs (b4fd65b1) has everything; what's cached (cache.nixos.org metadata, nothing downloaded):
+
+| Package | i686 version | i686 in the cache | i686 size (closure) | x86_64 size (closure) |
+|---|---|---|---|---|
+| `glibc` | 2.44 | in the local store | 37 MB | |
+| `sdl3` | 3.4.16 | no: built locally | | 5.0 MB (1.0 GB) |
+| `dxvk_2` (native on Linux: SDL2/SDL3/GLFW WSI in its package.nix) | 2.7.1 | no: built locally | | 24 MB (1.0 GB) |
+| `vkd3d` | 2.1 | no: built locally | | (41 MB) |
+| `ffmpeg-headless` (lib output) | 9.0.1 | yes | 31 MB (273 MB) | (320 MB, bin) |
+| `mesa` (lavapipe, llvmpipe) | 26.2.3 | yes | 295 MB (1.05 GB) | 288 MB (1.12 GB) |
+| `vulkan-loader` | 1.4.357 | yes | 0.8 MB (38 MB) | in the local store |
+| `openal-soft` (if 2.4 (b)) | 1.24.3 | yes | 3.1 MB (566 MB) | |
+| `libvorbis` (if 2.6 libvorbisfile) | 1.3.7 | yes | 0.9 MB (38 MB) | |
+
+The closures overlap heavily (X11, Wayland, PipeWire, LLVM); the i686 set is likely 1.5-2 GB in all, with
+11 GB free in the store today. sdl3, dxvk_2 and vkd3d for i686 build from source on first use (SDL3 and
+vkd3d in minutes; DXVK's meson build longer). A `devShells.linux32` beside the default shell keeps the
+current shell's size unchanged.
+
+### 4.3 Struct layout
+
+i386 SysV aligns `double` and `long long` to 4 inside structs; cl aligns them to 8, and lays out bit-fields
+its own way. The layouts matter more than usual here:
+
+- data files are loaded in place and fixed up (6), and saves are raw structs;
+- 36 accesses in 12 files read fields by raw offset (`((char *)mtl)[0xfc]`, `MTL_U(0xb8)`);
+- the layout checks (`typedef char chk[...]`) assert cl's offsets throughout.
+
+Members found that differ without the flags: `unsigned __int64` in creature.h (`m_KnowsAbout` 0x18,
+`ai_knows_about` 0x180, `ai_typemask` 0x1b0), creaturemgr.h (`m_LOSTable[48]` at 0xdf8), aisys.h's `u64`
+(AIPACKET; clang1 saw `AIPACKET::pathinfo` move), numtl.h's `double align` union in `NUSHADERMTLDESC`,
+pcdisplay.h's `LARGE_INTEGER`s and d3d9_api.h's `D3DADAPTER_IDENTIFIER9::DriverVersion`. Bit-fields are
+everywhere (aisys.h 75, numtl.h 70, creature.h 56, shootable.h 48, nugscn.h 47, guimaker.h 38, ...); most
+are same-type runs, where both rules agree, but not all were checked.
+
+**Rec: decision 9 (b).** Compile the decompiled source with `-malign-double -mms-bitfields`, which gives
+cl's rules by construction, and never the platform layer, which calls glibc, SDL3, DXVK and FFmpeg with their
+own structs (`-malign-double` changes glibc's `struct stat64`, `fpos_t` and others). Structs that cross the
+boundary are the D3D9 ones (all `DWORD`/`UINT`/pointers, except `D3DADAPTER_IDENTIFIER9`, whose
+`DriverVersion` sits at 1056 either way but whose size pads to 1104 instead of 1100: DXVK writes 1100 bytes
+into it, which is safe) and the shims' own; `port/test/layout.c` asserts each one's size and offsets from both
+sides. A build-time check that no game TU calls a glibc function taking an affected struct (none do today:
+the game's libc use is `stdio`/`string`/`stdlib`/`math`) keeps it so.
+
+### 4.4 What the port needs from M4
+
+The data stubs (pc_effect_*_data, nu_shader_source and the other zero-filled tables in src/stubs) must hold
+the original's bytes before anything renders; however M4 provides them (extracted from the user's
+Bionicle.exe at build time, presumably), the Linux build takes them the same way.
+
+## 5. Testing on Linux
+
+### 5.1 Headless
+
+- Xvfb plus Mesa's lavapipe (Vulkan, software) for DXVK: `VK_DRIVER_FILES` (or `VK_ICD_FILENAMES`) pointing
+  at `lvp_icd.i686.json` from `pkgsi686Linux.mesa`; no GPU needed, as the smoke test uses llvmpipe today.
+- The port starts windowed in tests (a `BH_WINDOWED` variable or the config's video mode): Xvfb can't change
+  modes, which is why rungame needs a Wine virtual desktop today.
+- The game pauses while `pc_app_active` is 0 (nuapi.c:58): the event pump treats an Xvfb window as focused,
+  or a test variable forces it.
+- Input by script: a `BH_INPUT_SCRIPT` file of timed key and pad events fed into the DirectInput/XInput
+  shims, the port's equivalent of xdotool in rungame.
+
+Mesa 26.3's feature list has lavapipe complete for Vulkan 1.4, including every extension DXVK 3 requires,
+and llvmpipe at OpenGL 4.6. DXVK picks a CPU device when no GPU is present. Mesa's own CI replays D3D9
+traces through DXVK on lavapipe and compares image checksums: the precedent for 5.3. Not found: reports of
+DXVK native (rather than DXVK under Wine) on lavapipe under Xvfb. The port sets `DXVK_WSI_DRIVER=SDL3`
+itself before `Direct3DCreate9`.
+
+### 5.2 Screenshots
+
+In-process rather than `xwd`: at `Present`, every N frames or at scripted frames, `GetRenderTargetData` of
+the back buffer into a system-memory surface, written as PNG. The same code runs in every clang build (Windows
+native and portable too), so screenshots compare across builds without window-system differences.
+
+### 5.3 Comparing against Windows
+
+One variable at a time, all on this machine:
+
+1. **The original as reference:** Bionicle.exe under Wine with DXVK's Windows `d3d9.dll` on lavapipe (instead
+   of WineD3D on llvmpipe) gives reference frames from the same rasterizer the Linux build will use.
+2. **Windows native clang build** under the same Wine + DXVK: the compiler's effect alone.
+3. **Windows portable flavour**, one switch at a time (`BH_AUDIO`, `BH_FMV`, `BH_PLATFORM`, `BH_D3DX`): each
+   shim's effect alone.
+4. **Linux build** on lavapipe: the Linux toolchain and ABI's effect alone, against 3 with everything
+   switched.
+
+Between 3 and 4 the pixels should match exactly (same DXVK, same lavapipe, same shader bytecode); between 1
+and 2 they match where the clang build's floats do (docs/clang.md). The **replay harness** (plugins.md 7.3:
+recorded pads at `NuPadRead`, a fixed step at `NuFrameEnd`, `multithreaded = 0`, seeded random numbers, a
+per-frame state hash) runs in 2-4 and reports the first frame whose hash differs; the original (1) can be
+replayed through the hook DLL hooking the same two functions. tools/smoke.py's checkpoints carry over with a
+`--linux` runner.
+
+### 5.4 Component checks
+
+- **Shaders:** log every `D3DXCompileShader` source; compile with vkd3d-shader and with the real
+  `d3dx9_30.dll` under Wine; compare constant tables exactly and outputs on lavapipe by rendering a test quad
+  per shader (2.2 (c)).
+- **Effects:** load the 6 binary effects and the faceon text in bhdx9, in Wine's d3dx9 and in the real
+  `d3dx9_30.dll` under Wine; compare parameter lists, technique and pass state assignments, and preshader
+  results for sampled inputs.
+- **Textures:** every DDS in `bionicle.dat` through bhdx9 and the real `d3dx9_30.dll` (under Wine), comparing
+  the generated mip levels (decoded) within a tolerance.
+- **Audio:** the mixer's offline mode writes the mix of a scripted sequence (one-shots, loops, pitch, pan
+  sweeps, a stream) to WAV; the same sequence through the DirectSound shim on Windows and through real
+  DirectSound (Wine's, and Windows when available) gives the pan law and volume curve to match.
+- **Movies:** frame N of each movie from FFmpeg vs `binkw32.dll` under Wine, compared as images (colour
+  conversion), and the audio track sync.
+- **Input:** a table test that every `DIK_*` the default and saved mappings use has an SDL scan code.
+
+## 6. 64-bit later
+
+Not designed here; what the choices above do to it:
+
+- **Helps:** SDL3, DXVK, vkd3d-shader and FFmpeg are 64-bit first; the shims define Win32 types by size
+  (`DWORD` = `uint32_t`, `LONG` = `int32_t`, never `long`), so they don't change meaning under LP64; bhdx9 is
+  ours to keep 64-bit clean.
+- **The game's own blockers, unchanged by this plan:** data files loaded in place with 32-bit offsets fixed up
+  into pointer fields (about 20 routines: `ANI_FixUpAddrs` (nuanimv3.c), `NuAnimData2Fixup` (nuanim.c),
+  `NuGHGFixup`/`NuGHGFixupGobj` (nuhgobj.c), `NuGCutSceneFixUp` and its trigger, rigid and locator systems
+  (gcutscn.c), `FixUpCreatureData` (creaturedata.cpp), `charbaseRelocateCharDef` (charbase.cpp),
+  `charvfxFixup`, `charsfxFixup`, `charptlFixup`, `FixupVFX` (download.cpp), `FixUpAnims` (GenWeapon.cpp),
+  `MemStateFixUpWeapon` (profile.cpp), and the loaders' inline `base + offset` in nugscn.c); raw-offset
+  field accesses (4.3); `__asm` in 22 files; `unsigned int` sizes in `operator new`; 8 `long`s in headers;
+  saves as raw structs.
+- **Hurts slightly:** decision 9 (b) ties the i686 layout to cl's rules; on x86-64, SysV already aligns 8-byte
+  types to 8, so the flags go away and the pointer-size problem replaces them.
+- **macOS:** the shims, the mixer, bhdx9's loaders and SDL3 carry over; rendering needs (b) as a second
+  backend (2.1); ARM64 also needs the `__asm` blocks in C and 64-bit.
+
+## 7. Staging
+
+Sizes: S = a worker session (about 2 hours), M = about a day, L = several days. The units assume M4's exe
+boots and M5's clang-cl exe at least starts; L0-L2 can begin before M5 plays.
+
+**L0: it links (S-M each).**
+1. Toolchain and nix: `cmake/clang-linux-i686.cmake`, a `linux32` dev shell, `cmakegen.py`'s GNU flag column.
+2. `port/include`: the Windows, DirectSound, DirectInput, XInput and Bink declarations the game uses, from
+   the inventory (1.1, winapi-by-area.txt); layout asserts against cl's sizes.
+3. The compiler items: `alternatename` stand-ins, cpuid.cpp's `__try` seam, the inline keeper, the two
+   Itanium layout checks; `-malign-double -mms-bitfields` split by target.
+4. Every shim as a stub that logs and fails. **Done when:** all 548 TUs compile for i686 Linux, the exe
+   links, starts, logs its way to `PCInitGraphicsCaps` and exits on the missing device.
+
+**L1: the first picture (M each).** The smallest visible milestone: an SDL window and the first intro movie.
+5. `port/sdl`: entry point, window (`pc_hwnd` = the `SDL_Window *`), event pump; kernel32 shim for real
+   (files and `bh_path_native`, threads, events, critical sections, time, `Sleep`).
+6. DXVK native linked; `Direct3DCreate9` and device creation windowed on lavapipe under Xvfb.
+7. Bink on FFmpeg, video only (no audio yet).
+8. bhdx9's trivial parts (matrices, buffer, font stub), `D3DXCreateEffect` failing cleanly
+   (`PCEFFECT::Begin` checks for a NULL effect, d3dCalls.cpp:2052) and `D3DXCompileShader` failing with an
+   error buffer (the caller reads `errors` unconditionally, nushaderobject_pc.cpp:221). **Done when:** the
+   Eidos/TT logo movie plays in a window on Linux and an in-process screenshot shows it, then the game runs on
+   until it needs an effect.
+
+**L2: the title screen (L, M, M-L, M).**
+9. bhdx9 effects: Wine's effect runtime and preshaders ported (L).
+10. bhdx9 `D3DXCompileShader` + constant tables on vkd3d-shader, and the faceon effect compiler (M).
+11. bhdx9 textures: Wine's DDS path, mip generation with DXT re-encoding, the power-of-two stretch (M-L).
+12. DirectInput keyboard and mouse shim (M). **Done when:** loading screen and "Press any button", and a key
+    press reaches the main menu.
+
+**L3: sound (M, M).**
+13. The mixer and the DirectSound 8 shim (voices, 3D pan, notifications, offline mode).
+14. Streams: `.wgt`, or `.ogg` through stb_vorbis; Bink audio into the mixer.
+
+**L4: playable (M each).**
+15. XInput and DirectInput joysticks on SDL gamepads; `DIK` table test; hot plug.
+16. User folder, saves, `nuconfig.txt`, `Mappings.dat`; the registry and COM "not available" paths.
+17. smoke.py on the Linux exe (headless, scripted input, screenshots). **Done when:** the gameplay smoke
+    route passes its checkpoints on Linux.
+
+**L5: equivalence (M each).** 18. DXVK-on-Wine reference runs of the original (5.3, step 1). 19. The Windows
+portable flavour and the per-subsystem A/B. 20. Shader and effect comparisons (5.4). 21. Replay comparison
+Linux vs Windows once the replay harness exists.
+
+About 20 units: 4 at S-M for L0, 4 M for L1, two L-sized and two M for L2, then 2-4 M per later stage.
+
+## 8. Not checked
+
+- No code was built: the Linux flags, layouts and link above are from clang1's syntax pass and reading, not
+  from a compile of the port.
+- Whether vkd3d-shader compiles every material permutation the game builds (only that Wine's d3dx9 runs the
+  smoke route), and how close its bytecode is to Microsoft's.
+- How much of Wine's effect.c the game's effects need (state assignment types, preshader opcodes): the
+  binaries were only scanned for chunk names.
+- DirectSound's actual pan law for head-relative 3D buffers, and Bink's YUV conversion matrix.
+- D3DX's exact mip generation for DDS files without a full chain (filter, DXT re-encoding) and its
+  non-power-of-two stretch: inferred from its documented defaults, to be compared (5.4).
+- Whether Wine's d3dx9 renders the faceon effect (its effect compiler is mostly stubs): what the Wine smoke
+  references show there.
+- Whether `pkgsi686Linux.dxvk_2`, `sdl3` and `vkd3d` build (not in the binary cache, so their sizes are
+  unknown); whether DXVK native runs on lavapipe under Xvfb (no report found).
+- Whether SDL3's public headers compile against the 2003 Platform SDK (the Windows portable flavour).
+- The floor type of the game's `.ogg` files (stb_vorbis lacks floor 0).
+- The Windows portable flavour's DLL sources (prebuilt SDL3 and FFmpeg for Windows): not looked up.
+- What `GameSystem`'s own recorder (`RecActive`, gamesys.cpp) does, for the replay harness.
