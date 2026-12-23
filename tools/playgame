@@ -242,7 +242,7 @@ def supervise(args):
                 f"--exe {args.exe}\n")
 
     state = {"supervisor": os.getpid(), "state": "starting", "exe": args.exe, "started": time.time(),
-             "timeout_min": args.timeout}
+             "timeout_min": args.timeout, "owner": args.owner}
     SESSION.write_text(json.dumps(state))
     stopping = {"why": None}
 
@@ -352,13 +352,19 @@ def supervise(args):
 
 # ---------------------------------------------------------------- commands
 
+def caller_owner():
+    """Who is calling: $PLAYGAME_OWNER, else the working directory (each workspace has its own)."""
+    return os.environ.get("PLAYGAME_OWNER") or os.getcwd()
+
+
 def cmd_start(args):
     PLAY.mkdir(parents=True, exist_ok=True)
     if not GAME.is_dir():
         die(f"{GAME} missing: run tools/rungame setup in the main tree first")
     s = load_session()
     if s and alive(s.get("supervisor")) and s.get("state") in ("starting", "running"):
-        die(f"a session is already running (pid {s['supervisor']}, {s.get('exe')}); tools/playgame stop")
+        die(f"a session is already running (pid {s['supervisor']}, {s.get('exe')}, owner {s.get('owner')}); "
+            "wait for it to end and retry (never stop another agent's session)", 75)
     exe = Path(args.exe).resolve() if args.exe else GAME / "Bionicle.exe"
     if not exe.is_file():
         die(f"{exe}: no such exe")
@@ -377,7 +383,7 @@ def cmd_start(args):
         exe = copy
     SESSION.unlink(missing_ok=True)
     cmd = [sys.executable, str(Path(__file__).resolve()), "_supervise", "--exe", str(exe),
-           "--timeout", str(args.timeout)] + (["--wait"] if args.wait else []) + \
+           "--owner", caller_owner(), "--timeout", str(args.timeout)] + (["--wait"] if args.wait else []) + \
           (["--sound"] if args.sound else []) + ["--", *args.game_args]
     inh = os.environ.get("BH_GAME_LOCK_FD")
     with open(SUPLOG, "a") as sl:
@@ -587,6 +593,8 @@ def describe(s):
         st = "dead (supervisor gone)"
     t = time.time() - s.get("started", time.time())
     out = f"{st}: {s.get('exe')}; up {t:.0f}s"
+    if s.get("owner"):
+        out += f"; owner {s['owner']}"
     if s.get("display"):
         out += f"; Xvfb {s['display']}"
     if s.get("crashed") or (CRASHLOG.exists() and CRASHLOG.stat().st_size):
@@ -616,6 +624,10 @@ def cmd_stop(args):
     if not s:
         print("no session")
         return
+    if s.get("state") in ("starting", "running", "stopping") and alive(s.get("supervisor")) \
+            and s.get("owner") != caller_owner() and not args.force:
+        die(f"the session belongs to {s.get('owner')}, not {caller_owner()}: not stopping it. "
+            "Set PLAYGAME_OWNER to the value you started it with, or --force only for an abandoned session.")
     pid = s.get("supervisor")
     if alive(pid) and s.get("state") != "ended":
         os.kill(pid, signal.SIGTERM)
@@ -645,6 +657,7 @@ def main():
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("_supervise")
     p.add_argument("--exe", required=True)
+    p.add_argument("--owner", default="")
     p.add_argument("--wait", action="store_true")
     p.add_argument("--sound", action="store_true")
     p.add_argument("--timeout", type=float, default=120)
@@ -674,7 +687,8 @@ def main():
     p.add_argument("--all", action="store_true")
     p.add_argument("--crash-lines", type=int, default=150)
     sub.add_parser("status")
-    sub.add_parser("stop")
+    p = sub.add_parser("stop")
+    p.add_argument("--force", action="store_true", help="stop a session another owner started (abandoned only)")
     args = ap.parse_args()
     if args.cmd == "_supervise":
         sys.exit(supervise(args))
