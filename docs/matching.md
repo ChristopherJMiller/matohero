@@ -7375,6 +7375,16 @@ New tools:
   order differences, 23 renamings it can't prove (saves through a callee, pushes paired crosswise, a
   register a callee or the original's callers may read) and 8 address-taken callbacks whose eax or edx
   differs at the ret (2026-12-23).
+  **The hook DLL hooks only what is counted** (Chris's decision, 2026-12-23, "Align with the rule";
+  unit h01). Every `progress.py` run writes `build/counted.json`, the counted functions stamped with
+  the report it counted (its sha256 without reccmp's per-run timestamp); `tools/hook.py` hooks a
+  function that isn't exact only when it is listed there, and refuses to build from a missing or
+  stale list (`tools/smoke.py` recounts first when the list is stale). So what this check rejects
+  runs as the original's code until it is proven: 38 functions on 2cdc7484 (the 40 less
+  `fnGUIWindowAlign` and `fnGUIWindowVAlign`, which reccmp scores partial and were never hooked),
+  6402 -> 6364 hooked. It is the intersection with the old rule: functions counted only through
+  dfequiv on a partial reccmp score stay unhooked. Exact functions are hooked whatever the list
+  says, as it leaves out reccmp's library entries (18 hooked exact ones: std:: and D3DX header code).
   Tests: `tools/relocsafe_test.py` (85 cases: real hunks, the audits' constructed cases, each run
   on both sides under unicorn when it was built); the audits' fuzzers (build/scratch/audit/) found no
   accepted function that executes differently in the final runs (fuzzC 80000 pairs, cgfuzz

@@ -17,6 +17,10 @@ Checkpoints compare screenshots (640x480 corner the game draws into) against ref
 in build/smoke-ref/ (made by `--original --update-ref`, the unhooked exe) by mean absolute
 pixel difference on a 64x48 reduction, and against simple conditions (a level frame
 is not blank; the HUD hearts are there).  Exit status 0 = all pass.
+
+A hooked run first makes sure the main tree's build/counted.json, what tools/hook.py may hook,
+counts the current build, and reruns tools/progress.py --no-write (about 8 minutes) when it
+doesn't (refresh_counted; its output in OUT-counted.log).
 """
 import argparse
 import json
@@ -352,6 +356,41 @@ def shim_main(argv):
 # --------------------------------------------------------------------------------------
 # the runner
 # --------------------------------------------------------------------------------------
+def refresh_counted(logpath):
+    """tools/hook.py hooks only the functions tools/progress.py counts, from build/counted.json, and
+    refuses a list written from another build/report.json (Chris's decision, 2026-12-23, "Align with
+    the rule"). Build and run reccmp in the main tree as the install will, outside the game lock,
+    and recount (tools/progress.py --no-write, about 8 minutes) only when the list is stale.
+    Returns None, or what failed."""
+    sys.path.insert(0, HERE)
+    import progress
+    report = os.path.join(ROOT, "build/report.json")
+    counted = os.path.join(ROOT, "build/counted.json")
+    os.makedirs(os.path.dirname(logpath), exist_ok=True)
+    with open(logpath, "w") as f:
+        def run(*cmd):
+            f.flush()
+            return subprocess.run(list(cmd), cwd=ROOT, stdout=f, stderr=subprocess.STDOUT,
+                                  stdin=subprocess.DEVNULL).returncode
+        for i in range(4):  # another build can hold build/Bionicle.exe (LNK1104), as in run_route
+            if run("tools/build.py") == 0:
+                break
+            time.sleep(40)
+        else:
+            return "tools/build.py failed (see %s)" % logpath
+        if run("tools/reccmp", "reccmp", "--target", "BIONICLE", "--silent", "--json", report):
+            return "reccmp failed (see %s)" % logpath
+        _, why = progress.read_counted(json.load(open(report)), counted)
+        if why is None:
+            print("counted list fresh:", counted)
+            return None
+        print("%s: running tools/progress.py --no-write (about 8 minutes)" % why, flush=True)
+        if run("tools/progress.py", "--no-write"):
+            return "tools/progress.py --no-write failed (see %s)" % logpath
+    _, why = progress.read_counted(json.load(open(report)), counted)
+    return why and "after tools/progress.py --no-write: " + why
+
+
 def run_route(route, out, hooked=True, also="", skip="", scale=1.0, timeout=900):
     """One run of `route` under the game lock.  Returns the rungame exit status.  `timeout`
     bounds the whole run (game lock, hook install, boot, route) and scales with the waits."""
@@ -495,6 +534,12 @@ def main():
     a = ap.parse_args()
     if a.shim is not None:
         return shim_main(a.shim)
+    if not a.original:
+        problem = refresh_counted(os.path.abspath(a.out).rstrip("/") + "-counted.log")
+        if problem:
+            print("  PROBLEM", problem)
+            print("SMOKE FAIL")
+            return 1
     scale = 1.0
     for attempt in (1, 2):
         rc, problems, results, called, total, secs = one_run(a, scale)

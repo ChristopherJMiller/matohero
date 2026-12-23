@@ -13,6 +13,12 @@ original modules through orig/ps2proto/pc_objects.csv when it exists.
   --list FILE                  also write the counted functions to FILE, and to FILE.relocsafe
                                the reccmp-effective ones tools/relocsafe.py rejects, with why
 
+Every run but --no-equivalent's also writes build/counted.json, a build artefact (worker
+workspaces too): the counted functions' original addresses, each with its status (exact or
+effective), stamped with the report it counted (report_digest) and the time. tools/hook.py
+hooks only functions listed there, and refuses a list stamped from another report (Chris's
+decision, 2026-12-23, "Align with the rule").
+
 Effective functions and moved instructions (Chris's decision, 2026-12-22). reccmp's effective
 flag excuses an instruction deleted at one place and inserted with the same text at another
 when no instruction it moves past writes one of its general registers (relocate_instructions in
@@ -58,6 +64,7 @@ import argparse
 import collections
 import csv
 import datetime
+import hashlib
 import json
 import re
 import subprocess
@@ -70,6 +77,7 @@ OBJECTS = ROOT / "orig" / "ps2proto" / "pc_objects.csv"
 REPORT = ROOT / "build" / "report.json"
 OUT = ROOT / "docs" / "progress.md"
 ASSUMED = ROOT / "tools" / "assumed.csv"
+COUNTED = ROOT / "build" / "counted.json"
 LIBRARY_START = 0x5B4A34  # MSVC CRT and EH funclets (docs/binary-notes.md)
 # Engine code the linker placed after the CRT (nugamma.c, nudbgprint.c): from 0x5c4fe0, after
 # __strdup (the CRT's last function), to the RtlUnwind import thunk at 0x5c51d8, which precedes the
@@ -86,6 +94,30 @@ def in_game(a):
 def region_end(a):
     """The end of the code region holding a, which bounds the size of a function Ghidra missed."""
     return LIBRARY_START if a < LIBRARY_START else LATE_ENGINE[1]
+
+
+def report_digest(report):
+    """build/counted.json's stamp for a reccmp report (its parsed JSON): the sha256 of the report
+    without its `timestamp`, in canonical form. reccmp stamps each run with the time, the only
+    thing two runs on one build differ in, and tools/hook.py reruns reccmp before it reads the list."""
+    rest = {k: v for k, v in report.items() if k != "timestamp"}
+    return hashlib.sha256(json.dumps(rest, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def read_counted(report, path=COUNTED):
+    """(counted, problem): build/counted.json's {original address: "exact" or "effective"} and None
+    when it was written from this report (parsed JSON), else None and what is wrong with it."""
+    try:
+        data = json.loads(Path(path).read_text())
+        stamp, functions = data["report_sha256"], data["functions"]
+    except FileNotFoundError:
+        return None, f"{path} is missing"
+    except (ValueError, KeyError, TypeError) as e:
+        return None, f"{path} is unreadable ({e!r})"
+    if stamp != report_digest(report):
+        return None, (f"{path} (written {data.get('written')}) counts another build/report.json "
+                      f"than the current one")
+    return {int(a, 16): s for a, s in functions.items()}, None
 
 
 def module_of(obj):
@@ -138,7 +170,9 @@ def main():
 
     subprocess.run([str(ROOT / "tools" / "reccmp"), "reccmp", "--target", "BIONICLE", "--silent",
                     "--json", str(REPORT)], check=True, capture_output=True)
-    entries = json.load(open(REPORT))["data"]
+    report = json.loads(REPORT.read_bytes())
+    entries = report["data"]
+    stamp = report_digest(report)
     # Functions Ghidra missed (small callbacks reached only through tables, statics after
     # data) that we've annotated: none fall inside a function Ghidra found, so each one is
     # added with the bytes up to the next known function start or the end of its region, less trailing int3/nop
@@ -296,6 +330,16 @@ def main():
         with open(args.list, "w") as f:
             for a in sorted(done):
                 f.write(f"{a:#x} {funcs[a]} {status[a]}\n")
+    if not args.no_equivalent:
+        # What tools/hook.py may hook (module docstring). Not after --no-equivalent: its count
+        # misses dfequiv's proofs. Written whole, then renamed, so a reader never sees half of it.
+        tmp = COUNTED.with_name(COUNTED.name + ".tmp")
+        tmp.write_text(json.dumps({
+            "report": str(REPORT.relative_to(ROOT)), "report_sha256": stamp,
+            "report_timestamp": report.get("timestamp"),
+            "written": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "count": len(done), "functions": {f"{a:#x}": status[a] for a in sorted(done)}}, indent=0) + "\n")
+        tmp.replace(COUNTED)
     total_bytes = sum(funcs.values())
     done_bytes = sum(funcs[a] for a in done)
     counts = collections.Counter(status.values())

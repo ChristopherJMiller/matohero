@@ -8,7 +8,8 @@ is decompiled.
 
 What goes in:
   * every object from the matching build (tools/build.py) with at least one matched
-    function (exact or effective per reccmp, or identical per tools/offsetmatch.py), as a patched copy (tools/coffpatch.py):
+    function (exact per reccmp; effective per reccmp or identical per tools/offsetmatch.py,
+    and counted: below), as a patched copy (tools/coffpatch.py):
     its stubs, still-mismatching functions and annotated globals are unbound from the
     local definitions so they resolve to the exe's; static matched functions are made
     external so the hook table can name them;
@@ -21,6 +22,22 @@ What goes in:
 
 The DLL is linked /FIXED at 0x10000000 so those absolute references never need
 relocating.
+
+Only what tools/progress.py counts is hooked (Chris's decision, 2026-12-23, "Align with the
+rule"). progress.py writes build/counted.json on every run, the counted functions stamped
+with the build/report.json it counted (progress.report_digest); this reads it after its own
+build and reccmp run, and refuses to build when it is missing or stamped from another report
+(run tools/progress.py --no-write, about 8 minutes; tools/smoke.py does when it is stale).
+A function that isn't exact is hooked only when it is matched as above and also listed: the
+reccmp-effective functions tools/relocsafe.py doesn't prove and tools/dfequiv.py doesn't prove
+the same code run as the original's until they are proven, each printed as `not hooked: NAME
+(ADDR): effective, but not counted`. It is the intersection, no wider: a function progress.py
+counts only through dfequiv on a partial reccmp score stays unhooked, as hooking those would be
+a new widening of the hook set, not part of that decision. Exact functions are hooked whatever
+the list says: reccmp's 100% is the same code, and the list leaves out some exact ones for
+what code they are (reccmp's library entries: std:: and D3DX header code, 18 hooked on
+2026-12-23), not for how they match. --also and --skip work as before (an --also name is
+hooked counted or not). On 2cdc7484 this left 38 functions to the exe, 6402 -> 6364 hooked.
 
 The scored exe is linked /OPT:ICF (2026-12-22), so one of our addresses can carry the names
 of several functions with identical code, and the map then attributes every one of those
@@ -560,7 +577,15 @@ def main():
     report = BUILD / "report.json"
     subprocess.run([str(ROOT / "tools" / "reccmp"), "reccmp", "--target", "BIONICLE", "--silent",
                     "--json", str(report)], check=True, capture_output=True)
-    entries = json.load(open(report))["data"]
+    report_json = json.load(open(report))
+    entries = report_json["data"]
+    # Only what tools/progress.py counts (docstring): its build/counted.json, written from this
+    # very report, or nothing.
+    import progress
+    counted, why = progress.read_counted(report_json)
+    if why:
+        sys.exit(f"{why}: run tools/progress.py --no-write (about 8 minutes) to count the current "
+                 f"build, then this again (tools/smoke.py does both)")
     # Also hook functions identical apart from addresses reccmp can't name.
     import offsetmatch
     identical = offsetmatch.find(report)
@@ -622,6 +647,7 @@ def main():
     funcs = {}
     display = {}
     also_recomp = []  # our addresses of the --also functions
+    uncounted = {}  # name -> report entry: reccmp-matched, left to the exe as progress.py doesn't count it
     for e in entries:
         recomp = int(e["recomp"], 16) if e.get("recomp") else None
         if recomp not in by_recomp:
@@ -645,6 +671,17 @@ def main():
             # LoadFile crashed the game that way against the original ParseFile (2026-11-26).
             print(f"not hooked: {e['name']} ({e['address']}): effective, but pushes reordered")
             status = "partial"
+        if status == "matched" and e["matching"] != 1.0 and int(e["address"], 16) not in counted:
+            # Not counted (docstring): reccmp-effective (or offsetmatch-identical), but proven
+            # neither by tools/relocsafe.py nor by tools/dfequiv.py. Exact functions are hooked
+            # whatever the list says: reccmp's 100% is the same code, and the list leaves out
+            # some because of what code they are, not how well they match. progress.py counts game
+            # and engine code only, without reccmp's library entries, and 18 hooked exact functions
+            # are such entries (2026-12-23: std:: header code for ShaderCompiler's vector and
+            # basic_string, the D3DX header's D3DXVECTOR4 constructor, the compiler's `vector
+            # constructor iterator'); hooking only listed ones would drop those for no reason.
+            status = "partial"
+            uncounted[name] = e
         if status == "partial" and any(e["name"].startswith(p) or e["address"] == p.lower() for p in also):
             status = "matched"
             also_recomp.append(recomp)
@@ -679,6 +716,12 @@ def main():
             if is_func and m:
                 orig_of.setdefault(pname, int(m.group(1), 16))
     obj_paths = {p.name: p for p in (BUILD / "obj").rglob("*.obj")}
+    # The ones the old rule would have hooked: in our own objects (not the CRT's, which reccmp
+    # also scores), patchable, and not hooked through --also after all.
+    uncounted = {n: e for n, e in uncounted.items() if funcs[n][1] != "matched" and funcs[n][2] in obj_paths
+                 and sizes.get(funcs[n][0], MIN_PATCH) >= MIN_PATCH}
+    for e in sorted(uncounted.values(), key=lambda e: int(e["address"], 16)):
+        print(f"not hooked: {e['name']} ({e['address']}): effective, but not counted by tools/progress.py")
 
     # Annotated globals -> the symbol their object defines (static or not).
     # A function's static is `?name@?1??function@@9@9`. An annotation that doesn't resolve
@@ -928,7 +971,8 @@ def main():
         count_internal_calls(dll, OUT / "xinput1_1.reloc.dll", OUT / "xinput1_1.map", display)
     print(f"built {dll.relative_to(ROOT)}{' (trace)' if args.trace else ''}: {len(hooks)} hooked functions from "
           f"{len(include)} objects ({unbound} unmatched functions left to the exe); "
-          f"{len(data_syms)} globals and {len(func_syms)} functions bound to the exe")
+          f"{len(data_syms)} globals and {len(func_syms)} functions bound to the exe; "
+          f"{len(uncounted)} reccmp-effective functions not hooked as tools/progress.py doesn't count them")
     if args.install:
         game = ROOT / "run" / "game"
         if not game.exists():

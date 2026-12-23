@@ -82,9 +82,10 @@ renderer, against far fewer at the save prompt. Timeline: title at about 80 s, m
 The older check `--headless=115 --keys "90:Return 92:Return 100:Return"` stops at the save
 prompt. It covers boot and input only.
 
-**Running mismatching code:** the hook replaces only matched functions (exact, effective
-or identical); everything still mismatching stays the exe's, so the default smoke test never
-runs it. `tools/hook.py --install --also A,B` hooks the named functions (names or prefixes)
+**Running mismatching code:** the hook replaces only matched functions (exact, or effective
+or identical and counted by `tools/progress.py`, from `build/counted.json`: Chris's decision,
+2026-12-23; `hook.py`'s docstring); everything else stays the exe's, so the default smoke test
+never runs it. `tools/hook.py --install --also A,B` hooks the named functions (names or prefixes)
 anyway, to check that written-but-mismatching code works in the game. The trace counts only
 calls that come in from the exe, so a function called from other hooked code shows 0 even
 when it runs. Bisect a broken `--also` run the same way as a broken hook: hook halves of the
