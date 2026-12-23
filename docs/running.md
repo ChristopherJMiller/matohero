@@ -199,6 +199,26 @@ It happened again later that day, again with none of the new functions called an
 clean; both times the boot was fast (t90 ~0.12), so the level had run longer by t140: likely a
 timed in-game overlay.
 
+## Data check (`tools/datacheck.py`, 2026-12-23)
+
+Hooked code reads the original exe's globals, so nothing above checks the initial values of
+ours; a standalone build/Bionicle.exe (M4) starts from them. `tools/datacheck.py` (after
+`tools/build.py` and a reccmp `--json` run, ~40 s; `--trace run/game/bhhook-trace.txt` marks
+what a smoke run touches) pairs our globals with original addresses (reccmp's `// GLOBAL:` and
+`// VTABLE:` matching, plus code-derived pairs: the absolute operands of aligned instructions in
+every paired function, which also pair unannotated statics, vtables, strings and floats, and
+correct reccmp where exact code disagrees with its by-name pairing of two same-named file
+statics) and compares the bytes over our PDB type, pointers by what they point at (a paired
+symbol at the same offset, the same string text, a function with the same code). It writes
+build/datacheck.txt: classes `same`, `missing-init`, `extra-init`, `differs`, flags
+`const`/`overlap`/`tail`/`pairing`, the original's dynamic initialisers (.CRT$XCU) paired with
+ours, the coverage of the original's game .rdata and .data with the largest uncovered runs, and
+first the items start-up code references (a depth-first walk of our call graph from the static
+initialisers, then WinMain), in approximate execution order, with the point it reaches
+`MaxNameIdList` (the first standalone boot's crash, from a static initialiser) marked. `--emit NAME[,NAME]` prints a C initialiser
+for a paired global from the original's bytes (strings as literals, paired pointers by name,
+unresolved pointers left as comments), for filling stubs. Tests: tools/datacheck_test.py.
+
 ## Scripted smoke route (`tools/smoke.py`, 2026-11-28)
 
 **Reference screenshots (2026-11-29):** build/smoke-ref/ holds the 18 checkpoints of an

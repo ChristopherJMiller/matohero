@@ -20,10 +20,10 @@
 static float slider_acceleration = 0.016666668f;
 
 // GLOBAL: BIONICLE 0x608fa8
-static char *textcaps[4] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL ", "ZXCVBNM<> "};
+static char *textcaps[4] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL_", "ZXCVBNM<>?"};
 
 // GLOBAL: BIONICLE 0x608fb8
-static char *textlow[4] = {"1234567890", "qwertyuiop", "asdfghjkl ", "zxcvbnm<> "};
+static char *textlow[4] = {"1234567890", "qwertyuiop", "asdfghjkl_", "zxcvbnm<>?"};
 
 // GLOBAL: BIONICLE 0x608fc8
 static char *TextPickCopyHelp = "Copy L2+R2 Paste L1+R1"; // STRING: BIONICLE 0x5dbaa8

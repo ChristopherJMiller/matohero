@@ -68,13 +68,13 @@ static int cp_initialised;
 
 /* The clipboard colour. */
 // GLOBAL: BIONICLE 0x611d54
-static float cp_clip_r;
+static float cp_clip_r = 0.5f;
 
 // GLOBAL: BIONICLE 0x611d58
-static float cp_clip_g;
+static float cp_clip_g = 0.5f;
 
 // GLOBAL: BIONICLE 0x611d5c
-static float cp_clip_b;
+static float cp_clip_b = 0.5f;
 
 /* Opens the sub-menu in the item's value beside the item. */
 // FUNCTION: BIONICLE 0x532be0

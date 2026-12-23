@@ -429,7 +429,7 @@ void NuGHGBindLayers(NUHGOBJ *hgobj) {
 /* The version of the files this reader takes, less one (name ours; the display scene
  * is only there in later ones). */
 // GLOBAL: BIONICLE 0x616c44
-int nughg_version;
+int nughg_version = 0x3032554e; /* "NU20" */
 
 typedef struct nucollisionhdr_s {
     int type;

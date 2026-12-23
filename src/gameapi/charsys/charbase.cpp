@@ -44,10 +44,10 @@ static CHARANIMNEXT *cur_anim_next;
 static int cur_anim_next_auto;
 
 // GLOBAL: BIONICLE 0x60803c
-static float cur_character_default_blend_time = 0.0f;
+static float cur_character_default_blend_time = 0.1f;
 
 // GLOBAL: BIONICLE 0x608040
-static float cur_character_default_rate = 1.0f;
+static float cur_character_default_rate = 24.0f;
 
 // FUNCTION: BIONICLE 0x4c5450
 static int cbDefSFXLookUp(char *pname) {

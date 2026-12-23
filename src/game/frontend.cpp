@@ -72,7 +72,7 @@ extern GUIMaker *theGuiMaker;
 extern CreatureData CData;
 extern float CALCPOW_0_1f;
 extern float CALCPOW_0_2f;
-extern NAMEID BossCDataNameList[13];
+extern NAMEID BossCDataNameList[37];
 extern float DAT_00605970;
 /* A debug switch of the front end's: draw the scenes' bounds once (PS2: DrawSceneBounds?). */
 extern int DAT_0064dc40;

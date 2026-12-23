@@ -1582,9 +1582,9 @@ static int FindCounter;
 // GLOBAL: BIONICLE 0x652958
 static int BounceTable[32];
 // GLOBAL: BIONICLE 0x60585c
-static int FindNumStatic = 0;
+static int FindNumStatic = -1;
 // GLOBAL: BIONICLE 0x605860
-static int FindIndx = 0;
+static int FindIndx = -1;
 
 extern char *DAT_006509e8;
 extern NAMEID ColourList[18];

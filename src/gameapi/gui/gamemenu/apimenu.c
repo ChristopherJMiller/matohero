@@ -123,7 +123,7 @@ float MENUTEXTSCALE = 0.5f;
 float MENUSCALE = 0.8f;
 
 // GLOBAL: BIONICLE 0x6092f4
-float MENUDY = -0.1085f;
+float MENUDY = -0.10664f;
 
 // GLOBAL: BIONICLE 0x6c94f0
 static int lastslot;
@@ -195,10 +195,10 @@ unsigned char MENUFLASH0R;
 unsigned char MENUFLASH0G = 0xff;
 
 // GLOBAL: BIONICLE 0x609300
-unsigned char MENUFLASH0B = 0x7f;
+unsigned char MENUFLASH0B = 0xff;
 
 // GLOBAL: BIONICLE 0x609301
-unsigned char MENUFLASH1R = 0xff;
+unsigned char MENUFLASH1R = 0x7f;
 
 // GLOBAL: BIONICLE 0x6c951a
 unsigned char MENUFLASH1G;
@@ -245,8 +245,161 @@ static int header_b;
 // GLOBAL: BIONICLE 0x3546d00
 MENU GameMenu[10];
 
+/* The menus' functions by id: the save and load screens (1000-1021), the PC's control screens
+ * (1022-1024: their draw and update functions are not decompiled yet, so NULL here). The
+ * empty entries are the one empty function the linker folded them into (0x5af030). */
+void NuEmptyFolded(void);
+void PcCtlReadPads(void);
+void MenuDrawAutoSaveCancel(MENU *menu);
+void MenuDrawAutoSaveWarning(MENU *menu);
+void MenuDrawDeleting(MENU *menu);
+void MenuDrawFileCorrupt(MENU *menu);
+void MenuDrawFormatting(MENU *menu);
+void MenuDrawInsertCard(MENU *menu);
+void MenuDrawLoad(MENU *menu);
+void MenuDrawLoadCancel(MENU *menu);
+void MenuDrawLoadConfirm(MENU *menu);
+void MenuDrawLoading(MENU *menu);
+void MenuDrawNoData(MENU *menu);
+void MenuDrawNoMemoryCard(MENU *menu);
+void MenuDrawNotEnoughSpace(MENU *menu);
+void MenuDrawSave(MENU *menu);
+void MenuDrawSaveCancel(MENU *menu);
+void MenuDrawSaveConfirm(MENU *menu);
+void MenuDrawSaving(MENU *menu);
+void MenuEnterAutoSaveCancel(MENU *menu);
+void MenuEnterAutoSaveWarning(MENU *menu);
+void MenuEnterCardWarning(MENU *menu);
+void MenuEnterHeaderSave(MENU *menu);
+void MenuEnterLoad(MENU *menu);
+void MenuEnterSave(MENU *menu);
+void MenuEnterSaveConfirm(MENU *menu);
+void MenuEnterStartNewGame(MENU *menu);
+void MenuExitCardWarning(MENU *menu);
+void MenuExitLoad(MENU *menu);
+void MenuExitSave(MENU *menu);
+void MenuUpdateAutoSaveCancel(MENU *menu);
+void MenuUpdateAutoSaveWarning(MENU *menu);
+void MenuUpdateCardWarning(MENU *menu);
+void MenuUpdateDeleting(MENU *menu);
+void MenuUpdateDoNotRemoveCard(MENU *menu);
+void MenuUpdateFileCorrupt(MENU *menu);
+void MenuUpdateFormatConfirm(MENU *menu);
+void MenuUpdateFormatting(MENU *menu);
+void MenuUpdateInsertCard(MENU *menu);
+void MenuUpdateLoad(MENU *menu);
+void MenuUpdateLoadConfirm(MENU *menu);
+void MenuUpdateLoading(MENU *menu);
+void MenuUpdateNoData(MENU *menu);
+void MenuUpdateNoMemoryCard(MENU *menu);
+void MenuUpdateNotEnoughSpace(MENU *menu);
+void MenuUpdateSave(MENU *menu);
+void MenuUpdateSaveCancel(MENU *menu);
+void MenuUpdateSaveConfirm(MENU *menu);
+void MenuUpdateSaving(MENU *menu);
 // GLOBAL: BIONICLE 0x6093c0
-MENUFNINFO MenuInfo[100];
+MENUFNINFO MenuInfo[100] = {
+    {1000, MenuEnterSave, MenuDrawSave, MenuUpdateSave, MenuExitSave, -1, -1, 0},
+    {1001, 0, (void (*)(MENU *))NuEmptyFolded, MenuUpdateDoNotRemoveCard, 0, -1, -1, 0},
+    {1002, (void (*)(MENU *))NuEmptyFolded, MenuDrawInsertCard, MenuUpdateInsertCard, 0, -1, -1, 0},
+    {1004, (void (*)(MENU *))NuEmptyFolded, MenuDrawNoMemoryCard, MenuUpdateNoMemoryCard, 0, -1, -1, 0},
+    {1003, 0, MenuDrawNotEnoughSpace, MenuUpdateNotEnoughSpace, 0, -1, -1, 0},
+    {1005, 0, MenuDrawNoData, MenuUpdateNoData, 0, -1, -1, 0},
+    {1006, 0, (void (*)(MENU *))NuEmptyFolded, MenuUpdateFormatConfirm, 0, -1, -1, 0},
+    {1007, 0, MenuDrawFormatting, MenuUpdateFormatting, 0, -1, -1, 0},
+    {1008, MenuEnterSaveConfirm, MenuDrawSaveConfirm, MenuUpdateSaveConfirm, 0, -1, -1, 0},
+    {1009, 0, MenuDrawSaving, MenuUpdateSaving, 0, -1, -1, 0},
+    {1010, MenuEnterAutoSaveWarning, MenuDrawAutoSaveWarning, MenuUpdateAutoSaveWarning, 0, -1, -1, 0},
+    {1011, MenuEnterAutoSaveCancel, MenuDrawAutoSaveCancel, MenuUpdateAutoSaveCancel, 0, -1, -1, 0},
+    {1012, MenuEnterLoad, MenuDrawLoad, MenuUpdateLoad, MenuExitLoad, -1, -1, 0},
+    {1013, 0, MenuDrawLoadConfirm, MenuUpdateLoadConfirm, 0, -1, -1, 0},
+    {1014, 0, MenuDrawLoading, MenuUpdateLoading, 0, -1, -1, 0},
+    {1015, 0, MenuDrawDeleting, MenuUpdateDeleting, 0, -1, -1, 0},
+    {1016, 0, MenuDrawSaveCancel, MenuUpdateSaveCancel, 0, -1, -1, 0},
+    {1017, 0, MenuDrawLoadCancel, MenuUpdateSaveCancel, 0, -1, -1, 0},
+    {1018, MenuEnterCardWarning, MenuDrawInsertCard, MenuUpdateCardWarning, MenuExitCardWarning, -1, -1, 0},
+    {1019, 0, MenuDrawFileCorrupt, MenuUpdateFileCorrupt, 0, -1, -1, 0},
+    {1020, MenuEnterHeaderSave, 0, 0, 0, -1, -1, 0},
+    {1021, MenuEnterStartNewGame, 0, 0, 0, -1, -1, 0},
+    {1022, (void (*)(MENU *))PcCtlReadPads, 0 /* original 0x5273c0, not decompiled yet */, 0 /* original 0x527de0, not decompiled yet */, 0, -1, -1, 0},
+    {1023, 0, 0 /* original 0x526090, not decompiled yet */, 0 /* original 0x5264d0, not decompiled yet */, 0, -1, -1, 0},
+    {1024, 0, 0 /* original 0x526360, not decompiled yet */, 0 /* original 0x526450, not decompiled yet */, 0, -1, -1, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0},
+};
 
 // GLOBAL: BIONICLE 0x60933c
 // STRING: BIONICLE 0x5ddf04

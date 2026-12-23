@@ -86,7 +86,7 @@ PCSHADOWCAM pc_shadow_cams[1];
 
 /* The default near clip of a shadow camera. */
 // GLOBAL: BIONICLE 0x616ed0
-float pc_shadow_nearclip = 1.0f;
+float pc_shadow_nearclip = 0.15f;
 
 /* Sets a matrix to the identity (the original calls this function from the display code
  * too). */

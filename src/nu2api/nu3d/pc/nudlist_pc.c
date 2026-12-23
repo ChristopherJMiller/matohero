@@ -22,8 +22,21 @@ VARIPTR render_buffer;
 // GLOBAL: BIONICLE 0x35bba70
 VARIPTR render_buffer_end;
 
+/* The display list's item functions by type (the original's data: ten are the one empty
+ * function the linker folded them into, 0x5af030; the rest NULL). */
+void NuEmptyFolded(void);
 // GLOBAL: BIONICLE 0x617020
-NUDISPLAYLISTITEMFN DisplayListFnTable[33];
+NUDISPLAYLISTITEMFN DisplayListFnTable[33] = {
+    (NUDISPLAYLISTITEMFN)NuEmptyFolded, NULL, (NUDISPLAYLISTITEMFN)NuEmptyFolded, (NUDISPLAYLISTITEMFN)NuEmptyFolded,
+    NULL, NULL, NULL, NULL,
+    NULL, NULL, NULL, (NUDISPLAYLISTITEMFN)NuEmptyFolded,
+    (NUDISPLAYLISTITEMFN)NuEmptyFolded, NULL, NULL, NULL,
+    NULL, NULL, NULL, (NUDISPLAYLISTITEMFN)NuEmptyFolded,
+    (NUDISPLAYLISTITEMFN)NuEmptyFolded, NULL, NULL, NULL,
+    (NUDISPLAYLISTITEMFN)NuEmptyFolded, (NUDISPLAYLISTITEMFN)NuEmptyFolded, (NUDISPLAYLISTITEMFN)NuEmptyFolded, NULL,
+    NULL, NULL, NULL, NULL,
+    NULL,
+};
 
 /* Resets the scene's material items to their unclipped type. On PC the two types share
  * the value 0x82, so the test and the store look redundant. */

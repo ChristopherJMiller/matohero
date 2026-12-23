@@ -20,7 +20,7 @@ static int charsfx_console_id;
 
 /* How many looping sounds a character can have (the module's parameter). */
 // GLOBAL: BIONICLE 0x608edc
-int numLoopingSFX;
+int numLoopingSFX = 1;
 
 /* Starts a looping sound at a point of interest, or marks the one already playing for the same
  * sound and point as still wanted; it plays at the position. */

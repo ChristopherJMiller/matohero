@@ -63,7 +63,7 @@ static int DAT_00616c68 = 1;
 static int DAT_00616c6c = 1;
 
 // GLOBAL: BIONICLE 0x618afc
-static int DAT_00618afc;
+static int DAT_00618afc = 8;
 
 /* The big buffer's start. */
 // GLOBAL: BIONICLE 0x64ecc8
@@ -799,7 +799,7 @@ void InitCharBase() {
 
 /* Movie state: whether it can be skipped, its minimum play time, whether it was. */
 // GLOBAL: BIONICLE 0x60559c
-int FMVSkippable;
+int FMVSkippable = 1;
 // GLOBAL: BIONICLE 0x605418
 float FMVSkipDelay = -1.0f;
 // GLOBAL: BIONICLE 0x652514
@@ -956,9 +956,9 @@ void PlayTrailer(VARIPTR *BuffStart, VARIPTR *BuffEnd) {
 
 /* The loading screen's progress: the stage, a running count, and the stage's name. */
 // GLOBAL: BIONICLE 0x6055a4
-float LoadingStage;
+float LoadingStage = -1.0f;
 // GLOBAL: BIONICLE 0x6055a0
-int LoadStartPending;
+int LoadStartPending = 1;
 // GLOBAL: BIONICLE 0x65255c
 int LoadingProgress;
 // GLOBAL: BIONICLE 0x651d9c

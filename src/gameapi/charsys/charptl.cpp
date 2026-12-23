@@ -15,7 +15,7 @@ static int charptl_id;
 
 /* How many tracking particle effects a character can have (the module's parameter). */
 // GLOBAL: BIONICLE 0x608eb8
-int numTrackingPLT;
+int numTrackingPLT = 8;
 
 /* Starts a tracking particle effect at a point of interest, or marks the one already running
  * for the same effect and point as still wanted; it follows the matrix. */

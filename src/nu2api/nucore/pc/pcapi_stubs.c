@@ -2,7 +2,7 @@
  * no surviving names: these names are ours, from what the code does. */
 
 // GLOBAL: BIONICLE 0x6189d8
-int pc_app_active;
+int pc_app_active = 1;
 
 /* A PC device flag; with it set, materials with fxid 0x90 also go to the fx item list
  * (name ours). */

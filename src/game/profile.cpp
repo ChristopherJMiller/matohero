@@ -71,7 +71,7 @@ Profile TheProfile;
 
 /* The game's name on the memory card (Shift-JIS), and its icon file. */
 // GLOBAL: BIONICLE 0x605210
-static char SaveGameName[0x44] = "\x82\x61\x82\x68\x82\x6e\x82\x6d\x82\x68\x82\x62\x82\x6b\x82\x64";
+static char SaveGameName[0x44] = "\x82\x61\x82\x68\x82\x6e\x82\x6d\x82\x68\x82\x62\x82\x6b\x82\x64\x82\x67\x82\x85\x82\x92\x82\x8f\x82\x85\x82\x93";
 
 // STRING: BIONICLE 0x5d47c0
 // GLOBAL: BIONICLE 0x605254

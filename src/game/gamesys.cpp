@@ -2389,7 +2389,7 @@ static GUIWindow *PCOptionsWindow;
 // GLOBAL: BIONICLE 0x64e04c
 static GUIWindow *ControlConfigWindow;
 // GLOBAL: BIONICLE 0x601058
-static int qseed;
+static int qseed = 1;
 // GLOBAL: BIONICLE 0x64e060
 static int ValidFirst;
 

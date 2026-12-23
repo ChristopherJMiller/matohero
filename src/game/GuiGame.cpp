@@ -2680,7 +2680,7 @@ void GUI_ChangeControlDevice(GUIWindow *caller, GUINamed *param) {
 }
 
 // GLOBAL: BIONICLE 0x603e50
-static int ControlPad = 0;
+static int ControlPad = -1;
 
 // GLOBAL: BIONICLE 0x6507f8
 int ControlChanged;

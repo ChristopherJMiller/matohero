@@ -32,7 +32,7 @@ extern NAMEID CDiffCreNameList[4];
 extern NAMEID LevTypeConvertList[11];
 extern NAMEID LevelStatusList[10];
 extern CreatureData CData;
-extern NAMEID BossCDataNameList[13];
+extern NAMEID BossCDataNameList[37];
 extern LevelManager *DAT_006517c0;
 extern int *DAT_0064dc44;
 
@@ -123,7 +123,7 @@ static LIGHTDEF DefaultLights = {
     {{1.5f, 1.5f, 1.5f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
     {-0.2628f, 0.8496f, -0.8052f},
     {{-0.219f, 0.708f, -0.671f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}},
-    {1.0f, 1.0f, 1.0f, 1.0f},
+    {1.0f, 1.0f, 1.0f, 0.0f},
     1.2f};
 
 // FUNCTION: BIONICLE 0x46cfd0

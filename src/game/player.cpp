@@ -1407,9 +1407,10 @@ void FPSPlayer::FreeWeaponsAndFace() {
 static VuVecData DEFAULTBASESHOULDERCAM_D = {0.375f, 1.0f, -0.25f, 1.0f};
 // GLOBAL: BIONICLE 0x605b30
 static VuVecData BACKTOTHEWALLSHOULDERCAM_D = {0.5f, 1.2f, -0.5f, 1.0f};
-// GLOBAL: BIONICLE 0x652d10
-static VuVec CURRENTBASESHOULDERCAM;
 #define DEFAULTBASESHOULDERCAM (*(VuVec *)&DEFAULTBASESHOULDERCAM_D)
+/* Starts as the default (a dynamic initialiser, the original's 0x5c6960). */
+// GLOBAL: BIONICLE 0x652d10
+static VuVec CURRENTBASESHOULDERCAM = DEFAULTBASESHOULDERCAM;
 #define BACKTOTHEWALLSHOULDERCAM (*(VuVec *)&BACKTOTHEWALLSHOULDERCAM_D)
 
 // GLOBAL: BIONICLE 0x605a2c
@@ -4621,8 +4622,9 @@ static float GlideTurnScale = 0.5f;
 static float DebugRunScale = 5.0f;
 // GLOBAL: BIONICLE 0x6059f8
 static float RunSpeedSqr = 20.25f;
+/* 0.45 squared in float (0x3e4f5c28): the literal 0.2025f rounds one ulp higher. */
 // GLOBAL: BIONICLE 0x6059fc
-static float WalkSpeedSqr = 0.2025f;
+static float WalkSpeedSqr = 0.45f * 0.45f;
 // GLOBAL: BIONICLE 0x605a00
 static float BackwardScale = 0.5f;
 // GLOBAL: BIONICLE 0x605a04

@@ -15,7 +15,7 @@ static int charvfx_id;
 
 /* How many tracking effects a character can have (the module's parameter). */
 // GLOBAL: BIONICLE 0x608e94
-int numTrackingVFX;
+int numTrackingVFX = 8;
 
 /* Starts a tracking effect at a point of interest, or marks the one already running for the
  * same effect and point as still wanted; its matrix follows the point. */

@@ -4,11 +4,14 @@
 
 /* PC threading layer (PS2: nucore/ps2/nuthread.c). The file name is ours. */
 
+void PCFlagThunkA(void);
+void PCFlagThunkB(void);
+
 // GLOBAL: BIONICLE 0x6174cc
-nuthreaddisableswapfn *NuThreadDisableThreadSwap;
+nuthreaddisableswapfn *NuThreadDisableThreadSwap = PCFlagThunkB;
 
 // GLOBAL: BIONICLE 0x6174d0
-nuthreaddisableswapfn *NuThreadEnableThreadSwap;
+nuthreaddisableswapfn *NuThreadEnableThreadSwap = PCFlagThunkA;
 
 // GLOBAL: BIONICLE 0x3517ef0
 unsigned int nu_current_thread_id;

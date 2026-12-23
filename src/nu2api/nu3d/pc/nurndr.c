@@ -1856,7 +1856,7 @@ void NuRndrItem(NURNDRITEM *item) {
 static NUVEC specular_dir = {0.0f, 0.0f, 1.0f};
 
 // GLOBAL: BIONICLE 0x616a54
-static NUCOLOUR4 specular_intensity = {1.0f, 1.0f, 1.0f, 1.0f};
+static NUCOLOUR4 specular_intensity = {1.0f, 1.0f, 1.0f, 0.0f};
 
 // GLOBAL: BIONICLE 0x616ac8
 NUVEC camvec = {0.0f, 0.0f, -1.0f};

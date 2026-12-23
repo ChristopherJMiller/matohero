@@ -561,6 +561,108 @@ void InfoScreenLoop() {
     }
 }
 
+/* The loading screens' pictures: a row per zone (the random ones first), the bonus and Piraka
+ * rows last (PS2: RandomDefaultScreenName, VolcanoLoadScreens ... PirakaLoadScreens). */
+// GLOBAL: BIONICLE 0x604bb0
+static char *LoadScreens[10][6] = {
+    {
+        // STRING: BIONICLE 0x5d43f4
+        "gui\\gfx\\SplashScreen\\Loading_Random1.pnt",
+        // STRING: BIONICLE 0x5d43c8
+        "gui\\gfx\\SplashScreen\\Loading_Random2.pnt",
+        // STRING: BIONICLE 0x5d439c
+        "gui\\gfx\\SplashScreen\\Loading_Random3.pnt",
+        // STRING: BIONICLE 0x5d4370
+        "gui\\gfx\\SplashScreen\\Loading_Random4.pnt",
+        // STRING: BIONICLE 0x5d4344
+        "gui\\gfx\\SplashScreen\\Loading_Random5.pnt",
+        // STRING: BIONICLE 0x5d4318
+        "gui\\gfx\\SplashScreen\\Loading_Random6.pnt",
+    },
+    {
+        // STRING: BIONICLE 0x5d42ec
+        "gui\\gfx\\SplashScreen\\Loading_Volcano1.pnt",
+        // STRING: BIONICLE 0x5d42c0
+        "gui\\gfx\\SplashScreen\\Loading_Volcano2.pnt",
+        // STRING: BIONICLE 0x5d4294
+        "gui\\gfx\\SplashScreen\\Loading_Volcano3.pnt",
+        // STRING: BIONICLE 0x5d4268
+        "gui\\gfx\\SplashScreen\\Loading_Volcano4.pnt",
+    },
+    {
+        // STRING: BIONICLE 0x5d4240
+        "gui\\gfx\\SplashScreen\\Loading_Water1.pnt",
+        // STRING: BIONICLE 0x5d4218
+        "gui\\gfx\\SplashScreen\\Loading_Water2.pnt",
+        // STRING: BIONICLE 0x5d41f0
+        "gui\\gfx\\SplashScreen\\Loading_Water3.pnt",
+        // STRING: BIONICLE 0x5d41c8
+        "gui\\gfx\\SplashScreen\\Loading_Water4.pnt",
+    },
+    {
+        // STRING: BIONICLE 0x5d4198
+        "gui\\gfx\\SplashScreen\\Loading_Stronghold1.pnt",
+        // STRING: BIONICLE 0x5d4168
+        "gui\\gfx\\SplashScreen\\Loading_Stronghold2.pnt",
+        // STRING: BIONICLE 0x5d4138
+        "gui\\gfx\\SplashScreen\\Loading_Stronghold3.pnt",
+        // STRING: BIONICLE 0x5d4108
+        "gui\\gfx\\SplashScreen\\Loading_Stronghold4.pnt",
+    },
+    {
+        // STRING: BIONICLE 0x5d40dc
+        "gui\\gfx\\SplashScreen\\Loading_Mountain1.pnt",
+        // STRING: BIONICLE 0x5d40b0
+        "gui\\gfx\\SplashScreen\\Loading_Mountain2.pnt",
+        // STRING: BIONICLE 0x5d4084
+        "gui\\gfx\\SplashScreen\\Loading_Mountain3.pnt",
+        // STRING: BIONICLE 0x5d4058
+        "gui\\gfx\\SplashScreen\\Loading_Mountain4.pnt",
+    },
+    {
+        // STRING: BIONICLE 0x5d402c
+        "gui\\gfx\\SplashScreen\\Loading_Jungle1.pnt",
+        // STRING: BIONICLE 0x5d4000
+        "gui\\gfx\\SplashScreen\\Loading_Jungle2.pnt",
+        // STRING: BIONICLE 0x5d3fd4
+        "gui\\gfx\\SplashScreen\\Loading_Jungle3.pnt",
+        // STRING: BIONICLE 0x5d3fa8
+        "gui\\gfx\\SplashScreen\\Loading_Jungle4.pnt",
+    },
+    {
+        // STRING: BIONICLE 0x5d3f7c
+        "gui\\gfx\\SplashScreen\\Loading_Desert1.pnt",
+        // STRING: BIONICLE 0x5d3f50
+        "gui\\gfx\\SplashScreen\\Loading_Desert2.pnt",
+        // STRING: BIONICLE 0x5d3f24
+        "gui\\gfx\\SplashScreen\\Loading_Desert3.pnt",
+        // STRING: BIONICLE 0x5d3ef8
+        "gui\\gfx\\SplashScreen\\Loading_Desert4.pnt",
+    },
+    {
+        // STRING: BIONICLE 0x5d3ed0
+        "gui\\gfx\\SplashScreen\\Loading_BigBad.pnt",
+    },
+    {
+        // STRING: BIONICLE 0x5d3ea8
+        "gui\\gfx\\SplashScreen\\Loading_Bonus1.pnt",
+        // STRING: BIONICLE 0x5d3e80
+        "gui\\gfx\\SplashScreen\\Loading_Bonus2.pnt",
+        // STRING: BIONICLE 0x5d3e58
+        "gui\\gfx\\SplashScreen\\Loading_Bonus3.pnt",
+    },
+    {
+        // STRING: BIONICLE 0x5d3e2c
+        "gui\\gfx\\SplashScreen\\Loading_Piraka1.pnt",
+        // STRING: BIONICLE 0x5d3e00
+        "gui\\gfx\\SplashScreen\\Loading_Piraka2.pnt",
+    },
+};
+// GLOBAL: BIONICLE 0x604ca4
+static char *PegiScreenName =
+    // STRING: BIONICLE 0x5d3dc0
+    "gui\\gfx\\splashscreen\\pegi.pnt";
+
 /* One entry of the intro's load order (PS2 LOADITEM; Type 1 is a static screen). */
 struct LOADITEM {
     char *Name;
@@ -568,9 +670,11 @@ struct LOADITEM {
     float Time;
     int CanSkip;
 };
-/* The PC's intro screens (the table the PS2 calls LoadOrder_PC; the names were left out). */
+/* The PC's intro screens (the PS2's LoadOrder_PC): the PEGI screen, then the first loading
+ * screen. The names are other globals, so this is a dynamic initialiser (the original's
+ * 0x5c68a0; its four neighbours fill the other platforms' tables, which nothing reads). */
 // GLOBAL: BIONICLE 0x605160
-static LOADITEM LoadOrder_PC[3] = {{NULL, 1, 5.0f, 0}, {NULL, 1, 20.0f, 0}, {NULL, 0, 0.0f, 0}};
+static LOADITEM LoadOrder_PC[3] = {{PegiScreenName, 1, 5.0f, 0}, {LoadScreens[0][0], 1, 20.0f, 0}, {NULL, 0, 0.0f, 0}};
 // GLOBAL: BIONICLE 0x604dec
 static LOADITEM *CurrentLoadItem = LoadOrder_PC;
 // GLOBAL: BIONICLE 0x651924
@@ -2958,108 +3062,6 @@ static float LEGOACTIONAPEEDDELTA = 1000.0f;
 static int UnlockPiraka3DStage = 10;
 // GLOBAL: BIONICLE 0x604de4
 static float UnlockPiraka3DStageTimer = 5.0f;
-
-/* The loading screens' pictures: a row per zone (the random ones first), the bonus and Piraka
- * rows last (PS2: RandomDefaultScreenName, VolcanoLoadScreens ... PirakaLoadScreens). */
-// GLOBAL: BIONICLE 0x604bb0
-static char *LoadScreens[10][6] = {
-    {
-        // STRING: BIONICLE 0x5d43f4
-        "gui\\gfx\\SplashScreen\\Loading_Random1.pnt",
-        // STRING: BIONICLE 0x5d43c8
-        "gui\\gfx\\SplashScreen\\Loading_Random2.pnt",
-        // STRING: BIONICLE 0x5d439c
-        "gui\\gfx\\SplashScreen\\Loading_Random3.pnt",
-        // STRING: BIONICLE 0x5d4370
-        "gui\\gfx\\SplashScreen\\Loading_Random4.pnt",
-        // STRING: BIONICLE 0x5d4344
-        "gui\\gfx\\SplashScreen\\Loading_Random5.pnt",
-        // STRING: BIONICLE 0x5d4318
-        "gui\\gfx\\SplashScreen\\Loading_Random6.pnt",
-    },
-    {
-        // STRING: BIONICLE 0x5d42ec
-        "gui\\gfx\\SplashScreen\\Loading_Volcano1.pnt",
-        // STRING: BIONICLE 0x5d42c0
-        "gui\\gfx\\SplashScreen\\Loading_Volcano2.pnt",
-        // STRING: BIONICLE 0x5d4294
-        "gui\\gfx\\SplashScreen\\Loading_Volcano3.pnt",
-        // STRING: BIONICLE 0x5d4268
-        "gui\\gfx\\SplashScreen\\Loading_Volcano4.pnt",
-    },
-    {
-        // STRING: BIONICLE 0x5d4240
-        "gui\\gfx\\SplashScreen\\Loading_Water1.pnt",
-        // STRING: BIONICLE 0x5d4218
-        "gui\\gfx\\SplashScreen\\Loading_Water2.pnt",
-        // STRING: BIONICLE 0x5d41f0
-        "gui\\gfx\\SplashScreen\\Loading_Water3.pnt",
-        // STRING: BIONICLE 0x5d41c8
-        "gui\\gfx\\SplashScreen\\Loading_Water4.pnt",
-    },
-    {
-        // STRING: BIONICLE 0x5d4198
-        "gui\\gfx\\SplashScreen\\Loading_Stronghold1.pnt",
-        // STRING: BIONICLE 0x5d4168
-        "gui\\gfx\\SplashScreen\\Loading_Stronghold2.pnt",
-        // STRING: BIONICLE 0x5d4138
-        "gui\\gfx\\SplashScreen\\Loading_Stronghold3.pnt",
-        // STRING: BIONICLE 0x5d4108
-        "gui\\gfx\\SplashScreen\\Loading_Stronghold4.pnt",
-    },
-    {
-        // STRING: BIONICLE 0x5d40dc
-        "gui\\gfx\\SplashScreen\\Loading_Mountain1.pnt",
-        // STRING: BIONICLE 0x5d40b0
-        "gui\\gfx\\SplashScreen\\Loading_Mountain2.pnt",
-        // STRING: BIONICLE 0x5d4084
-        "gui\\gfx\\SplashScreen\\Loading_Mountain3.pnt",
-        // STRING: BIONICLE 0x5d4058
-        "gui\\gfx\\SplashScreen\\Loading_Mountain4.pnt",
-    },
-    {
-        // STRING: BIONICLE 0x5d402c
-        "gui\\gfx\\SplashScreen\\Loading_Jungle1.pnt",
-        // STRING: BIONICLE 0x5d4000
-        "gui\\gfx\\SplashScreen\\Loading_Jungle2.pnt",
-        // STRING: BIONICLE 0x5d3fd4
-        "gui\\gfx\\SplashScreen\\Loading_Jungle3.pnt",
-        // STRING: BIONICLE 0x5d3fa8
-        "gui\\gfx\\SplashScreen\\Loading_Jungle4.pnt",
-    },
-    {
-        // STRING: BIONICLE 0x5d3f7c
-        "gui\\gfx\\SplashScreen\\Loading_Desert1.pnt",
-        // STRING: BIONICLE 0x5d3f50
-        "gui\\gfx\\SplashScreen\\Loading_Desert2.pnt",
-        // STRING: BIONICLE 0x5d3f24
-        "gui\\gfx\\SplashScreen\\Loading_Desert3.pnt",
-        // STRING: BIONICLE 0x5d3ef8
-        "gui\\gfx\\SplashScreen\\Loading_Desert4.pnt",
-    },
-    {
-        // STRING: BIONICLE 0x5d3ed0
-        "gui\\gfx\\SplashScreen\\Loading_BigBad.pnt",
-    },
-    {
-        // STRING: BIONICLE 0x5d3ea8
-        "gui\\gfx\\SplashScreen\\Loading_Bonus1.pnt",
-        // STRING: BIONICLE 0x5d3e80
-        "gui\\gfx\\SplashScreen\\Loading_Bonus2.pnt",
-        // STRING: BIONICLE 0x5d3e58
-        "gui\\gfx\\SplashScreen\\Loading_Bonus3.pnt",
-    },
-    {
-        // STRING: BIONICLE 0x5d3e2c
-        "gui\\gfx\\SplashScreen\\Loading_Piraka1.pnt",
-        // STRING: BIONICLE 0x5d3e00
-        "gui\\gfx\\SplashScreen\\Loading_Piraka2.pnt",
-    },
-};
-// GLOBAL: BIONICLE 0x604ca4
-static char *PegiScreenName =
-    // STRING: BIONICLE 0x5d3dc0
-    "gui\\gfx\\splashscreen\\pegi.pnt";
 
 // FUNCTION: BIONICLE 0x484e60
 void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {

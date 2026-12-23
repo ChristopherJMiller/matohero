@@ -2,4 +2,4 @@
 
 /* The name written for an unbound control (names ours). */
 // GLOBAL: BIONICLE 0x611b74
-char *NuConfigUnboundName;
+char *NuConfigUnboundName = "NUKEY_F8";

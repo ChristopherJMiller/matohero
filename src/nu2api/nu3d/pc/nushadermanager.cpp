@@ -116,7 +116,7 @@ void ShaderManagerHLSLPc::AdaptDescriptor(int desc) {
 }
 
 // GLOBAL: BIONICLE 0x636f5c
-int pc_shader_create_count;
+int pc_shader_create_count = -1;
 
 /* Builds the shader for a description into a slot: the key and the HLSL source (compiled
  * by the builder), then the Direct3D shaders. */
