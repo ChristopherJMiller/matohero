@@ -2,8 +2,10 @@
   description = "BIONICLE Heroes (PC, 2006) decompilation dev shell";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # Rust for the plugin SDK (sdk/, nix/rust.nix)
+  inputs.rust-overlay = { url = "github:oxalica/rust-overlay"; inputs.nixpkgs.follows = "nixpkgs"; };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, rust-overlay }:
     let
       systems = [ "x86_64-linux" ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f (import nixpkgs {
@@ -13,6 +15,9 @@
     in {
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
+          # The plugin SDK's Rust toolchain and linkers
+          inputsFrom = [ (import ./nix/rust.nix { inherit pkgs; rust-bin = rust-overlay.lib.mkRustBin { } pkgs; }) ];
+
           packages = with pkgs; [
             # Disassembly / decompilation
             ghidra

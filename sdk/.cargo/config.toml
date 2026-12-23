@@ -1,0 +1,3 @@
+# Plugin DLLs link their runtime statically, so they import only system DLLs (docs/plugins.md 4.4).
+[target.i686-pc-windows-gnu]
+rustflags = ["-C", "target-feature=+crt-static"]

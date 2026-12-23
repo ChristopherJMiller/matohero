@@ -1,0 +1,24 @@
+# The plugin SDK's Cargo workspace (sdk/README.md). Everything here is built and tested without the game.
+[workspace]
+resolver = "3"
+members = [
+    "rust/bh-sys",
+    "rust/bh",
+    "rust/bh-mock",
+    "examples/hello",
+    "examples/hello-panic",
+    "examples/hello-c",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license-file = "../LICENSE"
+publish = false
+
+[workspace.dependencies]
+bh-sys = { path = "rust/bh-sys" }
+bh = { path = "rust/bh" }
+bh-mock = { path = "rust/bh-mock" }
+log = "0.4"

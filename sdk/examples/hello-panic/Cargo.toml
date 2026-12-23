@@ -1,0 +1,18 @@
+[package]
+name = "hello-panic"
+description = "A plugin that panics on frame 100, to show the panic guard (docs/plugins.md 8, v0)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+name = "hello_panic"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bh.workspace = true
+
+[dev-dependencies]
+bh-mock.workspace = true

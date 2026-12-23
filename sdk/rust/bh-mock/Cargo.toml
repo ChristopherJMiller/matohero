@@ -1,0 +1,11 @@
+[package]
+name = "bh-mock"
+description = "A mock BIONICLE Heroes plugin host for testing plugins without the game"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+bh-sys.workspace = true

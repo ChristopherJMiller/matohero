@@ -1,0 +1,15 @@
+[package]
+name = "bh"
+description = "Safe Rust SDK for BIONICLE Heroes plugins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+bh-sys.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+bh-mock.workspace = true

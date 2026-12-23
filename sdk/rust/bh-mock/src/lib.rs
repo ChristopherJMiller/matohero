@@ -1,0 +1,1016 @@
+//! A mock plugin host: the core table and the `bh.game`, `bh.render2d` and `bh.creature` tables,
+//! implemented in Rust with no game, so `cargo test` can load plugins and drive them.
+//!
+//! It is written against `bh_plugin.h` alone (through `bh-sys`) and shares no code with the plugin SDK
+//! (`bh`), as the game's host won't: a test that passes here exercises the ABI, not one crate talking to
+//! itself. It does what plugins.md asks of the real host: it checks a plugin's descriptor and ABI
+//! version before calling it, runs subscribers in order, disables a plugin whose callback fails, gives
+//! creatures generation-checked handles, defers writes to the safe point after the frame event, and
+//! refuses a `bh_ctx` outside its callback or off the main thread. It records log lines, draws and
+//! misuse for tests to check.
+//!
+//! ```ignore
+//! let host = bh_mock::Host::new();
+//! host.load_library(path_to_libhello_so, "hello")?;
+//! host.game_ready();
+//! host.run_frame();
+//! assert!(host.texts().iter().any(|t| t.starts_with("Hello from Rust")));
+//! ```
+#![deny(unsafe_op_in_unsafe_fn)]
+
+use std::cell::{Cell, RefCell};
+use std::ffi::{CStr, c_char, c_void};
+use std::fmt;
+use std::sync::Mutex;
+use std::thread::{self, ThreadId};
+
+pub use bh_sys as sys;
+
+/// How the mock host presents itself.
+#[derive(Clone, Debug)]
+pub struct Config {
+    /// The ABI version the host reports in `bh_core`.
+    pub abi_major: u32,
+    /// The ABI minor version the host reports.
+    pub abi_minor: u32,
+    /// Whether `load` checks the descriptor's ABI version (off to test the SDK's own check).
+    pub check_abi: bool,
+    /// Whether `get_interface` offers `bh.creature`.
+    pub creatures: bool,
+    /// The `size` the `bh.render2d` table reports: less than the struct to play an older host.
+    pub render2d_size: u32,
+    /// The `size` the `bh.creature` table reports.
+    pub creature_size: u32,
+}
+
+impl Default for Config {
+    fn default() -> Config {
+        Config {
+            abi_major: sys::BH_ABI_MAJOR,
+            abi_minor: sys::BH_ABI_MINOR,
+            check_abi: true,
+            creatures: true,
+            render2d_size: size_of::<sys::bh_render2d_v0>() as u32,
+            creature_size: size_of::<sys::bh_creature_v0>() as u32,
+        }
+    }
+}
+
+/// A plugin's index in load order.
+pub type PluginId = usize;
+
+/// Why `load` refused a plugin.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LoadError {
+    /// The library or its entry point could not be opened.
+    Library(String),
+    /// The descriptor is missing, too short or malformed.
+    BadDescriptor(String),
+    /// The plugin's ABI version doesn't fit the host's: majors differ, or the plugin's minor is newer.
+    AbiMismatch {
+        /// The plugin's (major, minor).
+        plugin: (u32, u32),
+        /// The host's (major, minor).
+        host: (u32, u32),
+    },
+    /// The descriptor's id isn't the manifest's.
+    IdMismatch {
+        /// The manifest's id.
+        expected: String,
+        /// The descriptor's id.
+        found: String,
+    },
+    /// The plugin's init returned an error.
+    InitFailed(i32),
+}
+
+impl fmt::Display for LoadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            LoadError::Library(e) => write!(f, "library: {e}"),
+            LoadError::BadDescriptor(e) => write!(f, "bad descriptor: {e}"),
+            LoadError::AbiMismatch { plugin, host } => {
+                write!(
+                    f,
+                    "built for ABI {}.{}, the host has {}.{}",
+                    plugin.0, plugin.1, host.0, host.1
+                )
+            }
+            LoadError::IdMismatch { expected, found } => write!(f, "id is {found:?}, the manifest says {expected:?}"),
+            LoadError::InitFailed(code) => write!(f, "init returned {code}"),
+        }
+    }
+}
+
+impl std::error::Error for LoadError {}
+
+/// A plugin's state in the host.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PluginState {
+    /// Inside init.
+    Loading,
+    /// Loaded and called.
+    Enabled,
+    /// Disabled after a callback failed; never called again, never shut down, never unloaded.
+    Disabled(String),
+    /// Its init failed.
+    Failed(String),
+    /// Shut down at exit.
+    Shutdown,
+}
+
+/// A line written through `bh_core.log`, or by the host itself (plugin `"host"`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogLine {
+    /// The plugin's id, or `"host"`.
+    pub plugin: String,
+    /// `BH_LOG_*`.
+    pub level: u32,
+    /// The message.
+    pub text: String,
+}
+
+impl fmt::Display for LogLine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let level = match self.level {
+            sys::BH_LOG_ERROR => "error",
+            sys::BH_LOG_WARN => "warn",
+            sys::BH_LOG_INFO => "info",
+            _ => "debug",
+        };
+        write!(f, "[{}] {level}: {}", self.plugin, self.text)
+    }
+}
+
+/// Something a plugin drew in `render_2d`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Draw {
+    /// `bh.render2d.text`
+    Text {
+        /// Who drew it.
+        plugin: String,
+        /// The frame it was drawn in.
+        frame: u32,
+        /// x on the 640x480 virtual screen.
+        x: i32,
+        /// y
+        y: i32,
+        /// 0xRRGGBBAA
+        rgba: u32,
+        /// The text.
+        text: String,
+    },
+    /// `bh.render2d.rect`
+    Rect {
+        /// Who drew it.
+        plugin: String,
+        /// The frame it was drawn in.
+        frame: u32,
+        /// x, y, w, h on the 640x480 virtual screen.
+        rect: (i32, i32, i32, i32),
+        /// 0xRRGGBBAA
+        rgba: u32,
+    },
+}
+
+const CREATURE_SLOTS: usize = 48; // CreatureList::memblk: 48 blocks (creaturemgr.cpp:1300)
+const GEN_MASK: u32 = (1 << (32 - sys::BH_HANDLE_SLOT_BITS)) - 1;
+
+#[derive(Clone, Copy)]
+struct Creature {
+    health: i32,
+    position: sys::bh_vec3,
+}
+
+#[derive(Clone, Copy, Default)]
+struct CreatureSlot {
+    generation: u32,
+    live: Option<Creature>,
+}
+
+struct PluginRec {
+    id: String,
+    dir: String,
+    obj: Box<HostObj>,
+    desc: *const sys::bh_plugin_desc,
+    state: PluginState,
+}
+
+#[derive(Clone, Copy)]
+struct Sub {
+    plugin: PluginId,
+    event: u32,
+    order: i32,
+    seq: u64,
+    f: unsafe extern "C" fn(*mut sys::bh_ctx, *const c_void, *mut c_void) -> i32,
+    user: *mut c_void,
+}
+
+/// What a `bh_host *` points at.
+struct HostObj {
+    inner: *const HostInner,
+    index: PluginId,
+}
+
+/// What a `bh_ctx *` points at. Kept after its callback (in `State::ctxs`) so a plugin that keeps one is
+/// caught, not a use-after-free.
+struct CtxObj {
+    inner: *const HostInner,
+    plugin: PluginId,
+    event: u32,
+    live: Cell<bool>,
+}
+
+#[derive(Default)]
+struct State {
+    plugins: Vec<PluginRec>,
+    subs: Vec<Sub>,
+    next_seq: u64,
+    initializing: Option<PluginId>,
+    frame_count: u32,
+    frame_time: f32,
+    paused: bool,
+    level: Option<String>,
+    draws: Vec<Draw>,
+    creatures: Vec<CreatureSlot>,
+    player: sys::bh_creature,
+    deferred: Vec<(sys::bh_creature, i32)>,
+    violations: Vec<String>,
+    ctxs: Vec<Box<CtxObj>>,
+    shut_down: bool,
+}
+
+struct HostInner {
+    cfg: Config,
+    core: sys::bh_core,
+    game: sys::bh_game_v0,
+    render2d: sys::bh_render2d_v0,
+    creature: sys::bh_creature_v0,
+    main_thread: ThreadId,
+    /// bh_core.log may be called from any thread, so the log has its own lock.
+    log: Mutex<Vec<LogLine>>,
+    st: RefCell<State>,
+}
+
+/// The mock host. Single-threaded: create it on the thread that plays the game's main thread.
+pub struct Host {
+    inner: Box<HostInner>,
+}
+
+impl Default for Host {
+    fn default() -> Host {
+        Host::new()
+    }
+}
+
+impl Host {
+    /// A host with the SDK's ABI version and every table.
+    pub fn new() -> Host {
+        Host::with_config(Config::default())
+    }
+
+    /// A host configured to play an older or different host.
+    pub fn with_config(cfg: Config) -> Host {
+        let inner = Box::new(HostInner {
+            core: sys::bh_core {
+                size: size_of::<sys::bh_core>() as u32,
+                abi_major: cfg.abi_major,
+                abi_minor: cfg.abi_minor,
+                log: Some(core_log),
+                subscribe: Some(core_subscribe),
+                plugin_dir: Some(core_plugin_dir),
+                get_interface: Some(core_get_interface),
+            },
+            game: sys::bh_game_v0 {
+                size: size_of::<sys::bh_game_v0>() as u32,
+                frame_count: Some(game_frame_count),
+                frame_time: Some(game_frame_time),
+                paused: Some(game_paused),
+                level_name: Some(game_level_name),
+            },
+            render2d: sys::bh_render2d_v0 {
+                size: cfg.render2d_size,
+                text: Some(r2d_text),
+                rect: Some(r2d_rect),
+            },
+            creature: sys::bh_creature_v0 {
+                size: cfg.creature_size,
+                player: Some(cr_player),
+                next: Some(cr_next),
+                position: Some(cr_position),
+                health: Some(cr_health),
+                set_health: Some(cr_set_health),
+            },
+            cfg,
+            main_thread: thread::current().id(),
+            log: Mutex::new(Vec::new()),
+            st: RefCell::new(State {
+                frame_time: 1.0 / 60.0,
+                creatures: vec![CreatureSlot::default(); CREATURE_SLOTS],
+                ..State::default()
+            }),
+        });
+        Host { inner }
+    }
+
+    fn host_log(&self, level: u32, text: String) {
+        self.inner.log.lock().unwrap().push(LogLine {
+            plugin: "host".into(),
+            level,
+            text,
+        });
+    }
+
+    /// Loads a plugin from its entry function (a plugin linked into the test), as the loader does after
+    /// `GetProcAddress`/`dlsym`. `id` is the manifest's.
+    pub fn load(
+        &self,
+        entry: unsafe extern "C" fn() -> *const sys::bh_plugin_desc,
+        id: &str,
+    ) -> Result<PluginId, LoadError> {
+        // SAFETY: entry is a plugin's bh_plugin_entry, which takes nothing and returns a pointer.
+        let desc = unsafe { entry() };
+        let r = self.load_desc(desc, id);
+        match &r {
+            Ok(_) => self.host_log(sys::BH_LOG_INFO, format!("loaded {id}")),
+            Err(e) => self.host_log(sys::BH_LOG_ERROR, format!("refused {id}: {e}")),
+        }
+        r
+    }
+
+    /// Opens a plugin library and loads it. The library is never closed (plugins.md 4.6).
+    #[cfg(unix)]
+    pub fn load_library(&self, path: &std::path::Path, id: &str) -> Result<PluginId, LoadError> {
+        use std::os::unix::ffi::OsStrExt;
+        unsafe extern "C" {
+            fn dlopen(file: *const c_char, mode: i32) -> *mut c_void;
+            fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
+            fn dlerror() -> *mut c_char;
+        }
+        const RTLD_NOW: i32 = 2; // glibc; RTLD_LOCAL is 0
+        let dlerr = || {
+            // SAFETY: dlerror returns NULL or a NUL-terminated string.
+            let e = unsafe { dlerror() };
+            if e.is_null() {
+                "unknown error".to_owned()
+            } else {
+                unsafe { CStr::from_ptr(e) }.to_string_lossy().into_owned()
+            }
+        };
+        let file =
+            std::ffi::CString::new(path.as_os_str().as_bytes()).map_err(|e| LoadError::Library(e.to_string()))?;
+        // SAFETY: file is NUL-terminated.
+        let handle = unsafe { dlopen(file.as_ptr(), RTLD_NOW) };
+        if handle.is_null() {
+            return Err(LoadError::Library(dlerr()));
+        }
+        // SAFETY: handle is open; the name is NUL-terminated.
+        let sym = unsafe { dlsym(handle, sys::BH_PLUGIN_ENTRY_NAME.as_ptr().cast()) };
+        if sym.is_null() {
+            return Err(LoadError::Library(format!("no {}: {}", "bh_plugin_entry", dlerr())));
+        }
+        // SAFETY: bh_plugin_entry has this type (bh_plugin_entry_fn).
+        let entry: unsafe extern "C" fn() -> *const sys::bh_plugin_desc = unsafe { std::mem::transmute(sym) };
+        self.load(entry, id)
+    }
+
+    fn load_desc(&self, desc: *const sys::bh_plugin_desc, expected: &str) -> Result<PluginId, LoadError> {
+        let inner = &*self.inner;
+        if desc.is_null() {
+            return Err(LoadError::BadDescriptor("bh_plugin_entry returned NULL".into()));
+        }
+        // SAFETY: a non-NULL descriptor has at least its size field.
+        let size = unsafe { (*desc).size } as usize;
+        if size < size_of::<sys::bh_plugin_desc>() {
+            return Err(LoadError::BadDescriptor(format!(
+                "{size} bytes, ABI {}.{}'s descriptor is {}",
+                sys::BH_ABI_MAJOR,
+                sys::BH_ABI_MINOR,
+                size_of::<sys::bh_plugin_desc>()
+            )));
+        }
+        // SAFETY: size covers the whole 0.1 descriptor.
+        let d = unsafe { &*desc };
+        let host = (inner.cfg.abi_major, inner.cfg.abi_minor);
+        let plugin = (d.abi_major, d.abi_minor);
+        if inner.cfg.check_abi && (plugin.0 != host.0 || plugin.1 > host.1) {
+            return Err(LoadError::AbiMismatch { plugin, host });
+        }
+        if d.id.is_null() {
+            return Err(LoadError::BadDescriptor("no id".into()));
+        }
+        // SAFETY: id is a NUL-terminated string that lives as long as the library.
+        let id = unsafe { CStr::from_ptr(d.id) }.to_string_lossy().into_owned();
+        if id.is_empty()
+            || !id
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_' || c == b'-')
+        {
+            return Err(LoadError::BadDescriptor(format!("id {id:?} is not [a-z0-9_-]+")));
+        }
+        if id != expected {
+            return Err(LoadError::IdMismatch {
+                expected: expected.into(),
+                found: id,
+            });
+        }
+        let init = d.init.ok_or_else(|| LoadError::BadDescriptor("no init".into()))?;
+
+        let (index, obj) = {
+            let mut st = inner.st.borrow_mut();
+            let index = st.plugins.len();
+            let obj = Box::new(HostObj { inner, index });
+            let raw = std::ptr::from_ref::<HostObj>(&obj).cast_mut().cast::<sys::bh_host>();
+            st.plugins.push(PluginRec {
+                id: id.clone(),
+                dir: format!("plugins/{id}/"),
+                obj,
+                desc,
+                state: PluginState::Loading,
+            });
+            st.initializing = Some(index);
+            (index, raw)
+        };
+        // SAFETY: obj and core live as long as the host; no RefCell borrow is held across the call.
+        let code = unsafe { init(obj, &inner.core) };
+        let mut st = inner.st.borrow_mut();
+        st.initializing = None;
+        if code != 0 {
+            st.subs.retain(|s| s.plugin != index);
+            st.plugins[index].state = PluginState::Failed(format!("init returned {code}"));
+            return Err(LoadError::InitFailed(code));
+        }
+        st.plugins[index].state = PluginState::Enabled;
+        Ok(index)
+    }
+
+    fn fire(&self, event: u32) {
+        let inner = &*self.inner;
+        let mut list: Vec<(i32, PluginId, u64, Sub)> = {
+            let st = inner.st.borrow();
+            st.subs
+                .iter()
+                .filter(|s| s.event == event && st.plugins[s.plugin].state == PluginState::Enabled)
+                .map(|s| (s.order, s.plugin, s.seq, *s))
+                .collect()
+        };
+        // Lower order first, then load order, then subscription order (plugins.md 2.5).
+        list.sort_by_key(|(order, plugin, seq, _)| (*order, *plugin, *seq));
+        for (_, plugin, _, sub) in list {
+            if inner.st.borrow().plugins[plugin].state != PluginState::Enabled {
+                continue; // disabled by an earlier callback this round
+            }
+            let ctx = Box::new(CtxObj {
+                inner,
+                plugin,
+                event,
+                live: Cell::new(true),
+            });
+            let raw = std::ptr::from_ref::<CtxObj>(&ctx).cast_mut().cast::<sys::bh_ctx>();
+            // SAFETY: the plugin subscribed f with user; ctx is live for the call.
+            let code = unsafe { (sub.f)(raw, std::ptr::null(), sub.user) };
+            ctx.live.set(false);
+            inner.st.borrow_mut().ctxs.push(ctx);
+            if code != 0 {
+                self.disable(plugin, format!("its {} callback returned {code}", event_name(event)));
+            }
+        }
+    }
+
+    fn disable(&self, plugin: PluginId, reason: String) {
+        let id = {
+            let mut st = self.inner.st.borrow_mut();
+            st.subs.retain(|s| s.plugin != plugin);
+            st.plugins[plugin].state = PluginState::Disabled(reason.clone());
+            st.plugins[plugin].id.clone()
+        };
+        self.host_log(sys::BH_LOG_ERROR, format!("disabled {id}: {reason}"));
+    }
+
+    /// Fires `BH_EV_GAME_READY`.
+    pub fn game_ready(&self) {
+        self.fire(sys::BH_EV_GAME_READY);
+    }
+
+    /// One game frame's logic: counts the frame, fires `BH_EV_FRAME`, then applies the deferred writes
+    /// (the safe point).
+    pub fn frame(&self) {
+        self.inner.st.borrow_mut().frame_count += 1;
+        self.fire(sys::BH_EV_FRAME);
+        let mut st = self.inner.st.borrow_mut();
+        for (h, health) in std::mem::take(&mut st.deferred) {
+            if let Some(c) = live_mut(&mut st, h) {
+                c.health = health;
+            }
+        }
+    }
+
+    /// Fires `BH_EV_RENDER_2D`.
+    pub fn render_2d(&self) {
+        self.fire(sys::BH_EV_RENDER_2D);
+    }
+
+    /// `frame` then `render_2d`, as the game's loop does.
+    pub fn run_frame(&self) {
+        self.frame();
+        self.render_2d();
+    }
+
+    /// Sets the current level (`None`: no level).
+    pub fn set_level(&self, name: Option<&str>) {
+        self.inner.st.borrow_mut().level = name.map(str::to_owned);
+    }
+
+    /// Sets what `paused` reports.
+    pub fn set_paused(&self, paused: bool) {
+        self.inner.st.borrow_mut().paused = paused;
+    }
+
+    /// Frames counted so far.
+    pub fn frame_count(&self) -> u32 {
+        self.inner.st.borrow().frame_count
+    }
+
+    /// Spawns a creature in the first free slot (`NewCreature`), bumping the slot's generation.
+    pub fn spawn_creature(&self, health: i32, position: [f32; 3]) -> sys::bh_creature {
+        let mut st = self.inner.st.borrow_mut();
+        let slot = st
+            .creatures
+            .iter()
+            .position(|c| c.live.is_none())
+            .expect("the creature pool is full");
+        let c = &mut st.creatures[slot];
+        c.generation = bump(c.generation);
+        let [x, y, z] = position;
+        c.live = Some(Creature {
+            health,
+            position: sys::bh_vec3 { x, y, z },
+        });
+        slot as u32 | c.generation << sys::BH_HANDLE_SLOT_BITS
+    }
+
+    /// Removes a creature (`RemoveCreature`), bumping its slot's generation so its handles go stale.
+    pub fn remove_creature(&self, h: sys::bh_creature) {
+        let mut st = self.inner.st.borrow_mut();
+        if live_mut(&mut st, h).is_some() {
+            let c = &mut st.creatures[slot_of(h)];
+            c.live = None;
+            c.generation = bump(c.generation);
+            if st.player == h {
+                st.player = 0;
+            }
+        }
+    }
+
+    /// Makes a creature the player.
+    pub fn set_player(&self, h: sys::bh_creature) {
+        self.inner.st.borrow_mut().player = h;
+    }
+
+    /// A creature's health as the game has it, or `None` if it is gone.
+    pub fn creature_health(&self, h: sys::bh_creature) -> Option<i32> {
+        live_mut(&mut self.inner.st.borrow_mut(), h).map(|c| c.health)
+    }
+
+    /// Every log line so far: the plugins' and the host's.
+    pub fn log_lines(&self) -> Vec<LogLine> {
+        self.inner.log.lock().unwrap().clone()
+    }
+
+    /// The log as plugins.log would have it.
+    pub fn log_text(&self) -> String {
+        self.log_lines().iter().map(|l| format!("{l}\n")).collect()
+    }
+
+    /// Everything drawn so far.
+    pub fn draws(&self) -> Vec<Draw> {
+        self.inner.st.borrow().draws.clone()
+    }
+
+    /// The text drawn in the last `render_2d` (the current frame).
+    pub fn texts(&self) -> Vec<String> {
+        let st = self.inner.st.borrow();
+        st.draws
+            .iter()
+            .filter_map(|d| match d {
+                Draw::Text { frame, text, .. } if *frame == st.frame_count => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The `bh.creature` table, for tests that call the ABI directly as a C plugin would.
+    pub fn creature_table(&self) -> *const sys::bh_creature_v0 {
+        &self.inner.creature
+    }
+
+    /// API misuse the host refused (a ctx kept past its callback, a call off the main thread...).
+    pub fn violations(&self) -> Vec<String> {
+        self.inner.st.borrow().violations.clone()
+    }
+
+    /// A plugin's state.
+    pub fn state(&self, plugin: PluginId) -> PluginState {
+        self.inner.st.borrow().plugins[plugin].state.clone()
+    }
+
+    /// Whether a plugin is loaded and enabled.
+    pub fn is_enabled(&self, plugin: PluginId) -> bool {
+        self.state(plugin) == PluginState::Enabled
+    }
+
+    /// How many subscriptions a plugin has.
+    pub fn subscriptions(&self, plugin: PluginId) -> usize {
+        self.inner
+            .st
+            .borrow()
+            .subs
+            .iter()
+            .filter(|s| s.plugin == plugin)
+            .count()
+    }
+
+    /// Calls every enabled plugin's shutdown, in reverse load order. Disabled plugins aren't called.
+    pub fn shutdown(&self) {
+        let todo: Vec<(
+            PluginId,
+            *mut sys::bh_host,
+            Option<unsafe extern "C" fn(*mut sys::bh_host)>,
+        )> = {
+            let mut st = self.inner.st.borrow_mut();
+            if st.shut_down {
+                return;
+            }
+            st.shut_down = true;
+            st.plugins
+                .iter()
+                .enumerate()
+                .rev()
+                .filter(|(_, p)| p.state == PluginState::Enabled)
+                // SAFETY: desc lives as long as its library, which is never unloaded.
+                .map(|(i, p)| {
+                    (i, std::ptr::from_ref::<HostObj>(&p.obj).cast_mut().cast(), unsafe {
+                        (*p.desc).shutdown
+                    })
+                })
+                .collect()
+        };
+        for (index, obj, shutdown) in todo {
+            if let Some(f) = shutdown {
+                // SAFETY: the plugin's init succeeded; obj is its host pointer.
+                unsafe { f(obj) };
+            }
+            let mut st = self.inner.st.borrow_mut();
+            st.subs.retain(|s| s.plugin != index);
+            st.plugins[index].state = PluginState::Shutdown;
+        }
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+/// The plugin library cargo built for the package whose integration test is running: `lib<name>.so`.
+///
+/// Give the plugin `crate-type = ["cdylib", "rlib"]`: with `rlib` too, cargo builds the library for the
+/// package's integration tests (a `cdylib` alone isn't built for them). It lands next to the test binary
+/// (`target/<profile>/deps/`) or, with cargo's newer build-dir layout, in a sibling
+/// `target/<profile>/build/<package>/<hash>/out/`; the newest match wins.
+pub fn built_library(name: &str) -> std::path::PathBuf {
+    let file = format!("{}{name}{}", std::env::consts::DLL_PREFIX, std::env::consts::DLL_SUFFIX);
+    let exe = std::env::current_exe().expect("the test binary's path");
+    let mut found: Vec<std::path::PathBuf> = Vec::new();
+    for dir in exe.ancestors().skip(1).take(4) {
+        found.push(dir.join(&file));
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            found.extend(entries.flatten().map(|e| e.path().join("out").join(&file)));
+        }
+    }
+    found
+        .into_iter()
+        .filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p)))
+        .max()
+        .map(|(_, p)| p)
+        .unwrap_or_else(|| panic!("{file} not found near {}", exe.display()))
+}
+
+fn event_name(event: u32) -> &'static str {
+    match event {
+        sys::BH_EV_GAME_READY => "game_ready",
+        sys::BH_EV_FRAME => "frame",
+        sys::BH_EV_RENDER_2D => "render_2d",
+        _ => "unknown",
+    }
+}
+
+fn bump(generation: u32) -> u32 {
+    match (generation + 1) & GEN_MASK {
+        0 => 1,
+        g => g,
+    }
+}
+
+fn slot_of(h: sys::bh_creature) -> usize {
+    (h & ((1 << sys::BH_HANDLE_SLOT_BITS) - 1)) as usize
+}
+
+/// The live creature a handle names, or `None` if the handle is 0, out of range or stale.
+fn live_mut(st: &mut State, h: sys::bh_creature) -> Option<&mut Creature> {
+    let slot = st.creatures.get_mut(slot_of(h))?;
+    if h == 0 || slot.generation != h >> sys::BH_HANDLE_SLOT_BITS {
+        return None;
+    }
+    slot.live.as_mut()
+}
+
+fn handle(st: &State, slot: usize) -> sys::bh_creature {
+    slot as u32 | st.creatures[slot].generation << sys::BH_HANDLE_SLOT_BITS
+}
+
+// --- The tables' functions ---------------------------------------------------------------------------
+
+/// The host and plugin behind a `bh_host *`.
+///
+/// # Safety
+/// `host` must be NULL or a pointer this host gave to init.
+unsafe fn host_of<'a>(host: *mut sys::bh_host) -> Option<(&'a HostInner, PluginId)> {
+    if host.is_null() {
+        return None;
+    }
+    // SAFETY: per the contract, host points at a HostObj, which points at its HostInner.
+    let obj = unsafe { &*host.cast::<HostObj>() };
+    Some((unsafe { &*obj.inner }, obj.index))
+}
+
+/// Checks a `bh_ctx *`: live, on the main thread and, if `event` is given, in that event.
+///
+/// # Safety
+/// `ctx` must be NULL or a pointer this host passed to a callback.
+unsafe fn ctx_of<'a>(ctx: *mut sys::bh_ctx, event: Option<u32>) -> Result<(&'a HostInner, &'a CtxObj), i32> {
+    if ctx.is_null() {
+        return Err(sys::BH_ERR_BAD_ARG);
+    }
+    // SAFETY: per the contract; CtxObjs are kept until the host goes.
+    let c = unsafe { &*ctx.cast::<CtxObj>() };
+    let inner = unsafe { &*c.inner };
+    let problem = if !c.live.get() {
+        Some("a bh_ctx was used after its callback returned")
+    } else if thread::current().id() != inner.main_thread {
+        Some("a bh_ctx was used off the main thread")
+    } else if event.is_some_and(|e| e != c.event) {
+        Some("bh.render2d was called outside render_2d")
+    } else {
+        None
+    };
+    if let Some(p) = problem {
+        let mut st = inner.st.borrow_mut();
+        let id = st.plugins[c.plugin].id.clone();
+        st.violations.push(format!("{id}: {p}"));
+        return Err(sys::BH_ERR_CONTEXT);
+    }
+    Ok((inner, c))
+}
+
+/// # Safety
+/// `s` must point at `len` readable bytes (or be empty).
+unsafe fn read_str(s: sys::bh_str) -> String {
+    if s.ptr.is_null() || s.len == 0 {
+        return String::new();
+    }
+    // SAFETY: per the contract.
+    String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(s.ptr.cast::<u8>(), s.len as usize) }).into_owned()
+}
+
+unsafe extern "C" fn core_log(host: *mut sys::bh_host, level: u32, message: sys::bh_str) {
+    // SAFETY: host is ours (bh_core contract).
+    let Some((inner, index)) = (unsafe { host_of(host) }) else {
+        return;
+    };
+    // SAFETY: message is a bh_str the plugin owns for the call.
+    let text = unsafe { read_str(message) };
+    // The plugin's id: plugins only grows, but it is in the RefCell, which only the main thread may touch.
+    let plugin = if thread::current().id() == inner.main_thread {
+        inner
+            .st
+            .try_borrow()
+            .map(|st| st.plugins[index].id.clone())
+            .unwrap_or_else(|_| format!("plugin {index}"))
+    } else {
+        format!("plugin {index}")
+    };
+    inner.log.lock().unwrap().push(LogLine { plugin, level, text });
+}
+
+unsafe extern "C" fn core_subscribe(
+    host: *mut sys::bh_host,
+    event: u32,
+    order: i32,
+    f: sys::bh_event_fn,
+    user: *mut c_void,
+) -> i32 {
+    // SAFETY: host is ours.
+    let Some((inner, index)) = (unsafe { host_of(host) }) else {
+        return sys::BH_ERR_BAD_ARG;
+    };
+    let mut st = inner.st.borrow_mut();
+    if st.initializing != Some(index) {
+        return sys::BH_ERR_CONTEXT;
+    }
+    if !matches!(event, sys::BH_EV_GAME_READY | sys::BH_EV_FRAME | sys::BH_EV_RENDER_2D) {
+        return sys::BH_ERR_UNSUPPORTED;
+    }
+    let Some(f) = f else { return sys::BH_ERR_BAD_ARG };
+    let seq = st.next_seq;
+    st.next_seq += 1;
+    st.subs.push(Sub {
+        plugin: index,
+        event,
+        order,
+        seq,
+        f,
+        user,
+    });
+    0
+}
+
+unsafe extern "C" fn core_plugin_dir(host: *mut sys::bh_host, out: *mut sys::bh_str) -> i32 {
+    // SAFETY: host is ours.
+    let Some((inner, index)) = (unsafe { host_of(host) }) else {
+        return sys::BH_ERR_BAD_ARG;
+    };
+    if out.is_null() {
+        return sys::BH_ERR_BAD_ARG;
+    }
+    let st = inner.st.borrow();
+    let dir = &st.plugins[index].dir;
+    // SAFETY: out is a valid out-pointer; the String's buffer lives until the host goes.
+    unsafe {
+        *out = sys::bh_str {
+            ptr: dir.as_ptr().cast(),
+            len: dir.len() as u32,
+        }
+    };
+    0
+}
+
+unsafe extern "C" fn core_get_interface(host: *mut sys::bh_host, name: *const c_char, version: u32) -> *const c_void {
+    // SAFETY: host is ours.
+    let Some((inner, _)) = (unsafe { host_of(host) }) else {
+        return std::ptr::null();
+    };
+    if name.is_null() || version != 0 {
+        return std::ptr::null();
+    }
+    // SAFETY: name is NUL-terminated.
+    let name = unsafe { CStr::from_ptr(name) }.to_bytes_with_nul();
+    if name == sys::BH_IFACE_GAME {
+        std::ptr::from_ref(&inner.game).cast()
+    } else if name == sys::BH_IFACE_RENDER2D {
+        std::ptr::from_ref(&inner.render2d).cast()
+    } else if name == sys::BH_IFACE_CREATURE && inner.cfg.creatures {
+        std::ptr::from_ref(&inner.creature).cast()
+    } else {
+        std::ptr::null()
+    }
+}
+
+unsafe extern "C" fn game_frame_count(ctx: *mut sys::bh_ctx) -> u32 {
+    // SAFETY: ctx came from this host (bh_game_v0 contract); likewise below.
+    match unsafe { ctx_of(ctx, None) } {
+        Ok((inner, _)) => inner.st.borrow().frame_count,
+        Err(_) => 0,
+    }
+}
+
+unsafe extern "C" fn game_frame_time(ctx: *mut sys::bh_ctx) -> f32 {
+    match unsafe { ctx_of(ctx, None) } {
+        Ok((inner, _)) => inner.st.borrow().frame_time,
+        Err(_) => 0.0,
+    }
+}
+
+unsafe extern "C" fn game_paused(ctx: *mut sys::bh_ctx) -> i32 {
+    match unsafe { ctx_of(ctx, None) } {
+        Ok((inner, _)) => inner.st.borrow().paused as i32,
+        Err(_) => 0,
+    }
+}
+
+unsafe extern "C" fn game_level_name(ctx: *mut sys::bh_ctx, buf: *mut c_char, cap: u32) -> u32 {
+    let Ok((inner, _)) = (unsafe { ctx_of(ctx, None) }) else {
+        return 0;
+    };
+    let st = inner.st.borrow();
+    let Some(name) = &st.level else { return 0 };
+    let n = name.len().min(cap as usize);
+    if n > 0 && !buf.is_null() {
+        // SAFETY: buf has cap writable bytes.
+        unsafe { std::ptr::copy_nonoverlapping(name.as_ptr(), buf.cast::<u8>(), n) };
+    }
+    name.len() as u32
+}
+
+unsafe extern "C" fn r2d_text(ctx: *mut sys::bh_ctx, x: i32, y: i32, rgba: u32, text: sys::bh_str) -> i32 {
+    let (inner, c) = match unsafe { ctx_of(ctx, Some(sys::BH_EV_RENDER_2D)) } {
+        Ok(v) => v,
+        Err(e) => return e,
+    };
+    // SAFETY: text is the plugin's for the call.
+    let text = unsafe { read_str(text) };
+    let mut st = inner.st.borrow_mut();
+    let (plugin, frame) = (st.plugins[c.plugin].id.clone(), st.frame_count);
+    st.draws.push(Draw::Text {
+        plugin,
+        frame,
+        x,
+        y,
+        rgba,
+        text,
+    });
+    0
+}
+
+unsafe extern "C" fn r2d_rect(ctx: *mut sys::bh_ctx, x: i32, y: i32, w: i32, h: i32, rgba: u32) -> i32 {
+    let (inner, c) = match unsafe { ctx_of(ctx, Some(sys::BH_EV_RENDER_2D)) } {
+        Ok(v) => v,
+        Err(e) => return e,
+    };
+    if w < 0 || h < 0 {
+        return sys::BH_ERR_BAD_ARG;
+    }
+    let mut st = inner.st.borrow_mut();
+    let (plugin, frame) = (st.plugins[c.plugin].id.clone(), st.frame_count);
+    st.draws.push(Draw::Rect {
+        plugin,
+        frame,
+        rect: (x, y, w, h),
+        rgba,
+    });
+    0
+}
+
+unsafe extern "C" fn cr_player(ctx: *mut sys::bh_ctx) -> sys::bh_creature {
+    match unsafe { ctx_of(ctx, None) } {
+        Ok((inner, _)) => inner.st.borrow().player,
+        Err(_) => 0,
+    }
+}
+
+unsafe extern "C" fn cr_next(ctx: *mut sys::bh_ctx, prev: sys::bh_creature) -> sys::bh_creature {
+    let Ok((inner, _)) = (unsafe { ctx_of(ctx, None) }) else {
+        return 0;
+    };
+    let st = inner.st.borrow();
+    let start = if prev == 0 { 0 } else { slot_of(prev) + 1 };
+    (start..CREATURE_SLOTS)
+        .find(|&s| st.creatures[s].live.is_some())
+        .map_or(0, |s| handle(&st, s))
+}
+
+unsafe extern "C" fn cr_position(ctx: *mut sys::bh_ctx, c: sys::bh_creature, out: *mut sys::bh_vec3) -> i32 {
+    let inner = match unsafe { ctx_of(ctx, None) } {
+        Ok((inner, _)) => inner,
+        Err(e) => return e,
+    };
+    if out.is_null() {
+        return sys::BH_ERR_BAD_ARG;
+    }
+    match live_mut(&mut inner.st.borrow_mut(), c) {
+        // SAFETY: out is a valid out-pointer.
+        Some(cr) => unsafe { *out = cr.position },
+        None => return sys::BH_ERR_STALE,
+    }
+    0
+}
+
+unsafe extern "C" fn cr_health(ctx: *mut sys::bh_ctx, c: sys::bh_creature, out: *mut i32) -> i32 {
+    let inner = match unsafe { ctx_of(ctx, None) } {
+        Ok((inner, _)) => inner,
+        Err(e) => return e,
+    };
+    if out.is_null() {
+        return sys::BH_ERR_BAD_ARG;
+    }
+    match live_mut(&mut inner.st.borrow_mut(), c) {
+        // SAFETY: out is a valid out-pointer.
+        Some(cr) => unsafe { *out = cr.health },
+        None => return sys::BH_ERR_STALE,
+    }
+    0
+}
+
+unsafe extern "C" fn cr_set_health(ctx: *mut sys::bh_ctx, c: sys::bh_creature, health: i32) -> i32 {
+    let inner = match unsafe { ctx_of(ctx, None) } {
+        Ok((inner, _)) => inner,
+        Err(e) => return e,
+    };
+    let mut st = inner.st.borrow_mut();
+    if live_mut(&mut st, c).is_none() {
+        return sys::BH_ERR_STALE;
+    }
+    st.deferred.push((c, health));
+    0
+}

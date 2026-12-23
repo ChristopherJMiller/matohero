@@ -1,0 +1,2 @@
+# The SDK's Rust style; tools/bindgen-sdk.sh formats the generated bindings with it too.
+max_width = 120

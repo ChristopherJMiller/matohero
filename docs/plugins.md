@@ -1,6 +1,7 @@
 # Plugins: design for the plugin system and its Rust SDK
 
-Unit plugin1, 2026-12-23, on main 82f16986. This is a design, not an implementation: nothing here is built yet.
+Unit plugin1, 2026-12-23, on main 82f16986. This is a design. Unit sdk1 (2026-12-23) built its SDK side against a
+mock host: `sdk/` (sdk/README.md), with what the prototype changed in 4.9. The game's side is not built yet.
 Chris's aim (2026-12-23): "I'm kind of hoping for plugins we can build a rust plugin sdk for it? so we can build in
 safe languages most of the time, and it'll hook into our systems here effectively." The design below takes that as
 three goals: plugins written mostly in safe Rust, hooks placed in the game's own systems (not only at the edges), and
@@ -17,44 +18,51 @@ game at all.
 
 Each with the options and my recommendation (marked **rec**). Sections below give the reasons.
 
+**Chris's answers, 2026-12-23:** 1-5 and 7-9 accepted as recommended; 6 approved as (a), and the prototype is built
+(unit sdk1, 4.9); 10 deferred, so everything stays under the repository's GPLv3 for now. Each item says so too.
+
 1. **Hook model** (section 2). (a) Hook points compiled into the source; (b) function detours, as the hook DLL does
    today; (c) (a) as the supported API plus an opt-in detour escape hatch later. **Rec: (a)** for v0-v2. Revisit (c)
-   only when a plugin needs something a one-line source change can't give it.
+   only when a plugin needs something a one-line source change can't give it. *Accepted (a), 2026-12-23.*
 2. **Hook points in the MSVC matching build** (section 7). (a) Compiled out: `#if BH_PLUGINS`, which tools/build.py
    never defines, so the matching build is byte-identical; (b) compiled in everywhere. **Rec: (a), whatever is decided
    about the matching gate.** If the gate goes, the `BH_PLUGINS=0` build stays as the "vanilla" reference that the
-   replay comparison checks the plugin build against.
+   replay comparison checks the plugin build against. *Accepted (a), 2026-12-23.*
 3. **Where v0 runs first** (section 8). (a) The clang-cl Windows build (CMake, unit clang1) once it boots; (b) our MSVC
    standalone exe (M4, unit boot1), with a second, non-matching MSVC build flavour; (c) a plugin variant of the hook
    DLL inside the original exe, which works today because every v0 host function is exact. **Rec: (a).** Start the
    SDK, the C header and a mock host now, since they need no game. Take (c) only if the clang exe is more than about
-   two weeks from booting.
+   two weeks from booting. *Accepted (a), 2026-12-23.*
 4. **ABI shape** (section 3). (a) One small core table, plus subsystem tables fetched by name and version
    (`get_interface("bh.render2d", 0)`); (b) one table that grows forever; (c) C symbols exported from the exe that
-   plugins link against. **Rec: (a).**
+   plugins link against. **Rec: (a).** *Accepted (a), 2026-12-23.*
 5. **Source of truth for the ABI** (section 4). (a) A hand-written C header (`sdk/include/bh_plugin.h`), with the Rust
    bindings generated from it by bindgen and committed; (b) Rust first, with cbindgen writing the header; (c) an
    interface file plus a generator in tools/. **Rec: (a) now, (c) once a third language binding exists.**
+   *Accepted, 2026-12-23.*
 6. **Rust toolchain and Windows target** (section 4.4). Rust is not in the dev shell (no rustc or cargo on the
    devbox). (a) Add rustc with the `i686-pc-windows-gnu` and `i686-unknown-linux-gnu` standard libraries, and
    mingw-w64 from nixpkgs, to flake.nix; (b) `i686-pc-windows-msvc`, which needs the current MSVC CRT and Windows SDK
    import libraries to link on Linux (xwin, under Microsoft's licence); (c) both. **Rec: (a).** Plugin DLLs use the
    -gnu target with a static runtime and only the C ABI crosses into the clang-cl (MSVC-ABI) game. Use (b) only if a
-   plugin needs an MSVC-only library. This is a download, so the ask-before rule applies.
+   plugin needs an MSVC-only library. This is a download, so the ask-before rule applies. *Approved (a),
+   2026-12-23; built by unit sdk1: Rust 1.100.1 from rust-overlay, pinned in flake.lock (4.4, 4.9).*
 7. **Hot reload** (section 4.6). (a) None in v1; (b) a dev-only reload at a level boundary later; (c) full hot reload.
-   **Rec: (a), then (b).** Rust cdylibs can't be unloaded safely in general.
+   **Rec: (a), then (b).** Rust cdylibs can't be unloaded safely in general. *Accepted, 2026-12-23.*
 8. **Load order and conflicts** (section 2.5). (a) Each plugin's manifest declares `after`/`before` and a priority,
    and ties are broken by plugin id. Overrides are exclusive: a second claim refuses to load the later plugin, with a
    message. A file provided twice goes to the later plugin, and the conflict is reported. (b) A user-edited
    load-order file, Bethesda style; (c) filesystem order. **Rec: (a)**, with (b) added later as a user override.
+   *Accepted, 2026-12-23.*
 9. **Data mods** (section 6). (a) An overlay file system in `NuFileOpen`/`NuFileSize`/`NuFileExists`: loose files in
    mod folders override `bionicle.dat`, using the same relative paths as inside the dat; (b) rebuild `bionicle.dat`
-   for each set of mods. **Rec: (a).**
+   for each set of mods. **Rec: (a).** *Accepted (a), 2026-12-23.*
 10. **Licence** (section 5). The repository is GPLv3. Under the FSF's reading, a plugin that runs in the game's
     process and shares its data structures forms one work with it. (a) Leave it as it is: plugins must be
     GPL-compatible. (b) Add a plugin exception for code that uses only the SDK interface, and license the SDK crates
     and header permissively. **Rec: decide before anything is published.** (b) if third parties are meant to write
-    plugins. This is a licence change, so the ask-before rule applies.
+    plugins. This is a licence change, so the ask-before rule applies. *Deferred, 2026-12-23: until then the
+    SDK, like the rest of the repository, is GPLv3, and nothing in sdk/ presumes the answer.*
 
 ## 1. Where the game's systems are
 
@@ -567,6 +575,9 @@ Rust their lifetime is tied to the context (`&'ctx str`).
 
 ### 3.11 The v0 header
 
+The design's listing. The built header is `sdk/include/bh_plugin.h`: the same ABI 0.1 with a few additions (4.9),
+and it is the one to read.
+
 ```c
 /* sdk/include/bh_plugin.h: the plugin ABI, version 0.1. C99; includes no game header. */
 #ifndef BH_PLUGIN_H
@@ -706,16 +717,23 @@ typedef struct bh_creature_v0 {
 
 ### 4.1 Crates and where they live
 
+As built (sdk/README.md; 4.9 says what moved and why):
+
 ```
 sdk/include/bh_plugin.h        the ABI (section 3), the source of truth
 sdk/tests/abi_layout.c         size and offset asserts, compiled for each target
-sdk/rust/Cargo.toml            a workspace
-sdk/rust/bh-sys/               raw bindings: src/bindings.rs generated by bindgen and committed; no build.rs
+sdk/Cargo.toml                 the workspace: the crates and the examples
+sdk/rust/bh-sys/               raw bindings: src/bindings_x86.rs and bindings_x86_64.rs, generated by bindgen and
+                               committed; no build.rs
 sdk/rust/bh/                   the safe crate plugins use
-sdk/rust/bh/src/mock.rs        a mock host (feature "mock") for cargo test without the game
-sdk/rust/examples/hello/       the hello-world plugin (4.7)
-sdk/c/examples/hello.c         the same plugin in C, to prove the header alone is enough
-src/plugin/                    the host (port builds only): loader, manifests, dispatch, the API tables
+sdk/rust/bh-mock/              a mock host for cargo test without the game, written from bh-sys alone
+sdk/examples/hello/            the hello-world plugin (4.7)
+sdk/examples/hello-panic/      hello that panics on frame 100 (the v0 "done when" case, section 8)
+sdk/examples/hello-c/          the same plugin in C, to prove the header alone is enough
+sdk/tests/wine/loader.c        a stub host for Windows, to run the plugin DLLs under Wine
+sdk/check.sh                   the whole SDK check
+tools/bindgen-sdk.sh           regenerates bh-sys; --check diffs it and compares it with abi_layout.c
+src/plugin/                    the host (port builds only): loader, manifests, dispatch, the API tables (not yet)
 ```
 
 - **bh-sys** contains only what bindgen produces: `#[repr(C)]` structs, constants and function-pointer types, plus
@@ -737,9 +755,14 @@ The header is the source of truth (Decision 5), and bindgen turns it into Rust:
 
 - run with `--use-core` and `--default-macro-constant-type unsigned`, layout tests on (bindgen's default), so the
   `BH_*` constants become `pub const` and nothing becomes a Rust enum (3.3);
-- run once per target triple, because layout tests are target-specific: `bindings.rs` is the same file for all three
-  targets only if every struct follows 3.3. The check runs bindgen for each target and diffs;
-- the hand-written C plugin (`sdk/c/examples/hello.c`) is the proof that the header is complete.
+- run once per target triple, because layout tests are target-specific. As built, `tools/bindgen-sdk.sh` runs it for
+  i686-unknown-linux-gnu, i686-w64-windows-gnu and i686-pc-windows-msvc, requires the three outputs to be the same
+  file (`bindings_x86.rs`: every struct follows 3.3), and writes `bindings_x86_64.rs` for host tests, which differs
+  only in its layout asserts. `--check` regenerates both and diffs, and compares bindgen's sizes, alignments and
+  offsets with `sdk/tests/abi_layout.c`'s, so the hand-written numbers can't drift either;
+- `--default-macro-constant-type unsigned` makes `BH_OK` a `u32` and the negative `BH_ERR_*` `i32`s. Nothing
+  depends on `BH_OK`'s Rust type: `bh` compares status codes with 0;
+- the hand-written C plugin (`sdk/examples/hello-c/hello.c`) is the proof that the header is complete.
 
 cbindgen (Rust first, with the header generated) would suit a Rust-only world. But the header is what C, C++, Zig
 and any scripting bridge consume, so it should be the thing that is reviewed.
@@ -784,9 +807,21 @@ and any scripting bridge consume, so it should be the thing that is reviewed.
   (`-C target-feature=+crt-static`, plus static libgcc if it is pulled in), so it needs only system DLLs.
 - **CPU baseline.** Rust's i686 targets assume SSE2, so plugins need a CPU from about 2001 onwards. That isn't a
   practical limit. The game's own code stays on x87.
-- **Dev shell.** Rust is not installed. Decision 6 adds it to flake.nix: rustc and cargo pinned, the two i686 std
-  libraries, bindgen, and mingw-w64 for `i686-w64-mingw32`. bindgen's libclang should come from the clang 21 already
-  in the store. `cargo build --target i686-pc-windows-gnu` then produces `hello.dll`.
+- **Dev shell (built, 2026-12-23).** flake.nix takes rust-overlay as an input (locked in flake.lock, its nixpkgs
+  following ours) and merges `nix/rust.nix` into the shell: Rust 1.100.1 (rustc, cargo, rustfmt) with the std for
+  the host, `i686-unknown-linux-gnu` and `i686-pc-windows-gnu`; nixpkgs' rust-bindgen (libclang 21); and two linker
+  wrappers, which the shell names in `CARGO_TARGET_*_LINKER` and `CC_<target>`:
+  - `i686-windows-gnu-cc`: nixpkgs' mingw-w64 gcc (`pkgsCross.mingw32`). Rust 1.100 ships no `rust-mingw`
+    component for `i686-pc-windows-gnu` (only `crt2.o` and `dllcrt2.o`), so the libraries a `+crt-static` std
+    needs come from nixpkgs: winpthreads for rustc's `-l:libpthread.a`, and gcc's `libgcc_eh` for unwinding, whose
+    `mcf` thread model needs `libmcfgthread.a` (named statically, or the DLL's import library wins). A plugin DLL
+    then imports only system DLLs: kernel32, ntdll, msvcrt, userenv, ws2_32, bcryptprimitives and
+    api-ms-win-core-synch-l1-2-0. Rust's std on this target needs Windows 10 or later (since Rust 1.78); a C plugin
+    doesn't.
+  - `i686-linux-gnu-cc`: clang 21 and lld against nixpkgs' 32-bit glibc and libgcc_s, so the i686 tests run on
+    this machine without a 32-bit gcc. Two stand-ins replace that gcc's files: `crtbegin*.o` with only
+    `__dso_handle`, and an empty `libgcc.a` that `libgcc_s.so`'s linker script names.
+  `cargo build --target i686-pc-windows-gnu -p hello` then produces `hello.dll`.
 
 ### 4.5 Building, packaging and loading
 
@@ -838,7 +873,7 @@ incompatible = []
 ### 4.7 Hello world
 
 ```rust
-// sdk/rust/examples/hello/src/lib.rs
+// sdk/examples/hello/src/lib.rs (the design's sketch; the built one also tracks the player, 4.9)
 use bh::prelude::*;
 
 struct Hello {
@@ -868,17 +903,17 @@ bh::export_plugin!(Hello, id = "hello");
 ```
 
 ```toml
-# sdk/rust/examples/hello/Cargo.toml
+# sdk/examples/hello/Cargo.toml (as built, it takes these from the workspace)
 [package]
 name = "hello"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "rlib"]  # rlib: so cargo builds it for its own tests
 
 [dependencies]
-bh = { path = "../../bh" }
+bh = { path = "../../rust/bh" }
 log = "0.4"
 ```
 
@@ -911,16 +946,70 @@ pub extern "C" fn bh_plugin_entry() -> *const bh::sys::bh_plugin_desc {
 ```
 
 The real macro wraps the descriptor in a `#[repr(transparent)]` newtype with `unsafe impl Sync`, because it holds
-raw pointers and a `static` must be `Sync`. Callbacks return `()`; an API call that fails (a stale handle, drawing
-outside `render_2d`) returns a `Result` the plugin may ignore, and the SDK logs ignored errors in debug builds.
+raw pointers and a `static` must be `Sync`. As built, a callback returns `()` or `bh::Result<()>`, so it can use
+`?`. An `Err` is logged as a warning and the plugin stays enabled; only a panic disables it. An API call that fails
+(a stale handle, a function an older host lacks) returns a `Result`, which is `#[must_use]`, so ignoring one is a
+compile-time warning rather than the debug-build log first planned (a dropped `Result` can't be seen at run time).
+`bh::plugin_entry!(fn name, Type, id = "...")` is the same descriptor under another function name, without the
+exported symbol; `export_plugin!` is `plugin_entry!` plus `bh_plugin_entry`. Tests use it to load several plugins
+into one test binary.
 
 Each `reg.on_*` stores the closure in the plugin's runtime cell and subscribes one generic trampoline per event,
 `extern "C" fn trampoline<P, E>(ctx, payload, user) -> i32`, with `user` pointing at the closure. The trampoline
 wraps the call in `catch_unwind` and borrows `Self`.
 
+### 4.9 What the prototype changed (unit sdk1, 2026-12-23)
+
+The SDK side of v0 is built in `sdk/` against a mock host (sdk/README.md). It kept the design: the header is the
+source of truth, bindgen output is committed, every entry point is guarded, handles carry generations and writes
+wait for the safe point. These changed, each for the reason given:
+
+- **The mock host is its own crate, `bh-mock`, written from `bh-sys` alone**, not `bh::mock` behind a feature. A
+  host that shares no code with the SDK tests the SDK through the C ABI, as the game will, and the C plugin is
+  tested by the same host. It is also a draft of `src/plugin/`'s rules: the ABI check before `init`, `subscribe`
+  only during that plugin's `init`, dispatch by (order, load order, subscription order), disabling on a non-zero
+  return, the deferred queue applied after `frame`, shutdown in reverse load order and only for enabled plugins
+  (a disabled plugin's state may be mid-panic).
+- **The workspace is `sdk/Cargo.toml` and the examples are `sdk/examples/{hello,hello-panic,hello-c}`** (4.1),
+  so the Rust and C examples are members of one workspace and `cargo test` loads each, built for the target under
+  test. `hello-c` is a package whose `build.rs` compiles `hello.c` with the target's C compiler. hello.c uses no
+  C library, so the same file builds for every target.
+- **Two binding files** (4.2): bindgen's layout asserts are pointer-size specific. The i686 file is checked to be
+  the same for all three i686 targets; the x86_64 one exists so the SDK's tests also run on the host.
+- **Header additions, all within ABI 0.1:** `BH_ERR_CONTEXT` (-5), for a call made where it isn't valid (drawing
+  outside `render_2d`, a `bh_ctx` kept past its callback), which 3.10 had no code for; `BH_HAS(ptr, type, field)`,
+  the size check for C callers; `bh_plugin_entry_fn` and `BH_PLUGIN_ENTRY_NAME`, for loaders; and the header says
+  at its top that it is for modern compilers only (the plugin and port builds), never MSVC 7.1, which has no
+  `stdint.h` (the matching build compiles the hook points out anyway).
+- **`bh.creature` version 0 is in the 0.1 header as a preview** of v1 (3.11's table, with `next` moved after
+  `player`). The game's v0 host returns NULL for it, and `bh` then reports no creatures (`has_creatures()` is
+  false, `player()` is `None`). The mock implements it, so handles, generations, staleness and deferred writes are
+  tested now, before any game code. Its order is fixed when v1 ships.
+- **Callbacks return `()` or `bh::Result<()>`**, and ignored errors are compile-time `#[must_use]` warnings, not
+  debug-build logs (4.8).
+- **Versions are checked on both sides.** The host refuses a descriptor whose major differs or whose minor is newer
+  than its own, before `init`; `bh`'s `init` also refuses a host whose major differs or whose minor is older, so a
+  host that skipped its check still can't call into a mismatched plugin. `bh` requires `bh.game` v0 whole and
+  `bh.render2d` present at `init`; later functions are checked by `size` at each call.
+- **Panics:** `bh` installs a process panic hook (once, chaining the previous one) that records the message and
+  location while a guard is active, so the log line reads `panic in frame: frame 100 is one too many (at
+  examples/hello-panic/src/lib.rs:14:17)`. The same first `init` sets `bh` as the `log` crate's backend. This
+  works per DLL: each plugin has its own std, so its own hook and logger.
+- **`ctx.level_name()` returns `Option<String>`**, copied into a buffer that grows if the name is longer than 64
+  bytes, rather than a borrowed `&str`: the ABI copies into the caller's buffer anyway (3.6).
+- **A plugin crate is `crate-type = ["cdylib", "rlib"]`**: cargo builds a cdylib-only package's library for its
+  integration tests only if it also has an rlib. `bh_mock::built_library("hello")` finds it.
+
+Results (sdk/check.sh, all passing): the bindings check; abi_layout.c with clang for i686-unknown-linux-gnu,
+i686-w64-windows-gnu and i686-pc-windows-msvc and with mingw-w64 gcc; 17 tests and 3 doctests on x86_64 and on i686-linux (14 in
+`bh/tests/mock.rs`, three loading the built Rust, panicking Rust and C libraries); the three DLLs for
+i686-pc-windows-gnu, each exporting only `bh_plugin_entry` and importing only system DLLs; and under Wine, the stub
+host drives each DLL: hello and hello-c draw their lines, hello-panic is disabled at frame 100 with its panic
+logged, and no call changes the FPU state.
+
 ## 5. Other languages
 
-- **C and C++** work from the header alone: `sdk/c/examples/hello.c` proves it. A header-only C++ wrapper
+- **C and C++** work from the header alone: `sdk/examples/hello-c/hello.c` proves it. A header-only C++ wrapper
   (`bh_plugin.hpp`: RAII handles, lambdas for callbacks, `std::string_view` for `bh_str`) is a convenience for v3.
   It must not let C++ exceptions escape. Its trampolines catch everything, as Rust's do.
 - **Zig, Odin, C3 and anything else with a C FFI** work too, given the 3.3 rules.
@@ -1045,12 +1134,19 @@ changes the game. Factorio's lesson (Appendix A): document which plugin actions 
 
 ### 7.4 Testing plugins and the SDK
 
-- **SDK unit tests, without the game:** `cargo test -p bh --features mock` runs callbacks against a mock host. The
-  mock is `bh::mock::Host`, which fills the tables with Rust functions and records calls. Tests cover handle
-  staleness, `size` checks against an "old host", that a panic in a callback becomes `BH_ERR_PANIC` and disables the
-  plugin, and that commands are deferred. These run on x86_64 too, because the logic doesn't depend on the target.
-- **ABI tests:** `sdk/tests/abi_layout.c` and bindgen's layout tests on all three targets (3.2), and the C hello
-  plugin built against the header.
+- **SDK tests, without the game (built):** `sdk/check.sh`. The mock host is its own crate, `bh-mock` (4.9), which
+  fills the tables with Rust functions and records log lines, draws and misuse. `bh/tests/mock.rs` covers
+  registration and ordering, the three v0 events, text and rect, handle staleness (and the raw `BH_ERR_STALE`
+  under it), `size` checks against an "old host", a panic in a callback or in init, an `Err` from a callback, ABI
+  mismatches refused by the host and by the SDK, deferred writes, a host without `bh.creature`, and a `bh_ctx` kept
+  past its callback. Each example's `tests/load.rs` loads the real library (Rust `.so`, C `.so`) through `dlopen`.
+  All of it runs on x86_64 and natively on i686-linux.
+- **ABI tests:** `sdk/tests/abi_layout.c` compiled by clang for the three i686 targets and by mingw-w64 gcc,
+  bindgen's layout asserts compiled by rustc for each Rust target, and `tools/bindgen-sdk.sh --check` comparing the
+  two sets of numbers (3.2); the C hello plugin built against the header for each target.
+- **Windows DLLs without Windows:** check.sh checks each plugin DLL's exports and imports with llvm-objdump, and
+  runs it under Wine in `sdk/tests/wine/loader.c`, a stub host that also checks that no plugin call changes the x87
+  control word or MXCSR (3.9). None does.
 - **In-game tests:** `plugins/test-events` logs every event with its frame number, and `plugins/test-api` checks API
   results. `test-api` checks that a creature handle goes stale after `creature_removed` and after `level_exit`, that
   text draws (screenshot non-blank in the expected region), that a deliberate panic disables only the test plugin,
@@ -1084,6 +1180,7 @@ changes the game. Factorio's lesson (Appendix A): document which plugin actions 
 - **Depends on:** a port build that boots to the title screen. That's the clang-cl build (clang1) together with the
   boot fixes (boot1). It also needs Rust in the dev shell (Decision 6).
 - **Doesn't depend on the game:** the header, `bh-sys`, `bh`, the mock host and the C example can all be done now.
+  *Done, 2026-12-23 (unit sdk1, 4.9), including the panic-on-frame-100 variant against the mock host and Wine.*
   So can the host's loader, as a unit test harness that loads `hello.dll` under Wine with a stub game. If the port
   build is late, Decision 3(c) puts the same host into a variant of the hook DLL inside the original exe: hookmain.c
   loads plugins after patching, and the three host functions are exact and hooked. It would need a second object

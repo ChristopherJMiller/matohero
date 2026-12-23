@@ -1,0 +1,10 @@
+# plugins/hello/plugin.toml (docs/plugins.md 4.5)
+id = "hello"
+name = "Hello"
+version = "0.1.0"
+abi = "0.1"
+library = "hello"
+after = []
+before = []
+priority = 0
+incompatible = []

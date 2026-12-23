@@ -1,0 +1,12 @@
+[package]
+name = "hello-c"
+description = "The hello-world plugin in C; this crate only builds hello.c and tests it in the mock host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dev-dependencies]
+bh-mock.workspace = true

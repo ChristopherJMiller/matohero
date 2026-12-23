@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# The plugin SDK's whole check, without the game. Run it in the dev shell:
+#   nix develop --command sdk/check.sh
+# 1. the bindings are current and agree with sdk/tests/abi_layout.c (tools/bindgen-sdk.sh --check);
+# 2. the header compiles as C99 and C++ on its own, and abi_layout.c's asserts hold for clang on
+#    i686-unknown-linux-gnu, i686-w64-windows-gnu and i686-pc-windows-msvc, and for mingw-w64 gcc;
+# 3. cargo test on the host (x86_64) and on i686-unknown-linux-gnu (run natively, 32-bit glibc);
+# 4. the plugins cross-built as i686-pc-windows-gnu DLLs: each exports only bh_plugin_entry and imports
+#    only system DLLs (rustc's layout asserts in bh-sys compile for that target on the way);
+# 5. under Wine (if it is on PATH), tests/wine/loader.exe loads each DLL and drives it.
+# Wine's prefix is $BH_WINEPREFIX, or sdk/target/wine/prefix (made on first use, about 0.5 GB).
+set -euo pipefail
+
+sdk=$(cd "$(dirname "$0")" && pwd)
+cd "$sdk"
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}
+clang=${BH_CLANG:-clang}
+step() { printf '\n== %s\n' "$*"; }
+
+step "bindings and layout numbers"
+../tools/bindgen-sdk.sh --check
+
+step "header and layout asserts in C"
+mkdir -p target
+printf '#include "bh_plugin.h"\ntypedef int bh_header_alone;\n' >target/header-alone.c
+for std in c99 c11; do
+  "$clang" --target=i686-unknown-linux-gnu -ffreestanding -std=$std -Wall -Wextra -Werror -pedantic \
+    -fsyntax-only -I include target/header-alone.c
+done
+"$clang" -x c++ --target=i686-unknown-linux-gnu -ffreestanding -std=c++11 -Wall -Wextra -Werror -pedantic \
+  -fsyntax-only -I include target/header-alone.c
+for target in i686-unknown-linux-gnu i686-w64-windows-gnu i686-pc-windows-msvc; do
+  "$clang" --target=$target -ffreestanding -std=c11 -Wall -Wextra -Werror -pedantic -fsyntax-only \
+    -I include tests/abi_layout.c
+  echo "clang $target: ok"
+done
+i686-windows-gnu-cc -std=c11 -Wall -Wextra -Werror -pedantic -fsyntax-only -I include tests/abi_layout.c
+echo "mingw-w64 gcc: ok"
+
+step "cargo test (host)"
+cargo test --workspace --quiet
+
+step "cargo test (i686-unknown-linux-gnu)"
+cargo test --workspace --quiet --target i686-unknown-linux-gnu
+
+step "Windows DLLs (i686-pc-windows-gnu)"
+cargo build --quiet --target i686-pc-windows-gnu -p bh-sys -p hello -p hello-panic -p hello-c
+win=target/i686-pc-windows-gnu/debug
+mkdir -p target/wine
+cp "$win/hello.dll" "$win/hello_panic.dll" target/wine/
+cp "$(ls -t "$win"/build/hello-c/*/out/hello_c.dll | head -1)" target/wine/
+system_dlls='^(kernel32|msvcrt|ntdll|userenv|ws2_32|bcryptprimitives|api-ms-win-core-synch-l1-2-0)\.dll$'
+for dll in hello hello_panic hello_c; do
+  f=target/wine/$dll.dll
+  exports=$(llvm-objdump -p "$f" | sed -n '/^Export Table:/,/^$/p' | awk '/^ +[0-9]+ +0x/ {print $3}')
+  [ "$exports" = bh_plugin_entry ] || { echo "$f exports: $exports" >&2; exit 1; }
+  imports=$(llvm-objdump -p "$f" | awk '/DLL Name:/ {print tolower($3)}')
+  if echo "$imports" | grep -Evq "$system_dlls"; then
+    echo "$f imports a non-system DLL: $(echo "$imports" | grep -Ev "$system_dlls")" >&2
+    exit 1
+  fi
+  echo "$dll.dll: exports bh_plugin_entry; imports $(echo "$imports" | tr '\n' ' ')"
+done
+
+step "Wine"
+if ! command -v wine >/dev/null; then
+  echo "wine is not on PATH: skipped"
+  exit 0
+fi
+i686-windows-gnu-cc -std=c99 -O2 -Wall -Wextra -Werror -msse -I include tests/wine/loader.c -o target/wine/loader.exe
+export WINEPREFIX=${BH_WINEPREFIX:-$sdk/target/wine/prefix} WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY=
+run() { # run <dll> <id> <frames> <expected line>...
+  local dll=$1 id=$2 frames=$3 out
+  shift 3
+  out=$(cd target/wine && timeout 300 wine loader.exe "$dll" "$id" "$frames" 2>/dev/null | tr -d '\r')
+  for want in "$@"; do
+    grep -qxF "$want" <<<"$out" || { printf 'wine %s: missing "%s" in:\n%s\n' "$dll" "$want" "$out" >&2; exit 1; }
+  done
+  echo "wine $dll: ok"
+}
+run hello.dll hello 3 \
+  "text 3 (16,16) ffffffff: Hello from Rust: frame 3 in FrontEnd" \
+  "[hello] 3: shut down after 3 frames" \
+  "host: done after 3 frames, plugin enabled, FPU state changed 0 times"
+run hello_c.dll hello-c 2 \
+  "text 2 (16,64) 80ff80ff: Hello from C: frame 2 in FrontEnd" \
+  "host: done after 2 frames, plugin enabled, FPU state changed 0 times"
+run hello_panic.dll hello-panic 102 \
+  "text 99 (16,48) ff0000ff: hello-panic: frame 99" \
+  "[hello-panic] 1: panic in frame: frame 100 is one too many (at examples/hello-panic/src/lib.rs:14:17)" \
+  "host: disabled hello-panic: its frame callback returned -1" \
+  "host: done after 102 frames, plugin disabled, FPU state changed 0 times"
+wineserver -k 2>/dev/null || true
+echo
+echo "sdk/check.sh: all passed"
