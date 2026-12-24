@@ -25,6 +25,9 @@ import re
 import struct
 from pathlib import Path
 
+import softgpu  # noqa: E402  software rendering only, for every program this tool starts
+softgpu.apply()
+
 ROOT = Path(__file__).resolve().parent.parent
 IMAGE_REL_I386_DIR32 = 6
 IMAGE_REL_I386_REL32 = 0x14

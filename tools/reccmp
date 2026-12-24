@@ -10,6 +10,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tool="$1"
 shift
 export WINEPREFIX="$root/toolchain/wineprefix"
+. "$root/tools/softgpu.sh"   # software rendering only (tools/softgpu.py)
 export WINEDEBUG="${WINEDEBUG:--all}"
 cd "$root"
 if [[ ! -f reccmp-user.yml ]]; then

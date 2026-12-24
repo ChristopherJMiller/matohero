@@ -34,6 +34,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+import softgpu  # noqa: E402  software rendering only, for every program this tool starts
+softgpu.apply()
+
 HERE = Path(__file__).resolve().parent.parent
 
 # The resolution must be the Wine virtual desktop's (tools/rungame and tools/playgame read it from

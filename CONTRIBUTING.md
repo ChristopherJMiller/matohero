@@ -58,7 +58,9 @@ reason.
 
 - **Tests render in software.** Game runs use Mesa's llvmpipe (OpenGL, under Wine) and lavapipe (Vulkan, on
   Linux), never a GPU: the pictures are reproducible, and the reference screenshots are software-rendered
-  too. `tools/playgame` and `tools/rungame` set this up.
+  too. `tools/playgame` and `tools/rungame` set this up, and every other tool that starts Wine (the MSVC
+  compiler, reccmp's cvdump) does it through `tools/softgpu.py` or `tools/softgpu.sh`: Wine and Mesa probe the
+  GPUs as they start, even when nothing is drawn.
 - **Game runs are headless**, on a private Xvfb, muted (Wine plays into a throwaway null sink, the Linux build
   into SDL's dummy or disk audio driver). One Wine game and one Linux game run at a time on a machine, each
   under its lock.

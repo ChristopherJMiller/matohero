@@ -97,6 +97,9 @@ import struct
 import sys
 from pathlib import Path
 
+import softgpu  # noqa: E402  software rendering only, for every program this tool starts
+softgpu.apply()
+
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
 ORIG = ROOT / "orig" / "Bionicle.exe"

@@ -20,6 +20,7 @@ shift
 winpath() { echo "Z:${1//\//\\}"; }
 
 export WINEPREFIX="$root/toolchain/wineprefix"
+. "$root/tools/softgpu.sh"   # software rendering only (tools/softgpu.py)
 export WINEDEBUG="${WINEDEBUG:--all}"
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-mscoree,mshtml=}"
 export INCLUDE="$(winpath "$tc/include");$(winpath "$tc/PlatformSDK/Include")"

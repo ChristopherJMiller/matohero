@@ -27,6 +27,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import softgpu  # noqa: E402  software rendering only, for every program this tool starts
+softgpu.apply()
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 BUILD = ROOT / "build"

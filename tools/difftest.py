@@ -242,6 +242,9 @@ import time
 from array import array
 from pathlib import Path
 
+import softgpu  # noqa: E402  software rendering only, for every program this tool starts
+softgpu.apply()
+
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "build" / "scratch" / "difftest"
 

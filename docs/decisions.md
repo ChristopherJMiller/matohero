@@ -131,8 +131,9 @@ A decision changes only by a new decision: add the new one here with its date, a
   [CONTRIBUTING.md](../CONTRIBUTING.md#running-the-game-in-tests).
 - **2026-12-24: game runs are software-rendered only.** No test uses or probes a GPU: Mesa's llvmpipe for
   OpenGL (Wine), lavapipe for Vulkan (DXVK), and the reference screenshots are software-rendered too.
-  *Why:* reproducible pictures, and test machines whose GPU must not be disturbed. *Status:* in force.
-  [running.md](running.md).
+  *Why:* reproducible pictures, and test machines whose GPU must not be disturbed (a VM host crashed on a GPU
+  fault while Wine probed its virtual GPU). The same holds for every tool that starts Wine, the build and
+  reccmp included (`tools/softgpu.py`). *Status:* in force. [running.md](running.md).
 - **2026-12-24: reference replay recordings live in the repo,** xz-compressed, in `tests/replays/`.
   *Status:* in force. [tests/replays/README.md](../tests/replays/README.md).
 - **2026-12-24: the replay harness is on by default in both port builds** (CMake option `BH_REPLAY`); without

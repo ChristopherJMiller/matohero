@@ -17,6 +17,9 @@ import re
 import sys
 from pathlib import Path
 
+import softgpu  # noqa: E402  software rendering only, for every program this tool starts
+softgpu.apply()
+
 
 def load(path):
     out = {}
