@@ -22,7 +22,7 @@ extern "C" {
 /* Placeholder global of another game file. */
 extern char *DAT_0064dc80;
 extern VARIPTR *DAT_0064ecd0;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 void DynoEditorInitialise(VARIPTR &ptr, VARIPTR &end);
 #define AIMESSAGES (*(AIMESSAGESYS **)(DAT_0064dc80 + 0x1564))
 
@@ -201,7 +201,7 @@ static void cbCreateMessageList(EDUIMENU *menu, EDUIITEM *item, unsigned int but
     if (submenu) {
         for (message = (AIMESSAGE *)NuListGetHead(&AIMESSAGES->used_messages); message != NULL;
              message = (AIMESSAGE *)NuListGetNext(&AIMESSAGES->used_messages, &message->lnk)) {
-            eduiMenuAddItem(submenu, eduiItemSelCreate((unsigned int)message, &EdLevelAttr, 0, 0, cbSelectMessageItem, message->name));
+            eduiMenuAddItem(submenu, eduiItemSelCreate((bh_uintptr_t)message, &EdLevelAttr, 0, 0, cbSelectMessageItem, message->name));
         }
         submenu->locked = 1;
         eduiMenuAttach(menu, submenu);
@@ -225,7 +225,7 @@ static int cbRenderMessageControl(EDUIMENU *menu, EDUIITEM *item, int x, int y, 
 void EdMessageControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     pRef = Ref;
     pObject = Object;
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreateMessageList, Ref->Name));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreateMessageList, Ref->Name));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderMessageControl;
 }
@@ -236,7 +236,7 @@ static int cbRenderPartControl(EDUIMENU *menu, EDUIITEM *item, int x, int y, int
 // FUNCTION: BIONICLE 0x42bcd0
 static void cbSelectPartItem(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (edPartControl) {
-        edPartControl->SetVal(GetPartName(item->uval));
+        edPartControl->SetVal(GetPartName((int)item->uval));
         cbEdLevelDestroyOnSelect(menu, item, buttons);
     }
 }
@@ -270,7 +270,7 @@ static void cbCreatePartList(EDUIMENU *menu, EDUIITEM *item, unsigned int button
 void EdPartControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     pRef = Ref;
     pObject = Object;
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreatePartList, Ref->Name));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreatePartList, Ref->Name));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderPartControl;
 }
@@ -302,7 +302,7 @@ static void cbCreateEffectList(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
             if (strlen(effect->name) == 0) {
                 break;
             }
-            eduiMenuAddItem(submenu, eduiItemSelCreate((unsigned int)effect, &EdLevelAttr, 0, 0, cbSelectEffectItem, effect->name));
+            eduiMenuAddItem(submenu, eduiItemSelCreate((bh_uintptr_t)effect, &EdLevelAttr, 0, 0, cbSelectEffectItem, effect->name));
             effect++;
         }
         submenu->locked = 1;
@@ -330,7 +330,7 @@ static int cbRenderPartControl(EDUIMENU *menu, EDUIITEM *item, int x, int y, int
 void EdEffectControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     pRef = Ref;
     pObject = Object;
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreateEffectList, Ref->Name));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreateEffectList, Ref->Name));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderPartControl;
 }
@@ -354,7 +354,7 @@ static void cbCreateCutSceneList(EDUIMENU *menu, EDUIITEM *item, unsigned int bu
 void EdCutSceneControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     pRef = Ref;
     pObject = Object;
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreateCutSceneList, Ref->Name));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreateCutSceneList, Ref->Name));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderPartControl;
 }
@@ -597,208 +597,208 @@ void InitEditorClasses() {
     c->AddType(new (ptr) EdRef(
         "VuVec",
         "Pos",
-        (int)&dummy.EditorPos - (int)&dummy, 0, 1, new (ptr) EdVectorControl));
+        (int)offsetof(EdShootable, EditorPos), 0, 1, new (ptr) EdVectorControl));
 
     c->AddType(new (ptr) EdRef(
         // STRING: BIONICLE 0x5c9e58
         "String*",
         "Name",
-        (int)&dummy.Name - (int)&dummy, 0x20, 4, new (ptr) EdStringControl));
+        (int)offsetof(EdShootable, Name), 0x20, 4, new (ptr) EdStringControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9e4c
         "Detonate",
-        (int)&dummy.DetonatePartName - (int)&dummy, 0x20, 0, new (ptr) EdPartControl));
+        (int)offsetof(EdShootable, DetonatePartName), 0x20, 0, new (ptr) EdPartControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         "Action",
-        (int)&dummy.ActionName - (int)&dummy, 0x20, 0, new (ptr) EdControl));
+        (int)offsetof(EdShootable, ActionName), 0x20, 0, new (ptr) EdControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9e3c
         "Effect",
-        (int)&dummy.EffectName - (int)&dummy, 0x20, 0, new (ptr) EdEffectControl));
+        (int)offsetof(EdShootable, EffectName), 0x20, 0, new (ptr) EdEffectControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9e30
         "Cutscene",
-        (int)&dummy.CutsceneName - (int)&dummy, 0x20, 0, new (ptr) EdCutSceneControl));
+        (int)offsetof(EdShootable, CutsceneName), 0x20, 0, new (ptr) EdCutSceneControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         "Message",
-        (int)&dummy.MessageName - (int)&dummy, 0x20, 0, new (ptr) EdMessageControl));
+        (int)offsetof(EdShootable, MessageName), 0x20, 0, new (ptr) EdMessageControl));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9e1c
         "Message Val",
-        (int)&dummy.MessageVal - (int)&dummy, 0, 0, new (ptr) EdFloatControl(0, 100)));
+        (int)offsetof(EdShootable, MessageVal), 0, 0, new (ptr) EdFloatControl(0, 100)));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9e08
         "InvMessage",
-        (int)&dummy.InvMessageName - (int)&dummy, 0x20, 0, new (ptr) EdMessageControl));
+        (int)offsetof(EdShootable, InvMessageName), 0x20, 0, new (ptr) EdMessageControl));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9df8
         "Inv Message Val",
-        (int)&dummy.InvMessageVal - (int)&dummy, 0, 0, new (ptr) EdFloatControl(0, 100)));
+        (int)offsetof(EdShootable, InvMessageVal), 0, 0, new (ptr) EdFloatControl(0, 100)));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9de4
         "Max Target Range",
-        (int)&dummy.MaxTargetRange - (int)&dummy, 0, 0, new (ptr) EdFloatControl(0, 300)));
+        (int)offsetof(EdShootable, MaxTargetRange), 0, 0, new (ptr) EdFloatControl(0, 300)));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9dd8
         "ForceField",
-        (int)&dummy.ForceFieldName - (int)&dummy, 0x20, 0, new (ptr) EdControl));
+        (int)offsetof(EdShootable, ForceFieldName), 0x20, 0, new (ptr) EdControl));
 
     c->AddType(new (ptr) EdRef(
         "Int",
         // STRING: BIONICLE 0x5c9dcc
         "MinPickups",
-        (int)&dummy.MinLegoPickups - (int)&dummy, 0, 0, new (ptr) EdIntControl(0, 100)));
+        (int)offsetof(EdShootable, MinLegoPickups), 0, 0, new (ptr) EdIntControl(0, 100)));
 
     c->AddType(new (ptr) EdRef(
         "Int",
         // STRING: BIONICLE 0x5c9dbc
         "MaxPickups",
-        (int)&dummy.MaxLegoPickups - (int)&dummy, 0, 0, new (ptr) EdIntControl(0, 100)));
+        (int)offsetof(EdShootable, MaxLegoPickups), 0, 0, new (ptr) EdIntControl(0, 100)));
 
     c->AddType(new (ptr) EdRef(
         "Int",
         // STRING: BIONICLE 0x5c9dac
         "NotVulnerable",
-        (int)&dummy.NotVulnerable - (int)&dummy, 0, 0, new (ptr) EdIntControl(0, 1)));
+        (int)offsetof(EdShootable, NotVulnerable), 0, 0, new (ptr) EdIntControl(0, 1)));
 
     c->AddType(new (ptr) EdRef(
         "Int",
         // STRING: BIONICLE 0x5c9da0
         "InitialHits",
-        (int)&dummy.InitialHits - (int)&dummy, 0, 0, new (ptr) EdIntControl(0, 1000)));
+        (int)offsetof(EdShootable, InitialHits), 0, 0, new (ptr) EdIntControl(0, 1000)));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9d8c
         "HealthPickupChance",
-        (int)&dummy.HealthPickupChance - (int)&dummy, 0, 0, new (ptr) EdFloatControl(0, 1000)));
+        (int)offsetof(EdShootable, HealthPickupChance), 0, 0, new (ptr) EdFloatControl(0, 1000)));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9d7c
         "SpecialObject0",
-        (int)&dummy.Objs[0].Name - (int)&dummy, 0x20, 0, new (ptr) EdObjectNameControl));
+        (int)offsetof(EdShootable, Objs[0].Name), 0x20, 0, new (ptr) EdObjectNameControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9d6c
         "SpecialObject1",
-        (int)&dummy.Objs[1].Name - (int)&dummy, 0x20, 0, new (ptr) EdSpecialObjectNameControl));
+        (int)offsetof(EdShootable, Objs[1].Name), 0x20, 0, new (ptr) EdSpecialObjectNameControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9d5c
         "SpecialObject2",
-        (int)&dummy.Objs[2].Name - (int)&dummy, 0x20, 0, new (ptr) EdSpecialObjectNameControl));
+        (int)offsetof(EdShootable, Objs[2].Name), 0x20, 0, new (ptr) EdSpecialObjectNameControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9d4c
         "SpecialObject3",
-        (int)&dummy.Objs[3].Name - (int)&dummy, 0x20, 0, new (ptr) EdSpecialObjectNameControl));
+        (int)offsetof(EdShootable, Objs[3].Name), 0x20, 0, new (ptr) EdSpecialObjectNameControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9d3c
         "SpecialObject4",
-        (int)&dummy.Objs[4].Name - (int)&dummy, 0x20, 0, new (ptr) EdSpecialObjectNameControl));
+        (int)offsetof(EdShootable, Objs[4].Name), 0x20, 0, new (ptr) EdSpecialObjectNameControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9d2c
         "SpecialObject5",
-        (int)&dummy.Objs[5].Name - (int)&dummy, 0x20, 0, new (ptr) EdSpecialObjectNameControl));
+        (int)offsetof(EdShootable, Objs[5].Name), 0x20, 0, new (ptr) EdSpecialObjectNameControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9d1c
         "SpecialObject6",
-        (int)&dummy.Objs[6].Name - (int)&dummy, 0x20, 0, new (ptr) EdSpecialObjectNameControl));
+        (int)offsetof(EdShootable, Objs[6].Name), 0x20, 0, new (ptr) EdSpecialObjectNameControl));
 
     c->AddType(new (ptr) EdRef(
         "String*",
         // STRING: BIONICLE 0x5c9d0c
         "SpecialObject7",
-        (int)&dummy.Objs[7].Name - (int)&dummy, 0x20, 0, new (ptr) EdSpecialObjectNameControl));
+        (int)offsetof(EdShootable, Objs[7].Name), 0x20, 0, new (ptr) EdSpecialObjectNameControl));
 
     c->AddType(new (ptr) EdRef(
         "Int",
         // STRING: BIONICLE 0x5c9d00
         "BlastDamage",
-        (int)&dummy.BlastDamage - (int)&dummy, 0, 0, new (ptr) EdIntControl(0, 1000)));
+        (int)offsetof(EdShootable, BlastDamage), 0, 0, new (ptr) EdIntControl(0, 1000)));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9cf4
         "BlastRadius",
-        (int)&dummy.BlastRadius - (int)&dummy, 0, 0, new (ptr) EdFloatControl(0, 1000)));
+        (int)offsetof(EdShootable, BlastRadius), 0, 0, new (ptr) EdFloatControl(0, 1000)));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9ce4
         "Wobble Scale",
-        (int)&dummy.WobbleScale - (int)&dummy, 0, 0, new (ptr) EdFloatControl(0, 1000)));
+        (int)offsetof(EdShootable, WobbleScale), 0, 0, new (ptr) EdFloatControl(0, 1000)));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9cd0
         "Collision Radius",
-        (int)&dummy.CollRadius - (int)&dummy, 0, 2, new (ptr) EdFloatControl(0, 50)));
+        (int)offsetof(EdShootable, CollRadius), 0, 2, new (ptr) EdFloatControl(0, 50)));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9cbc
         "ColRadius Y Scale",
-        (int)&dummy.CollRadiusYScale - (int)&dummy, 0, 16, new (ptr) EdFloatControl(0, 50)));
+        (int)offsetof(EdShootable, CollRadiusYScale), 0, 16, new (ptr) EdFloatControl(0, 50)));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9cac
         "Colision Vec X",
-        (int)&dummy.CollRadiusVec.x - (int)&dummy, 0, 0, new (ptr) EdFloatControl(0, 50)));
+        (int)offsetof(EdShootable, CollRadiusVec.x), 0, 0, new (ptr) EdFloatControl(0, 50)));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9c9c
         "Colision Vec Y",
-        (int)&dummy.CollRadiusVec.y - (int)&dummy, 0, 0, new (ptr) EdFloatControl(0, 50)));
+        (int)offsetof(EdShootable, CollRadiusVec.y), 0, 0, new (ptr) EdFloatControl(0, 50)));
 
     c->AddType(new (ptr) EdRef(
         "Float",
         // STRING: BIONICLE 0x5c9c8c
         "Colision Vec Z",
-        (int)&dummy.CollRadiusVec.z - (int)&dummy, 0, 0, new (ptr) EdFloatControl(0, 50)));
+        (int)offsetof(EdShootable, CollRadiusVec.z), 0, 0, new (ptr) EdFloatControl(0, 50)));
 
     c->AddType(new (ptr) EdRef(
         "Int",
         // STRING: BIONICLE 0x5c9c7c
         "ShootAttribs",
-        (int)&dummy.bits - (int)&dummy, 0, 0, new (ptr) EdBitToggleControl(ShootAttribBits)));
+        (int)offsetof(EdShootable, bits), 0, 0, new (ptr) EdBitToggleControl(ShootAttribBits)));
 
     c->AddType(new (ptr) EdRef(
         "Int",
         // STRING: BIONICLE 0x5c9c6c
         "Vulnerability",
-        (int)&dummy.Vulnerable - (int)&dummy, 0, 0, new (ptr) EdBitToggleControl(VulnerabilityBits)));
+        (int)offsetof(EdShootable, Vulnerable), 0, 0, new (ptr) EdBitToggleControl(VulnerabilityBits)));
 
 }

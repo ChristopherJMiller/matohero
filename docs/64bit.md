@@ -274,6 +274,12 @@ LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
   diagnostics on 63 lines (d3dCalls.cpp's and nusound.cpp's `HRESULT`s, `GetTickCount`, `DWORD`
   fields). The sound loaders read `.rad` and WAVE headers into `DWORD` arrays and `WAVEFORMATEX`
   (nusound.cpp:424, :1348, :1376-1379): right only with a 4-byte `DWORD`.
+  **Done** (s64a, step 2): `DWORD`, `LONG`, `ULONG` and `HRESULT` are `int`-based, `INT_PTR` and
+  `UINT_PTR` `intptr_t`/`uintptr_t`, `GUID.Data1` `unsigned int`. The link reported no mismatch:
+  each C++ function is declared with the same spelling wherever it is declared. On i686 every
+  object of the game compiles to the same code and data as before (only five mangled names change,
+  consistently: `BinkFindFormats`, `BinkCreateTexture` and three `WavReader` methods); the port's
+  log formats that printed a `DWORD` with `%lu` now use `%u`.
 - The source's own `long`: 48 lines in headers (pcapi.h 42: its DirectInput COM interface
   `virtual long __stdcall ...`; library.h 4; nurndr.h 2) and 52 in .c/.cpp (27 in three src/stubs
   DirectInput data formats with `unsigned long` fields; pcapi.cpp 9; nugscn.c, nuhgobj.c, nurndrq.c,
@@ -282,6 +288,12 @@ LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
   upper half of rax as well, so `if (hr < 0)` can lie. They become `HRESULT`/`DWORD` (fixed-size).
   In C++, `DWORD` as `unsigned int` mangles differently from `unsigned long`, so declarations that
   mix the two have to agree (the link reports each).
+  **Done** (s64a, step 2): pcapi.h's DirectInput interfaces and `DIPROP*` views, the C views'
+  `Lock`/`Unlock`/`Release` (nugscn.c, nuhgobj.c, nurndrq.c, nutex.c, nulight.c, nurndrshadow.c) and
+  the prototypes of the D3D wrappers and `Sleep` are `bh_long32_t`/`bh_ulong32_t` (`long` under
+  `_MSC_VER`, `int` elsewhere); pcapi.cpp's results and XInput prototypes `HRESULT`/`DWORD`. What
+  is left of `long`: library.h's CRT globals, the three DirectInput data formats in src/stubs, and
+  the plugin host's own.
 - **Small** (about 100 lines, plus the link errors the change uncovers).
 
 ### 3.5 Allocator arithmetic, pools and memory budgets
@@ -310,6 +322,9 @@ LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
   structs grows, so the budgets have to grow with it; how much is measurable only by running.
 - `operator new`/`delete` declared with `unsigned int` sizes: 10 declarations in 8 files (12 errors
   counted, two from calls). `size_t` (the same type on MSVC). **Small.**
+  **Done** (s64a, step 2d): every declaration takes `size_t`; editor.cpp's 35 member offsets by
+  subtraction from a local `dummy` are `offsetof(EdShootable, ...)` (the same constants on all three
+  compilers: the objects are unchanged).
 
 ### 3.6 The save
 
@@ -420,13 +435,14 @@ Each step keeps the MSVC build exact (`tools/build.py`; the type changes are typ
 types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passing the smoke route
 (`tools/smoke_linux.py`), and lowers `tools/syntax64.py`'s count, which serves as the ratchet.
 
-1. **Ratchet.** `tools/syntax64.py` (and `scan64.py`) as they are; record the counts per step.
+1. **Ratchet.** `tools/syntax64.py` (and `scan64.py`) as they are; record the counts per step
+   (below).
 2. **Types on i686.** `bh_intptr_t`/`bh_uintptr_t` (int/unsigned int under `_MSC_VER`,
    `intptr_t`/`uintptr_t` otherwise) for VARIPTR's `intaddr`, `EDUIITEM.uval` and the other
    pointer-holding fields and params; `size_t` in `operator new`; `offsetof` for the
    subtractions; fixed-size Win32 types in port/include/windows.h and the COM views'
    `HRESULT`s (fixing the `DWORD`/`unsigned long` mixes the link reports). Nothing changes on i686;
-   these patterns cover about 600 of the 1,038 lines.
+   these patterns cover about 600 of the 1,038 lines. **Done** (s64a): 624 lines, to 414 (below).
 3. **Asm in C** for non-MSVC builds (3.1), tested on the i686 smoke route.
 4. **Raw offsets to named fields** (3.2), file by file, the layout checks still on.
 5. **Loaders, on i686 first** (section 2): each converting loader (or 32-bit-offset accessor) is
@@ -447,6 +463,53 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
 8. **The rest**: a check that x86_64 saves are byte-identical (3.6), the plugin ABI's x86_64
    table, the editor (src/gameapi/edlevel, edtools and editor.cpp hold 136 of the lines; if it is
    unreachable in the shipped game it can wait, not checked).
+
+**The ratchet** (s64a, step 1). `tools/syntax64.py --check` runs the pass (lp64, with build/deps) and
+compares the diagnostics in code, and the lines they are on, with `tools/syntax64-baseline.tsv`; it
+fails if either total went up and names the files that rose. The baseline has one row per file and no
+totals, so two branches that lower different files usually merge cleanly (git still conflicts
+when the rows they change are adjacent: take either side, then `--update` on the merged tree).
+`--update` records a lower count; `--force` records a rise that was decided. Layout-check lines
+are not counted (they fail on x86_64 by design until step 6 gates them). Every translation unit
+has to be checked (build/deps, or `--deps`), or the check refuses. It takes about 16 s at `-j3`
+with other builds running.
+
+Each step 2 change is a typedef that is the same type under `_MSC_VER` (the MSVC and clang-cl
+exes keep their `.text` and `.data` byte for byte; only the debug directory differs) and the same
+size on i686 Linux, where every game object compiles to the same code and data (compared
+section by section with the objects from before the change). The `bh_` types are in nutypes.h:
+`bh_intptr_t`/`bh_uintptr_t` (`int`/`unsigned int` under `_MSC_VER`, `intptr_t`/`uintptr_t`
+elsewhere) for integers that hold a pointer, `bh_long32_t`/`bh_ulong32_t` (`long`/`unsigned long`
+under `_MSC_VER`, `int`/`unsigned int` elsewhere) for the Win32 and COM results the source declares
+as `long`. A variable that was `int` becomes `bh_intptr_t` and one that was `unsigned int`
+`bh_uintptr_t`, so signedness never changes; a size computed as the difference of two addresses
+gets an explicit `(int)` (or `(unsigned int)`) cast where it is stored, which cl compiles as the
+implicit conversion. Where a small int travels in a pointer (a GUI action's `param`, a weapon
+callback's `Data`), it is read back as `(int)(bh_intptr_t)param`; where an int is read back from a
+field that now holds a pointer (`uval`, a VFX key's `handle`), the read is an explicit `(int)`.
+In .c/.cpp files lines are only edited in place (the one exception, the stub
+src/stubs/0x648c40.cpp, gained an `#include` above its marker), so `__LINE__` and the reccmp
+markers stay.
+
+Counts per step (syntax64: lp64, in code; scan64: its lines):
+
+| step | commit | diagnostics | lines | files | `long` lines (h + c) | `operator new` unsigned |
+|---|---|---:|---:|---:|---:|---:|
+| 1, the ratchet | main d817f1bf | 1267 | 1038 | 120 | 48 + 58 | 10 |
+| 2a, fixed-size Win32 types (port/include) | s64a | 1198 | 974 | 115 | 48 + 58 | 10 |
+| 2b, VARIPTR `intaddr` and the allocator's addresses | s64a | 999 | 775 | 99 | 50 + 58 | 10 |
+| 2c, the COM views and Win32 prototypes (`bh_long32_t`) | s64a | 984 | 760 | 99 | 6 + 33 | 10 |
+| 2d, `size_t` in `operator new`; `offsetof` for editor.cpp's member offsets | s64a | 903 | 714 | 92 | 6 + 33 | 0 |
+| 2e, the editor menus' `EDUIITEM.uval` (`bh_uintptr_t`; `(int)` where an int is read back) | s64a | 802 | 613 | 85 | 6 + 33 | 0 |
+| 2f, target ids, `RemoveDependancies`' ids, ints in GUI `param`s, the loading screen's buffer, VFX handles; pointer differences as `(int)` | s64a | 589 | 414 | 72 | 6 + 33 | 0 |
+
+What step 2 leaves (414 lines in 72 files): by syntax64's heuristic, 288 of the 589 diagnostics are
+fix-ups of stored offsets, and 154 of the lines are in three loaders (nugscn.c 75, nuhgobj.c 42,
+gcutscn.c 37): step 5's work, where a type change alone would hide a file layout. The rest is
+small: int fields that hold a pointer in a struct whose layout is a step 4 matter (creature.h's
+`ai_pathinfo`, the render items' `vb`/`ib`, `NAMEID.Id` in support.cpp's power table, a jiggy's
+`Id`), callbacks whose shared type has int parameters (`GUI_ControlCodeHandler`), download.cpp's
+`CD_MEMSTART`/`CD_MEMEND` raw-offset stores, `strlen` results, and port/bhdx9/wine (Wine's code).
 
 ## 6. Risks
 
@@ -484,6 +547,9 @@ python3 tools/syntax64.py -j 5 --deps build/deps --variant win32fixed \
 # Lines rather than diagnostics:
 awk -F'\t' 'NR>1 && $3=="code"{print $6":"$7}' \
     build/scratch/audit64/syntax64-lp64-deps/diags.tsv | sort -u | wc -l
+# The ratchet (section 5): the lp64 count in code against tools/syntax64-baseline.tsv; --update
+# records a lower one.
+python3 tools/syntax64.py --check -j 3
 # The text counts (asm, raw offsets, checks, long, operator new, unions, pointers to members):
 python3 tools/scan64.py
 python3 tools/scan64.py --list rawoff      # every match of one kind

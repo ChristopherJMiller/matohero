@@ -55,7 +55,7 @@ struct Thing {
 
     /* Things come out of the level's buffer (16-byte aligned), zeroed when clear is set;
      * the deletes are empty. */
-    static void *operator new(unsigned int size, int clear) {
+    static void *operator new(size_t size, int clear) {
         void *mem;
 
         mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
@@ -86,7 +86,7 @@ struct Thing {
     }
     virtual void ExitLevel(leveldata_s *Lev, int Completed) {
     }
-    virtual int RemoveDependancies(int DepType, int Id) {
+    virtual int RemoveDependancies(int DepType, bh_intptr_t Id) {
         return 1;
     }
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad) {
@@ -120,7 +120,7 @@ void LoadLevelDataThings(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
 void EnterLevelThings(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
 void ExitLevelThings(leveldata_s *Lev, int Completed);
 void ResetGameThings();
-int RemoveDependanciesThings(int DepType, int Id);
+int RemoveDependanciesThings(int DepType, bh_intptr_t Id);
 void ProcessThings(gamepad_s *GamePad, NUPAD **Pad, int Paused);
 void RenderThings(pipwindow_s *PipWindow);
 void RenderThingsPostFx(pipwindow_s *PipWindow);

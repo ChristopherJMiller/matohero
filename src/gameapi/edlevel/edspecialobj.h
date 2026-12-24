@@ -48,7 +48,7 @@ public:
     virtual void RenderAt(NUMTX *Draw);
 
     /* Placement into the level's buffer (the PS2's MemBufferAllocator base), 16-byte aligned. */
-    static void *operator new(unsigned int size, VARIPTR &Ptr) {
+    static void *operator new(size_t size, VARIPTR &Ptr) {
         void *Mem = (void *)((Ptr.intaddr + 0xf) & ~0xf);
 
         Ptr.intaddr = ((Ptr.intaddr + 0xf) & ~0xf) + size;

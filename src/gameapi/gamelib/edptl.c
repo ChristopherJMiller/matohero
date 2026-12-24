@@ -1304,7 +1304,7 @@ void cbPtlQuickDeleteType(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
     EDUIMENU *parent;
 
     parent = NULL;
-    edppDeleteEffect(item->uval);
+    edppDeleteEffect((int)item->uval);
     if (menu->parent != NULL) {
         parent = menu->parent;
         eduiMenuDetach(menu);
@@ -1876,7 +1876,7 @@ void cbPtlApplyRot(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 void cbPtlSelType(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     ptltypemenu = NULL;
     edpp_active_menu = NULL;
-    edpp_create_type = item->uval;
+    edpp_create_type = (int)item->uval;
     eduiMenuDetach(menu);
     eduiMenuDestroy(menu);
 }
@@ -2011,8 +2011,8 @@ void cbEffectListMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 // FUNCTION: BIONICLE 0x5116d0
 void edptlcbSetSwitchType(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
-        edpp_ptls[edpp_curr].trigger_type = item->uval;
-        debkeydata[edpp_ptls[edpp_curr].handle].trigger_type = item->uval;
+        edpp_ptls[edpp_curr].trigger_type = (int)item->uval;
+        debkeydata[edpp_ptls[edpp_curr].handle].trigger_type = (int)item->uval;
     }
     eduiMenuDetach(menu);
     eduiMenuDestroy(menu);
@@ -2143,7 +2143,7 @@ void edptlcbSetDebrisThinning(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 
 // FUNCTION: BIONICLE 0x511b80
 void edptlcbSetDebrisDetail(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    debris_detail_level = item->uval;
+    debris_detail_level = (int)item->uval;
 }
 
 // FUNCTION: BIONICLE 0x511b90
@@ -2249,7 +2249,7 @@ void edptlcbCancelPageMenu(EDUIMENU *menu, EDUIMENU *parent) {
 
 // FUNCTION: BIONICLE 0x511fa0
 void edptlcbSetDpadMode(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    edpp_dpad_mode = item->uval;
+    edpp_dpad_mode = (int)item->uval;
 }
 
 // FUNCTION: BIONICLE 0x511fb0
@@ -2614,8 +2614,8 @@ void edptlcbSetSoundID(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     int j;
 
     edptl_soundid_menu = NULL;
-    slot = item->uval >> 16;
-    id = item->uval - (slot << 16);
+    slot = (unsigned int)(item->uval >> 16);
+    id = (int)(item->uval - (slot << 16));
     if (id == 9999) {
         id = -1;
     }
@@ -2643,9 +2643,9 @@ void edptlcbSetSoundControl(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons
     int i;
 
     edptl_soundcontrol_menu = NULL;
-    slot = item->uval >> 16;
+    slot = (unsigned int)(item->uval >> 16);
     if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
-        CURR_DEBINFO->sounds[slot].type = item->uval - (slot << 16);
+        CURR_DEBINFO->sounds[slot].type = (int)(item->uval - (slot << 16));
     }
     for (i = 0; i < 512; i++) {
         if (edpp_ptls[i].handle != -1 && edpp_ptls[i].handle != 99999) {
@@ -2802,7 +2802,7 @@ void edptlcbSoundXMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     attr.bcol[1] = 0x80404040;
     if (edpp_curr != -1 && edpp_ptls[edpp_curr].handle != -1) {
         // STRING: BIONICLE 0x5dc468
-        sprintf(title, "Sound %d Menu", item->uval + 1);
+        sprintf(title, "Sound %d Menu", (int)(item->uval + 1));
         edptl_soundx_menu = eduiMenuCreate(70, 70, 250, 300, ed_fnt, edptlcbCancelSoundXMenu, title);
         if (edptl_soundx_menu != NULL) {
             eduiMenuAddItem(edptl_soundx_menu,
@@ -5151,7 +5151,7 @@ void edptlcbClipboardMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
 
 // FUNCTION: BIONICLE 0x5194d0
 void cbPtlSelReadout(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    edpp_readout = item->uval;
+    edpp_readout = (int)item->uval;
 }
 
 // FUNCTION: BIONICLE 0x5194e0

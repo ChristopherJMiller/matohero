@@ -34,7 +34,7 @@ public:
         MemPtr = ptr;
         MemEnd = end;
         Allocated = 0;
-        Remaining = MemEnd->s8 - MemPtr->s8;
+        Remaining = (int)(MemEnd->s8 - MemPtr->s8);
     }
 
     __inline VARIPTR *GetPtr() {

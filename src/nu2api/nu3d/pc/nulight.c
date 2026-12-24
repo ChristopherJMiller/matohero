@@ -24,7 +24,7 @@ static int nwater_tables;
 typedef struct nulightcomvtbl_s {
     void *QueryInterface;
     void *AddRef;
-    unsigned long(__stdcall *Release)(void *self);
+    bh_ulong32_t(__stdcall *Release)(void *self);
 } NULIGHTCOMVTBL;
 
 typedef struct nulightcomobj_s {

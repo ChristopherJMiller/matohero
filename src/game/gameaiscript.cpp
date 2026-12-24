@@ -186,7 +186,7 @@ static float Condition_NumShotsFired(AISYS *aisys, AISCRIPTPROCESS *processor, A
 // FUNCTION: BIONICLE 0x43ccd0
 static float Condition_AutoTargetedByPlayer(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     if (ai != NULL && ai->apiobj != NULL && DAT_00652cbc != NULL) {
-        if (DAT_00652cbc->UseTargetId == (int)AI_CREATURE(ai)->Target) {
+        if (DAT_00652cbc->UseTargetId == (bh_intptr_t)AI_CREATURE(ai)->Target) {
             return 1.0f;
         }
     }
@@ -196,7 +196,7 @@ static float Condition_AutoTargetedByPlayer(AISYS *aisys, AISCRIPTPROCESS *proce
 // FUNCTION: BIONICLE 0x43cd10
 static float Condition_TargetedByPlayer(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     if (ai != NULL && ai->apiobj != NULL && DAT_00652cbc != NULL) {
-        if (DAT_00652cbc->CurrentTargetId == (int)AI_CREATURE(ai)->Target) {
+        if (DAT_00652cbc->CurrentTargetId == (bh_intptr_t)AI_CREATURE(ai)->Target) {
             return 1.0f;
         }
     }
@@ -206,7 +206,7 @@ static float Condition_TargetedByPlayer(AISYS *aisys, AISCRIPTPROCESS *processor
 // FUNCTION: BIONICLE 0x43cd50
 static float Condition_ShotAtByPlayer(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     if (ai != NULL && ai->apiobj != NULL && DAT_00652cbc != NULL) {
-        if (DAT_00652cbc->UseTargetId == (int)AI_CREATURE(ai)->Target && DAT_00652cbc->Attack != 0) {
+        if (DAT_00652cbc->UseTargetId == (bh_intptr_t)AI_CREATURE(ai)->Target && DAT_00652cbc->Attack != 0) {
             return 1.0f;
         }
     }
@@ -3710,7 +3710,7 @@ GAMEACT(MoveToRandomNode) {
                     if (node == NULL || node->ncnx == 0) {
                         return 0;
                     }
-                    j = node - ai->pathinfo.path->nodes;
+                    j = (int)(node - ai->pathinfo.path->nodes);
                     processor->action_pathinfo.path = ai->pathinfo.path;
                     processor->action_pathinfo.cnx = node->cnxs[0];
                     if (processor->action_pathinfo.cnx->ix[0] == j) {
@@ -3764,7 +3764,7 @@ GAMEACT(HideFromPlayer) {
                 processor->action_data3 = node;
                 if (obj->HiddenNode != NULL) {
                     AIPATH_s *path = ai->pathinfo.path;
-                    int ni = node - path->nodes;
+                    int ni = (int)(node - path->nodes);
                     processor->action_pathinfo.path = path;
                     processor->action_pathinfo.cnx = node->cnxs[0];
                     if (processor->action_pathinfo.cnx->ix[0] == ni) {

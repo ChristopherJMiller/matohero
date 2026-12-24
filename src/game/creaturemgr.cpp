@@ -139,7 +139,7 @@ int DAT_00648c18;
 int DAT_00648c1c;
 
 // FUNCTION: BIONICLE 0x419e80
-int CreatureManager::RemoveDependancies(int DepType, int Id) {
+int CreatureManager::RemoveDependancies(int DepType, bh_intptr_t Id) {
     if (DepType == 2 && BossCreature == (Creature *)Id) {
         BossCreature = NULL;
         // STRING: BIONICLE 0x5c91f4
@@ -769,8 +769,8 @@ void CreatureManager::RemoveCreature(Creature *cr) {
         m_LOSTable[i] &= mask;
     }
     m_LOSTable[cr->m_id] = 0;
-    Game.RemoveDependancies(1, (int)cr->Target);
-    Game.RemoveDependancies(2, (int)cr);
+    Game.RemoveDependancies(1, (bh_intptr_t)cr->Target);
+    Game.RemoveDependancies(2, (bh_intptr_t)cr);
     for (other = m_Creatures.head; other != NULL; other = other->next) {
         if (other != cr) {
             if (cr == other->LastHitBy) {

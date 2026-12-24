@@ -467,7 +467,7 @@ int NuGScnLoad(VARIPTR *buffer, VARIPTR buffend, char *gscfile) {
     }
     rv = NuGScnBufferAllocAligned(0, 0x80);
     readfile_base.voidptr = rv;
-    memsize = NuFileLoadBuffer(gscfile, rv, buffend.intaddr - buffer->intaddr);
+    memsize = NuFileLoadBuffer(gscfile, rv, (int)(buffend.intaddr - buffer->intaddr));
     gsc_load_context.memsize = memsize;
     gsc_load_context.gscfile = gscfile;
     gsc_load_context.memfile.voidptr = rv;
@@ -727,8 +727,8 @@ typedef struct nugscnbufdesc_s {
 /* The IDirect3DVertexBuffer9/IDirect3DIndexBuffer9 methods used here. */
 typedef struct nugscnbufvtbl_s {
     void *unknown_00[0x2c / 4];
-    long(__stdcall *Lock)(void *self, unsigned int offset, unsigned int size, void **data, unsigned int flags);
-    long(__stdcall *Unlock)(void *self);
+    bh_long32_t(__stdcall *Lock)(void *self, unsigned int offset, unsigned int size, void **data, unsigned int flags);
+    bh_long32_t(__stdcall *Unlock)(void *self);
 } NUGSCNBUFVTBL;
 
 typedef struct nugscnbufobj_s {
@@ -1018,7 +1018,7 @@ static void ReadInstanceSet(NUFILE fh) {
 
 // FUNCTION: BIONICLE 0x54a230
 static void ReadTexAnimSet(NUFILE fh) {
-    unsigned int start;
+    bh_uintptr_t start;
     // GLOBAL: BIONICLE 0x348cac4
     static int i;
     short *base;
@@ -1053,7 +1053,7 @@ static void ReadTexAnimSet(NUFILE fh) {
             buff_after.intaddr = (buffer_freeptr->intaddr + 0xf) & ~0xf;
             start = buff_after.intaddr;
             tex->env = NuTexAnimEnvCreate(&buff_after, tex->mtl, tex->tids, prog);
-            NuGScnBufferAllocAligned(buff_after.intaddr - start, 0x10);
+            NuGScnBufferAllocAligned((int)(buff_after.intaddr - start), 0x10);
         }
         for (i = 0; i < gscene->numtexanims - 1; i++) {
             gscene->texanims[i].succ = &gscene->texanims[i + 1];
@@ -1070,7 +1070,7 @@ static void ReadTexAnimSet2(NUFILE fh) {
     short *base;
     NUTEXANIM *tex;
     VARIPTR buff_after;
-    unsigned int start;
+    bh_uintptr_t start;
     NUTEXANIMPROG *prog;
     int j;
 
@@ -1100,7 +1100,7 @@ static void ReadTexAnimSet2(NUFILE fh) {
             buff_after.intaddr = (buffer_freeptr->intaddr + 0xf) & ~0xf;
             start = buff_after.intaddr;
             tex->env = NuTexAnimEnvCreate(&buff_after, tex->mtl, tex->tids, prog);
-            NuGScnBufferAllocAligned(buff_after.intaddr - start, 0x10);
+            NuGScnBufferAllocAligned((int)(buff_after.intaddr - start), 0x10);
         }
         for (i = 0; i < gscene->numtexanims - 1; i++) {
             gscene->texanims[i].succ = &gscene->texanims[i + 1];

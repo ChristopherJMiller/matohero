@@ -1455,17 +1455,17 @@ void CreatureList::ProcessBegin() {
 }
 
 /* PS2: Creature::RemoveDependancies, inlined into the list's. */
-__forceinline int Creature::RemoveDependancies(int DepType, int Id) {
+__forceinline int Creature::RemoveDependancies(int DepType, bh_intptr_t Id) {
     if (DepType == 0) {
         if (CharInst != NULL && *(int *)((char *)CharInst + 0x40) == Id) {
             charbaseFreeInst(CharInst);
             CharInst = NULL;
         }
     } else if (DepType == 2) {
-        if ((int)LastHitBy == Id) {
+        if ((bh_intptr_t)LastHitBy == Id) {
             LastHitBy = NULL;
         }
-        if ((int)KilledBy == Id) {
+        if ((bh_intptr_t)KilledBy == Id) {
             KilledBy = NULL;
         }
     }
@@ -1473,7 +1473,7 @@ __forceinline int Creature::RemoveDependancies(int DepType, int Id) {
 }
 
 // FUNCTION: BIONICLE 0x40ece0
-int CreatureList::RemoveDependancies(int DepType, int Id) {
+int CreatureList::RemoveDependancies(int DepType, bh_intptr_t Id) {
     Creature *cr;
     int ret = 1;
 

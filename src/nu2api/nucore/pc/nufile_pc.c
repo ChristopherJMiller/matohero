@@ -138,7 +138,7 @@ int NuPSFileLSeek(int fd, int offset, int where) {
     } else {
         fseek(fhandles[fd], offset, SEEK_END);
     }
-    return ftell(fhandles[fd]);
+    return (int)ftell(fhandles[fd]);
 }
 
 // FUNCTION: BIONICLE 0x56b760

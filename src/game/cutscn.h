@@ -44,7 +44,7 @@ struct CutMemBuf {
         MemPtr = ptr;
         MemEnd = end;
         Allocated = 0;
-        Remaining = end->intaddr - ptr->intaddr;
+        Remaining = (int)(end->intaddr - ptr->intaddr);
     }
     VARIPTR *GetMemPtr() {
         return MemPtr;
@@ -405,7 +405,7 @@ struct CutSceneManager : Thing {
     virtual ~CutSceneManager();
     virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
     virtual void ExitLevel(leveldata_s *Lev, int Completed);
-    virtual int RemoveDependancies(int DepType, int Id);
+    virtual int RemoveDependancies(int DepType, bh_intptr_t Id);
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
     virtual void ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad);
     virtual void PostRender(int Param);

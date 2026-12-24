@@ -24,11 +24,11 @@ extern int pc_unknown_3513db0;
 int NuRndrFxItemsDisabled(void);
 int PCPresentFrame();
 void d3dBeginScene(void);
-void d3dClear(unsigned long count, const void *rects, unsigned long flags, unsigned long colour, float z, unsigned long stencil);
-void d3dSetRenderTarget(unsigned long index, void *surface);
+void d3dClear(bh_ulong32_t count, const void *rects, bh_ulong32_t flags, bh_ulong32_t colour, float z, bh_ulong32_t stencil);
+void d3dSetRenderTarget(bh_ulong32_t index, void *surface);
 void *PCGetBackBuffer(void);
 #ifndef __clang__ /* nurndr.h declares it with other integer types; cl warns (C4028), clang rejects. Same 32-bit arguments */
-void d3dSetRenderState(unsigned long state, unsigned long value);
+void d3dSetRenderState(bh_ulong32_t state, bh_ulong32_t value);
 #endif
 void PCFrameLock(void);
 void PCFrameUnlock(void);

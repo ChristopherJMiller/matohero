@@ -249,7 +249,7 @@ void VFX_SetSfxBits(int vfx_id) {
             cVFX = &vfx_data->VFXList[vfx_id];
             for (i = 0; i < cVFX->key_count; i++) {
                 if (cVFX->key[i].type == VFX_SFX) {
-                    SetSoundBitsBySingleId(cVFX->key[i].handle, SetSfxBit_On);
+                    SetSoundBitsBySingleId((int)cVFX->key[i].handle, SetSfxBit_On);
                 }
             }
         }
@@ -300,7 +300,7 @@ char VFX_CutsceneLoaded(char *name, NUGCUTSCENE *cut) {
         for (j = 0; j < vfx_data->VFXList[i].key_count; j++) {
             if (vfx_data->VFXList[i].key[j].type == VFX_CUTSCENE && vfx_data->VFXList[i].key[j].CutId == cutid) {
                 vfx_data->VFXList[i].key[j].flags &= ~VFX_KEY_FLAG_REQUESTED;
-                vfx_data->VFXList[i].key[j].handle = (int)cut;
+                vfx_data->VFXList[i].key[j].handle = (bh_intptr_t)cut;
                 ret = 1;
             }
         }
@@ -480,7 +480,7 @@ static void fnVFXParam(NUFPAR *fp) {
             testname = AddNotFoundString(fp->wbuff);
         }
         pVFX->key[pVFX->key_count].type = VFX_PARAM;
-        pVFX->key[pVFX->key_count].handle = (int)param;
+        pVFX->key[pVFX->key_count].handle = (bh_intptr_t)param;
         pVFX->key[pVFX->key_count].time = pVFX->duration;
         pVFX->key[pVFX->key_count].parameter1 = NuFParGetFloat(fp);
         pVFX->key[pVFX->key_count].mtx = numtx_identity;
@@ -519,7 +519,7 @@ static void fnVFXCutscene(NUFPAR *fp) {
             cut = NULL;
         }
         pVFX->key[pVFX->key_count].type = VFX_CUTSCENE;
-        pVFX->key[pVFX->key_count].handle = (int)cut;
+        pVFX->key[pVFX->key_count].handle = (bh_intptr_t)cut;
         pVFX->key[pVFX->key_count].time = pVFX->duration;
         NuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
         pVFX->key[pVFX->key_count].flags = tempflags;
@@ -567,7 +567,7 @@ static void fnVFXCallback(NUFPAR *fp) {
             testname = AddNotFoundString(fp->wbuff);
         }
         pVFX->key[pVFX->key_count].type = VFX_CALLBACK;
-        pVFX->key[pVFX->key_count].handle = (int)fn;
+        pVFX->key[pVFX->key_count].handle = (bh_intptr_t)fn;
         pVFX->key[pVFX->key_count].time = pVFX->duration;
         pVFX->key[pVFX->key_count].parameter1 = NuFParGetFloat(fp);
         pVFX->key[pVFX->key_count].mtx = numtx_identity;
@@ -643,7 +643,7 @@ void VFX_Init(VARIPTR *buff, VARIPTR buffend, int count, int size, int editmode)
     unsigned int space;
     unsigned int memsize;
 
-    space = buffend.intaddr - buff->intaddr;
+    space = (unsigned int)(buffend.intaddr - buff->intaddr);
     numtl_vfx_alpha = NuMtlCreate(1);
     numtl_vfx_alpha->diffuse.r = 0.5f;
     numtl_vfx_alpha->diffuse.g = 0.5f;
@@ -808,7 +808,7 @@ int VFX_LoadData(char *filename, VARIPTR *buff, VARIPTR buffend, int alloc_edit_
     }
     vfx_data->VFXCount = 0;
     scratch = buffend;
-    space = scratch.intaddr - buff->intaddr;
+    space = (unsigned int)(scratch.intaddr - buff->intaddr);
     if (space > 150 * sizeof(VFX_DESC) + 15) {
         scratch.intaddr = (scratch.intaddr - 150 * sizeof(VFX_DESC)) & ~15;
         space -= 150 * sizeof(VFX_DESC) + 15;
@@ -1325,16 +1325,16 @@ char *VFX_GetKeyName(VFX_KEY *key) {
     }
     switch (key->type) {
     case VFX_PARTICLE:
-        name = DebrisGetName(key->handle);
+        name = DebrisGetName((int)key->handle);
         break;
     case VFX_PART:
-        name = GetPartName(key->handle);
+        name = GetPartName((int)key->handle);
         break;
     case VFX_SFX:
-        name = GetSfxName(key->handle);
+        name = GetSfxName((int)key->handle);
         break;
     case VFX_VFX:
-        name = VFX_GetName(key->handle);
+        name = VFX_GetName((int)key->handle);
         break;
     case VFX_CUTSCENE:
         if (key->CutId != 0 && key->handle != 0) {
@@ -1460,7 +1460,7 @@ int VFX_SaveData(char *filename) {
                 break;
             case VFX_VFX:
                 // STRING: BIONICLE 0x5da2dc
-                sprintf(txt, "\tVfx\t\t\"%s\"\t%d\r\n", VFX_GetKeyName(&vfx_data->VFXList[i].key[j]), vfx_data->VFXList[i].key[j].handle);
+                sprintf(txt, "\tVfx\t\t\"%s\"\t%d\r\n", VFX_GetKeyName(&vfx_data->VFXList[i].key[j]), (int)vfx_data->VFXList[i].key[j].handle);
                 NuFileWrite(fh, txt, NuStrLen(txt));
                 break;
             case VFX_CUTSCENE:
@@ -1756,9 +1756,9 @@ void VFX_UpdateSystems(float dt) {
             for (j = 0; j < 16; j++) {
                 if (ivfx->part[j] >= 0) {
                     tkey = &vfx_data->VFXList[ivfx->handle].key[ivfx->part_key[j]];
-                    if (PARTGetTotalOffTime(tkey->handle) != 0.0f || still_playing) {
+                    if (PARTGetTotalOffTime((int)tkey->handle) != 0.0f || still_playing) {
                         time_passed = ivfx->time;
-                        if (time_passed > PARTGetTotalOnTime(tkey->handle) + tkey->time) {
+                        if (time_passed > PARTGetTotalOnTime((int)tkey->handle) + tkey->time) {
                             RemovePARTEffect(ivfx->part[j]);
                             ivfx->part[j] = -1;
                         } else {
@@ -1846,11 +1846,11 @@ void VFX_Process(float dt) {
                             if (deb != 16) {
                                 vfx_data->ActiveVFX[i].debris[deb] = -1;
                                 vfx_data->ActiveVFX[i].debris_key[deb] = j;
-                                AddFiniteShotDebrisEffect(&vfx_data->ActiveVFX[i].debris[deb], vfx->key[j].handle,
+                                AddFiniteShotDebrisEffect(&vfx_data->ActiveVFX[i].debris[deb], (int)vfx->key[j].handle,
                                                           (NUVEC *)&m2._30, -1);
                                 DebrisSetPriority(vfx_data->ActiveVFX[i].debris[deb], (unsigned short)vfx->key[j].priority, 0);
                                 DebrisPosOrientationMtx(vfx_data->ActiveVFX[i].debris[deb], &m2);
-                                duration = DebrisGetDuration(vfx->key[j].handle) + vfx->key[j].time;
+                                duration = DebrisGetDuration((int)vfx->key[j].handle) + vfx->key[j].time;
                                 if (duration > vfx->duration) {
                                     vfx->duration = duration;
                                 }
@@ -1868,10 +1868,10 @@ void VFX_Process(float dt) {
                             }
                             if (ic != 16) {
                                 vfx_data->ActiveVFX[i].part_key[ic] = j;
-                                if (PARTGetTotalOffTime(vfx->key[j].handle) > 0.0f) {
-                                    vfx_data->ActiveVFX[i].part[ic] = AddFiniteShotPART(vfx->key[j].handle, (NUVEC *)&m2._30, 1);
+                                if (PARTGetTotalOffTime((int)vfx->key[j].handle) > 0.0f) {
+                                    vfx_data->ActiveVFX[i].part[ic] = AddFiniteShotPART((int)vfx->key[j].handle, (NUVEC *)&m2._30, 1);
                                 } else {
-                                    vfx_data->ActiveVFX[i].part[ic] = AddPARTEffect(vfx->key[j].handle, (NUVEC *)&m2._30);
+                                    vfx_data->ActiveVFX[i].part[ic] = AddPARTEffect((int)vfx->key[j].handle, (NUVEC *)&m2._30);
                                 }
                                 PARTEmitterPos(vfx_data->ActiveVFX[i].part[ic], m2._30, m2._31, m2._32);
                             }
@@ -1879,7 +1879,7 @@ void VFX_Process(float dt) {
                         break;
                     case VFX_SFX:
                         if (vfx->key[j].handle >= 0) {
-                            PlaySfxById(vfx->key[j].handle, (NUVEC *)&m2._30);
+                            PlaySfxById((int)vfx->key[j].handle, (NUVEC *)&m2._30);
                         }
                         break;
                     case VFX_CALLBACK:
@@ -1942,7 +1942,7 @@ void VFX_Process(float dt) {
                     case VFX_VFX:
                         if (vfx->key[j].handle >= 0) {
                             if (vfx->key[j].handle != vfx_data->ActiveVFX[i].handle) {
-                                VFX_Trigger(vfx->key[j].handle, &m2);
+                                VFX_Trigger((int)vfx->key[j].handle, &m2);
                             } else {
                                 vfx_data->ActiveVFX[i].time = 0.0f - dt;
                             }

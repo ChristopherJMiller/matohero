@@ -135,7 +135,7 @@ __inline int NuStrCpy(char *dst, char *src) {
         }
     }
     *dst = '\0';
-    return dst - dst0;
+    return (int)(dst - dst0);
 }
 
 // FUNCTION: BIONICLE 0x568880
@@ -1051,7 +1051,7 @@ void NuStrGetFilenameNoExt(char *filename, char *filepath, int size) {
         sep = filepath;
     }
     sep++;
-    s = dot - sep + 1;
+    s = (int)(dot - sep + 1);
     NuStrNCpy(filename, sep, s);
 }
 
@@ -1069,7 +1069,7 @@ void NuStrGetPath(char *path, char *filepath, int size) {
     if (sep == NULL) {
         *path = '\0';
     } else {
-        s = sep - filepath + 1;
+        s = (int)(sep - filepath + 1);
         NuStrNCpy(path, filepath, s);
     }
 }
@@ -1092,7 +1092,7 @@ void NuStrGetExt(char *ext, char *filepath, int size) {
         *ext = '\0';
     } else {
         end = filepath + NuStrLen(filepath);
-        s = end - dot;
+        s = (int)(end - dot);
         if (s == 0) {
             *ext = '\0';
         } else {

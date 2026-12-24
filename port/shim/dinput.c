@@ -126,7 +126,7 @@ static HRESULT dev_get_capabilities(bh_didevice *self, bh_didevcaps *caps) {
             caps->buttons = (DWORD)(info.buttons < 128 ? info.buttons : 128);
             caps->povs = (DWORD)(info.hats < 4 ? info.hats : 4);
         }
-        BH_STUB("(joystick %u) = DI_OK, %lu axes, %lu buttons, %lu POVs", self->pad_id, caps->axes, caps->buttons,
+        BH_STUB("(joystick %u) = DI_OK, %u axes, %u buttons, %u POVs", self->pad_id, caps->axes, caps->buttons,
                 caps->povs);
         return DI_OK;
     }
@@ -283,7 +283,7 @@ static HRESULT joystick_state(bh_didevice *self, DWORD size, void *data) {
     memcpy(data, state, size < sizeof(state) ? size : sizeof(state));
     if (getenv("BH_PAD_LOG") != NULL && memcmp(state, self->last_state, sizeof(state)) != 0) {
         memcpy(self->last_state, state, sizeof(state));
-        bh_port_log("pads: DirectInput joystick %u: axes %ld %ld %ld %ld, POV %ld, buttons %02x%02x%02x%02x", self->pad_id,
+        bh_port_log("pads: DirectInput joystick %u: axes %d %d %d %d, POV %d, buttons %02x%02x%02x%02x", self->pad_id,
                     s[0], s[1], s[2], s[3], s[8], state[0x30], state[0x31], state[0x32], state[0x33]);
     }
     return DI_OK;
@@ -336,7 +336,7 @@ static void dev_update_mouse_mode(bh_didevice *self) {
 }
 
 static HRESULT dev_set_cooperative_level(bh_didevice *self, void *hwnd, DWORD flags) {
-    BH_STUB("(%s, %p, %#lx) = DI_OK", self->joystick ? "joystick" : self->keyboard ? "keyboard" : "mouse", hwnd, flags);
+    BH_STUB("(%s, %p, %#x) = DI_OK", self->joystick ? "joystick" : self->keyboard ? "keyboard" : "mouse", hwnd, flags);
     self->coop = flags;
     dev_update_mouse_mode(self);
     return DI_OK;
@@ -437,7 +437,7 @@ static HRESULT di_create_device(bh_dinput *self, const GUID *guid, bh_didevice *
         return DI_OK;
     }
     if (!keyboard && memcmp(guid, &GUID_SysMouse, sizeof(GUID)) != 0) {
-        BH_STUB("({%08lx-...}) = DIERR_DEVICENOTREG", guid->Data1);
+        BH_STUB("({%08x-...}) = DIERR_DEVICENOTREG", guid->Data1);
         return DIERR_DEVICENOTREG;
     }
     d = calloc(1, sizeof(*d));
@@ -474,7 +474,7 @@ static HRESULT di_enum_devices(bh_dinput *self, DWORD type, void *callback, void
     int i;
 
     if (type != DI8DEVCLASS_GAMECTRL && type != DI8DEVCLASS_ALL) {
-        BH_STUB("(%#lx, %#lx) = DI_OK, none of that class", type, flags);
+        BH_STUB("(%#x, %#x) = DI_OK, none of that class", type, flags);
         return DI_OK;
     }
     bh_pads_sync();
@@ -488,7 +488,7 @@ static HRESULT di_enum_devices(bh_dinput *self, DWORD type, void *callback, void
         snprintf(inst.product_name, sizeof(inst.product_name), "%s", info.name);
         inst.usage_page = 1;                        /* generic desktop */
         inst.usage = info.xinput_user >= 0 ? 5 : 4; /* game pad, joystick */
-        BH_STUB("(%#lx, %#lx): %s %u, \"%s\", product {%08lx-...}%s", type, flags,
+        BH_STUB("(%#x, %#x): %s %u, \"%s\", product {%08x-...}%s", type, flags,
                 info.xinput_user >= 0 ? "gamepad" : "joystick", info.id, info.name, inst.product.Data1,
                 info.xinput_user >= 0 ? " (an XInput pad)" : "");
         if (cb(&inst, ref) == 0) { /* DIENUM_STOP */
@@ -496,7 +496,7 @@ static HRESULT di_enum_devices(bh_dinput *self, DWORD type, void *callback, void
         }
     }
     if (i == 0) {
-        BH_STUB("(%#lx, %#lx) = DI_OK, none", type, flags);
+        BH_STUB("(%#x, %#x) = DI_OK, none", type, flags);
     }
     return DI_OK;
 }
@@ -520,7 +520,7 @@ static const void *const dinput_vtbl[] = {
 static bh_dinput dinput = {dinput_vtbl};
 
 HRESULT WINAPI DirectInput8Create(HINSTANCE instance, DWORD version, const GUID *iid, void **out, void *outer) {
-    BH_STUB("(%p, %#lx) = DI_OK", (void *)instance, version);
+    BH_STUB("(%p, %#x) = DI_OK", (void *)instance, version);
     *out = &dinput;
     return DI_OK;
 }

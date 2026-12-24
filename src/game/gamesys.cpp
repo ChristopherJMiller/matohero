@@ -26,7 +26,7 @@ extern "C" {
 
 void NuRndrRect2di(int x, int y, int w, int h, NUCOLOUR32 col, NUMTL *mtl);
 void PcShutdown(void);
-__declspec(dllimport) void __stdcall Sleep(unsigned long ms);
+__declspec(dllimport) void __stdcall Sleep(bh_ulong32_t ms);
 extern int saveload_autosave;
 }
 extern "C" void edmainClose(void);
@@ -58,7 +58,7 @@ void LoadLevelDataThings(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
 void EnterLevelThings(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
 void ExitLevelThings(leveldata_s *Lev, int Completed);
 void ResetGameThings();
-int RemoveDependanciesThings(int DepType, int Id);
+int RemoveDependanciesThings(int DepType, bh_intptr_t Id);
 void RenderThings(pipwindow_s *PipWindow);
 void RenderThingsPostFx(pipwindow_s *PipWindow);
 void PostRenderThings(pipwindow_s *PipWindow);
@@ -85,7 +85,7 @@ void ChangeLevel(char *name, int arg);
 // GLOBAL: BIONICLE 0x64e074
 static int DAT_0064e074;
 extern VARIPTR *DAT_0064ecd0;
-extern int DAT_0064dd48;
+extern bh_intptr_t DAT_0064dd48;
 extern volatile int DAT_006518d8;
 leveldata_s *AssesAllAvailableLevels(VARIPTR *Pntr, VARIPTR End);
 int FindLevelSlotByName(char *name);
@@ -308,14 +308,14 @@ void GameSystem::PostRender(pipwindow_s *PipWindow) {
 }
 
 // FUNCTION: BIONICLE 0x44b800
-void GameSystem::LoadLoadingScreen(char **FileName, NUMTL **p_Mtl, int *TexIds, int NumFiles, int a5, VARIPTR *Pntr, int Size, void *a8, void *a9, void *a10) {
+void GameSystem::LoadLoadingScreen(char **FileName, NUMTL **p_Mtl, int *TexIds, int NumFiles, bh_intptr_t a5, VARIPTR *Pntr, int Size, void *a8, void *a9, void *a10) {
     NUMTL *Mtl;
     char tempFileName[150];
     char storeFileName[150];
     int i;
     char *ext;
     char *found;
-    unsigned int addr;
+    bh_uintptr_t addr;
 
     if (Game.GenFlags[0xa4] != 0) {
         return;
@@ -502,7 +502,7 @@ void GameSystem::ResetGame() {
 }
 
 // FUNCTION: BIONICLE 0x44bd20
-void GameSystem::RemoveDependancies(int DepType, int Id) {
+void GameSystem::RemoveDependancies(int DepType, bh_intptr_t Id) {
     RemoveDependanciesThings(DepType, Id);
 }
 
@@ -649,7 +649,7 @@ void GameSystem::MemWatchStop() {
         } while (MemoryWatchCurrent != NULL);
     }
     MemoryWatchCurrent->Stop = DAT_0064ecd0->intaddr;
-    MemoryWatchCurrent->MemUsed = MemoryWatchCurrent->Stop - MemoryWatchCurrent->Start;
+    MemoryWatchCurrent->MemUsed = (int)(MemoryWatchCurrent->Stop - MemoryWatchCurrent->Start);
 }
 
 /* Types of the debug menus' data (placeholders: only the members the menus touch). */
@@ -707,9 +707,9 @@ int ChangeLevel(int NextSlot, int FEndStart);
 extern CHARACTERATTRIB DAT_0063a7c0[13];
 extern NAMEID ColourList[];
 extern int DAT_0065250c;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 extern int DAT_0064ecc4;
-extern int DAT_0064ecc0;
+extern bh_intptr_t DAT_0064ecc0;
 
 // GLOBAL: BIONICLE 0x64de68
 static NUHSPECIAL checkpoints[30];
@@ -1020,7 +1020,7 @@ static void EdGameFlagsCreate() {
         GameFlagsMenu = eduiMenuCreate(70, 70, 250, 300, DAT_006524ec, cbEdMenuDestroy, "Game Flags");
         if (GameFlagsMenu != NULL) {
             for (group = GenFlagLists; group->Name != 0; group++) {
-                eduiMenuAddItem(GameFlagsMenu, eduiItemSelCreate((unsigned int)group, &DAT_006052ec, 0, 1, CreateGenFlagMenu, (char *)group->Name));
+                eduiMenuAddItem(GameFlagsMenu, eduiItemSelCreate((bh_uintptr_t)group, &DAT_006052ec, 0, 1, CreateGenFlagMenu, (char *)group->Name));
             }
             // STRING: BIONICLE 0x5cca30
             eduiMenuAddItem(GameFlagsMenu, eduiItemToggleCreate(1, &DAT_006052ec, 0, 1, cbEdBuildInfoToggle, "Build Info"));
@@ -1088,7 +1088,7 @@ static int LevelSetTo;
 // FUNCTION: BIONICLE 0x44d620
 static void LevelSelected(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     CloseAllMenus = 1;
-    ChangeLevel(item->uval, 0);
+    ChangeLevel((int)item->uval, 0);
 }
 
 /* The menu of the levels from LevelSetFrom up to LevelSetTo. */
@@ -1173,7 +1173,7 @@ static void cbEdGameChangeLevel(EDUIMENU *menu, EDUIITEM *item, unsigned int but
 
 // FUNCTION: BIONICLE 0x44d930
 static void SliderLevelCompletion(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    TheProfile.SetLevelCompleted(item->uval, (int)((EDUIITEM_SLIDER *)item)->actval, 1);
+    TheProfile.SetLevelCompleted((int)item->uval, (int)((EDUIITEM_SLIDER *)item)->actval, 1);
 }
 
 /* The completion of each level of a set (the item's uval is the set). */
@@ -1324,7 +1324,7 @@ static void PickupUnlocksMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
 
 // FUNCTION: BIONICLE 0x44de90
 static void UpgradePiraka(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    TheProfile.SetPirakaUnlocked(item->uval, TheProfile.GetPirakaUnlocked(item->uval) == 0);
+    TheProfile.SetPirakaUnlocked((int)item->uval, TheProfile.GetPirakaUnlocked((int)item->uval) == 0);
     TheDownloadManager->Weapon.AllLoaded = 0;
 }
 
@@ -1333,13 +1333,13 @@ static void UpgradeToaWeapon(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     int toa;
     weapattrib_s *weap;
 
-    toa = item->uval;
+    toa = (int)item->uval;
     weap = (weapattrib_s *)&DAT_0063a7c0[toa];
     TheProfile.ToaWeaponLevel[toa] = (char)(int)(((EDUIITEM_SLIDER *)item)->actval * 5.0f);
     TheDownloadManager->Weapon.AllLoaded = 0;
     if (DAT_00652cbc != NULL && weap != NULL) {
         DAT_00652cbc->Weapon[item->uval]->Reset();
-        DAT_00652cbc->Weapon[item->uval]->InitWeapon((weapattrib_s *)((char *)weap + TheProfile.GetToaWeaponLevel(item->uval) * 0x130 + 0x2b0));
+        DAT_00652cbc->Weapon[item->uval]->InitWeapon((weapattrib_s *)((char *)weap + TheProfile.GetToaWeaponLevel((int)item->uval) * 0x130 + 0x2b0));
     }
 }
 
@@ -1392,7 +1392,7 @@ static void CharacterAbilityUpgradesMenu(EDUIMENU *menu, EDUIITEM *item, unsigne
 
 // FUNCTION: BIONICLE 0x44e1b0
 static void PirakaUnlockToggle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    TheProfile.SetPirakaUnlocked(item->uval, TheProfile.GetPirakaUnlocked(item->uval) == 0);
+    TheProfile.SetPirakaUnlocked((int)item->uval, TheProfile.GetPirakaUnlocked((int)item->uval) == 0);
     if (DAT_00652cbc != NULL) {
         if ((item->uval == 6 && TheProfile.GetPirakaUnlocked(6) != 0) || item->uval == Game.LevelsAvailable->LevelType[Game.LevelsAvailable->CurrentLevelSlot] - 3) {
             DAT_00652cbc->PickupMask(6, 0);
@@ -1522,7 +1522,7 @@ static void cbEdResetToSelectedCheckpoint(EDUIMENU *menu, EDUIITEM *item, unsign
 // FUNCTION: BIONICLE 0x44e6d0
 static void cbEdResetCheckpoint(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (item != NULL) {
-        DAT_00652cbc->ResetToCheckpoint(item->uval, 0);
+        DAT_00652cbc->ResetToCheckpoint((int)item->uval, 0);
     }
     CloseAllMenus = 1;
 }
@@ -1744,7 +1744,7 @@ static void cbEdTintCol(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     char buf[0x40];
 
     cp = (EDUIITEM_COLOURPICK *)item;
-    i = item->uval;
+    i = (int)item->uval;
     TINTS[i].Col = (((unsigned char)(int)(cp->b * 128.0f) << 8 | (unsigned char)(int)(cp->g * 128.0f)) << 8 | ((int)(cp->r * 128.0f) & 0xff)) | (TINTS[i].Col & 0xff000000);
     col = TINTS[i].Col;
     // STRING: BIONICLE 0x5ccd30
@@ -1776,7 +1776,7 @@ static void cbEdTintBurnout(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons
 
 // FUNCTION: BIONICLE 0x44f290
 static void cbEdTintMode(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    TINTS[item->mxgroup].Mode = item->uval + 1;
+    TINTS[item->mxgroup].Mode = (int)(item->uval + 1);
 }
 
 // FUNCTION: BIONICLE 0x44f2b0
@@ -1784,16 +1784,16 @@ static void cbEdTintModeMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     EDUIMENU *sub;
     int tint;
 
-    tint = item->uval;
+    tint = (int)item->uval;
     // STRING: BIONICLE 0x5ccd60
     sub = eduiMenuCreate(menu->x + 10, 30, 200, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Select blendmode");
     edui_last_item->text_alignment = 2;
     if (sub != NULL) {
-        eduiMenuAddItem(sub, eduiItemToggleCreate(0, &DAT_006052ec, TINTS[tint].Mode == 1, item->uval + 1, cbEdTintMode, "MOD"));
-        eduiMenuAddItem(sub, eduiItemToggleCreate(1, &DAT_006052ec, TINTS[tint].Mode == 2, item->uval + 1, cbEdTintMode, "ADD"));
-        eduiMenuAddItem(sub, eduiItemToggleCreate(2, &DAT_006052ec, TINTS[tint].Mode == 3, item->uval + 1, cbEdTintMode, "SUB"));
-        eduiMenuAddItem(sub, eduiItemToggleCreate(3, &DAT_006052ec, TINTS[tint].Mode == 4, item->uval + 1, cbEdTintMode, "LIGHTEN"));
-        eduiMenuAddItem(sub, eduiItemToggleCreate(4, &DAT_006052ec, TINTS[tint].Mode == 5, item->uval + 1, cbEdTintMode, "DARKEN"));
+        eduiMenuAddItem(sub, eduiItemToggleCreate(0, &DAT_006052ec, TINTS[tint].Mode == 1, (int)(item->uval + 1), cbEdTintMode, "MOD"));
+        eduiMenuAddItem(sub, eduiItemToggleCreate(1, &DAT_006052ec, TINTS[tint].Mode == 2, (int)(item->uval + 1), cbEdTintMode, "ADD"));
+        eduiMenuAddItem(sub, eduiItemToggleCreate(2, &DAT_006052ec, TINTS[tint].Mode == 3, (int)(item->uval + 1), cbEdTintMode, "SUB"));
+        eduiMenuAddItem(sub, eduiItemToggleCreate(3, &DAT_006052ec, TINTS[tint].Mode == 4, (int)(item->uval + 1), cbEdTintMode, "LIGHTEN"));
+        eduiMenuAddItem(sub, eduiItemToggleCreate(4, &DAT_006052ec, TINTS[tint].Mode == 5, (int)(item->uval + 1), cbEdTintMode, "DARKEN"));
         eduiMenuAttach(menu, sub);
     }
 }
@@ -1923,10 +1923,10 @@ static void cbEdMemWatch2(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
             sprintf(buf, "Used %d bytes", CurrMemWatch->MemUsed);
             eduiMenuAddItem(sub, eduiItemSelCreate(0, &DAT_006052ec, 0, 0, NULL, buf))->text_alignment = 0;
             // STRING: BIONICLE 0x5cce70
-            sprintf(buf, "Start 0X%X", CurrMemWatch->Start);
+            sprintf(buf, "Start 0X%X", (unsigned int)CurrMemWatch->Start);
             eduiMenuAddItem(sub, eduiItemSelCreate(0, &DAT_006052ec, 0, 0, NULL, buf))->text_alignment = 0;
             // STRING: BIONICLE 0x5cce64
-            sprintf(buf, "Stop 0X%X", CurrMemWatch->Stop);
+            sprintf(buf, "Stop 0X%X", (unsigned int)CurrMemWatch->Stop);
             eduiMenuAddItem(sub, eduiItemSelCreate(0, &DAT_006052ec, 0, 0, NULL, buf))->text_alignment = 0;
         }
         eduiMenuAttach(menu, sub);
@@ -1945,7 +1945,7 @@ static void cbEdMemWatch(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     float cur;
     float freeMem;
     int used;
-    int prev;
+    bh_intptr_t prev;
     int d;
 
     top = (MEMWATCH *)item->uval;
@@ -1975,7 +1975,7 @@ static void cbEdMemWatch(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
         }
         p = top;
         do {
-            d = p->Start - prev;
+            d = (int)(p->Start - prev);
             if (p->Permanant != 0) {
                 // STRING: BIONICLE 0x5ccf18
                 sprintf(line, "+");
@@ -1993,9 +1993,9 @@ static void cbEdMemWatch(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
             if (p->Child != NULL) {
                 // STRING: BIONICLE 0x5cced8
                 sprintf(line, "(more) %s", buf);
-                eduiMenuAddItem(sub, eduiItemSelCreate((unsigned int)p->Child, &DAT_006052ec, 0, 0, cbEdMemWatch, line))->text_alignment = 0;
+                eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)p->Child, &DAT_006052ec, 0, 0, cbEdMemWatch, line))->text_alignment = 0;
             } else {
-                eduiMenuAddItem(sub, eduiItemSelCreate((unsigned int)p, &DAT_006052ec, 0, 0, cbEdMemWatch2, buf))->text_alignment = 0;
+                eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)p, &DAT_006052ec, 0, 0, cbEdMemWatch2, buf))->text_alignment = 0;
             }
             prev = p->Stop;
             p = p->Next;
@@ -2103,7 +2103,7 @@ static void cbEdWeaponSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     unsigned int t;
 
     wa = CurrWeapAttrib;
-    t = item->uval;
+    t = (unsigned int)item->uval;
     wa->BulletType = t;
     wa->BulletTypeName = WeaponManager::BulletDefs[t].Name;
     for (it = menu->top; it != NULL; it = it->succ) {
@@ -2208,7 +2208,7 @@ static void cbEdCutscenePlay(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     CUTSCENE *cs;
 
     if (theCutSceneManager != NULL) {
-        cs = theCutSceneManager->Find(item->uval);
+        cs = theCutSceneManager->Find((unsigned int)item->uval);
         theCutSceneManager->Play(cs, 0, 1, 0, 1, 0, 0, -1, 0, 0);
         CloseAllMenus = 1;
     } else {
@@ -2222,7 +2222,7 @@ static void cbEdCutsceneTime(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     CUTSCENE *cs;
 
     if (theCutSceneManager != NULL) {
-        cs = theCutSceneManager->Find(item->uval);
+        cs = theCutSceneManager->Find((unsigned int)item->uval);
         if (cs != NULL) {
             cs->Time = cs->Data->Duration * ((EDUIITEM_SLIDER *)item)->val;
         }
@@ -2235,7 +2235,7 @@ static void cbEdCutscenePick(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     EDUIMENU *sub;
 
     if (theCutSceneManager != NULL) {
-        cs = theCutSceneManager->Find(item->uval);
+        cs = theCutSceneManager->Find((unsigned int)item->uval);
         if (cs != NULL) {
             sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, cs->Name);
             if (sub != NULL) {
@@ -2479,7 +2479,7 @@ void GameSystem::Reset() {
 }
 
 // FUNCTION: BIONICLE 0x451b40
-void GameSystem::LoadLoadingScreen1(char *FileName, int a5, VARIPTR *Pntr, int Size) {
+void GameSystem::LoadLoadingScreen1(char *FileName, bh_intptr_t a5, VARIPTR *Pntr, int Size) {
     char *Table[1];
 
     Table[0] = FileName;
@@ -2487,7 +2487,7 @@ void GameSystem::LoadLoadingScreen1(char *FileName, int a5, VARIPTR *Pntr, int S
 }
 
 // FUNCTION: BIONICLE 0x451b90
-void GameSystem::LoadLoadingMasks(int a5, VARIPTR *Pntr, int Size) {
+void GameSystem::LoadLoadingMasks(bh_intptr_t a5, VARIPTR *Pntr, int Size) {
     char *Table[6];
     char files[6][64];
     int i;
@@ -2528,7 +2528,7 @@ void GameSystem::RemoveTempOnly() {
 void GameSystem::AddOnceOnly(VARIPTR *Pntr, VARIPTR *End) {
     // STRING: BIONICLE 0x5cd2a0
     Game.MemWatchStart("Evreser");
-    int start = Pntr->intaddr;
+    bh_intptr_t start = Pntr->intaddr;
     Pntr->intaddr = ReserveMemSize + start;
     DAT_0064dd48 = start;
     Game.MemWatchStop();
@@ -2602,7 +2602,7 @@ static void cbEdCutsceneCinematic(EDUIMENU *menu, EDUIITEM *item, unsigned int b
                 for (node = list->First; node != NULL; node = node->Next) {
                     cs = theCutSceneManager->Find((unsigned int)node);
                     if (cs != NULL && cs->Cinematic != 0) {
-                        eduiMenuAddItem(sub, eduiItemSelCreate((unsigned int)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
+                        eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
                     }
                 }
             } else {
@@ -2632,7 +2632,7 @@ static void cbEdCutsceneIncidental(EDUIMENU *menu, EDUIITEM *item, unsigned int 
                 for (node = list->First; node != NULL; node = node->Next) {
                     cs = theCutSceneManager->Find((unsigned int)node);
                     if (cs != NULL && cs->Cinematic == 0) {
-                        eduiMenuAddItem(sub, eduiItemSelCreate((unsigned int)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
+                        eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
                         none = 0;
                     }
                 }
@@ -2683,7 +2683,7 @@ static void EdGameChangesCreate() {
                 eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, (eduicb *)cbEdWaterEdMenu, "Water Override"));
                 if (Game.MemoryWatchFirst != NULL) {
                     // STRING: BIONICLE 0x5cd32c
-                    eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate((unsigned int)Game.MemoryWatchFirst, &DAT_006052ec, 0, 0, cbEdMemWatch, "Mem Watch"));
+                    eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate((bh_uintptr_t)Game.MemoryWatchFirst, &DAT_006052ec, 0, 0, cbEdMemWatch, "Mem Watch"));
                 }
                 eduiMenuAddItem(GameChangesMenu, eduiItemSelCreate(1, &DAT_006052ec, 0, 0, cbEdControlMethod, "Control"));
                 // STRING: BIONICLE 0x5cd31c
@@ -3026,7 +3026,7 @@ static int SoakTimer;
 
 extern float StartTextFade;
 extern float DAT_0060106c;
-extern int DAT_00648c40;
+extern bh_intptr_t DAT_00648c40;
 extern NAMEID LevelStatusList[10];
 extern CutSceneManager *theCutSceneManager;
 extern "C" int VFX_UsingEditor(void);

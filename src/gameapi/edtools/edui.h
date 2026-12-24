@@ -88,7 +88,7 @@ struct eduiitem_s {
     EDUIITEM *succ;
     EDUIITEM *prev;
     unsigned int type;
-    unsigned int uval;
+    bh_uintptr_t uval;
     unsigned char highlight : 1;
     unsigned char disabled : 1;
     char text_alignment;
@@ -326,14 +326,14 @@ void CreateTestMenu(NUFNT *fnt);
 void TestMenu(NUPAD *pad);
 
 int eduiItemSetText(EDUIITEM *i, char *txt);
-EDUIITEM *eduiItemSelCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt);
-EDUIITEM *eduiItemSelWithClipColourCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup,
+EDUIITEM *eduiItemSelCreate(bh_uintptr_t uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt);
+EDUIITEM *eduiItemSelWithClipColourCreate(bh_uintptr_t uval, EDUIATTR *attr, int highlight, int mxgroup,
                                           eduicb *cbOnPress, char *txt);
-EDUIITEM *eduiItemCheckCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt);
-EDUIITEM *eduiItemToggleCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt);
-EDUIITEM *eduiItemTextPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnEnter, char *txt);
+EDUIITEM *eduiItemCheckCreate(bh_uintptr_t uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt);
+EDUIITEM *eduiItemToggleCreate(bh_uintptr_t uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt);
+EDUIITEM *eduiItemTextPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnEnter, char *txt);
 void eduiItemTextPickSetFmt(EDUIITEM *i, char *fmt);
-EDUIITEM *eduiItemFilePickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnEnter, char *txt);
+EDUIITEM *eduiItemFilePickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnEnter, char *txt);
 void eduiItemFilePickSetFmt(EDUIITEM *i, char *fmt);
 int cbCompateDirentByDateAsc(void *elem1, void *elem2);
 int cbCompateDirentByDateDec(void *elem1, void *elem2);
@@ -348,22 +348,22 @@ EDUIGRADSTAGE *eduiGradStageAdd(EDUIITEM *i, float pos, float h, float s, float 
 EDUIGRADSTAGE *eduiGradStageAddRGB(EDUIITEM *i, float pos, float r, float g, float b);
 void eduiGradStageDelete(EDUIITEM *i, EDUIGRADSTAGE *gs);
 int eduiGradPickRead(EDUIITEM *i, EDUIGPDATA *data, int dcnt);
-EDUIITEM *eduiItemGradPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt);
-EDUIITEM *eduiItemGreyGradPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt);
-EDUIITEM *eduiItemDataGradPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnChange, eduicb *cbOnCfgEdit,
+EDUIITEM *eduiItemGradPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt);
+EDUIITEM *eduiItemGreyGradPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt);
+EDUIITEM *eduiItemDataGradPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnChange, eduicb *cbOnCfgEdit,
                                      eduicb *cbOnCfgAdd, eduicb *cbOnCfgDel, eduicb *cbOnCfgCopy,
                                      eduicb *cbOnCfgPaste, char *txt);
-EDUIITEM *eduiItemGreyPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt);
+EDUIITEM *eduiItemGreyPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt);
 void eduiItemColourPickSetHSV(EDUIITEM *i, float h, float s, float v);
 void eduiItemColourPickSetRGB(EDUIITEM *i, float r, float g, float b);
-EDUIITEM *eduiItemColourPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt);
-EDUIITEM *eduiItemTexturePickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt);
-EDUIITEM *eduiItemGraphCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnApply, NUGRAPH *graph, int sizex,
+EDUIITEM *eduiItemColourPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt);
+EDUIITEM *eduiItemTexturePickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt);
+EDUIITEM *eduiItemGraphCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnApply, NUGRAPH *graph, int sizex,
                               int sizey);
 void eduiItemGraphAddOnionSkin(EDUIITEM *item, NUGRAPH *graph);
 void eduiItemGraphSetCursor(EDUIITEM *item, float x, float y);
 void eduiItemGraphSetLabels(EDUIITEM *item, char *title, char *xaxis, char *yaxis);
-EDUIITEM *eduiItemSliderCreate(unsigned int uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start,
+EDUIITEM *eduiItemSliderCreate(bh_uintptr_t uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start,
                                float rng, float val, char *txt);
 /* Sets a slider's value. The original inlines it (it has no address on the PC). */
 static __inline void eduiItemSliderSetVal(EDUIITEM *i, float val) {
@@ -376,11 +376,11 @@ static __inline void eduiItemSliderSetVal(EDUIITEM *i, float val) {
 void eduiItemSliderSetValEx(EDUIITEM *i, float val, int show, int cb);
 void eduiItemSliderSetFmt(EDUIITEM *i, char *fmt);
 void eduiItemSliderSetGranularity(EDUIITEM *i, float granularity);
-EDUIITEM *eduiItemSliderCreateInt(unsigned int uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, int start,
+EDUIITEM *eduiItemSliderCreateInt(bh_uintptr_t uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, int start,
                                   int rng, int val, char *txt);
-EDUIITEM *eduiItemNumberCreate(unsigned int uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start,
+EDUIITEM *eduiItemNumberCreate(bh_uintptr_t uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start,
                                float rng, float val, char *txt);
-EDUIITEM *eduiItemColourSliderCreate(unsigned int uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start,
+EDUIITEM *eduiItemColourSliderCreate(bh_uintptr_t uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start,
                                      float rng, float val, unsigned char r, unsigned char g, unsigned char b,
                                      char *txt);
 void eduiSetGlobalSliderAccel(float accel);

@@ -423,7 +423,7 @@ void ClassEditor::cbEdClassNewInstance(EDUIMENU *menu, EDUIITEM *item, unsigned 
     EdClass *Class;
     EDUIMENU *submenu;
 
-    Class = theRegistary.GetClass(item->uval);
+    Class = theRegistary.GetClass((int)item->uval);
     if (Class && theClassEditor.CreateObject(Class)) {
         theLevelEditor.CloseMenu();
         return;
@@ -458,7 +458,7 @@ void ClassEditor::CreateClassInstanceList(EDUIMENU *menu, int ClassId) {
     if (Ref) {
         for (obj = Class->Iface->GetNextObject(0); obj; obj = Class->Iface->GetNextObject(obj)) {
             Ref->GetAttributeData(obj, 4, EdType_String, name, 0x80);
-            eduiMenuAddItem(submenu, eduiItemSelCreate((unsigned int)obj, &EdLevelAttr, 0, 0, cbEdClassSelectInstance, name));
+            eduiMenuAddItem(submenu, eduiItemSelCreate((bh_uintptr_t)obj, &EdLevelAttr, 0, 0, cbEdClassSelectInstance, name));
         }
     }
     eduiMenuFitWidth(submenu, 5);
@@ -467,7 +467,7 @@ void ClassEditor::CreateClassInstanceList(EDUIMENU *menu, int ClassId) {
 
 // FUNCTION: BIONICLE 0x536190
 void ClassEditor::cbCreateClassInstanceList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    theClassEditor.CreateClassInstanceList(menu, item->uval);
+    theClassEditor.CreateClassInstanceList(menu, (int)item->uval);
 }
 
 // FUNCTION: BIONICLE 0x5361b0
@@ -509,7 +509,7 @@ void ClassEditor::CreateToolList(EDUIMENU *menu) {
         "Tool List");
     count = 0;
     for (tool = Tools.head; tool; tool = tool->next) {
-        eduiMenuAddItem(submenu, eduiItemSelCreate((unsigned int)tool, &EdLevelAttr, 0, 0, cbEdClassSelectTool, tool->GetName()));
+        eduiMenuAddItem(submenu, eduiItemSelCreate((bh_uintptr_t)tool, &EdLevelAttr, 0, 0, cbEdClassSelectTool, tool->GetName()));
         count++;
     }
     if (!count) {

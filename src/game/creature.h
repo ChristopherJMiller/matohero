@@ -649,7 +649,7 @@ struct Creature {
     void ProcessHealthGraphic();
     void CreatePhysicsShadow();
     void MovePhysicsShadow(VuVec &NewPos);
-    int RemoveDependancies(int DepType, int Id);
+    int RemoveDependancies(int DepType, bh_intptr_t Id);
     void ProcessBegin();
     void ProcessAi();
     void ProcessMove();
@@ -738,7 +738,7 @@ struct CreatureList {
             m_count = 0;
         }
     }
-    int RemoveDependancies(int DepType, int Id);
+    int RemoveDependancies(int DepType, bh_intptr_t Id);
     void ProcessBegin();
     void ProcessAi();
     void ProcessMove();

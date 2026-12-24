@@ -141,7 +141,7 @@ void TargetManager::RemoveTarget(TargetInfo *target) {
 }
 
 // FUNCTION: BIONICLE 0x4a5d50
-int TargetManager::RemoveDependancies(int DepType, int Id) {
+int TargetManager::RemoveDependancies(int DepType, bh_intptr_t Id) {
     if (DepType == 1) {
         RemoveTarget((TargetInfo *)Id);
         RemoveTargetDamage((TargetInfo *)Id);
@@ -169,14 +169,14 @@ void TargetManager::GetName(char *targetName, TargetInfo *Target) {
 }
 
 // FUNCTION: BIONICLE 0x4a5e10
-int TargetManager::TargetValid(int TargetId) {
+int TargetManager::TargetValid(bh_intptr_t TargetId) {
     int i;
     TargetInfo **TargetList;
 
     if (TargetId != 0) {
         TargetList = Targets[1 - CurrentTargetList];
         for (i = 0; i < NumTargets[1 - CurrentTargetList]; i++) {
-            if ((int)TargetList[i] == TargetId) {
+            if ((bh_intptr_t)TargetList[i] == TargetId) {
                 return TargetId;
             }
         }
@@ -382,7 +382,7 @@ void TargetManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
 }
 
 // FUNCTION: BIONICLE 0x4a8470
-VuVec *GetTargetPos(int TargetId) {
+VuVec *GetTargetPos(bh_intptr_t TargetId) {
     if (TargetId != 0) {
         return (VuVec *)&((TargetInfo *)TargetId)->Mtx->m[3][0];
     }
@@ -409,7 +409,7 @@ int TargetManager::NumTargetsWithinBounds(BIOSPLINE *Bounds, int CreaturesOnly) 
 }
 
 // FUNCTION: BIONICLE 0x4a73b0
-float TargetManager::FindTargetVal(int TargetId, VuMtx *Mtx) {
+float TargetManager::FindTargetVal(bh_intptr_t TargetId, VuMtx *Mtx) {
     TargetInfo *Target = (TargetInfo *)TargetId;
     VuVec Pos;
     float Range;
@@ -577,7 +577,7 @@ int DrawLookPoints;
  * the best one (or, in the look mode, the angle to look up or down by; Priority gets its weight). */
 #define TFL(n) (*(unsigned int *)((char *)TargetList[n] + 0x24))
 // FUNCTION: BIONICLE 0x4a7510
-int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, int SearchMode, float WidthCheck, float Range, float *Priority) {
+bh_intptr_t TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, bh_intptr_t TargetId, int SearchMode, float WidthCheck, float Range, float *Priority) {
     TargetInfo **TargetList;
     float FabsDist2DX;
     float Dist2DY;
@@ -693,7 +693,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
             if (TargetList[i]->Constraction != NULL && *(char **)((char *)TargetList[i]->Constraction + 0x130) != NULL &&
                 (*(unsigned char *)(*(char **)((char *)TargetList[i]->Constraction + 0x130) + 0x4d) & 4) != 0 && DAT_00652cbc != NULL &&
                 VuVecDotRel((VuVec *)&Mtx.m[2][0], (VuVec *)&TargetList[i]->Mtx->m[3][0], (VuVec *)&Mtx.m[3][0]) < TargetBehindDot) {
-                DAT_00652cbc->RemoveTargetIdRef((int)TargetList[i]);
+                DAT_00652cbc->RemoveTargetIdRef((bh_intptr_t)TargetList[i]);
             }
             FabsDistX = AbsCopy(LocalPos.x);
             FabsDist2DX = FabsDistX * (1.0f / LocalPos.z);
@@ -871,7 +871,7 @@ int TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, in
             TempVals[BestIdent] = 100000.0f;
         } while (1);
     }
-    return (int)TempList[BestIdent];
+    return (bh_intptr_t)TempList[BestIdent];
 }
 
 // FUNCTION: BIONICLE 0x4a8340
@@ -1322,7 +1322,7 @@ void TargetManager::GenerateTargetMtx(VuMtx *MtxPtr, VuVec *TPos, VuMtx *CamMtxP
 }
 
 // FUNCTION: BIONICLE 0x4a8550
-void TargetManager::GenerateTargetMtx(VuMtx *MtxPtr, int TargetId, VuMtx *CamMtxPtr) {
+void TargetManager::GenerateTargetMtx(VuMtx *MtxPtr, bh_intptr_t TargetId, VuMtx *CamMtxPtr) {
     GenerateTargetMtx(MtxPtr, TargetId != 0 ? (VuVec *)&((TargetInfo *)TargetId)->Mtx->m[3][0] : NULL, CamMtxPtr);
 }
 

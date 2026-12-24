@@ -34,7 +34,7 @@ HANDLE WINAPI GetCurrentProcess(void) {
 }
 
 BOOL WINAPI SetPriorityClass(HANDLE process, DWORD priority_class) {
-    BH_STUB("(%p, %#lx) = TRUE", process, priority_class);
+    BH_STUB("(%p, %#x) = TRUE", process, priority_class);
     return TRUE;
 }
 
@@ -110,7 +110,7 @@ void WINAPI GlobalMemoryStatus(LPMEMORYSTATUS buffer) {
 DWORD WINAPI ExpandEnvironmentStringsA(LPCSTR src, LPSTR dst, DWORD size) {
     DWORD n = (DWORD)strlen(src) + 1;
 
-    BH_STUB("(\"%s\") = %lu, unexpanded", src, n);
+    BH_STUB("(\"%s\") = %u, unexpanded", src, n);
     if (dst != NULL && size >= n) {
         memcpy(dst, src, n);
     }
@@ -142,7 +142,7 @@ DWORD WINAPI GetModuleFileNameA(HMODULE module, LPSTR name, DWORD size) {
     }
     memcpy(name, path, n);
     name[n] = '\0';
-    BH_STUB("(%p) = %lu, \"%s\"", (void *)module, n, name);
+    BH_STUB("(%p) = %u, \"%s\"", (void *)module, n, name);
     return n;
 }
 
@@ -190,7 +190,7 @@ int WINAPI MultiByteToWideChar(UINT code_page, DWORD flags, LPCSTR src, int src_
 
 /* Versions: not Windows Vista, so no Game Explorer check. */
 BOOL WINAPI VerifyVersionInfoA(LPOSVERSIONINFOEXA info, DWORD type_mask, DWORDLONG condition_mask) {
-    BH_STUB("(%lu.%lu) = FALSE", info->dwMajorVersion, info->dwMinorVersion);
+    BH_STUB("(%u.%u) = FALSE", info->dwMajorVersion, info->dwMinorVersion);
     return FALSE;
 }
 
@@ -202,6 +202,6 @@ ULONGLONG WINAPI VerSetConditionMask(ULONGLONG condition_mask, DWORD type_mask, 
             condition_mask |= (ULONGLONG)(condition & 7) << (bit * 3);
         }
     }
-    BH_STUB("(%#lx, %u) = %#llx", type_mask, condition, condition_mask);
+    BH_STUB("(%#x, %u) = %#llx", type_mask, condition, condition_mask);
     return condition_mask;
 }

@@ -285,7 +285,7 @@ void *NuMemFileAddr(NUFILE fh) {
 __inline int NuMemFileWrite(NUFILE fh, void *data, int size) {
     fh -= 0x400;
     if (memfiles[fh].end - memfiles[fh].curr + 1 < size) {
-        size = memfiles[fh].end - memfiles[fh].curr + 1;
+        size = (int)(memfiles[fh].end - memfiles[fh].curr + 1);
     }
     if (size != 0) {
         memcpy(memfiles[fh].curr, data, size);
@@ -676,7 +676,7 @@ int NuFileOpenSize(NUFILE fh) {
         return datfiles[fh - 0x800].len;
     }
     if (fh >= 0x400) {
-        return memfiles[fh - 0x400].end - memfiles[fh - 0x400].start;
+        return (int)(memfiles[fh - 0x400].end - memfiles[fh - 0x400].start);
     }
     return file_info[fh - 1].file_length;
 }
@@ -700,7 +700,7 @@ int NuMemFilePos(NUFILE fh) {
         return info->pos - info->start;
     }
     fh -= 0x400;
-    return memfiles[fh].curr - memfiles[fh].start;
+    return (int)(memfiles[fh].curr - memfiles[fh].start);
 }
 
 // FUNCTION: BIONICLE 0x566c40
@@ -720,7 +720,7 @@ __inline int NuMemFileSeek(NUFILE fh, int offset, int origin) {
         memfiles[fh].curr = memfiles[fh].start + offset;
         break;
     }
-    return memfiles[fh].curr - memfiles[fh].start;
+    return (int)(memfiles[fh].curr - memfiles[fh].start);
 }
 
 // FUNCTION: BIONICLE 0x566cc0
@@ -1037,7 +1037,7 @@ int NuMemFileRead(NUFILE fh, void *data, int size) {
         return NuDatFileRead(fh, data, size);
     }
     fh -= 0x400;
-    left = memfiles[fh].end - memfiles[fh].curr + 1;
+    left = (int)(memfiles[fh].end - memfiles[fh].curr + 1);
     if (left < size) {
         size = left;
     }
@@ -1212,7 +1212,7 @@ NUDATHDR *NuDatOpenEx(char *fname, VARIPTR *buff, int *req, short openmode) {
         size = prehdr[1] + namesize + sizeof(NUDATHDR);
         if (buff != NULL) {
             ndh = (NUDATHDR *)buff->voidptr;
-            buff->intaddr = (unsigned int)ndh + size;
+            buff->intaddr = (bh_uintptr_t)ndh + size;
             if (req != NULL) {
                 *req = size;
             }
@@ -1221,7 +1221,7 @@ NUDATHDR *NuDatOpenEx(char *fname, VARIPTR *buff, int *req, short openmode) {
             ndh = (NUDATHDR *)NuMemAllocAt(size, 3889);
             ndh->intalloc = 1;
         }
-        hdr.intaddr = (unsigned int)(ndh + 1) + namesize;
+        hdr.intaddr = (bh_uintptr_t)(ndh + 1) + namesize;
         ndh->name = (char *)(ndh + 1);
         NuStrCpy(ndh->name, lfile);
         while (NuFileRead(fh, hdr.voidptr, prehdr[1]) < 0) {
@@ -1396,7 +1396,7 @@ int NuFileLoadBuffer(char *fname, void *mem, int buffsize) {
 int NuFileLoadBufferVP(char *fname, VARIPTR *ptr, VARIPTR *end) {
     int size;
 
-    size = NuFileLoadBuffer(fname, ptr->voidptr, end->intaddr - ptr->intaddr);
+    size = NuFileLoadBuffer(fname, ptr->voidptr, (int)(end->intaddr - ptr->intaddr));
     ptr->intaddr += size;
     return size;
 }

@@ -30,7 +30,7 @@ inline void VuMtx::SetTrans(VuVec &v) {
 }
 
 /* Placeholder globals of other game files. */
-extern int DAT_00648c40; /* the credits' data: its camera matrix is at +0x40 */
+extern bh_intptr_t DAT_00648c40; /* the credits' data: its camera matrix is at +0x40 */
 extern int *DAT_0064dc44;
 extern char *DAT_006509e8; /* the level's data (leveldata_s) */
 extern FPSPlayer *DAT_00652cbc;

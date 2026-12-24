@@ -66,8 +66,8 @@ NULSTHDR *NuLstCreateBuff(int elcnt, int elsize, VARIPTR *ptr, VARIPTR end, int 
     eltotsize = (elsize + sizeof(NULNKHDR) - 1 + align) & -align;
     buffsize = elcnt * eltotsize + sizeof(NULSTHDR);
     ptr->voidptr = list;
-    if (buffsize < end.intaddr - (unsigned int)list) {
-        ptr->intaddr = (unsigned int)list + buffsize;
+    if (buffsize < end.intaddr - (bh_uintptr_t)list) {
+        ptr->intaddr = (bh_uintptr_t)list + buffsize;
 
         list->free = (NULNKHDR *)(list + 1);
         list->head = NULL;

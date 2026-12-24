@@ -140,7 +140,7 @@ HANDLE WINAPI CreateThread(LPSECURITY_ATTRIBUTES attributes, SIZE_T stack_size, 
     if (thread_id != NULL) {
         *thread_id = t->id;
     }
-    bh_port_log("CreateThread(stack %lu, start %p, parameter %p%s) = thread %lu", stack_size, (void *)start, parameter,
+    bh_port_log("CreateThread(stack %lu, start %p, parameter %p%s) = thread %u", stack_size, (void *)start, parameter,
                 t->suspended ? ", suspended" : "", t->id);
     return &t->h;
 }

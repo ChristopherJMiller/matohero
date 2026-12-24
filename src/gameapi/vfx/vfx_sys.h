@@ -72,7 +72,7 @@ typedef __declspec(align(16)) struct VFX_KEY_s {
     NUMTX mtx;
     char type;
     char flags;
-    int handle;
+    bh_intptr_t handle;
     float parameter1;
     union {
         float alpha;

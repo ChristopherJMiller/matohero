@@ -793,7 +793,7 @@ void DebrisTrashableSetup(VARIPTR *trashbuffer, VARIPTR end, int numchunks) {
     int i;
     int size;
     int left;
-    int addr;
+    bh_intptr_t addr;
 
     debrischunks = numchunks;
     memset(debris_chunk_controls, 0, (debrischunksglass + debrischunks) * 0x58);

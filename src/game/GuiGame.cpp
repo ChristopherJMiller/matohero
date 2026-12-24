@@ -45,7 +45,7 @@ extern "C" void MenuCallSystemOptions(int a);
 
 /* Placeholder globals of other game files. */
 extern int *DAT_0064dc44;
-extern int DAT_00648c40;
+extern bh_intptr_t DAT_00648c40;
 extern float DAT_0064dfd0;
 extern float CALCPOW_0_05f;
 extern float CALCPOW_0_3f;
@@ -1327,7 +1327,7 @@ void GUI_InitNewCannistersSilv(GUIWindow *caller, GUINamed *param) {
 
 // FUNCTION: BIONICLE 0x45a590
 void GUI_InitNewCannistersGold(GUIWindow *caller, GUINamed *param) {
-    int which = (int)param;
+    int which = (int)(bh_intptr_t)param;
 
     GoldCount = 0;
     GoldTotal = 0;
@@ -1586,17 +1586,17 @@ void GUI_DrawCannister(GUIWindow *caller, GUINamed *param) {
     float height;
 
     if (theGuiMaker != NULL && caller != NULL && caller->icon != NULL) {
-        if ((&DAT_006507b0)[(int)param] > 0.0f) {
-            if ((&DAT_006507a8)[(int)param] < 0.3f) {
-                (&DAT_006507a8)[(int)param] = FRAMETIME + (&DAT_006507a8)[(int)param];
+        if ((&DAT_006507b0)[(int)(bh_intptr_t)param] > 0.0f) {
+            if ((&DAT_006507a8)[(int)(bh_intptr_t)param] < 0.3f) {
+                (&DAT_006507a8)[(int)(bh_intptr_t)param] = FRAMETIME + (&DAT_006507a8)[(int)(bh_intptr_t)param];
             } else {
-                (&DAT_006507a8)[(int)param] = (&DAT_006507a8)[(int)param] - 0.3f;
+                (&DAT_006507a8)[(int)(bh_intptr_t)param] = (&DAT_006507a8)[(int)(bh_intptr_t)param] - 0.3f;
             }
-            (&DAT_006507b0)[(int)param] = (&DAT_006507b0)[(int)param] - FRAMETIME;
+            (&DAT_006507b0)[(int)(bh_intptr_t)param] = (&DAT_006507b0)[(int)(bh_intptr_t)param] - FRAMETIME;
         } else {
-            (&DAT_006507b0)[(int)param] = 0.0f;
+            (&DAT_006507b0)[(int)(bh_intptr_t)param] = 0.0f;
         }
-        PlusScale = NU_SIN_LUT((int)(((&DAT_006507a8)[(int)param] * 3.3333333f) * 65536.0f)) * (&DAT_006507b0)[(int)param] * 0.3f;
+        PlusScale = NU_SIN_LUT((int)(((&DAT_006507a8)[(int)(bh_intptr_t)param] * 3.3333333f) * 65536.0f)) * (&DAT_006507b0)[(int)(bh_intptr_t)param] * 0.3f;
         height = PlusScale * caller->h;
         width = PlusScale * caller->w;
         theGuiMaker->DrawBox(width * -0.5f, height * -0.5f, width + caller->w, height + caller->h, 0.0f, 0.0f, 0.0f,
@@ -1622,7 +1622,7 @@ void GUI_DrawToaUpgradeBar(GUIWindow *caller, GUINamed *param) {
 
     if (TheFrontEnd != NULL && theGuiMaker != NULL) {
         caller->Animate(DAT_0069a9e8);
-        level = TheFrontEnd->ShopRoom.GetToaLevel((int)param - 1);
+        level = TheFrontEnd->ShopRoom.GetToaLevel((int)(bh_intptr_t)param - 1);
         caller->SetTarget(caller->GetStartX() + level * 33, caller->GetCurrentY());
     }
 }
@@ -2312,7 +2312,7 @@ static char ChangeKeyState;
 
 // FUNCTION: BIONICLE 0x45c170
 void GUI_ChangeKey(GUIWindow *caller, GUINamed *param) {
-    ChangeKeyIndex = (char)(int)param;
+    ChangeKeyIndex = (char)(int)(bh_intptr_t)param;
     jpad[0]->paddata_db = 0;
     ChangeKeyState = 5;
     PcInput_CommitMouseRanges();
@@ -2992,7 +2992,7 @@ void GUI_DrawCharacterSelect(GUIWindow *caller, GUINamed *param) {
     NUCOLOUR32 col;
 
     if (theGuiMaker != NULL && caller != NULL && DAT_00652cbc != NULL) {
-        slot = DAT_00652cbc->CurrentCharacterSlot + (int)param;
+        slot = DAT_00652cbc->CurrentCharacterSlot + (int)(bh_intptr_t)param;
         icon = NULL;
         col = -1;
         if (slot > 6) {
@@ -3021,7 +3021,7 @@ void GUI_DrawCharacterSelect(GUIWindow *caller, GUINamed *param) {
         if (DAT_00652cbc->CharacterDeathTime[slot - 1] > 0.0f) {
             col = 0x80404040;
         }
-        if ((int)param > 1) {
+        if ((int)(bh_intptr_t)param > 1) {
             col = (col & 0xffffff) | 0x60000000;
         }
         theGuiMaker->DrawBox(0.0f, 0.0f, caller->w, caller->h, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, col,
@@ -4691,7 +4691,7 @@ void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param) {
     if (theGuiMaker == NULL || caller == NULL) {
         return;
     }
-    Indx = (int)param - 1;
+    Indx = (int)(bh_intptr_t)param - 1;
     icon = NULL;
     theGuiMaker->GetTopmostParent(caller);
     if (Indx < 4) {
@@ -4895,7 +4895,7 @@ void GUI_DrawMaskCan(GUIWindow *caller, GUINamed *param) {
 // FUNCTION: BIONICLE 0x45dfd0
 void GUI_SetFlag8f(GUIWindow *caller, GUINamed *param) {
     if (theGuiMaker != NULL && caller != NULL) {
-        Game.GenFlags[0x8f] = (char)(int)param;
+        Game.GenFlags[0x8f] = (char)(int)(bh_intptr_t)param;
     }
 }
 
@@ -6966,26 +6966,26 @@ void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
         playerStrength = 1.0f - (TheProfile.GetToaStrengthLevel(DAT_00652cbc->CurrentCharacterSlot) - 0.5f) * 2.0f;
         if (DAT_00652cbc->GoldMode != 0 && Icon_heart_gold != NULL) {
             icon = Icon_heart_gold;
-        } else if (playerStrength >= (float)(int)param * 0.2f - 0.01f) {
+        } else if (playerStrength >= (float)(int)(bh_intptr_t)param * 0.2f - 0.01f) {
             icon = Icon_heart_silver;
         } else {
             icon = caller->icon;
-            if (playerStrength >= (float)(int)param * 0.2f - 0.101f) {
+            if (playerStrength >= (float)(int)(bh_intptr_t)param * 0.2f - 0.101f) {
                 halfHeartSilv = 1;
             }
         }
         playerHealth = DAT_00652cbc->GetHealthNormalised(-1) * 100.0f;
-        heartTop = (float)(int)param * 20.0f;
-        if (PrevHealth[(int)param - 1] > heartTop && playerHealth <= heartTop) {
-            PulseHeartInline((int)param - 1, 1.0f);
-        } else if (heartTop - 10.0f <= PrevHealth[(int)param - 1] && playerHealth < heartTop - 10.0f) {
-            PulseHeartInline((int)param - 1, 0.5f);
-        } else if (PrevHealth[(int)param - 1] < heartTop - 10.0f && heartTop - 10.0f <= playerHealth) {
-            PulseHeartInline((int)param - 1, 1.0f);
-        } else if (heartTop - 20.0f > PrevHealth[(int)param - 1] && playerHealth >= heartTop - 20.0f) {
-            PulseHeartInline((int)param - 1, 0.5f);
+        heartTop = (float)(int)(bh_intptr_t)param * 20.0f;
+        if (PrevHealth[(int)(bh_intptr_t)param - 1] > heartTop && playerHealth <= heartTop) {
+            PulseHeartInline((int)(bh_intptr_t)param - 1, 1.0f);
+        } else if (heartTop - 10.0f <= PrevHealth[(int)(bh_intptr_t)param - 1] && playerHealth < heartTop - 10.0f) {
+            PulseHeartInline((int)(bh_intptr_t)param - 1, 0.5f);
+        } else if (PrevHealth[(int)(bh_intptr_t)param - 1] < heartTop - 10.0f && heartTop - 10.0f <= playerHealth) {
+            PulseHeartInline((int)(bh_intptr_t)param - 1, 1.0f);
+        } else if (heartTop - 20.0f > PrevHealth[(int)(bh_intptr_t)param - 1] && playerHealth >= heartTop - 20.0f) {
+            PulseHeartInline((int)(bh_intptr_t)param - 1, 0.5f);
         }
-        PrevHealth[(int)param - 1] = playerHealth;
+        PrevHealth[(int)(bh_intptr_t)param - 1] = playerHealth;
         do {
             if (playerHealth > heartTop - 10.0f) {
                 scale = 1.0f;
@@ -6999,7 +6999,7 @@ void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
             }
             barHeight = caller->h;
             barsize = scale * caller->w;
-            timeSin = NU_SIN_LUT((int)(PulseTimers[(int)param - 1] * 32768.0f));
+            timeSin = NU_SIN_LUT((int)(PulseTimers[(int)(bh_intptr_t)param - 1] * 32768.0f));
             theGuiMaker->DrawBox(barsize * timeSin * -0.5f, barHeight * timeSin * -0.5f, (timeSin + 1.0f) * barsize,
                                  (timeSin + 1.0f) * barHeight, 0.0f, 0.0f, scale * icon->w, icon->h, 0.0f, 0.0f, 0.0f,
                                  caller->icon->col, icon->image->mtl);
@@ -7010,7 +7010,7 @@ void GUI_DrawHealthIcon(GUIWindow *caller, GUINamed *param) {
                 halfHeartSilv = 0;
             }
         } while (halfHeartSilv != 0);
-        ProcessHeartPulse((int)param - 1);
+        ProcessHeartPulse((int)(bh_intptr_t)param - 1);
     }
 }
 
@@ -7066,7 +7066,7 @@ void GUI_DrawBossHealthIcon(GUIWindow *caller, GUINamed *param) {
         icons[0] = icon;
         icons[1] = Icon_heart_silver;
         for (i = 0; i < 2; i++) {
-            Heart = &BossHearts[(int)param - 1][i];
+            Heart = &BossHearts[(int)(bh_intptr_t)param - 1][i];
             Heart->PrevScale = Heart->TargetScale;
             if (BossHealth > Heart->HealthMax) {
                 Heart->TargetScale = 1.0f;
@@ -7087,7 +7087,7 @@ void GUI_DrawBossHealthIcon(GUIWindow *caller, GUINamed *param) {
                 Heart->PulseTime = 0.0f;
             }
             NewSeekHalfLife(&Heart->CurrentScale, Heart->TargetScale, CALCPOW_0_2f);
-            if ((i == 1 || BossHearts[(int)param - 1][1].CurrentScale < 0.999f) && Heart->CurrentScale > 0.001f) {
+            if ((i == 1 || BossHearts[(int)(bh_intptr_t)param - 1][1].CurrentScale < 0.999f) && Heart->CurrentScale > 0.001f) {
                 barsize = caller->w * Heart->CurrentScale;
                 barHeight = caller->h;
                 timeSin = NU_SIN_LUT((int)(Heart->PulseTime * 32768.0f));
@@ -7349,7 +7349,7 @@ void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param) {
         }
         NewSeekHalfLife(&animGoldLevel, goldLevel, CALCPOW_0_5f);
         barGoldLevel = 0.0f;
-        if ((int)param == 1) {
+        if ((int)(bh_intptr_t)param == 1) {
             if (animGoldLevel < 0.5f) {
                 barGoldLevel = 0.0f;
             } else {
@@ -7357,7 +7357,7 @@ void GUI_DrawGoldModeBar(GUIWindow *caller, GUINamed *param) {
             }
             barScale = barGoldLevel * caller->w;
             barHeight = caller->h;
-        } else if ((int)param == 2) {
+        } else if ((int)(bh_intptr_t)param == 2) {
             if (animGoldLevel > 0.5f) {
                 barGoldLevel = 1.0f;
             } else {
@@ -7577,10 +7577,10 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
     Style[0] = *caller->style[0];
     Style[1] = *caller->style[1];
     centered = 0;
-    if ((int)param != 10) {
-        NuStrCpy(tableString, TheFrontEnd->UnlockRoom.GetCurrentSubStr((int)param));
+    if ((int)(bh_intptr_t)param != 10) {
+        NuStrCpy(tableString, TheFrontEnd->UnlockRoom.GetCurrentSubStr((int)(bh_intptr_t)param));
     }
-    if ((int)param == 0 || (caller->bolt_on_text != NULL && caller->bolt_on_text->alignment == 1)) {
+    if ((int)(bh_intptr_t)param == 0 || (caller->bolt_on_text != NULL && caller->bolt_on_text->alignment == 1)) {
         centered = 1;
     }
     Style[0].fontScale[0] = (TheProfile.GetPrefWideScreen() ? 0.75f : 1.0f) * Style[0].fontScale[0];
@@ -7589,25 +7589,25 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
     LINEDISTAPART = Style[0].fontScale[1] * 1.75f;
     top = theGuiMaker->GetTopmostParent(caller);
     firstPass = 1;
-    if ((int)param == -1) {
+    if ((int)(bh_intptr_t)param == -1) {
         if (caller->bolt_on_text != NULL && (q = caller->GetQueryForType(0, NULL)) != NULL &&
             caller->bolt_on_text != NULL) {
             q->fn(caller, &caller->bolt_on_text->wtext, 0);
         }
         NuStrCpyW(buffer, caller->bolt_on_text->wtext);
-    } else if ((int)param == 10) {
+    } else if ((int)(bh_intptr_t)param == 10) {
         sprintf(tableString, "Boss%i_Desc", TheFrontEnd->BossRoom.SelIndx + 1);
         NuStrCpyW(buffer, NuStringTableGetByName(tableString));
-    } else if ((int)param == 11) {
+    } else if ((int)(bh_intptr_t)param == 11) {
         if (TheFrontEnd->SelCreatSet == -1) {
             goto done;
         }
         // STRING: BIONICLE 0x5d1d2c
         sprintf(tableString, "Creat_%i", TheFrontEnd->SelCreatSet);
         NuStrCpyW(buffer, NuStringTableGetByName(tableString));
-    } else if ((int)param >= 12 && (int)param <= 19) {
+    } else if ((int)(bh_intptr_t)param >= 12 && (int)(bh_intptr_t)param <= 19) {
         NoEndChar = 1;
-        switch ((int)param) {
+        switch ((int)(bh_intptr_t)param) {
         case 12:
             // STRING: BIONICLE 0x5d1d14
             tempBuff = NuStringTableGetByName("STATUS_LEVEL_COMPLETED");
@@ -7652,7 +7652,7 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
             NuStrCpyW(buffer, (NUWCHAR *)param);
             break;
         }
-    } else if ((int)param == 0 || (int)param == 6 || (int)param == 8) {
+    } else if ((int)(bh_intptr_t)param == 0 || (int)(bh_intptr_t)param == 6 || (int)(bh_intptr_t)param == 8) {
         NuAsciiToUnicode(buffer, tableString);
     } else {
         NuStrCpyW(buffer, NuStringTableGetByName(tableString));
@@ -7698,24 +7698,24 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
         }
         i++;
     }
-    if ((int)param == 7 || (int)param == 1 || (int)param == 9 || (int)param == 10) {
+    if ((int)(bh_intptr_t)param == 7 || (int)(bh_intptr_t)param == 1 || (int)(bh_intptr_t)param == 9 || (int)(bh_intptr_t)param == 10) {
         scrollText = 1;
     }
-    if ((int)param == 0) {
+    if ((int)(bh_intptr_t)param == 0) {
         age = PREPRINTWAIT * 0.33333334f;
         if (top->age < age) {
             memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
             teleMoveY = 0.0f;
         }
         age = top->age - age;
-    } else if ((int)param == 11) {
+    } else if ((int)(bh_intptr_t)param == 11) {
         age = PREPRINTWAIT * 0.33333334f;
         if (top->age < age) {
             memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
             teleMoveY = 0.0f;
         }
         age = top->age - age;
-    } else if ((int)param != -1) {
+    } else if ((int)(bh_intptr_t)param != -1) {
         if (top->age < PREPRINTWAIT) {
             memset(CurrentUnlockTimer, 0, sizeof(CurrentUnlockTimer));
             teleMoveY = 0.0f;
@@ -7819,12 +7819,12 @@ void GUI_DrawTextTicker(GUIWindow *caller, GUINamed *param) {
                         if (isEnd == 0 && i != iProgress) {
                             letter[0] = buffer[i];
                             alpha = caller->alpha * CurrentUnlockTimer[i];
-                        } else if ((int)param == 0 ? (float)stringLength * 0.0009765625f > fProgress
-                                                   : ((int)param > 0 &&
+                        } else if ((int)(bh_intptr_t)param == 0 ? (float)stringLength * 0.0009765625f > fProgress
+                                                   : ((int)(bh_intptr_t)param > 0 &&
                                                       ((top->age - 0.33333334f * PREPRINTWAIT) / TELEPRINTSPEEDPERCHAR) *
                                                               0.0009765625f >
                                                           0.01171875f) ||
-                                                         ((int)param == -1 && isEnd != 0)) {
+                                                         ((int)(bh_intptr_t)param == -1 && isEnd != 0)) {
                             letter[0] = 0xa3;
                             cycle = NuFmod(top->age, 1.0f);
                             if (i == iProgress && age != 0.0f) {
@@ -7996,7 +7996,7 @@ void GUI_DrawZamorSphere(GUIWindow *caller, GUINamed *param) {
     float result;
 
     if (Icon_zamor_sphere_gold != NULL && DAT_00652cbc->InFrontEnd == 0) {
-        halfZamor = (float)(int)param * 0.125f + 0.0625f;
+        halfZamor = (float)(int)(bh_intptr_t)param * 0.125f + 0.0625f;
         if (DAT_00652cbc->GoldMode != 0) {
             ZamorScore = DAT_00652cbc->CurrentLegoCount / (float)DAT_00652cbc->LegoAtGoldTime;
         } else {
@@ -8018,17 +8018,17 @@ void GUI_DrawZamorSphere(GUIWindow *caller, GUINamed *param) {
         } else {
             ZamorLevel = 0.0f;
         }
-        NewSeekHalfLife(&ZamorPulse[(int)param], ZamorLevel, CALCPOW_0_1f);
-        NewSeekHalfLife(&ZamorPulseScale[(int)param], 1.0f, CALCPOW_0_1f);
-        width = caller->w * ZamorPulseScale[(int)param];
-        height = caller->h * ZamorPulseScale[(int)param];
+        NewSeekHalfLife(&ZamorPulse[(int)(bh_intptr_t)param], ZamorLevel, CALCPOW_0_1f);
+        NewSeekHalfLife(&ZamorPulseScale[(int)(bh_intptr_t)param], 1.0f, CALCPOW_0_1f);
+        width = caller->w * ZamorPulseScale[(int)(bh_intptr_t)param];
+        height = caller->h * ZamorPulseScale[(int)(bh_intptr_t)param];
         alphaDif = -SafeDivInline(width, 2.0f);
         alpha = -SafeDivInline(height, 2.0f);
         uv[0][0] = Icon_zamor_sphere_gold->u;
         uv[0][1] = Icon_zamor_sphere_gold->v;
         uv[1][0] = uv[0][0] + Icon_zamor_sphere_gold->w;
         uv[1][1] = uv[0][1] + Icon_zamor_sphere_gold->h;
-        col = ((int)(ZamorPulse[(int)param] * 128.0f) << 24) | (Icon_zamor_sphere_gold->col & 0xffffff);
+        col = ((int)(ZamorPulse[(int)(bh_intptr_t)param] * 128.0f) << 24) | (Icon_zamor_sphere_gold->col & 0xffffff);
         theGuiMaker->DrawBox(alphaDif, alpha, width, height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f, 0.0f, col,
                              Icon_zamor_sphere_gold->image->mtl);
     }
@@ -8054,8 +8054,8 @@ void GUI_DrawZamorSphereStatus(GUIWindow *caller, GUINamed *param) {
     float result;
 
     if (Icon_zamor_sphere_gold != NULL) {
-        halfZamor = (float)(int)param * 0.125f + 0.0625f;
-        if ((int)param == 0) {
+        halfZamor = (float)(int)(bh_intptr_t)param * 0.125f + 0.0625f;
+        if ((int)(bh_intptr_t)param == 0) {
             if (LegoFinishedCounting >= 2 && LegoCountGot > 0) {
                 anim_rotatestatus = FRAMETIME * 180.0f + anim_rotatestatus;
                 if (anim_rotatestatus > 360.0f) {
@@ -8076,17 +8076,17 @@ void GUI_DrawZamorSphereStatus(GUIWindow *caller, GUINamed *param) {
         } else {
             ZamorLevel = 0.0f;
         }
-        NewSeekHalfLife(&ZamorPulse[(int)param], ZamorLevel, CALCPOW_0_1f);
-        NewSeekHalfLife(&ZamorPulseScale[(int)param], 1.0f, CALCPOW_0_1f);
-        width = caller->w * ZamorPulseScale[(int)param];
-        height = caller->h * ZamorPulseScale[(int)param];
+        NewSeekHalfLife(&ZamorPulse[(int)(bh_intptr_t)param], ZamorLevel, CALCPOW_0_1f);
+        NewSeekHalfLife(&ZamorPulseScale[(int)(bh_intptr_t)param], 1.0f, CALCPOW_0_1f);
+        width = caller->w * ZamorPulseScale[(int)(bh_intptr_t)param];
+        height = caller->h * ZamorPulseScale[(int)(bh_intptr_t)param];
         alphaDif = -SafeDivInline(width, 2.0f);
         alpha = -SafeDivInline(height, 2.0f);
         uv[0][0] = Icon_zamor_sphere_gold->u;
         uv[0][1] = Icon_zamor_sphere_gold->v;
         uv[1][0] = uv[0][0] + Icon_zamor_sphere_gold->w;
         uv[1][1] = uv[0][1] + Icon_zamor_sphere_gold->h;
-        col = ((int)(ZamorPulse[(int)param] * 128.0f) << 24) | (Icon_zamor_sphere_gold->col & 0xffffff);
+        col = ((int)(ZamorPulse[(int)(bh_intptr_t)param] * 128.0f) << 24) | (Icon_zamor_sphere_gold->col & 0xffffff);
         theGuiMaker->DrawBox(alphaDif, alpha, width, height, uv[0][0], uv[0][1], uv[1][0], uv[1][1], 0.0f, 0.0f, 0.0f, col,
                              Icon_zamor_sphere_gold->image->mtl);
     }

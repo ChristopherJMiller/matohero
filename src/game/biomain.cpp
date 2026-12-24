@@ -91,7 +91,7 @@ extern "C" int NuInitHardware(VARIPTR *ptr, VARIPTR *end, int heap_size, ...);
 extern "C" PC_INPUT_RUNTIME *PcInput_GetRuntime(void);
 void InputCreateCallback(PC_INPUT_RUNTIME *rt);
 extern VARIPTR *DAT_0064ecd0;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 extern NUPAD *jpad[2];
 
 /* The default bindings of the PC's input runtime, made when it is created: the commands the

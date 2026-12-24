@@ -40,11 +40,11 @@ extern int pc_depth_texture_supported;
 
 /* COM calls on the textures and surfaces held as plain pointers. */
 #define PC_SHADOW_GET_SURFACE(tex, surf) \
-    ((long(__stdcall *)(void *, unsigned int, void **))(*(void ***)(tex))[0x48 / 4])((tex), 0, (surf))
+    ((bh_long32_t(__stdcall *)(void *, unsigned int, void **))(*(void ***)(tex))[0x48 / 4])((tex), 0, (surf))
 #define PC_SHADOW_RELEASE(obj) ((unsigned long(__stdcall *)(void *))(*(void ***)(obj))[8 / 4])(obj)
 
-void d3dCreateTexture(unsigned int width, unsigned int height, unsigned int levels, unsigned long usage,
-                      unsigned long format, unsigned long pool, void **tex);
+void d3dCreateTexture(unsigned int width, unsigned int height, unsigned int levels, bh_ulong32_t usage,
+                      bh_ulong32_t format, bh_ulong32_t pool, void **tex);
 
 void PCUnknown558090(void *matrix);
 void PCShadowViewInit(PCSHADOWVIEW *view, int width, int height);

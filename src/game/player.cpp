@@ -45,7 +45,7 @@ extern "C" unsigned int NuRandInt(void);
 int charbaseUpdateInst(CHARINST *i, float time_inc);
 extern int *DAT_0064dc44;
 extern GUIWindow *DAT_00652d00;
-extern int DAT_00648c40;
+extern bh_intptr_t DAT_00648c40;
 int ZonePiraka(int LevSlot);
 extern int LastDeadCount;
 extern float DAT_006507a8, DAT_006507ac, DAT_006507b0, DAT_006507b4;
@@ -433,7 +433,7 @@ void FPSPlayer::ActivateLetterbox(bool bActivate) {
 }
 
 // FUNCTION: BIONICLE 0x48ff20
-void FPSPlayer::ForceLookAtTarget(int TargetId) {
+void FPSPlayer::ForceLookAtTarget(bh_intptr_t TargetId) {
     ForcedTargetId = TargetId;
 }
 
@@ -1529,7 +1529,7 @@ extern float DAT_006059e8;
 
 // FUNCTION: BIONICLE 0x492b50
 void FPSPlayer::Jump() {
-    int TargetId;
+    bh_intptr_t TargetId;
     ABILITYTRIGGER *Trigger;
     float Time;
     float Sxz;
@@ -1950,7 +1950,7 @@ void FPSPlayer::ProcessHitZone() {
 int IfEqThenZero(int &A, int B);
 
 // FUNCTION: BIONICLE 0x493e60
-void FPSPlayer::RemoveTargetIdRef(int Id) {
+void FPSPlayer::RemoveTargetIdRef(bh_intptr_t Id) {
     IfEqThenZero(IncidentalTargetId, Id);
     IfEqThenZero(ForcedTargetId, Id);
     IfEqThenZero(CurrentTargetId, Id);
@@ -2535,7 +2535,7 @@ void FPSPlayer::Render(int Flags) {
 }
 
 // FUNCTION: BIONICLE 0x493f10
-int FPSPlayer::RemoveDependancies(int DepType, int Id) {
+int FPSPlayer::RemoveDependancies(int DepType, bh_intptr_t Id) {
     int Ret;
     int i;
 
@@ -4026,7 +4026,7 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
         if (Game.NoAutoLook != 0) {
             goto NoFloor;
         }
-        int Hit = TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 2, 0.6f, AutoLookRange, &TargetPriority);
+        int Hit = (int)TheTargetManager->FindBestTarget(TerrMtx(), UseCamMtx, 0, 2, 0.6f, AutoLookRange, &TargetPriority);
         LookTargetsAngX = (short)Hit;
         TargetLookAngX = Hit & 0x10000;
     }
@@ -4295,11 +4295,11 @@ static float TargetSweetMax = 0.55f;
 static float TargetRangeNoZoom = 25.0f;
 /* Debug copies of the lego, use and ability targets, and a count of frames with no ability target. */
 // GLOBAL: BIONICLE 0x652cac
-static int DebugLegoTarget;
+static bh_intptr_t DebugLegoTarget;
 // GLOBAL: BIONICLE 0x652cb0
-static int DebugUseTarget;
+static bh_intptr_t DebugUseTarget;
 // GLOBAL: BIONICLE 0x652cb4
-static int DebugAbilityTarget;
+static bh_intptr_t DebugAbilityTarget;
 // GLOBAL: BIONICLE 0x652ce4
 static int NoAbilityTargetFrames;
 
@@ -4312,17 +4312,17 @@ struct Vec4Copy {
 
 // FUNCTION: BIONICLE 0x490ae0
 void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
-    int NextTargetId;
+    bh_intptr_t NextTargetId;
     int ForceReleased;
     float DestTargetWidth;
     float Range;
     VuMtx WeaponRayOrigin;
     VuVec LocalDir;
-    int OldLegoTarget;
-    int OldFireTarget;
+    bh_intptr_t OldLegoTarget;
+    bh_intptr_t OldFireTarget;
     GenWeapon *currentWeapon;
-    int LockTargetId;
-    int TargetId;
+    bh_intptr_t LockTargetId;
+    bh_intptr_t TargetId;
 
     NextTargetId = CurrentTargetId;
     ForceReleased = 0;
@@ -5283,7 +5283,7 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
         if (Fire != 0) {
             ((Creature *)AbilityTargetInfo->DamageFnDataParent)->Constract();
             CritterTargetInfo = AbilityTargetInfo;
-            DAT_00652cbc->ForcedTargetId = (int)AbilityTargetInfo;
+            DAT_00652cbc->ForcedTargetId = (bh_intptr_t)AbilityTargetInfo;
             TheDownloadManager->Toy.toyAnmBeginConstract(MoveState);
         }
     }
@@ -5299,7 +5299,7 @@ void FPSPlayer::Process(gamepad_s *GamePad, NUPAD **Pad) {
         if (Fire != 0) {
             AbilityTargetInfo->Shootable->Constract = 1;
             RebuildTargetInfo = AbilityTargetInfo;
-            DAT_00652cbc->ForcedTargetId = (int)AbilityTargetInfo;
+            DAT_00652cbc->ForcedTargetId = (bh_intptr_t)AbilityTargetInfo;
             TheDownloadManager->Toy.toyAnmBeginConstract(MoveState);
         }
     }

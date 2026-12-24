@@ -215,7 +215,7 @@ static void cbEffectsCreate(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons
 /* A VFX picked from the list: open it in the timeline. */
 // FUNCTION: BIONICLE 0x52da50
 static void cbEffectsSelectVfx(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    editing_vfx = VFX_GetByNum(item->uval - 1);
+    editing_vfx = VFX_GetByNum((int)(item->uval - 1));
     if (editing_vfx != NULL) {
         RequestCutscenes(editing_vfx, 0);
         timeline_zoom = editing_vfx->duration * 1.2f;
@@ -369,7 +369,7 @@ void cbEffectToggleSpin(void) {
 /* A particle, PART, sound or VFX picked from a list: set the key's handle to it. */
 // FUNCTION: BIONICLE 0x52df90
 static void cbEffectSetKeyHandle(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    editing_vfx->key[editing_key].handle = item->uval;
+    editing_vfx->key[editing_key].handle = (int)item->uval;
     editing_vfx->key[editing_key].notfound = NULL;
     cbEffectKeyMenuCancel(menu);
 }
@@ -494,7 +494,7 @@ void cbEffectPickCutScene(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
     name = NULL;
     if (vfx_data->GetCutSceneInfo != NULL) {
         vfx_data->GetCutSceneInfo(item->uval, &name, &cut);
-        editing_vfx->key[editing_key].handle = (int)cut;
+        editing_vfx->key[editing_key].handle = (bh_intptr_t)cut;
         if (cut == NULL && vfx_data->RequestCutscene != NULL) {
             editing_vfx->key[editing_key].CutId = FindCutSceneID(name);
             if (editing_vfx->key[editing_key].CutId == -1) {
@@ -544,7 +544,7 @@ void cbEffectPickSpecial(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (vfx_data->SpecialCount < 300) {
         obj = &vfx_data->Specials[vfx_data->SpecialCount++];
         NuSpecialFind(vfx_data->VFXSpecialScene, obj, item->txt, 0);
-        editing_vfx->key[editing_key].handle = (int)obj;
+        editing_vfx->key[editing_key].handle = (bh_intptr_t)obj;
         editing_vfx->key[editing_key].notfound = NULL;
         VFX_CheckKeyForGlass(&editing_vfx->key[editing_key]);
         cbEffectKeyMenuCancel(menu);
@@ -1017,7 +1017,7 @@ void cbEffectPickGameFunc(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) 
     nm = NULL;
     if (vfx_data != NULL && vfx_data->GetGameFuncInfo != NULL) {
         vfx_data->GetGameFuncInfo(item->uval, &nm, &fn);
-        editing_vfx->key[editing_key].handle = (int)fn;
+        editing_vfx->key[editing_key].handle = (bh_intptr_t)fn;
         editing_vfx->key[editing_key].notfound = NULL;
         cbEffectKeyMenuCancel(menu);
     }

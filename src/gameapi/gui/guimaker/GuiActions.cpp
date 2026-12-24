@@ -103,7 +103,7 @@ void GUI_StartEditor(GUIWindow *caller, GUINamed *param) {
 
 // FUNCTION: BIONICLE 0x4c1070
 void GUI_Backout(GUIWindow *caller, GUINamed *param) {
-    theGuiMaker->Backout(caller, (int)param);
+    theGuiMaker->Backout(caller, (int)(bh_intptr_t)param);
 }
 
 // FUNCTION: BIONICLE 0x4c1090

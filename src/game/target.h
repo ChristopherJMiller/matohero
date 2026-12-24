@@ -42,7 +42,7 @@ struct TargetManager : Thing {
     TargetManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
     virtual ~TargetManager();
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
-    virtual int RemoveDependancies(int DepType, int Id);
+    virtual int RemoveDependancies(int DepType, bh_intptr_t Id);
     virtual void Reset();
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
     virtual void Render(int Flags);
@@ -51,24 +51,24 @@ struct TargetManager : Thing {
     void RemoveTargetDamage(GUIWindow *window);
     void RemoveTargetDamage(TargetInfo *target);
     void GetName(char *targetName, TargetInfo *Target);
-    int TargetValid(int TargetId);
+    int TargetValid(bh_intptr_t TargetId);
     int NumTargetsWithinBounds(BIOSPLINE *Bounds, int CreaturesOnly);
-    float FindTargetVal(int TargetId, VuMtx *Mtx);
+    float FindTargetVal(bh_intptr_t TargetId, VuMtx *Mtx);
     void GenerateTargetScreenCoordsFromLoc(VuVec *Pos, VuMtx *CamMtx, float *XPos, float *YPos);
     void GenerateTargetMtx(VuMtx *MtxPtr, VuVec *TPos, VuMtx *CamMtxPtr);
-    void GenerateTargetMtx(VuMtx *MtxPtr, int TargetId, VuMtx *CamMtxPtr);
+    void GenerateTargetMtx(VuMtx *MtxPtr, bh_intptr_t TargetId, VuMtx *CamMtxPtr);
     int CollideContactDamageTargets(VuMtx &Mtx, VuVec &_Radius);
     void RegisterTargetDamage(TargetInfo *Target, float OldValue, float NewValue, int Numeric);
     void ProcessTargetDamage();
     TargetInfo *GetTargetFromGeom(Geom *C);
     TargetInfo *HitTarget(VuVec &Start, VuVec &Dir, float &ToFi, int FavouredTargetId, TargetInfo *Self, int *SubTargetId);
     TargetInfo *HitTargetElectric(VuVec &Start, VuVec &Dir, float &ToFi, float fWidth, TargetInfo *Self);
-    int FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, int TargetId, int SearchMode, float WidthCheck, float Range, float *Priority);
+    bh_intptr_t FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, bh_intptr_t TargetId, int SearchMode, float WidthCheck, float Range, float *Priority);
     void SplashDamage(VuVec &Start, float InnerRadius, float OuterRadius, float RadiusA, float RadiusB, float BaseDamage, int DamageFlags, TargetInfo *Owner);
 };
 
 
 int TargetMightBeTargetable(TargetInfo *Target);
-VuVec *GetTargetPos(int TargetId);
+VuVec *GetTargetPos(bh_intptr_t TargetId);
 
 #endif

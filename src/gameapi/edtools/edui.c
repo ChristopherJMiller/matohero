@@ -1866,7 +1866,7 @@ unsigned int eduiMenuProcess(EDUIMENU *m, float frametime, NUPAD *pad) {
 
 /* A plain item (the others build on it). */
 // FUNCTION: BIONICLE 0x4fb1d0
-EDUIITEM *eduiItemSelCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
+EDUIITEM *eduiItemSelCreate(bh_uintptr_t uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
     EDUIITEM_SEL *i;
 
     i = (EDUIITEM_SEL *)NuMemAllocAt(sizeof(EDUIITEM_SEL), 1207);
@@ -1890,7 +1890,7 @@ EDUIITEM *eduiItemSelCreate(unsigned int uval, EDUIATTR *attr, int highlight, in
 
 /* A plain item drawn with the clipboard colour behind it. Inline everywhere on PC (no
  * standalone copy), so no address. */
-__inline EDUIITEM *eduiItemSelWithClipColourCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
+__inline EDUIITEM *eduiItemSelWithClipColourCreate(bh_uintptr_t uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
     EDUIITEM *i;
 
     i = eduiItemSelCreate(uval, attr, highlight, mxgroup, cbOnPress, txt);
@@ -1902,7 +1902,7 @@ __inline EDUIITEM *eduiItemSelWithClipColourCreate(unsigned int uval, EDUIATTR *
 
 /* A check box: a plain item drawn with a tick. */
 // FUNCTION: BIONICLE 0x4fb270
-EDUIITEM *eduiItemCheckCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
+EDUIITEM *eduiItemCheckCreate(bh_uintptr_t uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
     EDUIITEM *rv;
 
     rv = eduiItemSelCreate(uval, attr, highlight, mxgroup, cbOnPress, txt);
@@ -1916,7 +1916,7 @@ EDUIITEM *eduiItemCheckCreate(unsigned int uval, EDUIATTR *attr, int highlight, 
 
 /* A toggle: the same, flipping when pressed. */
 // FUNCTION: BIONICLE 0x4fb2b0
-EDUIITEM *eduiItemToggleCreate(unsigned int uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
+EDUIITEM *eduiItemToggleCreate(bh_uintptr_t uval, EDUIATTR *attr, int highlight, int mxgroup, eduicb *cbOnPress, char *txt) {
     EDUIITEM *rv;
 
     rv = eduiItemSelCreate(uval, attr, highlight, mxgroup, cbOnPress, txt);
@@ -1932,7 +1932,7 @@ static unsigned int eduicbProcessTextPick(EDUIMENU *m, EDUIITEM *item, float fra
 
 /* A text entry item (a character grid when picked). */
 // FUNCTION: BIONICLE 0x4fb2f0
-EDUIITEM *eduiItemTextPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnEnter, char *txt) {
+EDUIITEM *eduiItemTextPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnEnter, char *txt) {
     EDUIITEM_TEXTPICK *i;
 
     i = (EDUIITEM_TEXTPICK *)NuMemAllocAt(sizeof(EDUIITEM_TEXTPICK), 1496);
@@ -1973,7 +1973,7 @@ static void eduiAddTextPickEnt(EDUIMENU *m, EDUIITEM *i) {
     // STRING: BIONICLE 0x5dbb90
     tpent = eduiMenuCreate(i->xp + 10, i->yp + 10, 180, 50, m->fnt, NULL, "Enter Text");
     if (tpent) {
-        tp = (EDUIITEM_TEXTPICK *)eduiItemTextPickCreate((unsigned int)i, &ed_attr, tpentOnEnter, "");
+        tp = (EDUIITEM_TEXTPICK *)eduiItemTextPickCreate((bh_uintptr_t)i, &ed_attr, tpentOnEnter, "");
         eduiMenuAddItem(tpent, &tp->i);
         eduiMenuAttach(m, tpent);
         tp->i.attr = i->attr;
@@ -2236,7 +2236,7 @@ static void cbgpcfgCPPress(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
 
 /* A colour picker item. */
 // FUNCTION: BIONICLE 0x4fbc70
-EDUIITEM *eduiItemColourPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt) {
+EDUIITEM *eduiItemColourPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt) {
     EDUIITEM_COLOURPICK *i;
 
     i = (EDUIITEM_COLOURPICK *)NuMemAllocAt(sizeof(EDUIITEM_COLOURPICK), 2861);
@@ -2264,7 +2264,7 @@ EDUIITEM *eduiItemColourPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cb
 
 /* A texture picker item. */
 // FUNCTION: BIONICLE 0x4fbd20
-EDUIITEM *eduiItemTexturePickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt) {
+EDUIITEM *eduiItemTexturePickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnPress, char *txt) {
     EDUIITEM_TEXTUREPICK *i;
 
     i = (EDUIITEM_TEXTUREPICK *)NuMemAllocAt(sizeof(EDUIITEM_TEXTUREPICK), 3197);
@@ -2293,7 +2293,7 @@ EDUIITEM *eduiItemTexturePickCreate(unsigned int uval, EDUIATTR *attr, eduicb *c
 
 /* A slider between start and start + rng. */
 // FUNCTION: BIONICLE 0x4fbde0
-EDUIITEM *eduiItemSliderCreate(unsigned int uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start, float rng, float val, char *txt) {
+EDUIITEM *eduiItemSliderCreate(bh_uintptr_t uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, float start, float rng, float val, char *txt) {
     EDUIITEM_SLIDER *i;
 
     i = (EDUIITEM_SLIDER *)NuMemAllocAt(sizeof(EDUIITEM_SLIDER), 3965);
@@ -2328,7 +2328,7 @@ EDUIITEM *eduiItemSliderCreate(unsigned int uval, EDUIATTR *attr, int mxgroup, e
 
 /* A slider of whole numbers. */
 // FUNCTION: BIONICLE 0x4fbed0
-EDUIITEM *eduiItemSliderCreateInt(unsigned int uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, int start, int rng, int val, char *txt) {
+EDUIITEM *eduiItemSliderCreateInt(bh_uintptr_t uval, EDUIATTR *attr, int mxgroup, eduicb *OnChange, int start, int rng, int val, char *txt) {
     EDUIITEM *i;
 
     i = eduiItemSliderCreate(uval, attr, mxgroup, OnChange, (float)start, (float)rng, (float)val, txt);
@@ -2375,7 +2375,7 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
         switch (i->type) {
         case EDUI_GREYGRADPICK:
             // STRING: BIONICLE 0x5dbbbc
-            cp = eduiItemColourPickCreate((unsigned int)i, &ed_attr, cbgpcfgCPPress, "Colourpick");
+            cp = eduiItemColourPickCreate((bh_uintptr_t)i, &ed_attr, cbgpcfgCPPress, "Colourpick");
             if (cp) {
                 cp->type = EDUI_GREYPICK;
                 cp->Process = eduicbProcessGreyPick;
@@ -2388,10 +2388,10 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
             break;
         case EDUI_DATAGRADPICK:
             // STRING: BIONICLE 0x5dbbb4
-            cp = eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgCPPress, "Edit");
+            cp = eduiItemSelCreate((bh_uintptr_t)i, &ed_attr, 0, 0, cbgpcfgCPPress, "Edit");
             break;
         default:
-            cp = eduiItemColourPickCreate((unsigned int)i, &ed_attr, cbgpcfgCPPress, "Colourpick");
+            cp = eduiItemColourPickCreate((bh_uintptr_t)i, &ed_attr, cbgpcfgCPPress, "Colourpick");
             if (((EDUIITEM_GRADPICK *)i)->pick) {
                 eduiItemColourPickSetHSV(cp, ((EDUIITEM_GRADPICK *)i)->pick->h, ((EDUIITEM_GRADPICK *)i)->pick->s,
                                          ((EDUIITEM_GRADPICK *)i)->pick->v);
@@ -2400,14 +2400,14 @@ static void eduiAddGradPickCFG(EDUIMENU *m, EDUIITEM *i) {
         }
         eduiMenuAddItem(gpcfg, cp);
         // STRING: BIONICLE 0x5d3694
-        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgAdd, "Add"));
+        eduiMenuAddItem(gpcfg, eduiItemSelCreate((bh_uintptr_t)i, &ed_attr, 0, 0, cbgpcfgAdd, "Add"));
         // STRING: BIONICLE 0x5dbbb0
-        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgDel, "Del"));
+        eduiMenuAddItem(gpcfg, eduiItemSelCreate((bh_uintptr_t)i, &ed_attr, 0, 0, cbgpcfgDel, "Del"));
         // STRING: BIONICLE 0x5db71c
-        eduiMenuAddItem(gpcfg, eduiItemSelCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgCopy, "Copy"));
+        eduiMenuAddItem(gpcfg, eduiItemSelCreate((bh_uintptr_t)i, &ed_attr, 0, 0, cbgpcfgCopy, "Copy"));
         edui_last_item->type = i->type;
         // STRING: BIONICLE 0x5dbba8
-        eduiMenuAddItem(gpcfg, eduiItemSelWithClipColourCreate((unsigned int)i, &ed_attr, 0, 0, cbgpcfgPaste, "Paste"));
+        eduiMenuAddItem(gpcfg, eduiItemSelWithClipColourCreate((bh_uintptr_t)i, &ed_attr, 0, 0, cbgpcfgPaste, "Paste"));
         edui_last_item->type = i->type;
         eduiMenuAttach(m, gpcfg);
     }
@@ -2485,7 +2485,7 @@ static unsigned int eduicbProcessGradPick(EDUIMENU *m, EDUIITEM *item, float fra
 
 /* A gradient picker item. */
 // FUNCTION: BIONICLE 0x4fc450
-EDUIITEM *eduiItemGradPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt) {
+EDUIITEM *eduiItemGradPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt) {
     EDUIITEM_GRADPICK *i;
 
     i = (EDUIITEM_GRADPICK *)NuMemAllocAt(sizeof(EDUIITEM_GRADPICK), 2621);
@@ -2509,7 +2509,7 @@ EDUIITEM *eduiItemGradPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOn
 
 /* A gradient picker for greyscale values. */
 // FUNCTION: BIONICLE 0x4fc4f0
-EDUIITEM *eduiItemGreyGradPickCreate(unsigned int uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt) {
+EDUIITEM *eduiItemGreyGradPickCreate(bh_uintptr_t uval, EDUIATTR *attr, eduicb *cbOnChange, char *txt) {
     EDUIITEM *i;
 
     i = eduiItemGradPickCreate(uval, attr, cbOnChange, txt);

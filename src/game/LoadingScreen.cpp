@@ -699,7 +699,7 @@ extern GUIIcon *TooltipIconConst;
 extern GUIIcon *TooltipIconGold;
 extern GUIWindow *DAT_00651738;
 extern float DAT_0065173c;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 extern VARIPTR *DAT_0064ecd0;
 extern int LoadingProgress;
 extern "C" void DrawMenu(int paused);
@@ -748,7 +748,7 @@ void LoadingScreenLoop_MainIntro(LoadingBgFn *dofn, int total) {
         }
         LoadItem++;
     }
-    Game.LoadLoadingScreen(Intro.List, Game.LoadingScreenMtl, Game.LoadingScreenTexId, NumStaticScreens, (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, NumStaticScreens << 21, &Game.LoadingScreenBufferStart, &Game.LoadingScreenBufferEnd, &Game.LoadingMasksPntr);
+    Game.LoadLoadingScreen(Intro.List, Game.LoadingScreenMtl, Game.LoadingScreenTexId, NumStaticScreens, (bh_intptr_t)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, NumStaticScreens << 21, &Game.LoadingScreenBufferStart, &Game.LoadingScreenBufferEnd, &Game.LoadingMasksPntr);
     DAT_00652558 = total;
     WaitHardware = 1;
     LoadDebug = 1.0f;
@@ -2707,8 +2707,8 @@ void LoadingScreenLoop_NewStatus(LoadingBgFn *dofn, int total) {
     Game.Field438 = 1;
     DAT_0065183c = 0;
     // STRING: BIONICLE 0x5d4650
-    Game.LoadLoadingScreen1("gui\\gfx\\Unlock\\status_back.pnt", (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x289800);
-    Game.LoadLoadingMasks((int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0);
+    Game.LoadLoadingScreen1("gui\\gfx\\Unlock\\status_back.pnt", (bh_intptr_t)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x289800);
+    Game.LoadLoadingMasks((bh_intptr_t)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0);
     BonusIndx = Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed];
     if (BonusIndx != 0 && Game.LastLevelCompleted != 0 && LastDeadCount > TheProfile.BonusKills[BonusIndx - 1]) {
         TheProfile.BonusKills[BonusIndx - 1] = LastDeadCount;
@@ -3191,9 +3191,9 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         } else {
             Name = LoadScreens[0][NuRandInt() % 6];
         }
-        Game.LoadLoadingScreen1(Name, (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x200000);
+        Game.LoadLoadingScreen1(Name, (bh_intptr_t)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x200000);
         if (Game.GenFlags[0x2c] != 0) {
-            Game.LoadLoadingScreen(&PegiScreenName, Game.LoadingScreenMtl, Game.LoadingScreenTexId, 1, (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 1, &Game.LoadingScreenBufferStart, &Game.LoadingScreenBufferEnd, &Game.LoadingMasksPntr);
+            Game.LoadLoadingScreen(&PegiScreenName, Game.LoadingScreenMtl, Game.LoadingScreenTexId, 1, (bh_intptr_t)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 1, &Game.LoadingScreenBufferStart, &Game.LoadingScreenBufferEnd, &Game.LoadingMasksPntr);
             UnlockType = 1;
             Hold = 1;
         }
@@ -3201,7 +3201,7 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         DAT_00651918 = 0;
         // STRING: BIONICLE 0x5d46fc
         sprintf(acBuf, "gui\\gfx\\SplashScreen\\outro_splash_%s.pnt", theGuiMaker->GetCurrentLanguageString());
-        Game.LoadLoadingScreen1(acBuf, (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x200000);
+        Game.LoadLoadingScreen1(acBuf, (bh_intptr_t)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x200000);
         Outro = 1;
         Game.ScriptPrint = 1;
         Hold = 1;
@@ -3215,8 +3215,8 @@ void LoadingScreenLoop_New(void (*dofn)(bgprocinfo_s *info), int total) {
         } else {
             Name = LoadScreens[0][0];
         }
-        Game.LoadLoadingScreen1(Name, (int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x289800);
-        Game.LoadLoadingMasks((int)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0);
+        Game.LoadLoadingScreen1(Name, (bh_intptr_t)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x289800);
+        Game.LoadLoadingMasks((bh_intptr_t)DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0);
         if (DAT_00651918 == 1) {
             Hold = 1;
             if (Game.GenFlags[0x98] != 0 && theSoundManager != NULL) {

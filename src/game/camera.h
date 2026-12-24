@@ -33,7 +33,7 @@ struct BaseCamera : Thing {
     /* 0x4c */ int ChangedLastFrame;
     /* 0x50 */ NUMTX MtxLastFrame;
 
-    static void *operator new(unsigned int size, int clear) {
+    static void *operator new(size_t size, int clear) {
         void *mem;
 
         mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);

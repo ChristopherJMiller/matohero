@@ -90,7 +90,7 @@ int NuPortalEnabled(int on) {
 // FUNCTION: BIONICLE 0x53ef70
 void NuPortalInit(void) {
     fstack.s8 = fstackmem;
-    fstack_top.intaddr = ((unsigned int)fstackmem + 15) & ~15;
+    fstack_top.intaddr = ((bh_uintptr_t)fstackmem + 15) & ~15;
     fstack_limit.s8 = fstackmem + sizeof(fstackmem);
 }
 

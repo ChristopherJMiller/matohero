@@ -173,7 +173,7 @@ struct EffectsManager : Thing {
     /* 0x1ce0 */ int ParticlePage;
     /* 0x1ce4 */ int GrassPage;
 
-    static void *operator new(unsigned int size, int clear) {
+    static void *operator new(size_t size, int clear) {
         void *mem;
 
         mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);

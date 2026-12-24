@@ -392,7 +392,7 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
     float vec45[4];
     if (entry != NULL) {
         do {
-            idx = entry - obj->params;
+            idx = (int)(entry - obj->params);
             if (idx >= 0x34 && idx <= 0x39) {
                 // D3DSAMP_MIPMAPLODBIAS takes the float's bits: the original builds -1.5f in a stack slot (0x58c4dd).
                 bias = -1.5f;

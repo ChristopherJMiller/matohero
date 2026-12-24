@@ -92,7 +92,7 @@ struct SceneManager : Thing {
     virtual ~SceneManager();
     virtual void LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
     virtual void ExitLevel(leveldata_s *Lev, int Completed);
-    virtual int RemoveDependancies(int DepType, int Id);
+    virtual int RemoveDependancies(int DepType, bh_intptr_t Id);
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
     virtual void Render(int Param);
     virtual void Reset();

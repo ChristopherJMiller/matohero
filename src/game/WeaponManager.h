@@ -188,7 +188,7 @@ struct WeaponManager : Thing {
     WeaponManager(VARIPTR *Buffer, VARIPTR *BufferEnd);
     virtual ~WeaponManager();
     virtual void ExitLevel(leveldata_s *Lev, int Completed);
-    virtual int RemoveDependancies(int DepType, int Id);
+    virtual int RemoveDependancies(int DepType, bh_intptr_t Id);
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
     virtual void Render(int Flags);
     virtual void PostRender(int Flags);

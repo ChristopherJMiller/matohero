@@ -170,7 +170,7 @@ struct GenWeapon {
 
     /* Out of the level's buffer (16-byte aligned), zeroed when clear is set (see
      * BaseCamera::operator new). */
-    static void *operator new(unsigned int size, int clear) {
+    static void *operator new(size_t size, int clear) {
         void *mem;
 
         mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
@@ -190,7 +190,7 @@ struct GenWeapon {
     GenWeapon(int SlotIndx);
     void Reset();
     void Render();
-    int RemoveDependancies(int DepType, int Id);
+    int RemoveDependancies(int DepType, bh_intptr_t Id);
     void LoadSfxForBullet(struct bulletdef_s *bullet);
     void InitWeapon(weapattrib_s *Attrib);
     void ProcessEvenWhenPaused(int Current);

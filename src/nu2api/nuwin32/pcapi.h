@@ -1,6 +1,8 @@
 #ifndef PCAPI_H
 #define PCAPI_H
 
+#include "nutypes.h" /* bh_long32_t, bh_ulong32_t: the COM methods' 32-bit results */
+
 /* The PC platform layer's input code (pcapi.cpp): the input runtime that samples the
  * pads (XInput and DirectInput joysticks), the keyboard and the mouse, translates them
  * through per-port binding tables into PS2 pad values, and loads and saves the button
@@ -16,32 +18,32 @@ struct HINSTANCE__;
 /* A DirectInput device: dinput.h's IDirectInputDevice8 COM interface, through Poll (the
  * methods this file calls are typed). */
 struct NuKeyboardDevice {
-    virtual long __stdcall QueryInterface(const void *iid, void **out) = 0; /* +0x00 */
-    virtual unsigned long __stdcall AddRef() = 0;
-    virtual unsigned long __stdcall Release() = 0;
-    virtual long __stdcall GetCapabilities(void *caps) = 0;
-    virtual long __stdcall EnumObjects(void *callback, void *ref, unsigned long flags) = 0;
-    virtual long __stdcall GetProperty(const void *prop, void *header) = 0;
-    virtual long __stdcall SetProperty(const void *prop, const void *header) = 0;
-    virtual long __stdcall Acquire() = 0;                                       /* +0x1c */
-    virtual long __stdcall Unacquire() = 0;
-    virtual long __stdcall GetDeviceState(unsigned long size, void *data) = 0;  /* +0x24 */
-    virtual long __stdcall GetDeviceData(unsigned long size, void *data, unsigned long *count, unsigned long flags) = 0;
-    virtual long __stdcall SetDataFormat(const void *format) = 0;
-    virtual long __stdcall SetEventNotification(void *event) = 0;
-    virtual long __stdcall SetCooperativeLevel(void *hwnd, unsigned long flags) = 0;
-    virtual long __stdcall GetObjectInfo(void *info, unsigned long obj, unsigned long how) = 0;
-    virtual long __stdcall GetDeviceInfo(void *info) = 0;
-    virtual long __stdcall RunControlPanel(void *hwnd, unsigned long flags) = 0;
-    virtual long __stdcall Initialize(void *instance, unsigned long version, const void *guid) = 0;
-    virtual long __stdcall CreateEffect(const void *guid, const void *effect, void **out, void *outer) = 0;
-    virtual long __stdcall EnumEffects(void *callback, void *ref, unsigned long type) = 0;
-    virtual long __stdcall GetEffectInfo(void *info, const void *guid) = 0;
-    virtual long __stdcall GetForceFeedbackState(unsigned long *state) = 0;
-    virtual long __stdcall SendForceFeedbackCommand(unsigned long flags) = 0;
-    virtual long __stdcall EnumCreatedEffectObjects(void *callback, void *ref, unsigned long flags) = 0;
-    virtual long __stdcall Escape(void *escape) = 0;
-    virtual long __stdcall Poll() = 0;                                          /* +0x64 */
+    virtual bh_long32_t __stdcall QueryInterface(const void *iid, void **out) = 0; /* +0x00 */
+    virtual bh_ulong32_t __stdcall AddRef() = 0;
+    virtual bh_ulong32_t __stdcall Release() = 0;
+    virtual bh_long32_t __stdcall GetCapabilities(void *caps) = 0;
+    virtual bh_long32_t __stdcall EnumObjects(void *callback, void *ref, bh_ulong32_t flags) = 0;
+    virtual bh_long32_t __stdcall GetProperty(const void *prop, void *header) = 0;
+    virtual bh_long32_t __stdcall SetProperty(const void *prop, const void *header) = 0;
+    virtual bh_long32_t __stdcall Acquire() = 0;                                       /* +0x1c */
+    virtual bh_long32_t __stdcall Unacquire() = 0;
+    virtual bh_long32_t __stdcall GetDeviceState(bh_ulong32_t size, void *data) = 0;  /* +0x24 */
+    virtual bh_long32_t __stdcall GetDeviceData(bh_ulong32_t size, void *data, bh_ulong32_t *count, bh_ulong32_t flags) = 0;
+    virtual bh_long32_t __stdcall SetDataFormat(const void *format) = 0;
+    virtual bh_long32_t __stdcall SetEventNotification(void *event) = 0;
+    virtual bh_long32_t __stdcall SetCooperativeLevel(void *hwnd, bh_ulong32_t flags) = 0;
+    virtual bh_long32_t __stdcall GetObjectInfo(void *info, bh_ulong32_t obj, bh_ulong32_t how) = 0;
+    virtual bh_long32_t __stdcall GetDeviceInfo(void *info) = 0;
+    virtual bh_long32_t __stdcall RunControlPanel(void *hwnd, bh_ulong32_t flags) = 0;
+    virtual bh_long32_t __stdcall Initialize(void *instance, bh_ulong32_t version, const void *guid) = 0;
+    virtual bh_long32_t __stdcall CreateEffect(const void *guid, const void *effect, void **out, void *outer) = 0;
+    virtual bh_long32_t __stdcall EnumEffects(void *callback, void *ref, bh_ulong32_t type) = 0;
+    virtual bh_long32_t __stdcall GetEffectInfo(void *info, const void *guid) = 0;
+    virtual bh_long32_t __stdcall GetForceFeedbackState(bh_ulong32_t *state) = 0;
+    virtual bh_long32_t __stdcall SendForceFeedbackCommand(bh_ulong32_t flags) = 0;
+    virtual bh_long32_t __stdcall EnumCreatedEffectObjects(void *callback, void *ref, bh_ulong32_t flags) = 0;
+    virtual bh_long32_t __stdcall Escape(void *escape) = 0;
+    virtual bh_long32_t __stdcall Poll() = 0;                                          /* +0x64 */
 };
 
 /* DIMOUSESTATE as NuKeyboardOwner::PollMouse returns it (axes widened to ints). */
@@ -60,21 +62,21 @@ struct PC_DI_JOYSTICK_STATE {
 
 /* DIPROPRANGE: a DIPROPHEADER, then the range (DIPROP_RANGE). */
 struct PC_DI_PROPRANGE { /* size 0x18 */
-    unsigned long size;        /* 0x00 */
-    unsigned long header_size; /* 0x04 */
-    unsigned long object;      /* 0x08: the axis' offset in the data format (DIPH_BYOFFSET) */
-    unsigned long how;         /* 0x0c */
-    long min;                  /* 0x10 */
-    long max;                  /* 0x14 */
+    bh_ulong32_t size;        /* 0x00 */
+    bh_ulong32_t header_size; /* 0x04 */
+    bh_ulong32_t object;      /* 0x08: the axis' offset in the data format (DIPH_BYOFFSET) */
+    bh_ulong32_t how;         /* 0x0c */
+    bh_long32_t min;                  /* 0x10 */
+    bh_long32_t max;                  /* 0x14 */
 };
 
 /* DIPROPDWORD: a DIPROPHEADER, then the value. */
 struct PC_DI_PROPDWORD { /* size 0x14 */
-    unsigned long size;        /* 0x00 */
-    unsigned long header_size; /* 0x04 */
-    unsigned long object;      /* 0x08 */
-    unsigned long how;         /* 0x0c */
-    unsigned long data;        /* 0x10 */
+    bh_ulong32_t size;        /* 0x00 */
+    bh_ulong32_t header_size; /* 0x04 */
+    bh_ulong32_t object;      /* 0x08 */
+    bh_ulong32_t how;         /* 0x0c */
+    bh_ulong32_t data;        /* 0x10 */
 };
 
 /* XInput (xinput.h) structures, as the thunks take them. */
@@ -104,11 +106,11 @@ struct PC_XINPUT_CAPABILITIES { /* size 0x14 */
 
 /* The DirectInput object: dinput.h's IDirectInput8 COM interface, through EnumDevices. */
 struct NuDirectInput {
-    virtual long __stdcall QueryInterface(const void *iid, void **out) = 0; /* +0x00 */
-    virtual unsigned long __stdcall AddRef() = 0;
-    virtual unsigned long __stdcall Release() = 0;
-    virtual long __stdcall CreateDevice(const void *guid, NuKeyboardDevice **device, void *outer) = 0; /* +0x0c */
-    virtual long __stdcall EnumDevices(unsigned long type, void *callback, void *ref, unsigned long flags) = 0; /* +0x10 */
+    virtual bh_long32_t __stdcall QueryInterface(const void *iid, void **out) = 0; /* +0x00 */
+    virtual bh_ulong32_t __stdcall AddRef() = 0;
+    virtual bh_ulong32_t __stdcall Release() = 0;
+    virtual bh_long32_t __stdcall CreateDevice(const void *guid, NuKeyboardDevice **device, void *outer) = 0; /* +0x0c */
+    virtual bh_long32_t __stdcall EnumDevices(bh_ulong32_t type, void *callback, void *ref, bh_ulong32_t flags) = 0; /* +0x10 */
 };
 
 /* DirectInput's device enumeration callback (InputEnumDevices). */

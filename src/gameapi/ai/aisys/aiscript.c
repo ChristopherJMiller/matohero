@@ -2672,7 +2672,7 @@ ACT(GoToNode) {
         processor->action_data3 = node;
         if (node != NULL && node->ncnx != 0) {
             path = ai->pathinfo.path;
-            i = node - path->nodes;
+            i = (int)(node - path->nodes);
             processor->action_pathinfo.path = path;
             cnx = node->cnxs[0];
             processor->action_pathinfo.cnx = cnx;
@@ -2725,7 +2725,7 @@ ACT(GoToNodeRandom) {
         processor->action_data3 = node;
         if (node != NULL && node->ncnx != 0) {
             path = ai->pathinfo.path;
-            i = node - path->nodes;
+            i = (int)(node - path->nodes);
             processor->action_pathinfo.path = path;
             cnx = node->cnxs[0];
             processor->action_pathinfo.cnx = cnx;
@@ -3125,7 +3125,7 @@ ACT(MoveAwayFromNode) {
         node = AIPathFindNode(aisys, ai->pathinfo.path, params[0]);
         processor->action_data3 = node;
         if (node != NULL && node->ncnx != 0) {
-            ix = node - ai->pathinfo.path->nodes;
+            ix = (int)(node - ai->pathinfo.path->nodes);
             AISysCharacterSetPath(ai, ai->pathinfo.path);
             processor->action_pathinfo.cnx = node->cnxs[0];
             if (processor->action_pathinfo.cnx->ix[0] == ix) {

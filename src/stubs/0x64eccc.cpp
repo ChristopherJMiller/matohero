@@ -2,4 +2,4 @@
 #include "gui/guimaker/guimaker.h"
 
 // GLOBAL: BIONICLE 0x64eccc
-unsigned int DAT_0064eccc;
+bh_uintptr_t DAT_0064eccc;

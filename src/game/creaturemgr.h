@@ -173,7 +173,7 @@ struct CreatureManager : Thing {
     static NUMTL *m_CreatureHitMtl;
     static NUMTL *m_CreatureGlassMtlPool[32];
 
-    virtual int RemoveDependancies(int DepType, int Id);
+    virtual int RemoveDependancies(int DepType, bh_intptr_t Id);
     virtual void Reset();
     CreatureManager();
     virtual ~CreatureManager();

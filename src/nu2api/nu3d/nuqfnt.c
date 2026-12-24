@@ -662,7 +662,7 @@ NUQFNT *NuQFntLoadPtr(char *name, char *texname, int unknown3, int unknown4, VAR
     ptr->intaddr = (ptr->intaddr + 15) & ~15;
     // STRING: BIONICLE 0x5e00b4
     sprintf(filename, "%s.qfn", name);
-    size = NuFileLoadBuffer(filename, ptr->voidptr, end->intaddr - ptr->intaddr);
+    size = NuFileLoadBuffer(filename, ptr->voidptr, (int)(end->intaddr - ptr->intaddr));
     if (size != 0) {
         fv = ptr->voidptr;
         RemapAddr(fv, NULL, &fv->chars);

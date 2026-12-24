@@ -17,7 +17,7 @@ HRESULT WINAPI CoInitialize(LPVOID reserved) {
 }
 
 HRESULT WINAPI CoInitializeEx(LPVOID reserved, DWORD co_init) {
-    BH_STUB("(%#lx) = S_OK", co_init);
+    BH_STUB("(%#x) = S_OK", co_init);
     return S_OK;
 }
 
@@ -27,10 +27,10 @@ void WINAPI CoUninitialize(void) {
 
 HRESULT WINAPI CoCreateInstance(REFCLSID clsid, LPUNKNOWN outer, DWORD context, REFIID iid, LPVOID *object) {
     if (bh_wmi_create(clsid, object)) {
-        BH_STUB("({%08lx-...}) = S_OK, WMI's locator (port/shim/wmi.c)", clsid->Data1);
+        BH_STUB("({%08x-...}) = S_OK, WMI's locator (port/shim/wmi.c)", clsid->Data1);
         return S_OK;
     }
-    BH_STUB("({%08lx-...}) = REGDB_E_CLASSNOTREG", clsid->Data1);
+    BH_STUB("({%08x-...}) = REGDB_E_CLASSNOTREG", clsid->Data1);
     *object = NULL;
     return REGDB_E_CLASSNOTREG;
 }

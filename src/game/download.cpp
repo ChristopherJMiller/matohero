@@ -52,7 +52,7 @@ extern VuVecData v010;
 extern TOYATTRIB DAT_0063a2f8[2];
 extern WeaponManager *TheWeaponManager;
 extern char *DAT_006509e8;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 extern VARIPTR *DAT_0064ecd0;
 extern int DAT_005fa70c;
 /* The debug menu's refresh period (the PS2's file-local UPDATEMENUTIME). */
@@ -1143,7 +1143,7 @@ void CharacterResidentManager::BgProcPermanent(DOWNLOADINFO *Info) {
     p->Blocked = 1;
     p->BufferPntr = p->BufferStart;
     charbaseInitCharDef(p->NewCData->CharDef, &p->BufferPntr, p->BufferEnd, NULL);
-    Used = p->BufferPntr.intaddr - p->BufferStart.intaddr;
+    Used = (int)(p->BufferPntr.intaddr - p->BufferStart.intaddr);
     p->CData = p->NewCData;
     p->MemUsed = Used;
     if (Used > p->MaxMemUsed) {
@@ -1920,7 +1920,7 @@ void WeaponResidentManager::BgProc(DOWNLOADINFO *Info) {
         }
         SetCharInst(Slot);
         if (Perm->BufferStart.intaddr != 0) {
-            Perm->MemUsed = Perm->BufferPntr.intaddr - Perm->BufferStart.intaddr;
+            Perm->MemUsed = (int)(Perm->BufferPntr.intaddr - Perm->BufferStart.intaddr);
         } else {
             Parent->Toy.PirakaBufferPntr = Perm->BufferPntr;
         }
@@ -3750,7 +3750,7 @@ static float WEAPONTERRAINANGA = 500.0f;
 static float WEAPONTERRAINANGB = 1500.0f;
 
 extern float CALCPOW_0_1f;
-VuVec *GetTargetPos(int TargetId);
+VuVec *GetTargetPos(bh_intptr_t TargetId);
 int charbaseEvalInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval);
 
 /* The joint request callback of the extra (finger) joints: it stores the joint's matrix by
@@ -3765,7 +3765,7 @@ void ToyResidentManager::ExtraJointCB(CHARINST *Inst, NUMTX *Mtx, void *Data) {
     } else {
         Body = 0;
     }
-    Toy->NewWeaponJointExtraMtxs[Body][(int)Data] = (VuMtx *)Mtx;
+    Toy->NewWeaponJointExtraMtxs[Body][(int)(bh_intptr_t)Data] = (VuMtx *)Mtx;
 }
 
 /* The callback of the arms' joints (name ours): the joint stuff of the current weapon. */
@@ -3932,7 +3932,7 @@ void ToyResidentManager::WeaponJointFunc(CHARINST *Inst, VuMtx *Mtx, void *Data)
     VuVec *v0;
     VuVec *v1;
 
-    Indx = (int)Data;
+    Indx = (int)(bh_intptr_t)Data;
     Joint = &NewWeaponJoint[CurrentWeaponAimType][Indx];
     UseSeekSpeedRatio = (1.0f - WeaponAimQuickSeekVal) * Joint->SeekSpeedRatio + WeaponAimQuickSeekVal;
     if (UseSeekSpeedRatio < Joint->SeekSpeedRatio) {

@@ -8,6 +8,24 @@ typedef unsigned short u16;
 typedef signed int i32;
 typedef unsigned int u32;
 
+/* For the 64-bit port (docs/64bit.md 3.4, 3.5): integers that hold a pointer, and the 32-bit
+ * results and parameters of Win32 and COM methods that the source declares as long. Under
+ * _MSC_VER (cl, clang-cl) they are the types cl compiled (7.1 has no <stdint.h>); elsewhere
+ * pointer-sized and 32-bit. On i686 all of them have the same size either way. */
+#ifdef _MSC_VER
+typedef int bh_intptr_t;
+typedef unsigned int bh_uintptr_t;
+typedef long bh_long32_t;
+typedef unsigned long bh_ulong32_t;
+#else
+#include <stddef.h> /* offsetof, size_t */
+#include <stdint.h>
+typedef intptr_t bh_intptr_t;
+typedef uintptr_t bh_uintptr_t;
+typedef int bh_long32_t;
+typedef unsigned int bh_ulong32_t;
+#endif
+
 /* Pointer into a buffer being carved up (PS2 names; the PS2 union also has members for
  * engine types and PS2 hardware registers). */
 typedef union variptr_u {
@@ -22,7 +40,7 @@ typedef union variptr_u {
     struct numtx_s *mtx44;
     struct numtl_s *mtl;
     struct nudisplaylistitem_s *item;
-    unsigned int intaddr;
+    bh_uintptr_t intaddr;
 } VARIPTR;
 
 #ifndef NULL

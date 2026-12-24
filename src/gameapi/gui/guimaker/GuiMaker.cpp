@@ -4445,7 +4445,7 @@ GUIWindow::~GUIWindow() {
  * set's buffer) and builds its material. */
 // FUNCTION: BIONICLE 0x4b6680
 void GUIImage::Load(int set, VARIPTR *Pntr, VARIPTR *End) {
-    unsigned int before;
+    bh_uintptr_t before;
     GUINamed *n;
 
     if (!loaded) {
@@ -4477,7 +4477,7 @@ void GUIImage::Load(int set, VARIPTR *Pntr, VARIPTR *End) {
             refreshed = 1;
         }
         if (Pntr != NULL && before != 0) {
-            size = Pntr->intaddr - before;
+            size = (int)(Pntr->intaddr - before);
         }
         w = (float)NuTexWidth(tid);
         h = (float)NuTexHeight(tid);

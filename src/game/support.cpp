@@ -109,7 +109,7 @@ int SafeCharBaseCloseCharDef(CHARDEF *CharDef) {
     if (CharDef == NULL) {
         return 0;
     }
-    Game.RemoveDependancies(0, (int)CharDef);
+    Game.RemoveDependancies(0, (bh_intptr_t)CharDef);
     charbaseCloseCharDef(CharDef);
     return CharDef->refcnt;
 }

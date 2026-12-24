@@ -1705,7 +1705,7 @@ void charbaseRelocateCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end) {
     CHARANIMNEXT *animnext_base;
     CHARANIMSFX *animsfx_base;
     CHARANIMLAYERINFO *animlayer_base;
-    unsigned int start;
+    bh_uintptr_t start;
 
     start = ALIGN4(ptr->intaddr);
     text_base = (char *)ALIGN4(start);
@@ -3774,7 +3774,7 @@ void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
     char_anim_layers = (CHARANIMLAYERINFO *)ALIGN4((unsigned int)char_anim_sfxs + maxcharanimsfxs * sizeof(CHARANIMSFX));
     char_anim_poidatahandlers = (CHARANIMPOIDATAHANDLER *)ALIGN4((unsigned int)char_anim_layers + maxcharanimlayers * sizeof(CHARANIMLAYERINFO));
     char_anim_semhandlers = (CHARANIMSEMHANDLER *)ALIGN4((unsigned int)char_anim_poidatahandlers + maxcharanimpoidatahandlers * sizeof(CHARANIMPOIDATAHANDLER));
-    ptr->intaddr = (unsigned int)char_anim_semhandlers + maxcharanimsemhandlers * sizeof(CHARANIMSEMHANDLER);
+    ptr->intaddr = (bh_uintptr_t)char_anim_semhandlers + maxcharanimsemhandlers * sizeof(CHARANIMSEMHANDLER);
     chardefs_used = NULL;
     n = 0;
     while (n < maxchardefs) {

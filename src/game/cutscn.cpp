@@ -70,7 +70,7 @@ CharacterInfo *CreateCharacterInfo(MemoryBuffer &Mem);
 CutInfo *CreateCutInfo(MemoryBuffer &Mem);
 extern "C" int sprintf(char *buffer, const char *format, ...);
 extern VARIPTR *DAT_0064ecd0;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 extern int DAT_0064e068;
 extern GUIWindow *DAT_0064e06c;
 extern int *DAT_0064dc44;
@@ -779,7 +779,7 @@ int CutSceneManager::Func_420bc0(char *Name, VuMtx *Mtx, int Forwards, int WaitA
 }
 
 // FUNCTION: BIONICLE 0x41f720
-int CutSceneManager::RemoveDependancies(int DepType, int Id) {
+int CutSceneManager::RemoveDependancies(int DepType, bh_intptr_t Id) {
     if (DepType == 2) {
         return RemoveProxy((Creature *)Id);
     }
@@ -2015,7 +2015,7 @@ void CutSceneManager::Initialise() {
         gmem->MemPtr = DAT_0064ecd0;
         gmem->MemEnd = (VARIPTR *)&DAT_0064eccc;
         gmem->Allocated = 0;
-        gmem->Remaining = DAT_0064eccc - gmem->MemPtr->intaddr;
+        gmem->Remaining = (int)(DAT_0064eccc - gmem->MemPtr->intaddr);
         CutInfo *ci = GlobalCutInfo;
         LevelCutInfo = ci;
         LoadFunc(ci, 0, NULL);

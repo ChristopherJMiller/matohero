@@ -59,7 +59,7 @@ void *Func_49f790(int Size, int Align) {
 // FUNCTION: BIONICLE 0x49f7d0
 char *readcfgStringAllocBuff(char *String, VARIPTR *Buff, VARIPTR End) {
     int Size;
-    unsigned int NextIntAddr;
+    bh_uintptr_t NextIntAddr;
     char *rv;
 
     Size = NuStrLen(String) + 1;

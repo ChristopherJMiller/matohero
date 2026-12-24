@@ -264,7 +264,7 @@ void WeaponManager::Reset() {
 }
 
 // FUNCTION: BIONICLE 0x4b0b40
-int WeaponManager::RemoveDependancies(int DepType, int Id) {
+int WeaponManager::RemoveDependancies(int DepType, bh_intptr_t Id) {
     BULLET *Bullet;
     int i;
 
@@ -272,10 +272,10 @@ int WeaponManager::RemoveDependancies(int DepType, int Id) {
         Bullet = Bullets;
         for (i = 0; i < 128; i++) {
             if (Bullet->Active) {
-                if (Id == (int)Bullet->Owner) {
+                if (Id == (bh_intptr_t)Bullet->Owner) {
                     Bullet->Owner = 0;
                 }
-                if (Id == (int)Bullet->Target) {
+                if (Id == (bh_intptr_t)Bullet->Target) {
                     Bullet->Target = 0;
                 }
             }

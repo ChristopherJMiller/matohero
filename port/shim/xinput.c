@@ -62,6 +62,6 @@ DWORD WINAPI XInputGetCapabilities(DWORD user, DWORD flags, void *out) {
     caps->gamepad.left_trigger = caps->gamepad.right_trigger = 0xff;
     caps->gamepad.thumb_lx = caps->gamepad.thumb_ly = caps->gamepad.thumb_rx = caps->gamepad.thumb_ry = (short)0xffc0;
     caps->motor_left = caps->motor_right = 0xffff;
-    BH_STUB("(%lu, %#lx) = ERROR_SUCCESS (an SDL gamepad)", user, flags);
+    BH_STUB("(%u, %#x) = ERROR_SUCCESS (an SDL gamepad)", user, flags);
     return ERROR_SUCCESS;
 }

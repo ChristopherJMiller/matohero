@@ -23,7 +23,7 @@ struct MemoryBuffer {
     int Remaining;
 
     MemoryBuffer(VARIPTR *Ptr, VARIPTR *End) {
-        Remaining = End->intaddr - Ptr->intaddr;
+        Remaining = (int)(End->intaddr - Ptr->intaddr);
         MemPtr = Ptr;
         MemEnd = End;
         Allocated = 0;
@@ -37,7 +37,7 @@ struct MemoryBuffer {
         MemPtr = Ptr;
         MemEnd = End;
         Allocated = 0;
-        Remaining = End->intaddr - Ptr->intaddr;
+        Remaining = (int)(End->intaddr - Ptr->intaddr);
     }
     char *MemAllocString(char *String);
 };

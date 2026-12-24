@@ -231,8 +231,8 @@ void NuGHGCreateTextures(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR en
 /* The methods of IDirect3DVertexBuffer9 and IDirect3DIndexBuffer9 used here. */
 typedef struct nughgbufvtbl_s {
     void *unknown_00[0x2c / 4];
-    long(__stdcall *Lock)(void *self, unsigned int offset, unsigned int size, void **data, unsigned int flags);
-    long(__stdcall *Unlock)(void *self);
+    bh_long32_t(__stdcall *Lock)(void *self, unsigned int offset, unsigned int size, void **data, unsigned int flags);
+    bh_long32_t(__stdcall *Unlock)(void *self);
 } NUGHGBUFVTBL;
 
 typedef struct nughgbufobj_s {
@@ -470,7 +470,7 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     f = start.s32;
     base = start.intaddr;
     hgo = (NUHGOBJ *)((ptr->intaddr + 0xf) & ~0xf);
-    ptr->intaddr = (unsigned int)hgo + sizeof(NUHGOBJ);
+    ptr->intaddr = (bh_uintptr_t)hgo + sizeof(NUHGOBJ);
     memset(hgo, 0, sizeof(NUHGOBJ));
     hgo->loadtype = 1;
     if (f[0x14 / 4] != 0) {

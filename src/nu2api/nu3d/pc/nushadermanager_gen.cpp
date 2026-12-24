@@ -16,7 +16,7 @@ extern "C" void NuShaderManagerInit(VARIPTR *buff, VARIPTR buffend) {
     VirtualStackAllocator arena;
     ShaderManagerHLSLPc *manager;
 
-    arena.Reset(buff->s8, buffend.s8 - buff->s8);
+    arena.Reset(buff->s8, (int)(buffend.s8 - buff->s8));
     manager = new (arena) ShaderManagerHLSLPc(&arena);
     pc_shader_manager = manager;
     buff->s8 += arena.top - arena.base;

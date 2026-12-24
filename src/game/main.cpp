@@ -69,7 +69,7 @@ static int DAT_00618afc = 8;
 
 /* The big buffer's start. */
 // GLOBAL: BIONICLE 0x64ecc8
-static unsigned int DAT_0064ecc8;
+static bh_uintptr_t DAT_0064ecc8;
 
 // GLOBAL: BIONICLE 0x650658
 static int DAT_00650658;
@@ -144,7 +144,7 @@ extern "C" void edbitsRegisterSaveFormat(char *general_save_directory, char *gen
                                          char *general_save_extension, char *level_save_directory,
                                          char *level_save_name, char *level_save_extension);
 int Func_49f990(VARIPTR *Buffer, VARIPTR End, char *File);
-extern int DAT_00648c40;
+extern bh_intptr_t DAT_00648c40;
 extern char *DAT_006509e8;
 leveldata_s *LoadLevel(int slot, VARIPTR *Ptr, VARIPTR End);
 /* A pointer to the pad recorder's file name (placeholder name; named only here, so file-local). */
@@ -157,7 +157,7 @@ extern float FRAMETIME;
 extern "C" int NuPs2ReadPad(NUPAD *pad);
 extern "C" void NuEmptyFolded();
 extern "C" void NuRndrClear(int flags, unsigned int colour, float depth);
-extern unsigned int DAT_0064eccc; /* the big buffer's end */
+extern bh_uintptr_t DAT_0064eccc; /* the big buffer's end */
 extern VARIPTR *DAT_0064ecd0;     /* ... and its current position */
 extern NUFNT *DAT_006524ec;
 extern float DEBUG_FRAMETIME;
@@ -462,7 +462,7 @@ void PlayLevel() {
     PlayLevelFMV(1);
     *DAT_0064ecd0 = *(VARIPTR *)&DAT_0064ecc8;
     theGuiMaker->ResetBuffer(*DAT_0064ecd0, *(VARIPTR *)&DAT_0064eccc);
-    len = DAT_0064eccc - DAT_0064ecd0->intaddr;
+    len = (unsigned int)(DAT_0064eccc - DAT_0064ecd0->intaddr);
     memset(DAT_0064ecd0->voidptr, 0xcd, len);
 }
 
@@ -664,7 +664,7 @@ int PadRecPads = 1;
 /* Reserves the pad recorder's buffer when recording or playing back (and hands it to the pad code). */
 // FUNCTION: BIONICLE 0x4877f0
 static void PadRecordInit(VARIPTR *Mem) {
-    int Base;
+    bh_intptr_t Base;
     int n;
     int pads;
 
@@ -969,7 +969,7 @@ char *LoadingText;
 /* The level and the CFG data pool's progress (readcfg.cpp). */
 int CurrentDataPoolUsed();
 void DataPoolNewLevel();
-extern int DAT_0064ecc0; /* where the level started in the big buffer */
+extern bh_intptr_t DAT_0064ecc0; /* where the level started in the big buffer */
 
 /* edlevel/edcontrol.h can't be included here: the editor library's MemoryBuffer and CStack
  * clash with the game's (lev.h, guimaker.h). Only Load is used, so this stands in for it (the
@@ -1133,7 +1133,7 @@ void LoadLevelFn(bgprocinfo_s *info) {
     LoadingText = "Add Level Only";
     Game.AddLevelOnly(DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
     Game.BeginLevel(CURLEV, DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
-    Game.LevelsAvailable->BufferSizeUsed[Game.LevelsAvailable->CurrentLevelSlot] = DAT_0064ecd0->intaddr - DAT_0064ecc0;
+    Game.LevelsAvailable->BufferSizeUsed[Game.LevelsAvailable->CurrentLevelSlot] = (int)(DAT_0064ecd0->intaddr - DAT_0064ecc0);
     Game.LevelsAvailable->DataPoolSize[Game.LevelsAvailable->CurrentLevelSlot] = CurrentDataPoolUsed();
     LoadingProgress += 10000;
     // STRING: BIONICLE 0x5d4dc8
@@ -2133,7 +2133,7 @@ int NuMain(int argc, char **argv) {
     BigBuffer.MemPtr = DAT_0064ecd0;
     BigBuffer.MemEnd = (VARIPTR *)&DAT_0064eccc;
     BigBuffer.Allocated = 0;
-    BigBuffer.Remaining = DAT_0064eccc - DAT_0064ecd0->intaddr;
+    BigBuffer.Remaining = (int)(DAT_0064eccc - DAT_0064ecd0->intaddr);
     // STRING: BIONICLE 0x5d4fb8
     Game.MemWatchStart("Init Hardware");
     InitHardware(tbcols);
@@ -2179,7 +2179,7 @@ int NuMain(int argc, char **argv) {
 void StartGame() {
     int lang;
     int nolang;
-    int mark;
+    bh_intptr_t mark;
 
     if (Game.CfgName == NULL) {
         Game.CfgName = BionicleDefault_CfgName;

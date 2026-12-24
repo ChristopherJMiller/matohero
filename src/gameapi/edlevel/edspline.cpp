@@ -537,7 +537,7 @@ char *SplineEditor::GetName() {
 
 // FUNCTION: BIONICLE 0x52b150
 static void cbEdSplineSelectSplineMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    theSplineEditor.SelectSpline(item->uval);
+    theSplineEditor.SelectSpline((int)item->uval);
 }
 
 // FUNCTION: BIONICLE 0x52b170
@@ -703,7 +703,7 @@ void SplineEditor::AddMenuItems(EDUIMENU *menu) {
     eduiMenuAddItem(menu, eduiItemSelCreate(1, &EdLevelAttr, 0, 0, cbEdSplineCreateSplineMenu, "Splines.."));
     if (splineIx != -1) {
         spline = &theSplineEditor.Splines[splineIx];
-        eduiMenuAddItem(menu, eduiItemTextPickCreate((unsigned int)spline->name, &EdLevelAttr, cbEdLevelSetText,
+        eduiMenuAddItem(menu, eduiItemTextPickCreate((bh_uintptr_t)spline->name, &EdLevelAttr, cbEdLevelSetText,
             // STRING: BIONICLE 0x5df5c8
             "Spline Name"));
         src = spline->name;
@@ -714,16 +714,16 @@ void SplineEditor::AddMenuItems(EDUIMENU *menu) {
         } while (c);
         ((EDUIITEM_TEXTPICK *)edui_last_item)->maxlen = 32;
         ((EDUIITEM_TEXTPICK *)edui_last_item)->clipbuffer = 1;
-        eduiMenuAddItem(menu, eduiItemSliderCreate((unsigned int)&spline->step, &EdLevelAttr, 0,
+        eduiMenuAddItem(menu, eduiItemSliderCreate((bh_uintptr_t)&spline->step, &EdLevelAttr, 0,
             // STRING: BIONICLE 0x5df5bc
             cbEdLevelSetSliderFloat, 0.0f, 50.0f, spline->step, "Spline Step"));
-        eduiMenuAddItem(menu, eduiItemSliderCreate((unsigned int)&spline->height, &EdLevelAttr, 0,
+        eduiMenuAddItem(menu, eduiItemSliderCreate((bh_uintptr_t)&spline->height, &EdLevelAttr, 0,
             // STRING: BIONICLE 0x5df5ac
             cbEdLevelSetSliderFloat, 0.0f, 50.0f, spline->height, "Spline Height"));
         eduiMenuAddItem(menu, eduiItemSelCreate(1, &EdLevelAttr, 0, 0, cbEdSplineReverseSpline, "Reverse"));
         // STRING: BIONICLE 0x5df5a4
         eduiMenuAddItem(menu, eduiItemSelCreate(1, &EdLevelAttr, 0, 0, cbEdSplineDeleteSpline, "Delete"));
-        eduiMenuAddItem(menu, eduiItemCheckCreate((unsigned int)&autoGenPnts, &EdLevelAttr, autoGenPnts, 0,
+        eduiMenuAddItem(menu, eduiItemCheckCreate((bh_uintptr_t)&autoGenPnts, &EdLevelAttr, autoGenPnts, 0,
             // STRING: BIONICLE 0x5df594
             cbEdLevelToggleInt, "Auto Gen Pnts"));
         // STRING: BIONICLE 0x5df584

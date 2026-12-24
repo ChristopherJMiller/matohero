@@ -126,8 +126,8 @@ struct gamepad_s {
 struct memwatch_s {
     char *Name;
     int MemUsed;
-    unsigned int Start;
-    unsigned int Stop;
+    bh_uintptr_t Start;
+    bh_uintptr_t Stop;
     int Permanant;
     memwatch_s *Next;
     memwatch_s *Child;
@@ -397,7 +397,7 @@ struct GameSystem {
     void Render(pipwindow_s *PipWindow);
     void RenderPostFx(pipwindow_s *PipWindow);
     void PostRender(pipwindow_s *PipWindow);
-    void LoadLoadingScreen(char **FileName, NUMTL **p_Mtl, int *TexIds, int NumFiles, int a5,
+    void LoadLoadingScreen(char **FileName, NUMTL **p_Mtl, int *TexIds, int NumFiles, bh_intptr_t a5,
                            VARIPTR *Pntr, int Size, void *a8, void *a9, void *a10);
     void DumpLoadingScreen(VARIPTR *End, int ResetEnd, int numScreens, int *TexIds,
                            NUMTL **p_Mtl, int *Slot, VARIPTR *SavedEnd);
@@ -411,7 +411,7 @@ struct GameSystem {
     void UpdatePauseFlagAtEndOfFrame();
     void ExitLevel(leveldata_s *Lev, int Completed);
     void ResetGame();
-    void RemoveDependancies(int DepType, int Id);
+    void RemoveDependancies(int DepType, bh_intptr_t Id);
     void SetupRoomVisList(VARIPTR *Buffer, VARIPTR *BufferEnd);
     void GetParamInfo(int id, char **name, float **ptr);
     void AddAnalogueStickToDpad(NUPAD *Pad, unsigned int *paddata, unsigned int *paddata_db);
@@ -419,8 +419,8 @@ struct GameSystem {
     void MemWatchResetToPermMem();
     void MemWatchStart(char *Name);
     void MemWatchStop();
-    void LoadLoadingScreen1(char *FileName, int a5, VARIPTR *Pntr, int Size);
-    void LoadLoadingMasks(int a5, VARIPTR *Pntr, int Size);
+    void LoadLoadingScreen1(char *FileName, bh_intptr_t a5, VARIPTR *Pntr, int Size);
+    void LoadLoadingMasks(bh_intptr_t a5, VARIPTR *Pntr, int Size);
     void RemoveTempOnly();
     void AddOnceOnly(VARIPTR *Pntr, VARIPTR *End);
     void AddLevelOnly(VARIPTR *Pntr, VARIPTR *End);

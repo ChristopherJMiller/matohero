@@ -4,6 +4,7 @@
 
   tools/syntax64.py [--out DIR] [-j N] [--variant lp64|win32fixed] [--deps DIR]
                     [--compdb compile_commands.json]
+  tools/syntax64.py --check | --update [--force]     the ratchet (docs/64bit.md 5)
 
 Run it in the dev shell (it takes the compilers and the header paths from i686-linux-gnu-clang and
 i686-linux-gnu-clang++, nix/linux32.nix). Each of the Linux build's compile commands (cmake/linux.cmake,
@@ -23,8 +24,15 @@ counts are what pointer width (and LP64's 64-bit `long`) adds, not the source's 
 types that are `long` (DWORD, LONG, HRESULT, ...) are `int`-based, as a 64-bit port would make them
 fixed-size (docs/linux.md 6): what is left is the source's own `long`s and the pointers.
 
---deps DIR: port/deps/build.sh's prefix (build/deps), so the 17 port files that include SDL3, FFmpeg,
-DXVK or vkd3d headers compile; without it they are listed as not checked.
+--deps DIR: port/deps/build.sh's prefix (default build/deps, if there), so the 17 port files that
+include SDL3, FFmpeg, DXVK or vkd3d headers compile; without it they are listed as not checked.
+
+The ratchet: --check compares the lp64 count in code (diagnostics, and the lines they are on; not
+the layout-check lines) with the baseline recorded in tools/syntax64-baseline.tsv, one row per file,
+and fails (exit 1) if either total went up, naming the files that rose. --update records the current
+counts there, if neither total went up (--force records a rise that was decided). Both need every
+translation unit checked (--deps); the baseline names the clang it was taken with, and another
+clang's counts can differ.
 
 Writes, under --out (default build/scratch/audit64/syntax64-<variant>):
   summary.txt     counts by kind, by subsystem, and kind x top directory
@@ -46,6 +54,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+BASELINE = ROOT / "tools" / "syntax64-baseline.tsv"
 
 WARNINGS = [
     "-Wpointer-to-int-cast", "-Wvoid-pointer-to-int-cast", "-Wpointer-to-enum-cast",
@@ -213,6 +222,62 @@ def parse(text):
             yield m["file"], int(m["line"]), int(m["col"]), m["sev"], m["msg"], m["flags"] or ""
 
 
+def clang_version(exe):
+    m = re.search(r"clang version (\S+)", subprocess.run([exe, "--version"], capture_output=True, text=True).stdout)
+    return m.group(1) if m else "?"
+
+
+def read_baseline():
+    """{file: (diagnostics, lines)} and the clang version from tools/syntax64-baseline.tsv."""
+    counts, version = {}, None
+    for line in BASELINE.read_text().splitlines():
+        if line.startswith("# clang "):
+            version = line.split()[2]
+        elif line and not line.startswith("#"):
+            f, d, n = line.split("\t")
+            counts[f] = (int(d), int(n))
+    return counts, version
+
+
+def ratchet(update, force, counts, version, unchecked):
+    """--check and --update: the counts in code by file against the baseline's. Returns the exit status."""
+    if unchecked:
+        print(f"tools/syntax64.py: {len(unchecked)} translation units not checked (no --deps, or a missing "
+              "header): the count can't be compared")
+        return 1
+    if not BASELINE.exists() and not update:
+        print(f"tools/syntax64.py: no baseline ({BASELINE.relative_to(ROOT)}): --update records one")
+        return 1
+    base, base_version = read_baseline() if BASELINE.exists() else ({}, None)
+    zero = (0, 0)
+    now = [sum(c[i] for c in counts.values()) for i in (0, 1)]
+    was = [sum(c[i] for c in base.values()) for i in (0, 1)]
+    print(f"tools/syntax64.py: {now[0]} diagnostics on {now[1]} lines in code; the baseline "
+          f"{was[0]} on {was[1]} ({BASELINE.relative_to(ROOT)}, clang {base_version})")
+    if base_version and base_version != version:
+        print(f"  note: this is clang {version}")
+    for f in sorted(set(counts) | set(base)) if base else []:
+        n, b = counts.get(f, zero), base.get(f, zero)
+        if n[0] > b[0] or n[1] > b[1]:
+            print(f"  up: {f}: {b[0]} -> {n[0]} diagnostics, {b[1]} -> {n[1]} lines")
+    up = bool(base) and (now[0] > was[0] or now[1] > was[1])
+    if not update:
+        if up:
+            print("FAIL: the count went up (tools/syntax64.py --update --force records a decided rise)")
+            return 1
+        print("OK" + (": lower, tools/syntax64.py --update records it" if now != was else ""))
+        return 0
+    if up and not force:
+        print("not recorded: the count went up (--force records it)")
+        return 1
+    head = ["# tools/syntax64.py --check's baseline (docs/64bit.md 5): x86_64-only diagnostics in code, lp64,",
+            "# by file (layout-check lines left out). Written by tools/syntax64.py --update.",
+            f"# clang {version}", "# file\tdiagnostics\tlines"]
+    BASELINE.write_text("\n".join(head + [f"{f}\t{d}\t{n}" for f, (d, n) in sorted(counts.items())]) + "\n")
+    print(f"recorded in {BASELINE.relative_to(ROOT)}")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path)
@@ -221,7 +286,14 @@ def main():
     ap.add_argument("--compdb", type=Path, help="an i686 Linux build's compile_commands.json (else configure one)")
     ap.add_argument("--deps", type=Path, help="port/deps/build.sh's prefix (default build/deps), for the port "
                     "files that include SDL3, FFmpeg, DXVK or vkd3d headers; without it they are not checked")
+    ap.add_argument("--check", action="store_true", help="fail if the count in code is above the baseline's")
+    ap.add_argument("--update", action="store_true", help="record the count in code as the baseline")
+    ap.add_argument("--force", action="store_true", help="--update: record it even if it went up")
     args = ap.parse_args()
+    if (args.check or args.update) and args.variant != "lp64":
+        ap.error("--check and --update count the lp64 variant")
+    if args.deps is None and (ROOT / "build" / "deps").is_dir():
+        args.deps = ROOT / "build" / "deps"
     out = (args.out or ROOT / "build" / "scratch" / "audit64" / f"syntax64-{args.variant}").resolve()
     out.mkdir(parents=True, exist_ok=True)
 
@@ -289,6 +361,7 @@ def main():
     by_sub_code = collections.Counter()
     cross = collections.Counter()
     by_pat = collections.Counter()
+    by_file = collections.defaultdict(lambda: [0, set()])  # in code: diagnostics, lines
     tops = set()
     rows = []
     for (rp, line, col, k, msg), sev in sorted(uniq.items()):
@@ -307,6 +380,8 @@ def main():
         pat = pattern(source_line(rp, line)) if ctx == "code" else ""
         if ctx == "code":
             by_pat[pat] += 1
+            by_file[rel][0] += 1
+            by_file[rel][1].add(line)
         rows.append("\t".join([sev, k, ctx, pat, sub, rel, str(line), str(col), msg]))
     (out / "diags.tsv").write_text("severity\tkind\tcontext\tpattern\tplace\tfile\tline\tcol\tmessage\n"
                                    + "\n".join(rows) + "\n")
@@ -329,6 +404,9 @@ def main():
     s += ["", "not checked:"] + [f"  {os.path.relpath(u, ROOT)}" for u in unchecked]
     (out / "summary.txt").write_text("\n".join(s) + "\n")
     print(out / "summary.txt")
+    if args.check or args.update:
+        counts = {f: (d, len(n)) for f, (d, n) in by_file.items()}
+        sys.exit(ratchet(args.update, args.force, counts, clang_version(tools[False][1]), unchecked))
 
 
 if __name__ == "__main__":

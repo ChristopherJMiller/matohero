@@ -1267,9 +1267,9 @@ replayed through the hook DLL hooking the same two functions. tools/smoke.py's c
 Not designed here; what the choices above do to it:
 
 - **Helps:** SDL3, DXVK, vkd3d-shader and FFmpeg are 64-bit first; bhdx9 is ours to keep 64-bit clean.
-  The shims' Win32 types are not all fixed-size: port/include/windows.h defines `DWORD`, `ULONG`, `LONG` and
-  `HRESULT` as `long`/`unsigned long`, 4 bytes on i686 but 8 under LP64, so an x86_64 build needs them as
-  `uint32_t`/`int32_t` first (docs/64bit.md).
+  The shims' Win32 types are fixed-size: port/include/windows.h defined `DWORD`, `ULONG`, `LONG` and
+  `HRESULT` as `long`/`unsigned long`, 4 bytes on i686 but 8 under LP64; since s64a they are `int`-based
+  (docs/64bit.md 3.4).
 - **The game's own blockers, unchanged by this plan:** data files loaded in place with 32-bit offsets fixed up
   into pointer fields (about 20 routines: `ANI_FixUpAddrs` (nuanimv3.c), `NuAnimData2Fixup` (nuanim.c),
   `NuGHGFixup`/`NuGHGFixupGobj` (nuhgobj.c), `NuGCutSceneFixUp` and its trigger, rigid and locator systems

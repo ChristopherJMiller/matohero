@@ -687,7 +687,7 @@ void *rtlLoadSet(char *fname, VARIPTR *ptr, VARIPTR end) {
     ptr->intaddr = (ptr->intaddr + 3) & ~3;
     set = (RTLSET *)ptr->voidptr;
     memset(set, 0, sizeof(RTLSET));
-    NuFileLoadBuffer(fname, ptr->voidptr, end.intaddr - ptr->intaddr);
+    NuFileLoadBuffer(fname, ptr->voidptr, (int)(end.intaddr - ptr->intaddr));
     switch (set->version) {
     case 1:
         NuError("rtlLoadSet - version 1 sets are not supported");
@@ -1437,7 +1437,7 @@ void rtlFree(RTL *rtl) {
             curr_set->rtls[rtl->next_id].prev_id = rtl->prev_id;
         }
     }
-    ix = rtl - curr_set->rtls;
+    ix = (int)(rtl - curr_set->rtls);
     for (r = curr_set->rtls; r < &curr_set->rtls[128]; r++) {
         if (r->next_id >= ix) {
             r->next_id--;
@@ -2129,7 +2129,7 @@ static void cbCancelLightProperties(EDUIMENU *menu, EDUIMENU *parent) {
 
 // FUNCTION: BIONICLE 0x4ef9c0
 static void cbSetControls(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    ctl_ix = item->uval;
+    ctl_ix = (int)item->uval;
 }
 
 /* Scales every light's multiplier by the global scale amount. */
@@ -2326,24 +2326,24 @@ void InitUI(void) {
         prop_menu = eduiMenuCreate(100, 70, 180, 300, NULL, cbCancelLightProperties, "Light Properties");
         eduiMenuAddItem(prop_menu,
                         // STRING: BIONICLE 0x5db8a8
-                        eduiItemSelCreate((unsigned int)type_menu, &attr, 0, 1, cbTriggerSubMenu, "Type..."));
+                        eduiItemSelCreate((bh_uintptr_t)type_menu, &attr, 0, 1, cbTriggerSubMenu, "Type..."));
         colour_item =
             // STRING: BIONICLE 0x5db89c
             eduiMenuAddItem(prop_menu, eduiItemSelCreate(0, &attr, 0, 1, cbHighColour, "Colour..."));
         flicker_item = eduiMenuAddItem(
             prop_menu,
             // STRING: BIONICLE 0x5db880
-            eduiItemSelCreate((unsigned int)flicker_menu, &attr, 0, 1, cbTriggerSubMenu, "Flicker Light Options..."));
+            eduiItemSelCreate((bh_uintptr_t)flicker_menu, &attr, 0, 1, cbTriggerSubMenu, "Flicker Light Options..."));
         associd_item = eduiMenuAddItem(
             prop_menu,
             // STRING: BIONICLE 0x5db86c
-            eduiItemSelCreate((unsigned int)associd_menu, &attr, 0, 1, cbTriggerSubMenu, "Associate ID(s)..."));
-        eduiMenuAddItem(prop_menu, eduiItemSelCreate((unsigned int)excludeid_menu, &attr, 0, 1, cbTriggerSubMenu,
+            eduiItemSelCreate((bh_uintptr_t)associd_menu, &attr, 0, 1, cbTriggerSubMenu, "Associate ID(s)..."));
+        eduiMenuAddItem(prop_menu, eduiItemSelCreate((bh_uintptr_t)excludeid_menu, &attr, 0, 1, cbTriggerSubMenu,
                                                      // STRING: BIONICLE 0x5db858
                                                      "Exclude ID(s)..."));
         eduiMenuAddItem(prop_menu,
                         // STRING: BIONICLE 0x5db84c
-                        eduiItemSelCreate((unsigned int)userid_menu, &attr, 0, 1, cbTriggerSubMenu, "User ID..."));
+                        eduiItemSelCreate((bh_uintptr_t)userid_menu, &attr, 0, 1, cbTriggerSubMenu, "User ID..."));
         multiplier_item = eduiMenuAddItem(
             // STRING: BIONICLE 0x5db840
             prop_menu, eduiItemSliderCreate(0, &attr, 0, cbMultiplier, 0.5f, 127.0f, 1.0f, "Multiplier"));
@@ -2356,7 +2356,7 @@ void InitUI(void) {
         modifierid_item = eduiMenuAddItem(
             prop_menu,
             // STRING: BIONICLE 0x5db820
-            eduiItemSelCreate((unsigned int)modifier_menu, &attr, 0, 1, cbTriggerSubMenu, "Modifier..."));
+            eduiItemSelCreate((bh_uintptr_t)modifier_menu, &attr, 0, 1, cbTriggerSubMenu, "Modifier..."));
         castshadow_item = eduiMenuAddItem(
             // STRING: BIONICLE 0x5db814
             prop_menu, eduiItemToggleCreate(0, &attr, 0, 2, cbToggleCastShadow, "Cast Shadow"));
@@ -2419,7 +2419,7 @@ void InitUI(void) {
         main_menu = eduiMenuCreate(100, 70, 180, 300, NULL, cbCancelMenu, "Light Editor Options");
         prop_item = eduiMenuAddItem(
             // STRING: BIONICLE 0x5db724
-            main_menu, eduiItemSelCreate((unsigned int)prop_menu, &attr, 0, 1, cbLightProperties, "Light Properties..."));
+            main_menu, eduiItemSelCreate((bh_uintptr_t)prop_menu, &attr, 0, 1, cbLightProperties, "Light Properties..."));
         copy_item = eduiMenuAddItem(main_menu, eduiItemSelCreate(0, &attr, 0, 1, cbCopyLight, "Copy"));
         // STRING: BIONICLE 0x5db710
         paste_item = eduiMenuAddItem(main_menu, eduiItemSelCreate(0, &attr, 0, 1, cbPasteLight, "Paste New"));
@@ -2440,18 +2440,18 @@ void InitUI(void) {
         // STRING: BIONICLE 0x5db6c4
         eduiMenuAddItem(main_menu, eduiItemToggleCreate(0, &attr, 0, 3, cbNearClipAtCursor, "Near Clip At Cursor"));
         eduiMenuAddItem(main_menu,
-                        eduiItemSelCreate((unsigned int)modifier_adj_menu, &attr, 0, 1, cbTriggerSubMenu,
+                        eduiItemSelCreate((bh_uintptr_t)modifier_adj_menu, &attr, 0, 1, cbTriggerSubMenu,
                                           // STRING: BIONICLE 0x5db6b0
                                           "Adjust Modifiers..."));
         eduiMenuAddItem(main_menu,
                         // STRING: BIONICLE 0x5db6a0
-                        eduiItemSelCreate((unsigned int)hide_menu, &attr, 0, 1, cbTriggerSubMenu, "Hide Lights..."));
-        eduiMenuAddItem(main_menu, eduiItemSelCreate((unsigned int)global_menu, &attr, 0, 1, cbTriggerSubMenu,
+                        eduiItemSelCreate((bh_uintptr_t)hide_menu, &attr, 0, 1, cbTriggerSubMenu, "Hide Lights..."));
+        eduiMenuAddItem(main_menu, eduiItemSelCreate((bh_uintptr_t)global_menu, &attr, 0, 1, cbTriggerSubMenu,
                                                      // STRING: BIONICLE 0x5db688
                                                      "Global Adjustments..."));
         // STRING: BIONICLE 0x5db678
         eduiMenuAddItem(main_menu, eduiItemSelCreate(0, &attr, 0, 1, cbSave, "Save Lights/Fog"));
-        eduiMenuAddItem(main_menu, eduiItemSelCreate((unsigned int)load_confirm_menu, &attr, 0, 1, cbTriggerSubMenu,
+        eduiMenuAddItem(main_menu, eduiItemSelCreate((bh_uintptr_t)load_confirm_menu, &attr, 0, 1, cbTriggerSubMenu,
                                                      // STRING: BIONICLE 0x5db668
                                                      "Load Lights/Fog"));
         // STRING: BIONICLE 0x5db658
@@ -2512,7 +2512,7 @@ void InitUI(void) {
         fog_main_menu = eduiMenuCreate(100, 70, 180, 300, NULL, cbCancelMenu, "Fog Editor Options");
         fog_item = eduiMenuAddItem(
             // STRING: BIONICLE 0x5db518
-            fog_main_menu, eduiItemSelCreate((unsigned int)fog_menu, &attr, 0, 1, cbTriggerSubMenu, "Fog Settings..."));
+            fog_main_menu, eduiItemSelCreate((bh_uintptr_t)fog_menu, &attr, 0, 1, cbTriggerSubMenu, "Fog Settings..."));
         fog_copy_item = eduiMenuAddItem(fog_main_menu, eduiItemSelCreate(0, &attr, 0, 1, cbCopyFog, "Copy"));
         fog_paste_item = eduiMenuAddItem(fog_main_menu, eduiItemSelCreate(0, &attr, 0, 1, cbPasteFog, "Paste New"));
         fog_pasteinto_item =

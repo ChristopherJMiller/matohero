@@ -32,7 +32,7 @@ struct bh_handle {
 #define BH_PSEUDO_PROCESS ((void *)(long)-1)
 #define BH_PSEUDO_THREAD ((void *)(long)-2)
 /* GetLastError's value, per thread. */
-extern __thread unsigned long bh_last_error;
+extern __thread unsigned int bh_last_error; /* a DWORD */
 /* CloseHandle of an event or a thread (sync.c); 0 if it is neither. */
 int bh_close_sync(void *handle);
 

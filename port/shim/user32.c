@@ -19,7 +19,7 @@ ATOM WINAPI RegisterClassExA(const WNDCLASSEXA *wc) {
 
 HWND WINAPI CreateWindowExA(DWORD ex_style, LPCSTR class_name, LPCSTR title, DWORD style, int x, int y, int width,
                             int height, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param) {
-    BH_STUB("(\"%s\", \"%s\", %#lx, %d, %d, %dx%d) = window", class_name, title, style, x, y, width, height);
+    BH_STUB("(\"%s\", \"%s\", %#x, %d, %d, %dx%d) = window", class_name, title, style, x, y, width, height);
     return &dummy_window;
 }
 
@@ -83,7 +83,7 @@ BOOL WINAPI MoveWindow(HWND window, int x, int y, int width, int height, BOOL re
 
 /* No frame: the client area is the window. */
 BOOL WINAPI AdjustWindowRect(LPRECT rect, DWORD style, BOOL menu) {
-    BH_STUB("((%ld, %ld, %ld, %ld), %#lx) = TRUE, unchanged", rect->left, rect->top, rect->right, rect->bottom, style);
+    BH_STUB("((%d, %d, %d, %d), %#x) = TRUE, unchanged", rect->left, rect->top, rect->right, rect->bottom, style);
     return TRUE;
 }
 

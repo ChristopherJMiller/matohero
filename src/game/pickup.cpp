@@ -1680,7 +1680,7 @@ void PickupManager::Find(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             if (Terminator == NULL) {
                 RegenPuzzle = DAT_006517c0->FindPuzzleByName(SubName);
             } else {
-                NuStrNCpy(RegenPuzzleName, SubName, Terminator - SubName + 1);
+                NuStrNCpy(RegenPuzzleName, SubName, (int)(Terminator - SubName + 1));
                 RegenPuzzle = DAT_006517c0->FindPuzzleByName(RegenPuzzleName);
             }
             if (Game.GenFlags[0x7f] == 0) {

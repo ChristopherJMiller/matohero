@@ -50,8 +50,8 @@ void d3dSetRenderState(int state, int value);
 void d3dGetRenderState(int state, int *value);
 void d3dEndScene(void);
 void d3dRelease(void **obj);
-void d3dCreateVertexBuffer(unsigned int length, unsigned long usage, unsigned long fvf, unsigned long pool, void **vb);
-void d3dVBLock(unsigned int offset, unsigned int size, void **data, unsigned long flags, void *vb);
+void d3dCreateVertexBuffer(unsigned int length, bh_ulong32_t usage, bh_ulong32_t fvf, bh_ulong32_t pool, void **vb);
+void d3dVBLock(unsigned int offset, unsigned int size, void **data, bh_ulong32_t flags, void *vb);
 void d3dVBUnlock(void *vb);
 int PCBeginScene(int target);
 

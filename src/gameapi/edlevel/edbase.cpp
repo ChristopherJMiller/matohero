@@ -24,9 +24,9 @@ EditorSettings::EditorSettings() {
 // FUNCTION: BIONICLE 0x536440
 void EditorSettings::AddMenuItems(EDUIMENU *menu) {
     // STRING: BIONICLE 0x5dff78
-    eduiMenuAddItem(menu, eduiItemSliderCreate((unsigned int)&Range, &EdLevelAttr, 0, cbEdLevelSetSliderFloat, 1.0f, 50.0f, Range, "Cursor Radius"));
+    eduiMenuAddItem(menu, eduiItemSliderCreate((bh_uintptr_t)&Range, &EdLevelAttr, 0, cbEdLevelSetSliderFloat, 1.0f, 50.0f, Range, "Cursor Radius"));
     // STRING: BIONICLE 0x5dff68
-    eduiMenuAddItem(menu, eduiItemCheckCreate((unsigned int)&SnapTerrain, &EdLevelAttr, SnapTerrain, 0, cbEdLevelToggleInt, "Snap Terrain"));
+    eduiMenuAddItem(menu, eduiItemCheckCreate((bh_uintptr_t)&SnapTerrain, &EdLevelAttr, SnapTerrain, 0, cbEdLevelToggleInt, "Snap Terrain"));
     edui_last_item->highlight = SnapTerrain;
 }
 

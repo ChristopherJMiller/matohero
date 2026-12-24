@@ -83,7 +83,7 @@ static __inline int LocalStrLen(char *str) {
         c = *p;
         p++;
     } while (c != '\0');
-    return p - s1;
+    return (int)(p - s1);
 }
 
 // FUNCTION: BIONICLE 0x439ca0
@@ -944,7 +944,7 @@ extern AIACTIONDEF game_actions[];
 
 extern FPSPlayer *DAT_00652cbc;
 extern VARIPTR *DAT_0064ecd0;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 
 // FUNCTION: BIONICLE 0x439af0
 void GameAI::InitSplinePaths(VARIPTR *MemPtr, VARIPTR *MemEnd) {

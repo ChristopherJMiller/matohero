@@ -35,7 +35,7 @@ extern int DAT_0064ecb8;
 extern int gui_input_blocked_65251c;
 extern WeaponManager *TheWeaponManager;
 extern VARIPTR *DAT_0064ecd0;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 char *readcfgStringAllocBuff(char *String, VARIPTR *Buff, VARIPTR End);
 void NuEmptyFolded();
 /* The PS2's xPoiTendril and xPoiMoveMuzzle: the PC's are folded into xPoiSnapBeam and the empty hook at 0x5af030. */
@@ -242,8 +242,8 @@ void GenWeapon::InitWeapon(weapattrib_s *_WeapAttrib) {
 }
 
 // FUNCTION: BIONICLE 0x452ea0
-int GenWeapon::RemoveDependancies(int DepType, int Id) {
-    if (DepType == 0 && CharInst != NULL && (int)CharInst->cd == Id) {
+int GenWeapon::RemoveDependancies(int DepType, bh_intptr_t Id) {
+    if (DepType == 0 && CharInst != NULL && (bh_intptr_t)CharInst->cd == Id) {
         charbaseFreeInst(CharInst);
         CharInst = NULL;
     }
@@ -524,7 +524,7 @@ float ZoomDamageScale = 4.0f;
 void GenWeapon::ProcessFire() {
     BULLETDEF *BulletDef;
     float Damage;
-    int TargetId;
+    bh_intptr_t TargetId;
     TargetInfo *Target;
     VuVec RayDir;
     VuVec Rel;
@@ -891,35 +891,35 @@ void GenWeapon::PoiMoveMuzzle(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
 // FUNCTION: BIONICLE 0x453df0
 void GenWeapon::PoiPlayerFireCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
     if (DAT_00652cbc != NULL) {
-        DAT_00652cbc->Weapon[((int)Data >> 1) & 7]->PoiPlayerFire(lmtx, poi);
+        DAT_00652cbc->Weapon[((int)(bh_intptr_t)Data >> 1) & 7]->PoiPlayerFire(lmtx, poi);
     }
 }
 
 // FUNCTION: BIONICLE 0x453e20
 void GenWeapon::PoiSnapBeamCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
     if (DAT_00652cbc != NULL) {
-        DAT_00652cbc->Weapon[((int)Data >> 1) & 7]->PoiSnapBeam(lmtx, poi);
+        DAT_00652cbc->Weapon[((int)(bh_intptr_t)Data >> 1) & 7]->PoiSnapBeam(lmtx, poi);
     }
 }
 
 // FUNCTION: BIONICLE 0x453e50
 void GenWeapon::PoiDoEffectCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
     if (DAT_00652cbc != NULL) {
-        DAT_00652cbc->Weapon[((int)Data >> 1) & 7]->PoiDoEffect(lmtx, poi);
+        DAT_00652cbc->Weapon[((int)(bh_intptr_t)Data >> 1) & 7]->PoiDoEffect(lmtx, poi);
     }
 }
 
 // FUNCTION: BIONICLE 0x453e80
 void GenWeapon::PoiTendrilCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
     if (DAT_00652cbc != NULL) {
-        DAT_00652cbc->Weapon[((int)Data >> 1) & 7]->PoiTendril(lmtx, poi);
+        DAT_00652cbc->Weapon[((int)(bh_intptr_t)Data >> 1) & 7]->PoiTendril(lmtx, poi);
     }
 }
 
 // FUNCTION: BIONICLE 0x453eb0
 void GenWeapon::PoiMoveMuzzleCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
     if (DAT_00652cbc != NULL) {
-        DAT_00652cbc->Weapon[((int)Data >> 1) & 7]->PoiMoveMuzzle(lmtx, poi);
+        DAT_00652cbc->Weapon[((int)(bh_intptr_t)Data >> 1) & 7]->PoiMoveMuzzle(lmtx, poi);
     }
 }
 

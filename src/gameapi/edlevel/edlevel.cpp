@@ -491,7 +491,7 @@ void LevelEditor::CreateEditorList(EDUIMENU *menu) {
     submenu = eduiMenuCreate(menu->x + 10, menu->y + 10, 180, 250, EdLevelFnt, cbEdLevelDestroy, "Editor List");
     if (submenu) {
         for (edit = Editors.head; edit != NULL; edit = edit->next) {
-            eduiMenuAddItem(submenu, eduiItemSelCreate((unsigned int)edit, &EdLevelAttr, 0, 0, cbEdLevelEditorSelect,
+            eduiMenuAddItem(submenu, eduiItemSelCreate((bh_uintptr_t)edit, &EdLevelAttr, 0, 0, cbEdLevelEditorSelect,
                                                        edit->GetName()));
         }
         eduiMenuAttach(menu, submenu);
@@ -603,7 +603,7 @@ int LevelEditor::Load(char *filename, VARIPTR *mem, VARIPTR *end) {
     ok = ReadStream(Streamname, &EdMem, &TempMem);
     if (!ok) {
         void *buff_ptr = Mem.voidptr;
-        bytes = NuFileLoadBuffer(Filename, buff_ptr, End.s8 - (char *)buff_ptr);
+        bytes = NuFileLoadBuffer(Filename, buff_ptr, (int)(End.s8 - (char *)buff_ptr));
         if (bytes > 0) {
             data_ptr.voidptr = buff_ptr;
             Mem.s8 += bytes;

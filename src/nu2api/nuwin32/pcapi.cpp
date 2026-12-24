@@ -101,8 +101,8 @@ int __stdcall InputEnumDevices(const PC_DI_DEVICE_INSTANCE *instance, void *ref)
 extern int pc_app_active;
 
 /* XInput (xinput1_1.dll). */
-unsigned long __stdcall XInputGetState(unsigned long user, PC_XINPUT_STATE *state);
-unsigned long __stdcall XInputGetCapabilities(unsigned long user, unsigned long flags, PC_XINPUT_CAPABILITIES *caps);
+DWORD __stdcall XInputGetState(DWORD user, PC_XINPUT_STATE *state);
+DWORD __stdcall XInputGetCapabilities(DWORD user, DWORD flags, PC_XINPUT_CAPABILITIES *caps);
 }
 
 /* The input runtime and what it shares with the rest of the PC layer (src/stubs: their
@@ -462,7 +462,7 @@ void PC_INPUT_RUNTIME::ReadConfiguration(PC_INPUT_CONFIG *records, const char *d
     s = PCBuildUserFilePath(filename, "", 0, "rb");
     if (s != NULL) {
         fseek(s, 0, SEEK_END);
-        from = ftell(s);
+        from = (int)ftell(s);
         fseek(s, 0, SEEK_SET);
         fread(&l, 4, 1, s);
         if (l == 0x4d415056) {
@@ -944,10 +944,10 @@ int PC_INPUT_RUNTIME::SampleDevice(int port, PC_INPUT_RAW_SAMPLE *sample) {
     unsigned short bit;
     PC_XINPUT_CAPABILITIES caps;
     PC_XINPUT_STATE xstate;
-    unsigned long xresult;
+    DWORD xresult;
     PC_DI_JOYSTICK_STATE s;
     NuKeyboardDevice *device;
-    long res;
+    HRESULT res;
     int p;
 
     memset(sample->axes, 0, sizeof(sample->axes));
@@ -2165,7 +2165,7 @@ struct DIJOYSTATE2 {
 // FUNCTION: BIONICLE 0x579060
 void ConfigureJoystickRanges(NuKeyboardDevice *device) {
     PC_DI_PROPRANGE range;
-    long hr;
+    HRESULT hr;
 
     if (device == NULL) {
         return;
@@ -2407,7 +2407,7 @@ int NuKeyboardOwner::GetMouseCaps(int *axes, int *buttons) {
 /* Takes the mouse for the game alone (exclusive, 5) or shares it (6), in the foreground. */
 // FUNCTION: BIONICLE 0x579af0
 void NuKeyboardOwner::SetMouseCooperative(int exclusive) {
-    long result;
+    HRESULT result;
 
     if (mouse_exclusive == exclusive) {
         return;
@@ -2428,7 +2428,7 @@ void NuKeyboardOwner::SetMouseCooperative(int exclusive) {
  * (then asks for it back). */
 // FUNCTION: BIONICLE 0x579b90
 const PC_DI_MOUSE_STATE *NuKeyboardOwner::PollMouse() {
-    long result;
+    HRESULT result;
 
     if (mouse == NULL) {
         return NULL;
@@ -2449,7 +2449,7 @@ const PC_DI_MOUSE_STATE *NuKeyboardOwner::PollMouse() {
 // FUNCTION: BIONICLE 0x579c30
 void NuKeyboardOwner::RescanDevices() {
     PC_XINPUT_CAPABILITIES capsInfo;
-    unsigned long j;
+    DWORD j;
     NuKeyboardDevice *joystick;
     PC_INPUT_RUNTIME *state;
     PC_INPUT_DEVICE *devices;
@@ -2543,7 +2543,7 @@ int NuKeyboardOwner::HasDevice() {
  * keyboard can't be had), noting the first key down. */
 // FUNCTION: BIONICLE 0x579fa0
 char *NuKeyboardOwner::PollKeyboard() {
-    long result;
+    HRESULT result;
     int i;
     int count;
 
@@ -4118,7 +4118,7 @@ extern "C" int NuPs2ReadPad(NUPAD *pad) {
 
 /* The open DMA tag, and the template vpDmaTag_EndEx starts one from (names ours). */
 // GLOBAL: BIONICLE 0x3517e78
-unsigned int pc_dmatag_start;
+bh_uintptr_t pc_dmatag_start;
 
 /* A PS2 quadword (name ours). */
 struct PC_QWORD {
@@ -4137,7 +4137,7 @@ extern "C" VARIPTR vpDmaTag_End(VARIPTR ptr) {
         // STRING: BIONICLE 0x5e302c
         NuPCEmptyFolded("Attempted to DmaTag_End without Begin or Add");
     }
-    qwc = ((ptr.intaddr - pc_dmatag_start) >> 4) - 1;
+    qwc = (int)(((ptr.intaddr - pc_dmatag_start) >> 4) - 1);
     if (qwc > 0xffff) {
         // STRING: BIONICLE 0x5e3008
         NuPCEmptyFolded("Warning - dma packet exceeds 1MB");

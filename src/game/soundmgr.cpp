@@ -21,7 +21,7 @@ extern "C" {
 #include "gui/gamemenu/apimenu.h"
 }
 extern VARIPTR *DAT_0064ecd0;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 
 extern FPSPlayer *DAT_00652cbc;
 extern char *DAT_006509e8;
@@ -30,7 +30,7 @@ extern float FRAMETIME;
 extern RadarManager *theRadar;
 extern CutSceneManager *theCutSceneManager;
 extern LevelManager *DAT_006517c0;
-extern int DAT_00648c40; /* the Credits (an int placeholder) */
+extern bh_intptr_t DAT_00648c40; /* the Credits (an int placeholder) */
 extern float DAT_0065173c;
 extern float DAT_0069a9e8;
 extern float CALCPOW_0_3f;

@@ -107,7 +107,7 @@ int nutex_unknown_348d544;
 typedef struct nutexcomvtbl_s {
     void *QueryInterface;
     void *AddRef;
-    unsigned long(__stdcall *Release)(void *self);
+    bh_ulong32_t(__stdcall *Release)(void *self);
 } NUTEXCOMVTBL;
 
 typedef struct nutexcomobj_s {

@@ -164,7 +164,7 @@ void *DisplayListCreateSkinTransformPS(VARIPTR *buff, NUMTX *mtx, DEFORMERWEIGHT
 /* The two halves of the PC's item buffer, the bytes used of the current half, the most
  * ever used, the size of a half and which half is current (names ours). */
 // GLOBAL: BIONICLE 0x3492e3c
-unsigned int render_buffer_a;
+bh_uintptr_t render_buffer_a;
 
 // GLOBAL: BIONICLE 0x3492e40
 unsigned int render_buffer_used;
@@ -173,7 +173,7 @@ unsigned int render_buffer_used;
 unsigned int render_buffer_peak;
 
 // GLOBAL: BIONICLE 0x3492e48
-unsigned int render_buffer_b;
+bh_uintptr_t render_buffer_b;
 
 // GLOBAL: BIONICLE 0x3492e4c
 unsigned int render_buffer_size;
@@ -205,10 +205,10 @@ static void RenderBufferSelect(void) {
 void RenderBufferSwap(void) {
     switch (render_buffer_current) {
     case 0:
-        render_buffer_used = render_buffer.intaddr - render_buffer_a;
+        render_buffer_used = (unsigned int)(render_buffer.intaddr - render_buffer_a);
         break;
     case 1:
-        render_buffer_used = render_buffer.intaddr - render_buffer_b;
+        render_buffer_used = (unsigned int)(render_buffer.intaddr - render_buffer_b);
         break;
     }
     if (render_buffer_used > render_buffer_peak) {

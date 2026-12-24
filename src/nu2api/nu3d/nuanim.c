@@ -766,7 +766,7 @@ NUANIMDATA2 *NuAnimData2LoadBuffEx(char *file, VARIPTR *buff, VARIPTR *endbuff, 
 
     use_autoptr_load = 0;
     buff->intaddr = (buff->intaddr + 15) & ~15;
-    fsize = NuFileLoadBuffer(file, buff->voidptr, endbuff->intaddr - buff->intaddr);
+    fsize = NuFileLoadBuffer(file, buff->voidptr, (int)(endbuff->intaddr - buff->intaddr));
     if (fsize == 0) {
         NuWarning("******** MISSING ANIMATION %s ***********\n", file);
         return NULL;

@@ -44,7 +44,7 @@ Help *TheHelp;
 static NAMEID HelpTypeList[4] = {{1, "Shoot"}, {2, "Target"}, {3, "Sniper"}, {-1, 0}};
 
 // GLOBAL: BIONICLE 0x6509c0
-static int CurrentHintTargetId;
+static bh_intptr_t CurrentHintTargetId;
 
 // GLOBAL: BIONICLE 0x6509c4
 static float NullCurTargTimer;

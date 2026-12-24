@@ -34,7 +34,7 @@ public:
     EdShootable();
     ~EdShootable();
 
-    static void *operator new(unsigned int size, MemoryManager *Memory) {
+    static void *operator new(size_t size, MemoryManager *Memory) {
         return Memory->PoolAlloc(size, 1);
     }
     static void operator delete(void *, MemoryManager *) {

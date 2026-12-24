@@ -183,12 +183,12 @@ void SceneManager::Reset() {
 }
 
 // FUNCTION: BIONICLE 0x4a0000
-int SceneManager::RemoveDependancies(int DepType, int Id) {
+int SceneManager::RemoveDependancies(int DepType, bh_intptr_t Id) {
     ShockWave *wave;
 
     if (DepType == 1) {
         for (wave = m_ShockWaves.head; wave != NULL; wave = wave->next) {
-            if ((int)wave->Owner == Id) {
+            if ((bh_intptr_t)wave->Owner == Id) {
                 wave->Owner = NULL;
             }
         }

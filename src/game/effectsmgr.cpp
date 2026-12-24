@@ -28,7 +28,7 @@ extern "C" {
 /* Other files' globals (placeholders in src/stubs/ under their addresses). */
 extern char *DAT_006509e8; /* the level's data (leveldata_s) */
 extern VARIPTR *DAT_0064ecd0;
-extern unsigned int DAT_0064eccc;
+extern bh_uintptr_t DAT_0064eccc;
 extern float FRAMETIME;
 extern int gui_input_blocked_65251c;
 

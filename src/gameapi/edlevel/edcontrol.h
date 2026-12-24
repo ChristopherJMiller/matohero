@@ -43,7 +43,7 @@ public:
     EdControl *Control;
 
     /* The PS2's MemBufferAllocator base: placement into a MemoryBuffer, 16-byte aligned. */
-    static void *operator new(unsigned int size, MemoryBuffer *Buffer) {
+    static void *operator new(size_t size, MemoryBuffer *Buffer) {
         void *Mem = (void *)((Buffer->MemPtr->intaddr + 0xf) & ~0xf);
 
         Buffer->MemPtr->intaddr = ((Buffer->MemPtr->intaddr + 0xf) & ~0xf) + size;
@@ -51,7 +51,7 @@ public:
     }
     static void operator delete(void *, MemoryBuffer *) {
     }
-    static void *operator new(unsigned int size, VARIPTR &Ptr) {
+    static void *operator new(size_t size, VARIPTR &Ptr) {
         void *Mem = (void *)((Ptr.intaddr + 0xf) & ~0xf);
 
         Ptr.intaddr = ((Ptr.intaddr + 0xf) & ~0xf) + size;
@@ -102,7 +102,7 @@ public:
     void *pObject;
 
     /* The PS2's MemBufferAllocator base: placement into the editor's memory, 16-byte aligned. */
-    static void *operator new(unsigned int size, VARIPTR &Ptr) {
+    static void *operator new(size_t size, VARIPTR &Ptr) {
         void *Mem = (void *)((Ptr.intaddr + 0xf) & ~0xf);
 
         Ptr.intaddr = ((Ptr.intaddr + 0xf) & ~0xf) + size;

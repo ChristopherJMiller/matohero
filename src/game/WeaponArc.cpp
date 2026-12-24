@@ -89,13 +89,13 @@ inline int WaterArc::SetArcPos(VuVec &src, VuVec &trg) {
 }
 
 // FUNCTION: BIONICLE 0x4adfd0
-int WaterArc::RemoveDependancies(int DepType, int Id) {
+int WaterArc::RemoveDependancies(int DepType, bh_intptr_t Id) {
     int i;
     int j;
 
     if (DepType == 1 && Id != 0) {
         for (i = m_TargetCount - 1; i >= 0; i--) {
-            if ((int)m_TargetArray[i] == Id) {
+            if ((bh_intptr_t)m_TargetArray[i] == Id) {
                 m_TargetArray[i] = NULL;
                 for (j = i; j < m_TargetCount - 1; j++) {
                     m_TargetArray[j] = m_TargetArray[j + 1];
@@ -119,7 +119,7 @@ void WaterWeaponArc::Render() {
 }
 
 // FUNCTION: BIONICLE 0x4ae080
-int WaterWeaponArc::RemoveDependancies(int DepType, int Id) {
+int WaterWeaponArc::RemoveDependancies(int DepType, bh_intptr_t Id) {
     int i;
 
     if (DepType == 1 && Id != 0) {

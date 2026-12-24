@@ -108,7 +108,7 @@ void *DebrisInitChunk(void *buffer, int *size) {
     buff.voidptr = deb;
     *buff.u32++ = 0x17000000;
     buff = vpDmaTag_End(buff);
-    *size = buff.intaddr - (unsigned int)buffer;
+    *size = (int)(buff.intaddr - (bh_uintptr_t)buffer);
     return buffer;
 }
 
@@ -123,9 +123,9 @@ void *DebrisInitDmaDebType(void *buffer, int *size) {
     hdr = (PartHeader *)buffer;
     buff.voidptr = buffer;
     vpDmaTag_EndEx(buff, 0, 0);
-    buff.intaddr = (unsigned int)&hdr->DmaBody[0];
+    buff.intaddr = (bh_uintptr_t)&hdr->DmaBody[0];
     vpDmaTag_End(buff);
-    buff.intaddr = (unsigned int)&hdr->DmaBody[0];
+    buff.intaddr = (bh_uintptr_t)&hdr->DmaBody[0];
     vpDmaTag_EndEx(buff, 0, 0);
     hdr->v0 = 72.0f;
     hdr->v1 = 72.0f;
@@ -138,7 +138,7 @@ void *DebrisInitDmaDebType(void *buffer, int *size) {
     }
     buff.voidptr = PartData;
     buff = vpDmaTag_End(buff);
-    *size = buff.intaddr - (unsigned int)buffer;
+    *size = (int)(buff.intaddr - (bh_uintptr_t)buffer);
     return hdr;
 }
 

@@ -141,7 +141,7 @@ HRESULT bhdx9_compile_effect(const char *src, UINT size, DWORD flags, void **eff
 static HRESULT compiler_compile_effect(bh_compiler *self, DWORD flags, void **effect, void **errors) {
     HRESULT hr = bhdx9_compile_effect(self->text, self->size, flags, effect, errors);
 
-    BH_STUB("(%#lx) = %#lx", flags, (unsigned long)hr);
+    BH_STUB("(%#x) = %#lx", flags, (unsigned long)hr);
     return hr;
 }
 
@@ -166,7 +166,7 @@ HRESULT WINAPI D3DXCreateEffectCompiler(const char *src, UINT src_len, const voi
     if (errors != NULL) {
         *errors = NULL;
     }
-    BH_STUB("(%u bytes, %#lx) = S_OK, %p", src_len, flags, *compiler);
+    BH_STUB("(%u bytes, %#x) = S_OK, %p", src_len, flags, *compiler);
     if (c == NULL) {
         return E_OUTOFMEMORY_;
     }

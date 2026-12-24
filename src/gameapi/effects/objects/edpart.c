@@ -1245,7 +1245,7 @@ void edpartTintMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 void edpartSelType(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     edpart_type_menu = NULL;
     edpart_active_menu = NULL;
-    edpart_create_type = item->uval;
+    edpart_create_type = (int)item->uval;
     edpart_effect_list = part_types[edpart_create_type].listid;
     eduiMenuDetach(menu);
     eduiMenuDestroy(menu);
@@ -1768,8 +1768,8 @@ void edpartSetSoundID(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     int j;
 
     edpart_soundid_menu = NULL;
-    slot = item->uval >> 16;
-    id = item->uval - (slot << 16);
+    slot = (unsigned int)(item->uval >> 16);
+    id = (int)(item->uval - (slot << 16));
     if (id == 9999) {
         id = -1;
     }
@@ -1801,8 +1801,8 @@ void edpartSetSoundControl(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
     int j;
 
     edpart_soundcontrol_menu = NULL;
-    slot = item->uval >> 16;
-    control = item->uval - (slot << 16);
+    slot = (unsigned int)(item->uval >> 16);
+    control = (int)(item->uval - (slot << 16));
     if (edpart_nearest_type != NULL) {
         if (control == 9999) {
             edpart_nearest_type->sound_type[slot] = -1;
@@ -1931,7 +1931,7 @@ void edpartSoundXMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     char title[16];
 
     if (edpart_nearest_type != NULL) {
-        sprintf(title, "Sound %d Menu", item->uval + 1);
+        sprintf(title, "Sound %d Menu", (int)(item->uval + 1));
         edpart_soundx_menu = eduiMenuCreate(70, 70, 250, 300, ed_fnt, edpartCancelSoundXMenu, title);
         if (edpart_soundx_menu != NULL) {
             eduiMenuAddItem(edpart_soundx_menu, eduiItemSelCreate(item->uval, &edblack, 0, 0, edpartSoundIDMenu, "Sound ID..."));
@@ -3214,15 +3214,15 @@ void edpartInstanceFlagsMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int button
 void edpartSetDebris(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (edpart_nearest_type != NULL) {
         if (edpart_set_debris == 0) {
-            edpart_nearest_type->trail1_debris = item->uval;
+            edpart_nearest_type->trail1_debris = (int)item->uval;
         } else if (edpart_set_debris == 1) {
-            edpart_nearest_type->trail2_debris = item->uval;
+            edpart_nearest_type->trail2_debris = (int)item->uval;
         } else if (edpart_set_debris == 2) {
-            edpart_nearest_type->emitter_debris = item->uval;
+            edpart_nearest_type->emitter_debris = (int)item->uval;
         } else if (edpart_set_debris == 3) {
-            edpart_nearest_type->impact_debris = item->uval;
+            edpart_nearest_type->impact_debris = (int)item->uval;
         } else if (edpart_set_debris == 4) {
-            edpart_nearest_type->die_debris = item->uval;
+            edpart_nearest_type->die_debris = (int)item->uval;
         }
     }
 }
@@ -3296,7 +3296,7 @@ void edpartDebrisLevelList(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
 // FUNCTION: BIONICLE 0x50b920
 void edpartSetPart(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (edpart_nearest_type != NULL && edpart_set_part == 5) {
-        edpart_nearest_type->impact_part = item->uval;
+        edpart_nearest_type->impact_part = (int)item->uval;
     }
 }
 

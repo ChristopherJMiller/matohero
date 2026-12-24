@@ -11,7 +11,7 @@ extern "C" {
 
 /* game/credits.cpp (PS2: Bionicle.ps2/credits.cpp; PC 0x41d370-0x41d750). */
 
-extern int DAT_00648c40;
+extern bh_intptr_t DAT_00648c40;
 extern float FRAMETIME;
 extern NUPAD *jpad[2];
 #define TheCredits ((Credits *)DAT_00648c40)
@@ -95,7 +95,7 @@ void Credits::Process(gamepad_s *GamePad, NUPAD **Pad) {
 // FUNCTION: BIONICLE 0x41d690
 Credits::Credits(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     Type = TT_CREDITS;
-    DAT_00648c40 = (int)this;
+    DAT_00648c40 = (bh_intptr_t)this;
     MAX_CREDITS = 1000;
     m_TimePassed = 0.0f;
     m_ScrollSpeed = 50.0f;

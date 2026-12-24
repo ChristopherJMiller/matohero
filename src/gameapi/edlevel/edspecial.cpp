@@ -327,7 +327,7 @@ static void cbCreateObjectList(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
     if (submenu) {
         eduiMenuAddItem(submenu, eduiItemSelCreate(-1, &EdLevelAttr, 0, 0, cbSelectObjectName, "None"));
         for (obj = (EditorObject *)helper->GetNextObject(NULL); obj != NULL; obj = (EditorObject *)helper->GetNextObject(obj)) {
-            eduiMenuAddItem(submenu, eduiItemSelCreate((unsigned int)obj, &EdLevelAttr, 0, 0, cbSelectObjectName, obj->GetName()));
+            eduiMenuAddItem(submenu, eduiItemSelCreate((bh_uintptr_t)obj, &EdLevelAttr, 0, 0, cbSelectObjectName, obj->GetName()));
         }
         submenu->locked |= 1;
         eduiMenuAttach(menu, submenu);
@@ -346,7 +346,7 @@ static void cbCreateObjectTypeList(EDUIMENU *menu, EDUIITEM *item, unsigned int 
     if (submenu) {
         eduiMenuAddItem(submenu, eduiItemSelCreate(-1, &EdLevelAttr, 0, 0, cbSelectObjectName, "None"));
         for (i = 0; i < theEditorObjectHelper.NumHelpers; i++) {
-            eduiMenuAddItem(submenu, eduiItemSelCreate((unsigned int)theEditorObjectHelper.Helpers[i], &EdLevelAttr, 0, 0, cbCreateObjectList, theEditorObjectHelper.Names[i]));
+            eduiMenuAddItem(submenu, eduiItemSelCreate((bh_uintptr_t)theEditorObjectHelper.Helpers[i], &EdLevelAttr, 0, 0, cbCreateObjectList, theEditorObjectHelper.Names[i]));
         }
         submenu->locked |= 1;
         eduiMenuAttach(menu, submenu);
@@ -374,7 +374,7 @@ void EdObjectNameControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) 
     pObject = Object;
     NuStrCpy(text, Ref->Name);
     NuStrCat(text, " \"%s\"");
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreateObjectTypeList, text));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreateObjectTypeList, text));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderObjectNameControl;
 }

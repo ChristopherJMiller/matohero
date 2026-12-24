@@ -105,7 +105,7 @@ struct WaterArc {
     int FindTargets();
     int Process();
     void Render();
-    int RemoveDependancies(int DepType, int Id);
+    int RemoveDependancies(int DepType, bh_intptr_t Id);
 };
 
 extern VARIPTR *DAT_0064ecd0;
@@ -121,7 +121,7 @@ struct WaterWeaponArc : Thing {
     WaterWeaponArc(VARIPTR *Buffer, VARIPTR *BufferEnd);
     virtual ~WaterWeaponArc() {
     }
-    virtual int RemoveDependancies(int DepType, int Id);
+    virtual int RemoveDependancies(int DepType, bh_intptr_t Id);
     virtual void Process(gamepad_s *GamePad, NUPAD **Pad);
     virtual int IsPointCloseToArc(VuVec &rVec, float fRange) {
         return 0;

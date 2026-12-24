@@ -20,10 +20,10 @@ typedef struct nurndrqcmdmtx_s {
 typedef struct nurndrqvbvtbl_s {
     void *QueryInterface;
     void *AddRef;
-    unsigned long(__stdcall *Release)(void *self);
+    bh_ulong32_t(__stdcall *Release)(void *self);
     void *unknown_0c[(0x2c - 0x0c) / 4];
-    long(__stdcall *Lock)(void *self, unsigned int offset, unsigned int size, void **data, unsigned int flags);
-    long(__stdcall *Unlock)(void *self);
+    bh_long32_t(__stdcall *Lock)(void *self, unsigned int offset, unsigned int size, void **data, unsigned int flags);
+    bh_long32_t(__stdcall *Unlock)(void *self);
 } NURNDRQVBVTBL;
 
 typedef struct nurndrqvbobj_s {
@@ -90,7 +90,7 @@ VARIPTR nurndrq_cmd_ptr;
 VARIPTR *nurndrq_cmd_buff;
 
 // GLOBAL: BIONICLE 0x348f840
-unsigned int nurndrq_cmd_mem;
+bh_uintptr_t nurndrq_cmd_mem;
 
 // GLOBAL: BIONICLE 0x348f854
 unsigned int nurndrq_cmd_first;
@@ -192,7 +192,7 @@ void NuRndrBegin2d(int primtype, int format, NUMTL *mtl) {
     cmd->primtype = primtype;
     cmd->hdr.type = 4;
     cmd->nverts = 0;
-    cmd->first = (nurndrq_vb[0].ptr - nurndrq_vb[0].base) / nurndrq_vb[0].stride;
+    cmd->first = (int)((nurndrq_vb[0].ptr - nurndrq_vb[0].base) / nurndrq_vb[0].stride);
     if (mtl != NULL) {
         cmd->mtl = mtl;
     } else {
@@ -226,7 +226,7 @@ void NuRndrBegin3d(int primtype, int format, NUMTL *mtl, NUMTX *mtx) {
     cmd->primtype = primtype;
     cmd->hdr.type = 4;
     cmd->nverts = 0;
-    cmd->first = (nurndrq_vb[1].ptr - nurndrq_vb[1].base) / nurndrq_vb[1].stride;
+    cmd->first = (int)((nurndrq_vb[1].ptr - nurndrq_vb[1].base) / nurndrq_vb[1].stride);
     if (mtl != NULL) {
         cmd->mtl = mtl;
     } else {
@@ -393,7 +393,7 @@ void NuRndrQueueDrawList(NURNDRQCMD *head, NURNDRQCMD *last, int stream) {
         nurndrq_need_identity = 1;
         return;
     }
-    nverts = (nurndrq_vb[stream].ptr - nurndrq_vb[stream].base) / nurndrq_vb[stream].stride;
+    nverts = (int)((nurndrq_vb[stream].ptr - nurndrq_vb[stream].base) / nurndrq_vb[stream].stride);
     if (nverts == 0) {
         return;
     }

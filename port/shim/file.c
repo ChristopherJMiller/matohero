@@ -100,7 +100,7 @@ HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_ATT
     }
     if (fd < 0) {
         bh_last_error = error_from_errno(errno);
-        bh_port_log("CreateFileA(\"%s\", %#lx, %lu) -> \"%s\": %s", name, access, disposition, native,
+        bh_port_log("CreateFileA(\"%s\", %#x, %u) -> \"%s\": %s", name, access, disposition, native,
                     strerror(errno));
         return INVALID_HANDLE_VALUE;
     }
@@ -115,7 +115,7 @@ HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD share, LPSECURITY_ATT
     /* As Windows: success, with ERROR_ALREADY_EXISTS when CREATE_ALWAYS or OPEN_ALWAYS found it. */
     bh_last_error = existed && (disposition == CREATE_ALWAYS || disposition == OPEN_ALWAYS) ? ERROR_ALREADY_EXISTS
                                                                                             : ERROR_SUCCESS;
-    BH_STUB("(\"%s\", %#lx, %lu) -> \"%s\" = %p", name, access, disposition, native, (void *)f);
+    BH_STUB("(\"%s\", %#x, %u) -> \"%s\" = %p", name, access, disposition, native, (void *)f);
     return &f->h;
 }
 
@@ -282,7 +282,7 @@ DWORD WINAPI GetFileAttributesA(LPCSTR name) {
     if (access(native, W_OK) != 0) {
         attributes |= FILE_ATTRIBUTE_READONLY;
     }
-    BH_STUB("(\"%s\") -> \"%s\" = %#lx", name, native, attributes);
+    BH_STUB("(\"%s\") -> \"%s\" = %#x", name, native, attributes);
     return attributes;
 }
 

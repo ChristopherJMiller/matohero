@@ -1,12 +1,15 @@
 /* <windows.h> for the Linux build (docs/linux.md 3.1, 3.2): the Win32 types, constants and functions
  * the game uses, and nothing else. The 2003 Platform SDK headers are not used on Linux; the
- * functions are port/shim's. Types keep Windows' definitions (DWORD is unsigned long, HRESULT long),
- * which on i686 Linux have Windows' sizes, so the source's mix of DWORD and unsigned long means
- * what it did; a 64-bit port would make them fixed-size (docs/linux.md 6). */
+ * functions are port/shim's. The Win32 types have Windows' sizes on every target: DWORD, LONG, ULONG
+ * and HRESULT are int-based (Windows has them long, which LP64 would make 8 bytes; on i686 the same
+ * size), the _PTR types pointer-sized (docs/64bit.md 3.4). Where the source declares one function
+ * with DWORD in one place and unsigned long in another, the two now differ in C++ and are made to
+ * agree under #ifndef _MSC_VER. */
 #ifndef BH_PORT_WINDOWS_H
 #define BH_PORT_WINDOWS_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 #include <wchar.h>
 
@@ -39,12 +42,12 @@ typedef char bh_windows_h_ilp32[sizeof(long) == 4 && sizeof(void *) == 4 ? 1 : -
 /* Base types (windef.h, winnt.h, basetsd.h), as Win32 has them. */
 typedef unsigned char BYTE;
 typedef unsigned short WORD;
-typedef unsigned long DWORD;
+typedef unsigned int DWORD;
 typedef int BOOL;
 typedef unsigned int UINT;
 typedef int INT;
-typedef long LONG;
-typedef unsigned long ULONG;
+typedef int LONG;
+typedef unsigned int ULONG;
 typedef short SHORT;
 typedef unsigned short USHORT;
 typedef char CHAR;
@@ -54,11 +57,11 @@ typedef wchar_t WCHAR; /* wchar_t is 4 bytes on Linux: only WMI's strings use it
 typedef long long LONGLONG;
 typedef unsigned long long ULONGLONG;
 typedef unsigned long long DWORDLONG;
-typedef long HRESULT;
+typedef int HRESULT;
 typedef long LONG_PTR;
 typedef unsigned long ULONG_PTR;
-typedef int INT_PTR;
-typedef unsigned int UINT_PTR;
+typedef intptr_t INT_PTR;
+typedef uintptr_t UINT_PTR;
 typedef unsigned long DWORD_PTR;
 typedef ULONG_PTR SIZE_T;
 typedef UINT_PTR WPARAM;
@@ -173,7 +176,7 @@ typedef struct tagSIZE {
 
 /* GUIDs (guiddef.h). */
 typedef struct _GUID {
-    unsigned long Data1;
+    unsigned int Data1;
     unsigned short Data2;
     unsigned short Data3;
     unsigned char Data4[8];
@@ -211,7 +214,7 @@ inline int IsEqualGUID(REFGUID a, REFGUID b) {
 #define SUCCEEDED(hr) (((HRESULT)(hr)) >= 0)
 #define FAILED(hr) (((HRESULT)(hr)) < 0)
 #define MAKE_HRESULT(sev, fac, code) \
-    ((HRESULT)(((unsigned long)(sev) << 31) | ((unsigned long)(fac) << 16) | ((unsigned long)(code))))
+    ((HRESULT)(((unsigned int)(sev) << 31) | ((unsigned int)(fac) << 16) | ((unsigned int)(code))))
 #define S_OK ((HRESULT)0L)
 #define S_FALSE ((HRESULT)1L)
 #define E_FAIL ((HRESULT)0x80004005L)

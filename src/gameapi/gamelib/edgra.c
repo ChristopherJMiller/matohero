@@ -488,14 +488,14 @@ void edgraInitAllClumps(void) {
 /* The base instance (the object type new clumps are made of) is chosen in the menu. */
 // FUNCTION: BIONICLE 0x51d290
 static void edgracbSetInstanceType(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    edgra_instance_type = item->uval;
+    edgra_instance_type = (int)item->uval;
 }
 
 /* Changes the nearest clump's instance. */
 // FUNCTION: BIONICLE 0x51d2a0
 static void edgracbChangeInstanceType(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     if (edgra_nearest != -1) {
-        GrassClumps[edgra_nearest].id = item->uval;
+        GrassClumps[edgra_nearest].id = (int)item->uval;
         edgraInitAllClumps();
     }
 }
@@ -888,7 +888,7 @@ static void edgracbClumpPropertiesMenu(EDUIMENU *menu, EDUIITEM *item, unsigned 
 
 // FUNCTION: BIONICLE 0x51e340
 static void edgracbSetClumpMode(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    edgra_editormode = item->uval;
+    edgra_editormode = (int)item->uval;
     if (edgra_nearest != -1) {
         GrassClumps[edgra_nearest].mode = item->uval;
     }
@@ -930,7 +930,7 @@ static void edgracbClumpModeMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int bu
 
 // FUNCTION: BIONICLE 0x51e560
 static void edgracbSetDpadMode(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    edgra_dpadmode = item->uval;
+    edgra_dpadmode = (int)item->uval;
 }
 
 // FUNCTION: BIONICLE 0x51e570
@@ -1560,7 +1560,7 @@ void edgraSortVectorBuffer(int ix) {
             size = GrassClumps[ix].num * sizeof(NUVEC);
             NuMemMove(temp_stack, GrassClumps[ix].vector_stack, size);
             next = GrassClumps[ix].vector_stack + GrassClumps[ix].num;
-            NuMemMove(GrassClumps[ix].vector_stack, next, (char *)edgra_free_vecbuffer - (char *)next);
+            NuMemMove(GrassClumps[ix].vector_stack, next, (int)((char *)edgra_free_vecbuffer - (char *)next));
             NuMemMove((char *)edgra_free_vecbuffer - size, temp_stack, size);
             edgra_last_clump_in_buffer = ix;
             for (i = 0; i < EDGRA_MAX_CLUMPS; i++) {

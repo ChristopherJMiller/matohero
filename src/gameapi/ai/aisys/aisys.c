@@ -1142,7 +1142,7 @@ float AIPathNodeDistanceToPathNode(AIPATH *path, int fromix, int toix, int srout
         fromnode->distances[0] = 0.0f;
         pdist = &fromnode->distances[0];
     }
-    nodeix = fromnode - path->nodes;
+    nodeix = (int)(fromnode - path->nodes);
     node = fromnode;
     if (sroute_ix != 255) {
         sroute = &path->specialroutes[sroute_ix];
@@ -1323,7 +1323,7 @@ AIPATHCNX *AIPAthFindPathCnx(AISYS *aisys, AIPATH *path, char *from, char *to, i
         nodefrom = AIPathFindNode(aisys, path, from);
         nodeto = AIPathFindNode(aisys, path, to);
         if (nodefrom != NULL && nodeto != NULL && nodefrom != nodeto) {
-            toix = nodeto - path->nodes;
+            toix = (int)(nodeto - path->nodes);
             for (i = 0; i < nodefrom->ncnx; i++) {
                 if (nodefrom->cnxs[i]->ix[0] == toix) {
                     *dir = 1;
@@ -1352,7 +1352,7 @@ void AIPathNodeUpdatePos(AISYS *aisys, AIPATH *path, AIPATHNODE *node1) {
     NUINSTANIM *instanim;
 
     if (node1->on_platform) {
-        ix = node1 - path->nodes;
+        ix = (int)(node1 - path->nodes);
         if (!(path->updatedpos[ix / 8] & (1 << (ix % 8)))) {
             path->updatedpos[ix / 8] |= 1 << (ix % 8);
             if (node1->flags & 4) {
@@ -1906,7 +1906,7 @@ static AIPATHCNX *GetNextConnection(AIPACKET *ai, int *dir) {
     }
     fromix = ai->pathinfo.cnx->ix[ai->pathinfo.dir == 0];
     fromnode = &ai->pathinfo.path->nodes[fromix];
-    goalix = ai->goalnode - ai->pathinfo.path->nodes;
+    goalix = (int)(ai->goalnode - ai->pathinfo.path->nodes);
     cnxix = ai->pathinfo.path->routes[fromix][goalix];
     if (cnxix < fromnode->ncnx) {
         nextcnx = fromnode->cnxs[cnxix];
@@ -3561,12 +3561,12 @@ static int AISysCharacterTestPathCnx(AISYS *aisys, APIOBJECT *apiobj, AIPACKET *
                     ai->pathinfo.dist = rotdp.z / cnx->xzdist;
                     ai->pathinfo.width = rotdp.x;
                     ai->pathpos = apiobj->pos;
-                    ix = node1 - path->nodes;
+                    ix = (int)(node1 - path->nodes);
                     path->current_occupied[ix / 8] |= 1 << (ix % 8);
                     ai->insidenodeix = ix;
                     result = NuVecXZDistSqr(&apiobj->pos, &node2->p, &dp);
                     if (r2 * r2 >= result) {
-                        ix = node2 - path->nodes;
+                        ix = (int)(node2 - path->nodes);
                         path->current_occupied[ix / 8] |= 1 << (ix % 8);
                         ai->insidenodeix = ix;
                     }

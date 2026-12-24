@@ -169,7 +169,7 @@ static int cbRenderBitControl(EDUIMENU *menu, EDUIITEM *item, int x, int y, int 
 void EdBitToggleControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     pRef = Ref;
     pObject = Object;
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreateBitFlagList, Ref->Name));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreateBitFlagList, Ref->Name));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderBitControl;
 }
@@ -226,7 +226,7 @@ static int cbRenderIntControl(EDUIMENU *menu, EDUIITEM *item, int x, int y, int 
 void EdIntControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     pRef = Ref;
     pObject = Object;
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreateIntSlider, Ref->Name));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreateIntSlider, Ref->Name));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderIntControl;
 }
@@ -258,7 +258,7 @@ static void cbCreateFloatSlider(EDUIMENU *menu, EDUIITEM *item, unsigned int but
     submenu = eduiMenuCreate(menu->x + 10, menu->y + 10, 180, 250, EdLevelFnt, cbEdLevelDestroy, "Float Control");
     if (submenu) {
         control->pRef->GetMemberData(control->pObject, EdType_Float, &val, 0);
-        eduiMenuAddItem(submenu, eduiItemSliderCreate((unsigned int)control, &EdLevelAttr, 0, cbEdControlSetSliderFloat,
+        eduiMenuAddItem(submenu, eduiItemSliderCreate((bh_uintptr_t)control, &EdLevelAttr, 0, cbEdControlSetSliderFloat,
                                                       control->Start, control->Range, val, item->txt));
         submenu->locked = 1;
         eduiMenuAttach(menu, submenu);
@@ -283,7 +283,7 @@ static int cbRenderFloatControl(EDUIMENU *menu, EDUIITEM *item, int x, int y, in
 void EdFloatControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     pRef = Ref;
     pObject = Object;
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreateFloatSlider, Ref->Name));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreateFloatSlider, Ref->Name));
     eduiItemSliderSetGranularity(edui_last_item, 1.0f);
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderFloatControl;
@@ -314,7 +314,7 @@ void EdVectorControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     NuStrCpy(text, Ref->Name);
     // STRING: BIONICLE 0x5dbc58
     NuStrCat(text, " (%.2f,%.2f,%.2f)");
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, NULL, text));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, NULL, text));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderVectorControl;
 }
@@ -355,7 +355,7 @@ void EdMatrixControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     pObject = Object;
     NuStrCpy(text, Ref->Name);
     NuStrCat(text, " (%.2f,%.2f,%.2f)");
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, NULL, text));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, NULL, text));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderMatrixControl;
 }
@@ -415,7 +415,7 @@ void EdStringControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Object) {
     if (Ref->Id == EdType_String) {
         Ref->GetMemberData(Object, EdType_String, text, 0);
     }
-    eduiMenuAddItem(menu, eduiItemTextPickCreate((unsigned int)this, &EdLevelAttr, cbSetTextStringControl, Ref->Name));
+    eduiMenuAddItem(menu, eduiItemTextPickCreate((bh_uintptr_t)this, &EdLevelAttr, cbSetTextStringControl, Ref->Name));
     NuStrCpy(((EDUIITEM_TEXTPICK *)edui_last_item)->buff, text);
     ((EDUIITEM_TEXTPICK *)edui_last_item)->maxlen = (short)Ref->Size;
     edui_last_item->text_alignment = 0;
@@ -435,7 +435,7 @@ static void cbSelectSpecialObject(EDUIMENU *menu, EDUIITEM *item, unsigned int b
     NUHSPECIAL obj;
 
     if (edSpecilObjectControl) {
-        NuGScnGetSpecial(&obj, theLevelEditor.Scene, item->uval);
+        NuGScnGetSpecial(&obj, theLevelEditor.Scene, (int)item->uval);
         edSpecilObjectControl->pRef->SetMemberData(edSpecilObjectControl->pObject, EdType_NuHSpecial, &obj, 0);
     }
 }
@@ -490,7 +490,7 @@ void EdSpecialObjectControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *Objec
     NuStrCpy(text, Ref->Name);
     // STRING: BIONICLE 0x5dbcb0
     NuStrCat(text, " \"%s\"");
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreateSpecialObjectList, text));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreateSpecialObjectList, text));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderSpecialObjectControl;
 }
@@ -597,7 +597,7 @@ static void cbSelectSceneSpecialObjectName(EDUIMENU *menu, EDUIITEM *item, unsig
         if (item->uval == -1) {
             edSpecialObjectNameControl->SetVal("");
         } else {
-            NuGScnGetSpecial(&sph, theLevelEditor.Scene, item->uval);
+            NuGScnGetSpecial(&sph, theLevelEditor.Scene, (int)item->uval);
             edSpecialObjectNameControl->SetVal(NuSpecialGetName(&sph));
         }
     }
@@ -708,7 +708,7 @@ void EdSpecialObjectNameControl::AddMenuItem(EDUIMENU *menu, EdRef *Ref, void *O
     pObject = Object;
     NuStrCpy(text, Ref->Name);
     NuStrCat(text, " \"%s\"");
-    eduiMenuAddItem(menu, eduiItemSelCreate((unsigned int)this, &EdLevelAttr, 0, 0, cbCreateSpecialObjectChoiceList, text));
+    eduiMenuAddItem(menu, eduiItemSelCreate((bh_uintptr_t)this, &EdLevelAttr, 0, 0, cbCreateSpecialObjectChoiceList, text));
     edui_last_item->text_alignment = 0;
     edui_last_item->Render = cbRenderSpecialObjectNameControl;
 }

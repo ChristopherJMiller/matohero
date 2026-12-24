@@ -262,7 +262,7 @@ void ResetGameThings() {
 }
 
 // FUNCTION: BIONICLE 0x4ad130
-int RemoveDependanciesThings(int DepType, int Id) {
+int RemoveDependanciesThings(int DepType, bh_intptr_t Id) {
     int Success;
     int i;
 
@@ -430,8 +430,8 @@ static void cbEdTrackCancel(EDUIMENU *menu, EDUIMENU *parent) {
 
 // FUNCTION: BIONICLE 0x4ad610
 static void cbEdTimingSelect(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    TimeBarMode = item->uval;
-    tbThingIx = item->uval - 2;
+    TimeBarMode = (int)item->uval;
+    tbThingIx = (int)(item->uval - 2);
     eduiMenuDestroy(menu);
     edTimingMenu = NULL;
 }

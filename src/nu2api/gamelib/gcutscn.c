@@ -1930,7 +1930,7 @@ instNUGCUTSCENE *instNuGCutSceneCreate(NUGCUTSCENE *cutscene, NUGSCN *gscene, st
             }
             active_cutscene_instances = icutscene;
         }
-        icutscene->MemSize = buff->intaddr - (int)icutscene;
+        icutscene->MemSize = (int)(buff->intaddr - (bh_uintptr_t)icutscene);
         NuThreadEnableThreadSwap();
     }
     return icutscene;
@@ -2722,7 +2722,7 @@ NUGCUTSCENE *NuGCutSceneLoad(char *fname, VARIPTR *buff, VARIPTR *endbuff, int s
     VARIPTR vp;
     int size;
 
-    size = endbuff->intaddr - buff->intaddr;
+    size = (int)(endbuff->intaddr - buff->intaddr);
     strcpy(filename, fname);
     buff->intaddr = (buff->intaddr + 0xf) & ~0xf;
     fsize = NuFileLoadBuffer(filename, buff->voidptr, size);

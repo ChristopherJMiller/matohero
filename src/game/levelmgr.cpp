@@ -154,7 +154,7 @@ struct CsmVtable {
         _d[14] = _s[14]; \
         _d[15] = _s[15]; \
     } while (0)
-inline void *operator new(unsigned int, void *p) throw() {
+inline void *operator new(size_t, void *p) throw() {
     return p;
 }
 #define LEV ((leveldata_s *)DAT_006509e8)
@@ -2071,7 +2071,7 @@ void LevelManager::FindReflectionBoxes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     ReflectionBoxes = (NUHSPECIAL *)((Buffer->intaddr + 3) & ~3);
     // STRING: BIONICLE 0x5d3a78
     NumReflectionBoxes = NuSpecialFindMulti(LEV->Scene, ReflectionBoxes, "ReflectionBox", 1024, 0);
-    Buffer->intaddr = (unsigned int)ReflectionBoxes + NumReflectionBoxes * sizeof(NUHSPECIAL);
+    Buffer->intaddr = (bh_uintptr_t)ReflectionBoxes + NumReflectionBoxes * sizeof(NUHSPECIAL);
     ReflectionAAMin = (VuVec *)((Buffer->intaddr + 15) & ~15);
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
     Buffer->intaddr += NumReflectionBoxes * sizeof(VuVec);
@@ -6398,7 +6398,7 @@ int LevelManager::IsGamePadAbility(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int R
 
     UseFlag = GamePad->SpecialAbilityDB;
     if (Seg != NULL && Seg->MagnetLocIx != -1) {
-        if (Seg->MagnetMode == 0 && DAT_00652cbc->AbilityTargetId == (int)Seg && UseFlag != 0 &&
+        if (Seg->MagnetMode == 0 && DAT_00652cbc->AbilityTargetId == (bh_intptr_t)Seg && UseFlag != 0 &&
             DAT_00652cbc->CurrentCharacterSlot == Seg->SegColour) {
             MagnetFadeMode = 1;
             Seg->MagnetMode = 1;
@@ -6406,8 +6406,8 @@ int LevelManager::IsGamePadAbility(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int R
         UseFlag = 0;
         if (Seg->MagnetMode != 0) {
             if (Seg->MagnetMode < 3) {
-                DAT_00652cbc->ForcedTargetId = (int)Seg;
-                if (DAT_00652cbc->AbilityTargetId == (int)Seg) {
+                DAT_00652cbc->ForcedTargetId = (bh_intptr_t)Seg;
+                if (DAT_00652cbc->AbilityTargetId == (bh_intptr_t)Seg) {
                     DAT_00652cbc->InhibitCharacterChange = 2;
                 } else {
                     Seg->MagnetMode = 0;
@@ -6437,7 +6437,7 @@ int LevelManager::IsGamePadAbilityDB(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int
 
     UseFlag = GamePad->SpecialAbility;
     if (Seg != NULL && Seg->MagnetLocIx != -1) {
-        if (Seg->MagnetMode == 0 && DAT_00652cbc->AbilityTargetId == (int)Seg && GamePad->SpecialAbilityDB != 0 &&
+        if (Seg->MagnetMode == 0 && DAT_00652cbc->AbilityTargetId == (bh_intptr_t)Seg && GamePad->SpecialAbilityDB != 0 &&
             DAT_00652cbc->CurrentCharacterSlot == Seg->SegColour) {
             MagnetFadeMode = 1;
             Seg->MagnetMode = 1;
@@ -6445,8 +6445,8 @@ int LevelManager::IsGamePadAbilityDB(gamepad_s *GamePad, PUZZLESEGMENT *Seg, int
         UseFlag = 0;
         if (Seg->MagnetMode != 0) {
             if (Seg->MagnetMode < 3) {
-                DAT_00652cbc->ForcedTargetId = (int)Seg;
-                if (DAT_00652cbc->AbilityTargetId == (int)Seg) {
+                DAT_00652cbc->ForcedTargetId = (bh_intptr_t)Seg;
+                if (DAT_00652cbc->AbilityTargetId == (bh_intptr_t)Seg) {
                     DAT_00652cbc->InhibitCharacterChange = 2;
                 } else {
                     Seg->MagnetMode = 0;
