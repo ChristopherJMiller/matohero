@@ -548,6 +548,28 @@ char *apitxt_DELETECOMPLETE = "Delete complete";
 // STRING: BIONICLE 0x5ddcc8
 char *apitxt_NOTENOUGHSPACE = "Insufficient drive space to save games.";
 
+#ifdef __clang__
+/* A menu type's remembered cursor, as NewMenu reads it. An enter function can back out of the menu it
+ * is called for (MenuEnterStartNewGame's BackupMenu), and NewMenu then reads MenuInfo[-1]'s memory_x
+ * and memory_y: in the original the 4 bytes at 0x6093b8, apitxt_NOTENOUGHSPACE, the pointer just before
+ * the array (and 4 bytes of padding), its low half memory_x and its high half memory_y. The port
+ * builds take the same halves of the same pointer (docs/linux.md 1.22). */
+static short MenuMemory(int m, int high) {
+    bh_uintptr_t bits;
+
+    if (m == -1) {
+        bits = (bh_uintptr_t)apitxt_NOTENOUGHSPACE;
+        return (short)(high ? bits >> 16 : bits);
+    }
+    return high ? MenuInfo[m].memory_y : MenuInfo[m].memory_x;
+}
+#define MENU_MEMORY_X(m) MenuMemory((m), 0)
+#define MENU_MEMORY_Y(m) MenuMemory((m), 1)
+#else
+#define MENU_MEMORY_X(m) (MenuInfo[(m)].memory_x)
+#define MENU_MEMORY_Y(m) (MenuInfo[(m)].memory_y)
+#endif
+
 // FUNCTION: BIONICLE 0x521d90
 void MenuSmartTextEx(unsigned char *txt, float x, float y, float z, float scalex, float scaley, float scalez, int align, unsigned char r, unsigned char g, unsigned char b, float maxwidth, int maxlines, MESSAGEBOX *messagebox, int dummy, int alpha) {
     float sx;
@@ -721,8 +743,8 @@ MENU *NewMenu(int menucode, int y, int level) {
         if (MenuInfo[menu->menu].enterfn != NULL) {
             MenuInfo[menu->menu].enterfn(menu);
         }
-        if (MenuInfo[menu->menu].memory_x != -1) {
-            menu->x = MenuInfo[menu->menu].memory_x;
+        if (MENU_MEMORY_X(menu->menu) != -1) {
+            menu->x = MENU_MEMORY_X(menu->menu);
         }
         if (menu->x < menu->x_min) {
             menu->x = menu->x_min;
@@ -740,8 +762,8 @@ MENU *NewMenu(int menucode, int y, int level) {
             menu->itemwait_menu = -1;
             return menu;
         }
-        if (MenuInfo[menu->menu].memory_y != -1) {
-            menu->y = MenuInfo[menu->menu].memory_y;
+        if (MENU_MEMORY_Y(menu->menu) != -1) {
+            menu->y = MENU_MEMORY_Y(menu->menu);
         }
         if (menu->y < menu->y_min) {
             menu->y = menu->y_min;

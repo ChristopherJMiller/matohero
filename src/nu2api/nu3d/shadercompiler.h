@@ -15,6 +15,12 @@
 /* The character class table the lexer uses (shader_lexical.cpp, 0x594060). */
 void ShaderLexicalClassesInit(void);
 
+#ifdef __clang__
+/* A character's entry in that table where the original's layout has it, the bytes before the table
+ * included (port builds; shader_lexical.cpp, docs/linux.md 1.22). */
+signed char *ShaderLexicalClassEntry(int c);
+#endif
+
 /* A piece of the shader source: not terminated. */
 struct ShaderLexicalSlice {
     const char *text;

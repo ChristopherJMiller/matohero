@@ -393,7 +393,9 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   `Crc16` of a shader key in the original uses 226's entry with its low byte 4 (0x...04 instead of the
   table's value). In either clang build the write hit whatever the linker put there (in ours, not the CRC
   table). **Fixed in L4** (`#ifndef _MSC_VER`): the Linux build writes that byte of `crc16_table[226]`, so
-  the shader keys are the original's. Only `NuShaderObjectKeyGenerate` uses `Crc16`.
+  the shader keys are the original's. Only `NuShaderObjectKeyGenerate` uses `Crc16`. Since oob1 (1.22) both
+  port builds (`#ifdef __clang__`, the clang-cl exe too) read and write every entry before the table where the
+  original has it, through `ShaderLexicalClassEntry`, this write included.
 - PCInitGraphicsCaps clears 0x98 bytes from `pc_hw_feature_5` (clang: `-Wfortify-source`). That works
   because of the ordered `.bhf` sections, as on Windows.
 - `va_start` after a promoted parameter (nusound.cpp, dsplay_bink.cpp; `-Wvarargs`): undefined by the
@@ -861,7 +863,81 @@ recordings tried.
     handler printed it, so a closed group counts as an operator in the original and not on Linux. The read the
     replay met (an operator after a closed group) comes out the same: the group's precedence, 10, is above
     every operator's; only an operand right after `)`, which no well-formed condition has, would take another
-    branch). Not changed here; candidates for seams.
+    branch). Not changed here; candidates for seams. **Since oob1 (1.22)** the port builds read what the original
+    reads at all four (the volume within the range 1.22 gives), and the bounds build reports only the first group.
+
+### 1.22 The original's values for its out-of-bounds reads (oob1)
+
+The four reads of 1.21's second group, each now given the original's value behind `#ifdef __clang__` (both
+port builds; the MSVC exe is unchanged, `tools/gate.py --same-exe`). For each, the address the original reads
+comes from its layout: the `// GLOBAL:` addresses in the source (reccmp's names), the original exe's bytes there
+(its .data, or zero for .bss), and the original's code, searched for any reference to the bytes in question. Then
+the port reads the same variable, or the same constant, by an explicit lookup: no layout trick, so the reads are in
+bounds (the bounds build of 1.21 no longer reports them).
+
+- **`NuSoundSetStereoStreamVolume`** (nusound.cpp) guards only `vol > 0x3fff`, and a negative volume reads
+  `NuSound3VolumeTable` (0x34c62d0) 4 bytes a step backwards. Where it comes from (a probe build): not audio.c's
+  cross-fade, whose `Music.CurVol` is clamped to 1 before `1 - CurVol` is taken, but
+  `SoundManager::ProcessEvenWhenPaused` (soundmgr.cpp), which multiplies the music fader by `1 - ` the screen fade
+  (`DAT_0065173c`) each frame. `ProcessCustomFade` keeps the fade at 1 or under, but `LevelManager::Initialise`
+  sets it to 1.5 when it starts a front-end level (a held black), and the sound manager sees that before the next
+  `ProcessCustomFade`: the fader becomes -0.5 times its seek towards 1, and `SetMusicVolume` (audio.c) passes
+  16383 x the music volume x that. At the hub's start (hub1 at 58.2 s, pad1 at 56.0 s, whub2 at 80.8 s; at the title's
+  start before it no music is playing) the fader is -0.4286 with the music `MUSIC_ACTIVE` at volume 1: -7022, the only
+  negative volume in the recordings. That reads 0x34bf518, `_fparbuffers` + 0x838 (nufpar.c, 0x34bece0: the four
+  text parsers' 4 KB file buffers), so the original's value is no constant but the text the first parser last
+  read: the bytes `HEME` there, which as a float is 3284.3, so `SetVolume(3284)`, which DirectSound refuses (over
+  0): the stream keeps its volume. The Linux build read 0 there (whatever lay 28 KB before its own table) and set
+  the stream to full volume instead. The volume read depends on the player's music volume (0.5 reads -3511, still
+  the buffers; 0.4 reads -2808, the parsers' structs) and, through the fader's seek, on the frame times (the
+  replays' fixed step gives -0.4286; the range is 0 to -0.5). The fix: `NuSound3VolumeLevel` reads a negative
+  entry from the original's layout of nufpar.c's .bss (`NuFParOriginalBytes`: `_fparbuffers`, `old_line_pos` and 4
+  bytes of padding nothing refers to, `_fpars` (0x564 bytes each in both; its pointers are the port's own),
+  `fpars`, `fparbuffers`, `fnInterpreterError`), taken from the port's own variables, which hold the same text
+  (the same files, parsed in the same order), and converts it as the original's `__ftol` does (0x80000000 for a
+  NaN or out of range). So a volume from -7548 to -2068 gets the original's value: at music volume 1, a fader from
+  -0.126 to -0.461. Elsewhere in the 32 KB a fader of -0.5 can reach at music volume 1 (39 other globals of 15
+  files: nufile.c's last buffer and flags, the string banks, critical sections, thread and file handles, the pads,
+  the random seed, the trig caches; more with a music volume over 1 from an edited config) nothing is mapped: the
+  port takes 0 there (`SetVolume(0)`, full volume), which is what most of that memory reads as in the original
+  too (zeros, small integers and heap pointers are floats under 1), but not all of it (text, -1s). Mapping it would
+  take a seam in each of those files and still leave the pointers and handles the port's own. **A decision for
+  Chris** (the report).
+- **apimenu.c `NewMenu`**: `MenuEnterStartNewGame` backs out of the menu it is the enter function of
+  (`BackupMenu`, which sets that slot's `menu` to -1), and `NewMenu` then reads `MenuInfo[-1].memory_x` and
+  `memory_y` (`MENUFNINFO` is 0x1c bytes, the two shorts at 0x14 and 0x16): 0x6093b8 and 0x6093ba in the original,
+  which is `apitxt_NOTENOUGHSPACE` (0x6093b8, then 4 bytes of padding before `MenuInfo` at 0x6093c0; the exe's
+  bytes `c8 dc 5d 00 00 00 00 00 e8 03`). Not a constant: `LoadTCRStrings` (main.cpp) points it at
+  `PC_NOTENOUGHSPACE` in the TCR string table before the first menu, so memory_x is the low half of a heap
+  address and memory_y the high half, whatever they are on that machine (as on Linux, where it was other memory:
+  `dme_sy` and its neighbours). The port builds now take the same halves of the same pointer (`MenuMemory`,
+  through `MENU_MEMORY_X`/`_Y`, which are the plain array reads under MSVC). The result goes nowhere: the slot is
+  above the menu level after the back-out, and the next `NewMenu` there sets x and y before anything reads them.
+- **shader_lexical.cpp**, the closed-group marker `\x80` (`SHADER_IS_SPECIAL`, line 511 in hub1; also any other
+  character over 127, in the lexer and shader_dictionary.cpp's `IsSpecialToken`/`IsNumericToken`): the original
+  reads the bytes before its table (0x3533230): from -9 to -128 the high entries of `crc16_table` (0x3532e28,
+  [226] to [255]), constant once its static constructor has run, but for the low byte of [226], which
+  `ShaderLexicalClassesInit` sets to 4 (1.12) before any read; from -1 to -8 `crc16_table_init`, an empty object,
+  and its padding, zero. So `\x80` reads 4 (an operator) in the original. The port builds read and write every
+  entry through `ShaderLexicalClassEntry`, which returns the same bytes (crc16_table's own, and an 8-byte zero gap),
+  and 1.12's write is the same call now (in the clang-cl exe as well, which until now wrote the 4 into nutex.c's
+  `reserve_stack` + 0x3a0, 128 bytes before its own table, and kept the CRC table's value). As 1.21 found, the read the replay meets came out the same either way.
+- **d3dCalls.cpp `PCSetQualityLevel`** indexes its two `int[12]` tables (0x618c0c, 0x618c3c) with 26 - level,
+  and the level is config entry 9, the mouse sensitivity (0 to 9, so 26 to 17; 21 at 5, as in the replays). In the
+  original `pc_quality_table_a[i]` for i of 12 to 23 is `pc_quality_table_b[i - 12]` (30 at 21), and past
+  `pc_quality_table_b` (0x618c6c to `pc_vendor_id` at 0x618cc8) lie 0x5c bytes of .data that no code or data in
+  the exe refers to, constant: 12 shorts (512 down to 60), 12 floats (1/16 to 1/4), then 12, 0.32, 0.25, 1, 0 (so
+  `pc_quality_table_b[21]` is 1/13's bits, 1033734617). Our MSVC build has no such data (no code uses it). The
+  port builds read those bytes from the player's exe at build time (`pc_quality_after`, a tools/blobs.py blob, so
+  no unreferenced exe data is in the source: the maintainer's choice, 2026-12-24) and read
+  index i through `PCQualityTableEntry`, which walks table_a, table_b and the copy in the original's order, for
+  levels from -20 to 26; outside that (a level the game never writes) they take 0. Nothing reads
+  `pc_quality_float` or `pc_quality_value` (no reference in the exe but `PCSetQualityLevel`'s own writes).
+
+Checked: `tools/gate.py --same-exe --syntax64` passes (exact 6282, .text and .data the same, the 64-bit count at
+its baseline); the Linux and clang-cl builds build; hub1, pad1 and whub2 replay `IDENTICAL` on the Linux build
+(the stream's volume is not in the state line); a build of 1.21's bounds recipe replays hub1 `IDENTICAL` and
+reports only the first group's six places (lev.cpp, frontend.cpp, radar.cpp, numtl.c, GuiMaker.cpp).
 
 ## 2. Options per subsystem
 

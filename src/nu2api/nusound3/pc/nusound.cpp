@@ -962,6 +962,31 @@ extern "C" void NuSoundPauseStereoStream(int stereostream) {
     }
 }
 
+#ifdef __clang__
+extern "C" int NuFParOriginalBytes(long long offset, void *out, int n); /* nufpar.c */
+
+/* (int)NuSound3VolumeTable[index] as the original reads it. A negative volume (the music fader, which
+ * SoundManager multiplies by 1 - the screen fade, goes below 0 while the fade is over 1) gets past the
+ * guard below and reads 4 * -index bytes before the table (0x34c62d0). From -7548 to -2068 that is
+ * nufpar.c's .bss: from -7548 to -3453 its four file buffers (0x34bece0), the text the parsers last
+ * read, which the port's buffers hold as well; then its parsers. The port builds read those bytes;
+ * further from the table (other files' globals) they take 0, what most of it reads as in the original
+ * (docs/linux.md 1.22). Such a float can be anything: out of int's range or a NaN it converts to
+ * 0x80000000, as the original's __ftol makes it (DirectSound refuses that volume). */
+static int NuSound3VolumeLevel(int index) {
+    float f = 0.0f;
+
+    if (index >= 0) {
+        return (int)NuSound3VolumeTable[index];
+    }
+    NuFParOriginalBytes(0x34c62d0LL - 0x34bece0 + 4LL * index, &f, 4);
+    if (!(f >= -2147483648.0f && f < 2147483648.0f)) {
+        return -2147483647 - 1;
+    }
+    return (int)f;
+}
+#endif
+
 // FUNCTION: BIONICLE 0x572a30
 extern "C" void NuSoundSetStereoStreamVolume(int stereostream, int vol) {
     int index;
@@ -971,7 +996,11 @@ extern "C" void NuSoundSetStereoStreamVolume(int stereostream, int vol) {
         if (index > 0x3fff) {
             index = 0;
         }
+#ifdef __clang__
+        NuSound3StereoStreams[stereostream]->SetVolume(NuSound3VolumeLevel(index));
+#else
         NuSound3StereoStreams[stereostream]->SetVolume((int)NuSound3VolumeTable[index]);
+#endif
     }
 }
 

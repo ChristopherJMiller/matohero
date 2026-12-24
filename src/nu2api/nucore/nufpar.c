@@ -26,6 +26,50 @@ static int old_line_pos;
 // GLOBAL: BIONICLE 0x34c4280
 nufpcomfn *fnInterpreterError;
 
+#ifdef __clang__
+/* This file's .bss as the original lays it out (0x34bece0 to 0x34c4284: _fparbuffers, old_line_pos and
+ * 4 bytes of padding, _fpars, fpars, fparbuffers, fnInterpreterError), read from the port's variables:
+ * the n bytes from offset, each 0 outside the block (and in _fpars where NUFPAR is not the original's
+ * 0x564 bytes, as on 64-bit). Returns whether all were inside. Port builds: a negative volume reads
+ * here in the original (NuSoundSetStereoStreamVolume, nusound.cpp; docs/linux.md 1.22). */
+int NuFParOriginalBytes(long long offset, void *out, int n) {
+    static const struct {
+        int start;
+        int size;
+    } block[6] = {{0, 0x4000}, {0x4000, 4}, {0x4008, 0x1590}, {0x5598, 4}, {0x559c, 4}, {0x55a0, 4}};
+    const unsigned char *vars[6];
+    unsigned char *o = (unsigned char *)out;
+    long long at;
+    int inside = 1;
+    int i;
+    int b;
+
+    vars[0] = (const unsigned char *)_fparbuffers;
+    vars[1] = (const unsigned char *)&old_line_pos;
+    vars[2] = sizeof(_fpars) == 0x1590 ? (const unsigned char *)_fpars : NULL;
+    vars[3] = (const unsigned char *)&fpars; /* a pointer's low 4 bytes */
+    vars[4] = (const unsigned char *)&fparbuffers;
+    vars[5] = (const unsigned char *)&fnInterpreterError;
+    for (i = 0; i < n; i++) {
+        at = offset + i;
+        o[i] = 0;
+        if (at < 0 || at >= 0x55a4) {
+            inside = 0;
+            continue;
+        }
+        for (b = 0; b < 6; b++) {
+            if (at >= block[b].start && at < block[b].start + block[b].size) {
+                if (vars[b] != NULL) {
+                    o[i] = vars[b][at - block[b].start];
+                }
+                break;
+            }
+        }
+    }
+    return inside;
+}
+#endif
+
 // FUNCTION: BIONICLE 0x569fe0
 char NuGetChar(NUFPAR *fp) {
     int bytesread;

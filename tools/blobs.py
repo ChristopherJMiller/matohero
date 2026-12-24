@@ -35,6 +35,9 @@ BLOBS = [
     ("pc_effect_6_data", 0x5e8818, 0xaf4),
     ("sysfont", 0x611d90, 18736),
     ("nu_shader_source", 0x61a958, 116226),
+    # Unreferenced .data after pc_quality_table_b, which PCSetQualityLevel reads past its tables (port builds,
+    # docs/linux.md 1.22): 12 shorts and 17 floats.
+    ("pc_quality_after", 0x618c6c, 0x5c),
 ]
 
 

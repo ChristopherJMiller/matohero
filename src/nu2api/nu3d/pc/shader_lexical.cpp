@@ -11,10 +11,32 @@ extern "C" {
 signed char shader_lexical_table[128];
 }
 
-#define SHADER_CLASS(c) (shader_lexical_table[(c)])
+#ifdef __clang__
+/* The port builds read and write a character's entry where the original's layout has it, the bytes
+ * before the table included (ShaderLexicalClassEntry, below; docs/linux.md 1.12 and 1.22). */
+#define SHADER_CLASS(c) (*ShaderLexicalClassEntry(c))
 
-#ifndef _MSC_VER
 extern unsigned int crc16_table[256]; /* nushaderkey.cpp */
+
+/* The 8 bytes from crc16_table's end (0x3533228) to the table in the original: crc16_table_init
+ * (an empty object) and its padding, zero (.bss). */
+static signed char shader_lexical_gap[8];
+
+/* A character's class entry as the original's layout has it: the table for 0 to 127; for a character
+ * over 127 (a negative index), the byte as far before 0x3533230: from -1 to -8 the gap above, from -9
+ * to -128 the bytes of crc16_table[226] to [255] (0x3532e28 + 0x388 to + 0x3ff), the values its
+ * constructor wrote but for [226]'s low byte, the entry for \x80 that ClassesInit sets to 4. */
+signed char *ShaderLexicalClassEntry(int c) {
+    if (c >= 0) {
+        return &shader_lexical_table[c];
+    }
+    if (c >= -8) {
+        return &shader_lexical_gap[c + 8];
+    }
+    return (signed char *)crc16_table + 0x408 + c;
+}
+#else
+#define SHADER_CLASS(c) (shader_lexical_table[(c)])
 #endif
 
 /* The class bit for a digit, as an inline on the table entry (the original's movsx; shr; test al, 1). */
@@ -97,14 +119,10 @@ void ShaderLexicalClassesInit(void) {
         SHADER_CLASS('!') = 4;
         SHADER_CLASS('-') = 4;
         SHADER_CLASS('+') = 4;
-#ifdef _MSC_VER
-        SHADER_CLASS(-128) = 4;
-#else
         /* 128 bytes before the table: in the original (0x3533230 - 0x80) the low byte of
-         * crc16_table[226] (0x3532e28 + 0x388), which this sets instead of whatever the linker put
-         * there, so that Crc16 and the shader keys come out as the original's (docs/linux.md 1.12). */
-        ((unsigned char *)&crc16_table[226])[0] = 4;
-#endif
+         * crc16_table[226] (0x3532e28 + 0x388), so Crc16 and the shader keys use 4 there; the port
+         * builds write the same byte (ShaderLexicalClassEntry; docs/linux.md 1.12). */
+        SHADER_CLASS(-128) = 4;
         SHADER_CLASS('\t') = 8;
         SHADER_CLASS(' ') = 8;
         SHADER_CLASS('\n') = 0x10;

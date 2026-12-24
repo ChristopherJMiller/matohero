@@ -638,6 +638,35 @@ int pc_quality_table_a[12] = {2, 6, 10, 14, 18, 20, 26, 32, 40, 48, 58, 70};
 // GLOBAL: BIONICLE 0x618c3c
 int pc_quality_table_b[12] = {120, 110, 100, 90, 80, 70, 60, 50, 40, 30, 20, 10};
 
+#ifdef __clang__
+/* The original's .data from pc_quality_table_b's end to pc_vendor_id (0x618c6c to 0x618cc8), which no
+ * code or data in the exe refers to: 12 shorts, 12 floats, 5 floats (port builds; docs/linux.md 1.22). The
+ * bytes come from the original at build time (tools/blobs.py), like the other data the source doesn't use
+ * as a table. */
+static const unsigned char pc_quality_after[0x5c] = {
+#include "../../../build/gen/pc_quality_after.inc"
+};
+
+/* pc_quality_table_a[index] (first 0) or pc_quality_table_b[index] (first 12) as the original reads it:
+ * table_a, table_b and the data above lie in that order there, so an index past a table reads on into
+ * what follows (PCSetQualityLevel's levels 0 to 9, the mouse sensitivity, give 26 to 17). Outside that run
+ * (a level over 26 or under -20, which the game never writes) the original reads the globals around it;
+ * the port takes 0. Nothing reads the two values (docs/linux.md 1.22). */
+static int PCQualityTableEntry(int first, int index) {
+    int i = first + index;
+    int v = 0;
+
+    if (i >= 0 && i < 12) {
+        v = pc_quality_table_a[i];
+    } else if (i >= 12 && i < 24) {
+        v = pc_quality_table_b[i - 12];
+    } else if (i >= 24 && i < 24 + (int)(sizeof(pc_quality_after) / 4)) {
+        memcpy(&v, pc_quality_after + (i - 24) * 4, 4);
+    }
+    return v;
+}
+#endif
+
 /* The shadow map targets (names ours). */
 // GLOBAL: BIONICLE 0x337a310
 IDirect3DSurface9 *shadow_surface;
@@ -1741,8 +1770,13 @@ void PCSetQualityLevel(int level) {
     pc_quality_level = level;
     PCSetConfigValue(9, level);
     index = 11 - (level - 15);
+#ifdef __clang__
+    pc_quality_float = (float)PCQualityTableEntry(0, index);
+    pc_quality_value = PCQualityTableEntry(12, index);
+#else
     pc_quality_float = (float)pc_quality_table_a[index];
     pc_quality_value = pc_quality_table_b[index];
+#endif
 }
 
 // FUNCTION: BIONICLE 0x583690

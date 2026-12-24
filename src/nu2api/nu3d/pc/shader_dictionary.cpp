@@ -5,7 +5,11 @@
 
 /* The lexer's character classes (shader_lexical.cpp), read as bytes here. */
 extern "C" unsigned char shader_lexical_table[128];
+#ifdef __clang__
+#define SHADER_CLASS(c) (*(unsigned char *)ShaderLexicalClassEntry(c)) /* the original's bytes before the table too */
+#else
 #define SHADER_CLASS(c) (shader_lexical_table[(c)])
+#endif
 
 /* The shader builder's dictionary (names after opensagadev/saga-pc's shader_dictionary.cpp,
  * written from our own assembly). */
