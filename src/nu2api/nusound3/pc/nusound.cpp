@@ -19,6 +19,7 @@ extern "C" {
 #include "nuvec.h"
 #include "nufloat.h"
 }
+#include "../../../../port/replay/bh_replay.h"
 
 /* The PC sound layer over DirectSound: the sound voice manager (sample table, one-shot
  * and looping voices, 3D positioning), the NuSound entry points the game calls, a
@@ -296,6 +297,35 @@ unsigned short *PCSoundMixDestination;
 int PCSoundSampleLimit;
 // GLOBAL: BIONICLE 0x34d6324
 SoundQueue *NuSound3StereoStreams[2];
+#if BH_REPLAY
+/* The replay harness (docs/replay.md, "Music streams"): each stereo stream's queue does its commands on a thread of
+ * its own, and the game reads where it has got to (GetStatus: a cutscene with streamed audio waits for the music's
+ * seek, CutSceneManager::Process). That is real time, not the fixed step: a seek done a frame later starts the
+ * cutscene a frame later (replay2's whub2 and hub1, frames 20070 and 6507). While recording or replaying, GetStatus
+ * first waits until the queue's thread has done every command sent to it, so the game sees a thread that is never
+ * late. Counted outside the class (its layout is the original's): commands sent (the main thread) and done (the
+ * queue's thread), per stream. */
+static int bh_queue_sent[2];
+static int bh_queue_done[2];
+
+static int bh_queue_index(SoundQueue *q) {
+    return q == NuSound3StereoStreams[1];
+}
+
+static void bh_queue_settle(SoundQueue *q) {
+    int i = bh_queue_index(q);
+    int ms;
+
+    for (ms = 0; ms < 5000; ms++) {
+        if (__atomic_load_n(&bh_queue_done[i], __ATOMIC_ACQUIRE) == __atomic_load_n(&bh_queue_sent[i], __ATOMIC_ACQUIRE)) {
+            return;
+        }
+        Sleep(1);
+    }
+    fprintf(stderr, "replay: stream %d's queue still busy after 5 s (%d of %d commands done)\n", i,
+            __atomic_load_n(&bh_queue_done[i], __ATOMIC_ACQUIRE), __atomic_load_n(&bh_queue_sent[i], __ATOMIC_ACQUIRE));
+}
+#endif
 // GLOBAL: BIONICLE 0x34d6330
 int PCSoundStartedOneShotCount;
 // GLOBAL: BIONICLE 0x34d6334
@@ -1480,6 +1510,9 @@ int SoundQueue::SendCommand(int command, int arg) {
         tail = (tail + 1) & 7;
         count++;
         queued = 1;
+#if BH_REPLAY
+        __atomic_fetch_add(&bh_queue_sent[bh_queue_index(this)], 1, __ATOMIC_RELEASE);
+#endif
     }
     LeaveCriticalSection(&queue_lock);
     if (queued != 0) {
@@ -1678,6 +1711,9 @@ int SoundQueue::Run(void) {
                     break;
                 }
                 LeaveCriticalSection(&state_lock);
+#if BH_REPLAY
+                __atomic_fetch_add(&bh_queue_done[bh_queue_index(this)], 1, __ATOMIC_RELEASE);
+#endif
                 cmd = 0;
                 EnterCriticalSection(&queue_lock);
                 if (count > 0) {
@@ -1766,6 +1802,11 @@ int SoundQueue::SetVolume(int volume) {
 // FUNCTION: BIONICLE 0x573f20
 int SoundQueue::GetStatus(void) {
     if (this != NULL) {
+#if BH_REPLAY
+        if (bh_replay_mode) {
+            bh_queue_settle(this);
+        }
+#endif
         if (state == 2) {
             return 1;
         }

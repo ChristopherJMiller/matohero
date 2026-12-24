@@ -45,6 +45,7 @@ any of these variables the game runs as without the harness: each seam is a load
 | No movies | `NuFmvPlayV` (dsplay_bink.cpp): `BH_REPLAY_MOVIE` | the movie player calls its callback (`cbPlayVideo`, which reads the keyboard and the pads) at the movie's pace in real time, and the Bink players differ between the builds (binkw32.dll, FFmpeg) |
 | Request list before `bgProcInit` | `NuFrameEndBgLoadPS` (bgproc_pc.c): `BH_REPLAY_BG_READY` | with `multithreaded` 0 from the start, the intro's frames come before StartGame's `bgProcInit`; the original then reads `bg_list->head` through a null pointer (its own `NOBGLOAD` switch crashes at the intro the same way: the first run here died there with SIGSEGV at 0x8) |
 | Saves to the null device | `saveloadASSave` (saveload.c): `BH_REPLAY_SAVE_PATH` on both files' paths, `BH_REPLAY_LIVE(createslotfolder(...))` | a replay that goes wrong on the save screen writes nothing (under Wine the prefix's save folder must stay empty); the save's own status timer is `GetTickCount`, real time |
+| Music streams settled | `SoundQueue::GetStatus` (nusound.cpp): `bh_queue_settle`, under `#if BH_REPLAY` with the per-stream counts in `SendCommand` and `Run` | each stereo stream's queue does its commands (open, seek, fill) on its own thread, and a cutscene with streamed audio waits for that seek: the frame it starts on followed the thread's speed (wine2, Results) |
 | Read-only views of the generators' static state | `bh_replay_qrand_seed` (gamesys.cpp), `bh_replay_nurand` (nurand.c), `bh_replay_debris_seed` (debris.c), each at the end of its file under `#if BH_REPLAY` | for the state line and the seed |
 
 The input seams are at the device reads themselves, below everything that reads input: `NuPadUpdatePads` ->
@@ -192,6 +193,32 @@ the debris seed through the fight, the creatures, the GUI (`Tooltip_ConstractToa
 The `rand()` state (`crand`) took 16154 values over the replay. (rec/ is build/scratch/replay2/rec/ in the
 replay2 worktree; not committed. The Linux replays of whub2 and of hub1 ran on a private Xvfb with
 port/deps/run.sh and playgame's environment; the plugin tests through playgame.)
+
+### Music streams, wine2
+
+After wine1's merge the Linux build replayed rec/whub2.bhr with a first difference at frame 20070 and rec/hub1.bhr
+at 6507, both the second frame in Piraka Bluff: the recording's level intro had begun there and the replay's began
+a frame later. Disabling wine1's race fix made whub2 pass once, which looked like a layout effect, but the build of
+main itself passed hub1's level start here and failed whub2's (the same moment, the same values), and a build that
+differed only in its debug line failed hub1's. `BH_REPLAY_DEBUG`'s line now has `mus=` (the
+music's mode, preseek, current stream, play count, `SeekNotDone`, `fake_seeking`, and the status of stereo streams 0
+and 1: 0 idle, 1 playing, 2 busy) and `pend=` (a pending cutscene: whether there is one, its sound id, streamed, the
+fade timer and the preseek timeout as bits, `m_PreSeekFailed`). In the failing replay: frame 6506 ends with the
+intro pending on stream 1's seek (`pend=1,58,1,...,41100000`, stream 1 busy), 6507 ends with stream 1 idle but the
+cutscene still pending, and it starts in 6508; in a passing one the seek was done before 6507's
+`CutSceneManager::Process` looked. The queue's thread runs in real time, so a seek's length in frames followed the
+machine's load. The harness now settles the two queues (the table above): while recording or replaying, `GetStatus`
+waits until the queue's thread has done every command sent to it (at most 5 s, with a line on stderr if not), so
+the game always sees a thread that is never late, which is what the recordings mostly saw. docs/linux.md 1.20.
+
+| Replay (`BH_REPLAY_GUI=1`, `BH_REPLAY_DEBUG` near the level start) | Result |
+|---|---|
+| rec/hub1.bhr, the Linux build of main bd564c15 (wine1's fix in) | first difference at 7447 (the expected one: the recording predates MSVC's `rand()`, above) |
+| rec/whub2.bhr, the same exe | first difference at 20070 |
+| rec/hub1.bhr, the same with the `mus=`/`pend=` fields added to the debug line | first difference at 6507 |
+| rec/hub1.bhr, with the settled streams | first difference at 7447 (the intro at 6507 as recorded) |
+| rec/whub2.bhr, with the settled streams | identical: `diffs=0` on all 21870 frames |
+| rec/whub2.bhr, with the settled streams, a scratch build with `-ftrivial-auto-var-init=pattern` | identical: `diffs=0` on all 21870 frames |
 
 ## The game's own recorder
 

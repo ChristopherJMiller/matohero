@@ -749,7 +749,46 @@ recordings tried.
   (port/shim/sync.c) wakes the loader just the same, only with a shorter window.
   Under `__clang__`, download.cpp now sets `BGProc` to a non-NULL marker before posting (it is only ever
   tested against NULL) and leaves the loader's NULL alone; a full request list (`bgPostRequest` returns NULL)
-  puts it back to NULL, so the request is retried as before. The MSVC build is unchanged.
+  puts it back to NULL, so the request is retried as before. The MSVC build is unchanged. A scratch build
+  configured with `-DCMAKE_C_FLAGS=-DBH_NO_BGPROC_FIX -DCMAKE_CXX_FLAGS=-DBH_NO_BGPROC_FIX` keeps the original's
+  order, for the race test (next item but one).
+- **A cutscene that waits for the music's seek starts when the stream's thread is done: real time, not the
+  fixed step** (wine2, 2026-12-24; docs/replay.md, "Music streams"). After wine1's merge the Linux build replayed
+  rec/whub2.bhr (a Wine recording, identical on all 21870 frames before) with a first difference at frame 20070,
+  and hub1.bhr at 6507: the second frame in Piraka Bluff, where the recording's level intro has begun (the
+  `Fadein_cutscene` window alone, the player held) and the replay's hasn't (`CustomFade` and `Fadeout_cutscene`
+  still up, the player a frame further down). With wine1's fix disabled whub2 passed, so it looked like an
+  effect of the code's layout (an uninitialised read), but it isn't: here the build of main itself passed hub1's
+  level start and failed whub2's, the same moment with the same values. The intro is played by `CutSceneManager::Play` with streamed audio:
+  `MusicPreSeek` queues the seek on stereo stream 1 (`SoundQueue::SendCommand`: set the file, set the flags and
+  start), and `CutSceneManager::Process` keeps the cutscene pending while `MusicSeeking()` says the stream is
+  busy (`SoundQueue::GetStatus`: commands queued, or `state` 1 while the queue's own thread, `SoundQueue::Run`,
+  opens the file, seeks and fills the ring buffer), for at most the 9 s of `m_PreseekTimeout`. So the frame the
+  cutscene starts on depends on how fast that thread is. In the failing replay (`BH_REPLAY_DEBUG`'s new `mus=`
+  and `pend=` fields) stream 1 was still busy when frame 6507 looked and idle by its end, and the cutscene
+  started in 6508. The original does the same under Wine and on Windows; outside a replay it is a frame or two
+  of delay at most. Fixed in the harness (`BH_REPLAY`, so the MSVC build is unchanged): while recording or
+  replaying, `GetStatus` first waits (at most 5 s) until the queue's thread has done every command sent to it,
+  counted per stream outside the class (sent in `SendCommand`, done in `Run` after each command), so the game
+  always sees a thread that is never late. With it the Linux build replays whub2 identical again with wine1's
+  fix in, and so does a scratch build with `-ftrivial-auto-var-init=pattern` (every uninitialised local filled
+  with a pattern). clang's `-Wuninitialized -Wsometimes-uninitialized -Wconditional-uninitialized` over every
+  game source give 57 warnings, reads of the original's own uninitialised locals that the decompilation keeps
+  (several marked as such); the pattern build shows none of them is in play here.
+- **The BGProc race on purpose** (wine2): port/shim/sync.c has a test switch, off by default,
+  `BH_TEST_SETEVENT_WAIT=NAME`: `SetEvent` on the named event NAME waits (at most 10 s) until a waiter has taken
+  the signal and a thread waits on the event again, that is, until the woken thread has done its work. With
+  `BGWorkToDo` (bgproc_pc.c's `bg_event`) every download that `DownloadManager::ProcessEvenWhenPaused` posts is
+  done by the loader before `bgPostRequest` returns: the order that loses the race. Events nobody has ever
+  waited on (the foreground load, `multithreaded` 0, as in a replay) are left alone. The Linux build only: the
+  clang-cl exe runs on Wine's kernel32, and the MSVC build never sees port/. `tools/portal.py --linux --race`
+  sets it (docs/running.md, "Portal check"). A long job (the first level's background load) can keep the loader
+  busy past the 10 s; the wait then gives up and says so on stderr ("no waiter came back"). With it the scratch
+  build without the fix (`BH_NO_BGPROC_FIX`) had `BGProc` stuck at the hub's first download (22 and 24 s in)
+  in both of its sessions and went black at the portal; the fixed build kept `BGProc` clear through all of the
+  10 downloads the switch held in its three sessions, but did not get to Piraka Bluff: the switch also holds
+  the main thread through a long download that the walk to the portal sets off, so the timed walk falls short
+  (docs/running.md, "Portal check", runs).
 
 ## 2. Options per subsystem
 

@@ -11,6 +11,8 @@ extern "C" {
 #include "nurand.h"
 #include "nuvec.h"
 #include "nutrig.h"
+#include "gamelib/audio.h"
+extern int fake_seeking; /* audio.c */
 }
 
 #include "lev.h"
@@ -296,6 +298,20 @@ void bh_replay_debug(char *out, int cap) {
                       h->Prompt_ConstractChange != NULL, h->ConstractPromptLocationActive, h->ConstractAbilityToggle,
                       (int)h->IdealToa, (int)h->SuggestedConstractToa,
                       theCutSceneManager != NULL && theCutSceneManager->CutCameraScene != NULL);
+    }
+    /* The music's state machine and its two streams (each stream's queue is a thread of its own: the status is
+     * where it has got to), and a pending cutscene, which waits for the music's seek (CutSceneManager::Process). */
+    if (n < cap) {
+        n += snprintf(out + n, cap - n, " mus=%d,%d,%d,%d,%d,%d,%d,%d", (int)Music.CurMode, (int)Music.CurPreSeek,
+                      (int)Music.CurStream, (int)Music.CurPlayCnt, (int)Music.SeekNotDone, fake_seeking,
+                      (int)NuSoundGetStereoStreamStatus(0), (int)NuSoundGetStereoStreamStatus(1));
+    }
+    if (theCutSceneManager != NULL && n < cap) {
+        CutSceneManager *cm = theCutSceneManager;
+
+        n += snprintf(out + n, cap - n, " pend=%d,%d,%d,%08x,%08x,%d", cm->m_PendingCutscene.icut != NULL,
+                      cm->m_PendingCutscene.id, cm->m_PendingCutscene.streamed, bits(cm->m_FadeTimer),
+                      bits(cm->m_PreseekTimeout), cm->m_PreSeekFailed);
     }
     out[cap - 1] = '\0';
 }

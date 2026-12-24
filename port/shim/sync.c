@@ -13,7 +13,14 @@
  * - Critical sections are recursive (Win32's are): a pthread mutex behind DebugInfo, made at
  *   InitializeCriticalSection, or at first use for a section nobody initialised.
  *
- * GetLastError is per thread, as on Windows. */
+ * GetLastError is per thread, as on Windows.
+ *
+ * A test switch, off by default (wine2, docs/linux.md 1.20): BH_TEST_SETEVENT_WAIT=NAME makes SetEvent on the
+ * named event NAME wait (up to 10 s) until a waiter has taken the signal and a thread waits on the event again,
+ * that is, until the woken thread has done its work. With NAME=BGWorkToDo (bgproc_pc.c's bg_event) the loader
+ * thread always finishes a posted download before bgPostRequest returns: the order that loses DownloadManager's
+ * BGProc race every time, so a build without the race fix hangs at the next level change and a build with it
+ * must not. Events nobody has ever waited on (the foreground load, multithreaded 0) are left alone. */
 #include <windows.h>
 
 #include <errno.h>
@@ -39,6 +46,9 @@ typedef struct bh_event {
     int manual;
     int signaled;
     int refs;
+    unsigned consumed; /* signals taken by a wait (auto-reset) */
+    int waiting;       /* threads blocked in a wait that includes this event */
+    int ever_waited;
     char name[64];
     struct bh_event *next_named;
 } bh_event;
@@ -215,8 +225,27 @@ static bh_event *as_event(HANDLE handle) {
     return h != NULL && h != INVALID_HANDLE_VALUE && h->kind == EVENT_MAGIC ? (bh_event *)h : NULL;
 }
 
+/* BH_TEST_SETEVENT_WAIT (above): the event's name, or NULL when the switch is off. */
+static const char *test_wait_name(void) {
+    static int done;
+    static const char *name;
+
+    if (!done) {
+        const char *v = getenv("BH_TEST_SETEVENT_WAIT");
+
+        name = v != NULL && *v != '\0' ? v : NULL;
+        done = 1;
+        if (name != NULL) {
+            fprintf(stderr, "sync: test switch BH_TEST_SETEVENT_WAIT: SetEvent(\"%s\") waits for its waiter's work\n",
+                    name);
+        }
+    }
+    return name;
+}
+
 BOOL WINAPI SetEvent(HANDLE handle) {
     bh_event *e = as_event(handle);
+    const char *test = test_wait_name();
 
     if (e == NULL) {
         bh_last_error = ERROR_INVALID_HANDLE;
@@ -225,6 +254,18 @@ BOOL WINAPI SetEvent(HANDLE handle) {
     pthread_mutex_lock(&sync_lock);
     e->signaled = 1;
     pthread_cond_broadcast(&sync_cond);
+    if (test != NULL && e->ever_waited && strcmp(e->name, test) == 0) {
+        struct timespec deadline;
+        unsigned consumed = e->consumed;
+
+        deadline_after(&deadline, 10000);
+        while (e->consumed == consumed || e->waiting == 0) {
+            if (pthread_cond_timedwait(&sync_cond, &sync_lock, &deadline) == ETIMEDOUT) {
+                fprintf(stderr, "sync: test switch: SetEvent(\"%s\"): no waiter came back in 10 s\n", test);
+                break;
+            }
+        }
+    }
     pthread_mutex_unlock(&sync_lock);
     return TRUE;
 }
@@ -258,6 +299,7 @@ static int poll_object(HANDLE handle, int consume) {
         }
         if (consume && !e->manual) {
             e->signaled = 0;
+            e->consumed++;
         }
         return 1;
     }
@@ -269,6 +311,26 @@ static int poll_object(HANDLE handle, int consume) {
         return 1;
     }
     return -1;
+}
+
+/* Under sync_lock: the events a wait blocks on (for the test switch's SetEvent, which is woken when a thread
+ * starts waiting). */
+static void mark_waiting(DWORD count, const HANDLE *handles, int d) {
+    DWORD i;
+    int any = 0;
+
+    for (i = 0; i < count; i++) {
+        bh_event *e = as_event(handles[i]);
+
+        if (e != NULL) {
+            e->waiting += d;
+            e->ever_waited = 1;
+            any = 1;
+        }
+    }
+    if (any && d > 0 && test_wait_name() != NULL) {
+        pthread_cond_broadcast(&sync_cond);
+    }
 }
 
 DWORD WINAPI WaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL wait_all, DWORD milliseconds) {
@@ -317,12 +379,14 @@ DWORD WINAPI WaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL wai
             result = WAIT_TIMEOUT;
             break;
         }
+        mark_waiting(count, handles, 1);
         if (milliseconds == INFINITE) {
             pthread_cond_wait(&sync_cond, &sync_lock);
         } else if (pthread_cond_timedwait(&sync_cond, &sync_lock, &deadline) == ETIMEDOUT) {
             /* One more look, then the time-out. */
             milliseconds = 0;
         }
+        mark_waiting(count, handles, -1);
     }
     pthread_mutex_unlock(&sync_lock);
     return result;

@@ -203,11 +203,15 @@ session's sink (runs below).
   `bt all`) injects a break-in thread that faults at 0xfff40d6c, and the game dies when winedbg detaches.
 - **Workarounds.** (1) In a test that must reach a level, read `BGProc` before shooting the portal (above)
   and restart the session if it is stuck; spending less time in the hub (fewer downloads) makes it rarer,
-  not impossible (m4 lost it 35 s in).
-  (2) Not tried: the original's `NOBGLOAD` argument (`multithreaded = 0`: the jobs run at the end of the
+  not impossible (m4 lost it 35 s in). tools/portal.py does this (below); in wine2's four sessions the
+  original lost the race in every one, three times at the 13th download 23 s into the hub (the same stale
+  pointer, 0x4d48a48, as m4), so on a loaded machine a restart seldom helps.
+  (2) Out: the original's `NOBGLOAD` argument (`multithreaded = 0`: the jobs would run at the end of the
   frame on the main thread, after the store), given with the whole default list, since any argument
   replaces it (docs/linux.md 1.18): `tools/playgame start -- _noconsole newstatus path .\ Hints DFS
-  bionicle.dat mouse music fmv attractfmv cfgc noambsfx stream_ext .wgt NOBGLOAD`. (3) Recording a session
+  bionicle.dat mouse music fmv attractfmv cfgc noambsfx stream_ext .wgt NOBGLOAD`. Tried by wine2: the
+  original crashes in the intro (a read of 0x8 at 0x56587a: the request list is still NULL before
+  `bgProcInit`, the null read the replay harness steps around, docs/replay.md). (3) Recording a session
   (sound1's `pw-record` of its own null sink) needs nothing special: it is not the cause.
 - **Runs** (wine1; each its own `start --wait` session, the boot by screens as tools/smoke.py's, play3's route
   to the portal finished by a screenshot-guided approach until the shoot icon shows, fire, a screenshot every
@@ -241,6 +245,98 @@ session's sink (runs below).
   rasterizer is the same llvmpipe in both. `BGProc` was not read in x0 or m1 (the poller came later; winedbg's
   attach ended both sessions) nor in o1 (the original's addresses).
 - **The port builds** don't have it any more (docs/linux.md 1.20).
+
+### Portal check (`tools/portal.py`, wine2, 2026-12-24)
+
+wine1's route as a tool: each entry is a session of its own, booted, kept in the hub for a while, walked to
+Piraka Bluff's portal and shot into it, with a verdict per entry and `BGProc` read all along.
+
+```sh
+tools/portal.py [--entries N] [--hub-wait 30,330,90] [--exe EXE] [--out DIR]   # Wine (default: the original)
+tools/portal.py --linux [--exe build-linux/bionicle] [--race] ...               # the Linux build
+```
+
+- **The route:** `playgame start --wait` (the game lock, or the Linux lock with `--linux`), the boot by screens
+  (tools/smoke.py's `boot_by_screens`: anchored on the title music, each key checked on a screenshot; the save
+  screen cancelled with Escape, Up, Yes, Return, never Return on a slot), the hub wait at the spawn (`--hub-wait`:
+  seconds, one value or a list cycled over the entries; default 30), wine1's walk (play3's route), then a visual
+  servo: turn the portal's blue glow to the middle and step in until the "Piraka Bluff" caption shows (its white
+  text's box, no reference image), then small turns until the shoot icon shows under it; the shot (mouse1). When
+  the walk has drifted and no glow is in sight the servo turns a full circle looking for it; when it still finds
+  no icon under the caption, the session is restarted ("lost", not an entry). After the shot a screenshot every
+  2 s with the game's CPU load: dark then lit is the level; dark for `--watch` seconds (240) is a black screen
+  (the last shot kept as black.png); never dark in 40 s is a miss (two more approaches). Then `playgame stop`.
+  Under Wine it checks afterwards that the prefix's save folder holds nuconfig.txt alone. The same route works
+  on Linux (the mouse turns differ a little; the servo takes the rest).
+- **`BGProc`:** under Wine through tools/winpeek (`build/winpeek/peek.exe`, this tree's or the main one's:
+  `tools/winpeek/build.sh`), with the original's addresses or the exe's map file (playgame copies it beside the
+  exe: build/Bionicle.map, build-clang/Bionicle.map); on Linux from `/proc/PID/mem` with build-linux/bionicle.map's
+  addresses (no debugger, no port change: the tool makes itself a child subreaper, `PR_SET_CHILD_SUBREAPER`, so
+  the supervisor that `playgame start` leaves behind is reparented to it and the game is its descendant, which
+  Yama's `ptrace_scope` 1 allows). Also `BGRequestsPosted` (downloads posted). Stuck is wine1's definition: `BGProc`
+  non-NULL with `BGAction` 0 and the loader's `bg_active` NULL (where the map has it; the MSVC map lacks statics)
+  in 3 samples running (every 4 s under Wine, 2 s on Linux).
+- **The workaround** (Chris's choice for the original): when `BGProc` is stuck in the hub wait or at the portal,
+  the entry says so and the session is restarted instead of entering (`--restarts`, default 3, shared with
+  "lost"); `--enter-stuck` enters anyway, to see the hang.
+- **`--race`** (Linux only): the game runs with `BH_TEST_SETEVENT_WAIT=BGWorkToDo` (port/shim/sync.c, docs/linux.md
+  1.20): every download the hub's `DownloadManager` posts is done before the post returns, the order that
+  loses the race, and the entries go in whatever `BGProc` says. The switch holds the main thread while the
+  loader works, and the walk itself sets off a long download a few seconds in (the switch's 10 s cap runs out),
+  so the timed walk falls short and ends at Vezok's Coastline's portal: the fixed build has not reached Piraka
+  Bluff with `--race` yet (the runs below; a walk steered by the Toa's position would fix it). A build without
+  the fix: configure a scratch tree with `-DCMAKE_C_FLAGS=-DBH_NO_BGPROC_FIX -DCMAKE_CXX_FLAGS=-DBH_NO_BGPROC_FIX`
+  (for example `cmake -S . -B build-linux-nofix -G Ninja --toolchain cmake/clang-linux-i686.cmake ...`; playgame
+  finds build/deps beside it) and give `--exe build-linux-nofix/bionicle`.
+- **Output:** one line per entry and a summary on stdout; OUT (default build/scratch/portal/TIME) gets a folder
+  per entry (run.log, peek.log or mem.log, the boot screens, the route's and the servo's shots, lit.png or
+  black.png). Exit status 0 when every entry loaded, 1 on a black screen, 2 when an entry never got in. Set
+  `PLAYGAME_OWNER` and, with `--linux`, `BH_PLAY_DIR`.
+- **Runs** (wine2, 2026-12-24; build/scratch/wine2/portal/, not in the tree). "Hub" is the time from the boot's
+  last key to the shot, "shot to level" the first lit frame after the black; `BGProc` sampled every 4 s under
+  Wine, 2 s on Linux; "busy" is a sample with a job in hand (`BGProc` set while the loader works on it), never
+  three running; "downloads" are those posted while sampled, the new level's own included (`BGRequestsPosted`
+  is 12 when the hub starts, so the 13th is the hub's first). The Linux series and the Wine series ran side by
+  side (12 cores, each game at 400-900% CPU with llvmpipe). The original's "o1" is one entry that never went
+  in: stuck in all four sessions (`--restarts 3`), so the series was stopped there.
+
+  | Run | Build | Hub wait | Result | Shot to level | Hub | `BGProc` |
+  |---|---|---|---|---|---|---|
+  | t1 | original | 30 s | level | 19 s | 79 s | clear (24 samples) |
+  | c1 | clang-cl exe, Wine | 30 s | level | 19 s | 78 s | clear (24 samples) |
+  | c2 | clang-cl exe, Wine | 330 s | level | 14 s | 386 s | clear (98 samples, 1 busy) |
+  | c3 | clang-cl exe, Wine | 90 s | level | 18 s | 135 s | clear (38 samples) |
+  | c4 | clang-cl exe, Wine | 240 s | level | 12 s | 285 s | clear (73 samples, 1 busy) |
+  | c5 | clang-cl exe, Wine | 60 s | level | 24 s | 106 s | clear (32 samples, 1 busy) |
+  | c6 | clang-cl exe, Wine | 180 s | level | 9 s | 225 s | clear (58 samples) |
+  | lt | Linux build | 30 s | level | 19 s | 75 s | clear (48 samples, 21 downloads) |
+  | l1 | Linux build | 30 s | level | 18 s | 76 s | clear (48 samples, 1 busy, 21 downloads) |
+  | l2 | Linux build | 330 s | level | 19 s | 376 s | clear (198 samples, 1 busy, 28 downloads) |
+  | l3 | Linux build | 90 s | level | 19 s | 135 s | clear (78 samples, 22 downloads) |
+  | l4 | Linux build | 240 s | level | 19 s | 287 s | clear (154 samples, 26 downloads) |
+  | l5 | Linux build | 60 s | level | 19 s | 106 s | clear (63 samples, 21 downloads) |
+  | l6 | Linux build | 180 s | level | 19 s | 233 s | clear (126 samples, 27 downloads) |
+  | o1 | original | 260 s | not entered: stuck, restarted | - | - | stuck 23 s into the hub (0x4d48a48, download 13) |
+  | o1-r1 | original | 260 s | not entered: stuck, restarted | - | - | stuck 23 s into the hub (0x4d48a48, download 13) |
+  | o1-r2 | original | 260 s | not entered: stuck, restarted | - | - | stuck 113 s into the hub (0x4d48c98, download 15) |
+  | o1-r3 | original | 260 s | not entered: stuck (3 restarts: the entry given up) | - | - | stuck 23 s into the hub (0x4d48a48, download 13) |
+  | oe | original, `--enter-stuck` | 60 s | black screen, 4 min, CPU 389% | - | 107 s | stuck 23 s into the hub (0x4d489e8, download 13) |
+  | on | original, `NOBGLOAD` (the whole default list) | - | crashed in the intro (read of 0x8 at 0x56587a) | - | - | - |
+  | rn1 | Linux build without the fix, `--race` | 30 s | black screen, 4 min, CPU 556% | - | 76 s | stuck 22 s into the hub (0x7395578, download 13) |
+  | rn2 | Linux build without the fix, `--race` | 60 s | black screen, 4 min, CPU 895% | - | 108 s | stuck 24 s into the hub (0x6df77d8, download 13) |
+  | rf1 | Linux build, `--race` | 30 s | missed the portal 3 times (the walk drifted to Vezok's Coastline) | - | - | clear (208 samples, 5 busy, 5 more downloads) |
+  | rf2 | Linux build, `--race` | 60 s | lost (the same drift: the switch held the main thread through a long download as the walk began; restart stopped) | - | - | clear (5 busy, 2 more downloads) |
+  | rf3 | Linux build, `--race` (a trial portal.py that began the walk with the loader idle) | 60 s | lost (the walk set off the long download 4 s in; restart stopped) | - | - | clear (5 busy, 3 more downloads) |
+
+  Counts: the clang-cl exe loaded the level 6 times in 6 and the Linux build 7 in 7 (lt, l1-l6), hub waits
+  30-330 s, with `BGProc` never stuck in over 1,000 samples; the busy samples are the job in hand, which
+  wine1's fix now stores before the post. The original lost the race in five sessions of six, always early
+  in the hub (four times at the hub's first download, 23 s in, once at its third, 113 s in), and the tool saw
+  it before the portal each time; the one of them sent in anyway (oe) went black, as wine1's m4 did, and t1,
+  where it held, loaded. With the race switch the Linux build without the fix lost at the hub's first download
+  both times (rn1, rn2) and went black; the fixed build kept `BGProc` clear through every download the switch
+  delayed (10 in rf1-rf3), but its walk fell short each time (above), so with the switch it has no level
+  entry yet.
 
 ### The Linux build (`playgame --linux`, L4, 2026-12-23)
 
