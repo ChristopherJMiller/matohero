@@ -688,7 +688,8 @@ each re-aligned to a fraction of a sample, and effects with the music subtracted
   level's boss, and the Wine session's game folder (run/game, its working folder, where the streams open)
   is shared and can't be swapped.
 - Under Wine, one run of the original (of two) hung on a black screen after entering Piraka Bluff's portal
-  (over 6 minutes at 350% CPU; Escape did nothing); the other went in. Not investigated.
+  (over 6 minutes at 350% CPU; Escape did nothing); the other went in. Not the recording: a race in the
+  game's background downloads (1.20).
 
 ### 1.19 Met in the replays across the builds (replay2)
 
@@ -733,6 +734,22 @@ recordings tried.
   stayed inactive. No other stand-in class has placeholder slots before a call (searched: the other
   `Slot30`s are in real Thing subclasses, which declare the destructor; the other hand-made vtable calls
   are COM's, which have no destructor slots). The Linux smoke route passes 18/18 with the fix (smoke_linux.py).
+
+### 1.20 Met in the black-screen hunt (wine1)
+
+- **A lost acknowledgement hangs the next level change** (wine1, 2026-12-24; docs/running.md "Known: a black
+  screen at a level change"). `DownloadManager::ProcessEvenWhenPaused` stores `BGProc = bgPostRequest(BGDo,
+  BGAck, ...)` after `bgPostRequest` has woken the loader thread (`SetEvent`); when the loader finishes the job
+  first, its `BGProc = NULL` comes before the store and the stale pointer stays for good. `MainLevelLoop` waits
+  for `BGProc == NULL` before it leaves a level, so the next level change never happens: the hub keeps running
+  under a full fade, a black screen. Seen directly in the original under Wine (docs/running.md, run m4):
+  `BGProc` stayed non-NULL in the hub with the loader idle and the job done, the next portal went black, and
+  through the black `QuitLevelNow` was 1 with `BGProc` still the stale pointer.
+  A data race (undefined behaviour) that breaks the port builds as well: the Linux build's `SetEvent`
+  (port/shim/sync.c) wakes the loader just the same, only with a shorter window.
+  Under `__clang__`, download.cpp now sets `BGProc` to a non-NULL marker before posting (it is only ever
+  tested against NULL) and leaves the loader's NULL alone; a full request list (`bgPostRequest` returns NULL)
+  puts it back to NULL, so the request is retried as before. The MSVC build is unchanged.
 
 ## 2. Options per subsystem
 

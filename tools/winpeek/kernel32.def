@@ -1,0 +1,11 @@
+LIBRARY kernel32.dll
+EXPORTS
+OpenProcess@12
+ReadProcessMemory@20
+GetStdHandle@4
+WriteFile@20
+GetCommandLineA@0
+ExitProcess@4
+GetLastError@0
+GetTickCount@0
+Sleep@4

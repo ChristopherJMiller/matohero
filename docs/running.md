@@ -107,7 +107,7 @@ Log: `run/game.log`. Wine debug channels go through `WINEDEBUG`, e.g.
 at a time: press keys, look at a screenshot, decide, press more.
 
 ```sh
-tools/playgame start [--exe build/Bionicle.exe] [--wait] [--sound] [--timeout MIN] [-- ARGS]
+tools/playgame start [--exe build/Bionicle.exe] [--prefix DIR] [--wait] [--sound] [--timeout MIN] [-- ARGS]
 tools/playgame wait 90                 # wait (returns early if the game exits or crashes)
 tools/playgame shot title              # run/play/title.png (prints the path)
 tools/playgame key Return              # one key, held 0.3 s (key Return 0.8 holds longer)
@@ -143,6 +143,13 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   safe; running the build in place, a relink would kill the game silently (seen once).
   With the original, a hook DLL in `run/game` is loaded as with rungame; with another exe it is
   not (and `start` logs a warning: move it aside for standalone runs).
+- **Another prefix (`--prefix DIR`, wine1, 2026-12-24):** for a test that must write into the prefix
+  (a save game, a changed nuconfig.txt), run with a copy of it: `cp -a run/prefix DIR` (about 543 MB;
+  DIR in a scratch folder; best while no Wine session runs, or the copy keeps that session's crash-debugger
+  registry values), then `start --prefix DIR`. Everything the session does to a prefix
+  (tools/gamesettings.py, the crash debugger's registry values, `wineserver -k`) then happens in DIR;
+  session.json records it (`prefix`), and `stop` uses it. The rest is as always: run/game, run/play, the
+  game lock. Without `--prefix` (or with run/prefix itself) nothing changes. Delete the copy afterwards.
 - **Files:** `run/play/`: `session.json` (state), `game.log`, `crash.txt`, `supervisor.log`, and
   the screenshots (`shot NAME`; a name with a `/` is a path).
 - **Crashes come back as text.** For the session's life the prefix's AeDebug debugger is
@@ -161,6 +168,79 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   the logo and the intro (route1's install fix; 80 s before it); Return opens the main menu. Under load the movies run slower (our exe reached
   the title at 240 s with the load average at 46). `shot` before pressing: a Return during the
   title's attract movie is a different screen than at the title.
+
+### Known: a black screen at a level change (wine1, 2026-12-24)
+
+Now and then the game goes black when a level change starts (the hub's portal to Piraka Bluff in every case
+seen) and stays black: the CPU stays busy, Escape does nothing, the level never comes. The cause is a race in
+the game's own code (below), seen directly in run m4; it does not depend on PipeWire or on recording the
+session's sink (runs below).
+
+- **What happens.** `DownloadManager::ProcessEvenWhenPaused` (src/game/download.cpp) queues a background
+  download with `BGProc = bgPostRequest(BGDo, BGAck, ...)`. `bgPostRequest` (bgproc_pc.c) wakes the loader
+  thread with `SetEvent` before it returns, and the loader's `BGDo` and `BGAck` set `BGProc = NULL` when the
+  job is done. When the loader finishes the job before the main thread gets back from `SetEvent`, the main
+  thread then stores the stale pointer, and nothing clears it again. Nothing shows at first (no further
+  background download is queued); at the next level change `MainLevelLoop` (main.cpp) waits for
+  `QuitLevelNow && BGProc == NULL` for ever: the hub keeps running and drawing under the full fade
+  (`DAT_0065173c` = 1.0, the front end's `ChangingLevel` set, `LevelManager.FadeOutLevelNow` set), the loader
+  thread idles in `WaitForSingleObject(bg_event)`, and the level is never loaded. Under Wine, `SetEvent` is a
+  server call and the woken loader can run first, the more so when llvmpipe keeps every core busy. Each
+  download is a draw (the hub queues one every minute or so, and more while moving about), so the longer the
+  session has been in the hub, the likelier the next portal hangs. How often it loses on Windows is not known.
+- **Telling it** from a running session without stopping it: `TheDownloadManager` (0x64ce84) +0x40c0 `BGProc`
+  non-NULL while `bg_active` (0x34c428c) is NULL and `BGInfo.BGAction` (+0x40e4) is 0 for more than a few
+  seconds means the race is lost and the next portal will hang. `tools/winpeek` reads them
+  (ReadProcessMemory through the session's wineserver, no debugger; `tools/winpeek/build.sh` in the dev shell
+  builds build/winpeek/peek.exe):
+  `WINEPREFIX=run/prefix wine build/winpeek/peek.exe 130 *64ce84+40c0 34c428c *64ce84+40e4` (130: the game's
+  Windows pid, as `winedbg`'s `info process` lists it; `-n COUNT -i MS` samples repeatedly), with the
+  software-GPU variables tools/playgame sets (`LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe`, and
+  `VK_DRIVER_FILES`/`VK_ICD_FILENAMES` set to the x86_64 lavapipe) in its environment, as for anything under
+  Wine. The addresses are the original's; our MSVC build's are in build/Bionicle.map (`TheDownloadManager`
+  0x2f7ce28 at the time of writing).
+- **Don't attach winedbg to a session you want to keep:** under Wine 11's wow64, `winedbg` `attach` (for
+  `bt all`) injects a break-in thread that faults at 0xfff40d6c, and the game dies when winedbg detaches.
+- **Workarounds.** (1) In a test that must reach a level, read `BGProc` before shooting the portal (above)
+  and restart the session if it is stuck; spending less time in the hub (fewer downloads) makes it rarer,
+  not impossible (m4 lost it 35 s in).
+  (2) Not tried: the original's `NOBGLOAD` argument (`multithreaded = 0`: the jobs run at the end of the
+  frame on the main thread, after the store), given with the whole default list, since any argument
+  replaces it (docs/linux.md 1.18): `tools/playgame start -- _noconsole newstatus path .\ Hints DFS
+  bionicle.dat mouse music fmv attractfmv cfgc noambsfx stream_ext .wgt NOBGLOAD`. (3) Recording a session
+  (sound1's `pw-record` of its own null sink) needs nothing special: it is not the cause.
+- **Runs** (wine1; each its own `start --wait` session, the boot by screens as tools/smoke.py's, play3's route
+  to the portal finished by a screenshot-guided approach until the shoot icon shows, fire, a screenshot every
+  2-10 s and the game's CPU until the level shows or 4 minutes pass; build/scratch/wine1/piraka.py, runs/,
+  not in the tree). "Hub" is the time from the boot's last key to the shot; "fire to level" the first lit
+  frame after the black (the level's intro cut-scene).
+
+  | Run | Condition | Result | Fire to level | Hub | `BGProc` stuck before firing |
+  |---|---|---|---|---|---|
+  | x0 | original, muted (route by hand) | black screen, 4 min | - | 259 s | not read |
+  | m1 | original, muted | black screen, 4 min | - | 329 s | not read |
+  | m2 | original, muted | missed the portal 3 times | - | 296 s | no |
+  | r1 | original, muted + pw-record | level | 11 s | 57 s | no |
+  | m3 | original, muted | level | 18 s | 59 s | no |
+  | r2 | original, muted + pw-record | level | 19 s | 84 s | no |
+  | o1 | ours (MSVC build), muted | level | 19 s | 59 s | not read |
+  | m4 | original, muted | black screen, 4 min | - | 92 s | yes, 35 s after the boot |
+  | r3 | original, muted + pw-record | level | 19 s | 56 s | no |
+  | o2 | ours (MSVC build), muted | level | 18 s | 54 s | no |
+
+  Counts: the original muted, 4 entries (m2 never got in), 3 black screens; the original recorded, 3 entries,
+  none; ours, 2 entries, none. Every load took 11-19 s from the shot to the level's first lit frame. m4 was
+  the prediction: its poller saw `BGProc` stuck (0x4d48a48, with the loader idle in `bgThreadMain`'s
+  `WaitForSingleObject` and `BGAction` 0) 35 s into the hub, so it went to the portal at
+  once; the shot gave the black screen, and through it `QuitLevelNow` was 1, the fade 1.0 and `BGProc`
+  still the stale pointer, while the main thread went on drawing frames (`NuRndrSwapScreen` to `d3dPresent`)
+  at 350-700% CPU with llvmpipe. Recording made no difference: its three entries loaded, as did the muted m3
+  and both of ours, all with `BGProc` clear before the shot (o1 unread). In a black screen the fade goes straight to black; a good load shows the
+  white vortex (mean brightness 0.85) for about 6 s first. x0 to m3 ran before main 5ec12b11 (playgame's
+  software-GPU variables), r2 to o2 after, with the variables checked in the game's environment; the
+  rasterizer is the same llvmpipe in both. `BGProc` was not read in x0 or m1 (the poller came later; winedbg's
+  attach ended both sessions) nor in o1 (the original's addresses).
+- **The port builds** don't have it any more (docs/linux.md 1.20).
 
 ### The Linux build (`playgame --linux`, L4, 2026-12-23)
 

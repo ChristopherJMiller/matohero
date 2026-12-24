@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Interactive headless game session: the game keeps running on its own Xvfb between commands.
 
-  tools/playgame start [--exe PATH] [--wait] [--sound] [--timeout MIN] [-- GAME ARGS]
+  tools/playgame start [--exe PATH] [--prefix DIR] [--wait] [--sound] [--timeout MIN] [-- GAME ARGS]
   tools/playgame start --linux [--exe build-linux/bionicle] [--deps DIR] [...]
                                          the native Linux build (below); then --linux on
                                          every command
@@ -21,7 +21,8 @@
                                          releases the game lock
 
 The session runs the game (default the original, run/game/Bionicle.exe; --exe for a build) from
-the main tree's run/game with the shared prefix run/prefix (a build runs as a copy in
+the main tree's run/game with the shared prefix run/prefix (--prefix DIR: another prefix, a copy of
+run/prefix, for a test that must write there; a build runs as a copy in
 run/play/exe/, so rebuilding during a session is safe), under the machine-wide game lock
 (busy: exit 75; --wait queues), in a Wine virtual desktop on a private Xvfb (1024x768, the game's
 resolution: tools/gamesettings.py sets the video settings before each start). A
@@ -116,6 +117,12 @@ def use_linux():
     GAMELOG = PLAY / "game.log"
     CRASHLOG = PLAY / "crash.txt"
     SUPLOG = PLAY / "supervisor.log"
+
+
+def use_prefix(path):
+    """--prefix: the session's Wine prefix instead of run/prefix (a copy of it: docs/running.md)."""
+    global PREFIX
+    PREFIX = Path(path).resolve()
 
 
 # Headless runs draw in software and never touch the VM's virtual GPU (2026-12-24): the host's QEMU
@@ -295,6 +302,9 @@ def supervise(args):
 
     state = {"supervisor": os.getpid(), "state": "starting", "exe": args.exe, "started": time.time(),
              "timeout_min": args.timeout, "owner": args.owner}
+    if PREFIX != RUN / "prefix":
+        state["prefix"] = str(PREFIX)
+        log(f"prefix: {PREFIX}")
     SESSION.write_text(json.dumps(state))
     stopping = {"why": None}
 
@@ -663,6 +673,8 @@ def start_gate(args, what):
 
 
 def cmd_start_linux(args):
+    if args.prefix:
+        die("--prefix is for Wine sessions (a Linux session has no prefix: --saves DIR)")
     PLAY.mkdir(parents=True, exist_ok=True)
     if not GAME.is_dir():
         die(f"{GAME} missing: run tools/rungame setup in the main tree first")
@@ -712,6 +724,14 @@ def cmd_start(args):
     PLAY.mkdir(parents=True, exist_ok=True)
     if not GAME.is_dir():
         die(f"{GAME} missing: run tools/rungame setup in the main tree first")
+    if args.prefix:
+        pre = Path(args.prefix).resolve()
+        if not (pre / "system.reg").is_file() or not (pre / "drive_c").is_dir():
+            die(f"{pre}: not a Wine prefix (a copy of run/prefix: cp -a run/prefix DIR)")
+        if pre == (RUN / "prefix").resolve():
+            pre = None  # the default
+        if pre is not None:
+            use_prefix(pre)
     gate = start_gate(args, "Wine")  # noqa: F841 (held until this command exits)
     exe = Path(args.exe).resolve() if args.exe else GAME / "Bionicle.exe"
     if not exe.is_file():
@@ -732,7 +752,8 @@ def cmd_start(args):
     SESSION.unlink(missing_ok=True)
     cmd = [sys.executable, str(Path(__file__).resolve()), "_supervise", "--exe", str(exe),
            "--owner", caller_owner(), "--timeout", str(args.timeout)] + (["--wait"] if args.wait else []) + \
-          (["--sound"] if args.sound else []) + ["--", *args.game_args]
+          (["--sound"] if args.sound else []) + \
+          (["--prefix", str(PREFIX)] if PREFIX != RUN / "prefix" else []) + ["--", *args.game_args]
     inh = os.environ.get("BH_GAME_LOCK_FD")
     with open(SUPLOG, "a") as sl:
         sup = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=sl, stderr=sl,
@@ -1019,6 +1040,8 @@ def cmd_stop(args):
             os.kill(pid, signal.SIGKILL)
             # The lock goes with the supervisor; finish its teardown here.
             if not s.get("linux"):
+                if s.get("prefix"):
+                    use_prefix(s["prefix"])
                 subprocess.run(["wineserver", "-k"], env=wine_env(), capture_output=True)
             for k in ("xvfb", "wine", "game"):
                 if s.get(k) and alive(s[k]):
@@ -1039,6 +1062,8 @@ def main():
     sub.add_parser = lambda name, **kw: sub_add(name, parents=[linux], **kw)
     p = sub.add_parser("start")
     p.add_argument("--exe")
+    p.add_argument("--prefix", metavar="DIR", help="Wine: run with this prefix (a copy of run/prefix) "
+                   "instead of run/prefix (docs/running.md)")
     p.add_argument("--deps", help="--linux: the port's libraries (default: build/deps beside the exe's build-linux)")
     p.add_argument("--wait", action="store_true", help="queue on the game lock instead of exiting 75")
     p.add_argument("--sound", action="store_true")
@@ -1048,6 +1073,7 @@ def main():
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("_supervise")
     p.add_argument("--exe", required=True)
+    p.add_argument("--prefix")
     p.add_argument("--owner", default="")
     p.add_argument("--deps")
     p.add_argument("--wait", action="store_true")
@@ -1087,6 +1113,8 @@ def main():
     args = ap.parse_args()
     if args.linux:
         use_linux()
+    elif args.cmd == "_supervise" and args.prefix:
+        use_prefix(args.prefix)
     if args.cmd == "_supervise":
         sys.exit(supervise_linux(args) if args.linux else supervise(args))
     globals()["cmd_" + args.cmd](args)

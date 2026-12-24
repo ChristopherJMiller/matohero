@@ -334,7 +334,20 @@ void DownloadManager::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
     }
     if (Game.GenFlags[0xa5] == 0 && BGProc == NULL && BGLoadTimer == 0 && BGInfo.BGAction != 0) {
         if (Game.QuitLevelNow == 0) {
+#ifdef __clang__
+            /* Port builds (docs/linux.md 1.20): the original stores the request after bgPostRequest has
+             * woken the loader thread, whose BGDo/BGAck set BGProc = NULL when done; a job finished
+             * before the store leaves the stale pointer for good (a data race), no download is queued
+             * again and MainLevelLoop never ends at the next level change: a black screen (wine1).
+             * BGProc is only ever tested against NULL, so mark it busy first and let the thread's
+             * NULL stand. */
+            BGProc = (bgprocinfo_s *)&BGInfo;
+            if (bgPostRequest((void (*)())BGDo, (void (*)())BGAck, &BGInfo, 0x10) == NULL) {
+                BGProc = NULL; /* the list was full: nothing queued, retried next frame as before */
+            }
+#else
             BGProc = bgPostRequest((void (*)())BGDo, (void (*)())BGAck, &BGInfo, 0x10);
+#endif
         } else {
             bgProcAbortAll();
         }
