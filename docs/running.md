@@ -288,6 +288,15 @@ blinks), Return (the hub). OUT is the container's HOME, so saves made there stay
 OUT/home/.local/share/EIDOS/BIONICLE Heroes/ before `start` shows in Load Game (title: Return, Down, Return,
 Return on the slot, Up for Yes on Confirm Load, Return, Return on the autosave notice).
 
+### Replays (`tools/replay.py`, replay1, 2026-12-24)
+
+Both port builds record and replay sessions (docs/replay.md): `tools/replay.py record [--linux] [--exe EXE] OUT`
+starts a playgame session that records the keyboard and the mouse at a fixed step (drive it with playgame, then
+`playgame stop`), `tools/replay.py play [--linux] [--exe EXE] OUT` replays it and reports the first frame whose
+state line differs, and `tools/replay.py compare A B` compares two recordings or replay logs. A recording or a
+replay skips the movies (the title comes about 50 s after the start), loads in the foreground, and saves nothing;
+without `BH_REPLAY_RECORD`/`BH_REPLAY_PLAY` the game is as before.
+
 ### Plugins (`BH_PLUGINS=ON`, plugv0, 2026-12-23)
 
 The port builds configured with `-DBH_PLUGINS=ON` load plugins (docs/plugins.md 4.10). `sdk/stage.sh TARGET OUT`

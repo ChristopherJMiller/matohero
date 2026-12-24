@@ -3,6 +3,8 @@
 
 #include "bgproc.h"
 #include "listman.h"
+/* The replay harness's seams (docs/replay.md): empty unless the port build has BH_REPLAY. */
+#include "../../../../port/replay/bh_replay.h"
 
 /* Background processing on PC (PS2: nucore/ps2/bgproc_ps2.c): a list of requests guarded
  * by a critical section, worked through by a loader thread woken with an event, or at the
@@ -129,6 +131,7 @@ void bgProcAbortAll(void) {
 
 // FUNCTION: BIONICLE 0x56b3f0
 void NuFrameEndBgLoadPS(int min_delay) {
+    BH_REPLAY_BG_READY(bg_list);
     if (!multithreaded) {
         for (bg_active = (volatile BGPROCINFO *)NuLstGetNext(bg_list, NULL); bg_active != NULL;
              bg_active = (volatile BGPROCINFO *)NuLstGetNext(bg_list, NULL)) {

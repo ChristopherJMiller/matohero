@@ -95,3 +95,10 @@ int NuRand(NURAND *nrand) {
 float NuFloatRand(NURAND *nrand) {
     return NuRand(nrand) / 2147483648.0f;
 }
+
+#if BH_REPLAY
+/* The replay harness (port/replay/state.cpp, docs/replay.md): NuRand(NULL)'s state, for its state line. */
+NURAND *bh_replay_nurand(void) {
+    return &global_rand;
+}
+#endif

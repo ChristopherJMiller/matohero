@@ -49,6 +49,10 @@ file(GLOB_RECURSE _bh_watch CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.c" "${C
 option(BH_PLUGINS "Build the plugin host and the hook points (docs/plugins.md)" OFF)
 set(BH_PLUGIN_SRC "${CMAKE_SOURCE_DIR}/src/plugin")
 set(BH_SDK_INCLUDE "${CMAKE_SOURCE_DIR}/sdk/include")
+# The replay harness (docs/replay.md): port/replay, and BH_REPLAY=1 for the game, which turns its seams
+# (port/replay/bh_replay.h) on. On by default in both port builds, whatever BH_PLUGINS is; with no
+# BH_REPLAY_RECORD or BH_REPLAY_PLAY in the environment the game runs as without it.
+option(BH_REPLAY "Build the replay harness and its seams (docs/replay.md)" ON)
 
 if(BH_LINUX)
   include(cmake/linux.cmake)
@@ -185,6 +189,20 @@ if(BH_PLUGINS)
   target_compile_options(bh_plugin PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"
                          ${BH_CLANG_FLAGS})
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_plugin>")
+endif()
+
+# The replay harness: replay.c (the C library only) and state.cpp (the game's flags and include path).
+if(BH_REPLAY)
+  foreach(t IN LISTS BH_PROJECTS)
+    target_compile_definitions(${t} PRIVATE BH_REPLAY=1)
+  endforeach()
+  add_library(bh_replay OBJECT port/replay/replay.c port/replay/state.cpp)
+  add_dependencies(bh_replay bh_gen)
+  target_compile_definitions(bh_replay PRIVATE BH_REPLAY=1)
+  target_include_directories(bh_replay PRIVATE ${bh_game_INCLUDES})
+  target_compile_options(bh_replay PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"
+                         ${BH_CLANG_FLAGS})
+  list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_replay>")
 endif()
 
 # Glue between clang's code and MSVC 7.1's CRT (port/msvc71): the C++ EH handler clang's tables

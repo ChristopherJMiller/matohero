@@ -586,6 +586,17 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   model 3.0) itself. A departure from the original's first run, for the port's sake.
 - **Paths.** The game's user-folder files all go to the user folder (2.7: Mappings.dat's flags-0 path
   already holds it); nothing writes the game folder or the current directory on the routes tried.
+- **The replay harness** (replay1, docs/replay.md) is in both port builds (port/replay, CMake option
+  `BH_REPLAY`, on by default; seams in src/ that are empty in the matching build). It records the keyboard
+  and the mouse at their `GetDeviceState` reads, runs at a fixed step from `NuFrameEnd`, loads in the
+  foreground and writes a state line a frame. One original fault met on the way: with `multithreaded` 0 from
+  the start (the original's own `NOBGLOAD` switch does the same), `NuFrameEndBgLoadPS` reads
+  `bg_list->head` in the intro's frames, before StartGame's `bgProcInit` has made the list (a null read:
+  SIGSEGV at 0x8 on Linux). The harness's seam (`BH_REPLAY_BG_READY`, bgproc_pc.c) returns while the list is
+  null, in its modes only; a normal run is unchanged. Each build replays its recordings identically; across
+  the builds the first difference is the C library's `rand()` (MSVC's against glibc's: other sequences, and
+  debris.c's `GenCodeImplode` scales it for a 31-bit RAND_MAX, so imploding debris lives up to 2.43 times as
+  long on Linux), and a construction prompt shown for 38 frames by one build only (docs/replay.md, Results).
 
 ### 1.18 Met in the sound checks (sound1)
 
@@ -1326,10 +1337,10 @@ One variable at a time, all on this machine:
    switched.
 
 Between 3 and 4 the pixels should match exactly (same DXVK, same lavapipe, same shader bytecode); between 1
-and 2 they match where the clang build's floats do (docs/clang.md). The **replay harness** (plugins.md 7.3:
-recorded pads at `NuPadRead`, a fixed step at `NuFrameEnd`, `multithreaded = 0`, seeded random numbers, a
-per-frame state hash) runs in 2-4 and reports the first frame whose hash differs; the original (1) can be
-replayed through the hook DLL hooking the same two functions. tools/smoke.py's checkpoints carry over with a
+and 2 they match where the clang build's floats do (docs/clang.md). The **replay harness** (docs/replay.md,
+built by replay1: the keyboard and the mouse recorded at their device reads, a fixed step at `NuFrameEnd`,
+`multithreaded = 0`, a per-frame state line) runs in 2-4 and reports the first frame whose state differs; the
+original (1) could be replayed through the hook DLL hooking the same functions (not built). tools/smoke.py's checkpoints carry over with a
 `--linux` runner.
 
 ### 5.4 Component checks
@@ -1588,7 +1599,8 @@ the release exe (with the store's loader), 18/18.
 
 **L5: equivalence (M each).** 18. DXVK-on-Wine reference runs of the original (5.3, step 1). 19. The Windows
 portable flavour and the per-subsystem A/B. 20. Shader and effect comparisons (5.4). 21. Replay comparison
-Linux vs Windows once the replay harness exists.
+Linux vs Windows once the replay harness exists (docs/replay.md: replay1 built it, 2026-12-24; the first
+cross-build difference is there).
 
 About 20 units: 4 at S-M for L0, 4 M for L1, two L-sized and two M for L2, then 2-4 M per later stage.
 
@@ -1615,7 +1627,8 @@ About 20 units: 4 at S-M for L0, 4 M for L1, two L-sized and two M for L2, then 
   the mixer's notifications play the title music sample-exact, 7.)
 - Whether SDL3's public headers compile against the 2003 Platform SDK (the Windows portable flavour).
 - The Windows portable flavour's DLL sources (prebuilt SDL3 and FFmpeg for Windows): not looked up.
-- What `GameSystem`'s own recorder (`RecActive`, gamesys.cpp) does, for the replay harness.
+- ~~What `GameSystem`'s own recorder (`RecActive`, gamesys.cpp) does, for the replay harness.~~ Not a replay on
+  the PC: docs/replay.md.
 - The release package rendering on a glibc 2.31 system (4.5: none ships a Vulkan driver DXVK 3.2 accepts; Debian 11
   and Ubuntu 20.04 would need NVIDIA's driver or a Mesa from outside their archives), on real GPUs (radv, anv,
   NVIDIA), with sound through PipeWire, PulseAudio or ALSA, and inside Steam's sniper runtime.

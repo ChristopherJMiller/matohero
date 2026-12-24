@@ -10,6 +10,8 @@ extern "C" __declspec(dllimport) ULONGLONG WINAPI VerSetConditionMask(ULONGLONG 
 #include "pcapi.h"
 #include "pcdisplay.h"
 #include "d3dCalls.h"
+/* The replay harness's seams (docs/replay.md): empty unless the port build has BH_REPLAY. */
+#include "../../../port/replay/bh_replay.h"
 
 #include <shlobj.h>
 #include <wbemidl.h>
@@ -2362,7 +2364,7 @@ void NuKeyboardOwner::Setup(HWND__ *window, HINSTANCE__ *instance) {
     nu_input_state = new PC_INPUT_RUNTIME;
     device_count = 0;
     pc_joystick_count = 0;
-    dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1);
+    BH_REPLAY_LIVE(dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1));
     nu_keyboard_owner.ScheduleRescan(0.2f, 3);
 }
 
@@ -2434,12 +2436,14 @@ const PC_DI_MOUSE_STATE *NuKeyboardOwner::PollMouse() {
         return NULL;
     }
     result = mouse->Poll();
+    BH_REPLAY_POLL_OK(result);
     if (result < 0) {
         mouse->Acquire();
         return NULL;
     }
     pc_mouse_state_index ^= 1;
     result = mouse->GetDeviceState(0x10, pc_mouse_states[pc_mouse_state_index]);
+    BH_REPLAY_MOUSE(pc_mouse_states[pc_mouse_state_index]);
     return (const PC_DI_MOUSE_STATE *)pc_mouse_states[pc_mouse_state_index];
 }
 
@@ -2461,6 +2465,7 @@ void NuKeyboardOwner::RescanDevices() {
     pc_joystick_count = 0;
     for (i = 0; i < 4; i++) {
         j = XInputGetCapabilities(i, 1, &capsInfo);
+        BH_REPLAY_NO_PAD(j);
         if (j == 0) {
             devices[i].capabilities_valid = 1;
             state->InitXInputCaps(&capsInfo, &devices[i]);
@@ -2484,7 +2489,7 @@ void NuKeyboardOwner::RescanDevices() {
     }
     device_count = 0;
     pc_joystick_count = 0;
-    dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1);
+    BH_REPLAY_LIVE(dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1));
 }
 
 /* Releases the joysticks, the keyboard, the mouse and DirectInput, and the input runtime.
@@ -2551,6 +2556,7 @@ char *NuKeyboardOwner::PollKeyboard() {
         return pc_key_states[pc_key_state_index];
     }
     result = keyboard->Poll();
+    BH_REPLAY_POLL_OK(result);
     if (result < 0) {
         result = keyboard->Acquire();
         if (result < 0) {
@@ -2563,6 +2569,7 @@ char *NuKeyboardOwner::PollKeyboard() {
     }
     pc_key_state_index ^= 1;
     keyboard->GetDeviceState(0x100, pc_key_states[pc_key_state_index]);
+    BH_REPLAY_KEYBOARD(pc_key_states[pc_key_state_index]);
     count = 0;
     pc_key_down_last = PcInputKeyboardOverride;
     PcInputKeyboardOverride = 0;

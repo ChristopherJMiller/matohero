@@ -159,6 +159,24 @@ if(BH_PLUGINS)
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_plugin_host>" "$<TARGET_OBJECTS:bh_plugin_game>")
 endif()
 
+# The replay harness (docs/replay.md): replay.c as the port layer is compiled (it calls only the C library),
+# state.cpp with the game's flags; BH_REPLAY=1 for the game's projects, which turns its seams on.
+if(BH_REPLAY)
+  foreach(t IN LISTS BH_PROJECTS)
+    target_compile_definitions(${t} PRIVATE BH_REPLAY=1)
+  endforeach()
+  add_library(bh_replay OBJECT "${BH_PORT}/replay/replay.c")
+  target_compile_definitions(bh_replay PRIVATE BH_REPLAY=1)
+  target_compile_options(bh_replay PRIVATE -O2 -g ${BH_LINUX_LANG_FLAGS} -Wall -Wno-unused-parameter)
+  add_library(bh_replay_game OBJECT "${BH_PORT}/replay/state.cpp")
+  add_dependencies(bh_replay_game bh_gen)
+  target_compile_definitions(bh_replay_game PRIVATE BH_REPLAY=1)
+  target_include_directories(bh_replay_game PRIVATE ${bh_game_INCLUDES} "${BH_PORT}/include")
+  target_compile_options(bh_replay_game PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"
+                         ${BH_LINUX_LANG_FLAGS} ${BH_GAME_FLAGS})
+  list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_replay>" "$<TARGET_OBJECTS:bh_replay_game>")
+endif()
+
 add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS:bh_dx9> $<TARGET_OBJECTS:bh_port_game>)
 set_target_properties(bionicle PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 # /alternatename on ELF (port/alternatename.cmake): symbols the linker defines as others.

@@ -3731,3 +3731,10 @@ void AddFiniteShotDebrisEffect2(int *key, int type, NUVEC *pos, NUVEC *emitmom, 
 void AddFiniteShotDebrisEffect(int *key, int type, NUVEC *pos, int repeats) {
     AddFiniteShotDebrisEffect2(key, type, pos, NULL, NULL, repeats);
 }
+
+#if BH_REPLAY
+/* The replay harness (port/replay/state.cpp, docs/replay.md): the debris generator's state, for its state line. */
+unsigned int *bh_replay_debris_seed(void) {
+    return &debrisseed;
+}
+#endif

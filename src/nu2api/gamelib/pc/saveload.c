@@ -4,6 +4,8 @@
 
 #include "nufile.h"
 #include "saveload.h"
+/* The replay harness's seams (docs/replay.md): empty unless the port build has BH_REPLAY. */
+#include "../../../../port/replay/bh_replay.h"
 
 /* PC save slots: slot n is the folder savegame_n in the save folder, holding the game's
  * data in savegame.bin and its 4-byte code in code.bin. Loads and saves finish at once;
@@ -165,17 +167,19 @@ void saveloadASSave(int slotid, void *data, int size, unsigned int code) {
     char unused[256];
 
     if (!saveload_slotused[slotid]) {
-        createslotfolder(slotid);
+        BH_REPLAY_LIVE(createslotfolder(slotid));
     }
     statuswait = 1;
     savetimer = GetTickCount();
     saveload_status = 11;
     path = fullslotname(slotid);
+    BH_REPLAY_SAVE_PATH(path);
     // STRING: BIONICLE 0x5df46c
     fp = fopen(path, "wb");
     fwrite(data, size, 1, fp);
     fclose(fp);
     path = fullcodename(slotid);
+    BH_REPLAY_SAVE_PATH(path);
     fp = fopen(path, "wb");
     fwrite(&code, 4, 1, fp);
     fclose(fp);

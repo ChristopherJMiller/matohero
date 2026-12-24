@@ -1336,7 +1336,8 @@ What's tested by running (7.3):
 
 ### 7.3 A replay harness, and how it relates to plugins
 
-A deterministic replay is the strongest test for both the base game and plugins. It is being considered separately.
+A deterministic replay is the strongest test for both the base game and plugins. **Built (replay1, 2026-12-24):
+docs/replay.md** (port/replay, tools/replay.py; where the seams went, and what differs from the design below).
 The design here assumes it lives in the **platform layer**, compiled into every port build and independent of
 `BH_PLUGINS`, so the vanilla build can be replayed too:
 

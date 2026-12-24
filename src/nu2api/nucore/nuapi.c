@@ -5,6 +5,8 @@
 
 #include "bgproc.h"
 #include "nupad.h"
+/* The replay harness's seams (docs/replay.md): empty unless the port build has BH_REPLAY. */
+#include "../../../port/replay/bh_replay.h"
 
 /* Engine frame loop and setup. Names from the PS2 prototype. On PC NuFrameEnd also runs
  * the Windows side: while the window is inactive it pauses sound and sleeps, pumping
@@ -66,6 +68,7 @@ float NuFrameEnd(void) {
     NuTimeGet(&current_time);
     NuTimeSub(&time_diff, &current_time, &nuapi.frame_start);
     nuapi.last_frame_time = NuTimeSeconds(&time_diff);
+    BH_REPLAY_FRAME_TIME(nuapi.last_frame_time);
     nuapi.frame_start = current_time;
 
     if (!pc_app_active) {
@@ -95,6 +98,7 @@ float NuFrameEnd(void) {
     NuFrameEndBgLoadPS(min_delay);
     NuPadUpdatePads();
     NuTimeGet(&nuapi.after_vsync);
+    BH_REPLAY_FRAME_END();
     return nuapi.last_frame_time;
 }
 

@@ -3352,3 +3352,10 @@ NoDemoPanChange:
     Game.WasFromNewGameMainMenu = 0;
     
 }
+
+#if BH_REPLAY
+/* The replay harness (port/replay/state.cpp, docs/replay.md): qrand's state, for its state line and its seed. */
+extern "C" int *bh_replay_qrand_seed(void) {
+    return &qrand_seed;
+}
+#endif

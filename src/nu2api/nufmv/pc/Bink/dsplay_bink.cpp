@@ -17,6 +17,8 @@ extern "C" {
 #include "nufmv.h"
 #include "pcdisplay.h"
 #include "pc/Bink/bink.h"
+/* The replay harness's seams (docs/replay.md): empty unless the port build has BH_REPLAY. */
+#include "../../../../../port/replay/bh_replay.h"
 
 /* The PC movie player: Bink movies copied into Direct3D textures and drawn over the
  * screen, or into a material (NuFmvMtl). The texture code follows RAD's Direct3D 9
@@ -281,6 +283,7 @@ int NuFmvPlayV(NUFMV_PLAYTOK tokid, ...) {
             break;
         }
     }
+    BH_REPLAY_MOVIE(fname);
     if (fname != NULL) {
         NuFmvStopSound(stopstreams);
         NuFileGetCurrentDirectory(path);
