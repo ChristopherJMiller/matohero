@@ -50,6 +50,7 @@ extern "C" {
 #include "vfx/vfx_sys.h"
 #include "gamelib/audio.h"
 #include "effects/objects/part.h"
+#include "../plugin/bh_hooks.h"
 float instCutSceneTimeElapsed(struct instNUGCUTSCENE_s *icutscene);
 void PlaySfxById(int id, NUVEC *pos);
 float GetAIMessage(void *sys, char *name, void *message);
@@ -3190,6 +3191,7 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
     int TriggerVal;
     int j;
 
+    BH_FILTER_SHOOTABLE_DAMAGE(Shootable, &DamageAmount, &DamageType, Aggressor, return);
     KillAllType = 0;
     OldHits = (float)Shootable->Hits;
     if ((DamageType & 0x80) != 0) {

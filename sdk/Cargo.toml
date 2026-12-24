@@ -10,6 +10,8 @@ members = [
     "examples/hello-c",
     "examples/halve-damage",
     "examples/event-logger",
+    "examples/gui-demo",
+    "examples/test-api",
 ]
 
 [workspace.package]

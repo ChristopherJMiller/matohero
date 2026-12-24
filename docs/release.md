@@ -172,7 +172,7 @@ the tarball or an offer is Chris's call (question 4).
    (`sdk/new-plugin.sh`) or of an example, so their GPL-3.0 passes to every plugin made that way. A permissive
    licence for those two folders, 0BSD or MIT (the options put on 2026-12-24), would leave each plugin's author
    free to choose. Deferred to this review (decided 2026-12-24); they stay GPL-3.0 until then.
-8. **The seven screenshots in docs/images/** show the game's art (its models, textures, HUD and fonts), captured
+8. **The eight screenshots in docs/images/** show the game's art (its models, textures, HUD and fonts), captured
    from headless runs of the game (plugin-halve-damage.jpg adds a panel of plugins.log lines): `title.jpg`, `hub.jpg`, `shop.jpg`, `piraka-bluff-fight.jpg`, `linux-piraka-bluff.jpg`,
-   `plugin-hello.jpg` and `plugin-halve-damage.jpg`. Kept in the repository (decided 2026-12-24); whether
+   `plugin-hello.jpg`, `plugin-halve-damage.jpg` and `plugin-gui-mod.jpg` (added by plugv2). Kept in the repository (decided 2026-12-24); whether
    they may stay in a published repository or release is for this review.

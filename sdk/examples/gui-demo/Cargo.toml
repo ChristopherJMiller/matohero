@@ -1,0 +1,18 @@
+[package]
+name = "gui-demo"
+description = "GUI actions and a query for .gui scripts: the code half of the gui-mod data mod (docs/plugins.md 4.12)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bh.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+bh-mock.workspace = true

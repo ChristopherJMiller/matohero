@@ -25,10 +25,12 @@
 //! - **Game access needs a context.** Callbacks get a [`Ctx`] (or a [`Render2d`]) that is valid only for
 //!   that call and is neither `Send` nor `Sync`, so the game can't be touched from another thread or
 //!   outside a callback.
-//! - **Handles are checked.** A [`CreatureId`] carries a generation: once its creature is gone,
-//!   [`Ctx::creature`] returns `None`, never a different creature that reused the slot.
-//! - **Filters change a payload, events only report one.** [`Registrar::on_damage`] and
-//!   [`Registrar::on_input`] get `&mut` views of the hit and the pads; every other callback reads.
+//! - **Handles are checked.** A [`CreatureId`] or [`ShootableId`] carries a generation: once its object
+//!   is gone, [`Ctx::creature`] or [`Ctx::shootable`] returns `None`, never a different object that
+//!   reused the slot.
+//! - **Filters change a payload, events only report one.** [`Registrar::on_damage`],
+//!   [`Registrar::on_shootable_damage`] and [`Registrar::on_input`] get `&mut` views of the hit and the
+//!   pads; every other callback reads, except a GUI query's, which answers through [`GuiQuery`]'s setters.
 //! - **Writes are deferred.** [`CreatureMut::set_health`] is applied by the host at the safe point after
 //!   the frame event, outside every game loop, and it needs `&mut Ctx`.
 //! - **Panics stop at the boundary.** Every entry point catches panics: the panic is logged with its
@@ -41,6 +43,13 @@
 //!
 //! A callback may return `()` or `bh::Result<()>`. An `Err` is logged as a warning and the plugin stays
 //! enabled; only a panic disables it.
+//!
+//! ABI 0.3 adds the level's named things and the GUI. [`Ctx::find_creature`], [`Ctx::find_shootable`],
+//! [`Ctx::shootables`] and [`Ctx::puzzle`] read the current level (`bh.level`); [`Registrar::on_gui_action`]
+//! and [`Registrar::on_gui_query`] add actions and queries that the game's `.gui` scripts call by name
+//! (`bh.gui`), registered during `init`. Both tables are optional: on a host without them the finds
+//! return `None` and the registrations [`Error::Unsupported`] ([`Ctx::has_level`],
+//! [`Registrar::has_gui`]). Plugins built with this SDK need a host with ABI 0.3.
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 
@@ -55,12 +64,20 @@ mod payload;
 
 pub use __rt::{CallbackReturn, Plugin, Registrar};
 pub use bh_sys as sys;
-pub use ctx::{CreatureMut, CreatureRef, Creatures, Ctx, Render2d};
-pub use payload::{Buttons, Config, ConfigValue, Damage, DamageApplied, Input, Pad};
+pub use ctx::{
+    CreatureMut, CreatureRef, Creatures, Ctx, PuzzleState, Render2d, ShootableRef, ShootableState, Shootables,
+};
+pub use payload::{
+    Buttons, Config, ConfigValue, Damage, DamageApplied, GuiAction, GuiParam, GuiQuery, GuiQueryKind, Input, Pad,
+    ShootableDamage,
+};
 
 /// What plugins usually need: `use bh::prelude::*;`.
 pub mod prelude {
-    pub use crate::{Buttons, CreatureId, Ctx, Damage, DamageApplied, Input, Plugin, Registrar, Render2d, Rgba, Vec3};
+    pub use crate::{
+        Buttons, CreatureId, Ctx, Damage, DamageApplied, GuiAction, GuiParam, GuiQuery, GuiQueryKind, Input, Plugin,
+        Registrar, Render2d, Rgba, ShootableDamage, ShootableId, Vec3,
+    };
 }
 
 /// An error from the host or the SDK. Each is a status code of the ABI (`BH_ERR_*`).
@@ -186,6 +203,34 @@ impl CreatureId {
     }
 
     /// The pool slot (bits 0-11).
+    pub fn slot(self) -> u32 {
+        self.raw() & ((1 << sys::BH_HANDLE_SLOT_BITS) - 1)
+    }
+
+    /// The slot's generation when the handle was made (bits 12-31).
+    pub fn generation(self) -> u32 {
+        self.raw() >> sys::BH_HANDLE_SLOT_BITS
+    }
+}
+
+/// A shootable handle: one of the level's breakable or switchable objects (crates, walls, switches, the
+/// hub's portals), a table slot and a generation (`bh_shootable`). Every one goes stale at level exit:
+/// look it up again with [`Ctx::shootable`] each time, and a stale one gives `None`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ShootableId(core::num::NonZeroU32);
+
+impl ShootableId {
+    /// The handle for a raw `bh_shootable`, or `None` for 0.
+    pub fn from_raw(raw: sys::bh_shootable) -> Option<ShootableId> {
+        core::num::NonZeroU32::new(raw).map(ShootableId)
+    }
+
+    /// The raw `bh_shootable`.
+    pub fn raw(self) -> sys::bh_shootable {
+        self.0.get()
+    }
+
+    /// The table slot (bits 0-11).
     pub fn slot(self) -> u32 {
         self.raw() & ((1 << sys::BH_HANDLE_SLOT_BITS) - 1)
     }

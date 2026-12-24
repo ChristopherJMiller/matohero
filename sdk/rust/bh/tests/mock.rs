@@ -313,7 +313,7 @@ macro_rules! raw_plugin {
     };
 }
 raw_plugin!(raw_next_major, 1, 0);
-raw_plugin!(raw_newer_minor, 0, 3);
+raw_plugin!(raw_newer_minor, 0, sys::BH_ABI_MINOR + 1);
 raw_plugin!(raw_older_minor, 0, 0);
 
 #[test]
@@ -323,20 +323,23 @@ fn the_host_refuses_an_abi_mismatch_before_init() {
         host.load(raw_next_major, "raw"),
         Err(LoadError::AbiMismatch {
             plugin: (1, 0),
-            host: (0, 2)
+            host: (0, sys::BH_ABI_MINOR)
         })
     );
     assert_eq!(
         host.load(raw_newer_minor, "raw"),
         Err(LoadError::AbiMismatch {
-            plugin: (0, 3),
-            host: (0, 2)
+            plugin: (0, sys::BH_ABI_MINOR + 1),
+            host: (0, sys::BH_ABI_MINOR)
         })
     );
     assert_eq!(INITS.load(Ordering::SeqCst), 0, "init never ran");
     assert!(log_has(
         &host,
-        "[host] error: refused raw: built for ABI 1.0, the host has 0.2"
+        &format!(
+            "[host] error: refused raw: built for ABI 1.0, the host has 0.{}",
+            sys::BH_ABI_MINOR
+        )
     ));
     // A plugin built for an older minor runs on a newer host.
     assert!(host.load(raw_older_minor, "raw").is_ok());
@@ -375,7 +378,10 @@ fn the_sdk_refuses_an_abi_mismatch_too() {
     );
     assert!(log_has(
         &old,
-        "versioned: built for plugin ABI 0.2, but the host has 0.0"
+        &format!(
+            "versioned: built for plugin ABI 0.{}, but the host has 0.0",
+            sys::BH_ABI_MINOR
+        )
     ));
 
     let next = Host::with_config(Config {
@@ -390,7 +396,10 @@ fn the_sdk_refuses_an_abi_mismatch_too() {
     );
     assert!(log_has(
         &next,
-        "versioned: built for plugin ABI 0.2, but the host has 1.0"
+        &format!(
+            "versioned: built for plugin ABI 0.{}, but the host has 1.0",
+            sys::BH_ABI_MINOR
+        )
     ));
 }
 

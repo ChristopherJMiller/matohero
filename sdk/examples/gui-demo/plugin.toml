@@ -1,0 +1,6 @@
+# plugins/gui-demo/plugin.toml (docs/plugins.md 4.5)
+id = "gui-demo"
+name = "GUI demo: actions and a query for .gui scripts"
+version = "0.1.0"
+abi = "0.3"
+library = "gui_demo"

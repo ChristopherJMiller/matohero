@@ -94,6 +94,65 @@ BH_CHECK_FIELD(bh_input, size, 0);
 BH_CHECK_FIELD(bh_input, count, 4);
 BH_CHECK_FIELD(bh_input, pads, 8);
 
+/* ABI 0.3 */
+BH_CHECK_SIZE(bh_shootable_damage, 24, 4);
+BH_CHECK_FIELD(bh_shootable_damage, size, 0);
+BH_CHECK_FIELD(bh_shootable_damage, shootable, 4);
+BH_CHECK_FIELD(bh_shootable_damage, aggressor, 8);
+BH_CHECK_FIELD(bh_shootable_damage, amount, 12);
+BH_CHECK_FIELD(bh_shootable_damage, type, 16);
+BH_CHECK_FIELD(bh_shootable_damage, cancel, 20);
+
+BH_CHECK_SIZE(bh_shootable_state, 20, 4);
+BH_CHECK_FIELD(bh_shootable_state, size, 0);
+BH_CHECK_FIELD(bh_shootable_state, hits, 4);
+BH_CHECK_FIELD(bh_shootable_state, active, 8);
+BH_CHECK_FIELD(bh_shootable_state, triggered, 12);
+BH_CHECK_FIELD(bh_shootable_state, room, 16);
+
+BH_CHECK_SIZE(bh_puzzle_state, 20, 4);
+BH_CHECK_FIELD(bh_puzzle_state, size, 0);
+BH_CHECK_FIELD(bh_puzzle_state, progress, 4);
+BH_CHECK_FIELD(bh_puzzle_state, segments, 8);
+BH_CHECK_FIELD(bh_puzzle_state, complete, 12);
+BH_CHECK_FIELD(bh_puzzle_state, room, 16);
+
+BH_CHECK_SIZE(bh_level_v0, 32, 4);
+BH_CHECK_FIELD(bh_level_v0, size, 0);
+BH_CHECK_FIELD(bh_level_v0, find_creature, 4);
+BH_CHECK_FIELD(bh_level_v0, find_shootable, 8);
+BH_CHECK_FIELD(bh_level_v0, next_shootable, 12);
+BH_CHECK_FIELD(bh_level_v0, shootable_name, 16);
+BH_CHECK_FIELD(bh_level_v0, shootable_position, 20);
+BH_CHECK_FIELD(bh_level_v0, shootable_state, 24);
+BH_CHECK_FIELD(bh_level_v0, puzzle_state, 28);
+
+BH_CHECK_SIZE(bh_gui_action, 36, 4);
+BH_CHECK_FIELD(bh_gui_action, size, 0);
+BH_CHECK_FIELD(bh_gui_action, name, 4);
+BH_CHECK_FIELD(bh_gui_action, caller, 12);
+BH_CHECK_FIELD(bh_gui_action, param_kind, 20);
+BH_CHECK_FIELD(bh_gui_action, param_int, 24);
+BH_CHECK_FIELD(bh_gui_action, param_text, 28);
+
+BH_CHECK_SIZE(bh_gui_query, 52, 4);
+BH_CHECK_FIELD(bh_gui_query, size, 0);
+BH_CHECK_FIELD(bh_gui_query, name, 4);
+BH_CHECK_FIELD(bh_gui_query, caller, 12);
+BH_CHECK_FIELD(bh_gui_query, type, 20);
+BH_CHECK_FIELD(bh_gui_query, param, 24);
+BH_CHECK_FIELD(bh_gui_query, answered, 28);
+BH_CHECK_FIELD(bh_gui_query, int_value, 32);
+BH_CHECK_FIELD(bh_gui_query, float_value, 36);
+BH_CHECK_FIELD(bh_gui_query, text, 40);
+BH_CHECK_FIELD(bh_gui_query, text_cap, 44);
+BH_CHECK_FIELD(bh_gui_query, text_len, 48);
+
+BH_CHECK_SIZE(bh_gui_v0, 12, 4);
+BH_CHECK_FIELD(bh_gui_v0, size, 0);
+BH_CHECK_FIELD(bh_gui_v0, register_action, 4);
+BH_CHECK_FIELD(bh_gui_v0, register_query, 8);
+
 BH_CHECK_SIZE(bh_plugin_desc, 28, 4);
 BH_CHECK_FIELD(bh_plugin_desc, size, 0);
 BH_CHECK_FIELD(bh_plugin_desc, abi_major, 4);
@@ -105,6 +164,7 @@ BH_CHECK_FIELD(bh_plugin_desc, shutdown, 24);
 
 /* Scalars that cross the ABI by value. */
 _Static_assert(sizeof(bh_creature) == 4, "bh_creature");
+_Static_assert(sizeof(bh_shootable) == 4, "bh_shootable");
 _Static_assert(sizeof(bh_event_fn) == 4 && sizeof(bh_plugin_entry_fn) == 4, "function pointers");
 _Static_assert(sizeof(float) == 4, "float");
 

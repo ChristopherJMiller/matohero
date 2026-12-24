@@ -7,6 +7,9 @@
 #include "creature.h"
 #include "player.h"
 #include "shootable.h"
+#include "levelmgr.h"
+#include "creaturemgr.h"
+#include "gui/guimaker/guimaker.h"
 
 extern "C" {
 #include <string.h>
@@ -21,6 +24,7 @@ extern "C" {
 extern float FRAMETIME;
 extern char *DAT_006509e8; /* CURLEV */
 extern FPSPlayer *DAT_00652cbc; /* the player */
+extern LevelManager *DAT_006517c0; /* the level manager */
 
 float bhg_frame_time(void) {
     return FRAMETIME;
@@ -280,3 +284,240 @@ void bhg_pad_set(void *pads, int i, const bh_pad *in) {
         stick(in->rx, in->ry, &p->rdx, &p->rdy, &p->r_nx, &p->r_ny, p->r_dx, p->r_dy);
     }
 }
+
+/* ---- bh.level: the level's named things (ABI 0.3) ---- */
+
+void *bhg_find_named_creature(const char *name) {
+    if (theCreatureManager == NULL) {
+        return NULL;
+    }
+    return theCreatureManager->FindNamedCreature((char *)name);
+}
+
+int bhg_shootable_count(void) {
+    return DAT_006517c0 != NULL && DAT_006517c0->ShootableData != NULL ? DAT_006517c0->NumShootable : 0;
+}
+
+/* The table index of a SHOOTABLE, or -1. */
+int bhg_shootable_index(void *shootable) {
+    int n = bhg_shootable_count();
+    SHOOTABLE *s = (SHOOTABLE *)shootable;
+
+    if (s == NULL || n <= 0 || s < DAT_006517c0->ShootableData || s >= DAT_006517c0->ShootableData + n) {
+        return -1;
+    }
+    return (int)(s - DAT_006517c0->ShootableData);
+}
+
+int bhg_find_shootable(const char *name) {
+    SHOOTABLE *s;
+
+    if (bhg_shootable_count() <= 0) {
+        return -1;
+    }
+    s = DAT_006517c0->FindShootableByName((char *)name);
+    return bhg_shootable_index(s);
+}
+
+const char *bhg_shootable_name(int i) {
+    return DAT_006517c0->ShootableData[i].Name;
+}
+
+void bhg_shootable_position(int i, float *xyz) {
+    SHOOTABLE *s = &DAT_006517c0->ShootableData[i];
+
+    xyz[0] = s->Mtx.m[3][0];
+    xyz[1] = s->Mtx.m[3][1];
+    xyz[2] = s->Mtx.m[3][2];
+}
+
+void bhg_shootable_state(int i, int *hits, int *active, int *triggered, int *room) {
+    SHOOTABLE *s = &DAT_006517c0->ShootableData[i];
+
+    *hits = s->Hits;
+    *active = s->Active != 0;
+    *triggered = s->Triggered != 0;
+    *room = s->RoomId;
+}
+
+/* A puzzle by name: 0 if the level has none of that name. */
+int bhg_puzzle_state(const char *name, int *progress, int *segments, int *complete, int *room) {
+    PUZZLE *p;
+
+    if (DAT_006517c0 == NULL || DAT_006509e8 == NULL) {
+        return 0;
+    }
+    p = DAT_006517c0->FindPuzzleByName((char *)name);
+    if (p == NULL) {
+        return 0;
+    }
+    *progress = p->Progress;
+    *segments = p->NumSegments;
+    *complete = p->Complete != 0;
+    *room = p->RoomId;
+    return 1;
+}
+
+/* ---- bh.gui: plugins' GUI actions and queries (ABI 0.3) ----
+ *
+ * The game calls an action as fn(caller, param) and a query as fn(caller, destination, param): neither
+ * says which action or query it is, so each plugin entry gets its own trampoline, BHG_GUI_MAX of each.
+ * Their GUIAction and GUIQuery objects live here, not in the GUI's pools (docs/plugins.md 3.7): their
+ * names are the host's strings (SetName would take them from BigBuffer). They are appended to the game's
+ * lists after its own, which the GUI never clears. */
+
+static GUIAction gui_actions[BHG_GUI_MAX];
+static GUIQuery gui_queries[BHG_GUI_MAX];
+static NUWCHAR gui_wtext[BHG_GUI_MAX][BHG_GUI_TEXT];
+
+/* What the parser made of an action's parameter (GuiParser.cpp, fnGUIWindowAction and GUIWindowOnEvent): a
+ * number; a window or an icon by name; else, for a button, a string it allocated, and for an event, a
+ * string-table entry (wide, or NULL). */
+static int gui_param(GUIWindow *caller, GUIAction *a, GUINamed *param, int *ival, const char **text,
+                     const NUWCHAR **wtext) {
+    int i, b;
+
+    *ival = 0;
+    *text = NULL;
+    *wtext = NULL;
+    if (param == NULL) {
+        return BH_GUIP_NONE;
+    }
+    /* A number: the parser stores NuAToI's value in the pointer (GuiParser.cpp); no window, icon or string
+     * lives in the lowest or the highest 64 KB, so -65536..65535 are numbers. */
+    if ((unsigned int)param + 0x10000u < 0x20000u) {
+        *ival = (int)param;
+        return BH_GUIP_INT;
+    }
+    if (caller != NULL && *(void **)param == *(void **)caller) { /* a GUIWindow's vtable */
+        *text = param->name_gui;
+        return BH_GUIP_WINDOW;
+    }
+    if (theGuiMaker != NULL) {
+        for (b = 0; b < theGuiMaker->m_DataBankCount; b++) {
+            for (GUINamed *n = theGuiMaker->m_DataBank[b].icons.head; n != NULL; n = n->next) {
+                if (n == param) {
+                    *text = n->name_gui;
+                    return BH_GUIP_ICON;
+                }
+            }
+        }
+    }
+    if (caller != NULL && caller->bolt_on_button != NULL) {
+        for (i = 0; i < 3; i++) {
+            if (caller->bolt_on_button->action[i] == a && caller->bolt_on_button->params[i] == param) {
+                *text = (const char *)param;
+                return BH_GUIP_TEXT;
+            }
+        }
+    }
+    *wtext = (const NUWCHAR *)param;
+    return BH_GUIP_TEXT;
+}
+
+static void gui_action(int index, GUIWindow *caller, GUINamed *param) {
+    const char *text;
+    const NUWCHAR *wtext;
+    char narrow[BHG_GUI_TEXT];
+    int ival, kind;
+
+    kind = gui_param(caller, &gui_actions[index], param, &ival, &text, &wtext);
+    if (wtext != NULL) {
+        int n;
+        for (n = 0; n + 1 < BHG_GUI_TEXT && wtext[n] != 0; n++) {
+            narrow[n] = wtext[n] >= 0x20 && wtext[n] < 0x7f ? (char)wtext[n] : '?';
+        }
+        narrow[n] = '\0';
+        text = narrow;
+    }
+    bh_gui_call_action(index, caller != NULL ? caller->name_gui : NULL, kind, ival, text);
+}
+
+/* The query's use: the caller's interaction slot that holds it says what the script asked for. */
+static void gui_query(int index, GUIWindow *caller, void *destination, int param) {
+    int i, type = (int)BH_GUIQ_OTHER, ival = 0;
+    float fval = 0.0f;
+    char text[BHG_GUI_TEXT];
+    unsigned int len = 0;
+
+    if (caller != NULL && caller->bolt_on_interaction != NULL) {
+        for (i = 0; i < 3; i++) {
+            if (caller->bolt_on_interaction->query[i] == &gui_queries[index]) {
+                type = caller->bolt_on_interaction->querytype[i];
+                break;
+            }
+        }
+    }
+    if (type != Q_TEXT && type != Q_STATE && !(type >= Q_POSX && type <= Q_ANGLE)) {
+        type = (int)BH_GUIQ_OTHER;
+    }
+    if (!bh_gui_call_query(index, caller != NULL ? caller->name_gui : NULL, type, param, &ival, &fval, text,
+                           sizeof text, &len)) {
+        return; /* not answered: the window keeps what it had */
+    }
+    if (type == Q_TEXT) {
+        NUWCHAR *w = gui_wtext[index];
+        unsigned int n;
+        for (n = 0; n < len && n + 1 < BHG_GUI_TEXT; n++) {
+            w[n] = (unsigned char)text[n];
+        }
+        w[n] = 0;
+        *(NUWCHAR **)destination = w;
+    } else if (type == Q_STATE) {
+        *(int *)destination = ival;
+    } else if (type != (int)BH_GUIQ_OTHER) {
+        *(float *)destination = fval;
+    }
+}
+
+template <int N> static void act_t(GUIWindow *c, GUINamed *p) {
+    gui_action(N, c, p);
+}
+template <int N> static void qry_t(GUIWindow *c, void *d, int p) {
+    gui_query(N, c, d, p);
+}
+typedef char bhg_gui_max_check[BHG_GUI_MAX == 64 ? 1 : -1];
+static GUIACTIONFN *const act_fns[BHG_GUI_MAX] = {
+    act_t<0>, act_t<1>, act_t<2>, act_t<3>, act_t<4>, act_t<5>, act_t<6>, act_t<7>, act_t<8>, act_t<9>, act_t<10>,
+    act_t<11>, act_t<12>, act_t<13>, act_t<14>, act_t<15>, act_t<16>, act_t<17>, act_t<18>, act_t<19>, act_t<20>,
+    act_t<21>, act_t<22>, act_t<23>, act_t<24>, act_t<25>, act_t<26>, act_t<27>, act_t<28>, act_t<29>, act_t<30>,
+    act_t<31>, act_t<32>, act_t<33>, act_t<34>, act_t<35>, act_t<36>, act_t<37>, act_t<38>, act_t<39>, act_t<40>,
+    act_t<41>, act_t<42>, act_t<43>, act_t<44>, act_t<45>, act_t<46>, act_t<47>, act_t<48>, act_t<49>, act_t<50>,
+    act_t<51>, act_t<52>, act_t<53>, act_t<54>, act_t<55>, act_t<56>, act_t<57>, act_t<58>, act_t<59>, act_t<60>,
+    act_t<61>, act_t<62>, act_t<63>
+};
+static GUIQUERYFN *const qry_fns[BHG_GUI_MAX] = {
+    qry_t<0>, qry_t<1>, qry_t<2>, qry_t<3>, qry_t<4>, qry_t<5>, qry_t<6>, qry_t<7>, qry_t<8>, qry_t<9>, qry_t<10>,
+    qry_t<11>, qry_t<12>, qry_t<13>, qry_t<14>, qry_t<15>, qry_t<16>, qry_t<17>, qry_t<18>, qry_t<19>, qry_t<20>,
+    qry_t<21>, qry_t<22>, qry_t<23>, qry_t<24>, qry_t<25>, qry_t<26>, qry_t<27>, qry_t<28>, qry_t<29>, qry_t<30>,
+    qry_t<31>, qry_t<32>, qry_t<33>, qry_t<34>, qry_t<35>, qry_t<36>, qry_t<37>, qry_t<38>, qry_t<39>, qry_t<40>,
+    qry_t<41>, qry_t<42>, qry_t<43>, qry_t<44>, qry_t<45>, qry_t<46>, qry_t<47>, qry_t<48>, qry_t<49>, qry_t<50>,
+    qry_t<51>, qry_t<52>, qry_t<53>, qry_t<54>, qry_t<55>, qry_t<56>, qry_t<57>, qry_t<58>, qry_t<59>, qry_t<60>,
+    qry_t<61>, qry_t<62>, qry_t<63>
+};
+
+/* Adds a plugin's action (query = 0) or query to the game's list under lname (lower case, kept by the host
+ * until exit). Returns 0 if the game already has the name. */
+int bhg_gui_add(int query, int index, char *lname) {
+    GUINamed *n;
+
+    if (theGuiMaker == NULL || index < 0 || index >= BHG_GUI_MAX) {
+        return -1;
+    }
+    if ((query ? theGuiMaker->queries.Find(lname) : theGuiMaker->actions.Find(lname)) != NULL) {
+        return 0;
+    }
+    if (query) {
+        gui_queries[index].fn = qry_fns[index];
+        n = &gui_queries[index];
+        n->name_gui = lname;
+        theGuiMaker->queries.Append(n);
+    } else {
+        gui_actions[index].fn = act_fns[index];
+        n = &gui_actions[index];
+        n->name_gui = lname;
+        theGuiMaker->actions.Append(n);
+    }
+    return 1;
+}
+

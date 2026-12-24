@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../../plugin/bh_hooks.h"
+
 /* File system: devices and paths, buffered file handles, memory files and .dat
  * archives on top of the platform layer. Based on opensagadev/saga
  * src/nu2api/nufile/nufile.cpp (GPL-3.0); names and locals from the PS2 prototype.
@@ -952,6 +954,12 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
     int c3;
 
     device = NuFileGetDeviceFromPath(file);
+#if BH_PLUGINS
+    /* The plugins' data overlay (docs/plugins.md 6): a path a mod provides opens its loose file. */
+    if (device == NULL && mode == NUFILE_READ && bh_live[BH_HP_FILE] && bh_file_overlay(file, lfile, sizeof lfile)) {
+        goto overlay;
+    }
+#endif
     if (device == NULL) {
         if (curr_dat != NULL && mode != NUFILE_WRITE && mode != NUFILE_APPEND) {
             return NuDatFileOpen(curr_dat, file, mode);
@@ -972,6 +980,9 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
         }
         return rv + 0x1000;
     }
+#if BH_PLUGINS
+overlay:
+#endif
     fp = NuPSFileOpen(lfile, mode);
     if (fp < 0) {
         return 0;
@@ -1057,7 +1068,11 @@ int NuFileSize(char *fname) {
 
     be = nufile_buffering_enabled;
     nufile_buffering_enabled = 0;
+#if BH_PLUGINS
+    if (curr_dat != NULL && !(bh_live[BH_HP_FILE] && bh_file_overlay(fname, NULL, 0))) {
+#else
     if (curr_dat != NULL) {
+#endif
         ix = NuDatFileFindTree(curr_dat, fname);
         if (ix != 0) {
             return curr_dat->finfo[ix].uplen;
@@ -1357,7 +1372,11 @@ int NuFileLoadBuffer(char *fname, void *mem, int buffsize) {
 
     size = 0;
     nufileloadbuffer_error = 0;
+#if BH_PLUGINS
+    if (curr_dat != NULL && !(bh_live[BH_HP_FILE] && bh_file_overlay(fname, NULL, 0))) {
+#else
     if (curr_dat != NULL) {
+#endif
         size = NuDatFileLoadBuffer(curr_dat, fname, mem, buffsize);
         nufileloadbuffer_error = 100;
     }

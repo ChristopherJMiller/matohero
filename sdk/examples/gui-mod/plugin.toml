@@ -1,0 +1,10 @@
+# plugins/gui-mod/plugin.toml (docs/plugins.md 4.5, 6): a data mod, with no library. Its data/ folder
+# replaces gui/game_global.guic, the game's main GUI script, with a copy that adds a line of text to the
+# title screen: the text comes from gui-demo's query, and the window calls gui-demo's actions. The game's
+# file can't be shipped here (it is the game's data): sdk/stage.sh runs make-data.py, which takes it from
+# your bionicle.dat and adds the lines.
+id = "gui-mod"
+name = "GUI mod: a line on the title screen from gui-demo"
+version = "0.1.0"
+abi = "0.3"
+requires = ["gui-demo"]

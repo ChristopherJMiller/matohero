@@ -1,0 +1,3 @@
+# test-api's settings (plugin-config/test-api.toml next to plugins.log overrides them).
+cancel = true    # the damage filter cancels every hit on the player
+panic_after = 2  # panic on the frame after this many cancelled hits (0: never), to test the guard

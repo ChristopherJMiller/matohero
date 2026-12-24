@@ -6,11 +6,12 @@ use core::ffi::c_void;
 use core::marker::PhantomData;
 use core::ptr;
 use core::sync::atomic::{AtomicPtr, Ordering};
+use std::borrow::Cow;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::Once;
 
-use crate::payload::{Config, Damage, DamageApplied, Input};
+use crate::payload::{Config, Damage, DamageApplied, GuiAction, GuiQuery, Input, ShootableDamage};
 use crate::{CreatureId, Ctx, Error, Render2d, Result, sys};
 
 /// Reads a table field the host may not have filled in: `None` if the table is NULL, its `size` doesn't
@@ -52,6 +53,9 @@ pub(crate) struct Tables {
     pub game: *const sys::bh_game_v0,
     pub render2d: *const sys::bh_render2d_v0,
     pub creature: *const sys::bh_creature_v0,
+    /// ABI 0.3; NULL on a host without it, like the two below.
+    pub level: *const sys::bh_level_v0,
+    pub gui: *const sys::bh_gui_v0,
 }
 
 impl Tables {
@@ -114,7 +118,8 @@ struct Runtime<P> {
 struct SubRec<P> {
     rt: *const Runtime<P>,
     index: usize,
-    event: &'static str,
+    /// What the callback is, for log lines: the event's name, or "gui action NAME".
+    event: Cow<'static, str>,
 }
 
 /// Registers a plugin's callbacks during [`Plugin::init`].
@@ -154,6 +159,17 @@ impl<P: Plugin> Registrar<P> {
     /// Whether the host has the `bh.creature` table (ABI 0.2 hosts do).
     pub fn has_creatures(&self) -> bool {
         !self.rt().t.creature.is_null()
+    }
+
+    /// Whether the host has the `bh.level` table (ABI 0.3 hosts do).
+    pub fn has_level(&self) -> bool {
+        !self.rt().t.level.is_null()
+    }
+
+    /// Whether the host has the `bh.gui` table (ABI 0.3 hosts do), which
+    /// [`on_gui_action`](Self::on_gui_action) and [`on_gui_query`](Self::on_gui_query) need.
+    pub fn has_gui(&self) -> bool {
+        !self.rt().t.gui.is_null()
     }
 
     /// The plugin's configuration: its `config.toml`, with the user's file on top.
@@ -322,6 +338,81 @@ impl<P: Plugin> Registrar<P> {
         )
     }
 
+    /// Filters each hit on a shootable (a crate, a wall, a switch...) before the game applies it: `f` may
+    /// change the amount and type, or cancel it (the game then ignores the hit). Subscribers run in order,
+    /// each seeing the one before's changes.
+    pub fn on_shootable_damage<R: CallbackReturn>(
+        &mut self,
+        order: i32,
+        mut f: impl FnMut(&mut P, &mut Ctx<'_>, &mut ShootableDamage<'_>) -> R + 'static,
+    ) -> Result<()> {
+        self.subscribe(
+            sys::BH_FL_SHOOTABLE_DAMAGE,
+            "shootable damage filter",
+            order,
+            Box::new(move |p, t, raw, payload| {
+                // SAFETY: as for on_damage, with a bh_shootable_damage.
+                let Some(d) = (unsafe { payload_mut::<sys::bh_shootable_damage>(payload) }) else {
+                    return Err(Error::BadArg);
+                };
+                f(p, &mut Ctx::new(raw, t), &mut ShootableDamage::new(d)).into_result()
+            }),
+        )
+    }
+
+    /// Adds a GUI action: a `.gui` script that names `name` in a button's `Action` or a window's
+    /// `OnActivate`, `OnProcess`, `OnSelected` (...) line calls `f`. `name` is `[a-z0-9_]` (upper case
+    /// is folded; the game matches without regard to case); a name the game already has is refused when
+    /// the host makes the GUI (plugins.log says so), and of two plugins with one name the later in load
+    /// order has it.
+    ///
+    /// `Err(Unsupported)` on a host without `bh.gui` or past its limit (64 actions), `Err(BadArg)` for an
+    /// invalid name or one this plugin already has.
+    pub fn on_gui_action<R: CallbackReturn>(
+        &mut self,
+        name: &str,
+        mut f: impl FnMut(&mut P, &mut Ctx<'_>, &GuiAction<'_>) -> R + 'static,
+    ) -> Result<()> {
+        let register = field!(self.rt().t.gui, sys::bh_gui_v0, register_action).ok_or(Error::Unsupported)?;
+        self.register_gui(
+            register,
+            "gui action",
+            name,
+            Box::new(move |p, t, raw, payload| {
+                // SAFETY: the host passes an action's callback a bh_gui_action, alive for the call.
+                let Some(a) = (unsafe { payload_ref::<sys::bh_gui_action>(payload) }) else {
+                    return Err(Error::BadArg);
+                };
+                f(p, &mut Ctx::new(raw, t), &GuiAction::new(a)).into_result()
+            }),
+        )
+    }
+
+    /// Adds a GUI query: the game calls `f` for a value each time it draws or updates a window whose
+    /// script names `name` (`Text ? name`, `State ? name`...). `f` answers with one of [`GuiQuery`]'s
+    /// setters, for the [`kind`](GuiQuery::kind) asked; if it doesn't, the window keeps what it had.
+    /// Names and errors as for [`on_gui_action`](Self::on_gui_action).
+    pub fn on_gui_query<R: CallbackReturn>(
+        &mut self,
+        name: &str,
+        mut f: impl FnMut(&mut P, &mut Ctx<'_>, &mut GuiQuery<'_>) -> R + 'static,
+    ) -> Result<()> {
+        let register = field!(self.rt().t.gui, sys::bh_gui_v0, register_query).ok_or(Error::Unsupported)?;
+        self.register_gui(
+            register,
+            "gui query",
+            name,
+            Box::new(move |p, t, raw, payload| {
+                // SAFETY: the host passes a query's callback a bh_gui_query it owns for the call, whose out
+                // fields the callback writes (bh_plugin.h, bh_gui_query); nothing else touches it meanwhile.
+                let Some(q) = (unsafe { payload_mut::<sys::bh_gui_query>(payload) }) else {
+                    return Err(Error::BadArg);
+                };
+                f(p, &mut Ctx::new(raw, t), &mut GuiQuery::new(q)).into_result()
+            }),
+        )
+    }
+
     /// Filters the pads each frame, after the game reads them and before it uses them.
     pub fn on_input<R: CallbackReturn>(
         &mut self,
@@ -343,25 +434,43 @@ impl<P: Plugin> Registrar<P> {
     }
 
     fn subscribe(&mut self, event: u32, name: &'static str, order: i32, h: Handler<P>) -> Result<()> {
+        let subscribe = field!(self.rt().t.core, sys::bh_core, subscribe).ok_or(Error::Unsupported)?;
+        let user = self.add_handler(Cow::Borrowed(name), h);
+        // SAFETY: host and core are init's; user stays valid as long as the runtime (it is never
+        // removed from subs), and the host drops subscriptions before it would outlive that.
+        Error::check(unsafe { subscribe(self.rt().t.host, event, order, Some(trampoline::<P>), user) })
+    }
+
+    fn register_gui(&mut self, register: GuiRegisterFn, what: &str, name: &str, h: Handler<P>) -> Result<()> {
+        let user = self.add_handler(Cow::Owned(format!("{what} {name}")), h);
+        // SAFETY: host is init's and the table came from its get_interface; the host copies the name
+        // before returning; user stays valid as for subscribe, and the host calls a GUI callback only
+        // while the plugin is loaded, as it does a subscriber.
+        Error::check(unsafe { register(self.rt().t.host, crate::to_bh_str(name), Some(trampoline::<P>), user) })
+    }
+
+    /// Keeps `h` and returns the `user` pointer that names it for the trampoline.
+    fn add_handler(&mut self, event: Cow<'static, str>, h: Handler<P>) -> *mut c_void {
         let rt = self.rt();
-        let subscribe = field!(rt.t.core, sys::bh_core, subscribe).ok_or(Error::Unsupported)?;
         let index = {
             let mut inner = rt.cell.borrow_mut();
             inner.handlers.push(h);
             inner.handlers.len() - 1
         };
-        let rec = Box::new(SubRec {
+        let mut subs = rt.subs.borrow_mut();
+        subs.push(Box::new(SubRec {
             rt: self.rt,
             index,
-            event: name,
-        });
-        let user = ptr::from_ref::<SubRec<P>>(&rec).cast_mut().cast::<c_void>();
-        rt.subs.borrow_mut().push(rec);
-        // SAFETY: host and core are init's; user stays valid as long as the runtime (it is never
-        // removed from subs), and the host drops subscriptions before it would outlive that.
-        Error::check(unsafe { subscribe(rt.t.host, event, order, Some(trampoline::<P>), user) })
+            event,
+        }));
+        // The box's address, which never moves.
+        let rec: &SubRec<P> = subs.last().expect("just pushed");
+        ptr::from_ref(rec).cast_mut().cast::<c_void>()
     }
 }
+
+/// `bh_gui_v0.register_action` and `register_query`.
+type GuiRegisterFn = unsafe extern "C" fn(*mut sys::bh_host, sys::bh_str, sys::bh_event_fn, *mut c_void) -> i32;
 
 /// A payload as `T`, if it is there and its `size` covers `T` (a payload from an older host can be
 /// shorter; then the callback isn't run).
@@ -539,6 +648,8 @@ pub unsafe fn init<P: Plugin>(
         game: ptr::null(),
         render2d: ptr::null(),
         creature: ptr::null(),
+        level: ptr::null(),
+        gui: ptr::null(),
     };
     // SAFETY: core is non-NULL and the host fills in at least size, abi_major and abi_minor.
     let (size, major, minor) = unsafe { ((*core).size, (*core).abi_major, (*core).abi_minor) };
@@ -573,6 +684,8 @@ pub unsafe fn init<P: Plugin>(
         game: get(sys::BH_IFACE_GAME, 0).cast(),
         render2d: get(sys::BH_IFACE_RENDER2D, 0).cast(),
         creature: get(sys::BH_IFACE_CREATURE, 0).cast(),
+        level: get(sys::BH_IFACE_LEVEL, 0).cast(),
+        gui: get(sys::BH_IFACE_GUI, 0).cast(),
     };
     // bh.game v0 and bh.render2d v0 are part of ABI 0.1: Ctx's game accessors rely on bh.game being whole.
     // SAFETY: a non-NULL table has at least its size field.
@@ -653,7 +766,7 @@ pub unsafe fn shutdown<P: Plugin>(slot: &'static Slot, _host: *mut sys::bh_host)
     let _ = catch_unwind(AssertUnwindSafe(move || drop(rt)));
 }
 
-/// The `bh_event_fn` every subscription gets; `user` is its SubRec.
+/// The `bh_event_fn` every subscription and GUI callback gets; `user` is its SubRec.
 unsafe extern "C" fn trampoline<P: Plugin>(ctx: *mut sys::bh_ctx, payload: *const c_void, user: *mut c_void) -> i32 {
     if user.is_null() {
         return sys::BH_ERR_BAD_ARG;
@@ -663,7 +776,7 @@ unsafe extern "C" fn trampoline<P: Plugin>(ctx: *mut sys::bh_ctx, payload: *cons
     let rec = unsafe { &*user.cast::<SubRec<P>>() };
     // SAFETY: as above, the runtime outlives its subscriptions.
     let rt = unsafe { &*rec.rt };
-    let r = guard(&rt.t, rec.event, &rt.poisoned, || {
+    let r = guard(&rt.t, &rec.event, &rt.poisoned, || {
         let mut inner = rt.cell.try_borrow_mut().expect("a callback re-entered its plugin");
         let Inner { plugin, handlers } = &mut *inner;
         let plugin = plugin.as_mut().expect("a callback ran before init returned");
@@ -710,6 +823,8 @@ impl log::Log for Logger {
             game: ptr::null(),
             render2d: ptr::null(),
             creature: ptr::null(),
+            level: ptr::null(),
+            gui: ptr::null(),
         };
         t.log(level, &record.args().to_string());
     }

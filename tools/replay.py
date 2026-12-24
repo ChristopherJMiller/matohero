@@ -27,6 +27,12 @@ state line with the recording's. This drives it through tools/playgame:
       creatures spawned, the player's hits halved with the carry, the shutdown's totals) and that the state lines
       differ only in the player's health, which is never lower with the plugins, and only after the first hit,
       with the same rand() state (BH_REPLAY_DEBUG's crand; the replays set BH_REPLAY_DEBUG=1 unless it is set).
+      If DIR also has test-api (sdk/stage.sh TARGET DIR test-api; and gui-demo gui-mod, optional), a third
+      replay runs it with event-logger (and those two) and checks its "ok:" lines (stale creature and
+      shootable handles, text, level things), no "FAIL:", the cancelling filter (the player's first hit
+      without plugins takes no health with it), its deliberate panic disabling only it (the replay reaches its
+      end, event-logger logs on), and gui-demo's action called by gui-mod's script.
+      Each replay gets its own copy of the plugins it loads (OUT/pass2, OUT/pass3), with its plugins.log.
       Fails (status 3) on any difference.
 
 Without --linux the session is the Wine one (the clang-cl exe: --exe build-clang/Bionicle.exe), under the game
@@ -251,6 +257,16 @@ def replay(args, rec, log, extra=None, drop=()):
         env.pop(k, None)
     env.update(extra or {})
     t0 = time.time()
+    if args.linux and getattr(args, "run", False):
+        # One `playgame run --linux`: no session and no lock, so it may run beside another Linux session.
+        out = Path(args.work) / "run"
+        cmd = ["run", "--timeout", str(int(args.limit)), "--out", str(out)] + (["--exe", args.exe] if args.exe else [])
+        rc, text = pg(args, *cmd, env=env, capture=True)
+        (Path(args.work) / "run.log").write_text(text)
+        print(f"replay took {time.time() - t0:.0f} s (playgame run: status {rc}); log {log}")
+        if not log.exists():
+            die(f"the game wrote no log (playgame run's output: {Path(args.work) / 'run.log'})")
+        return read_lines(log)[1]
     start(args, env)
     if not wait_exit(args, args.limit):
         print(f"the replay hasn't ended after {args.limit} s: stopping it")
@@ -386,6 +402,84 @@ def check_states(base, withp, problems):
             f"nothing else; the rand() state compared on {len(both)} frames")
 
 
+TEST_API_OK = re.compile(r"\[test-api\] info: ok: (.*)")
+
+
+def check_test_api(text, base, log3, problems, with_gui):
+    """plugins.log and the replay of the third run (test-api, event-logger, maybe gui-demo and gui-mod)."""
+    lines = text.splitlines()
+    if not any(l.startswith("host: loaded test-api ") for l in lines):
+        problems.append("pass 3: test-api didn't load")
+        return "test-api not loaded"
+    for l in lines:
+        if l.startswith("[test-api] error: FAIL"):
+            problems.append(f"pass 3: {l}")
+    oks = [m.group(1) for m in map(TEST_API_OK.match, lines) if m]
+    for what, pat in (("handles stale after level_exit", "are stale at level_start"),
+                      ("a level_exit summary", "level_exit "),
+                      ("level things", "shootables")):
+        if not any(pat in o for o in oks):
+            problems.append(f"pass 3: test-api logged no ok line for {what}")
+    exits = [o for o in oks if o.startswith("level_exit ")]
+    stale = [int(m.group(1)) for m in (re.search(r": (\d+) creature handles stale after creature_removed", o)
+                                        for o in exits) if m]
+    drawn = [int(m.group(1)) for m in (re.search(r", (\d+) lines drawn", o) for o in exits) if m]
+    if not drawn or max(drawn) == 0:
+        problems.append("pass 3: test-api drew no text")
+    cancels = sum(1 for l in lines if l.startswith("[test-api] info: cancelled hit "))
+    if cancels == 0:
+        problems.append("pass 3: test-api cancelled no hit (the recording must reach damage)")
+    dis = next((i for i, l in enumerate(lines) if l.startswith("host: disabled test-api: its frame callback "
+                                                               "returned -1 (a panic)")), None)
+    if dis is None or not any(l.startswith("[test-api] error: panic in frame: the deliberate panic") for l in lines):
+        problems.append("pass 3: no deliberate panic of test-api, or the host didn't disable it")
+    elif not any(l.startswith("[event-logger] info: frame ") for l in lines[dis + 1:]):
+        problems.append("pass 3: event-logger logged nothing after test-api was disabled")
+    if any(l.startswith("host: disabled ") and not l.startswith("host: disabled test-api:") for l in lines):
+        problems.append("pass 3: another plugin was disabled")
+    # The cancel, in the state lines: until the player's first hit the two runs are the same game; at that
+    # frame the base loses health and the test-api run doesn't.
+    fa, _ = read_lines(base)
+    fc, _ = read_lines(log3)
+    hit = None
+    common = sorted(set(fa) & set(fc))
+    for prev, n in zip(common, common[1:]):
+        a0, a1 = fa[prev][1], fa[n][1]
+        if (a0.get("lvl") == a1.get("lvl") and a0.get("p", "").strip("0,") and a1.get("p", "").strip("0,") and
+                hp_value(a1["hp"]) < hp_value(a0["hp"])):
+            hit = (prev, n)
+            break
+    if hit is None:
+        problems.append("pass 3: the base run has no hit on the player to compare the cancel with")
+    else:
+        c0, c1 = fc[hit[0]][1], fc[hit[1]][1]
+        if hp_value(c1["hp"]) < hp_value(c0["hp"]):
+            problems.append(f"pass 3: the player lost health at frame {hit[1]} with the cancelling filter")
+    gui = ""
+    if with_gui:
+        if not any(l == "host: GUI action gui_demo_opened: gui-demo" for l in lines):
+            problems.append("pass 3: gui-demo's GUI action wasn't added to the game's")
+        if not any(l.startswith("host: gui-mod's data: ") for l in lines):
+            problems.append("pass 3: gui-mod's data wasn't overlaid")
+        called = [l for l in lines if l.startswith("[gui-demo] info: gui_demo_opened called by the window ")]
+        if not called:
+            problems.append("pass 3: gui-mod's script never called gui-demo's action")
+        gui = f"; gui-mod's script called gui-demo: {called[0][len('[gui-demo] info: '):] if called else 'no'}"
+    return (f"{len(oks)} ok lines, {sum(stale)} creature handles stale after removal, {cancels} hits cancelled, "
+            f"the panic {'disabled it' if dis is not None else 'missing'}; the first hit at frame "
+            f"{hit[1] if hit else None}{gui}")
+
+
+def stage_pass(pdir, out, name, ids):
+    """A copy of the plugin folders a replay loads, so that each replay loads only those."""
+    d = out / name
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    for pid in ids:
+        shutil.copytree(pdir / pid, d / pid)
+    return d
+
+
 def cmd_refresh(args):
     """REC's header and inputs with the state lines of a replay on this build, into OUT."""
     rec = Path(args.rec).resolve()
@@ -457,13 +551,27 @@ def cmd_test_plugins(args):
         base = out / "base.log"
         print("replay 1: without plugins (BH_NO_PLUGINS=1)", flush=True)
         replay(args, rec, base, {"BH_NO_PLUGINS": "1", "BH_REPLAY_DEBUG": debug}, drop=("BH_PLUGIN_DIR",))
-    plog = pdir / "plugins.log"
-    plog.unlink(missing_ok=True)
+    p2 = stage_pass(pdir, out, "pass2", ("halve-damage", "event-logger"))
+    plog = p2 / "plugins.log"
     withp = out / "plugins.replay.log"
-    print(f"replay 2: with the plugins in {pdir}", flush=True)
-    replay(args, rec, withp, {"BH_PLUGIN_DIR": game_path(pdir, args.linux), "BH_REPLAY_DEBUG": debug},
+    print(f"replay 2: with halve-damage and event-logger ({p2})", flush=True)
+    replay(args, rec, withp, {"BH_PLUGIN_DIR": game_path(p2, args.linux), "BH_REPLAY_DEBUG": debug},
            drop=("BH_NO_PLUGINS",))
-    for log in (base, withp):
+    logs = [base, withp]
+    api = None
+    if (pdir / "test-api" / "plugin.toml").exists():
+        with_gui = all((pdir / i / "plugin.toml").exists() for i in ("gui-demo", "gui-mod"))
+        ids = ("test-api", "event-logger") + (("gui-demo", "gui-mod") if with_gui else ())
+        p3 = stage_pass(pdir, out, "pass3", ids)
+        log3 = out / "test-api.replay.log"
+        print(f"replay 3: with {', '.join(ids)} ({p3})", flush=True)
+        replay(args, rec, log3, {"BH_PLUGIN_DIR": game_path(p3, args.linux), "BH_REPLAY_DEBUG": debug},
+               drop=("BH_NO_PLUGINS",))
+        logs.append(log3)
+        t3 = (p3 / "plugins.log").read_text(errors="replace") if (p3 / "plugins.log").exists() else ""
+        (out / "test-api.plugins.log").write_text(t3)
+        api = check_test_api(t3, base, log3, problems, with_gui)
+    for log in logs:
         _, notes = read_lines(log)
         if not any("RESULT end-of-recording" in n for n in notes):
             problems.append(f"{log}: the replay didn't reach the recording's end")
@@ -477,6 +585,8 @@ def cmd_test_plugins(args):
     states = check_states(base, withp, problems)
     print(f"plugins.log: {summary}")
     print(f"state lines: {states}")
+    if api is not None:
+        print(f"test-api: {api}")
     for p in problems:
         print(f"FAIL: {p}")
     print(f"TEST-PLUGINS {'PASS' if not problems else 'FAIL'} ({out})")
@@ -492,6 +602,8 @@ def main():
     common.add_argument("--exe", help="the exe (playgame's default otherwise)")
     common.add_argument("--playgame", default=str(ROOT / "tools" / "playgame"), help="tools/playgame to use")
     common.add_argument("--timeout", type=float, default=40, help="minutes before playgame ends the session")
+    common.add_argument("--run", action="store_true", help="with --linux, for the replays: one `playgame run --linux` "
+                        "each instead of a session (no lock: it may run beside another Linux session)")
     common.add_argument("--work", default=str(ROOT / "build" / "scratch" / "replay"),
                         help="where a .xz recording is unpacked, and its logs go (default build/scratch/replay)")
     p = sub.add_parser("record", parents=[common])
@@ -515,7 +627,7 @@ def main():
     p.add_argument("out", help="the refreshed recording (.xz: compressed)")
     p = sub.add_parser("test-plugins", parents=[common])
     p.add_argument("--plugins", required=True, help="the staged plugins (sdk/stage.sh TARGET DIR halve-damage "
-                   "event-logger); plugins.log is written there")
+                   "event-logger [test-api gui-demo gui-mod]); each replay loads a copy in OUT/pass2, OUT/pass3")
     p.add_argument("--out", help="the logs (default REC's folder, REC.plugtest)")
     p.add_argument("--base", help="a replay log of REC without plugins, on the same exe (skips that replay)")
     p.add_argument("--limit", type=float, default=1800, help="seconds to wait for each replay to end")

@@ -2,7 +2,7 @@
 id = "hello"
 name = "Hello"
 version = "0.1.0"
-abi = "0.2"
+abi = "0.3"
 library = "hello"
 after = []
 before = []

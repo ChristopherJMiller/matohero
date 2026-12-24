@@ -90,6 +90,9 @@ enum {
     K_DAMAGE_APPLIED,
     K_FL_DAMAGE,
     K_FL_INPUT,
+    K_FL_SHOOTABLE_DAMAGE,
+    K_GUI_ACTION, /* from here on: callbacks registered through bh.gui, not subscriptions */
+    K_GUI_QUERY,
     K_COUNT
 };
 static const struct {
@@ -107,12 +110,15 @@ static const struct {
     {BH_EV_DAMAGE_APPLIED, "damage_applied", 0},
     {BH_FL_DAMAGE, "damage filter", 1},
     {BH_FL_INPUT, "input filter", 1},
+    {BH_FL_SHOOTABLE_DAMAGE, "shootable damage filter", 1},
+    {0xffff0001u, "GUI action", 0},
+    {0xffff0002u, "GUI query", 0},
 };
 static struct bh_ctx ctxs[K_COUNT];
 
 static int kind_of(uint32_t id) {
     int k;
-    for (k = 0; k < K_COUNT; k++) {
+    for (k = 0; k < K_GUI_ACTION; k++) {
         if (kinds[k].id == id) return k;
     }
     return -1;
@@ -137,6 +143,20 @@ static FILE *logf;
 static char notice[200];
 static float notice_left;
 static char cfgdir[PATHCAP]; /* the users' plugin-config folder, beside plugins.log */
+
+/* ABI 0.3: the level's things, the GUI registry and the file overlay (below). */
+static int level_live;     /* between level_start and level_exit */
+static uint32_t level_gen; /* the shootable handles' generation: bumped at each level exit */
+static struct gui_entry {
+    char name[48]; /* lower case */
+    int host;
+    bh_event_fn fn;
+    void *user;
+    int added; /* in the game's list (only the winner of a name is) */
+} gui_ent[2][BHG_GUI_MAX]; /* [0] actions, [1] queries */
+static int ngui[2];
+static int noverlay, file_trace;
+static int conflict_errors, conflict_reports; /* plugins.log's conflict summary (docs/plugins.md 2.5) */
 
 
 /* ---- the main thread: plugin code runs only there ---- */
@@ -478,11 +498,159 @@ static uint32_t BH_CALL cr_name(bh_ctx *c, bh_creature h, char *buf, uint32_t ca
 static const bh_creature_v0 creature_v0 = {sizeof(bh_creature_v0), cr_player, cr_next, cr_position, cr_health,
                                            cr_set_health, cr_max_health, cr_name};
 
+/* ---- bh.level v0 (ABI 0.3): the level's named things ---- */
+
+/* A bh_str as a NUL-terminated name; 0 if it is too long or invalid. */
+static int c_name(bh_str s, char *out, unsigned int cap) {
+    if ((s.ptr == NULL && s.len != 0) || s.len + 1 > cap) return 0;
+    if (s.len) memcpy(out, s.ptr, s.len);
+    out[s.len] = '\0';
+    return 1;
+}
+
+static bh_shootable shootable_handle(int i) {
+    return i >= 0 && i < (1 << BH_HANDLE_SLOT_BITS) ? (bh_shootable)i | level_gen << BH_HANDLE_SLOT_BITS : 0;
+}
+
+/* The table index a handle names, or -1: 0, between levels, from an earlier level, or out of range. */
+static int shootable_of(bh_shootable h) {
+    uint32_t slot = h & ((1u << BH_HANDLE_SLOT_BITS) - 1);
+    if (h == 0 || !level_live || h >> BH_HANDLE_SLOT_BITS != level_gen) return -1;
+    return (int)slot < bhg_shootable_count() ? (int)slot : -1;
+}
+
+static bh_creature BH_CALL lv_find_creature(bh_ctx *c, bh_str name) {
+    char buf[256];
+    if (!live_ctx(c) || !level_live || !c_name(name, buf, sizeof buf)) return 0;
+    return handle_of(bhg_find_named_creature(buf));
+}
+
+static bh_shootable BH_CALL lv_find_shootable(bh_ctx *c, bh_str name) {
+    char buf[256];
+    if (!live_ctx(c) || !level_live || !c_name(name, buf, sizeof buf)) return 0;
+    return shootable_handle(bhg_find_shootable(buf));
+}
+
+static bh_shootable BH_CALL lv_next_shootable(bh_ctx *c, bh_shootable prev) {
+    int i;
+    if (!live_ctx(c) || !level_live) return 0;
+    if (prev == 0) {
+        i = 0;
+    } else if ((i = shootable_of(prev)) < 0) {
+        return 0;
+    } else {
+        i++;
+    }
+    return i < bhg_shootable_count() ? shootable_handle(i) : 0;
+}
+
+static uint32_t BH_CALL lv_shootable_name(bh_ctx *c, bh_shootable s, char *buf, uint32_t cap) {
+    const char *name;
+    uint32_t len;
+    int i;
+    if (!live_ctx(c) || (buf == NULL && cap != 0) || (i = shootable_of(s)) < 0) return 0;
+    name = bhg_shootable_name(i);
+    if (name == NULL) name = "";
+    len = (uint32_t)strlen(name);
+    memcpy(buf, name, len < cap ? len : cap);
+    return len;
+}
+
+static int32_t BH_CALL lv_shootable_position(bh_ctx *c, bh_shootable s, bh_vec3 *out) {
+    float xyz[3];
+    int i;
+    if (!live_ctx(c)) return BH_ERR_CONTEXT;
+    if ((i = shootable_of(s)) < 0) return BH_ERR_STALE;
+    if (out == NULL) return BH_ERR_BAD_ARG;
+    bhg_shootable_position(i, xyz);
+    out->x = xyz[0];
+    out->y = xyz[1];
+    out->z = xyz[2];
+    return BH_OK;
+}
+
+static int32_t BH_CALL lv_shootable_state(bh_ctx *c, bh_shootable s, bh_shootable_state *out) {
+    int i, v[4];
+    bh_shootable_state st;
+    if (!live_ctx(c)) return BH_ERR_CONTEXT;
+    if ((i = shootable_of(s)) < 0) return BH_ERR_STALE;
+    if (out == NULL || out->size < sizeof(uint32_t)) return BH_ERR_BAD_ARG;
+    bhg_shootable_state(i, &v[0], &v[1], &v[2], &v[3]);
+    st.size = out->size < sizeof st ? out->size : (uint32_t)sizeof st;
+    st.hits = v[0];
+    st.active = v[1];
+    st.triggered = v[2];
+    st.room = v[3];
+    memcpy(out, &st, st.size);
+    return BH_OK;
+}
+
+static int32_t BH_CALL lv_puzzle_state(bh_ctx *c, bh_str name, bh_puzzle_state *out) {
+    char buf[256];
+    int v[4];
+    bh_puzzle_state st;
+    if (!live_ctx(c)) return BH_ERR_CONTEXT;
+    if (out == NULL || out->size < sizeof(uint32_t) || !c_name(name, buf, sizeof buf)) return BH_ERR_BAD_ARG;
+    if (!level_live || !bhg_puzzle_state(buf, &v[0], &v[1], &v[2], &v[3])) return BH_ERR_NOT_FOUND;
+    st.size = out->size < sizeof st ? out->size : (uint32_t)sizeof st;
+    st.progress = v[0];
+    st.segments = v[1];
+    st.complete = v[2];
+    st.room = v[3];
+    memcpy(out, &st, st.size);
+    return BH_OK;
+}
+
+static const bh_level_v0 level_v0 = {sizeof(bh_level_v0), lv_find_creature, lv_find_shootable, lv_next_shootable,
+                                     lv_shootable_name, lv_shootable_position, lv_shootable_state, lv_puzzle_state};
+
+/* ---- bh.gui v0 (ABI 0.3): registration during init; the game's lists get them at bh_fire_gui_register ---- */
+
+static int32_t gui_register(int query, bh_host *h, bh_str name, bh_event_fn fn, void *user) {
+    char lname[48];
+    unsigned int i;
+    int k;
+    if (!valid_host(h) || h != initializing) return BH_ERR_CONTEXT;
+    if (fn == NULL || name.ptr == NULL || name.len == 0 || name.len >= sizeof lname) return BH_ERR_BAD_ARG;
+    for (i = 0; i < name.len; i++) {
+        char ch = name.ptr[i];
+        if (ch >= 'A' && ch <= 'Z') ch = (char)(ch - 'A' + 'a');
+        if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_')) return BH_ERR_BAD_ARG;
+        lname[i] = ch;
+    }
+    lname[name.len] = '\0';
+    for (k = 0; k < ngui[query]; k++) {
+        if (gui_ent[query][k].host == (int)(h - hosts) && strcmp(gui_ent[query][k].name, lname) == 0) {
+            return BH_ERR_BAD_ARG;
+        }
+    }
+    if (ngui[query] == BHG_GUI_MAX) return BH_ERR_UNSUPPORTED;
+    k = ngui[query]++;
+    memcpy(gui_ent[query][k].name, lname, sizeof lname);
+    gui_ent[query][k].host = (int)(h - hosts);
+    gui_ent[query][k].fn = fn;
+    gui_ent[query][k].user = user;
+    gui_ent[query][k].added = 0;
+    return BH_OK;
+}
+
+static int32_t BH_CALL gui_register_action(bh_host *h, bh_str name, bh_event_fn fn, void *user) {
+    return gui_register(0, h, name, fn, user);
+}
+
+static int32_t BH_CALL gui_register_query(bh_host *h, bh_str name, bh_event_fn fn, void *user) {
+    return gui_register(1, h, name, fn, user);
+}
+
+static const bh_gui_v0 gui_v0 = {sizeof(bh_gui_v0), gui_register_action, gui_register_query};
+
 static const void *BH_CALL core_get_interface(bh_host *h, const char *name, uint32_t version) {
     if (!valid_host(h) || name == NULL) return NULL;
     if (version == 0 && strcmp(name, BH_IFACE_GAME) == 0) return &game_v0;
     if (version == 0 && strcmp(name, BH_IFACE_RENDER2D) == 0) return &render2d_v0;
     if (version == 0 && strcmp(name, BH_IFACE_CREATURE) == 0) return &creature_v0;
+    if (version == 0 && strcmp(name, BH_IFACE_LEVEL) == 0) return &level_v0;
+    if (version == 0 && strcmp(name, BH_IFACE_GUI) == 0) return &gui_v0;
     bh_host_logf("host: %s asked for %s version %u: not in this host", h->mf.id, name, (unsigned)version);
     return NULL;
 }
@@ -517,6 +685,9 @@ static void update_live(void) {
     live[BH_HP_INPUT] = (unsigned char)subscribed(K_FL_INPUT);
     live[BH_HP_DAMAGE_APPLIED] = (unsigned char)subscribed(K_DAMAGE_APPLIED);
     live[BH_HP_DAMAGE] = (unsigned char)(subscribed(K_FL_DAMAGE) || live[BH_HP_DAMAGE_APPLIED]);
+    live[BH_HP_SHOOTABLE_DAMAGE] = (unsigned char)subscribed(K_FL_SHOOTABLE_DAMAGE);
+    live[BH_HP_GUI] = (unsigned char)(ngui[0] + ngui[1] > 0);
+    live[BH_HP_FILE] = (unsigned char)(noverlay > 0 || file_trace); /* data stays whatever its plugin does */
     if (notice_left > 0.0f) live[BH_HP_RENDER_2D] = 1;
     for (i = 0; i < BH_HP_COUNT; i++) bh_live[i] = live[i];
 }
@@ -530,36 +701,43 @@ static void disable(struct bh_host *h, const char *why, const char *brief) {
     notice_left = 8.0f;
 }
 
+/* Calls one plugin callback with the kind's context and the guards; a failure disables the plugin. Returns
+ * nonzero if it did. */
+static int call_one(int kind, struct bh_host *h, bh_event_fn fn, void *user, void *payload) {
+    struct bh_ctx *c = &ctxs[kind];
+    fpstate fp;
+    int32_t r;
+    c->event = kinds[kind].id;
+    c->host = h;
+    c->live = 1;
+    fp_save(&fp);
+    r = fn(c, payload, user);
+    fp_restore(&fp, h, kinds[kind].name);
+    c->live = 0;
+    if (r != BH_OK) {
+        char why[96], brief[48];
+        snprintf(why, sizeof why, "its %s callback returned %d%s", kinds[kind].name, (int)r,
+                 r == BH_ERR_PANIC ? " (a panic)" : "");
+        if (r == BH_ERR_PANIC) {
+            snprintf(brief, sizeof brief, "panic in %s", kinds[kind].name);
+        } else {
+            snprintf(brief, sizeof brief, "%s returned %d", kinds[kind].name, (int)r);
+        }
+        disable(h, why, brief);
+        return 1;
+    }
+    return 0;
+}
+
 /* Runs every enabled subscriber of a kind, in order, with the payload (an event's, or a filter's, which
  * each subscriber may change for the next). */
 static void dispatch(int kind, void *payload) {
-    struct bh_ctx *c = &ctxs[kind];
     uint32_t event = kinds[kind].id;
     int i, changed = 0;
     for (i = 0; i < nsubs; i++) {
         struct bh_host *h = &hosts[subs[i].host];
-        fpstate fp;
-        int32_t r;
         if (subs[i].event != event || h->state != ST_ENABLED) continue;
-        c->event = event;
-        c->host = h;
-        c->live = 1;
-        fp_save(&fp);
-        r = subs[i].fn(c, payload, subs[i].user);
-        fp_restore(&fp, h, kinds[kind].name);
-        c->live = 0;
-        if (r != BH_OK) {
-            char why[96], brief[48];
-            snprintf(why, sizeof why, "its %s callback returned %d%s", kinds[kind].name, (int)r,
-                     r == BH_ERR_PANIC ? " (a panic)" : "");
-            if (r == BH_ERR_PANIC) {
-                snprintf(brief, sizeof brief, "panic in %s", kinds[kind].name);
-            } else {
-                snprintf(brief, sizeof brief, "%s returned %d", kinds[kind].name, (int)r);
-            }
-            disable(h, why, brief);
-            changed = 1;
-        }
+        changed |= call_one(kind, h, subs[i].fn, subs[i].user, payload);
     }
     if (changed) update_live();
 }
@@ -621,6 +799,7 @@ BH_REALIGN void bh_fire_render_2d(void) {
 }
 
 BH_REALIGN void bh_fire_level_start(void) {
+    level_live = 1;
     track_player();
     flush_queued();
     dispatch(K_LEVEL_START, NULL);
@@ -633,6 +812,9 @@ BH_REALIGN void bh_fire_level_exit(void) {
     flush_queued();
     dispatch(K_LEVEL_EXIT, NULL);
     ndeferred = 0;
+    level_live = 0;
+    level_gen = (level_gen + 1) & GEN_MASK;
+    if (level_gen == 0) level_gen = 1;
     for (i = 0; i < BHG_CREATURE_SLOTS; i++) {
         if (slots[i].cr != NULL) slots[i].gen = bump(slots[i].gen);
         slots[i].cr = NULL;
@@ -750,6 +932,124 @@ BH_REALIGN void bh_fire_damage_applied(void *victim, int damage, int type, void 
     if (d.victim != 0) dispatch(K_DAMAGE_APPLIED, &d);
 }
 
+/* The shootable damage filter (ABI 0.3): LevelManager::ShootableDamage's entry. */
+BH_REALIGN int bh_filter_shootable_damage(void *shootable, int *damage, int *type, void *aggressor) {
+    bh_shootable_damage d;
+    if (!on_main() || !subscribed(K_FL_SHOOTABLE_DAMAGE)) return 0;
+    d.size = sizeof d;
+    d.shootable = level_live ? shootable_handle(bhg_shootable_index(shootable)) : 0;
+    d.aggressor = handle_of(bhg_target_owner(aggressor));
+    d.amount = *damage;
+    d.type = (uint32_t)*type;
+    d.cancel = 0;
+    dispatch(K_FL_SHOOTABLE_DAMAGE, &d);
+    *damage = d.amount;
+    *type = (int)d.type;
+    return d.cancel != 0;
+}
+
+/* ---- GUI actions and queries (ABI 0.3) ---- */
+
+/* theGuiMaker exists and has the game's own actions and queries; its script hasn't loaded. Each name goes
+ * to the last plugin in load order that registered it, unless the game has it. */
+BH_REALIGN void bh_fire_gui_register(void) {
+    static const char *what[2] = {"GUI action", "GUI query"};
+    int q, i, j;
+    for (q = 0; q < 2; q++) {
+        for (i = 0; i < ngui[q]; i++) {
+            struct gui_entry *e = &gui_ent[q][i];
+            int r, later = -1;
+            if (e->added || hosts[e->host].state != ST_ENABLED) continue; /* added: a second call adds nothing */
+            for (j = i + 1; j < ngui[q]; j++) {
+                if (hosts[gui_ent[q][j].host].state == ST_ENABLED && strcmp(gui_ent[q][j].name, e->name) == 0) {
+                    later = j;
+                }
+            }
+            if (later >= 0) {
+                bh_host_logf("host: conflict: %s %s: %s and %s register it; %s's wins (later in load order)", what[q],
+                             e->name, hosts[e->host].mf.id, hosts[gui_ent[q][later].host].mf.id,
+                             hosts[gui_ent[q][later].host].mf.id);
+                conflict_reports++;
+                continue;
+            }
+            r = bhg_gui_add(q, i, e->name);
+            if (r == 1) {
+                e->added = 1;
+                bh_host_logf("host: %s %s: %s", what[q], e->name, hosts[e->host].mf.id);
+            } else if (r == 0) {
+                bh_host_logf("host: conflict: refused %s's %s %s: the game has one of that name", hosts[e->host].mf.id,
+                             what[q], e->name);
+                conflict_reports++;
+            }
+        }
+    }
+}
+
+static bh_str str_of(const char *s) {
+    bh_str r;
+    r.ptr = s != NULL ? s : "";
+    r.len = (uint32_t)strlen(r.ptr);
+    return r;
+}
+
+BH_REALIGN void bh_gui_call_action(int index, const char *caller, int kind, int ival, const char *text) {
+    struct gui_entry *e;
+    bh_gui_action a;
+    if (index < 0 || index >= ngui[0] || !on_main()) return;
+    e = &gui_ent[0][index];
+    if (!e->added || hosts[e->host].state != ST_ENABLED) return; /* a disabled plugin's action does nothing */
+    a.size = sizeof a;
+    a.name = str_of(e->name);
+    a.caller = str_of(caller);
+    a.param_kind = (uint32_t)kind;
+    a.param_int = ival;
+    a.param_text = str_of(text);
+    if (call_one(K_GUI_ACTION, &hosts[e->host], e->fn, e->user, &a)) update_live();
+}
+
+BH_REALIGN int bh_gui_call_query(int index, const char *caller, int type, int param, int *ival, float *fval,
+                                 char *text, unsigned int cap, unsigned int *len) {
+    struct gui_entry *e;
+    bh_gui_query q;
+    char buf[BHG_GUI_TEXT];
+    unsigned int i, n = 0;
+    if (index < 0 || index >= ngui[1] || !on_main()) return 0;
+    e = &gui_ent[1][index];
+    if (!e->added || hosts[e->host].state != ST_ENABLED) return 0;
+    memset(&q, 0, sizeof q);
+    q.size = sizeof q;
+    q.name = str_of(e->name);
+    q.caller = str_of(caller);
+    q.type = (uint32_t)type;
+    q.param = param;
+    q.text = buf;
+    q.text_cap = sizeof buf;
+    if (call_one(K_GUI_QUERY, &hosts[e->host], e->fn, e->user, &q)) {
+        update_live();
+        return 0;
+    }
+    if (!q.answered) return 0;
+    *ival = q.int_value;
+    *fval = q.float_value;
+    /* The text as the GUI's font draws it: printable ASCII, '?' for the rest; a newline becomes the
+     * two characters \ n, which the GUI breaks the line at. */
+    if (q.text_len > sizeof buf) q.text_len = sizeof buf;
+    for (i = 0; i < q.text_len && n + 2 < cap; i++) {
+        unsigned char ch = (unsigned char)buf[i];
+        if (ch == '\n') {
+            text[n++] = '\\';
+            text[n++] = 'n';
+        } else if (ch >= 0x20 && ch < 0x7f) {
+            text[n++] = (char)ch;
+        } else if (ch < 0x80 || ch >= 0xc0) {
+            text[n++] = '?';
+        }
+    }
+    text[n] = '\0';
+    *len = n;
+    return 1;
+}
+
 /* The input filter (after the pad reads, before the game uses them; docs/plugins.md 7.3: a replay's
  * injection is earlier, at NuPadRead). The game gets back exactly what it read unless a subscriber
  * changed something. */
@@ -828,7 +1128,6 @@ static char *read_text(const char *path_utf8, const void *native) {
     return buf;
 }
 
-static int conflict_errors, conflict_reports; /* plugins.log's conflict summary (docs/plugins.md 2.5) */
 
 static int find_id(const char *id) {
     int i;
@@ -1056,19 +1355,49 @@ static void load_config(struct bh_host *h) {
     }
 }
 
-/* ---- data files: v2 will overlay them on bionicle.dat (docs/plugins.md 6); v1 reports a file that two
- * plugins provide, the later in load order winning ---- */
+/* ---- the data overlay (docs/plugins.md 6): each enabled plugin's data/ files replace or add the game's files
+ * by their path inside bionicle.dat, the later in load order winning. A sorted table, made once before the
+ * game reads any file and only read afterwards, so the loader thread needs no lock. ---- */
 
 typedef struct {
-    char *path; /* relative to data/, lower case, '/' separators */
-    int ord;    /* the provider's place in the load order */
+    char *path;   /* relative to data/, lower case, '/' separators: the key */
+    char *native; /* the file's path for the game's fopen (the system code page on Windows) */
+    int ord;      /* the provider's place in the load order */
 } datafile;
 static datafile *dfiles;
 static int ndfiles, capdfiles;
 
-static void add_datafile(const char *rel, int ord) {
-    char *p;
-    size_t n = strlen(rel);
+/* A game path as a key: what NuDatFileFindTree skips ("@xyz" prefixes), no leading ".\" or separators, '/'
+ * separators, lower case. */
+static void overlay_key(const char *in, char *out, size_t cap) {
+    size_t n = 0;
+    if (in[0] == '@') {
+        size_t k;
+        for (k = 0; k < 4 && in[0] != '\0'; k++) in++;
+    }
+    for (;;) {
+        if (in[0] == '.' && (in[1] == '\\' || in[1] == '/')) {
+            in += 2;
+        } else if (in[0] == '\\' || in[0] == '/') {
+            in++;
+        } else {
+            break;
+        }
+    }
+    for (; *in != '\0' && n + 1 < cap; in++) {
+        char c = *in;
+        if (c == '\\') c = '/';
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        out[n++] = c;
+    }
+    out[n] = '\0';
+}
+
+static void add_datafile(const char *rel, const char *native, int ord) {
+    char key[PATHCAP];
+    char *p, *q;
+    size_t n, m;
+    overlay_key(rel, key, sizeof key);
     if (ndfiles == capdfiles) {
         int cap = capdfiles ? capdfiles * 2 : 256;
         datafile *d = (datafile *)realloc(dfiles, sizeof *d * (size_t)cap);
@@ -1076,14 +1405,19 @@ static void add_datafile(const char *rel, int ord) {
         dfiles = d;
         capdfiles = cap;
     }
+    n = strlen(key);
+    m = strlen(native);
     p = (char *)malloc(n + 1);
-    if (p == NULL) return;
-    memcpy(p, rel, n + 1);
-    for (n = 0; p[n] != '\0'; n++) {
-        if (p[n] == '\\') p[n] = '/';
-        if (p[n] >= 'A' && p[n] <= 'Z') p[n] = (char)(p[n] - 'A' + 'a');
+    q = (char *)malloc(m + 1);
+    if (p == NULL || q == NULL) {
+        free(p);
+        free(q);
+        return;
     }
+    memcpy(p, key, n + 1);
+    memcpy(q, native, m + 1);
     dfiles[ndfiles].path = p;
+    dfiles[ndfiles].native = q;
     dfiles[ndfiles].ord = ord;
     ndfiles++;
 }
@@ -1091,7 +1425,7 @@ static void add_datafile(const char *rel, int ord) {
 #ifdef _WIN32
 static void scan_data(const wchar_t *dirw, const char *rel, int ord, int depth) {
     wchar_t pattern[PATHCAP + 4], subw[PATHCAP];
-    char name[400], sub[PATHCAP];
+    char name[400], sub[PATHCAP], native[PATHCAP];
     WIN32_FIND_DATAW fd;
     HANDLE hf;
     _snwprintf(pattern, PATHCAP + 4, L"%s*", dirw);
@@ -1101,12 +1435,25 @@ static void scan_data(const wchar_t *dirw, const char *rel, int ord, int depth) 
     do {
         if (fd.cFileName[0] == L'.' || utf8_of(fd.cFileName, name, sizeof name) != 0) continue;
         snprintf(sub, sizeof sub, "%s%s%s", rel, rel[0] ? "/" : "", name);
+        _snwprintf(subw, PATHCAP, L"%s%s", dirw, fd.cFileName);
+        subw[PATHCAP - 1] = 0;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            _snwprintf(subw, PATHCAP, L"%s%s\\", dirw, fd.cFileName);
-            subw[PATHCAP - 1] = 0;
+            size_t n = wcslen(subw);
+            if (n + 1 < PATHCAP) {
+                subw[n] = L'\\';
+                subw[n + 1] = 0;
+            }
             if (depth < 16) scan_data(subw, sub, ord, depth + 1);
         } else {
-            add_datafile(sub, ord);
+            /* The game opens files with its CRT's fopen, which takes the system code page. */
+            BOOL lossy = FALSE;
+            int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, subw, -1, native, sizeof native, NULL, &lossy);
+            if (n <= 0 || lossy || n > 250) {
+                bh_host_logf("host: data/%s: its path doesn't fit the game's file names (the code page, 250 bytes): "
+                             "left out", sub);
+                continue;
+            }
+            add_datafile(sub, native, ord);
         }
     } while (FindNextFileW(hf, &fd));
     FindClose(hf);
@@ -1125,8 +1472,10 @@ static void scan_data(const char *dir, const char *rel, int ord, int depth) {
         if (stat(full, &st) != 0) continue;
         if (S_ISDIR(st.st_mode)) {
             if (depth < 16) scan_data(full, sub, ord, depth + 1);
+        } else if (strlen(full) > 250) {
+            bh_host_logf("host: data/%s: its path is longer than the game's file names (250 bytes): left out", sub);
         } else {
-            add_datafile(sub, ord);
+            add_datafile(sub, full, ord);
         }
     }
     closedir(d);
@@ -1139,11 +1488,14 @@ static int cmp_datafile(const void *a, const void *b) {
     return c != 0 ? c : x->ord - y->ord;
 }
 
-static void report_data_conflicts(void) {
-    int i, j;
+/* Scans the enabled plugins' data/ folders, reports the files more than one has, and keeps one entry per
+ * path: the last in load order's. */
+static void build_overlay(void) {
+    int i, j, out = 0, nplugins = 0;
     for (i = 0; i < norder; i++) {
         struct bh_host *h = &hosts[order[i]];
-        if (h->state == ST_REFUSED) continue;
+        int before = ndfiles;
+        if (h->state != ST_ENABLED) continue;
 #ifdef _WIN32
         {
             wchar_t w[PATHCAP + 8];
@@ -1158,6 +1510,10 @@ static void report_data_conflicts(void) {
             scan_data(d, "", i, 0);
         }
 #endif
+        if (ndfiles > before) {
+            nplugins++;
+            bh_host_logf("host: %s's data: %d files", h->mf.id, ndfiles - before);
+        }
     }
     if (ndfiles == 0) return;
     qsort(dfiles, (size_t)ndfiles, sizeof *dfiles, cmp_datafile);
@@ -1175,15 +1531,59 @@ static void report_data_conflicts(void) {
                 if (w < 0 || (size_t)w >= sizeof line - used) break;
                 used += (size_t)w;
             }
-            bh_host_logf("host: conflict: data/%s is in %s: %s's wins (the last in load order; overlays come in v2)",
-                         dfiles[i].path, line, hosts[order[dfiles[j - 1].ord]].mf.id);
+            bh_host_logf("host: conflict: data/%s is in %s: %s's wins (the last in load order)", dfiles[i].path, line,
+                         hosts[order[dfiles[j - 1].ord]].mf.id);
             conflict_reports++;
+            for (k = i; k < j - 1; k++) {
+                free(dfiles[k].path);
+                free(dfiles[k].native);
+            }
+        }
+        dfiles[out++] = dfiles[j - 1];
+    }
+    noverlay = ndfiles = out;
+    bh_host_logf("host: data overlay: %d files from %d plugins replace or add the game's", noverlay, nplugins);
+}
+
+/* BH_FILE_TRACE: each file the game asks for (NuFileOpen, NuFileSize, NuFileLoadBuffer), once for the
+ * calls one load makes in a row on the main thread. */
+static void trace_file(const char *path, const char *native) {
+    static char last[PATHCAP];
+    if (on_main()) {
+        if (strncmp(last, path, sizeof last - 1) == 0) return;
+        strncpy(last, path, sizeof last - 1);
+    }
+    if (native != NULL) {
+        bh_host_logf("host: file %s: %s", path, native);
+    } else {
+        bh_host_logf("host: file %s", path);
+    }
+}
+
+BH_REALIGN int bh_file_overlay(const char *path, char *out, int cap) {
+    char key[PATHCAP];
+    int lo = 0, hi = noverlay - 1;
+    if (path == NULL) return 0;
+    overlay_key(path, key, sizeof key);
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2, c = strcmp(key, dfiles[mid].path);
+        if (c == 0) {
+            if (file_trace) trace_file(path, dfiles[mid].native);
+            if (out != NULL) {
+                size_t n = strlen(dfiles[mid].native);
+                if (n + 1 > (size_t)cap) return 0;
+                memcpy(out, dfiles[mid].native, n + 1);
+            }
+            return 1;
+        }
+        if (c < 0) {
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;
         }
     }
-    for (i = 0; i < ndfiles; i++) free(dfiles[i].path);
-    free(dfiles);
-    dfiles = NULL;
-    ndfiles = capdfiles = 0;
+    if (file_trace) trace_file(path, NULL);
+    return 0;
 }
 
 /* After the plugins' init: who listens where, in dispatch order, and the filters more than one plugin
@@ -1272,7 +1672,7 @@ static void load_one(struct bh_host *h) {
     load_config(h);
     if (!h->mf.has_library) {
         h->state = ST_ENABLED;
-        bh_host_logf("host: %s %s: data only (data overlays come in v2: nothing to load)", h->mf.id, h->mf.version);
+        bh_host_logf("host: %s %s: data only", h->mf.id, h->mf.version);
         return;
     }
     lib = open_library(h, err, sizeof err);
@@ -1499,7 +1899,8 @@ BH_REALIGN void bh_plugins_load(int argc, char **argv) {
         bh_host_logf("host: load order: %s", norder ? line : "(none)");
     }
     for (i = 0; i < norder; i++) load_one(&hosts[order[i]]);
-    report_data_conflicts();
+    file_trace = env_set("BH_FILE_TRACE");
+    build_overlay();
     report_hooks();
     bh_host_logf("host: conflicts: %d refused, %d reported%s", conflict_errors, conflict_reports,
                  conflict_errors + conflict_reports ? " (the lines with \"conflict:\" above)" : "");

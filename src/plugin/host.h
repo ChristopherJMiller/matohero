@@ -61,6 +61,21 @@ void bhg_creature_set_health(void *cr, int health);   /* clamped to 1..MaxHealth
 const char *bhg_creature_name(void *cr);              /* the creature data's name, or NULL */
 void *bhg_target_owner(void *target);                 /* a TargetInfo's DamageFnDataParent */
 
+/* bh.level (ABI 0.3): the level's named things. A shootable is its index in LevelManager's table. */
+void *bhg_find_named_creature(const char *name);     /* a Creature, or NULL */
+int bhg_shootable_count(void);
+int bhg_shootable_index(void *shootable);             /* -1 if it isn't one */
+int bhg_find_shootable(const char *name);             /* -1 if none */
+const char *bhg_shootable_name(int i);
+void bhg_shootable_position(int i, float *xyz);
+void bhg_shootable_state(int i, int *hits, int *active, int *triggered, int *room);
+int bhg_puzzle_state(const char *name, int *progress, int *segments, int *complete, int *room); /* 0: none */
+
+/* bh.gui (ABI 0.3): each plugin action or query has a trampoline and an object of its own here. */
+#define BHG_GUI_MAX 64
+#define BHG_GUI_TEXT 256
+int bhg_gui_add(int query, int index, char *lname); /* 1 added, 0 the game has the name, -1 no GUI */
+
 /* The input filter: pads is the game's NUPAD *jpad[2]. */
 void bhg_pad_get(void *pads, int i, bh_pad *out);
 void bhg_pad_set(void *pads, int i, const bh_pad *in);
@@ -118,6 +133,12 @@ const bh_config_entry *bh_config_find(const bh_config *cfg, const char *key, uns
 
 /* loader.c, for game.cpp */
 void bh_host_logf(const char *fmt, ...);
+/* A plugin's GUI action or query, called by its trampoline. caller: the window's name or NULL; kind:
+ * BH_GUIP_*; text: the parameter's text or a window's or icon's name. The query returns nonzero if
+ * answered, with the answer in *ival, *fval or text[0..*len). */
+void bh_gui_call_action(int index, const char *caller, int kind, int ival, const char *text);
+int bh_gui_call_query(int index, const char *caller, int type, int param, int *ival, float *fval, char *text,
+                      unsigned int cap, unsigned int *len);
 
 #ifdef __cplusplus
 }

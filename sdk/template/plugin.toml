@@ -2,7 +2,7 @@
 id = "@ID@"
 name = "@ID@"
 version = "0.1.0"
-abi = "0.2"
+abi = "0.3"
 library = "@LIB@"
 after = []
 before = []

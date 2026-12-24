@@ -3,7 +3,7 @@
 // Generated from sdk/include/bh_plugin.h by tools/bindgen-sdk.sh. Do not edit.
 
 pub const BH_ABI_MAJOR: u32 = 0;
-pub const BH_ABI_MINOR: u32 = 2;
+pub const BH_ABI_MINOR: u32 = 3;
 pub const BH_OK: u32 = 0;
 pub const BH_ERR_PANIC: i32 = -1;
 pub const BH_ERR_STALE: i32 = -2;
@@ -25,6 +25,7 @@ pub const BH_EV_CREATURE_REMOVED: u32 = 7;
 pub const BH_EV_DAMAGE_APPLIED: u32 = 8;
 pub const BH_FL_DAMAGE: u32 = 257;
 pub const BH_FL_INPUT: u32 = 258;
+pub const BH_FL_SHOOTABLE_DAMAGE: u32 = 259;
 pub const BH_CFG_STRING: u32 = 1;
 pub const BH_CFG_INTEGER: u32 = 2;
 pub const BH_CFG_FLOAT: u32 = 3;
@@ -53,6 +54,23 @@ pub const BH_PAD_UP: u32 = 4096;
 pub const BH_PAD_RIGHT: u32 = 8192;
 pub const BH_PAD_DOWN: u32 = 16384;
 pub const BH_PAD_LEFT: u32 = 32768;
+pub const BH_IFACE_LEVEL: &[u8; 9] = b"bh.level\0";
+pub const BH_GUIP_NONE: u32 = 0;
+pub const BH_GUIP_INT: u32 = 1;
+pub const BH_GUIP_TEXT: u32 = 2;
+pub const BH_GUIP_WINDOW: u32 = 3;
+pub const BH_GUIP_ICON: u32 = 4;
+pub const BH_GUIQ_TEXT: u32 = 0;
+pub const BH_GUIQ_POSX: u32 = 2;
+pub const BH_GUIQ_POSY: u32 = 3;
+pub const BH_GUIQ_WIDTH: u32 = 4;
+pub const BH_GUIQ_HEIGHT: u32 = 5;
+pub const BH_GUIQ_Z: u32 = 6;
+pub const BH_GUIQ_ALPHA: u32 = 7;
+pub const BH_GUIQ_ANGLE: u32 = 8;
+pub const BH_GUIQ_STATE: u32 = 9;
+pub const BH_GUIQ_OTHER: u32 = 4294967295;
+pub const BH_IFACE_GUI: &[u8; 7] = b"bh.gui\0";
 pub const BH_PLUGIN_ENTRY_NAME: &[u8; 16] = b"bh_plugin_entry\0";
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -304,6 +322,173 @@ const _: () = {
     ["Offset of field: bh_input::size"][::core::mem::offset_of!(bh_input, size) - 0usize];
     ["Offset of field: bh_input::count"][::core::mem::offset_of!(bh_input, count) - 4usize];
     ["Offset of field: bh_input::pads"][::core::mem::offset_of!(bh_input, pads) - 8usize];
+};
+pub type bh_shootable = u32;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_shootable_damage {
+    pub size: u32,
+    pub shootable: bh_shootable,
+    pub aggressor: bh_creature,
+    pub amount: i32,
+    pub type_: u32,
+    pub cancel: i32,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_shootable_damage"][::core::mem::size_of::<bh_shootable_damage>() - 24usize];
+    ["Alignment of bh_shootable_damage"][::core::mem::align_of::<bh_shootable_damage>() - 4usize];
+    ["Offset of field: bh_shootable_damage::size"][::core::mem::offset_of!(bh_shootable_damage, size) - 0usize];
+    ["Offset of field: bh_shootable_damage::shootable"]
+        [::core::mem::offset_of!(bh_shootable_damage, shootable) - 4usize];
+    ["Offset of field: bh_shootable_damage::aggressor"]
+        [::core::mem::offset_of!(bh_shootable_damage, aggressor) - 8usize];
+    ["Offset of field: bh_shootable_damage::amount"][::core::mem::offset_of!(bh_shootable_damage, amount) - 12usize];
+    ["Offset of field: bh_shootable_damage::type_"][::core::mem::offset_of!(bh_shootable_damage, type_) - 16usize];
+    ["Offset of field: bh_shootable_damage::cancel"][::core::mem::offset_of!(bh_shootable_damage, cancel) - 20usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_shootable_state {
+    pub size: u32,
+    pub hits: i32,
+    pub active: i32,
+    pub triggered: i32,
+    pub room: i32,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_shootable_state"][::core::mem::size_of::<bh_shootable_state>() - 20usize];
+    ["Alignment of bh_shootable_state"][::core::mem::align_of::<bh_shootable_state>() - 4usize];
+    ["Offset of field: bh_shootable_state::size"][::core::mem::offset_of!(bh_shootable_state, size) - 0usize];
+    ["Offset of field: bh_shootable_state::hits"][::core::mem::offset_of!(bh_shootable_state, hits) - 4usize];
+    ["Offset of field: bh_shootable_state::active"][::core::mem::offset_of!(bh_shootable_state, active) - 8usize];
+    ["Offset of field: bh_shootable_state::triggered"]
+        [::core::mem::offset_of!(bh_shootable_state, triggered) - 12usize];
+    ["Offset of field: bh_shootable_state::room"][::core::mem::offset_of!(bh_shootable_state, room) - 16usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_puzzle_state {
+    pub size: u32,
+    pub progress: i32,
+    pub segments: i32,
+    pub complete: i32,
+    pub room: i32,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_puzzle_state"][::core::mem::size_of::<bh_puzzle_state>() - 20usize];
+    ["Alignment of bh_puzzle_state"][::core::mem::align_of::<bh_puzzle_state>() - 4usize];
+    ["Offset of field: bh_puzzle_state::size"][::core::mem::offset_of!(bh_puzzle_state, size) - 0usize];
+    ["Offset of field: bh_puzzle_state::progress"][::core::mem::offset_of!(bh_puzzle_state, progress) - 4usize];
+    ["Offset of field: bh_puzzle_state::segments"][::core::mem::offset_of!(bh_puzzle_state, segments) - 8usize];
+    ["Offset of field: bh_puzzle_state::complete"][::core::mem::offset_of!(bh_puzzle_state, complete) - 12usize];
+    ["Offset of field: bh_puzzle_state::room"][::core::mem::offset_of!(bh_puzzle_state, room) - 16usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_level_v0 {
+    pub size: u32,
+    pub find_creature: ::core::option::Option<unsafe extern "C" fn(ctx: *mut bh_ctx, name: bh_str) -> bh_creature>,
+    pub find_shootable: ::core::option::Option<unsafe extern "C" fn(ctx: *mut bh_ctx, name: bh_str) -> bh_shootable>,
+    pub next_shootable:
+        ::core::option::Option<unsafe extern "C" fn(ctx: *mut bh_ctx, prev: bh_shootable) -> bh_shootable>,
+    pub shootable_name: ::core::option::Option<
+        unsafe extern "C" fn(ctx: *mut bh_ctx, s: bh_shootable, buf: *mut ::core::ffi::c_char, cap: u32) -> u32,
+    >,
+    pub shootable_position:
+        ::core::option::Option<unsafe extern "C" fn(ctx: *mut bh_ctx, s: bh_shootable, out: *mut bh_vec3) -> i32>,
+    pub shootable_state: ::core::option::Option<
+        unsafe extern "C" fn(ctx: *mut bh_ctx, s: bh_shootable, out: *mut bh_shootable_state) -> i32,
+    >,
+    pub puzzle_state:
+        ::core::option::Option<unsafe extern "C" fn(ctx: *mut bh_ctx, name: bh_str, out: *mut bh_puzzle_state) -> i32>,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_level_v0"][::core::mem::size_of::<bh_level_v0>() - 32usize];
+    ["Alignment of bh_level_v0"][::core::mem::align_of::<bh_level_v0>() - 4usize];
+    ["Offset of field: bh_level_v0::size"][::core::mem::offset_of!(bh_level_v0, size) - 0usize];
+    ["Offset of field: bh_level_v0::find_creature"][::core::mem::offset_of!(bh_level_v0, find_creature) - 4usize];
+    ["Offset of field: bh_level_v0::find_shootable"][::core::mem::offset_of!(bh_level_v0, find_shootable) - 8usize];
+    ["Offset of field: bh_level_v0::next_shootable"][::core::mem::offset_of!(bh_level_v0, next_shootable) - 12usize];
+    ["Offset of field: bh_level_v0::shootable_name"][::core::mem::offset_of!(bh_level_v0, shootable_name) - 16usize];
+    ["Offset of field: bh_level_v0::shootable_position"]
+        [::core::mem::offset_of!(bh_level_v0, shootable_position) - 20usize];
+    ["Offset of field: bh_level_v0::shootable_state"][::core::mem::offset_of!(bh_level_v0, shootable_state) - 24usize];
+    ["Offset of field: bh_level_v0::puzzle_state"][::core::mem::offset_of!(bh_level_v0, puzzle_state) - 28usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_gui_action {
+    pub size: u32,
+    pub name: bh_str,
+    pub caller: bh_str,
+    pub param_kind: u32,
+    pub param_int: i32,
+    pub param_text: bh_str,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_gui_action"][::core::mem::size_of::<bh_gui_action>() - 36usize];
+    ["Alignment of bh_gui_action"][::core::mem::align_of::<bh_gui_action>() - 4usize];
+    ["Offset of field: bh_gui_action::size"][::core::mem::offset_of!(bh_gui_action, size) - 0usize];
+    ["Offset of field: bh_gui_action::name"][::core::mem::offset_of!(bh_gui_action, name) - 4usize];
+    ["Offset of field: bh_gui_action::caller"][::core::mem::offset_of!(bh_gui_action, caller) - 12usize];
+    ["Offset of field: bh_gui_action::param_kind"][::core::mem::offset_of!(bh_gui_action, param_kind) - 20usize];
+    ["Offset of field: bh_gui_action::param_int"][::core::mem::offset_of!(bh_gui_action, param_int) - 24usize];
+    ["Offset of field: bh_gui_action::param_text"][::core::mem::offset_of!(bh_gui_action, param_text) - 28usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_gui_query {
+    pub size: u32,
+    pub name: bh_str,
+    pub caller: bh_str,
+    pub type_: u32,
+    pub param: i32,
+    pub answered: i32,
+    pub int_value: i32,
+    pub float_value: f32,
+    pub text: *mut ::core::ffi::c_char,
+    pub text_cap: u32,
+    pub text_len: u32,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_gui_query"][::core::mem::size_of::<bh_gui_query>() - 52usize];
+    ["Alignment of bh_gui_query"][::core::mem::align_of::<bh_gui_query>() - 4usize];
+    ["Offset of field: bh_gui_query::size"][::core::mem::offset_of!(bh_gui_query, size) - 0usize];
+    ["Offset of field: bh_gui_query::name"][::core::mem::offset_of!(bh_gui_query, name) - 4usize];
+    ["Offset of field: bh_gui_query::caller"][::core::mem::offset_of!(bh_gui_query, caller) - 12usize];
+    ["Offset of field: bh_gui_query::type_"][::core::mem::offset_of!(bh_gui_query, type_) - 20usize];
+    ["Offset of field: bh_gui_query::param"][::core::mem::offset_of!(bh_gui_query, param) - 24usize];
+    ["Offset of field: bh_gui_query::answered"][::core::mem::offset_of!(bh_gui_query, answered) - 28usize];
+    ["Offset of field: bh_gui_query::int_value"][::core::mem::offset_of!(bh_gui_query, int_value) - 32usize];
+    ["Offset of field: bh_gui_query::float_value"][::core::mem::offset_of!(bh_gui_query, float_value) - 36usize];
+    ["Offset of field: bh_gui_query::text"][::core::mem::offset_of!(bh_gui_query, text) - 40usize];
+    ["Offset of field: bh_gui_query::text_cap"][::core::mem::offset_of!(bh_gui_query, text_cap) - 44usize];
+    ["Offset of field: bh_gui_query::text_len"][::core::mem::offset_of!(bh_gui_query, text_len) - 48usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_gui_v0 {
+    pub size: u32,
+    pub register_action: ::core::option::Option<
+        unsafe extern "C" fn(host: *mut bh_host, name: bh_str, fn_: bh_event_fn, user: *mut ::core::ffi::c_void) -> i32,
+    >,
+    pub register_query: ::core::option::Option<
+        unsafe extern "C" fn(host: *mut bh_host, name: bh_str, fn_: bh_event_fn, user: *mut ::core::ffi::c_void) -> i32,
+    >,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_gui_v0"][::core::mem::size_of::<bh_gui_v0>() - 12usize];
+    ["Alignment of bh_gui_v0"][::core::mem::align_of::<bh_gui_v0>() - 4usize];
+    ["Offset of field: bh_gui_v0::size"][::core::mem::offset_of!(bh_gui_v0, size) - 0usize];
+    ["Offset of field: bh_gui_v0::register_action"][::core::mem::offset_of!(bh_gui_v0, register_action) - 4usize];
+    ["Offset of field: bh_gui_v0::register_query"][::core::mem::offset_of!(bh_gui_v0, register_query) - 8usize];
 };
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]

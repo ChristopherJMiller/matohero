@@ -526,6 +526,26 @@ BH_PLAY_DIR=$PWD/build/scratch/me/play tools/replay.py test-plugins --linux --ex
     --plugins build/scratch/me/plugins-linux build/scratch/me/hub1.bhr
 ```
 
+Since plugv2 (2026-12-24): with test-api staged too (and gui-demo and gui-mod, whose script `sdk/stage.sh` makes
+from the dat: `BH_DAT=/path/to/bionicle.dat`), a third replay runs test-api, event-logger, gui-demo and gui-mod
+and checks test-api's lines (docs/plugins.md 7.4): stale creature and shootable handles, text drawn, the level's
+shootables found by name, its cancelling filter (the base run's first hit on the player takes no health in this
+one), its deliberate panic disabling only it while event-logger logs on, and gui-mod's title-screen script
+calling gui-demo's action. Each replay loads its own copy of the plugins (OUT/pass2, OUT/pass3, each with its
+plugins.log). `--run` (with `--linux`, for `play` and `test-plugins` too) replays with one `playgame run --linux`
+each instead of a session, so the replays don't wait for another unit's Linux session:
+
+```sh
+BH_DAT=$PWD/run/game/bionicle.dat sdk/stage.sh i686-unknown-linux-gnu build/scratch/me/plugins-linux \
+    halve-damage event-logger test-api gui-demo gui-mod
+BH_PLAY_DIR=$PWD/build/scratch/me/play tools/replay.py test-plugins --linux --run --exe build-linux-plug/bionicle \
+    --work build/scratch/me/replay --plugins build/scratch/me/plugins-linux tests/replays/hub1.bhr.xz
+```
+
+Data mods and the file trace: `BH_FILE_TRACE=1` logs every file the game asks for to plugins.log ("host: file
+PATH", and the loose file when a mod's `data/` has it); `tools/datfile.py list [PATTERN]` and `extract --out DIR
+PATH...` list and copy files out of `bionicle.dat` (docs/plugins.md 6).
+
 ### Plugins (`BH_PLUGINS=ON`, plugv0, 2026-12-23)
 
 Writing one: the SDK guide, [sdk/README.md](../sdk/README.md).

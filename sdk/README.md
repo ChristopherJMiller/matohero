@@ -4,9 +4,11 @@
 
 A plugin is a library the game loads at start-up: it gets the game's events (each frame, levels starting
 and ending, creatures arriving and leaving, every hit), can change damage and pad input before the game
-uses them, can set a creature's health, draws text and boxes on the screen, and reads a config file. You
-write it in Rust with this SDK (or in C against the header alone); the same source builds for both port
-builds, the Linux build (`libNAME.so`) and the clang-cl Windows exe (`NAME.dll`).
+uses them, can set a creature's health, draws text and boxes on the screen, finds the level's named things,
+adds actions and queries the game's GUI scripts can call, and reads a config file. You write it in Rust with
+this SDK (or in C against the header alone); the same source builds for both port builds, the Linux build
+(`libNAME.so`) and the clang-cl Windows exe (`NAME.dll`). A plugin can also carry files that replace the
+game's (a `data/` folder), or be only that: a data mod ([below](#data-mods)).
 
 This guide goes from nothing to a plugin in the game. The ABI's details (the C structs, versioning, lifetimes,
 threads) are in [docs/plugins.md](../docs/plugins.md); you don't need them to write a plugin.
@@ -73,11 +75,11 @@ load order, each plugin's config keys, who subscribed to what, any conflicts, an
 with the `log` crate. From a run with the examples and a plugin made from the template:
 
 ```
-host: plugin ABI 0.2; log OUT/plugins.log
+host: plugin ABI 0.3; log OUT/plugins.log
 host: load order: event-logger, halve-damage, hello, my-plugin
 host: halve-damage's config: 2 keys from its config.toml
 [halve-damage] info: the player takes 50% of each hit
-host: loaded halve-damage 0.1.0 (ABI 0.2) from OUT/halve-damage/
+host: loaded halve-damage 0.1.0 (ABI 0.3) from OUT/halve-damage/
 host: damage filter: halve-damage (order 0)
 host: conflicts: 0 refused, 0 reported
 [my-plugin] info: level frontend_hub on frame 0
@@ -115,7 +117,7 @@ your state (`me`) and the game's context. A closure returns `()` or `bh::Result<
 a warning. A panic is caught: the plugin is disabled, a red line on the screen says so, and the game goes on
 (the `hello-panic` example shows it). `shutdown(&mut self)` runs when the game exits.
 
-### Events (API v1, ABI 0.2)
+### Events (ABI 0.3)
 
 | Registrar | When | The closure gets |
 |---|---|---|
@@ -129,6 +131,9 @@ a warning. A panic is caught: the plugin is disabled, a red line on the screen s
 | `on_damage_applied` | a hit got through (health went down; hits the game ignores too) | `me, ctx, hit` |
 | `on_damage` | **filter**: before the game applies a hit | `me, ctx, dmg` (mutable) |
 | `on_input` | **filter**: each frame, after the game reads the pads and before it uses them | `me, ctx, input` (mutable) |
+| `on_shootable_damage` | **filter**: before the game applies a hit on a shootable (a target, a switch, a lock) | `me, ctx, dmg` (mutable) |
+| `on_gui_action(name, ..)` | a GUI script calls the action `name` (below); no order | `me, ctx, action` |
+| `on_gui_query(name, ..)` | a GUI script asks the query `name` for a window's text or a value | `me, ctx, query` (mutable) |
 
 In a filter every subscriber runs in order, each seeing the one before's changes, and the game acts on the
 last.
@@ -147,6 +152,36 @@ last.
   the PC version maps keys and pads onto them, per screen.
 - **Creature ids** carry a generation: an id kept after its creature left reads as gone (`None`), never as the
   next creature in that slot.
+- **The level's things** (ABI 0.3; `ctx.has_level()`), from `level_start` to `level_exit`:
+  `find_creature(name)` (a creature the level's AI names), `shootables()` and `find_shootable(name)`, giving
+  a `ShootableId`, and `shootable(id)` (`name()`, `position()`, `state()`: hits left, active, triggered, room);
+  `puzzle(name)` (progress, segments, complete, room). Shootable ids go stale at `level_exit` like creature ids.
+  A shootable hit (`dmg` in `on_shootable_damage`) has `shootable()`, `aggressor()`, `amount()`, `set_amount()`,
+  `damage_type()`, `set_damage_type()`, `is_cancelled()` and `set_cancelled()`.
+
+### GUI actions and queries
+
+The game's menus and screens are GUI scripts (`gui/*.guic` in the dat: windows, their text, and what they do
+when they open, each frame and when pressed). A script calls *actions* by name (`OnActivate name`, a
+button's `Action name 3`) and asks *queries* for a window's text or a value (`Text ? name 0`). A plugin adds
+its own during `init` (`reg.has_gui()` says whether the game has them):
+
+```rust
+reg.on_gui_action("my_plugin_opened", |me, ctx, action| {
+    log::info!("{} from {} with {:?}", action.name(), action.caller(), action.param());
+})?;
+reg.on_gui_query("my_plugin_text", |me, _ctx, q| {
+    if q.kind() == GuiQueryKind::Text {
+        q.set_text("a line from my plugin"); // also set_int, set_float, set_state
+    }
+})?;
+```
+
+Names are `[a-z0-9_]`, matched without regard to case, at most 64 actions and 64 queries in all; a name the
+game already has is refused (plugins.log says so), and when two plugins add one name the later in load order
+has it. The game's scripts don't know your names: a data mod's script calls them ([gui-mod](#data-mods)). The
+action's parameter (`GuiParam`) is `None`, `Int` (`Action name 3`; `OnActivate name int 3`), `Text`, or a
+`Window` or `Icon` by name. Query text is drawn in the game's font: ASCII, `\n` breaks the line.
 
 ### Config files
 
@@ -168,8 +203,8 @@ mkdir -p OUT/plugin-config && printf 'percent = 25\n' > OUT/plugin-config/halve-
 id = "my-plugin"         # unique
 name = "my-plugin"
 version = "0.1.0"
-abi = "0.2"              # the ABI it was built for: the game refuses another major or a newer minor
-library = "my_plugin"    # libmy_plugin.so, my_plugin.dll
+abi = "0.3"              # the ABI it was built for: the game refuses another major or a newer minor
+library = "my_plugin"    # libmy_plugin.so, my_plugin.dll (none: a data mod)
 after = []               # ids this plugin loads after
 before = []              # ids it loads before
 priority = 0             # the order between plugins that after and before don't order
@@ -186,12 +221,33 @@ requires = []            # ids it needs
 | [hello-c](examples/hello-c/hello.c) | the hello plugin in C, from the header alone |
 | [halve-damage](examples/halve-damage/src/lib.rs) | the damage filter: the player takes `percent` of each hit, exactly over many hits |
 | [event-logger](examples/event-logger/src/lib.rs) | every v1 event, logged and shown at the top right; with `input = true` the input filter |
+| [gui-demo](examples/gui-demo/src/lib.rs) | two GUI actions and a query; nothing visible alone: gui-mod's script calls them |
+| [gui-mod](examples/gui-mod/make-data.py) | a data mod: the title screen's script with a line of text from gui-demo's query |
+| [test-api](examples/test-api/src/lib.rs) | the in-game API test `tools/replay.py test-plugins` runs: stale ids, text, a cancel, a panic, the level's things |
 
 ![The hello plugin's line on the title screen](../docs/images/plugin-hello.jpg)
 
 In Piraka Bluff with halve-damage, a crab's hit takes a quarter of a heart instead of a half, and a green line
 above the hearts counts the hits; `plugins.log` has each one ("player hit 1: damage 10 -> 5") and the total
 at shutdown.
+
+## Data mods
+
+A plugin folder may have a `data/` folder: its files replace the game's files of the same path inside
+`bionicle.dat`, or add new ones (`data/gui/game_global.guic` replaces `gui\game_global.guic`; paths in any
+case, `/` or `\`). A folder with a `plugin.toml` and no `library` is a data mod and nothing else. When two
+plugins have a file, the later in load order wins and plugins.log says so; a disabled plugin's files are not
+used. To find a file's path, list the dat (`tools/datfile.py list 'gui/*'`) or run the game with
+`BH_FILE_TRACE=1`, which logs every file it asks for to plugins.log; `tools/datfile.py extract --out DIR PATH`
+copies a file out to start from (packed files are listed, not extracted).
+
+![gui-mod's line on the title screen, from gui-demo's query](../docs/images/plugin-gui-mod.jpg)
+
+The example, [gui-mod](examples/gui-mod/), adds a text window to the title screen whose text is gui-demo's
+query and which calls gui-demo's actions; its `plugin.toml` has `requires = ["gui-demo"]`. The script is the
+game's, so it isn't in the SDK: `make-data.py` takes it from your `bionicle.dat` and adds ten lines, and
+`sdk/stage.sh` runs it (`BH_DAT=/path/to/bionicle.dat sdk/stage.sh TARGET OUT gui-demo gui-mod`). Ship a mod
+the same way when its files are the game's with changes: the changes and a script, not the game's data.
 
 ## Troubleshooting
 
@@ -210,10 +266,11 @@ at shutdown.
 The Cargo workspace is `sdk/` itself, so that the examples, Rust and C, are members next to the crates:
 
 ```
-include/bh_plugin.h         the ABI, version 0.2: the source of truth (C99; modern compilers only, never MSVC 7.1)
+include/bh_plugin.h         the ABI, version 0.3: the source of truth (C99; modern compilers only, never MSVC 7.1)
 rust/bh-sys/                raw bindings, generated from the header by tools/bindgen-sdk.sh and committed
-rust/bh/                    the safe crate plugins use: Plugin, Registrar, Ctx, Render2d, CreatureId, the
-                            payloads (Damage, DamageApplied, Input, Pad, Buttons), Config, export_plugin!
+rust/bh/                    the safe crate plugins use: Plugin, Registrar, Ctx, Render2d, CreatureId,
+                            ShootableId, the payloads (Damage, DamageApplied, ShootableDamage, Input, Pad,
+                            Buttons, GuiAction, GuiQuery), Config, export_plugin!
 rust/bh-mock/               the mock host: the game's tables in Rust, recording log lines, draws and misuse
 examples/                   the examples above
 template/                   what sdk/new-plugin.sh copies

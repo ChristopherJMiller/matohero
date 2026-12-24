@@ -1,0 +1,18 @@
+[package]
+name = "test-api"
+description = "The in-game API test: stale handles, text, a filter that cancels, a deliberate panic, level things (docs/plugins.md 7.4)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bh.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+bh-mock.workspace = true

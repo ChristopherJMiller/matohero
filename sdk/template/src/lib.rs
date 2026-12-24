@@ -1,5 +1,5 @@
 //! @ID@: a game plugin made from the SDK's template (sdk/README.md). It draws a line at the top left with
-//! the level's name and the frame count, and logs each level it enters to plugins.log.
+//! the level's name and the frame count, logs each level it enters to plugins.log, and answers a GUI query.
 
 use bh::prelude::*;
 
@@ -27,6 +27,15 @@ impl Plugin for MyPlugin {
             r2d.rect(10, 52, line.len() as i32 * 15 / 2 + 12, 21, Rgba::new(0, 0, 0, 0x80))?;
             r2d.text(16, 56, Rgba::WHITE, &line)
         })?;
+        // A query a GUI script can ask for a window's text (`Text ? @LIB@_text 0`; sdk/README.md, "GUI actions
+        // and queries"). The game's own scripts don't ask it; a data mod's script can.
+        if reg.has_gui() {
+            reg.on_gui_query("@LIB@_text", |me, _ctx, q| {
+                if q.kind() == GuiQueryKind::Text {
+                    q.set_text(&format!("{} from @ID@", me.greeting));
+                }
+            })?;
+        }
         Ok(MyPlugin { greeting, frames: 0, level: String::new() })
     }
 

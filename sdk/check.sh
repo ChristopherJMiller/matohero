@@ -76,7 +76,11 @@ if ! command -v wine >/dev/null; then
   exit 0
 fi
 i686-windows-gnu-cc -std=c99 -O2 -Wall -Wextra -Werror -msse -I include tests/wine/loader.c -o target/wine/loader.exe
-export WINEPREFIX=${BH_WINEPREFIX:-$sdk/target/wine/prefix} WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" DISPLAY=
+# Every tool that starts Wine renders in software and opens no display (AGENTS.md), though the loader
+# draws nothing.
+. ../tools/softgpu.sh
+unset DISPLAY WAYLAND_DISPLAY
+export WINEPREFIX=${BH_WINEPREFIX:-$sdk/target/wine/prefix} WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
 run() { # run <dll> <id> <frames> <expected line>...
   local dll=$1 id=$2 frames=$3 out
   shift 3

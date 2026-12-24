@@ -2217,6 +2217,7 @@ void StartGame() {
         theGuiMaker->m_UseRawScripts = Game.UseOriginalGUIScripts;
         GUI_AddGameSpecificActions(theGuiMaker);
         GUI_AddGameSpecificQueries(theGuiMaker);
+        BH_HOOK_GUI_REGISTER();
     }
     if ((lang == 1 || nolang != 0) && theGuiMaker != NULL && guifileboot[0] != 0 &&
         (Game.SkipLanguageSelect == 0 || Game.BigBufferFailed != 0) && Game.GenFlags[0x80] != 0) {

@@ -1,0 +1,7 @@
+# plugins/test-api/plugin.toml (docs/plugins.md 4.5, 7.4): a test, not a mod. tools/replay.py test-plugins
+# replays a recording with it and reads its lines in plugins.log.
+id = "test-api"
+name = "The in-game API test"
+version = "0.1.0"
+abi = "0.3"
+library = "test_api"

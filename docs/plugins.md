@@ -80,6 +80,30 @@ Each with the options and my recommendation (marked **rec**). Sections below giv
     edits the plugin folder's `config.toml`; (c) one file for all plugins. **Rec: (a)**, as built, with the TOML
     subset 4.11 describes (no arrays yet).
 
+**Open since v2 (unit plugv2, 2026-12-24; 4.12).** Each was built as recommended, so nothing waits on it.
+
+14. **Two mods that change the same game file.** gui-mod replaces all of `gui/game_global.guic` to add ten lines, so
+    a second mod that changes the title screen can't be combined with it. One of the two wins, with a conflict line.
+    (a) Whole files only, as built. A mod that changes a game file ships the changes and a script that makes the
+    file from the player's dat (gui-mod's `make-data.py`), never the game's data. (b) A patch format the host
+    applies at load, such as "insert these lines after the line `Name MainMenu`" for text files, so that mods
+    compose. **Rec: (a) now, (b) when a second mod needs the same file.** (b) is a format to design and keep stable.
+15. **GUI names the game already has.** (a) Refused when the GUI is made, with a log line, as built. Overriding a
+    game action is for v3, as an exclusive override claim (decision 8). (b) A plugin may replace a game action or
+    query now. **Rec: (a).** The game's actions save, load and start levels; an override wants the claim rules
+    first.
+16. **Shootable damage: its own filter or the damage filter's.** (a) `BH_FL_SHOOTABLE_DAMAGE` with its own
+    payload, as built; (b) `BH_FL_DAMAGE` with a target kind and a victim of 0 for shootables. **Rec: (a).** With
+    (a), a 0.2 plugin sees the same hits as before, and the two payloads stay simple.
+17. **Level things: read, or also add.** (a) v2 finds the level's named creatures, shootables and puzzles and reads
+    them, as built; (b) also a registry of plugin things that a level's data names (`AddLevelExtraThing`).
+    **Rec: (a) for v2, (b) in v3** with level data a mod changes. Nothing can name a plugin thing until a mod
+    changes a level.
+18. **What the overlay covers.** (a) Read opens of the dat's paths, from each enabled plugin's `data/` folder, as
+    built. The sound streams, which the game reads out of the dat by offset, are not covered. (b) Also a callback
+    for code plugins to provide files they make; (c) also the sound streams. **Rec: (a)**, with (b) and (c) when a
+    mod needs them.
+
 ## 1. Where the game's systems are
 
 Hook points go where the game already passes through a system once per event. These are the entry points, with their
@@ -1235,6 +1259,91 @@ crabs' hits halved (10 -> 5, health 100 -> 95); a Vohtarak shot down by Lewa ("h
 and Quit: "level_exit water1: 17 spawned, 9 removed, 46 hits". (playgame's stop ends the exe under Wine without its
 atexit, so no shutdown lines there.)
 
+### 4.12 v2 as built: data and the game's registries (unit plugv2, 2026-12-24)
+
+ABI 0.3 on both port builds. `bh_core` and every 0.2 table and payload are unchanged, so a 0.2 plugin loads on a
+0.3 host as it is (a library built with the 0.2 SDK, not rebuilt, is in the test below); a plugin built with the 0.3
+SDK refuses a 0.2 host at init. The additions, in `sdk/include/bh_plugin.h`:
+
+- **`bh.level` version 0**, the level's named things, from `level_start` to `level_exit`: `find_creature` (a
+  creature the level's AI names, `CreatureManager::FindNamedCreature`, as a `bh_creature`), shootables
+  (`find_shootable` by name, `next_shootable`, `shootable_name`, `shootable_position`, `shootable_state`: hits left,
+  active, triggered, room) and puzzles by name (`puzzle_state`: steps done, steps, complete, room; the level's
+  switches, rebuilds and doors drive them). A shootable is a new handle kind, `bh_shootable`: its slot is its index
+  in LevelManager's table, its generation the level's, bumped at every level exit, so a kept handle goes stale
+  there and never names the next level's shootable.
+- **`BH_FL_SHOOTABLE_DAMAGE`** (0x103), a filter of its own with `bh_shootable_damage` (shootable, aggressor,
+  amount, type, cancel), at `LevelManager::ShootableDamage`'s entry, before the game checks the shootable's
+  vulnerabilities. `BH_FL_DAMAGE` is unchanged: a 0.2 plugin sees the same hits as before.
+- **`bh.gui` version 0**: `register_action` and `register_query`, during init. The callbacks are `bh_event_fn`s with a
+  `bh_gui_action` payload (the name, the calling window's name, the parameter: none, a number, a word, a window or an
+  icon) or a `bh_gui_query` (name, caller, what the script asked for: `BH_GUIQ_TEXT`, `_STATE`, `_POSX` ...
+  `_ANGLE`, or `_OTHER`; the script's number; and the answer: `answered` with `int_value`, `float_value`, or text
+  written into the host's buffer).
+- **The data overlay** has no API: a plugin's `data/` folder is enough (section 6).
+
+**Hook points**, empty in the matching build (exact 6282 -> 6282):
+
+| Macro or block | Where |
+|---|---|
+| `BH_HOOK_GUI_REGISTER()` | `StartGame`, right after `GUI_AddGameSpecificActions`/`Queries` (main.cpp), before the GUI data loads |
+| `BH_FILTER_SHOOTABLE_DAMAGE(Shootable, &DamageAmount, &DamageType, Aggressor, return)` | `LevelManager::ShootableDamage`, after its locals, before `KillAllType = 0` (levelmgr.cpp) |
+| `#if BH_PLUGINS` blocks calling `bh_file_overlay` | `NuFileOpen` (after the device lookup: an overlaid path jumps to `NuPSFileOpen` with the loose file's path), `NuFileSize` and `NuFileLoadBuffer` (they skip the dat for an overlaid path; `NuFileExists` is `NuFileSize`) in nufile.c |
+
+**The overlay** (section 6, as built). After every plugin's init (so before `InitHardware` opens the dat), the host
+lists each enabled plugin's `data/` in load order and keeps one entry per path, the last plugin's; each file two
+plugins have is a conflict line ("data/gui/x.guic is in a, b: b's wins"). Keys are the dat's paths as the game asks
+for them: without case, `/` or `\`, without NuDatFileFindTree's `@xxx` prefix or a leading `.\`. The table is sorted
+and read only afterwards, so the loader thread reads it without a lock. A hit opens the loose file through the PC
+device (`fopen`, so on Windows a path in the system code page, at most 250 bytes; a file whose path doesn't fit is
+left out with a log line). Only reads without a device prefix go through it: not writes, not mode 3, not the sound
+streams (nusound.cpp reads them out of the dat by offset with `NuDatGetFileInfo`). `BH_FILE_TRACE=1` logs every file
+the game asks for (opens, sizes and loads), and which come from the overlay, to plugins.log: how a modder finds a
+file's path.
+`tools/datfile.py list|extract` lists and copies files out of `bionicle.dat` (unpacked ones; NuPP-packed files are
+listed only). The GUI scripts in the dat are the condensed `.guic` (plain text, no indentation), which
+`GUIMaker::LoadScript` tries before the `.gui`, so a mod replaces the `.guic`.
+
+**The GUI registry.** The game calls an action as `fn(caller, param)` and a query as `fn(caller, destination,
+param)`, with no word saying which one, so each plugin entry has a trampoline of its own (64 actions and 64 queries,
+templates in game.cpp). Their `GUIAction`/`GUIQuery` objects are the host's, not from the GUI's pools, with the
+host's strings as names (`SetName` takes from BigBuffer, 3.7), appended to `theGuiMaker`'s lists after the game's
+own; the GUI never clears those lists. A name the game has is refused then (a conflict line; overriding the game's
+actions is for v3), and the last plugin in load order that registers a name has it (a conflict line). Each registered
+name is listed in plugins.log ("host: GUI action gui_demo_opened: gui-demo"). What the parameter is, the host works
+out as the parser made it (GuiParser.cpp): a value from -65536 to 65535 is a number (`Action name 3`, `OnActivate name int
+3`); a pointer with GUIWindow's vtable is a window, one in an icon list an icon; otherwise, for a button's `Action`,
+the word the parser allocated, and for an `OnActivate`/`OnProcess`/... line, the string-table entry it looked up. A
+query's use is the calling window's interaction slot that holds it (`Text ? name N` is `BH_GUIQ_TEXT` with param
+N; the first slot, if a window names one query twice); a text answer becomes printable ASCII ('?' for the rest)
+widened into a buffer of the host's per query (so two windows that ask one query share its last answer), and a
+newline becomes the GUI's `\n` line break. Icon, style and tooltip queries arrive as `BH_GUIQ_OTHER` and can't
+be answered yet. A failing callback disables its plugin as any other; its actions and
+queries then do nothing (a text window keeps its last text).
+
+**The first data mod** is two examples. `examples/gui-demo` (code) registers the actions `gui_demo_opened` and
+`gui_demo_tick` and the query `gui_demo_text`, which answers "Modded: gui-demo's actions ran N times".
+`examples/gui-mod` (data only, `requires = ["gui-demo"]`) replaces `gui/game_global.guic` with the game's own plus
+ten lines: a text window in `MainMenu` (the title: the logo and "Press any button") with `Text ? gui_demo_text 0`,
+`OnActivate gui_demo_opened int 7` and `OnProcess gui_demo_tick`. The repository holds no game data, so the script
+isn't in it: `make-data.py` takes it from the player's `bionicle.dat` and adds the lines, and `sdk/stage.sh` runs it
+when it stages a data mod.
+
+![gui-mod's line on the title screen, from gui-demo's query](images/plugin-gui-mod.jpg)
+
+**Checked (2026-12-24).** The matching build matches as before: exact 6282 -> 6282, no drop. In the vanilla port builds
+(Linux and clang-cl, no `BH_PLUGINS`), the three game files with seams compile to the same code and data as before
+the change: nufile.c, levelmgr.cpp and main.cpp, from HEAD and from the change, with the paths mapped alike. The
+same comparison with `BH_PLUGINS=1` shows all three differ, so the method sees the seams. On both plugin builds with
+`BH_NO_PLUGINS=1`, hub1 replays identically to its recording. `sdk/check.sh` passes all its steps, Wine included.
+On the Linux plugin build (port/deps/run.sh, Return to skip the movies), gui-mod's script loads from its `data/`
+folder. The title shows gui-demo's line, and plugins.log has "gui_demo_opened called by the window GuiModBanner
+with the number 7" and, at shutdown, "opened 1 times, 773 ticks" (the screenshot above). The halve-damage and
+event-logger libraries built with the 0.2 SDK, not rebuilt, load on the 0.3 Linux host ("loaded halve-damage 0.1.0
+(ABI 0.2)"), subscribe as before, and shut down cleanly.
+`tools/replay.py test-plugins` passes with the third replay on hub1, on the Linux build and on the clang-cl exe
+under Wine, and on whub2 on the Linux build (7.4 has the results). The test-api and gui-mod checks pass on both builds.
+
 ## 5. Other languages
 
 - **C and C++** work from the header alone: `sdk/examples/hello-c/hello.c` proves it. A header-only C++ wrapper
@@ -1274,6 +1383,14 @@ one mod.
   `ttgames.bms`, docs/prior-art.md) drop in unchanged. The existing BIONICLE Heroes mod manager and HeroHookDLL (also
   in docs/prior-art.md) deserve a look before v2, to keep their layout working. I haven't checked how they work.
 
+*As built (v2, 4.12):* as planned, with these differences. The table is sorted and binary-searched rather than
+hashed. `NuFileExists` is `NuFileSize(name) > 0` in this build, so the two checks are one; `NuFileLoadBuffer` gets
+the check too, since it reads the dat directly. The paths may have `/` or `\`, any case, and the dat lookup's `@xxx`
+prefix or a leading `.\`. Only read opens without a device prefix go through the overlay. The sound streams
+(`NuDatGetFileInfo` offsets into the dat, nusound.cpp) don't. `tools/datfile.py` lists and extracts the dat's files
+(the unpacked ones), so the QuickBMS script isn't needed for a first mod. The mod manager and HeroHookDLL are still
+unchecked.
+
 **What data mods can change, and what they can't yet:**
 
 - **Textures and models** (`.nup`, `.ghg`/`.hgp`): replaced as whole files. Formats are documented in the
@@ -1281,9 +1398,13 @@ one mod.
 - **Text:** language files replaced as whole files. Changing one string by id needs an API (`bh.text`, v3) over
   `NuLang`/the TCR strings (`LoadTCRStrings`, main.cpp:690).
 - **GUI:** .gui scripts replaced as whole files (`guifile`, `GUI\\game_global_ru.gui`). A replaced script can call
-  actions and queries that a code plugin registered, which is the main bridge.
-- **Levels:** a level's data names its extra things (`LevelExtraThingNames`). With the level-thing registry (v2), a
-  data mod's level can ask for a code plugin's thing by name, and `AddLevelExtraThing` (things.cpp:131) finds it.
+  actions and queries that a code plugin registered, which is the main bridge. *As built:* the dat has only the
+  condensed scripts, `gui\game_global.guic` and so on, which the game tries first, so a mod replaces the `.guic`
+  (examples/gui-mod, 4.12).
+- **Levels:** a level's data names its extra things (`LevelExtraThingNames`). With a level-thing registry, a
+  data mod's level could ask for a code plugin's thing by name, and `AddLevelExtraThing` (things.cpp:131) would find it.
+  *As built, v2 only reads the level's named things* (`bh.level`: creatures, shootables, puzzles, 4.12). Plugin
+  things to add to a level are left for v3, with level data a mod can change.
   New levels need the level list (`LevelAvailName`, `AssesAllAvailableLevels`) to accept added entries. That's v3,
   and it needs a closer look at `LEVELSAVAIL`.
 - **Config:** creature and level data tokens (`creat_tab`, creaturedata.cpp:345) are parsed by `NuFPar` tables. A
@@ -1381,6 +1502,15 @@ changes the game. Factorio's lesson (Appendix A): document which plugin actions 
   text draws (screenshot non-blank in the expected region), that a deliberate panic disables only the test plugin,
   and that a filter's cancel works. A `tools/plugintest.py` runs them headless (Xvfb, as smoke.py does) on the replay
   harness and compares the event log with a stored expectation.
+  *As built (plugv2, 2026-12-24):* `sdk/examples/test-api`, run by `tools/replay.py test-plugins` as a third replay
+  (below) rather than by a tool of its own; event-logger takes `test-events`' place. It logs "ok: ..." and
+  "FAIL: ..." lines to plugins.log. It checks that a creature removed is readable in its `creature_removed` and
+  stale on the next frame, and that every creature and shootable handle kept at `level_exit` is stale at the next
+  `level_start`. It checks that `text` succeeds every frame (the return value, not the screen). At each
+  `level_start` it lists the level's shootables and checks that `find_shootable` of the first one's name gives
+  the same handle. It cancels every hit on the player (`config.toml`: `cancel`), and no `damage_applied` for the
+  player may follow. On the frame after the second cancel (`panic_after`) it panics. Its mock test
+  (`tests/load.rs`) runs the same checks without the game.
 - **The smoke route** with `test-events` loaded covers v0's events today. The route reaches no enemies or damage
   (docs/running.md), so damage tests need the replay harness or a level the route doesn't visit.
 - **The plugin replay test (built, replay2, 2026-12-24):** `tools/replay.py test-plugins` (docs/running.md,
@@ -1400,8 +1530,28 @@ changes the game. Factorio's lesson (Appendix A): document which plugin actions 
   else; the rand() state compared on 9142 frames". The plugin build's replay without plugins is identical to the
   vanilla build's and, on the fixed Linux build, to the clang-cl exe's under Wine (every state and debug line).
   The replay ends the process with `_exit` at the recording's end, so the plugins' shutdown lines aren't written
-  in a replay and that check is skipped. The `test-api` plugin above (handle staleness, text draws, a deliberate
-  panic, a filter's cancel) is not built.
+  in a replay and that check is skipped.
+- **The third replay (built, plugv2, 2026-12-24):** with test-api in the staged folder, `test-plugins` replays the
+  recording a third time with test-api, event-logger, gui-demo and gui-mod, each replay loading its own copy of the
+  plugins it names. It fails unless test-api loaded and logged no "FAIL", and logged its ok lines: the handles stale
+  after a level exit, a level-exit summary, and the level's shootables. It must have drawn text and cancelled at
+  least one hit. At the base run's first hit on the player, the player must lose no health in this run. The
+  deliberate panic must be logged, the host must disable test-api and no other plugin, and event-logger must log
+  on after it. gui-demo's actions and query must be added, gui-mod's file overlaid, and gui-mod's script (the title
+  screen, which every recording passes) must call gui-demo's action. Result on tests/replays/hub1.bhr.xz,
+  Linux plugin build (`--linux --run`): "TEST-PLUGINS PASS". Replays 2 and 3 as before. The test-api line was "4
+  ok lines, 1 creature handles stale after removal, 2 hits cancelled, the panic disabled it; the first hit at frame
+  8511; gui-mod's script called gui-demo: gui_demo_opened called by the window GuiModBanner with the number 7".
+  Its ok lines: frontend_hub has no shootables; water1 has 259, `find_shootable("redToaShootable")` is the first
+  (hits 150, active, room 4). The shootable filter saw the player's shots on Bio_Shrubs1 (15 each). The panic came
+  on the frame after the second cancelled hit, and event-logger logged on to the end. The clang-cl
+  `BH_PLUGINS=ON` exe under Wine gives the same lines, also "TEST-PLUGINS PASS". The third replay's state and
+  debug lines are identical on the two builds, every frame, so the cancels, the panic and the GUI calls fall on
+  the same frames. On both builds the replay without plugins is identical to the recording. On
+  tests/replays/whub2.bhr.xz (21870 frames), Linux plugin build: "TEST-PLUGINS PASS", with "5 hits on the player,
+  damage 55 -> 27 (50%)", the first hit at frame 21223, "4 ok lines, 1 creature handles stale after removal, 2 hits
+  cancelled, the panic disabled it", and gui-mod calling gui-demo. Its replay without plugins is identical to the
+  recording. whub2 was not run under Wine.
 
 ### 7.5 The matching gate
 
@@ -1459,8 +1609,31 @@ before it (4.11); it is tested against the mock host and, reading only, in the g
 
 ### v2: data and the game's registries
 
-The overlay file system (section 6), GUI actions and queries, level things by name, shootable damage, and the first
-real mod as a proof: a data mod that replaces a .gui script and calls a code plugin's GUI action.
+*Built (unit plugv2, 2026-12-24; 4.12): ABI 0.3.* What was planned: the overlay file system (section 6), GUI actions
+and queries, level things by name, shootable damage, and the first real mod as a proof, a data mod that replaces a
+.gui script and calls a code plugin's GUI action.
+
+What was built:
+
+- **The overlay**: each enabled plugin's `data/` replaces or adds the dat's files by path, the later in load order
+  winning a shared path (a conflict line). `NuFileOpen`, `NuFileSize` and `NuFileLoadBuffer` check it, in
+  `#if BH_PLUGINS` blocks. `BH_FILE_TRACE=1` logs every file the game asks for, and `tools/datfile.py` lists and
+  extracts the dat's files.
+- **`bh.gui`**: up to 64 actions and 64 queries, added to the game's lists after its own, before the GUI data
+  loads. A name the game has is refused, and the later plugin has a shared name. Action parameters are a number,
+  a word, a window or an icon. Queries answer text, a state, or a position, size, alpha or angle.
+- **`bh.level`**: the level's named creatures, shootables (a new handle kind, stale at `level_exit`) and puzzles,
+  read only.
+- **`BH_FL_SHOOTABLE_DAMAGE`**: a filter on hits on shootables, separate from the creatures' damage filter.
+- **The first mod**: `examples/gui-mod`, a data mod, puts a line on the title screen, "Modded: gui-demo's actions
+  ran N times". The line is the answer to `examples/gui-demo`'s query, and the window calls gui-demo's actions when
+  it opens and every frame. The script is generated from the player's dat at staging, so no game data is in the
+  repository (docs/images/plugin-gui-mod.jpg).
+- **`examples/test-api`**, the in-game API test of 7.4, run by `tools/replay.py test-plugins` as a third replay.
+
+Left for later: plugin things added to a level (`AddLevelExtraThing`'s registry), replacing the game's own GUI
+actions (an exclusive override, v3), a file provider for code plugins, a patch format for game files that several
+mods change, and overlaying the sound streams.
 
 ### v3 and later
 

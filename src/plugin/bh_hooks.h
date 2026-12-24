@@ -19,6 +19,10 @@
  *   BH_HOOK_CREATURE_REMOVED  CreatureManager::RemoveCreature, before m_Creatures.Unlink
  *   BH_FILTER_DAMAGE     Creature::GenericDamage, at its entry                        (creature.cpp)
  *   BH_HOOK_DAMAGE_APPLIED    Creature::GenericDamage, at its end (the done: label)
+ *   BH_HOOK_GUI_REGISTER StartGame, after GUI_AddGameSpecificActions/Queries         (main.cpp)
+ *   BH_FILTER_SHOOTABLE_DAMAGE  LevelManager::ShootableDamage, at its entry          (levelmgr.cpp)
+ *   the file overlay     NuFileOpen, NuFileSize, NuFileLoadBuffer: #if BH_PLUGINS blocks that call
+ *                        bh_file_overlay while bh_live[BH_HP_FILE] is set             (nufile.c)
  * Each sits next to a call or between statements whose float results are stored (2.2). */
 #ifndef BH_HOOKS_H
 #define BH_HOOKS_H
@@ -37,6 +41,9 @@ enum {
     BH_HP_INPUT,
     BH_HP_DAMAGE,         /* GenericDamage's entry: the damage filter, and damage_applied's health before */
     BH_HP_DAMAGE_APPLIED, /* GenericDamage's end */
+    BH_HP_GUI,              /* some plugin registered a GUI action or query */
+    BH_HP_SHOOTABLE_DAMAGE, /* the shootable damage filter */
+    BH_HP_FILE,             /* the overlay has files (any thread: set before the game reads a file) */
     BH_HP_COUNT
 };
 extern unsigned char bh_live[BH_HP_COUNT]; /* nonzero while something listens at that point */
@@ -55,6 +62,12 @@ void bh_fire_creature_removed(void *creature);
 /* victim: the Creature * (this); aggressor: the TargetInfo * or NULL. Nonzero: cancelled. */
 int bh_filter_damage(void *victim, int *damage, int *type, void *aggressor);
 void bh_fire_damage_applied(void *victim, int damage, int type, void *aggressor, int killed);
+void bh_fire_gui_register(void); /* theGuiMaker exists; its data isn't loaded yet */
+/* shootable: the SHOOTABLE *; aggressor: the TargetInfo * or NULL. Nonzero: cancelled. */
+int bh_filter_shootable_damage(void *shootable, int *damage, int *type, void *aggressor);
+/* The file overlay (docs/plugins.md 6): if a plugin's data/ folder has the game's relative path, writes the
+ * file's native path into out (cap bytes) and returns nonzero. Any thread; reads a table made at load. */
+int bh_file_overlay(const char *path, char *out, int cap);
 
 #ifdef __cplusplus
 }
@@ -83,6 +96,14 @@ void bh_fire_damage_applied(void *victim, int damage, int type, void *aggressor,
         if (bh_live[BH_HP_DAMAGE_APPLIED]) \
             bh_fire_damage_applied((void *)(victim), (damage), (type), (void *)(aggressor), (killed)); \
     } while (0)
+#define BH_HOOK_GUI_REGISTER() do { if (bh_live[BH_HP_GUI]) bh_fire_gui_register(); } while (0)
+#define BH_FILTER_SHOOTABLE_DAMAGE(shootable, damage, type, aggressor, on_cancel) \
+    do { \
+        if (bh_live[BH_HP_SHOOTABLE_DAMAGE] && \
+            bh_filter_shootable_damage((void *)(shootable), (damage), (type), (void *)(aggressor))) { \
+            on_cancel; \
+        } \
+    } while (0)
 #else
 #define BH_PLUGINS_LOAD(argc, argv) ((void)0)
 #define BH_HOOK_GAME_READY() ((void)0)
@@ -95,6 +116,8 @@ void bh_fire_damage_applied(void *victim, int damage, int type, void *aggressor,
 #define BH_HOOK_CREATURE_REMOVED(cr) ((void)0)
 #define BH_FILTER_DAMAGE(victim, damage, type, aggressor, on_cancel) ((void)0)
 #define BH_HOOK_DAMAGE_APPLIED(victim, damage, type, aggressor, killed) ((void)0)
+#define BH_HOOK_GUI_REGISTER() ((void)0)
+#define BH_FILTER_SHOOTABLE_DAMAGE(shootable, damage, type, aggressor, on_cancel) ((void)0)
 #endif
 
 #endif

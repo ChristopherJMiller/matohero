@@ -4,7 +4,7 @@ use core::marker::PhantomData;
 use core::ops::{Deref, DerefMut};
 
 use crate::__rt::{Tables, field};
-use crate::{CreatureId, Error, Result, Rgba, Vec3, sys};
+use crate::{CreatureId, Error, Result, Rgba, ShootableId, Vec3, sys};
 
 /// Access to the game during one callback, on the main thread.
 ///
@@ -136,6 +136,79 @@ impl<'f> Ctx<'f> {
             id,
             _ctx: PhantomData,
         })
+    }
+
+    /// Whether the host has the `bh.level` table (ABI 0.3 hosts do), which the level's finds need.
+    pub fn has_level(&self) -> bool {
+        !self.t.level.is_null()
+    }
+
+    /// The creature the level's AI knows by `name` (`CreatureManager::FindNamedCreature`), or `None`: no
+    /// such creature, no level loaded, or no `bh.level`. Names match without regard to ASCII case.
+    pub fn find_creature(&self, name: &str) -> Option<CreatureId> {
+        let f = field!(self.t.level, sys::bh_level_v0, find_creature)?;
+        // SAFETY: raw is this callback's ctx; the host reads the name during the call only.
+        CreatureId::from_raw(unsafe { f(self.raw, crate::to_bh_str(name)) })
+    }
+
+    /// The shootable named `name` (`LevelManager::FindShootableByName`), or `None`, as
+    /// [`find_creature`](Self::find_creature).
+    pub fn find_shootable(&self, name: &str) -> Option<ShootableId> {
+        let f = field!(self.t.level, sys::bh_level_v0, find_shootable)?;
+        // SAFETY: as for find_creature.
+        ShootableId::from_raw(unsafe { f(self.raw, crate::to_bh_str(name)) })
+    }
+
+    /// The level's shootables, in table order (none without `bh.level`).
+    pub fn shootables(&self) -> Shootables<'_> {
+        Shootables {
+            raw: self.raw,
+            next: field!(self.t.level, sys::bh_level_v0, next_shootable),
+            prev: 0,
+            _ctx: PhantomData,
+        }
+    }
+
+    /// A view of a shootable, or `None` if it is gone (every one goes at level exit). The view can't
+    /// outlive the callback; keep the id.
+    pub fn shootable(&self, id: ShootableId) -> Option<ShootableRef<'_>> {
+        let position = field!(self.t.level, sys::bh_level_v0, shootable_position)?;
+        let mut out = sys::bh_vec3 { x: 0.0, y: 0.0, z: 0.0 };
+        // SAFETY: raw is this callback's ctx; out is a valid out-pointer.
+        match unsafe { position(self.raw, id.raw(), &mut out) } {
+            0 => Some(ShootableRef {
+                raw: self.raw,
+                t: self.t,
+                id,
+                _ctx: PhantomData,
+            }),
+            _ => None,
+        }
+    }
+
+    /// The state of the level's puzzle named `name` (`LevelManager::FindPuzzleByName`): one of its named
+    /// sequences of steps, which switches, rebuilds and doors drive. `None` if the level has no such
+    /// puzzle (or there is no level, or no `bh.level`). Names match without regard to ASCII case.
+    pub fn puzzle(&self, name: &str) -> Option<PuzzleState> {
+        let f = field!(self.t.level, sys::bh_level_v0, puzzle_state)?;
+        let mut out = sys::bh_puzzle_state {
+            size: core::mem::size_of::<sys::bh_puzzle_state>() as u32,
+            progress: 0,
+            segments: 0,
+            complete: 0,
+            room: -1,
+        };
+        // SAFETY: raw is this callback's ctx; out is a valid out-pointer whose size says how much of it
+        // the host may fill in; the host reads the name during the call only.
+        match unsafe { f(self.raw, crate::to_bh_str(name), &mut out) } {
+            0 => Some(PuzzleState {
+                progress: out.progress,
+                segments: out.segments,
+                complete: out.complete != 0,
+                room: out.room,
+            }),
+            _ => None,
+        }
     }
 }
 
@@ -282,4 +355,109 @@ impl CreatureMut<'_> {
         // SAFETY: raw is the callback's ctx.
         Error::check(unsafe { f(self.raw, self.id.raw(), health) })
     }
+}
+
+/// The level's shootables, from [`Ctx::shootables`].
+pub struct Shootables<'c> {
+    raw: *mut sys::bh_ctx,
+    next: Option<unsafe extern "C" fn(*mut sys::bh_ctx, sys::bh_shootable) -> sys::bh_shootable>,
+    prev: sys::bh_shootable,
+    _ctx: PhantomData<&'c ()>,
+}
+
+impl Iterator for Shootables<'_> {
+    type Item = ShootableId;
+    fn next(&mut self) -> Option<ShootableId> {
+        let f = self.next?;
+        // SAFETY: raw is the callback's ctx, which this iterator borrows.
+        let id = ShootableId::from_raw(unsafe { f(self.raw, self.prev) })?;
+        self.prev = id.raw();
+        Some(id)
+    }
+}
+
+/// A shootable that was there when the view was made, borrowed from the callback's [`Ctx`].
+pub struct ShootableRef<'c> {
+    raw: *mut sys::bh_ctx,
+    t: &'c Tables,
+    id: ShootableId,
+    _ctx: PhantomData<*mut ()>,
+}
+
+impl ShootableRef<'_> {
+    /// Its handle, to keep (until level exit).
+    pub fn id(&self) -> ShootableId {
+        self.id
+    }
+
+    /// Its name; empty if it has none.
+    pub fn name(&self) -> Result<String> {
+        let f = field!(self.t.level, sys::bh_level_v0, shootable_name).ok_or(Error::Unsupported)?;
+        let mut buf = vec![0u8; 64];
+        loop {
+            // SAFETY: buf has buf.len() writable bytes; the host writes at most cap.
+            let n = unsafe { f(self.raw, self.id.raw(), buf.as_mut_ptr().cast(), buf.len() as u32) } as usize;
+            if n <= buf.len() {
+                buf.truncate(n);
+                return Ok(String::from_utf8_lossy(&buf).into_owned());
+            }
+            buf.resize(n, 0);
+        }
+    }
+
+    /// Its position.
+    pub fn position(&self) -> Result<Vec3> {
+        let f = field!(self.t.level, sys::bh_level_v0, shootable_position).ok_or(Error::Unsupported)?;
+        let mut out = sys::bh_vec3 { x: 0.0, y: 0.0, z: 0.0 };
+        // SAFETY: raw is the callback's ctx; out is a valid out-pointer.
+        Error::check(unsafe { f(self.raw, self.id.raw(), &mut out) })?;
+        Ok(out.into())
+    }
+
+    /// Its state: hits left, whether it can be hit, whether it has gone off, its room.
+    pub fn state(&self) -> Result<ShootableState> {
+        let f = field!(self.t.level, sys::bh_level_v0, shootable_state).ok_or(Error::Unsupported)?;
+        let mut out = sys::bh_shootable_state {
+            size: core::mem::size_of::<sys::bh_shootable_state>() as u32,
+            hits: 0,
+            active: 0,
+            triggered: 0,
+            room: -1,
+        };
+        // SAFETY: raw is the callback's ctx; out is a valid out-pointer whose size says how much of it the
+        // host may fill in.
+        Error::check(unsafe { f(self.raw, self.id.raw(), &mut out) })?;
+        Ok(ShootableState {
+            hits: out.hits,
+            active: out.active != 0,
+            triggered: out.triggered != 0,
+            room: out.room,
+        })
+    }
+}
+
+/// A shootable's state (`bh_shootable_state`), from [`ShootableRef::state`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShootableState {
+    /// Hits left before it breaks or switches.
+    pub hits: i32,
+    /// Whether it can be hit.
+    pub active: bool,
+    /// Whether it has gone off.
+    pub triggered: bool,
+    /// Its room's id, or -1.
+    pub room: i32,
+}
+
+/// A puzzle's state (`bh_puzzle_state`), from [`Ctx::puzzle`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PuzzleState {
+    /// Steps done.
+    pub progress: i32,
+    /// Steps in all.
+    pub segments: i32,
+    /// Whether it is complete.
+    pub complete: bool,
+    /// Its room's id, or -1.
+    pub room: i32,
 }

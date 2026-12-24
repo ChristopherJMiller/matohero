@@ -1,9 +1,11 @@
-//! The payloads of the ABI 0.2 events and filters, and the plugin's configuration.
+//! The payloads of the events, filters and GUI callbacks (ABI 0.2 and 0.3), and the plugin's
+//! configuration.
 
 use core::marker::PhantomData;
+use std::borrow::Cow;
 
 use crate::__rt::{Tables, field};
-use crate::{CreatureId, sys};
+use crate::{CreatureId, ShootableId, sys};
 
 /// A hit, as the damage filter sees it before the game applies it (`bh_damage`). Change it with the
 /// setters: each subscriber sees the one before's changes, and the game acts on the last.
@@ -56,6 +58,60 @@ impl<'p> Damage<'p> {
 
     /// Cancels the hit (or, with `false`, un-cancels it): if it is cancelled after the last subscriber,
     /// the game skips it entirely.
+    pub fn set_cancelled(&mut self, cancel: bool) {
+        self.raw.cancel = cancel as i32;
+    }
+}
+
+/// A hit on a shootable, as the shootable damage filter sees it before the game applies it
+/// (`bh_shootable_damage`), before the game checks the shootable's vulnerabilities. Change it with the
+/// setters, as [`Damage`].
+pub struct ShootableDamage<'p> {
+    raw: &'p mut sys::bh_shootable_damage,
+}
+
+impl<'p> ShootableDamage<'p> {
+    pub(crate) fn new(raw: &'p mut sys::bh_shootable_damage) -> ShootableDamage<'p> {
+        ShootableDamage { raw }
+    }
+
+    /// What is hit. `None` only for a shootable the host doesn't know (none so far).
+    pub fn shootable(&self) -> Option<ShootableId> {
+        ShootableId::from_raw(self.raw.shootable)
+    }
+
+    /// The creature behind the hit; `None` if there is none, or it isn't a creature.
+    pub fn aggressor(&self) -> Option<CreatureId> {
+        CreatureId::from_raw(self.raw.aggressor)
+    }
+
+    /// The damage.
+    pub fn amount(&self) -> i32 {
+        self.raw.amount
+    }
+
+    /// Sets the damage.
+    pub fn set_amount(&mut self, amount: i32) {
+        self.raw.amount = amount;
+    }
+
+    /// The damage-type bits (`bh::sys::BH_DMG_*`).
+    pub fn damage_type(&self) -> u32 {
+        self.raw.type_
+    }
+
+    /// Sets the damage-type bits.
+    pub fn set_damage_type(&mut self, bits: u32) {
+        self.raw.type_ = bits;
+    }
+
+    /// Whether an earlier subscriber (or this one) cancelled the hit.
+    pub fn is_cancelled(&self) -> bool {
+        self.raw.cancel != 0
+    }
+
+    /// Cancels the hit (or, with `false`, un-cancels it): if it is cancelled after the last subscriber,
+    /// the game ignores it.
     pub fn set_cancelled(&mut self, cancel: bool) {
         self.raw.cancel = cancel as i32;
     }
@@ -240,6 +296,175 @@ impl Pad<'_> {
     pub fn set_right_stick(&mut self, x: u8, y: u8) {
         self.raw.rx = x;
         self.raw.ry = y;
+    }
+}
+
+/// A GUI action's call (`bh_gui_action`), from [`Registrar::on_gui_action`](crate::Registrar::on_gui_action):
+/// a `.gui` script named the action and the game called it. Its strings live for the call.
+pub struct GuiAction<'p> {
+    raw: &'p sys::bh_gui_action,
+}
+
+impl<'p> GuiAction<'p> {
+    pub(crate) fn new(raw: &'p sys::bh_gui_action) -> GuiAction<'p> {
+        GuiAction { raw }
+    }
+
+    /// The action's name, as registered.
+    pub fn name(&self) -> Cow<'p, str> {
+        crate::host_str(self.raw.name)
+    }
+
+    /// The calling window's name; empty if it has none.
+    pub fn caller(&self) -> Cow<'p, str> {
+        crate::host_str(self.raw.caller)
+    }
+
+    /// The parameter the script gave the action. An unknown kind (from a newer host) is
+    /// [`GuiParam::None`].
+    pub fn param(&self) -> GuiParam<'p> {
+        let text = || crate::host_str(self.raw.param_text);
+        match self.raw.param_kind {
+            sys::BH_GUIP_INT => GuiParam::Int(self.raw.param_int),
+            sys::BH_GUIP_TEXT => GuiParam::Text(text()),
+            sys::BH_GUIP_WINDOW => GuiParam::Window(text()),
+            sys::BH_GUIP_ICON => GuiParam::Icon(text()),
+            _ => GuiParam::None,
+        }
+    }
+}
+
+/// A GUI action's parameter (`BH_GUIP_*`), from [`GuiAction::param`].
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum GuiParam<'a> {
+    /// No parameter.
+    None,
+    /// A number.
+    Int(i32),
+    /// A word that names no window or icon (a button's `Action` only).
+    Text(Cow<'a, str>),
+    /// A window of the GUI, by name.
+    Window(Cow<'a, str>),
+    /// An icon of the GUI, by name.
+    Icon(Cow<'a, str>),
+}
+
+/// What a GUI query is asked for (`BH_GUIQ_*`, the game's `QUERYTYPE`): the line of the script that
+/// names it (`Text ? name`, `State ? name`...).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum GuiQueryKind {
+    /// A text: answer with [`GuiQuery::set_text`].
+    Text,
+    /// An x position, in the GUI's 640x480 units: [`GuiQuery::set_float`].
+    PosX,
+    /// A y position: [`GuiQuery::set_float`].
+    PosY,
+    /// A width: [`GuiQuery::set_float`].
+    Width,
+    /// A height: [`GuiQuery::set_float`].
+    Height,
+    /// A depth: [`GuiQuery::set_float`].
+    Z,
+    /// An alpha: [`GuiQuery::set_float`].
+    Alpha,
+    /// An angle: [`GuiQuery::set_float`].
+    Angle,
+    /// Enabled (or selected) or not: [`GuiQuery::set_state`].
+    State,
+    /// A use the host can't answer (`BH_GUIQ_OTHER`: a list's, an icon's, a style's), or a kind this SDK
+    /// doesn't know.
+    Other(u32),
+}
+
+impl GuiQueryKind {
+    fn from_raw(raw: u32) -> GuiQueryKind {
+        match raw {
+            sys::BH_GUIQ_TEXT => GuiQueryKind::Text,
+            sys::BH_GUIQ_POSX => GuiQueryKind::PosX,
+            sys::BH_GUIQ_POSY => GuiQueryKind::PosY,
+            sys::BH_GUIQ_WIDTH => GuiQueryKind::Width,
+            sys::BH_GUIQ_HEIGHT => GuiQueryKind::Height,
+            sys::BH_GUIQ_Z => GuiQueryKind::Z,
+            sys::BH_GUIQ_ALPHA => GuiQueryKind::Alpha,
+            sys::BH_GUIQ_ANGLE => GuiQueryKind::Angle,
+            sys::BH_GUIQ_STATE => GuiQueryKind::State,
+            other => GuiQueryKind::Other(other),
+        }
+    }
+}
+
+/// A GUI query's call (`bh_gui_query`), from [`Registrar::on_gui_query`](crate::Registrar::on_gui_query):
+/// the game asks for a value. Answer with the setter for its [`kind`](GuiQuery::kind); without an answer
+/// the window keeps what it had. Its strings live for the call.
+pub struct GuiQuery<'p> {
+    raw: &'p mut sys::bh_gui_query,
+}
+
+impl<'p> GuiQuery<'p> {
+    pub(crate) fn new(raw: &'p mut sys::bh_gui_query) -> GuiQuery<'p> {
+        GuiQuery { raw }
+    }
+
+    /// The query's name, as registered.
+    pub fn name(&self) -> Cow<'p, str> {
+        // The name and the caller are the host's strings, apart from the payload and its answer buffer,
+        // so they may outlive the borrow of self (not the call).
+        crate::host_str(self.raw.name)
+    }
+
+    /// The window that asks; empty if it has none.
+    pub fn caller(&self) -> Cow<'p, str> {
+        crate::host_str(self.raw.caller)
+    }
+
+    /// What is asked for.
+    pub fn kind(&self) -> GuiQueryKind {
+        GuiQueryKind::from_raw(self.raw.type_)
+    }
+
+    /// The number after the query's name in the script, or 0.
+    pub fn param(&self) -> i32 {
+        self.raw.param
+    }
+
+    /// Whether this callback has answered (through a setter).
+    pub fn answered(&self) -> bool {
+        self.raw.answered != 0
+    }
+
+    /// Answers a [`GuiQueryKind::Text`] query with `text`. The host's buffer is limited: longer text is cut
+    /// at the last whole character that fits.
+    pub fn set_text(&mut self, text: &str) {
+        let mut n = text.len().min(self.raw.text_cap as usize);
+        while !text.is_char_boundary(n) {
+            n -= 1;
+        }
+        if self.raw.text.is_null() {
+            n = 0;
+        } else if n > 0 {
+            // SAFETY: the host's buffer has text_cap writable bytes for the call, and n <= text_cap. A copy
+            // that allows overlap, in case text is one of the host's own strings.
+            unsafe { core::ptr::copy(text.as_ptr(), self.raw.text.cast::<u8>(), n) };
+        }
+        self.raw.text_len = n as u32;
+        self.raw.answered = 1;
+    }
+
+    /// Answers with a number (the payload's `int_value`).
+    pub fn set_int(&mut self, value: i32) {
+        self.raw.int_value = value;
+        self.raw.answered = 1;
+    }
+
+    /// Answers a position, size, depth, alpha or angle query, in the GUI's units (640x480).
+    pub fn set_float(&mut self, value: f32) {
+        self.raw.float_value = value;
+        self.raw.answered = 1;
+    }
+
+    /// Answers a [`GuiQueryKind::State`] query: enabled (or selected), or disabled.
+    pub fn set_state(&mut self, enabled: bool) {
+        self.set_int(enabled as i32);
     }
 }
 

@@ -209,14 +209,14 @@ not a claim that it fails. Everything marked as working was tested headless on L
 | Platform, build | Builds | Boots | Plays | Sound | Movies | Gamepads | Saves | Plugins | Replays | Status |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Windows, matching MSVC exe (`build/Bionicle.exe`) | yes (MSVC 7.1 under Wine) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights (under Wine) | untested (runs muted in tests) | yes (intro, extras trailer) | untested | untested (tests never save under Wine) | no (compiled out) | no (compiled out) | the decompilation's reference build |
-| Windows, clang-cl exe (`build-clang/Bionicle.exe`) | yes (CMake, Ninja) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights (under Wine) | untested | yes (boot to the title) | untested | untested | yes, v1 (under Wine) | yes | runs under Wine; Windows itself untested |
-| Linux i686, development build (`build-linux/bionicle`) | yes (dev shell) | yes (smoke route 18/18) | hub, shop, Piraka Bluff fights | yes (compared with the original under Wine, sample by sample) | yes (logo, intro, trailer; FFmpeg) | virtual pads only: XInput and DirectInput paths, hot plug | yes (written and loaded; the original's save loads) | yes, v1 | yes (identical to the clang-cl exe on every frame) | works; needs the dev shell's glibc |
+| Windows, clang-cl exe (`build-clang/Bionicle.exe`) | yes (CMake, Ninja) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights (under Wine) | untested | yes (boot to the title) | untested | untested | yes, v2 (under Wine) | yes | runs under Wine; Windows itself untested |
+| Linux i686, development build (`build-linux/bionicle`) | yes (dev shell) | yes (smoke route 18/18) | hub, shop, Piraka Bluff fights | yes (compared with the original under Wine, sample by sample) | yes (logo, intro, trailer; FFmpeg) | virtual pads only: XInput and DirectInput paths, hot plug | yes (written and loaded; the original's save loads) | yes, v2 | yes (identical to the clang-cl exe on every frame) | works; needs the dev shell's glibc |
 | Linux i686, release package (glibc 2.31+, a 32-bit Vulkan 1.3 driver) | yes (Debian 11 sysroot, Docker) | yes on Debian 13 and Ubuntu 24.04 (containers); Debian 11 and 12 lack a Vulkan 1.3 driver | title, menus, hub (containers); smoke route 18/18 on its exe | untested (silent driver in tests) | yes (logo, in a container) | untested | a save loads (container) | not built in | built in, untested | ready but unpublished: licence questions open |
 | 64-bit | no | | | | | | | | | planned: [docs/64bit.md](docs/64bit.md) |
 | macOS | no | | | | | | | | | not planned (no DXVK Direct3D 9 on macOS; a second renderer would be needed) |
 
 Sources: [running.md](docs/running.md), [linux.md](docs/linux.md) (sections 1.17, 1.18, 4.5, 7),
-[clang.md](docs/clang.md), [plugins.md](docs/plugins.md) (4.10, 4.11), [replay.md](docs/replay.md),
+[clang.md](docs/clang.md), [plugins.md](docs/plugins.md) (4.10-4.12), [replay.md](docs/replay.md),
 [release.md](docs/release.md).
 
 ## Plugins
@@ -224,8 +224,10 @@ Sources: [running.md](docs/running.md), [linux.md](docs/linux.md) (sections 1.17
 ![The hello and halve-damage plugins at work](docs/images/plugin-halve-damage.jpg)
 
 The port builds configured with `-DBH_PLUGINS=ON` load plugins: native libraries (Rust or C) that get the
-game's events (frames, levels, creatures, damage) and can change damage and input, draw text, and read a
-config file. The [SDK guide](sdk/README.md) takes you from a new plugin to seeing it in the game; the design
+game's events (frames, levels, creatures, damage) and can change damage and input, draw text, find the level's
+named things, add actions and queries for the game's GUI scripts, and read a config file. A plugin's `data/`
+folder replaces the game's files by path, so a data mod is a folder of files (the example puts a line on the
+title screen from a code plugin's GUI query). The [SDK guide](sdk/README.md) takes you from a new plugin to seeing it in the game; the design
 and the ABI are in [docs/plugins.md](docs/plugins.md).
 
 ## More

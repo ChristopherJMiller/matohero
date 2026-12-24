@@ -1,4 +1,4 @@
-/* bh_plugin.h: the BIONICLE Heroes plugin ABI, version 0.2 (docs/plugins.md, section 3).
+/* bh_plugin.h: the BIONICLE Heroes plugin ABI, version 0.3 (docs/plugins.md, section 3).
  *
  * The one file a plugin needs. C99 or C++, for modern compilers only: plugins (any C or C++ compiler;
  * Rust through bh-sys, generated from this file by tools/bindgen-sdk.sh) and the port builds' plugin host
@@ -27,7 +27,7 @@
 /* ABI version. The host loads a plugin whose major equals its own and whose minor is not newer. Before
  * 1.0 any minor may break, and plugins are rebuilt with the game. */
 #define BH_ABI_MAJOR 0u
-#define BH_ABI_MINOR 2u
+#define BH_ABI_MINOR 3u
 
 #if defined(_WIN32)
 #define BH_CALL __cdecl
@@ -87,7 +87,7 @@ typedef struct bh_vec3 {
 #define BH_EV_LEVEL_START 4u /* a level has loaded and reset, before its first frame (PlayLevel); the front
                               * end (title and hub) is a level too. Payload NULL; level_name names it */
 #define BH_EV_LEVEL_EXIT 5u  /* after a level's last frame, before it unloads (PlayLevel). Payload NULL.
-                              * Every creature handle goes stale when it returns */
+                              * Every creature and shootable handle goes stale when it returns */
 #define BH_EV_CREATURE_SPAWNED 6u /* a creature joined the level (CreatureManager::NewCreature). Payload
                                    * bh_creature_event. The game sets its position and script just after,
                                    * so read those on the next frame */
@@ -106,6 +106,10 @@ typedef struct bh_vec3 {
                              * Payload bh_damage */
 #define BH_FL_INPUT 0x102u  /* the pads, after the game reads them and before it uses them
                              * (ProcessInputs, after the NuPs2ReadPad loop). Payload bh_input */
+/* ABI 0.3 */
+#define BH_FL_SHOOTABLE_DAMAGE 0x103u /* a hit on a shootable (a breakable or switchable level object),
+                                       * before the game applies it (LevelManager::ShootableDamage, at its
+                                       * entry). Payload bh_shootable_damage */
 
 /* An event subscriber. payload: the event's payload struct, or NULL; user: what subscribe was given.
  * Return BH_OK, or an error to have the plugin disabled. */
@@ -271,6 +275,131 @@ typedef struct bh_input {
 #define BH_PAD_RIGHT 0x2000u
 #define BH_PAD_DOWN 0x4000u
 #define BH_PAD_LEFT 0x8000u
+
+/* ---- ABI 0.3: the game's registries and level things ---- */
+
+/* A shootable: one of the level's breakable or switchable objects (crates, walls, switches, the hub's
+ * portals), as LevelManager's table holds them. A handle like bh_creature's: slot (the table index) in bits
+ * 0-11, generation in bits 12-31, 0 meaning none. Every shootable handle goes stale at level exit. */
+typedef uint32_t bh_shootable;
+
+/* BH_FL_SHOOTABLE_DAMAGE: a hit on a shootable as LevelManager::ShootableDamage gets it, before the game
+ * checks the shootable's vulnerabilities. A cancel makes the game ignore the hit. */
+typedef struct bh_shootable_damage {
+    uint32_t size;
+    bh_shootable shootable;
+    bh_creature aggressor; /* the creature behind the hit; 0 if none, or not a creature */
+    int32_t amount;        /* in/out */
+    uint32_t type;         /* in/out: the damage-type bits (BH_DMG_*) */
+    int32_t cancel;        /* in/out */
+} bh_shootable_damage;
+
+/* bh_level_v0.shootable_state */
+typedef struct bh_shootable_state {
+    uint32_t size;
+    int32_t hits;      /* hits left before it breaks or switches */
+    int32_t active;    /* nonzero while it can be hit */
+    int32_t triggered; /* nonzero once it has gone off */
+    int32_t room;      /* its room id, or -1 */
+} bh_shootable_state;
+
+/* bh_level_v0.puzzle_state: a puzzle is one of the level's named sequences of steps (what switches,
+ * rebuilds and doors drive), by name. */
+typedef struct bh_puzzle_state {
+    uint32_t size;
+    int32_t progress; /* steps done */
+    int32_t segments; /* steps in all */
+    int32_t complete; /* nonzero once complete */
+    int32_t room;     /* its room id, or -1 */
+} bh_puzzle_state;
+
+/* "bh.level" version 0 (ABI 0.3): the current level's named things. Names are matched as the game matches
+ * them (ASCII, without regard to case). Main thread only, from level_start to level_exit; between levels
+ * the finds return 0 and the rest BH_ERR_STALE or BH_ERR_NOT_FOUND. */
+#define BH_IFACE_LEVEL "bh.level"
+typedef struct bh_level_v0 {
+    uint32_t size;
+    /* A creature the level's AI names (CreatureManager::FindNamedCreature), or 0. */
+    bh_creature(BH_CALL *find_creature)(bh_ctx *ctx, bh_str name);
+    /* A shootable by its name (LevelManager::FindShootableByName), or 0. */
+    bh_shootable(BH_CALL *find_shootable)(bh_ctx *ctx, bh_str name);
+    /* Iterates the level's shootables in table order: the next after prev (0 starts), 0 at the end. */
+    bh_shootable(BH_CALL *next_shootable)(bh_ctx *ctx, bh_shootable prev);
+    /* Its name into buf: writes min(length, cap) bytes, no NUL. Returns the full length, 0 if stale. */
+    uint32_t(BH_CALL *shootable_name)(bh_ctx *ctx, bh_shootable s, char *buf, uint32_t cap);
+    int32_t(BH_CALL *shootable_position)(bh_ctx *ctx, bh_shootable s, bh_vec3 *out);
+    /* out->size must be set by the caller (the host fills in what both know). */
+    int32_t(BH_CALL *shootable_state)(bh_ctx *ctx, bh_shootable s, bh_shootable_state *out);
+    /* A puzzle by name (LevelManager::FindPuzzleByName). BH_ERR_NOT_FOUND if the level has none of that
+     * name. out->size as for shootable_state. */
+    int32_t(BH_CALL *puzzle_state)(bh_ctx *ctx, bh_str name, bh_puzzle_state *out);
+} bh_level_v0;
+
+/* A GUI action's call (bh_gui_v0.register_action): a .gui script names the action in a button's Action
+ * or a window's OnActivate, OnProcess, OnSelected (...) line, and the game calls it. Payload for the
+ * callback, read only. */
+#define BH_GUIP_NONE 0u   /* no parameter */
+#define BH_GUIP_INT 1u    /* a number, -65536 to 65535 but not 0 (param_int). The game keeps a number where
+                           * it keeps a pointer, so a script must not pass a bigger one */
+#define BH_GUIP_TEXT 2u   /* a word that names no window or icon (param_text): a button's Action's word, or
+                           * the string-table text an OnActivate (...) line's name looks up */
+#define BH_GUIP_WINDOW 3u /* a window of the GUI (param_text: its name) */
+#define BH_GUIP_ICON 4u   /* an icon of the GUI (param_text: its name) */
+typedef struct bh_gui_action {
+    uint32_t size;
+    bh_str name;         /* the action's name, in lower case */
+    bh_str caller;       /* the calling window's name; empty if it has none */
+    uint32_t param_kind; /* BH_GUIP_* */
+    int32_t param_int;
+    bh_str param_text;
+} bh_gui_action;
+
+/* What a GUI query is asked for: the script's line that names it (Text ? name, State ? name, ...), the
+ * game's QUERYTYPE. BH_GUIQ_OTHER: a use the host can't answer (a list's, an icon's, a style's). */
+#define BH_GUIQ_TEXT 0u
+#define BH_GUIQ_POSX 2u
+#define BH_GUIQ_POSY 3u
+#define BH_GUIQ_WIDTH 4u
+#define BH_GUIQ_HEIGHT 5u
+#define BH_GUIQ_Z 6u
+#define BH_GUIQ_ALPHA 7u
+#define BH_GUIQ_ANGLE 8u
+#define BH_GUIQ_STATE 9u
+#define BH_GUIQ_OTHER 0xffffffffu
+/* A GUI query's call (bh_gui_v0.register_query): the game asks for a value each time it draws or updates
+ * the window. The callback answers by setting answered and the field for type; if it doesn't, the game
+ * gets nothing and the window keeps what it had. */
+typedef struct bh_gui_query {
+    uint32_t size;
+    bh_str name;    /* the query's name, in lower case */
+    bh_str caller;  /* the window that asks; empty if it has none */
+    uint32_t type;  /* BH_GUIQ_* */
+    int32_t param;  /* the number after the query's name in the script, or 0 */
+    int32_t answered;  /* out: nonzero if the callback answered */
+    int32_t int_value; /* out, BH_GUIQ_STATE: nonzero for enabled (or selected), 0 for disabled */
+    float float_value; /* out, BH_GUIQ_POSX ... BH_GUIQ_ANGLE: in the GUI's units (640x480) */
+    char *text;        /* BH_GUIQ_TEXT: the host's buffer for the answer, UTF-8, no NUL needed */
+    uint32_t text_cap; /* its size in bytes */
+    uint32_t text_len; /* out: the bytes written (more than text_cap counts as text_cap) */
+} bh_gui_query;
+
+/* "bh.gui" version 0 (ABI 0.3): GUI actions and queries a plugin adds for .gui scripts (the data a mod
+ * replaces, docs/plugins.md 6). Names are ASCII ([a-z0-9_], matched without regard to case, as the
+ * game's). The host adds them to the game's lists when it makes its GUI, after every plugin's init and
+ * before the GUI data loads (the script finds actions and queries by name as it loads): a name the game
+ * already has is refused then (plugins.log says so; overriding the game's is for later), and when two
+ * plugins register one name the later in load order has it (a conflict line). The callbacks are
+ * bh_event_fn's, main thread, with payload bh_gui_action or bh_gui_query; a failing one disables its
+ * plugin, and its actions and queries then do nothing. */
+#define BH_IFACE_GUI "bh.gui"
+typedef struct bh_gui_v0 {
+    uint32_t size;
+    /* Only during init (else BH_ERR_CONTEXT). BH_ERR_BAD_ARG for a NULL fn or a name that isn't [a-z0-9_]
+     * (upper case is folded) or is already this plugin's, BH_ERR_UNSUPPORTED past the host's limit (64
+     * actions and 64 queries, over all plugins). */
+    int32_t(BH_CALL *register_action)(bh_host *host, bh_str name, bh_event_fn fn, void *user);
+    int32_t(BH_CALL *register_query)(bh_host *host, bh_str name, bh_event_fn fn, void *user);
+} bh_gui_v0;
 
 /* What a plugin describes itself with. */
 typedef struct bh_plugin_desc {
