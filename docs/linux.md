@@ -790,6 +790,75 @@ recordings tried.
   the main thread through a long download that the walk to the portal sets off, so the timed walk falls short
   (docs/running.md, "Portal check", runs).
 
+### 1.21 Met in the play testers' follow-ups (play5)
+
+- **The Zamor meter's eighth sphere wrote past two arrays** (play5, 2026-12-24; play6 found the crash). In a
+  level, pause > Options > Configure Controls > Actions killed the Linux build (SIGSEGV at 0x80000025 in
+  `GUI_ControlCodeHandler`, GuiGame.cpp, drawing the `[[fire]]` icon beside "Shoot" through `icon` = 0x80000001);
+  from the main menu the same screen was fine. The GUI scripts draw the level HUD's Zamor meter as eight spheres
+  (`drawZamorSphere int 0` to `int 7`; the status screen's `drawZamorSpherestatus` the same), one per eighth of
+  the gold price, and `GUI_DrawZamorSphere`/`GUI_DrawZamorSphereStatus` seek `ZamorPulse[param]` and
+  `ZamorPulseScale[param]` every frame; both were declared `float[7]`. The original has room for the eighth:
+  `ZamorPulseScale` (0x603da0) is followed by `GoldOffset` at 0x603dc0 and the exe's eighth float there is 0.0,
+  `ZamorPulse` (0x650700) by `anim_rotatestatus` at 0x650720. In the Linux build's layout the eighth `ZamorPulse`
+  was `TooltipIconFire` and the eighth `ZamorPulseScale` was `TooltipIconOffsetX`: each frame a level's meter
+  showed wrote a float into the cached icon pointer (the front end draws no meter, hence no crash there), and the
+  next `[[fire]]` drew through it. The offset survived by luck (its value and the seek's target are both 1.0).
+  An out-of-bounds write, undefined behaviour that the port's layout made fatal: under `__clang__` both arrays
+  have 8 elements (`ZAMOR_SPHERES`, GuiGame.cpp); the MSVC build keeps 7 and is unchanged (`tools/gate.py
+  --same-exe`: .text and .data the same). Eight in the MSVC build too moves the later globals (the gate fails on
+  .text and .data), so the original declared 7 as well and its eighth element falls in the 4 bytes before the
+  next global. The reference replays stay identical: hub1 on the bounds build below, whub2 (21870 frames) on the Linux build.
+  Reproduced and checked on Linux: with a build of the tree before the fix, the hub's Piraka Bluff portal (its
+  caption shows `[[fire]]`, which caches the icon), into the level, the Actions list from the pause menu: fine
+  until the first Lego pickup shows the meter, then the same path crashed (SIGSEGV in `GUI_ControlCodeHandler`,
+  at `icon->image->mtl`); with the fix, the same route and state twice without a crash. The original's Actions
+  list from the hub's pause menu shows as from the main menu (under Wine).
+- **Player 1 is the device that takes the title** (play5, after play4's notes; not ours). `NuPadUpdatePads`
+  (nupad.c) gives game pad 0 to the device that presses a button at "Press any button", and afterwards another
+  device takes over only with Start or Cross, and only once player 1's device is gone. The keyboard's game
+  bindings (pcapi.cpp `TranslateBindings`) belong to the keyboard ports (10, 11); in menus `CombineUiButtons`
+  adds the UI keys (Return, Escape, the arrows) to every port, so the keyboard drives the menus whoever is
+  player 1, but not the game. With a pad as player 1 (Linux, `playgame pad`), checked in a run: the keys do
+  not move the Toa in the hub (before any pause), Escape still opens the pause menu, Resume leaves the keys dead,
+  `pad detach` too; then Escape (Pause, the keyboard's Start) makes the keyboard player 1, and after Resume the
+  keys walk. That is all of play4's "input stalled after Start twice": the keys had never driven the Toa in
+  that session. The credits (`Credits::Process`) end on any game button of player 1: with the keyboard as
+  player 1, Escape ends them and Return does not, on Linux as in the original under Wine; with a pad as
+  player 1, neither key does and the pad's buttons do (play4's B). The functions involved are exact matches.
+  The original cannot be given the virtual pad (it is SDL's, inside the port; Wine sees no such device), nor
+  can the MSVC or clang-cl exe, so the pad cases rest on the code and the keyboard cases on both builds.
+  Options > Configure Controls > Actions from the main menu showed the list each time (with the keyboard as
+  player 1 the keys, with a pad as player 1 the pad's buttons, even after a 0.05 s Return); play4's shot after
+  its Return is still the Controls menu, so that Return was lost, not the screen.
+- **Also compared** (play5): the main menu left alone plays the intro movie after about 30 s and comes back
+  about 90 s later in the original under Wine too (play3's note). "Mask of Water Lost" when a Toa died in
+  Piraka Bluff (play6, who took it for the white Toa) is the blue Toa's caption: `FPSPlayer::OnDeath`, an exact
+  match, picks it by the slot (0 red, 1 blue, 2 green, 3 white, 4 brown, 5 black), and the shot's HUD mask is the
+  blue one.
+- **An array-bounds pass** (play5): a scratch Linux build with `-fsanitize=array-bounds
+  -fsanitize-recover=array-bounds -fno-sanitize-link-runtime` and a small handler of its own linked in (the
+  toolchain has no i686 UBSan runtime; with `-fsanitize-trap` the game stops at the first site, in
+  `PCSetQualityLevel` at boot) logged each out-of-bounds site once while replaying tests/replays/hub1 (identical,
+  9142 frames). With the fix above in, 10 places remain, all in the original's own code:
+  - The same in every layout (inside one struct or one array), so not the port's: lev.cpp `xUpgradeEnd`
+    (`ToaWeaponLevel[-1]`, which is `ToaAbilityLevel[5]`, zeroed on the next line anyway), frontend.cpp
+    (`BonusStage[-1]`, `&ZoneDirections[-1]` behind a guard), radar.cpp (`CharacterDeathTime[-1]`), numtl.c
+    (`rlist_head[0][257]`, a two-dimensional array walked flat), GuiMaker.cpp `RegisterPakFile`
+    (`m_PakFile[bank * 73 + n]`, a stride over `m_DataBank`).
+  - Reads that land elsewhere in each layout: d3dCalls.cpp `PCSetQualityLevel` (the quality tables, `int[12]`,
+    at index 21: config entry 9 is `NU_PCMOUSESENSE`, 5, taken as the quality level; nothing reads the two
+    values it sets); apimenu.c (`MenuInfo[-1]`'s `memory_x`/`memory_y`, the 28 bytes before the array);
+    nusound.cpp `NuSoundSetStereoStreamVolume` (`NuSound3VolumeTable[-7022]`: a negative volume reads 28 KB
+    before the table, so the stream gets another volume in each layout); shader_lexical.cpp's
+    `SHADER_IS_SPECIAL` (`shader_lexical_table[-128]`, the closed-group marker `\x80`: the original reads the
+    byte `ShaderLexicalClassesInit` set to 4, which 1.12's fix writes into `crc16_table[226]`, but the read
+    still goes 128 bytes before the port's own table, into nutex.c's `reserve_stack`, which held 0 when the
+    handler printed it, so a closed group counts as an operator in the original and not on Linux. The read the
+    replay met (an operator after a closed group) comes out the same: the group's precedence, 10, is above
+    every operator's; only an operand right after `)`, which no well-formed condition has, would take another
+    branch). Not changed here; candidates for seams.
+
 ## 2. Options per subsystem
 
 ### 2.1 Rendering

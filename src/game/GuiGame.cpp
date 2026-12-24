@@ -4136,11 +4136,21 @@ void GUI_GetZamorCount(GUIWindow *caller, void *destination, int param) {
 #pragma inline_depth()
 
 /* The Zamor meter's pulses: one per eighth of the gold mode price the Lego count passes. */
+#ifdef __clang__
+/* Port builds (docs/linux.md 1.21): the GUI scripts draw eight spheres (drawZamorSphere int 0 to 7), and
+ * GUI_DrawZamorSphere(Status) write element 7 every frame the meter shows. The original has room for it (the
+ * next globals are 0x20 on, and the exe's eighth float here is 0.0); with 7 the write lands on the next
+ * variable of the port's layout (the Linux build: TooltipIconFire, so the Actions list's [[fire]] icon
+ * crashed in a level, play6). */
+#define ZAMOR_SPHERES 8
+#else
+#define ZAMOR_SPHERES 7
+#endif
 // GLOBAL: BIONICLE 0x603da0
-static float ZamorPulseScale[7] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+static float ZamorPulseScale[ZAMOR_SPHERES] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 
 // GLOBAL: BIONICLE 0x650700
-static float ZamorPulse[7];
+static float ZamorPulse[ZAMOR_SPHERES];
 
 // FUNCTION: BIONICLE 0x458ca0
 void PulseZamor() {

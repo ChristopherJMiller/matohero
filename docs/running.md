@@ -346,6 +346,16 @@ tools/portal.py --linux [--exe build-linux/bionicle] [--race] ...               
   delayed (10 in rf1-rf3), but its walk fell short each time (above), so with the switch it has no level
   entry yet.
 
+### Known: player 1 is the device that takes the title (play5, 2026-12-24)
+
+The device that presses a button at "Press any button" is player 1 until it goes away (docs/linux.md 1.21).
+The keyboard always drives the menus, but it drives the Toa only when it is player 1. So when a pad
+(`playgame pad --linux`) took the title, in the hub and the levels the keys do nothing, and the credits
+ignore Escape and Return and end on the pad's buttons. Escape still opens the pause menu. After
+`pad detach`, Escape (the keyboard's Start) makes the keyboard player 1, so pause, Resume, and the keys work.
+With the keyboard as player 1, Escape ends the credits and Return does not, as in the original. All of this is
+the original game's own code. To play with the keys, take the title with Return.
+
 ### The Linux build (`playgame --linux`, L4, 2026-12-23)
 
 The same commands drive the native Linux build (docs/linux.md), with `--linux` on each of them

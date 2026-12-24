@@ -198,7 +198,10 @@ path in `~/.config/bionicle-heroes/` and DXVK's shader cache and log in `~/.cach
 - **Linux needs a 32-bit Vulkan 1.3 driver;** without one the game stops at start-up and the launcher says so.
 - The camera can sit inside the rock on Piraka Bluff's first slope, and the game spells "Constract" and
   "Brigthness": all three are the original's.
-- On Linux, Escape does not leave the credits (Return does); not yet compared with the original.
+- **The device that takes the title ("Press any button") is player 1:** the keys drive the menus whatever it
+  is, but the Toa only when the keyboard took the title; with a pad as player 1 the credits end on the pad's
+  buttons, not on Escape. This is the original's own code
+  ([running.md](docs/running.md#known-player-1-is-the-device-that-takes-the-title-play5-2026-12-24)).
 
 ## Availability
 
