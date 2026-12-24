@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Interactive headless game session: the game keeps running on its own Xvfb between commands.
 
-  tools/playgame start [--exe PATH] [--prefix DIR] [--wait] [--sound] [--timeout MIN] [-- GAME ARGS]
+  tools/playgame start [--exe PATH] [--prefix DIR] [--plugins DIR] [--wait] [--sound] [--timeout MIN]
+                       [-- GAME ARGS]
   tools/playgame start --linux [--exe build-linux/bionicle] [--deps DIR] [...]
                                          the native Linux build (below); then --linux on
                                          every command
+  tools/playgame run --linux [--exe EXE] [--timeout SECS] [--out DIR] [--plugins DIR] [-- GAME ARGS]
+                                         one run of the Linux build, no session (below)
   tools/playgame key KEY [HOLD]          press one key, held HOLD seconds (default 0.3)
   tools/playgame keys "K1 K2:HOLD wait:SECS K3 ..." [--gap SECS]
                                          press keys in order (gap 0.5 s after each)
@@ -40,7 +43,7 @@ PATH]` runs build-linux/bionicle (default: this tree's) on its own Xvfb, Vulkan 
 the libraries of the exe's tree (build/deps, or --deps). Every other command then takes --linux
 too (`tools/playgame key --linux Return`, or `tools/playgame --linux key Return`); without it a
 command means the Wine session, so both kinds can run side by side. Linux sessions take their own
-lock (the `linux` file beside the game lock: one Linux session at a time on this machine, queued
+lock (the `linux` file beside the game lock: one Linux session at a time on a machine, queued
 with --wait) and leave the game lock to the Wine runs: they share no prefix and no wineserver. Files
 in run/play-linux/ (BH_PLAY_DIR sets another folder): the exe's copy in exe/, user/ (BH_USER_DIR:
 saves and nuconfig.txt), cwd/ (the current directory, where the game's other writes go), DXVK's log
@@ -49,6 +52,26 @@ each session, with the video settings of the Wine runs (1024x768, shader model 3
 nuconfig.txt in user/; BH_NUCONFIG gives another file) and their GPU (DXVK reports a GeForce
 7800 GT). Saves are discarded (BH_NO_SAVES). Never aloud: SDL's dummy audio, or with --sound its disk driver recording audio.raw. A crash
 is the port's own report (signal, backtrace) in game.log, symbolized into crash.txt.
+
+Per-workspace defaults: with the working directory inside a tools/workspace.py worktree
+(<tree>-worktrees/NAME, branch worker/NAME, or staging), PLAYGAME_OWNER defaults to NAME and, with --linux,
+BH_PLAY_DIR to that worktree's build/scratch/NAME/play-linux, unless they are set; `start` and `run` print
+the defaults they took. Anywhere else (the main tree) the owner is the working directory and the Linux
+session folder run/play-linux, as always.
+
+--plugins DIR (start, run): the plugin folders in DIR (sdk/stage.sh's layout) for a BH_PLUGINS=ON exe:
+playgame sets BH_PLUGIN_DIR for the game, under Wine as the Z:\\... path Wine needs; plugins.log goes into
+DIR. An exe without the plugin host is refused.
+
+One run, `run --linux`: the Linux build once, with a Linux session's environment (the same nuconfig.txt
+and dxvk.conf GPU, dummy audio, no saves, lavapipe) on a private Xvfb of its own, until the game exits or
+--timeout SECS (default 600) pass; then it prints the log's tail (--lines N) and the exit status, and leaves
+nothing running. Its files go to --out DIR (default: the Linux session folder's run/): game.log, crash.txt,
+run.log, DXVK's log and caches, user/ and cwd/ (emptied each run), a copy of the exe. It shares nothing with
+a session (its own folder, display and exe copy; run/game is only read), so it takes no lock and may run
+alongside a Linux or Wine session; a second run in the same folder is refused (75). The environment
+passes through to the game (BH_REPLAY_PLAY, BH_NUCONFIG, ...). Exit status: the game's own; 124 the
+timeout stopped it; 128+N it died of signal N; 2 it could not start; 75 the folder is busy.
 """
 import argparse
 import fcntl
@@ -125,10 +148,11 @@ def use_prefix(path):
     PREFIX = Path(path).resolve()
 
 
-# Headless runs draw in software and never touch the VM's virtual GPU (2026-12-24): the host's QEMU
-# aborted on a GPU fault (virtio-gpu with Venus) while agents ran the game, and every Wine session's
-# log showed Mesa probing the virtio GPU (vdrm_device_connect, GET_CAPS) before it fell back to
-# llvmpipe, and Wine enumerates Vulkan devices at start (the 64-bit drivers include virtio_icd, Venus).
+# Headless runs draw in software and never touch a GPU, real or virtual (2026-12-24): on a test machine
+# that is a QEMU virtual machine, the host aborted on a GPU fault (virtio-gpu with Venus) while agents ran
+# the game, and every Wine session's log showed Mesa probing the virtio GPU (vdrm_device_connect, GET_CAPS)
+# before it fell back to llvmpipe, and Wine enumerates Vulkan devices at start (64-bit drivers such as
+# virtio_icd, Venus).
 # So: Mesa's software rasterizer only, and only lavapipe for Vulkan (the Linux session pins its own
 # i686 lavapipe below). Every child (Xvfb, Wine, the game, xdotool) inherits these.
 _LVP64 = "/run/opengl-driver/share/vulkan/icd.d/lvp_icd.x86_64.json"
@@ -489,6 +513,44 @@ def linux_crash_report(exe, returncode):
     CRASHLOG.write_text("\n".join(out) + "\n")
 
 
+def write_dxvk_conf(folder):
+    """FOLDER/dxvk.conf: DXVK reports the Wine runs' GPU."""
+    conf = folder / "dxvk.conf"
+    conf.write_text(f"# tools/playgame --linux: the GPU the Wine runs report\n"
+                    f"d3d9.customVendorId = {LINUX_GPU[0]:04x}\nd3d9.customDeviceId = {LINUX_GPU[1]:04x}\n")
+    return conf
+
+
+def linux_game_env(deps, display, user, conf, sound):
+    """The Linux build's environment, a session's or a run's (PLAY is its folder): the private display, the
+    game folder read only, the user folder USER without saves, the libraries of DEPS, lavapipe, DXVK's log,
+    cache and config CONF in PLAY, and never aloud."""
+    env = dict(os.environ)
+    for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"):
+        env.pop(k, None)
+    icd = deps / "nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json"
+    libs = f"{deps}/nix/vulkan-loader/lib:{deps}/nix/x11/lib"
+    env.update(DISPLAY=display, BH_GAME_DIR=str(GAME), BH_USER_DIR=str(user), BH_WINDOWED="1",
+               BH_KEEP_ACTIVE="1", BH_NO_SAVES="1", BH_FPS_LOG="30",
+               VK_DRIVER_FILES=str(icd), VK_ICD_FILENAMES=str(icd),
+               LD_LIBRARY_PATH=libs + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
+               DXVK_WSI_DRIVER="SDL3", DXVK_LOG_PATH=str(PLAY), DXVK_SHADER_CACHE_PATH=str(PLAY),
+               DXVK_CONFIG_FILE=str(conf), MESA_SHADER_CACHE_DIR=str(PLAY / "mesa-cache"))
+    # never aloud: SDL's dummy driver, or with --sound its disk driver into the folder (audio.raw:
+    # stereo 32-bit floats at 44.1 kHz in real time, about 350 KB/s; as port/deps/run.sh)
+    env.pop("SDL_AUDIO_DISK_OUTPUT_FILE", None)
+    if sound:
+        env.update(SDL_AUDIO_DRIVER="disk", SDL_AUDIO_DISK_OUTPUT_FILE=str(PLAY / "audio.raw"))
+    else:
+        env["SDL_AUDIO_DRIVER"] = "dummy"
+    return env
+
+
+def no_core():
+    import resource
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # the port prints its own crash report
+
+
 def supervise_linux(args):
     PLAY.mkdir(parents=True, exist_ok=True)
     logf = open(SUPLOG, "a", buffering=1)
@@ -496,7 +558,7 @@ def supervise_linux(args):
     def log(msg):
         logf.write(time.strftime("%H:%M:%S ") + msg + "\n")
 
-    # One Linux session at a time on this machine; the Wine runs' game lock is left alone.
+    # One Linux session at a time on a machine; the Wine runs' game lock is left alone.
     LOCKDIR.mkdir(parents=True, exist_ok=True)
     fd = os.open(LINUX_LOCKFILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
     try:
@@ -548,40 +610,19 @@ def supervise_linux(args):
         pads = PLAY / "pads"
         pads.unlink(missing_ok=True)
         os.mkfifo(pads)
-        conf = PLAY / "dxvk.conf"
-        conf.write_text(f"# tools/playgame --linux: the GPU the Wine runs report\n"
-                        f"d3d9.customVendorId = {LINUX_GPU[0]:04x}\nd3d9.customDeviceId = {LINUX_GPU[1]:04x}\n")
+        conf = write_dxvk_conf(PLAY)
         CRASHLOG.unlink(missing_ok=True)
         xvfb, display = start_xvfb(screen, logf)
         log(f"Xvfb {display} pid {xvfb.pid} ({screen})")
 
-        env = dict(os.environ)
-        for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"):
-            env.pop(k, None)
-        icd = deps / "nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json"
-        libs = f"{deps}/nix/vulkan-loader/lib:{deps}/nix/x11/lib"
-        env.update(DISPLAY=display, BH_GAME_DIR=str(GAME), BH_USER_DIR=str(user), BH_WINDOWED="1",
-                   BH_KEEP_ACTIVE="1", BH_NO_SAVES="1", BH_FPS_LOG="30", BH_PAD_FIFO=str(pads),
-                   VK_DRIVER_FILES=str(icd), VK_ICD_FILENAMES=str(icd),
-                   LD_LIBRARY_PATH=libs + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
-                   DXVK_WSI_DRIVER="SDL3", DXVK_LOG_PATH=str(PLAY), DXVK_SHADER_CACHE_PATH=str(PLAY),
-                   DXVK_CONFIG_FILE=str(conf), MESA_SHADER_CACHE_DIR=str(PLAY / "mesa-cache"))
-        # never aloud: SDL's dummy driver, or with --sound its disk driver into the session folder (audio.raw:
-        # stereo 32-bit floats at 44.1 kHz in real time, about 350 KB/s; as port/deps/run.sh)
+        env = linux_game_env(deps, display, user, conf, args.sound)
+        env["BH_PAD_FIFO"] = str(pads)
         if args.saves:
             for k in ("BH_USER_DIR", "BH_NO_SAVES"):
                 env.pop(k)
             env.update(XDG_DATA_HOME=str(xdg / "data"), XDG_CONFIG_HOME=str(xdg / "config"),
                        XDG_CACHE_HOME=str(xdg / "cache"))
-        env.pop("SDL_AUDIO_DISK_OUTPUT_FILE", None)
-        if args.sound:
-            env.update(SDL_AUDIO_DRIVER="disk", SDL_AUDIO_DISK_OUTPUT_FILE=str(PLAY / "audio.raw"))
-        else:
-            env["SDL_AUDIO_DRIVER"] = "dummy"
 
-        def no_core():
-            import resource
-            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # the port prints its own crash report
         with open(GAMELOG, "w") as glog:
             game = subprocess.Popen([args.exe, *args.game_args], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                     stdout=glog, stderr=subprocess.STDOUT, preexec_fn=no_core)
@@ -639,9 +680,62 @@ def supervise_linux(args):
 
 # ---------------------------------------------------------------- commands
 
+_WORKSPACE = []
+
+
+def workspace():
+    """(name, tree) of the tools/workspace.py worktree the working directory is in; None elsewhere."""
+    if not _WORKSPACE:
+        try:
+            from workspace import current  # tools/workspace.py
+            _WORKSPACE.append(current())
+        except Exception:  # noqa: BLE001 - an older tools/workspace.py, no git: no defaults
+            _WORKSPACE.append(None)
+    return _WORKSPACE[0]
+
+
+DEFAULTS = {}  # the per-workspace defaults this command took (main)
+
+
+def workspace_defaults(linux):
+    """In a workspace, PLAYGAME_OWNER defaults to its name and, for --linux, BH_PLAY_DIR to its
+    build/scratch/NAME/play-linux (set in the environment, so the supervisor sees it). Returns the defaults
+    taken; none outside a workspace or when the variables are set."""
+    ws = workspace()
+    if not ws:
+        return {}
+    name, tree = ws
+    taken = {}
+    if not os.environ.get("PLAYGAME_OWNER"):
+        taken["PLAYGAME_OWNER"] = name
+    if linux and not os.environ.get("BH_PLAY_DIR"):
+        taken["BH_PLAY_DIR"] = os.environ["BH_PLAY_DIR"] = str(tree / "build" / "scratch" / name / "play-linux")
+    return taken
+
+
+def print_defaults():
+    if DEFAULTS:
+        print(f"workspace {workspace()[0]}: defaults " + ", ".join(f"{k}={v}" for k, v in DEFAULTS.items()) +
+              " (set them to choose others)")
+
+
 def caller_owner():
-    """Who is calling: $PLAYGAME_OWNER, else the working directory (each workspace has its own)."""
-    return os.environ.get("PLAYGAME_OWNER") or os.getcwd()
+    """Who is calling: $PLAYGAME_OWNER, else the workspace's name in a workspace, else the working directory."""
+    return os.environ.get("PLAYGAME_OWNER") or DEFAULTS.get("PLAYGAME_OWNER") or os.getcwd()
+
+
+def plugin_dir(args, exe, wine):
+    """--plugins DIR: BH_PLUGIN_DIR for the game, a Z:\\ path under Wine. Refuses an exe without the plugin host
+    (a BH_PLUGINS=ON build reads BH_PLUGIN_DIR; the original and the other builds don't)."""
+    d = Path(args.plugins).resolve()
+    if not d.is_dir():
+        die(f"--plugins {args.plugins}: no such folder (sdk/stage.sh TARGET DIR makes one)")
+    if b"BH_PLUGIN_DIR" not in Path(exe).read_bytes():
+        die(f"--plugins: {exe} has no plugin host (configure the build with -DBH_PLUGINS=ON)")
+    value = "Z:" + str(d).replace("/", "\\") if wine else str(d)
+    os.environ["BH_PLUGIN_DIR"] = value
+    print(f"plugins: BH_PLUGIN_DIR={value}")
+    return value
 
 
 def start_gate(args, what):
@@ -678,10 +772,13 @@ def cmd_start_linux(args):
     PLAY.mkdir(parents=True, exist_ok=True)
     if not GAME.is_dir():
         die(f"{GAME} missing: run tools/rungame setup in the main tree first")
+    print_defaults()
     gate = start_gate(args, "Linux")  # noqa: F841 (held until this command exits)
     exe = Path(args.exe).resolve() if args.exe else LINUX_EXE
     if not exe.is_file():
         die(f"{exe}: no such exe (build it: docs/linux.md 4.1)")
+    if args.plugins:
+        plugin_dir(args, exe, wine=False)
     # The libraries of the exe's tree (port/deps/build.sh): build-linux/bionicle -> build/deps.
     deps = Path(args.deps).resolve() if args.deps else exe.parent.parent / "build" / "deps"
     if not (deps / "nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json").exists():
@@ -732,10 +829,13 @@ def cmd_start(args):
             pre = None  # the default
         if pre is not None:
             use_prefix(pre)
+    print_defaults()
     gate = start_gate(args, "Wine")  # noqa: F841 (held until this command exits)
     exe = Path(args.exe).resolve() if args.exe else GAME / "Bionicle.exe"
     if not exe.is_file():
         die(f"{exe}: no such exe")
+    if args.plugins:
+        plugin_dir(args, exe, wine=True)
     if exe != (GAME / "Bionicle.exe").resolve():
         # Run a copy (with its map, for the crash stack scan), so a rebuild during the session
         # can't pull the image from under the running game (the linker rewrites the file in
@@ -777,6 +877,119 @@ def cmd_start(args):
         time.sleep(0.5)
     print(f"started: {exe} on Xvfb {s['display']} (supervisor pid {s['supervisor']}; "
           f"game {'running' if game_pids(exe.name) else 'not seen yet'}); log {GAMELOG}")
+
+
+def cmd_run(args):
+    """One run of the Linux build, no session: its own folder, Xvfb and copy of the exe, no lock (it shares
+    nothing with a session); the game until it exits or --timeout seconds, then the log's tail."""
+    global PLAY, SESSION, GAMELOG, CRASHLOG, SUPLOG
+    if not args.linux:
+        die("run is for the Linux build (run --linux); under Wine use start, or tools/smoke.py", 2)
+    if not (GAME / "bionicle.dat").exists():
+        die(f"{GAME}: no bionicle.dat (run tools/rungame setup in the main tree first)", 2)
+    exe = Path(args.exe).resolve() if args.exe else LINUX_EXE
+    if not exe.is_file():
+        die(f"{exe}: no such exe (build it: docs/linux.md 4.1)", 2)
+    deps = Path(args.deps).resolve() if args.deps else exe.parent.parent / "build" / "deps"
+    if not (deps / "nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json").exists():
+        die(f"{deps}: no port/deps/build.sh libraries there (--deps DIR)", 2)
+    out = Path(args.out).resolve() if args.out else PLAY_LINUX / "run"
+    if out in (PLAY_LINUX, RUN / "play"):
+        die(f"--out {out}: that is a session's folder (a run has a folder of its own)", 2)
+    out.mkdir(parents=True, exist_ok=True)
+    PLAY, SESSION = out, out / "session.json"  # a run has no session: nothing writes this
+    GAMELOG, CRASHLOG, SUPLOG = out / "game.log", out / "crash.txt", out / "run.log"
+    fd = os.open(out / ".run.lock", os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        die(f"another run is using {out} (--out DIR for another folder)", 75)
+    print_defaults()
+    if args.plugins:
+        plugin_dir(args, exe, wine=False)
+    print(f"run: {exe} in {out}, on a private Xvfb, for up to {args.timeout:g} s (no lock: a run shares "
+          "nothing with a session)", flush=True)
+    logf = open(SUPLOG, "w", buffering=1)
+
+    def log(msg):
+        logf.write(time.strftime("%H:%M:%S ") + msg + "\n")
+
+    stopping = {"why": None}
+
+    def on_term(sig, frm):
+        stopping["why"] = stopping["why"] or "interrupted"
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+    signal.signal(signal.SIGHUP, on_term)
+
+    xvfb, game, rc, t0 = None, None, None, time.time()
+    try:
+        user, cwd = out / "user", out / "cwd"
+        for d in (user, cwd):
+            shutil.rmtree(d, ignore_errors=True)
+            d.mkdir()
+        for f in (GAMELOG, CRASHLOG):
+            f.unlink(missing_ok=True)
+        copy = out / "exe" / exe.name
+        copy.parent.mkdir(exist_ok=True)
+        shutil.copy2(exe, copy)
+        cfg = user / "EIDOS" / "BIONICLE Heroes" / "nuconfig.txt"
+        cfg.parent.mkdir(parents=True)
+        screen = write_nuconfig(cfg, log)
+        conf = write_dxvk_conf(out)
+        xvfb, display = start_xvfb(screen, logf)
+        log(f"Xvfb {display} pid {xvfb.pid} ({screen})")
+        env = linux_game_env(deps, display, user, conf, args.sound)
+        with open(GAMELOG, "w") as glog:
+            game = subprocess.Popen([str(copy), *args.game_args], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                    stdout=glog, stderr=subprocess.STDOUT, preexec_fn=no_core)
+        log(f"game started: pid {game.pid}: {exe} {' '.join(args.game_args)} (deps {deps})")
+        while not stopping["why"]:
+            rc = game.poll()
+            if rc is not None:
+                break
+            if args.timeout and time.time() - t0 > args.timeout:
+                stopping["why"] = f"timeout ({args.timeout:g} s)"
+            time.sleep(0.5)
+    except Exception as e:  # noqa: BLE001 - always tear down
+        log(f"error: {e!r}")
+        stopping["why"] = f"error: {e!r}"
+    finally:
+        for p in (game, xvfb):
+            if p is not None and p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(10)
+                except subprocess.TimeoutExpired:
+                    p.kill()  # a game stuck in the driver may not stop on SIGTERM
+                    p.wait(5)
+        log("ended: " + (stopping["why"] or f"game exited ({rc})"))
+        logf.close()
+        os.close(fd)
+    secs = time.time() - t0
+    if rc is not None and rc < 0 and -rc in (signal.SIGSEGV, signal.SIGBUS, signal.SIGILL, signal.SIGFPE,
+                                             signal.SIGABRT):
+        linux_crash_report(copy, rc)
+    lines = GAMELOG.read_text(errors="replace").splitlines() if GAMELOG.exists() else []
+    lines = [l for l in lines if not NOISE.match(l)]
+    print(f"--- {GAMELOG} (last {min(args.lines, len(lines))} of {len(lines)} lines):")
+    for l in lines[-args.lines:]:
+        print(l)
+    c = crash_summary()
+    if c:
+        print(f"--- crash ({CRASHLOG}):")
+        for l in c[:args.crash_lines]:
+            print(l)
+    if rc is None:
+        status = 124 if stopping["why"].startswith("timeout") else 2
+        print(f"exit status: none, the game was stopped: {stopping['why']} after {secs:.0f} s (status {status})")
+        sys.exit(status)
+    if rc < 0:
+        print(f"exit status: the game died of signal {-rc} ({signal.Signals(-rc).name}) after {secs:.0f} s "
+              f"(status {128 - rc})")
+        sys.exit(128 - rc)
+    print(f"exit status: {rc} (the game exited after {secs:.0f} s)")
+    sys.exit(rc)
 
 
 def xdo(s, *a, check=True):
@@ -1026,8 +1239,10 @@ def cmd_stop(args):
     if not s:
         print("no session")
         return
+    # Without PLAYGAME_OWNER, the working directory also owns what it started before the per-workspace defaults.
+    mine = {caller_owner()} | (set() if os.environ.get("PLAYGAME_OWNER") else {os.getcwd()})
     if s.get("state") in ("starting", "running", "stopping") and alive(s.get("supervisor")) \
-            and s.get("owner") != caller_owner() and not args.force:
+            and s.get("owner") not in mine and not args.force:
         die(f"the session belongs to {s.get('owner')}, not {caller_owner()}: not stopping it. "
             "Set PLAYGAME_OWNER to the value you started it with, or --force only for an abandoned session.")
     pid = s.get("supervisor")
@@ -1069,7 +1284,20 @@ def main():
     p.add_argument("--sound", action="store_true")
     p.add_argument("--saves", metavar="DIR", help="--linux: saves allowed, the user folder in DIR's XDG folders "
                    "(kept between sessions; docs/running.md)")
+    p.add_argument("--plugins", metavar="DIR", help="a BH_PLUGINS=ON exe loads the plugin folders in DIR "
+                   "(BH_PLUGIN_DIR; a Z:\\ path under Wine)")
     p.add_argument("--timeout", type=float, default=120, help="minutes before the session ends itself")
+    p.add_argument("game_args", nargs="*")
+    p = sub.add_parser("run")
+    p.add_argument("--exe", help="default: this tree's build-linux/bionicle")
+    p.add_argument("--deps", help="the port's libraries (default: build/deps beside the exe's build-linux)")
+    p.add_argument("--out", metavar="DIR", help="the run's folder (default: the Linux session folder's run/)")
+    p.add_argument("--plugins", metavar="DIR", help="a BH_PLUGINS=ON exe loads the plugin folders in DIR")
+    p.add_argument("--timeout", type=float, default=600, help="seconds before the game is stopped (default 600; "
+                   "0: none)")
+    p.add_argument("--lines", type=int, default=20, help="lines of the log to print at the end (default 20)")
+    p.add_argument("--crash-lines", type=int, default=60)
+    p.add_argument("--sound", action="store_true", help="SDL's disk driver into DIR/audio.raw (never aloud)")
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("_supervise")
     p.add_argument("--exe", required=True)
@@ -1111,6 +1339,10 @@ def main():
     p = sub.add_parser("stop")
     p.add_argument("--force", action="store_true", help="stop a session another owner started (abandoned only)")
     args = ap.parse_args()
+    if args.cmd != "_supervise":
+        global PLAY_LINUX
+        DEFAULTS.update(workspace_defaults(args.linux))
+        PLAY_LINUX = Path(os.environ.get("BH_PLAY_DIR") or RUN / "play-linux").resolve()
     if args.linux:
         use_linux()
     elif args.cmd == "_supervise" and args.prefix:

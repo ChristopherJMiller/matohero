@@ -28,11 +28,13 @@ build/scratch/portal/<time>) gets one folder per entry: run.log, peek.log or mem
 screens, the route's shots, black.png or lit.png. stdout gets one line per entry and a summary. Exit status: 0
 every entry loaded, 1 a black screen, 2 an entry that never got in (missed the portal, boot failed).
 
-Set PLAYGAME_OWNER (default "portal") and, with --linux, BH_PLAY_DIR to a folder of your own. The game runs
+Set PLAYGAME_OWNER (default "portal") and, with --linux, BH_PLAY_DIR to a folder of your own (in a workspace,
+playgame's default: build/scratch/NAME/play-linux). The game runs
 headless and muted; anything this tool starts under Wine gets the software-GPU variables tools/playgame sets.
 """
 import argparse
 import ctypes
+import getpass
 import json
 import os
 import re
@@ -467,7 +469,7 @@ def stop(e):
             e.log("race: %s" % e.race)
     if not e.a.linux:
         # Never a save under Wine: the shared prefix's save folder holds nuconfig.txt alone.
-        saves = os.path.join(ROOT, "run/prefix/drive_c/users/dev/AppData/Local/EIDOS/BIONICLE Heroes")
+        saves = os.path.join(ROOT, "run/prefix/drive_c/users", getpass.getuser(), "AppData/Local/EIDOS/BIONICLE Heroes")
         extra = [f for f in (os.listdir(saves) if os.path.isdir(saves) else []) if f.lower() != "nuconfig.txt"]
         if extra:
             e.log("WARNING: the prefix's save folder holds %s" % extra)
@@ -676,6 +678,15 @@ def main():
     for k in ("DISPLAY", "WAYLAND_DISPLAY"):
         os.environ.pop(k, None)
     os.environ.setdefault("PLAYGAME_OWNER", "portal")
+    if a.linux and not os.environ.get("BH_PLAY_DIR"):
+        # playgame's per-workspace default (docs/running.md), so that this tool reads the session playgame runs
+        try:
+            from workspace import current
+            ws = current()
+        except Exception:  # noqa: BLE001
+            ws = None
+        if ws:
+            os.environ["BH_PLAY_DIR"] = os.path.join(str(ws[1]), "build", "scratch", ws[0], "play-linux")
     if a.exe:
         a.exe = os.path.abspath(a.exe)
     if not a.ref:

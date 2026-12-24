@@ -6,14 +6,16 @@
 Each tool runs this tree's tools/playgame with the same arguments a shell line would give it, so everything
 playgame does stays as it is: the game lock and the Linux lock (start queues with wait=true), the session's
 owner, the private Xvfb, software rendering (llvmpipe and lavapipe only), the muted sound, the crash report.
-The server adds three rules of its own: it refuses to run without PLAYGAME_OWNER (every session has an owner);
+The server adds three rules of its own: it refuses to run without an owner (PLAYGAME_OWNER, or the workspace's
+name when it runs inside a tools/workspace.py worktree, as playgame defaults it; every session has an owner);
 it drops DISPLAY and WAYLAND_DISPLAY from playgame's environment (never the desktop); and it offers neither
 playgame's --sound (aloud under Wine) nor stop's --force (only the owner stops a session).
 
 Tools: playgame_start, playgame_key, playgame_keys, playgame_hold, playgame_mouse, playgame_pad,
 playgame_shot (the screenshot's path, and the picture itself, scaled to 512 pixels wide when ImageMagick is
-there), playgame_wait, playgame_status, playgame_log, playgame_stop. Each takes `linux` (the native Linux build's
-session, as playgame's --linux).
+there), playgame_wait, playgame_status, playgame_log, playgame_stop, and playgame_run (one run of the Linux
+build without a session: playgame run --linux). Each takes `linux` (the native Linux build's session, as
+playgame's --linux).
 
 Nothing turns it on by itself: an MCP client is configured to start it (CONTRIBUTING.md, "Tools").
 It uses only Python's standard library.
@@ -28,6 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 PLAYGAME = ROOT / "tools" / "playgame"
+sys.path.insert(0, str(ROOT / "tools"))
 VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 LINUX = {"type": "boolean", "description": "the native Linux build's session (playgame --linux)", "default": False}
@@ -46,6 +49,16 @@ TOOLS = [
              "wait": {"type": "boolean", "default": True},
              "timeout": {"type": "number", "description": "minutes before playgame ends the session (default 120)"},
              "prefix": {"type": "string", "description": "Wine only: a copy of run/prefix to use"},
+             "plugins": {"type": "string", "description": "a folder of plugin folders for a BH_PLUGINS=ON exe"},
+             "args": {"type": "array", "items": {"type": "string"}, "description": "arguments for the game"}})),
+    ("playgame_run", "Linux only: run the Linux build once, without a session, on a private Xvfb until the game "
+     "exits or timeout seconds pass (default 600); returns the log's tail and the exit status (124: the timeout "
+     "stopped it). Takes no lock: it may run alongside a session.",
+     schema({"exe": {"type": "string", "description": "the exe to run (default build-linux/bionicle)"},
+             "timeout": {"type": "number", "description": "seconds before the game is stopped (default 600)"},
+             "out": {"type": "string", "description": "the run's folder (default the Linux session folder's run/)"},
+             "plugins": {"type": "string", "description": "a folder of plugin folders for a BH_PLUGINS=ON exe"},
+             "lines": {"type": "integer", "description": "lines of the log to return (default 20)"},
              "args": {"type": "array", "items": {"type": "string"}, "description": "arguments for the game"}})),
     ("playgame_key", "Press one key (xdotool names: Return, Escape, Up, space, KP_0 ...), held 0.3 s or hold s.",
      schema({"key": {"type": "string"}, "hold": {"type": "number"}}, ["key"])),
@@ -89,6 +102,16 @@ def argv_for(name, a):
             out += ["--timeout", str(a["timeout"])]
         if a.get("prefix"):
             out += ["--prefix", a["prefix"]]
+        if a.get("plugins"):
+            out += ["--plugins", a["plugins"]]
+        if a.get("args"):
+            out += ["--"] + words(a["args"])
+        return out
+    if cmd == "run":
+        out = ["run"]
+        for k in ("exe", "timeout", "out", "plugins", "lines"):
+            if a.get(k) is not None:
+                out += ["--" + k, str(a[k])]
         if a.get("args"):
             out += ["--"] + words(a["args"])
         return out
@@ -111,6 +134,15 @@ def argv_for(name, a):
     return [cmd]  # status, stop
 
 
+def in_workspace():
+    """The working directory is in a tools/workspace.py worktree: playgame defaults the owner to its name."""
+    try:
+        from workspace import current
+        return current() is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def picture(path):
     """The screenshot as MCP image content, scaled down when ImageMagick is there."""
     data = None
@@ -127,13 +159,18 @@ def picture(path):
 def call(name, a):
     if name not in {t[0] for t in TOOLS}:
         raise KeyError(name)
-    if not os.environ.get("PLAYGAME_OWNER"):
+    if not os.environ.get("PLAYGAME_OWNER") and not in_workspace():
         return [{"type": "text", "text": "refused: start the server with PLAYGAME_OWNER set (the session's owner)"}], True
-    if name == "playgame_pad" and not a.get("linux"):
-        return [{"type": "text", "text": "pad is for the Linux session only (linux=true)"}], True
+    if name in ("playgame_pad", "playgame_run") and not a.get("linux"):
+        return [{"type": "text", "text": f"{name.removeprefix('playgame_')} is for the Linux build only "
+                                         "(linux=true)"}], True
+    if name == "playgame_run" and a.get("timeout") is not None and float(a["timeout"]) <= 0:
+        return [{"type": "text", "text": "run needs a timeout above 0 seconds"}], True
     argv = [sys.executable, str(PLAYGAME)] + (["--linux"] if a.get("linux") else []) + argv_for(name, a)
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     limit = None if name == "playgame_start" else float(a.get("seconds", 0)) + 600
+    if name == "playgame_run" and limit is not None:
+        limit += float(a.get("timeout") or 600)
     try:
         r = subprocess.run(argv, cwd=os.getcwd(), env=env, capture_output=True, text=True, timeout=limit,
                            stdin=subprocess.DEVNULL)

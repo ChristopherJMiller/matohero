@@ -62,6 +62,10 @@ reason.
 - **Game runs are headless**, on a private Xvfb, muted (Wine plays into a throwaway null sink, the Linux build
   into SDL's dummy or disk audio driver). One Wine game and one Linux game run at a time on a machine, each
   under its lock.
+- **The original game is the reference in the hub and the menus.** At a level's entry it mostly loses its own
+  level-change race under Wine, so comparisons there use our MSVC exe (the original's code), and a stuck
+  verdict on the original is accepted ([decisions](docs/decisions.md#testing)).
+- **The reference replays stay `IDENTICAL`**: `tools/verify_merge.py` replays `tests/replays/` at every merge.
 - **Never commit game data or saves.** No assets, no data from the original exe (the build extracts it from
   `orig/`), no screenshots beyond the handful in `docs/images/`, no save games. Tests never save into the
   shared Wine prefix: a test that must save uses a copy of the prefix (`playgame start --prefix`) or a
@@ -150,8 +154,8 @@ Run them in the dev shell. Long output goes to a file; read the summary.
 | Docs | `tools/linkcheck.py` | no broken relative link or image |
 
 The smoke routes and the replays run the game headless through `tools/playgame` (below): set `BH_PLAY_DIR` to
-a folder of your own for Linux runs, and `PLAYGAME_OWNER` to your name. The smoke references come from the
-original exe (`tools/smoke.py --original --update-ref`).
+a folder of your own for Linux runs, and `PLAYGAME_OWNER` to your name (in a workspace, playgame defaults
+both). The smoke references come from the original exe (`tools/smoke.py --original --update-ref`).
 
 ## Running the game in tests
 
@@ -160,12 +164,16 @@ by step: `start`, `key`, `keys`, `hold`, `mouse`, `shot`, `wait`, `status`, `log
 native build. [docs/running.md](docs/running.md) has it all, with the boot timeline (the movies take minutes;
 take a screenshot before each key on the save screens, and press Escape there, never Return).
 `tools/playboot.py [--linux] [--exe EXE]` starts a session and boots it to the hub that way (tools/smoke.py's
-boot, each key checked from a screenshot), then leaves it running for you to drive.
+boot, each key checked from a screenshot), then leaves it running for you to drive. `tools/playgame run --linux
+[--timeout SECS] [-- ARGS]` runs the Linux build once without a session (a quick check, or a replay with
+`BH_REPLAY_PLAY` set) and prints the log's tail and the exit status; `start --plugins DIR` and `run --plugins DIR`
+point a `BH_PLUGINS=ON` exe at a folder of plugins.
 
 `tools/mcp/playgame_mcp.py` offers the same commands as tools to an MCP client (stdio, standard library only;
 it keeps playgame's locks, owners and software rendering, and refuses to run without `PLAYGAME_OWNER`).
-Nothing in the repository turns it on; an MCP client is pointed at it with a command like
-`PLAYGAME_OWNER=me python3 tools/mcp/playgame_mcp.py`.
+Nothing in the repository turns it on (the maintainer's choice for now); an MCP client is pointed at it with a
+command like `PLAYGAME_OWNER=me python3 tools/mcp/playgame_mcp.py`, for Claude Code
+`claude mcp add --env PLAYGAME_OWNER=me playgame -- python3 tools/mcp/playgame_mcp.py`.
 
 ## Parallel work and merging
 
@@ -182,7 +190,8 @@ A worker commits only on its own branch. The integrator merges each branch into 
 `tools/workspace.py merge` (which refuses a drop unless the address is named in `BH_ALLOW_DROP` after review),
 moves `main` up with `git merge --ff-only staging`, and checks the result in the main tree:
 `tools/verify_merge.py save` before, `tools/verify_merge.py` after (the MSVC exe's code and data against the
-pre-merge exe, the Linux build, the ratchet and `tools/smoke_linux.py`). Review a hand-back's whole file list
+pre-merge exe, the Linux build, the ratchet, `tools/smoke_linux.py` and the reference replays, each of which must
+be `IDENTICAL`). Review a hand-back's whole file list
 (`git diff --stat staging worker/NAME`), not only the source diff: `build/` is ignored, but a forced add gets
 past that.
 

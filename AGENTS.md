@@ -8,12 +8,14 @@ request conflict, stop and ask.
 
 - **Headless only.** The game runs on a private Xvfb, never on a visible desktop: unset `DISPLAY` and
   `WAYLAND_DISPLAY` for every game run. Use `tools/playgame` (both builds), `tools/smoke.py`,
-  `tools/smoke_linux.py`, `tools/replay.py`, or `port/deps/run.sh` for a short Linux check.
+  `tools/smoke_linux.py`, `tools/replay.py`, or for a short Linux check `tools/playgame run --linux
+  [--timeout SECS] [-- ARGS]` (one run, no session, nothing left running; it takes no lock).
 - **Software rendering only.** Never use or probe a GPU: no GPU tools, no other Vulkan or OpenGL driver than
   llvmpipe and lavapipe, which playgame and rungame set up. Never play sound aloud (no `--sound` under Wine).
-- **Set `PLAYGAME_OWNER`** to your name for every playgame command. Start with `start --wait`: it queues behind
-  the session that holds the lock (the game lock for Wine, the `linux` lock for the Linux build). One game of
-  yours at a time; for Linux runs set `BH_PLAY_DIR` to a folder of your own.
+- **Set `PLAYGAME_OWNER`** to your name for every playgame command, and for Linux runs `BH_PLAY_DIR` to a
+  folder of your own. In a workspace (`tools/workspace.py`) playgame defaults them to the workspace's name and
+  its `build/scratch/NAME/play-linux`. Start with `start --wait`: it queues behind the session that holds the
+  lock (the game lock for Wine, the `linux` lock for the Linux build). One game of yours at a time.
 - **Stop only your own session.** Always `tools/playgame stop` when done. Never stop a session you didn't start;
   never use `stop --force`.
 - **Never save in the shared Wine prefix.** Its save folder must hold only `nuconfig.txt`. On the save screen
@@ -22,6 +24,10 @@ request conflict, stop and ask.
 - **No fixed-time key boots** (`tools/rungame --keys`): the movies' length varies and the keys can land on a
   save slot. Boot with `tools/playboot.py` (a session left at the hub), `tools/smoke.py --quick`, or with
   playgame, taking a screenshot before each key on the save screens.
+- **Compare with the original game in the hub and the menus only.** At a level's entry the original under Wine
+  mostly loses its own level-change race: compare with our MSVC exe (`build/Bionicle.exe`) there, and take a
+  stuck verdict on the original (`tools/portal.py`) as the original's behaviour, not a failure.
+- **Plugins in a test:** `tools/playgame start --plugins DIR` (or `run --plugins DIR`) on a `BH_PLUGINS=ON` exe.
 - Don't install the hook DLL into `run/game` unless your task is about it.
 
 ## Changing code
@@ -32,6 +38,8 @@ request conflict, stop and ask.
   the MSVC output byte-identical. Keep decompiled behaviour, except undefined behaviour that breaks a port
   build; document each such fix in docs/linux.md or docs/clang.md.
 - **The ratchet.** `tools/syntax64.py --check` must not rise.
+- **The reference replays** (`tests/replays/`) must stay `IDENTICAL` on the Linux build; every merge checks
+  them (`tools/verify_merge.py`).
 - Annotation markers (`// FUNCTION:`, `// GLOBAL:`) stay directly above their line.
 - Ported code keeps its licence header; record its origin in the docs. LGPL-2.1+, MIT, zlib, BSD and public
   domain are fine; ask before anything else.

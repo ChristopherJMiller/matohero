@@ -10,13 +10,13 @@ tools/rungame --headless=90 --keys "20:Escape 40:Return"   # Xvfb, screenshots i
                                      # (keys are held 0.3 s; the game samples once a frame)
 tools/rungame --headless=90 --sound  # headless but audible
 tools/rungame --mute                 # play without sound
-tools/rungame --display kde          # windowed on the local Plasma session (from xrdp)
+tools/rungame --display xwayland     # windowed on the running Xwayland (a Wayland desktop's)
 ```
 
-Over xrdp the shell's `DISPLAY` is the remote XFCE session (`:10`). `--display kde` puts
-the window on the local KDE Plasma session instead. That session is Wayland, so this
-means its Xwayland server; the auth file comes from the Xwayland command line.
-`--display :N` takes any running X server.
+`--display` puts a windowed run on an existing X session's display rather than the shell's `DISPLAY` (for
+example the machine's own desktop when the shell runs in a remote desktop session). `--display xwayland` (or
+its older name `kde`) picks the first running Xwayland server, a Wayland desktop session's; `--display :N`
+takes any running X server. The auth file comes from the server's command line.
 
 Headless runs are muted by default. The game plays into a temporary PipeWire null sink
 (`pw-cli create-node`, picked by `PULSE_SINK`), so its sound code runs as usual but
@@ -93,7 +93,7 @@ picture fills it), shader version 3.0, texture quality High, no antialiasing, 4:
   day/night tint): seen with shader versions 2.0 and 3.0.
 
 With these the player's Toa shows, third person at the bottom left, as in real PC screenshots
-(build/scratch/port/look/online/); with the shipped settings it never did, for the original or
+(collected during the work in a local scratch folder, not in the tree); with the shipped settings it never did, for the original or
 ours. The original's hub runs at 45-63 fps at 1024x768 against 35-44 with the shipped settings
 (Wine's fps trace; shader model 1 with software vertex processing is the slower path under
 WineD3D), ours about 5% slower than the original; the level is up about 2 s after the last boot key.
@@ -107,7 +107,7 @@ Log: `run/game.log`. Wine debug channels go through `WINEDEBUG`, e.g.
 at a time: press keys, look at a screenshot, decide, press more.
 
 ```sh
-tools/playgame start [--exe build/Bionicle.exe] [--prefix DIR] [--wait] [--sound] [--timeout MIN] [-- ARGS]
+tools/playgame start [--exe build/Bionicle.exe] [--prefix DIR] [--plugins DIR] [--wait] [--sound] [--timeout MIN] [-- ARGS]
 tools/playgame wait 90                 # wait (returns early if the game exits or crashes)
 tools/playgame shot title              # run/play/title.png (prints the path)
 tools/playgame key Return              # one key, held 0.3 s (key Return 0.8 holds longer)
@@ -134,6 +134,14 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   ran from the same session folder, as every Wine session does; starts in one folder now take turns
   on its `.start.lock`). Agents set `PLAYGAME_OWNER` to their unit's name. Before this, any `stop` ended whatever session was running:
   it ended look1's and, while testing this fix, clang2's.
+- **Per-workspace defaults (devex2, 2026-12-24).** With the working directory inside a `tools/workspace.py`
+  worktree (`<tree>-worktrees/NAME`, the main tree's playgame or the worktree's own), `PLAYGAME_OWNER` defaults
+  to the workspace's name and, for `--linux`, `BH_PLAY_DIR` to that worktree's `build/scratch/NAME/play-linux`,
+  unless they are set; `start` and `run` print the defaults they took (`workspace NAME: defaults ...`). So in a
+  workspace `tools/playgame start --linux --wait` needs neither variable; tools that drive playgame (smoke_linux.py,
+  replay.py, playboot.py) see the same session. In the main tree, or outside any tree, nothing changed: the
+  owner is the working directory and the Linux session folder `run/play-linux`. A session started from a
+  workspace before this (owned by its working directory) can still be stopped from there without the variable.
 - **Headless only.** Each session has its own Xvfb (1024x768) and the Wine virtual desktop, as
   `rungame --headless`, and the video settings above: the game fills the screen at 1024x768.
   Muted by default (a PipeWire null sink); `--sound` plays aloud.
@@ -368,7 +376,8 @@ tools/playgame stop --linux
   Mappings.dat, the save folder) and `cwd/` (the current directory), both emptied at each start,
   and DXVK's log and shader cache and Mesa's shader cache (`DXVK_SHADER_CACHE_PATH`,
   `MESA_SHADER_CACHE_DIR`: never `~/.cache`), kept between sessions. `BH_PLAY_DIR` moves the
-  session folder (workers: their scratch folder; set it for every command).
+  session folder (workers: their scratch folder; set it for every command, or in a workspace let the
+  default, `build/scratch/NAME/play-linux`, apply).
 - **Settings as the Wine runs:** user/'s nuconfig.txt is run/game's with tools/gamesettings.py's
   values (1024x768, shader version 3.0, High textures; `BH_NUCONFIG=FILE` gives another file), and
   DXVK reports the Wine runs' GPU, a GeForce 7800 GT (`d3d9.customVendorId`/`customDeviceId` in the
@@ -407,13 +416,39 @@ tools/playgame stop --linux
   `llvm-symbolizer` against the copy (it has its debug information), and `log`/`status` show it.
   No core files (the limit is 0).
 - **Frame rate:** game.log gets the event pump's rate every 30 s (`BH_FPS_LOG=30`: `frames:
-  N/s`); the hub runs at 17-37 frames a second on lavapipe here (the menus' and movies' lines count
-  their own loops).
+  N/s`); the hub runs at 17-37 frames a second on lavapipe on a 12-core test machine (the menus' and
+  movies' lines count their own loops).
 - **Timeline (idle machine):** the long Eidos/TT logo (57 s; Return skips it only in a window
   counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s; in `Movies/` since route1, as under Wine; the port also
   looks in `Movies/files_EFIGSD`, where older extractions left it), the legal screen, then the title
   about 10 s after the intro. New Game: the save screen (Down selects Cancel), the cancel prompt (Up
   selects Yes), and the hub is up a few seconds later.
+
+### One run of the Linux build (`playgame run --linux`, devex2, 2026-12-24)
+
+For a short check, or a replay driven by environment variables, without a session to start and stop:
+
+```sh
+tools/playgame run --linux [--exe build-linux/bionicle] [--timeout 600] [--out DIR] [--plugins DIR] [-- ARGS]
+BH_REPLAY_PLAY=$PWD/rec.bhr BH_REPLAY_LOG=$PWD/rec.log tools/playgame run --linux --timeout 1500
+```
+
+It runs the exe once with a Linux session's environment (the same nuconfig.txt and dxvk.conf GPU, SDL's dummy
+audio, `BH_NO_SAVES`, lavapipe, the libraries of the exe's tree or `--deps`) on a private Xvfb of its own, until
+the game exits or `--timeout` seconds pass (default 600; the game is stopped with SIGTERM, then SIGKILL),
+prints the last `--lines` lines of the log (default 20) and the exit status, and leaves nothing running. Its
+exit status is the game's own, 124 when the timeout stopped it, 128+N when the game died of signal N (crash.txt
+then has the symbolized backtrace, as for a session), 2 when it could not start. Everything else in the
+environment passes through to the game (`BH_REPLAY_*`, `BH_NUCONFIG`, `BH_FPS_LOG` ...).
+
+Its folder is `--out DIR`, default `run/` inside the Linux session folder (`$BH_PLAY_DIR/run/`, in a workspace
+`build/scratch/NAME/play-linux/run/`): game.log, crash.txt, run.log (what the run did), dxvk.conf, DXVK's log
+and caches, Mesa's shader cache, a copy of the exe in `exe/`, and `user/` and `cwd/`, emptied at each run. A run
+shares nothing with a session: its own folder, display and exe copy, and run/game only read. So it takes no
+lock, Linux or game, and may run while a Linux or Wine session runs (yours or another agent's); count it as
+one of your games all the same. Two runs in one folder are refused (exit 75): give the second its own `--out`.
+It replaces the per-unit `xr.sh` scripts (port/deps/run.sh with playgame's environment) of replay1 and replay2;
+port/deps/run.sh stays for its screenshots at fixed times.
 
 ### Smoke route on Linux (`tools/smoke_linux.py`, L4)
 
@@ -439,8 +474,11 @@ lands tens of degrees apart), so `FACE` matters more here.
 - `port/package/package.sh [OUT]` (in the dev shell, after building build-linux) makes
   build/package/bionicle-heroes-linux-i686/ and its .tar.xz: the exe, its libraries and licences,
   the `bionicle-heroes` launcher and a README (docs/linux.md 7), stripped, with the debug information
-  in OUT.debug/ beside it and each ELF's glibc needs in OUT.glibc.txt. To try it here, where the system
-  loader isn't at /lib/ld-linux.so.2, start the exe through the store's loader on a private Xvfb.
+  in OUT.debug/ beside it and each ELF's glibc needs in OUT.glibc.txt. On a system whose loader isn't at
+  /lib/ld-linux.so.2 (NixOS, for one), try it by starting the exe through the store's loader on a private
+  Xvfb. It ships DXVK's and vkd3d's licence files from port/deps/build.sh's clones in build/deps/src; a copied
+  build/deps has no src/, and package.sh then stops at once and says to run `port/deps/build.sh licenses`
+  (the three files alone, about 30 KB, at the pinned commits, hash-checked, into build/deps/licenses).
 
 ### Release build and other distributions (rel1)
 
@@ -494,14 +532,20 @@ Writing one: the SDK guide, [sdk/README.md](../sdk/README.md).
 
 The port builds configured with `-DBH_PLUGINS=ON` load plugins (docs/plugins.md 4.10). `sdk/stage.sh TARGET OUT`
 builds the example plugins and lays them out as folders (`OUT/hello/plugin.toml` with `hello.dll` or
-`libhello.so`); `BH_PLUGIN_DIR` points the game at such a folder, and playgame passes the environment through:
+`libhello.so`); `BH_PLUGIN_DIR` points the game at such a folder. playgame's `--plugins DIR` (devex2,
+2026-12-24; `start` and `run`) sets it, under Wine as the `Z:\...` path Wine needs, and refuses an exe without
+the plugin host:
 
 ```sh
 sdk/stage.sh i686-pc-windows-gnu build/scratch/me/plugins-win
-BH_PLUGIN_DIR='Z:\home\dev\...\build\scratch\me\plugins-win' tools/playgame start --exe build-clang/Bionicle.exe
+tools/playgame start --exe build-clang-plug/Bionicle.exe --plugins build/scratch/me/plugins-win
 sdk/stage.sh i686-unknown-linux-gnu build/scratch/me/plugins-linux
-BH_PLUGIN_DIR=$PWD/build/scratch/me/plugins-linux tools/playgame start --linux --exe build-linux/bionicle
+tools/playgame start --linux --exe build-linux-plug/bionicle --plugins build/scratch/me/plugins-linux
 ```
+
+By hand it is the variable, which playgame passes through: `BH_PLUGIN_DIR=$PWD/build/scratch/me/plugins-linux`
+for the Linux build, and under Wine your Wine prefix's `Z:` path of the folder (`Z:` is `/`:
+`BH_PLUGIN_DIR="Z:$(echo $PWD/build/scratch/me/plugins-win | tr / '\\')"`).
 
 Without `BH_PLUGIN_DIR` the game looks in the user folder's `plugins/` and beside the exe, and writes `plugins.log`
 in the user folder (under Wine `run/prefix/drive_c/users/$USER/AppData/Local/EIDOS/BIONICLE Heroes/`, on Linux
@@ -822,9 +866,9 @@ changes Toa, the wheel cycles Toa, right Ctrl shows the canister HUD, Esc pauses
 waits on the trace any more (the hooked run used to, and so took other times than the references);
 the trace still gives the coverage count. The boot never presses Return on a save screen: a Return on
 a slot asks to confirm and a second writes a save into the shared prefix (one was written by accident
-during the route's development, `run/prefix/drive_c/users/dev/AppData/Local/EIDOS/BIONICLE
-Heroes/savegame_0`; on Chris's decision, 2026-12-23, it was moved to
-build/scratch/route1/old-save/ in the main tree, so the runs start from a fresh install's state).
+during the route's development, `run/prefix/drive_c/users/$USER/AppData/Local/EIDOS/BIONICLE
+Heroes/savegame_0`; on Chris's decision, 2026-12-23, it was moved out of the prefix into a local scratch
+folder, so the runs start from a fresh install's state).
 `--original --update-ref` runs the unhooked exe the same way to make the references; it also stores
 the boot's save-screen templates (`boot-*.png`). Use it as the standard smoke test for merges that
 touch gameplay code; the quick key-timeline test still suits boot-only changes (with the intro, its

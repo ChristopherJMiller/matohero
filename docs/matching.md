@@ -7290,9 +7290,9 @@ New tools:
 - **tools/difftest.py** (t01, af165d51) runs the original's code and ours under unicorn on the same random inputs and
   compares calls, non-stack stores and returns by the original's addresses, at single and extended x87 precision,
   with callees stubbed (`--exec` runs counted and one-side-only callees for real). Report-only. From the workspace
-  root, after a build and a fresh report.json:
-  `nix develop /home/dev/Repos/matohero-worktrees/.devshell-profile --command
-  /home/dev/Repos/matohero/build/scratch/equiv-venv/bin/python3 tools/difftest.py 0xADDR --all-diffs < /dev/null`.
+  root, after a build and a fresh report.json, in the dev shell, with a Python that has unicorn (a venv; the
+  equivalence workers' is the main tree's build/scratch/equiv-venv):
+  `PYTHON tools/difftest.py 0xADDR --all-diffs < /dev/null`.
   A DIFFERS line names the original's site: read it and say in the verdict whether it is real or a known artifact.
   The survey of the 253 uncounted functions is build/scratch/equiv/difftest-results.txt; t02's resurvey with the
   fixed tool is build/scratch/equiv/difftest-results2.txt (every non-same line marked known or NEW; notes in

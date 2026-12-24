@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a command holding the game lock: one game run at a time on this machine, since
+# Run a command holding the game lock: one game run at a time on a machine, since
 # run/game and run/prefix are shared (docs/parallel.md).
 #   tools/gamelock [--wait] CMD [ARGS...]
 #   tools/gamelock sh -c 'tools/hook.py --trace --install && tools/rungame --headless=125 --keys "..."'

@@ -36,9 +36,8 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
    (the screenshot at 120 s scores about 0.2, not about 0). A unit's new functions should
    show calls in `run/game/bhhook-trace.txt` where they're reachable by then.
 3. Commit with a descriptive message and push `main` to origin as you go (Chris, 2026-11-29).
-   Never force-push or rewrite pushed history; push only `main`, not worker branches. On the
-   devbox VM (since 2026-12-15) commits are GPG-signed: if signing fails, ask Chris to run
-   `gpg-unlock`; never bypass it.
+   Never force-push or rewrite pushed history; push only `main`, not worker branches. Since
+   2026-12-15 commits are signed: never bypass the signing.
 4. Update the queue below (check off, add follow-ups), run `tools/progress.py` to
    refresh `docs/progress.md`, and update docs for anything learned.
 5. If blocked on something only Chris can provide or decide, add it to **Needs from
@@ -55,7 +54,7 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
    on its own `worker/<name>` branch; Claude merges them through staging
    (`tools/workspace.py merge`, which checks duplicates, build and regressions). See
    [parallel.md](parallel.md) for what workers may do, the stub convention (new stubs in
-   `src/stubs/<address>.c`) and limits (6–8 workers on this machine). The rnc pilot got the
+   `src/stubs/<address>.c`) and limits (6–8 workers on the machine of the time). The rnc pilot got the
    plain function exact but used its own local names and a `volatile` workaround. Briefs
    now require PS2 locals and rule out constructs that aren't in the original.
    Review each hand-back's whole file list (`git diff --stat staging HEAD`), not only the
@@ -734,8 +733,8 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
   rarely read its code; GCC keeps loop headers, conditions, arm order and early exits close to the source.
   Scan: uncounted 60%+ functions whose call order differs between the original and ours; then rewrite the best
   to the PS2 disassembly's control flow (the PC original stays the judge). Batch 1 merged (2026-12-15, from the
-  pushed branch): `NuHGobjEvalAnim2Root` exact, `LegoPickupScreen::Process` 86.05% to 86.72%; the rowlett WIP
-  (ProcessContextMovement's outer arms swapped) dropped it 80.8% to 57.1% and was discarded. Batch 2 (the scan,
+  pushed branch): `NuHGobjEvalAnim2Root` exact, `LegoPickupScreen::Process` 86.05% to 86.72%; the work in progress from the
+  previous machine (ProcessContextMovement's outer arms swapped) dropped it 80.8% to 57.1% and was discarded. Batch 2 (the scan,
   build/scratch/ps2flow/scan.py, regenerated: 30 functions, 24 with a PS2 counterpart; four Sonnet workers, brief
   build/scratch/briefs/ps2flow.md): 7 of 24 raised, none exact, no behaviour change. `LoadLevel` 84.3% to 93.8%,
   `charbaseEvalInst` 71.4% to 94.4%, `ClosestPointsLineLine` 73.1% to 83.3%, `ClipFeatures` 67.7% to 75.6%,
@@ -1507,8 +1506,7 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
 
   6291.
 - **Round 48 (2026-12-16): larger functions at 90-100% not in a worker's list in rounds 44-47 (four workers,
-  46 functions, 432 B to 6.5 KB).** Before the round, Chris approved a plain `nix-collect-garbage`, which took
-  /nix/store from 77% to 27%. The dev shell is rooted by direnv and survived.
+  46 functions, 432 B to 6.5 KB).**
   - **A behaviour fix: FPSPlayer::Process**, 93.5% -> exact.
     - The silver-canister and Zamor HUD windows open only when `LevelSetSlot[LevSlot] != 8`. The original
       compares with ebx = 8 (set at 0x4996a2, tested at 0x499765 and 0x49978d), and the PS2 compares with 8 too.
@@ -1598,7 +1596,6 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
   - **Every worker handed back at 25-28 minutes despite the clock rule**, which points to their context
     running out rather than misjudged time. Sent back, the game worker found 57 more points; the large-function
     worker found nothing.
-  - /nix/store rose from 40% to 54% during the round.
   - Smoke passed, with coverage 2836.
 
   6300.
@@ -1647,7 +1644,7 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
     falls from 95% to 73% (Needs from Chris).
   - **A lead:** NuSoundPlayStereoV's two initial sample stores are dropped as dead in ours. The original keeps
     them (0x573284, 0x573288), and with an empty tag list ours leaves one unwritten.
-  - **/home/dev filled to 100% two minutes into the round**, taken by another project. The workers were
+  - **The disk filled to 100% two minutes into the round**, taken by another project. The workers were
     stopped and resumed once space came back; nothing was lost.
   - Smoke passed, with coverage 2838.
 
@@ -2321,7 +2318,7 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
 - **Equivalence phase (2026-12-22): every uncounted function's behaviour compared with the original's, path by
   path, and what differed fixed.** Chris's direction (Decisions, 2026-12-21): the uncounted functions need not match
   byte for byte, but the game must run equivalently, because the code will be modified later (plugin hooks). Opus
-  workers, four units at a time plus one tool worker, 03:09-07:17 UTC (after Chris reset the store). E01-E18 took the
+  workers, four units at a time plus one tool worker, 03:09-07:17 UTC. E01-E18 took the
   127 functions with no verdict (50 small 80%+ functions from rounds 79-83, the wrap-up's 5 partial verdicts, the 72
   of lists F02, F03 and F06-F13); R01-R08 re-read the 79 functions with an earlier verdict that automated-search
   commits (variant search, permuter batches) had changed since; t01 built a differential tester; D01 re-checked
@@ -2615,7 +2612,7 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
   are the equivalence phase's first concern: the route never reaches them (lists in
   build/scratch/smoke-all-r83-*.txt).
 - **Wrap-up checkpoint (2026-12-21, 22:00 UTC): every Sonnet list below 80% (S01-S16), F01 (Fable) and the
-  80%+ lists F04-F05 done; launches paused while /nix/store is full (Chris will free it).**
+  80%+ lists F04-F05 done; launches paused while the disk was full.**
   - **6533 of 6789 (96.23%, +2 since round 83's recount); reccmp exact 6086.** Newly counted: GenWeapon::ProcessFire
     99.5% and edppSaveEffects 99.9% (effective). Big rises that do not count yet: PCShaderSetMaterialParameters 99.5%,
     LoadInclude 96.2%, VuVecSplinePoint 93.7%, NuAnimBuffEvaluateX_3 91.6%, DrawSpline 88.5%, NuPartDrawBatch 86.5%.
@@ -2651,7 +2648,6 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
     trace); drawSquare's natural vertex order; VFX_Process arm order (s01).
   - **Smoke passed on main** (coverage 2946). The first recount was taken while I fast-forwarded main mid-build and
     showed 42 functions gone; the clean rebuild showed none.
-  - **/nix/store 7.1 GB free.**
 - **Round 82 (2026-12-21): two Fable workers on the 90%+ band and a Sonnet sweep of folded-helper copies.** The next
   24 untouched functions under 1.2 KB, game code and engine (74 and 54 minutes); the sweep took 5 minutes.
   - **6510 of 6789 (95.89%, +14); reccmp exact 6063 -> 6070.** Exact: LevelManager::ProcessContextMovement, CalcLevelProgress and FindSplineGrowables,
@@ -2669,7 +2665,6 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
   - **Held for Chris:** a per-file /Ob2 for edui.c (eduiMenuProcess exact by a proxy scorer; rtl.c would lose one).
   - **Smoke passed on main** (coverage 2935); UpdateVoices ran 27101 times, ProcessContextMovement and
     CalcLevelProgress 15916 each.
-  - **/nix/store 7.3 GB free** (8.7 at the round's start).
 - **Round 81 (2026-12-21): two Fable workers on the 90%+ band.** 24 untouched functions under 1.2 KB; 43 and 61
   minutes.
   - **6496 of 6789 (95.68%, +12); reccmp exact 6054 -> 6063.** Exact: ProcessInputs, FPSPlayer::PickupCounter,
@@ -2680,7 +2675,6 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
   - **Behaviour fix:** levelmgr.cpp's BoxesOverlap tested the boxes the wrong way round (the debug draw only).
   - **Rounds 79-81 together:** six Fable workers counted 32 of 72 targets; Sonnet rounds 71-78 counted 15 in all.
   - **Smoke passed on main** (coverage 2929); charbaseRenderInst ran 94500 times, ProcessInputs 28932.
-  - **/nix/store 8.7 GB free** (devbox-gc deleted nothing; see the decision entry).
 - **Round 80 (2026-12-21): two more Fable workers, structural rewrites at 80-90%.** The next 24 under 1.2 KB, game
   code and engine; 76 and 62 minutes.
   - **6484 of 6789 (95.51%, +9); reccmp exact 6046 -> 6054.** Exact: SetPalNtsc, Action_StrafeAttack2,
@@ -2691,7 +2685,6 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
   - **Rounds 79-80 together:** four Fable workers counted 20 of 48 functions at 80-90%. Untouched in that band: 44 (13
     under 1.2 KB); at 70-80%: 61 (32 under 1.2 KB).
   - **Smoke passed on main** (coverage 2923); AddTerrSegmentsFromSpline ran 548380 times, NuHGobjRndrMtxDwa 93324.
-  - **/nix/store is at 9 GB free** (14 GB at round 79's start; the workers' dirty-tree copies and Chris's own use).
 - **Round 79 (2026-12-21): two Fable workers, structural rewrites at 80-90%.** 12 functions each under 1.1 KB, game
   code and engine; 45 and 63 minutes.
   - **6475 of 6789 (95.37%, +11); reccmp exact 6038 -> 6046.** Exact: GenerateBioSpline, UnlockRoomStuff::Process,
@@ -2734,8 +2727,8 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
   - **Lead:** 42 globals defined in src/stubs are used by one file whose functions are uncounted (a file-local
     static gives MSVC the original's aliasing knowledge, as for GUIMaker::Render).
   - **Smoke passed on main** (coverage 2910); GUIMaker::Render ran 22997 times.
-- **Round 75 (2026-12-21): one Sonnet worker on two inline leads.** After the devbox was repaired (round 74's
-  GC, below), a full rebuild reproduced round 74 exactly before the round started. 6 minutes, plus a short
+- **Round 75 (2026-12-21): one Sonnet worker on two inline leads.** After the development machine was repaired
+  (below), a full rebuild reproduced round 74 exactly before the round started. 6 minutes, plus a short
   send-back.
   - **New count, +1 (6461 -> 6462 of 6789, 95.18%; reccmp exact 6032 -> 6033):** TerrainCharacter::SimpleTerrCast
     (98.8% -> exact: `TFlag = 0` before the DebugSimpleTerrCastOn test, where the original zeroes edi).
@@ -2744,11 +2737,9 @@ After M4: plugins and a Rust plugin SDK, designed in [plugins.md](plugins.md) (2
     Func_405800 takes no address-taken local. Process's residue (OrigToFi and the VU_MAGNITUDE temporary in
     swapped slots) did not move.
   - **Smoke passed on main** (coverage 2909); SimpleTerrCast ran 78623 times.
-- **2026-12-18 (after round 74): a store GC broke the devbox.** Chris approved collecting unrooted store
-  paths; `nix-store --gc` deleted 12838 paths (29.9 GiB) including the running NixOS system's, whose
-  top-level was not a valid path in this store ("skipping invalid root from /run/current-system"), and no
-  shell could start until Chris repaired the VM. matohero's work was all pushed. Rule since: no store GC from
-  this loop; workers are told never to run one.
+- **2026-12-18 (after round 74): a package-store cleanup broke the development machine** until Chris repaired
+  it; the work was all pushed. Rule since: the loop never cleans up the package store, and workers are told
+  never to.
 - **Round 74 (2026-12-18): two Sonnet workers, an inline-body audit.** I scanned every uncounted function with
   tools/slots.py for round 73's sign (an address-taken local alone in its slot in ours, sharing one in the
   original) and gave the 18 hits to two workers: r74a game code (10), r74b engine and front end (8). 9-18
@@ -7502,7 +7493,7 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 
 - **DirectX SDK (April 2006)**, the release that shipped `d3dx9_30.dll`. The game uses
   `ID3DXEffect`/`ID3DXEffectPool`/`ID3DXFont`, whose method layouts changed after the
-  Dec 2002 SDK in `~/Downloads`. Needed once renderer code is reached; archive.org has it.
+  Dec 2002 SDK that was at hand. Needed once renderer code is reached; archive.org has it.
 - **Resolved 2026-12-15 (round 19, merged at no score cost after a permute run).** ~~A behaviour fix that lowers a
   score (2026-12-05).~~ `eduicbProcessGradPick` (an editor
   callback, `edui.c:2485`, `2496`) sends NaN to the other arm from the original at both of its
@@ -7628,34 +7619,24 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   fable for now and then opus for behavioural equivalency work" (this replaces his first pick, Fable at 80%+ and
   Sonnet below). Every uncounted function not in round 83 is in a list (build/scratch/wrapup/: 13 at 80%+, 16 below);
   each worker gives every target a behaviour verdict (same / fixed / differs) before working the bytes.
-- **2026-12-21 (wrap-up), asked with the question tool after /nix/store filled:** behaviour fixes may lower a
+- **2026-12-21 (wrap-up), asked with the question tool after the disk filled:** behaviour fixes may lower a
   score. A change that makes ours do what the original does is applied even if that function's score drops, and noted
   in the docs; shape-only changes that drop a score stay held (TriggerLoadingPtl as an inline, GoldCanisters -23).
   Applied at once: Profile::CalcGameCompletion's cheats multiplier rounded to a float (79.4% -> 76.0%; the form drops
   the original's NumCheats > 0 guard, so the division also runs for NumCheats <= 0, an unused inf) and RenderCapsule's
   zero x/z really added (37.9% -> 36.7%). Both revertible (ecbe7232).
-  - **The store:** about 7 GB of paths that were not the wrap-up's (ansible, playwright, azure-cli, gcc, go, argocd,
-    talosctl) were registered at 21:06 UTC and the overlay reached 0 free. Chris asked me to free it; devbox-gc's dry
-    run listed 19246 dead VM-only paths (30.8 GB; no dev-shell or system closure among them), but the run freed
-    nothing: every 200-path batch held a dead .drv whose dead referrers were in another batch ("still alive"). The VM's
-    refusal of a direct nix-store --delete was not worked around. Builds still run (the saved profile writes nothing to
-    the store); workers stop at their 5 GB check.
 - **2026-12-21 (after round 82), asked with the question tool, Chris chose two Fable workers on the next 24 small
   functions at 80%+ and research before any /Ob2 change** (round 83: r83c measures /Ob2 per project, no commits).
   Then he asked to wrap the project up, dispatching workers as needed to cover every remaining gap. From round 83
-  the workers run tools through a saved dev-shell profile (`nix develop
-  /home/dev/Repos/matohero-worktrees/.devshell-profile`), which adds nothing to /nix/store: a bare `nix develop`
-  in an edited worktree copied the tree each time (about 0.7 GB per Fable worker).
+  the workers run tools through a saved dev-shell profile, which adds nothing to the Nix store: a bare
+  `nix develop` in an edited worktree copied the tree into the store each time (about 0.7 GB per Fable worker).
 - **2026-12-21 (after round 81), asked with the question tool, Chris approved LoadLevel's volatile as assumed**
   (LoadLevelProgress in tools/volatile-allow.txt, LoadLevel in tools/assumed.csv, the DAT_00652528 precedent) and
   chose two Fable workers on the next 24 at 90%+ plus one Sonnet worker sweeping the unannotated copies of helpers
   the original's linker folded (round 82).
 - **2026-12-21 (after round 80), asked with the question tool, Chris chose two Fable workers on the 90%+ band**
-  (round 81: 24 untouched functions under 1.2 KB, with rounds 79-80's rules). On the store (9 GB free) he approved
-  deleting only our tree copies; the VM blocks `nix-store --delete`, so he approved one `devbox-gc` run, which
-  deleted nothing (every batch refused: paths Nix keeps alive through keep-derivations). He then asked for
-  `nix-collect-garbage -d`, which the VM also refuses (it can delete host paths on the overlay), and chose to
-  launch the round at 9 GB with the workers' 5 GB stop.
+  (round 81: 24 untouched functions under 1.2 KB, with rounds 79-80's rules), launched with the workers' stop
+  at 5 GB of free disk.
 - **2026-12-21 (after round 79), asked with the question tool, Chris chose two more Fable workers of the same
   shape** (round 80): the next 24 functions at 80-90% under 1.2 KB, with round 79's rules in the brief.
 - **2026-12-21 (after round 78), asked with the question tool, Chris chose a small Fable round** (two workers,
@@ -7671,8 +7652,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - **2026-12-21 (after round 75), asked with the question tool, Chris chose three Sonnet workers on the top
   near-misses** (round 76): eight each from the 95-100% band, with rounds 72-75's full toolkit.
 - **2026-12-18 (after round 74), asked with the question tool, Chris chose one Sonnet worker on the two inline
-  leads** (round 75) and approved one collection of unrooted store paths (it broke the VM: see Round 75's
-  entry). 2026-12-21, Chris: "Continue your loop".
+  leads** (round 75) and approved one package-store cleanup (it broke the development machine: see the
+  entry after round 74). 2026-12-21, Chris: "Continue your loop".
 - **2026-12-18 (after round 73), asked with the question tool, Chris chose an inline-body audit with
   Sonnet** (round 74): two workers on the functions a scan flags for an address-taken local that has its own
   slot in ours and shares one in the original, applying round 73's RayCast fix where the callee was an inline.
@@ -7692,10 +7673,10 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   accepted: locals that only swap scratch registers (ParseFile, Expand stay held), and never a rounding change.
   Round 71: Sonnet workers sweep round 70's rules over the uncounted functions.
 - **2026-12-18 (during round 70), Chris: launch all seven Fable workers despite low disk** (another session
-  freed /home/dev). After the round, Chris asked for care with Fable from here on: from round 71 workers run
+  freed space). After the round, Chris asked for care with Fable from here on: from round 71 workers run
   on Sonnet by default, and a Fable worker is asked for first.
 - **2026-12-18 (after round 68), Chris: round 69 works every open question in parallel, with Fable on the
-  hardest; Nix garbage collection approved (23.9 GiB freed).** Asked with the question tool during round 69,
+  hardest.** Asked with the question tool during round 69,
   Chris accepted four forms that the original's code needs but its binary does not show directly, each with no
   behaviour change: an if/else whose arms are the same call (BinkPlayerUpdate), a file-local `__forceinline`
   increment through `int &` (xJumpAnim, AddJiggy), a second loop counter with `n = 0` set early (NuMtlInit,
@@ -7764,8 +7745,8 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
   falls from 94.68% to 72.80%, which tools/regress.py flags. The staging commit was made with
   tools/workspace.py's own helpers once regress showed that drop and nothing else; naming the address in
   `BH_ALLOW_DROP` (read by tools/regress.py, which workspace.py merge runs) is the simpler way, as round 55 did.
-  The same day Chris approved one plain nix-collect-garbage after round 54, and asked that the loop keep
-  running while /home/dev fills, with workers stopping below 5 GB free.
+  The same day Chris asked that the loop keep running while the disk fills, with workers stopping below 5 GB
+  free.
 - 2026-09-30: GPL-3.0, so code can be ported from opensagadev/saga.
 - 2026-09-30: hook-DLL approach for in-game testing before the decomp is complete.
 - 2026-09-30: commits stay local (no remote yet). **Superseded 2026-11-29:** Chris asked to commit
@@ -7781,7 +7762,7 @@ merged through `tools/workspace.py merge`. Hook tests are batched per wave.
 - **2026-11-29:** Chris approved deleting the accidental save (`savegame_0`, deleted) and running
   the unhooked original for the smoke route's reference screenshots as needed
   (`tools/smoke.py --original --update-ref`, build/smoke-ref/).
-- **2026-12-15: moved to the devbox VM** (rowlett retired 2026-12-12). Rebuilt from the README: the No-DRM ISO
+- **2026-12-15: moved to a new development machine** (the previous one retired 2026-12-12). Rebuilt from the README: the No-DRM ISO
   and the PS2 prototype (`tools/extract_orig.py`, all SHA-1s ok), VS2003 + SP1 from archive.org
   (`tools/setup_msvc.py`, cl 13.10.6030), Ghidra import/export/names, smoke references from the original
   (18/18). The rebuilt tree reproduces staging's 6177 exactly. `build/scratch/` (notes, briefs, diffs cited

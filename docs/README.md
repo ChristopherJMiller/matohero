@@ -5,7 +5,9 @@ Start with the [README](../README.md) (what the project is, how to build, run an
 [SDK guide](../sdk/README.md); coding agents, [AGENTS.md](../AGENTS.md). The checks and the tools that run them
 are in [CONTRIBUTING.md](../CONTRIBUTING.md#checks), the reference replays in
 [tests/replays/](../tests/replays/README.md). The documents here are the project's working notes: most are long, dated
-records written as the work went, so search them rather than read them through.
+records written as the work went, so search them rather than read them through. Paths they cite under
+`build/scratch/`, `run/` and `build/` (logs, screenshots, scripts, measurements) are the working files of the
+tree the work was done in, not part of the repository; the results that matter are in the docs themselves.
 
 ## Running, playing and the port
 

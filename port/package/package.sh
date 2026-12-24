@@ -47,6 +47,21 @@ else
 fi
 exe=$B/bionicle
 [ -x "$exe" ] || { echo "package.sh: no $exe (docs/linux.md 4.1, 4.5)" >&2; exit 1; }
+# The licences licenses/ gets, checked before anything is written. DXVK's and vkd3d's come from port/deps/build.sh:
+# D/licenses (its licenses step), or its clones in D/src, which a copied deps folder doesn't have.
+first() { for f in "$@"; do [ -f "$f" ] && { echo "$f"; return 0; }; done; return 0; }
+lic_dxvk=$(first "$D/licenses/DXVK-LICENSE" "$D/src/dxvk/LICENSE")
+lic_vkd3d_copying=$(first "$D/licenses/vkd3d-COPYING" "$D/src/vkd3d/COPYING")
+lic_vkd3d=$(first "$D/licenses/vkd3d-LICENSE" "$D/src/vkd3d/LICENSE")
+if [ -z "$lic_dxvk" ] || [ -z "$lic_vkd3d_copying" ] || [ -z "$lic_vkd3d" ]; then
+    echo "package.sh: DXVK's and vkd3d's licence files are not in $D (neither licenses/ nor the clones in src/," \
+         "which a copied deps folder lacks). Get them with:" >&2
+    echo "  BH_DEPS=$D port/deps/build.sh licenses     # the three files alone, about 30 KB, hash-checked" >&2
+    exit 1
+fi
+for f in "$D/sdl3/share/licenses/SDL3/LICENSE.txt" "$D/nix/ffmpeg-src/COPYING.LGPLv2.1"; do
+    [ -f "$f" ] || { echo "package.sh: no $f (BH_DEPS=$D port/deps/build.sh: its sdl3 and nix steps)" >&2; exit 1; }
+done
 
 rm -rf "$out" "$out.debug" "$out.tar.xz" "$out.glibc.txt"
 mkdir -p "$out/lib" "$out/licenses" "$out.debug/lib"
@@ -130,10 +145,10 @@ chmod +x "$out/bionicle-heroes"
 cp "$root/port/package/README.txt" "$out/README.txt"
 cp "$root/LICENSE" "$out/licenses/GPL-3.0.txt"
 cp "$D/sdl3/share/licenses/SDL3/LICENSE.txt" "$out/licenses/SDL3.txt"
-cp "$D/src/dxvk/LICENSE" "$out/licenses/DXVK.txt"
+cp "$lic_dxvk" "$out/licenses/DXVK.txt"
 cp "$D/nix/ffmpeg-src/COPYING.LGPLv2.1" "$out/licenses/FFmpeg-LGPL-2.1.txt"
-cp "$D/src/vkd3d/COPYING" "$out/licenses/vkd3d.txt"
-cp "$D/src/vkd3d/LICENSE" "$out/licenses/vkd3d-LGPL-2.1.txt"
+cp "$lic_vkd3d_copying" "$out/licenses/vkd3d.txt"
+cp "$lic_vkd3d" "$out/licenses/vkd3d-LGPL-2.1.txt"
 sdl=$(sed -n 's/.*SDL_MICRO_VERSION *\([0-9]*\).*/\1/p' "$D/sdl3/include/SDL3/SDL_version.h" | head -1)
 if [ -n "$release" ]; then
     runtime="- libstdc++ and libgcc from GCC 10.2.1 (Debian 11's gcc-10 10.2.1-6; GPL-3.0 with the GCC Runtime Library

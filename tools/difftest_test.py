@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks for tools/difftest.py (run with build/scratch/equiv-venv/bin/python3 in the dev shell).
+"""Checks for tools/difftest.py (run with a Python that has unicorn, as difftest.py, in the dev shell).
 
   tools/difftest_test.py                 the x87 precision check, a few exact functions (same) and the
                                          harness-artifact cases t02 fixed (each on the original's
@@ -182,7 +182,7 @@ def test_icf(t):
     # i01's ICF groups (the hook DLL's /OPT:ICF link): each group's original address against every
     # one of our functions the group folds, found by name in this (/OPT:NOICF) build; overloaded
     # names are skipped (a name alone does not say which overload)
-    groups = Path("/home/dev/Repos/matohero/build/scratch/equiv/icf/exe.groups.json")
+    groups = D.MAIN / "build" / "scratch" / "equiv" / "icf" / "exe.groups.json"
     if not groups.exists():
         print("  (no ICF groups file)")
         return

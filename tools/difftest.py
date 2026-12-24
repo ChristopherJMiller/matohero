@@ -10,8 +10,8 @@ the verdict files decide that); its lines are evidence for a behaviour verdict, 
            --all-diffs (every differing site, by the original's addresses, with a count)
            -v  -j JOBS  --ours EXE --map MAP.json --report REPORT.json  --out FILE
 
-Run it with the venv that has unicorn (build/scratch/equiv-venv/bin/python3), inside the saved dev
-shell. The reccmp load that gives the variable map and our PDB's signatures runs once per build in a
+Run it with a Python that has unicorn (a venv, such as the main tree's build/scratch/equiv-venv), inside
+the dev shell. The reccmp load that gives the variable map and our PDB's signatures runs once per build in a
 subprocess under the project's .venv python (it needs reccmp) and is cached in
 build/scratch/difftest/map.json (map.<exe stem>.json for --ours).
 
@@ -244,7 +244,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "build" / "scratch" / "difftest"
-COUNTED = Path("/home/dev/Repos/matohero/build/scratch/counted.equivbase.txt")
+
+
+def _main_tree():
+    """The main tree, whose build/scratch holds the shared lists (this tree itself unless it is a workspace)."""
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                           capture_output=True, text=True)
+    except OSError:
+        return ROOT
+    return Path(r.stdout.strip()).parent if r.returncode == 0 else ROOT
+
+
+MAIN = _main_tree()
+COUNTED = MAIN / "build" / "scratch" / "counted.equivbase.txt"
 M32 = 0xFFFFFFFF
 PAGE = 0x1000
 

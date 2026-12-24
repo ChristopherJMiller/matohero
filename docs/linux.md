@@ -62,9 +62,9 @@ Each with its options and my recommendation (**rec**). The sections give the rea
     DLLs (downloads: ask-before).
 11. **Nix additions** (4.2). `pkgsi686Linux.{sdl3, dxvk_2, vkd3d, ffmpeg-headless, mesa}` plus the
     Vulkan loader. sdl3, dxvk_2 and vkd3d for i686 aren't in the binary cache (local builds); mesa's closure
-    is about 1 GB, with 11 GB free in the store today. DXVK 3.x, which fixed 32-bit address-space crashes,
+    is about 1 GB. DXVK 3.x, which fixed 32-bit address-space crashes,
     isn't in our locked nixpkgs (2.7.1 is). **Rec:** add them when L0 starts, not before, with DXVK 3.x
-    through a nixpkgs bump or an override; Chris frees space first if needed (ask-before applies).
+    through a nixpkgs bump or an override (ask-before applies).
 
 ## 1. Inventory
 
@@ -502,7 +502,7 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   port/shim/dinput.c now follows the property: absolute axes sum all the motion so far.
 - **The exclusive mouse.** After start-up the game takes the mouse exclusively (`SetMouseCooperative(1)`:
   `DISCL_EXCLUSIVE | DISCL_FOREGROUND`): Windows hides the cursor and the motion has no screen edge.
-  `SDL_SetWindowRelativeMouseMode` fails here ("That operation is not supported"): SDL3's X11 driver
+  `SDL_SetWindowRelativeMouseMode` failed in the test runs ("That operation is not supported"): SDL3's X11 driver
   needs XInput2 for relative mode, our SDL in build/deps has none (no libXi in nix/linux-deps.nix:
   `SDL_X11_XINPUT` off), and SDL3 dropped SDL2's warp emulation. So the port follows the pointer: while
   the mouse is exclusive, the cursor is hidden, motion events are ignored, and once a frame (after the
@@ -550,7 +550,7 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   presses Start or Back takes over (and only if game pad 0's device went away: `NuPadUpdatePads`). So a pad
   plugged in after the keyboard took the title does nothing until it is unplugged and plugged back with
   Start, as on Windows.
-- **Tested without hardware** (SDL's virtual joysticks; /dev/uinput is not writable here): `BH_PAD_FIFO`
+- **Tested without hardware** (SDL's virtual joysticks; /dev/uinput was not writable on the test machine): `BH_PAD_FIFO`
   takes lines (`attach`, `attachjoy VID PID AXES BUTTONS HATS`, `button`, `axis`, `hat`, `detach`) and
   `tools/playgame pad --linux ...` writes them (docs/running.md). Seen, with screenshots in
   build/scratch/linux7/play: the pad's A took the title, its d-pad moved the main menu to Load Game, A
@@ -1193,22 +1193,23 @@ ninja -C build-linux -j4          # build-linux/bionicle (ELF i386), bionicle.ma
 
 ### 4.2 Nix
 
-Our nixpkgs (b4fd65b1) has everything; what's cached (cache.nixos.org metadata, nothing downloaded):
+The nixpkgs flake.lock pinned then (b4fd65b1) has everything; what's in the public binary cache
+(cache.nixos.org metadata, nothing downloaded):
 
 | Package | i686 version | i686 in the cache | i686 size (closure) | x86_64 size (closure) |
 |---|---|---|---|---|
-| `glibc` | 2.44 | in the local store | 37 MB | |
+| `glibc` | 2.44 | in the dev shell | 37 MB | |
 | `sdl3` | 3.4.16 | no: built locally | | 5.0 MB (1.0 GB) |
 | `dxvk_2` (native on Linux: SDL2/SDL3/GLFW WSI in its package.nix) | 2.7.1 | no: built locally | | 24 MB (1.0 GB) |
 | `vkd3d` | 2.1 | no: built locally | | (41 MB) |
 | `ffmpeg-headless` (lib output) | 9.0.1 | yes | 31 MB (273 MB) | (320 MB, bin) |
 | `mesa` (lavapipe, llvmpipe) | 26.2.3 | yes | 295 MB (1.05 GB) | 288 MB (1.12 GB) |
-| `vulkan-loader` | 1.4.357 | yes | 0.8 MB (38 MB) | in the local store |
+| `vulkan-loader` | 1.4.357 | yes | 0.8 MB (38 MB) | in the dev shell |
 | `openal-soft` (if 2.4 (b)) | 1.24.3 | yes | 3.1 MB (566 MB) | |
 | `libvorbis` (if 2.6 libvorbisfile) | 1.3.7 | yes | 0.9 MB (38 MB) | |
 
-The closures overlap heavily (X11, Wayland, PipeWire, LLVM); the i686 set is likely 1.5-2 GB in all, with
-11 GB free in the store today. sdl3, dxvk_2 and vkd3d for i686 build from source on first use (SDL3 and
+The closures overlap heavily (X11, Wayland, PipeWire, LLVM); the i686 set is likely 1.5-2 GB in all.
+sdl3, dxvk_2 and vkd3d for i686 build from source on first use (SDL3 and
 vkd3d in minutes; DXVK's meson build longer). A `devShells.linux32` beside the default shell keeps the
 current shell's size unchanged.
 
@@ -1217,7 +1218,7 @@ L1 (linux3) put what the port's libraries need in nix/linux-deps.nix, outside th
 build/deps/nix) and then builds SDL3, DXVK and FFmpeg into build/deps, not the store. Measured on the store:
 1.08 GiB for Mesa's i686 closure (lavapipe), the i686 Vulkan loader and X11 libraries, meson, glslang and the
 SDL3 source, plus 0.11 GiB for the FFmpeg source (its store path was there but not valid, so nix fetched it):
-1.22 GiB in all, against the 4 GB allowed.
+1.22 GiB in all, against the 4 GB budget set for it.
 Built locally instead of from nixpkgs:
 - SDL3 (3.4.16, nixpkgs' source): `pkgsi686Linux.sdl3` isn't cached and its build would fetch about 1.3 GiB
   of i686 build inputs (Wayland, PipeWire, ...). Ours has X11 (loaded with dlopen) and Vulkan, and since
@@ -1427,7 +1428,7 @@ native and portable too), so screenshots compare across builds without window-sy
 
 ### 5.3 Comparing against Windows
 
-One variable at a time, all on this machine:
+One variable at a time, all on one machine:
 
 1. **The original as reference:** Bionicle.exe under Wine with DXVK's Windows `d3d9.dll` on lavapipe (instead
    of WineD3D on llvmpipe) gives reference frames from the same rasterizer the Linux build will use.
@@ -1579,7 +1580,7 @@ prefix's nuconfig.txt, 1.14) and keys sent with xdotool to the private display, 
 Eidos/TT movie and the intro (both skippable with Return), the legal screen, the title's "Press any button"
 over the flythrough, and the main menu (New Game, Load Game, Options, Extras, Quit), moves through it with the
 arrow keys, and opens the save slot screen and its "Confirm Save?" prompt. The flythrough's camera matches
-the real PC screenshot (build/scratch/port/look/online/launchbox-pc-mainmenu.png) and the Wine references'
+a real PC screenshot (of the main menu; kept in a local scratch folder, not in the tree) and the Wine references'
 title and menu (build/smoke-ref/17-title.png, 18-main-menu.png) at other moments of the same path. What it
 took:
 - bhdx9's effects, constant tables and textures from Wine 11.0 (2.2's table): the six fx_2_0 effects the game
@@ -1655,7 +1656,7 @@ the four runs: the same door from another angle; 01 0.002-0.004, 04 0.15-0.16, 0
 15 0.06-0.09).
 01-level is the reference's picture; the later scenes are the same places a little apart (the route's holds
 drift with the frame rate, as look1 found for the original itself: the hub runs at 17-37 frames a second
-on lavapipe here, 45-63 under Wine), and their sky phase differs because the Linux route is paced faster
+on lavapipe on a 12-core test machine, 45-63 under Wine), and their sky phase differs because the Linux route is paced faster
 (42 s from 01 to 02, against about 66 s in a Wine run). The hub's day/night cycle runs at real time on
 Linux (one period measured: 160 s, night blue-grey fog, dawn olive, day with the cyan sky between the
 trees, sunset red-brown), the same phases as the original's. What it took:
@@ -1697,6 +1698,13 @@ glibc 2.31 distribution's), Debian 13 and Ubuntu 24.04 (title, menus, the hub); 
 Wine loaded on Linux. docs/release.md is the package's licence inventory with the open questions for Chris. The
 dev build is unchanged but for bh-linux.h's `_exit` declaration; tools/smoke_linux.py passed on it, 18/18, and on
 the release exe (with the store's loader), 18/18.
+
+**The licences without the clones (devex2, 2026-12-24).** package.sh took DXVK's and vkd3d's licence files from
+port/deps/build.sh's clones in build/deps/src, so it failed late on a build/deps copied from another tree (which
+leaves src/ behind). build.sh has a `licenses` step now (in its default list): the three files into
+build/deps/licenses, copied from the clones, or without them downloaded alone at the pinned commits (about 30 KB
+from GitHub's and WineHQ's GitLab's raw files) and checked against their SHA-256; package.sh reads licenses/
+first, then src/, and when neither has them stops before writing anything, naming the command.
 
 **L5: equivalence (M each).** 18. DXVK-on-Wine reference runs of the original (5.3, step 1). 19. The Windows
 portable flavour and the per-subsystem A/B. 20. Shader and effect comparisons (5.4). 21. Replay comparison

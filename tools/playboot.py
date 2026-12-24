@@ -17,7 +17,8 @@ machine. Then drive the session with `tools/playgame [--linux] ...` and `tools/p
   --timeout S    give up after S seconds (default 420)
   --keep         leave the session running when the boot fails (default: stop it)
 
-start always queues (--wait) behind another session under the same lock. Set PLAYGAME_OWNER. Exit status:
+start always queues (--wait) behind another session under the same lock. Set PLAYGAME_OWNER (in a workspace
+playgame defaults it to the workspace's name, and BH_PLAY_DIR for --linux: docs/running.md). Exit status:
 0 the hub is up, 1 the boot failed, 2 the session did not start.
 """
 import argparse
@@ -41,6 +42,15 @@ def main_tree():
     return Path(r.stdout.strip()).parent if r.returncode == 0 else HERE.parent
 
 
+def in_workspace():
+    """The working directory is in a tools/workspace.py worktree: playgame takes its defaults there."""
+    try:
+        from workspace import current
+        return current() is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser(prog="tools/playboot.py", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -52,7 +62,7 @@ def main():
     ap.add_argument("--timeout", type=float, default=420)
     ap.add_argument("--keep", action="store_true")
     a = ap.parse_args()
-    if not os.environ.get("PLAYGAME_OWNER"):
+    if not os.environ.get("PLAYGAME_OWNER") and not in_workspace():
         sys.exit("playboot.py: set PLAYGAME_OWNER (the session's owner)")
     if a.linux and a.prefix:
         sys.exit("playboot.py: --prefix is for Wine sessions")

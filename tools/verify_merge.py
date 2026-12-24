@@ -11,15 +11,19 @@
       syntax64   tools/syntax64.py --check (the 64-bit ratchet)
       smoke      tools/smoke_linux.py --wait on the new Linux build (about 10 minutes; the Linux game lock,
                  queued) unless --no-smoke
+      replays    each reference replay, tests/replays/*.bhr.xz, on the new Linux build (tools/replay.py play
+                 --linux, queued on the Linux game lock; about 10 minutes for the two): each must be IDENTICAL
+                 (tests/replays/README.md), unless --no-replays
 
   --dir DIR         the pre-merge exe and the logs (default build/scratch/verify)
   --msvc-changes    report the MSVC exe's differences without failing on them
   --no-smoke        skip tools/smoke_linux.py
+  --no-replays      skip the reference replays
   -j N              build jobs (default 2)
 
 Run it in the dev shell, in the tree whose build/ the merge should leave as it was (the main tree). The
-smoke run needs BH_PLAY_DIR and PLAYGAME_OWNER set as for any game run. Exit status: 0 every step passed,
-1 a check failed, 2 a step could not run.
+smoke run and the replays need BH_PLAY_DIR and PLAYGAME_OWNER set as for any game run. Exit status: 0 every
+step passed, 1 a check failed, 2 a step could not run.
 """
 import argparse
 import os
@@ -48,6 +52,37 @@ def tail(log, n):
     return log.read_text(errors="replace").splitlines()[-n:]
 
 
+def replays(out, failed, broken):
+    """The reference replays on the new Linux build: tools/replay.py play must say IDENTICAL for each."""
+    recs = sorted((ROOT / "tests" / "replays").glob("*.bhr.xz"))
+    if not recs:
+        print("replays   skipped: no tests/replays/*.bhr.xz")
+        broken.append("replays (none in tests/replays)")
+        return
+    if not os.environ.get("PLAYGAME_OWNER") or not os.environ.get("BH_PLAY_DIR"):
+        print("replays   skipped: set PLAYGAME_OWNER and BH_PLAY_DIR for the Linux session")
+        broken.append("replays (no PLAYGAME_OWNER/BH_PLAY_DIR)")
+        return
+    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    work = out / "replays"
+    for rec in recs:
+        name = rec.name.removesuffix(".bhr.xz")
+        log = out / f"replay-{name}.log"
+        rc = step(f"replay {name}", [sys.executable, "tools/replay.py", "play", "--linux", "--exe",
+                                     "build-linux/bionicle", "--work", str(work), str(rec)], log, env=env)
+        text = log.read_text(errors="replace").splitlines()
+        result = [line for line in text if line.startswith(("# RESULT", "IDENTICAL", "DIFFER", "debug lines", "no RESULT"))]
+        print("\n".join(f"  {line}" for line in (result or text[-3:])))
+        if rc == 0 and any(line.startswith("IDENTICAL") for line in text):
+            continue
+        if rc == 3 or rc == 0:
+            failed.append(f"the replay of {rec.name} (not IDENTICAL)")
+        elif any(line.startswith("no RESULT") for line in text):
+            failed.append(f"the replay of {rec.name} (the game did not reach the recording's end)")
+        else:
+            broken.append(f"the replay of {rec.name} (exit {rc})")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="tools/verify_merge.py", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -55,6 +90,7 @@ def main():
     ap.add_argument("--dir", default=str(ROOT / "build" / "scratch" / "verify"))
     ap.add_argument("--msvc-changes", action="store_true", help="don't fail on a changed MSVC exe")
     ap.add_argument("--no-smoke", action="store_true", help="skip tools/smoke_linux.py")
+    ap.add_argument("--no-replays", action="store_true", help="skip the reference replays (tests/replays)")
     ap.add_argument("-j", "--jobs", type=int, default=2)
     args = ap.parse_args()
     out = Path(args.dir).resolve()
@@ -111,6 +147,8 @@ def main():
             print("\n".join(f"  {line}" for line in tail(out / "smoke-linux.log", 3)))
             if rc:
                 failed.append("tools/smoke_linux.py")
+    if ok_linux and not args.no_replays:
+        replays(out, failed, broken)
     if failed or broken:
         print("VERIFY FAIL: " + "; ".join(failed + [f"could not run {b}" for b in broken]))
         return 1 if failed else 2

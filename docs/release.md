@@ -154,7 +154,7 @@ the tarball or an offer is Chris's call (question 4).
    The GPL-3.0 Corresponding Source cannot include them (they are not ours to license), and the package would
    distribute them. An engineering alternative, not done: the port reads them at start-up from the user's own
    Bionicle.exe, which every install has in the game folder the launcher already asks for (run/game/Bionicle.exe
-   here), so the shipped exe holds none of them.
+   in a development tree), so the shipped exe holds none of them.
 3. **Notices not shipped.** licenses/ has the GPL-3.0, zlib (SDL3, DXVK) and LGPL-2.1 texts only. Missing for a
    binary release, if the parts stay: MIT (dxbc-spirv, libdisplay-info), BSD-3-Clause (yuv2rgb; hidapi's BSD
    option, or another of its three), Sun's fdlibm notice, SIL OFL 1.1 (the HUD font), the Khronos headers'
@@ -168,3 +168,11 @@ the tarball or an offer is Chris's call (question 4).
 6. **The dev package's libstdc++.so.6 and libgcc_s.so.1** (GPL-3.0 object code shipped as files) need GCC's
    source or an offer; the release package has neither file (static, under the exception), so this matters only
    if a dev package is ever published.
+7. **The licence of sdk/template/ and sdk/examples/.** A plugin starts as a copy of the template
+   (`sdk/new-plugin.sh`) or of an example, so their GPL-3.0 passes to every plugin made that way. A permissive
+   licence for those two folders, 0BSD or MIT (the options put on 2026-12-24), would leave each plugin's author
+   free to choose. Deferred to this review (decided 2026-12-24); they stay GPL-3.0 until then.
+8. **The seven screenshots in docs/images/** show the game's art (its models, textures, HUD and fonts), captured
+   from headless runs of the game (plugin-halve-damage.jpg adds a panel of plugins.log lines): `title.jpg`, `hub.jpg`, `shop.jpg`, `piraka-bluff-fight.jpg`, `linux-piraka-bluff.jpg`,
+   `plugin-hello.jpg` and `plugin-halve-damage.jpg`. Kept in the repository (decided 2026-12-24); whether
+   they may stay in a published repository or release is for this review.

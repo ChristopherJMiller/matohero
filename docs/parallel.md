@@ -2,7 +2,7 @@
 
 Several worker subagents can decompile at once, each in its own git worktree (a
 *workspace*), while the integrator (the main session) reviews and merges their branches.
-The machine is shared with other builds and a VM, so heavy steps are throttled
+The machine may be shared with other builds and other work, so heavy steps are throttled
 machine-wide. The tools:
 
 | | |
@@ -107,15 +107,15 @@ Don't wait on a background job with `until ! pgrep -f permute.py; do sleep 5; do
 matches the waiting shell's own command line, so the loop never ends (two such loops outlived
 their worker on 2026-11-26). Wait on the PID you started (`wait $!`, or `while kill -0 $pid`).
 Better still, don't start background jobs at all: run long commands in the foreground. Two
-background `ls ... | head` pipes hung for an hour in workers' shells on 2026-11-27 (`ls` is
-aliased to `eza` here, and its stdin was the harness's socket); use `command ls` or `find`
+background `ls ... | head` pipes hung for an hour in workers' shells on 2026-11-27 (`ls` was
+aliased to `eza` in those shells, and its stdin was the harness's socket); use `command ls` or `find`
 in scripts. A command that runs past the shell's default two minutes is moved to the background
 by the harness (a 25-variant search script on 2026-11-28, about 8 s a variant): give a long
 foreground command an explicit timeout of up to 10 minutes, or split it into runs that fit.
 
 Run your own scripts under a memory cap, in a subshell:
 `(ulimit -v 4000000; .venv/bin/python3 - <<'EOF' … EOF)`. A worker's inline analysis script
-once grew to 18 GB and outlived its worker, pushing the shared VM into swap; under the cap
+once grew to 18 GB and outlived its worker, pushing the machine's other work into swap; under the cap
 it stops with `MemoryError`. Not around the repo's tools: Wine reserves more address space
 than that.
 
@@ -231,7 +231,8 @@ and each takes a job slot.
 
 ## Measurements
 
-2026-11-18, 16 cores and 31 GB shared with a VM (~2.4 cores, 7 GB) and headless game runs.
+2026-11-18, on a 16-core test machine with 31 GB, shared with other work (~2.4 cores, 7 GB) and headless
+game runs.
 Load average 6–9 throughout, so the default gate was often close.
 
 | Step (one worker) | Before | Now |
@@ -268,6 +269,6 @@ slot-seconds; at one loop a minute, 8 workers keep 4 slots ~13% busy, and even o
 (machine above the load gate) ~55% busy, a few seconds of queueing per loop. A header edit
 rebuilds only the objects that include it (`tools/build.py` keeps each object's include list
 and flags in `<obj>.d.json`); a widely used one still costs up to ~46 slot-seconds, ~12–15 s on 4 slots, ~50 s on one. Recommended: **6–8
-workers** on this machine as it's usually loaded, up to ~12 when it's otherwise idle; beyond
+workers** on that machine as it was usually loaded, up to ~12 when it's otherwise idle; beyond
 that the queue grows without bound whenever the load gate drops to one job. Peak memory stays
 around 1.5 GB for the heavy steps, since at most 4 run at once.

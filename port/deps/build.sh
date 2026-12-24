@@ -14,9 +14,14 @@
 #              perl, the SPIR-V and Vulkan headers from DXVK's clone
 #
 # Run it in the dev shell (i686-linux-gnu-clang, cmake, ninja): port/deps/build.sh [step...], steps nix sdl3 dxvk
-# ffmpeg vkd3d (default: all; a step whose result is installed is skipped, delete its folder to redo it). BH_DEPS sets
-# the folder (default build/deps), BH_JOBS the parallelism (default 2). cmake/linux.cmake finds the libraries
-# there; port/deps/run.sh runs the game with them.
+# ffmpeg vkd3d licenses (default: all; a step whose result is installed is skipped, delete its folder to redo it).
+# BH_DEPS sets the folder (default build/deps), BH_JOBS the parallelism (default 2). cmake/linux.cmake finds the
+# libraries there; port/deps/run.sh runs the game with them.
+#
+#   licenses/  DXVK's LICENSE and vkd3d's COPYING and LICENSE, which port/package/package.sh ships: copied from the
+#              clones in src/, or, in a deps folder without src/ (a copy of another tree's build/deps), downloaded
+#              alone at the pinned commits (about 30 KB) and checked against their hashes:
+#                BH_DEPS=DIR port/deps/build.sh licenses
 #
 # The release build (docs/linux.md 4.5): BH_SYSROOT=DIR (port/deps/sysroot.sh's Debian 11 sysroot, glibc 2.31) with
 # BH_DEPS=build/deps-rel builds the same libraries against that sysroot, so they need glibc 2.31 at most: D/bin gets
@@ -33,7 +38,7 @@ J=${BH_JOBS:-2}
 mkdir -p "$D"
 D=$(cd "$D" && pwd)
 S=${BH_SYSROOT:+$(cd "$BH_SYSROOT" && pwd)}
-steps=${*:-nix sdl3 dxvk ffmpeg vkd3d}
+steps=${*:-nix sdl3 dxvk ffmpeg vkd3d licenses}
 
 dxvk_tag=v3.2.1
 dxvk_commit=83247ae03db742faee609d31619a86dcdbfe0a3e
@@ -175,7 +180,7 @@ step_ffmpeg() {
     (
         cd "$D/ffmpeg-build"
         # The release build installs through DESTDIR: libavutil keeps its configure line (avutil_configuration),
-        # which then names no folder of this machine.
+        # which then names no folder of the machine that built it.
         prefix=$D/ffmpeg
         [ -n "$S" ] && prefix=/ffmpeg
         "$D/nix/ffmpeg-src/configure" --prefix="$prefix" --enable-cross-compile --arch=x86 --cpu=pentium4 \
@@ -231,9 +236,37 @@ step_vkd3d() {
     cp "$S/include/vkd3d_shader.h" "$S/include/vkd3d_types.h" "$D/vkd3d/include/"
 }
 
+# D/licenses/NAME from the clone's FILE, else from URL; either way it must have the hash SHA256.
+licence() { # FILE URL NAME SHA256
+    [ -s "$D/licenses/$3" ] && return
+    if [ -f "$1" ]; then
+        cp "$1" "$D/licenses/$3.part"
+    else
+        echo "port/deps/build.sh: no $1: downloading $3 alone, $2"
+        curl -fsSL -o "$D/licenses/$3.part" "$2"
+    fi
+    if ! echo "$4  $D/licenses/$3.part" | sha256sum -c --status -; then
+        rm -f "$D/licenses/$3.part"
+        echo "port/deps/build.sh: $3 is not the pinned commit's file (sha256 differs)" >&2
+        exit 1
+    fi
+    mv "$D/licenses/$3.part" "$D/licenses/$3"
+}
+
+step_licenses() {
+    mkdir -p "$D/licenses"
+    licence "$D/src/dxvk/LICENSE" "https://raw.githubusercontent.com/doitsujin/dxvk/$dxvk_commit/LICENSE" \
+        DXVK-LICENSE a5cb1a6ded7d2d7e92d550ba28edd21be2d1d4044662b399887351023e30ce64
+    licence "$D/src/vkd3d/COPYING" "https://gitlab.winehq.org/wine/vkd3d/-/raw/$vkd3d_commit/COPYING" \
+        vkd3d-COPYING 1f69abfaeee0131bba28ad72d87683a223743d8c9ee1da113fde10cb082f3c91
+    licence "$D/src/vkd3d/LICENSE" "https://gitlab.winehq.org/wine/vkd3d/-/raw/$vkd3d_commit/LICENSE" \
+        vkd3d-LICENSE dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551
+}
+
 for s in $steps; do
     case $s in
     nix) step_nix ;;
+    licenses | licences) step_licenses ;;
     sdl3 | dxvk | ffmpeg | vkd3d) toolchains; "step_$s" ;;
     *) echo "port/deps/build.sh: unknown step $s" >&2; exit 1 ;;
     esac

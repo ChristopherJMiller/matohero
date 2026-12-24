@@ -42,7 +42,7 @@ Each with the options and my recommendation (marked **rec**). Sections below giv
    interface file plus a generator in tools/. **Rec: (a) now, (c) once a third language binding exists.**
    *Accepted, 2026-12-23.*
 6. **Rust toolchain and Windows target** (section 4.4). Rust is not in the dev shell (no rustc or cargo on the
-   devbox). (a) Add rustc with the `i686-pc-windows-gnu` and `i686-unknown-linux-gnu` standard libraries, and
+   development machine). (a) Add rustc with the `i686-pc-windows-gnu` and `i686-unknown-linux-gnu` standard libraries, and
    mingw-w64 from nixpkgs, to flake.nix; (b) `i686-pc-windows-msvc`, which needs the current MSVC CRT and Windows SDK
    import libraries to link on Linux (xwin, under Microsoft's licence); (c) both. **Rec: (a).** Plugin DLLs use the
    -gnu target with a static runtime and only the C ABI crosses into the clang-cl (MSVC-ABI) game. Use (b) only if a
@@ -845,7 +845,7 @@ and any scripting bridge consume, so it should be the thing that is reviewed.
     api-ms-win-core-synch-l1-2-0. Rust's std on this target needs Windows 10 or later (since Rust 1.78); a C plugin
     doesn't.
   - `i686-linux-gnu-cc`: clang 21 and lld against nixpkgs' 32-bit glibc and libgcc_s, so the i686 tests run on
-    this machine without a 32-bit gcc. Two stand-ins replace that gcc's files: `crtbegin*.o` with only
+    a machine without a 32-bit gcc. Two stand-ins replace that gcc's files: `crtbegin*.o` with only
     `__dso_handle`, and an empty `libgcc.a` that `libgcc_s.so`'s linker script names.
   `cargo build --target i686-pc-windows-gnu -p hello` then produces `hello.dll`.
 
@@ -1067,7 +1067,7 @@ live (2.2): `BH_PLUGINS_LOAD(argc, argv)` right after `SetOverrides` in `NuMain`
 
 **Where plugins come from** (`loader.c`'s header), each folder holding `<id>/plugin.toml`:
 
-- `BH_PLUGIN_DIR` if set (tests; under Wine a Windows path, `Z:\home\...`): that folder only.
+- `BH_PLUGIN_DIR` if set (tests; under Wine a Windows path, your Wine prefix's `Z:\...` path of the folder; playgame's `--plugins` makes it): that folder only.
 - Otherwise the user folder's `plugins/` and then `plugins/` beside the exe. The user folder is the game's:
   `PcGetUserFolder()` (`SHGetFolderPathA(CSIDL_LOCAL_APPDATA)`, the port's on Linux: `$BH_USER_DIR`, else
   `$XDG_DATA_HOME`, else `~/.local/share`) plus `EIDOS/BIONICLE Heroes`, the names biomain.cpp gives

@@ -58,6 +58,24 @@ def info(tree=ROOT):
     return json.loads(record.read_text()) if r.returncode == 0 and record.exists() else None
 
 
+def current(path=None):
+    """(name, tree) of the workspace PATH (default: the working directory) is in, a worker's or staging;
+    None in the main tree, in the seed and outside any worktree. tools/playgame takes its per-workspace
+    defaults from it (docs/running.md)."""
+    try:
+        r = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=path or os.getcwd(), capture_output=True,
+                           text=True)
+    except OSError:  # no such directory, or no git
+        return None
+    if r.returncode:
+        return None
+    tree = Path(r.stdout.strip())
+    record = info(tree)
+    if not record or record.get("role") == "seed":
+        return None
+    return record.get("name") or tree.name, tree
+
+
 def save_info(tree, record):
     (Path(git("rev-parse", "--absolute-git-dir", cwd=tree)) / "bh-workspace").write_text(json.dumps(record, indent=1))
 

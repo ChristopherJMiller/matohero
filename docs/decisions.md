@@ -62,8 +62,11 @@ A decision changes only by a new decision: add the new one here with its date, a
 - **2026-12-24: the port builds fix the game's own level-change race.** The original can store a stale
   background-job pointer and wait for it for ever at the next level change (a black screen). The port
   builds carry a fix behind a seam (the MSVC build keeps the original's code); tests of the original under
-  Wine check for the race and restart. *Status:* in force. [running.md](running.md) ("Known: a black screen
-  at a level change"), [linux.md](linux.md) 1.20.
+  Wine keep the original's workaround: check `BGProc` before the level change (`tools/portal.py`) and restart
+  when it is stuck. The fix's evidence is accepted as it stands: wine2's portal runs, in which the clang-cl
+  exe (6 of 6) and the Linux build (7 of 7) entered the level with `BGProc` never stuck, the original lost the
+  race in 5 of 6, and a build without the fix went black when the race was forced (2 of 2). *Status:* in
+  force. [running.md](running.md) ("Known: a black screen at a level change"), [linux.md](linux.md) 1.20.
 - **2026-12-24: the Linux build uses MSVC 7.1's `rand()`.** The C library's generator is the one the original
   shipped with, so random sequences, and the debris that depends on `rand()`'s range, are the original's.
   *Status:* in force. [replay.md](replay.md), [linux.md](linux.md) 1.19.
@@ -110,6 +113,22 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## Testing
 
+- **2026-12-24: the original game is compared in the hub and the menus only.** Comparisons at a level's entry
+  use our MSVC exe (`build/Bionicle.exe`, the original's code) instead, since the original loses the
+  level-change race most of the time under Wine; a stuck verdict on the original (`BGProc` stuck,
+  `tools/portal.py`) is the original's behaviour and is accepted, not a failure. *Status:* in force.
+  [AGENTS.md](../AGENTS.md), [running.md](running.md) ("Known: a black screen at a level change").
+- **2026-12-24: the reference replays are checked at every merge:** `tools/verify_merge.py` replays each of
+  `tests/replays/` on the new Linux build, and each must be `IDENTICAL`. *Status:* in force.
+  [CONTRIBUTING.md](../CONTRIBUTING.md#parallel-work-and-merging).
+- **2026-12-24: replays settle the music streams.** While recording or replaying, the sound queue waits for
+  its stream thread to finish the commands sent to it (at most 5 s), so a level's intro no longer starts a
+  frame early or late with the machine's load. *Why:* the replays split at the first frames of a level on
+  that alone (wine2). *Status:* in force. [replay.md](replay.md).
+- **2026-12-24: the playgame MCP server stays off for now.** Nothing in the repository turns it on; an agent
+  that wants it adds it to its own client, e.g. `claude mcp add --env PLAYGAME_OWNER=NAME playgame -- python3
+  tools/mcp/playgame_mcp.py` from the dev shell. *Status:* in force.
+  [CONTRIBUTING.md](../CONTRIBUTING.md#running-the-game-in-tests).
 - **2026-12-24: game runs are software-rendered only.** No test uses or probes a GPU: Mesa's llvmpipe for
   OpenGL (Wine), lavapipe for Vulkan (DXVK), and the reference screenshots are software-rendered too.
   *Why:* reproducible pictures, and test machines whose GPU must not be disturbed. *Status:* in force.
@@ -140,6 +159,11 @@ A decision changes only by a new decision: add the new one here with its date, a
   availability table that claims only what was tested, CONTRIBUTING.md with the tenets and the planning,
   AGENTS.md for coding agents, this file, and nothing specific to one machine in any of them. Helpers that
   workers kept rewriting move into `tools/`. *Status:* in force.
+- **2026-12-24: the seven screenshots in `docs/images/` stay.** They show the game's art; the licence review
+  lists them. *Status:* in force. [release.md](release.md) section 6.
+- **2026-12-24: the licence of `sdk/template/` and `sdk/examples/` is left to the licence review.** Plugins
+  copy them, so a permissive licence (0BSD or MIT were the options) would let a plugin take any licence; they
+  stay GPL-3.0 until then. *Status:* open. [release.md](release.md) section 6.
 - **2026-12-23: the licence stays GPL-3.0 for now;** whether the SDK and plugins get an exception or another
   licence is settled before any SDK or plugin is published. *Status:* open. [plugins.md](plugins.md)
   decision 10, [release.md](release.md) section 6.
@@ -155,5 +179,5 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 - **Publishing a binary release** of the port: the decompiled game under GPL-3.0, the original's bytes compiled
   into the exe, which notices to ship, and how the sources are offered. [release.md](release.md) section 6.
-- **The plugin SDK's licence** (above).
+- **The plugin SDK's licence,** and the template's and the examples' (above).
 - **When the MSVC gate relaxes** (above): asked when a change needs it.

@@ -107,6 +107,19 @@ from switchscan import Image  # noqa: E402
 from capstone.x86 import X86_OP_IMM, X86_OP_MEM  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def main_tree():
+    """The main tree, whose build/scratch holds the counted list (this tree itself unless it is a workspace)."""
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                           capture_output=True, text=True)
+    except OSError:
+        return ROOT
+    return Path(r.stdout.strip()).parent if r.returncode == 0 else ROOT
+
+
 REG = re.compile(r"\b(e?[abcd]x|e?[sd]i|e?[sb]p|[abcd][lh]|xmm\d|st\(\d\)|st)\b")
 HEX = re.compile(r"0x[0-9a-f]+")
 STORE_NOT = {"cmp", "test", "push", "fcom", "fcomp", "ucomiss", "comiss", "lea", "jmp", "call"}
@@ -377,7 +390,7 @@ def main():
     ap.add_argument("--orig", default=str(ROOT / "orig/Bionicle.exe"))
     ap.add_argument("--ours", default=str(ROOT / "build/Bionicle.exe"))
     ap.add_argument("--report", default=str(ROOT / "build/report.json"))
-    ap.add_argument("--counted", default="/home/dev/Repos/matohero/build/scratch/counted.txt",
+    ap.add_argument("--counted", default=str(main_tree() / "build" / "scratch" / "counted.txt"),
                     help="counted list (first word = address); 'none' = skip functions with matching 1.0")
     ap.add_argument("--func", help="only this original address")
     ap.add_argument("--min", type=int, default=4)

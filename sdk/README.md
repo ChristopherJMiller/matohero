@@ -59,8 +59,8 @@ So copy `OUT/my-plugin` into the user folder's `plugins/`, or point the game at 
 session (docs/running.md, "Plugins"):
 
 ```sh
-BH_PLUGIN_DIR=$PWD/OUT BH_PLAY_DIR=$PWD/build/scratch/me/play PLAYGAME_OWNER=me \
-    tools/playgame start --linux --exe build-linux-plug/bionicle
+BH_PLAY_DIR=$PWD/build/scratch/me/play PLAYGAME_OWNER=me \
+    tools/playgame start --linux --exe build-linux-plug/bionicle --plugins OUT
 ```
 
 `BH_NO_PLUGINS=1` loads none. A game built without `-DBH_PLUGINS=ON` (the default, and always the matching
