@@ -3082,8 +3082,17 @@ extern "C" int PcReadRegistryLanguage(const char *subkey) {
 // GLOBAL: BIONICLE 0x618a1c
 int PcArgc = 1;
 
+#ifdef __clang__
+/* The port builds: the room the original has. Its next global is at 0x34d7610 (0x190 bytes, 100 pointers,
+ * no code refers to the rest), and ParsePlatformArguments and SetOverrides go past the 16 named entries with
+ * 15 or more arguments (the null after the last one, and the arguments themselves): with the default list and
+ * one more (FRENCH, say), the original writes into that free space, where the port's layout had a path's
+ * text (docs/linux.md 1.18). */
+char *PcArgv[100];
+#else
 // GLOBAL: BIONICLE 0x34d7480
 char *PcArgv[16];
+#endif
 
 // GLOBAL: BIONICLE 0x34d7630
 char PcModuleFilename[MAX_PATH];

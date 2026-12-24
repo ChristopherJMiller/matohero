@@ -18,7 +18,7 @@ extern int PcWindowHeight;
 extern int PcWindowQuit;
 extern int pc_cursor_mode;
 extern int PcArgc;
-extern char *PcArgv[16];
+extern char *PcArgv[]; /* pcapi.cpp: 100 entries in the port builds */
 void ParsePlatformArguments(char *command_line);
 _Bool PcCheckGamePermissions(_Bool report);
 void PcShutdown(void);

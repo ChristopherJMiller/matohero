@@ -31,9 +31,55 @@ struct bh_mix_queue {
 };
 static bh_mix_queue *queues;
 
+/* Band-limited resampling (docs/linux.md 2.4): a Kaiser-windowed sinc of BH_MIX_TAPS taps, tabulated at
+ * BH_MIX_PHASES fractional positions (linearly interpolated between them), cut off at 0.44 of the lower of
+ * the source's and the output's rate: flat to 0.38 of that rate, -0.4 dB at 0.40, -6 dB at 0.44, and images
+ * 62 dB down or more from 0.5 (74 dB from 0.6). Close to Wine's dsound (its 66-tap FIR: -0.4 dB at 0.40,
+ * -4 dB at 0.42, 75 dB or more down from 0.48), where linear interpolation lost 1.4 dB at 0.25 of a 22050 Hz
+ * sample's rate, 3-5 dB from 0.35 to 0.5, and left its images 7-27 dB down. */
+#define BH_MIX_TAPS 32
+#define BH_MIX_PHASES 256
+#define BH_MIX_CUTOFF 0.44
+#define BH_MIX_KAISER_BETA 6.0
+static float sinc_table[BH_MIX_PHASES + 1][BH_MIX_TAPS];
+
+static double bessel_i0(double x) {
+    double sum = 1.0, term = 1.0;
+    int k;
+
+    for (k = 1; k < 40; k++) {
+        term *= (x / (2.0 * k)) * (x / (2.0 * k));
+        sum += term;
+    }
+    return sum;
+}
+
+/* sinc_table[p][k]: the weight of the frame k - (TAPS / 2 - 1) frames from the one before the position, when
+ * the position is p / PHASES of a frame past it. Each phase's weights sum to 1 (DC passes unchanged). */
+static void sinc_init(void) {
+    const double pi = 3.14159265358979323846, half = BH_MIX_TAPS / 2;
+    int p, k;
+
+    for (p = 0; p <= BH_MIX_PHASES; p++) {
+        double sum = 0.0, w[BH_MIX_TAPS];
+
+        for (k = 0; k < BH_MIX_TAPS; k++) {
+            double x = (k - (half - 1)) - (double)p / BH_MIX_PHASES, t = 2.0 * BH_MIX_CUTOFF * x, r = x / half;
+            double s = t == 0.0 ? 1.0 : sin(pi * t) / (pi * t);
+
+            w[k] = r <= -1.0 || r >= 1.0 ? 0.0 : s * bessel_i0(BH_MIX_KAISER_BETA * sqrt(1.0 - r * r));
+            sum += w[k];
+        }
+        for (k = 0; k < BH_MIX_TAPS; k++) {
+            sinc_table[p][k] = (float)(w[k] / sum);
+        }
+    }
+}
+
 static void mix_init(void) {
     pthread_mutexattr_t a;
 
+    sinc_init();
     pthread_mutexattr_init(&a);
     pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
     pthread_mutex_init(&mix_mutex, &a);
@@ -174,7 +220,98 @@ static void read_frame(const bh_mix_source *s, unsigned i, float *l, float *r) {
     }
 }
 
-/* Mixes one source into out; 1 when a one-shot reached its end. Linear interpolation between frames. */
+/* The frame at index i of a source as floats; outside the data, the wrapped frame of a looping source or
+ * silence. */
+static void read_frame_at(const bh_mix_source *s, long i, long count, float *l, float *r) {
+    if (i < 0 || i >= count) {
+        if (!s->looping) {
+            *l = *r = 0.0f;
+            return;
+        }
+        i %= count;
+        if (i < 0) {
+            i += count;
+        }
+    }
+    read_frame(s, (unsigned)i, l, r);
+}
+
+/* The windowed sinc's value x frames from the centre (|x| < TAPS / 2), from the table. */
+static float kernel_at(double x) {
+    double u = x < 0 ? -x : x, c = ceil(u), f = (c - u) * BH_MIX_PHASES;
+    int k = (int)c + BH_MIX_TAPS / 2 - 1, p = (int)f;
+    float a, b;
+
+    if (k < 0 || k >= BH_MIX_TAPS) {
+        return 0.0f;
+    }
+    if (p >= BH_MIX_PHASES) {
+        p = BH_MIX_PHASES - 1;
+    }
+    a = sinc_table[p][k];
+    b = sinc_table[p + 1][k];
+    return a + (b - a) * (float)(f - p);
+}
+
+/* One output frame of source s at its position: band-limited interpolation of its frames around it. */
+static void interpolate(const bh_mix_source *s, unsigned long long pos, long count, unsigned long long step, float *l,
+                        float *r) {
+    long at = (long)(pos >> 32), first = at - (BH_MIX_TAPS / 2 - 1), k;
+    double frac = (double)(unsigned)pos * (1.0 / 4294967296.0);
+    float sl = 0.0f, sr = 0.0f, fl, fr;
+
+    if (step <= (1ull << 32)) {
+        /* Up to the output's rate: the source's own band. */
+        double fp = frac * BH_MIX_PHASES;
+        int p = (int)fp;
+        float t = (float)(fp - p);
+        const float *w0, *w1;
+
+        if (p >= BH_MIX_PHASES) {
+            p = BH_MIX_PHASES - 1;
+        }
+        w0 = sinc_table[p];
+        w1 = sinc_table[p + 1];
+        if (first >= 0 && first + BH_MIX_TAPS <= count && s->bits == 16 && s->channels == 1) {
+            const short *d = (const short *)s->data + first;
+
+            for (k = 0; k < BH_MIX_TAPS; k++) {
+                sl += d[k] * (w0[k] + (w1[k] - w0[k]) * t);
+            }
+            *l = *r = sl * (1.0f / 32768.0f);
+            return;
+        }
+        for (k = 0; k < BH_MIX_TAPS; k++) {
+            float w = w0[k] + (w1[k] - w0[k]) * t;
+
+            read_frame_at(s, first + k, count, &fl, &fr);
+            sl += fl * w;
+            sr += fr * w;
+        }
+    } else {
+        /* Above it: the sinc stretched to the output's band, over proportionally more frames. */
+        double scale = 4294967296.0 / (double)step, reach = (BH_MIX_TAPS / 2) / scale, norm = 0.0;
+        long lo = at - (long)ceil(reach) + 1, hi = at + (long)ceil(reach);
+
+        for (k = lo; k <= hi; k++) {
+            float w = kernel_at(((double)(k - at) - frac) * scale);
+
+            norm += w;
+            read_frame_at(s, k, count, &fl, &fr);
+            sl += fl * w;
+            sr += fr * w;
+        }
+        if (norm != 0.0) {
+            sl = (float)(sl / norm);
+            sr = (float)(sr / norm);
+        }
+    }
+    *l = sl;
+    *r = sr;
+}
+
+/* Mixes one source into out; 1 when a one-shot reached its end. A source at the output's rate, on a whole
+ * frame, is copied; any other is resampled by interpolate. */
 static int mix_source(bh_mix_source *s, float *out, int frames) {
     unsigned block = block_bytes(s), count = block != 0 ? s->size / block : 0;
     unsigned long long step = ((unsigned long long)s->rate << 32) / BH_MIX_RATE;
@@ -187,8 +324,7 @@ static int mix_source(bh_mix_source *s, float *out, int frames) {
         return !s->looping;
     }
     for (i = 0; i < frames; i++) {
-        unsigned at, next;
-        float l0, r0, l1, r1, t;
+        float l, r;
 
         while (s->pos >= end) {
             if (!s->looping) {
@@ -196,13 +332,13 @@ static int mix_source(bh_mix_source *s, float *out, int frames) {
             }
             s->pos -= end;
         }
-        at = (unsigned)(s->pos >> 32);
-        next = at + 1 < count ? at + 1 : s->looping ? 0 : at;
-        t = (float)(unsigned)s->pos * (1.0f / 4294967296.0f);
-        read_frame(s, at, &l0, &r0);
-        read_frame(s, next, &l1, &r1);
-        out[2 * i] += (l0 + (l1 - l0) * t) * (g0 + d0 * i);
-        out[2 * i + 1] += (r0 + (r1 - r0) * t) * (g1 + d1 * i);
+        if (step == (1ull << 32) && (unsigned)s->pos == 0) {
+            read_frame(s, (unsigned)(s->pos >> 32), &l, &r);
+        } else {
+            interpolate(s, s->pos, (long)count, step, &l, &r);
+        }
+        out[2 * i] += l * (g0 + d0 * i);
+        out[2 * i + 1] += r * (g1 + d1 * i);
         s->pos += step;
     }
     s->cur_gain[0] = s->gain[0];

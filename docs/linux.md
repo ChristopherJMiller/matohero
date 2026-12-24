@@ -471,12 +471,12 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   fade-in from -2063 over 3 s (SoundManager's fader).
 - After New Game the save slot screen draws on black, and the game's screen fade (`DAT_0065173c`, 1 = black,
   levelmgr.cpp) mutes music and effects with it: `SoundManager::ProcessEvenWhenPaused` multiplies both
-  faders by 1 - fade, so the music stream restarts at -10000 and the clicks play at -10000. Whether the
-  original is black and silent there too wasn't compared.
+  faders by 1 - fade, so the music stream restarts at -10000 and the clicks play at -10000. The original
+  under Wine is silent there too (1.18).
 - The streams take the stream buffer's format (config 6, 44.1 kHz stereo) whatever the file says
   (`WavReader::Open`'s format is read into `format2` and not used). One cut-scene file is mono
-  (`_Cutscenes/S3/S3_Krekka_Intro`, 11.6 s), as is the installer's .wgt of it, so it would play at twice
-  the speed on Windows as here; not heard in-game.
+  (`_Cutscenes/S3/S3_Krekka_Intro`, 11.6 s), as is the installer's .wgt of it, so it plays at twice
+  the speed on Windows as here (heard in the port in game: 1.18).
 - The Eidos/TT movie can be skipped only in a window, and the window is counted in iterations of the movie
   loop, not in time: `cbPlayVideo` (main.cpp) runs once per iteration with `FRAMETIME` 1/60, `FMVTimer`
   (3) must have run out and `FMVSkipDelay` (`LogoSkipDelay`, 50) must not have, so Return works from
@@ -586,6 +586,97 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   model 3.0) itself. A departure from the original's first run, for the port's sake.
 - **Paths.** The game's user-folder files all go to the user folder (2.7: Mappings.dat's flags-0 path
   already holds it); nothing writes the game folder or the current directory on the routes tried.
+
+### 1.18 Met in the sound checks (sound1)
+
+The original under Wine against the port on Linux, by recordings compared sample by sample, not by ear
+(sound1, 2026-12-24; runs and scripts in build/scratch/sound1, not in the tree). The original's sound was
+taken only from its own session's null sink: `pw-record --target bionicle-mute-<supervisor>` with
+`stream.capture.sink`, `node.dont-reconnect` and `node.dont-fallback`, linked to that sink's monitor ports
+and nothing else (`pw-link -l`), sink, stream and recorder volumes 1.0 (read from `pw-dump`), 48 kHz; the
+port's from SDL's disk driver (`playgame start --linux --sound`, `audio.raw`, 44.1 kHz float). Wine's
+capture runs 0.33% slow against the files (the null sink's clock), so streams were matched in 1 s windows,
+each re-aligned to a fraction of a sample, and effects with the music subtracted at gain 1.
+
+- **Levels per kind of sound** (title, main menu, save screen, hub, Piraka Bluff; Wine minus port):
+
+  | Sound | How | Port | Wine | Difference |
+  |---|---|---|---|---|
+  | Title and menu music (Titles.wgt, stream) | gain against the file, 1 s windows | 1.0000, residual 0 | 1.0000 (22 of 27 windows; the rest are Wine's ~21 ms stream skips under load) | 0.00 dB |
+  | Hub music (Hub_Night.wgt) | same | 1.0000 | 1.0000 | 0.00 dB |
+  | Level music (Water1_Lo.wgt) | same, where Wine's stream didn't stutter | 1.0 | 1.0 | 0.00 dB |
+  | Intro movie (Bink, English track) | aligned gain, 11 windows | | | -0.02 dB |
+  | Eidos/TT movie | same | | | -0.00 dB |
+  | Menu click (22050 Hz mono sample, -793 mB, at the listener) | 4 clicks each, RMS and peak over the click | -28.2 dB, peak -11.2 dBFS | -27.9 dB, -10.7 dBFS | aligned gain within 0.2 dB; by band: 0-1 kHz -0.02, 1-3 kHz +0.15, 3-6 kHz +0.77, 6-9 kHz +2.32, 9-11 kHz -4.8 dB, and the port's images above 11 kHz (absent in Wine) |
+  | Same, after the resampler change below | | -27.8 dB, -10.7 dBFS | | 0-9 kHz within 0.04 dB; 9-11 kHz -3.0 dB (Wine's filter is steeper near its edge); above 11 kHz 49 dB less than before |
+  | Save slot screen | | silent (the stream restarts at -10000, 1.15) | digital zero on the slot screen | same |
+  | Hub weapon fire (3D, random sample variants) | energy and balance of the bursts | | | energy within 0.15 dB; L-R 0.6 against 0.5 dB; one fixed-position sound 1.8 dB to the left in both |
+
+  So the game's own levels come out the same: DirectSound's millibels as gains, the streams and movies at
+  unity. The one difference was the port's linear interpolation for samples below 44.1 kHz.
+- **Resampling.** Linear interpolation from 22050 Hz loses 1.4 dB at a quarter of the source's rate, 3-5 dB
+  from 0.35 to 0.5 of it (the clicks above: 2.3 dB at 6-9 kHz), and leaves images of the whole band above
+  11 kHz only 7-27 dB down. Wine 11.0's dsound resamples with a 66-tap FIR (dlls/dsound/fir.h; measured:
+  flat to 0.35 of the source rate, -0.4 dB at 0.40, -4 dB at 0.42, 75 dB or more down from 0.48). The mixer
+  now interpolates samples with a Kaiser-windowed sinc (32 taps, beta 6, cut off at 0.44 of the lower of the
+  source and output rates, 256 tabulated phases linearly interpolated; the kernel stretched over more frames
+  when a sample plays above 44.1 kHz): flat to 0.38, -0.4 dB at 0.40, -6 dB at 0.44, images 62 dB down or
+  more. Offline, white noise through the mixer at 22050 Hz (build/scratch/sound1/mixtest): before -0.5 dB at
+  0.1-0.2 of the source's rate, -1.4 at 0.2-0.3, -3.2 at 0.35-0.4, -5.4 at 0.45-0.5, images at -7.5 to -27
+  dB; after 0.0 dB up to 0.40, -2.8 dB at 0.40-0.45, -16.6 dB at 0.45-0.5, images about -55 dB; the same
+  at 11025 and 48000 Hz. A sample at 44.1 kHz on a whole frame is still copied (the streams: Titles.wgt
+  still matches its file exactly). Cost: about 0.2% of one core per playing voice (0.06% before). The
+  movie's queue (48 kHz Bink audio) still interpolates linearly.
+- **3D sound in the hub and Piraka Bluff.** Positional sounds play on Linux: about 290 `Play`s in the level
+  run, each with its own left and right gains (`BH_DSOUND_LOG`; e.g. 0.311 and 0.253), and their volumes
+  carry the game's own distance fade (-800 to -4900 mB: `PCSoundPositionVolume`), as the game gives
+  DirectSound minimum and maximum distances of 1e9 and rolloff 0 (`Setup3DVoice`): DirectSound only pans.
+  Against Wine, the hub's fire matched in energy and balance (table); single in-level sounds don't
+  correlate between runs (random variants, different moments), so the pan was compared in the hub only.
+  The pan law is Wine's (2.4), the same arithmetic, so it agrees by construction.
+- **Wine's distance law against Microsoft's documentation.** Microsoft: full volume inside the minimum
+  distance, half the volume (amplitude: -6 dB) per doubling beyond it; past the maximum distance the volume
+  no longer decreases, or the sound is silent with `DSBCAPS_MUTE3DATMAXDISTANCE`; the rolloff factor (0 to
+  10) "represents a multiple of the real-world rolloff", 0 meaning no attenuation ("Minimum and Maximum
+  Distances", "Rolloff Factor", DirectSound's documentation on learn.microsoft.com). Wine 11.0
+  (`DSOUND_Calc3DBuffer`) clamps the distance to [min, max] (muting beyond max with the flag), then scales
+  the distance past min by the rolloff, d' = min + (d - min) x rolloff, and attenuates 20 log10(d' / min)
+  dB. That is Microsoft's law for rolloff 0 and 1, but not for others: at 4 x min, rolloff 2 gives -24 dB
+  by the documentation (twice the decibels) and -16.9 dB in Wine (d' = 7 min); rolloff 0.5 gives -6 dB and
+  -8 dB. The documentation gives no pan law; Wine's is OpenAL Soft's constant-power pan between speakers at
+  -90 and +90 degrees, with cones interpolated linearly in millibels. **The port follows Wine's**: the
+  game's settings (rolloff 0, distances 1e9) make the two laws give the same result, and Wine is the
+  DirectSound we can measure against (Windows' own software 3D still isn't: 8).
+- **`bionicle FRENCH` (linux5's r9).** The original does the same. biomain.cpp's `main` uses its built-in
+  arguments (`_noconsole newstatus path .\ Hints DFS bionicle.dat mouse music fmv attractfmv cfgc noambsfx
+  stream_ext .wgt`) only when there are none; with FRENCH alone there is no `path .\` (`app_path` stays
+  the developers' `\\DEV4\DRIVE\PROJECTS\BIONICLE\WORKING\DATA\`) and no `DFS bionicle.dat` (the data file
+  isn't opened), so no GUI data loads, `theGuiMaker->FindFont("default")` returns NULL and `StartGame`
+  reads `->qfnt` at address 0x44. The original under Wine (`playgame start -- FRENCH`, no keys) stopped at
+  73 s with "page fault on read access to 0x00000044 at 0x0048979c" (`mov eax,[eax+0x44]` after the call to
+  FindFont at 0x4b9190), the port with signal 11 at 0x44: the original's behaviour, left alone. French
+  needs the built-in list given in full, then FRENCH: with the fix below the port runs that way through
+  both movies, the intro on its audio track 2 (0 without FRENCH).
+- **15 arguments or more: port only.** That full list is 16 arguments, 17 entries with the program, and
+  `PcArgv` has 16. `ParsePlatformArguments` (pcapi.cpp) stores past its end, and `SetOverrides` walks it
+  to a null entry. In the original the 0x190 bytes after it (to 0x34d7610) are unused and zero, so this
+  works; in the port's layout the next variable followed, and with 15 arguments the walk read the text
+  "/hom" as a pointer (signal 11 at 0x6d6f682f in `SetOverrides`). Fixed behind `#ifdef __clang__`:
+  `PcArgv[100]`, the room the original has (MSVC output unchanged).
+- **S3_Krekka_Intro.** The original plays it at twice its speed, and the port matches. The streams copy a
+  file's bytes into the 44.1 kHz stereo stream buffer whatever its format (1.15; `WavReader::Open`,
+  `Read`, `GetSize` and `SoundQueue::Run` are exact matches of the original's code), so the mono file's
+  11.55 s play in 5.78 s, even samples left and odd right. Checked in the port in game: a game folder of
+  symlinks with S3_Krekka_Intro.wgt in S3_Intro.wgt's place (the cut-scene sound that starts the level)
+  and `... stream_ext .wgt Level Stronghold3`: the recording matches the file read as stereo frames from
+  the stream's `Play` (gain 0.8005 = -193 mB, correlation 0.99, the rest the level's other sounds) and not
+  the file at its own speed (correlation -0.04). Under Wine the stream buffer's format is all DirectSound
+  sees, and the same buffer plays the stereo files at their own speed (the music above), so the original
+  plays this file's bytes at 2x as well. The original wasn't heard reaching it: the cut-scene comes at the
+  level's boss, and the Wine session's game folder (run/game, its working folder, where the streams open)
+  is shared and can't be swapped.
+- Under Wine, one run of the original (of two) hung on a black screen after entering Piraka Bluff's portal
+  (over 6 minutes at 350% CPU; Escape did nothing); the other went in. Not investigated.
 
 ## 2. Options per subsystem
 
@@ -759,8 +850,8 @@ replace DirectSound with SDL3 plus miniaudio.
 **As built (L3, linux5).** port/mixer/mixer.c mixes every playing buffer and the movie's audio to 44.1 kHz
 stereo float in blocks of 512 frames (11.6 ms) on SDL3's audio thread (`SDL_OpenAudioDeviceStream` with a
 callback), so play positions and notifications follow what the device takes; with no device (or
-`BH_AUDIO=none`) a thread of its own renders at real time and drops the mix. Sources: linear interpolation
-for any rate (8- or 16-bit, mono or stereo), a gain ramp over one block when a level changes (none at the
+`BH_AUDIO=none`) a thread of its own renders at real time and drops the mix. Sources: any rate (8- or 16-bit, mono or stereo),
+resampled with a 32-tap Kaiser-windowed sinc (linear interpolation until sound1: 1.18), a gain ramp over one block when a level changes (none at the
 start of a sound), up to 128 at once. port/shim/dsound.c is the DirectSound 8 shim on it (its header lists
 what it does). The levels, all in hundredths of a decibel as DirectSound's:
 
@@ -782,7 +873,8 @@ what it does). The levels, all in hundredths of a decibel as DirectSound's:
 
   So a sound in front or at the listener plays 3 dB down on each side (the game's `NuSoundPlayPri` sounds
   are 3D buffers left at the origin: centred, 0.707). Distance, for completeness: clamped to [min, max],
-  rolloff applied, attenuation 20 log10(distance / min) dB, as Wine's. Windows' own software 3D wasn't
+  rolloff applied, attenuation 20 log10(distance / min) dB, as Wine's (which differs from Microsoft's
+  documented rolloff for factors other than 0 and 1: 1.18). Windows' own software 3D wasn't
   measured (8); its documentation doesn't give the law.
 - **Frequency:** a buffer plays at `SetFrequency`'s rate (0 = its format's) against the mixer's 44.1 kHz.
 - **Notifications and cursors:** a notification is signalled in the block where the play position passes
@@ -1424,13 +1516,14 @@ Origins (L3):
 | File | Origin | Notes |
 |---|---|---|
 | port/mixer/stb_vorbis.c | stb_vorbis v1.25, github.com/nothings/stb (master at 21866938dc82; the file last changed in 033efa1bcb75), unchanged | public domain or MIT, its notice at the end of the file kept |
-| port/mixer/mixer.c, mixer.h | ours | the 3D pan law re-written after Wine 11.0's dlls/dsound/sound3d.c (LGPL-2.1+), no code copied |
+| port/mixer/mixer.c, mixer.h | ours | the 3D pan law re-written after Wine 11.0's dlls/dsound/sound3d.c (LGPL-2.1+), no code copied; the windowed-sinc resampler (sound1) is the textbook method, its passband set against Wine's measured FIR (dlls/dsound/fir.h), no code copied |
 | port/mixer/ogg.c, ogg.h, port/shim/dsound.c | ours | DirectSound 8's semantics after its documentation and Wine 11.0's dsound (cursor lead, notification and one-shot behaviour, DS8's buffer checks), no code copied |
 
 Not done in L3: a capture of the original under Wine for comparison (the game lock was in use by other units'
 runs and `tools/rungame` writes into the main tree's run/; the shim's law is Wine's, so the comparison would
 mostly test the game's own levels); `NuSoundPlayPri`-style and in-level 3D sounds weren't heard (the runs
-end at the menus); DirectSound's hardware-voice and `DSERR_BUFFERLOST` paths don't arise.
+end at the menus); DirectSound's hardware-voice and `DSERR_BUFFERLOST` paths don't arise. (sound1 did the
+capture and the in-level sounds: 1.18.)
 
 **L4: playable (M each).**
 15. XInput and DirectInput joysticks on SDL gamepads; `DIK` table test; hot plug.
@@ -1510,8 +1603,8 @@ About 20 units: 4 at S-M for L0, 4 M for L1, two L-sized and two M for L2, then 
   binaries were only scanned for chunk names.
 - Windows' own software 3D pan law for head-relative buffers (the port uses Wine's, 2.4), and Bink's YUV
   conversion matrix.
-- The original's sound under Wine, recorded from `tools/rungame`'s null sink, against the port's (L3 didn't
-  capture it), and whether the save slot screen is silent there too (1.15).
+- The original reaching S3_Krekka_Intro under Wine (1.18: the code and the port say twice the speed), and
+  the movie queue's resampling (still linear) against Wine's.
 - D3DX's exact mip generation for DDS files without a full chain (filter, DXT re-encoding) and its
   non-power-of-two stretch: inferred from its documented defaults, to be compared (5.4).
 - Whether Wine's d3dx9 renders the faceon effect (its effect compiler is mostly stubs): what the Wine smoke

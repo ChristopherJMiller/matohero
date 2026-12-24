@@ -158,7 +158,9 @@ static void update_source(bh_dsbuffer *b) {
             v[2] = dot3(rel, f);
         }
         /* Distance: clamped to [min, max] (silent beyond max with DSBCAPS_MUTE3DATMAXDISTANCE), then 6 dB
-         * per doubling beyond min, scaled by the rolloff factor (DirectSound's model, as Wine computes it). */
+         * per doubling beyond min, the rolloff factor scaling the distance past min, as Wine 11.0 does.
+         * Microsoft's documentation makes the rolloff a multiple of the decibels instead: the same for
+         * rolloff 0 and 1, and the game uses 0 (docs/linux.md 1.18). */
         d = sqrtf(dot3(v, v));
         if (d > dmax && (b->flags & DSBCAPS_MUTE3DATMAXDISTANCE)) {
             volume = DSBVOLUME_MIN;
