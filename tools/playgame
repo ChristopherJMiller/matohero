@@ -621,14 +621,39 @@ def caller_owner():
     return os.environ.get("PLAYGAME_OWNER") or os.getcwd()
 
 
+def start_gate(args, what):
+    """Serialise starts in this session folder (run/play, run/play-linux or BH_PLAY_DIR), which holds one
+    session's state: hold a lock on it until the start returns, and with --wait queue there until the
+    folder's current session (another agent's, maybe) has ended; without --wait, exit 75 while one
+    runs.  The supervisor then queues on the machine-wide lock as before.  The lock's fd is not
+    inherited (close_fds), so it goes when this command exits."""
+    fd = os.open(PLAY / ".start.lock", os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | (0 if args.wait else fcntl.LOCK_NB))
+    except BlockingIOError:
+        die(f"another {what} start is under way in {PLAY}; wait and retry (--wait queues)", 75)
+    told = False
+    deadline = time.time() + 24 * 3600
+    while True:
+        s = load_session()
+        if not (s and alive(s.get("supervisor")) and s.get("state") in ("starting", "running", "stopping")):
+            return fd
+        if not args.wait:
+            die(f"a {what} session is already running (pid {s['supervisor']}, {s.get('exe')}, owner {s.get('owner')}); "
+                "wait for it to end and retry, or start --wait to queue (never stop another agent's session)", 75)
+        if not told:
+            print(f"waiting for the {what} session of {s.get('owner')} (pid {s['supervisor']}) to end ...", flush=True)
+            told = True
+        if time.time() > deadline:
+            die(f"the {what} session of {s.get('owner')} did not end in 24 h", 75)
+        time.sleep(2)
+
+
 def cmd_start_linux(args):
     PLAY.mkdir(parents=True, exist_ok=True)
     if not GAME.is_dir():
         die(f"{GAME} missing: run tools/rungame setup in the main tree first")
-    s = load_session()
-    if s and alive(s.get("supervisor")) and s.get("state") in ("starting", "running"):
-        die(f"a Linux session is already running (pid {s['supervisor']}, {s.get('exe')}, owner {s.get('owner')}); "
-            "wait for it to end and retry (never stop another agent's session)", 75)
+    gate = start_gate(args, "Linux")  # noqa: F841 (held until this command exits)
     exe = Path(args.exe).resolve() if args.exe else LINUX_EXE
     if not exe.is_file():
         die(f"{exe}: no such exe (build it: docs/linux.md 4.1)")
@@ -674,10 +699,7 @@ def cmd_start(args):
     PLAY.mkdir(parents=True, exist_ok=True)
     if not GAME.is_dir():
         die(f"{GAME} missing: run tools/rungame setup in the main tree first")
-    s = load_session()
-    if s and alive(s.get("supervisor")) and s.get("state") in ("starting", "running"):
-        die(f"a session is already running (pid {s['supervisor']}, {s.get('exe')}, owner {s.get('owner')}); "
-            "wait for it to end and retry (never stop another agent's session)", 75)
+    gate = start_gate(args, "Wine")  # noqa: F841 (held until this command exits)
     exe = Path(args.exe).resolve() if args.exe else GAME / "Bionicle.exe"
     if not exe.is_file():
         die(f"{exe}: no such exe")

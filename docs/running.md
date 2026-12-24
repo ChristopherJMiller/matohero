@@ -129,8 +129,10 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   `tools/gamelock`. Always `stop` when done.
 - **Sessions have owners (2026-12-23).** `start` records `$PLAYGAME_OWNER`, else the caller's working
   directory, and `status` shows it. `stop` refuses a live session someone else started unless `--force`
-  (only for an abandoned one), and `start` exits 75 while another session runs: wait and retry. Agents
-  set `PLAYGAME_OWNER` to their unit's name. Before this, any `stop` ended whatever session was running:
+  (only for an abandoned one), and `start` exits 75 while another session runs, or with `--wait`
+  queues until it has ended (fixed 2026-12-24: `--wait` used to exit 75 too when the other session
+  ran from the same session folder, as every Wine session does; starts in one folder now take turns
+  on its `.start.lock`). Agents set `PLAYGAME_OWNER` to their unit's name. Before this, any `stop` ended whatever session was running:
   it ended look1's and, while testing this fix, clang2's.
 - **Headless only.** Each session has its own Xvfb (1024x768) and the Wine virtual desktop, as
   `rungame --headless`, and the video settings above: the game fills the screen at 1024x768.
