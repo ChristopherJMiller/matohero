@@ -31,7 +31,7 @@ extern int bh_replay_pads;
 unsigned int bh_replay_xinput_state(int port, unsigned int result, void *state);
 unsigned int bh_replay_xinput_caps(int port, unsigned int result, void *caps);
 int bh_replay_is_xinput(int live);
-long bh_replay_create_device(long hr, void **device);
+int bh_replay_create_device(int hr, void **device); /* an HRESULT: 32 bits */
 void bh_replay_enum_devices(void *dinput);
 int bh_replay_device_change(void);
 
@@ -73,7 +73,7 @@ int bh_replay_device_change(void);
 #define BH_REPLAY_CREATE_DEVICE(stmt, hr, device) \
     do { \
         if (bh_replay_pads != 2) { stmt; } \
-        if (bh_replay_pads) (hr) = bh_replay_create_device((long)(hr), (void **)&(device)); \
+        if (bh_replay_pads) (hr) = bh_replay_create_device((int)(hr), (void **)&(device)); \
     } while (0)
 /* WM_DEVICECHANGE's rescan (WindowProc; port/shim/game.cpp on Linux): recorded as an R line; a replay drops the
  * live one and schedules the recording's at the same frame. */

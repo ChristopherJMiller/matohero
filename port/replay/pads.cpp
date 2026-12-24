@@ -81,8 +81,8 @@ static struct {
     unsigned char product[16];
     char name[260];
     int isx;
-    long create_hr;
-    long caps_hr;
+    bh_long32_t create_hr;
+    bh_long32_t caps_hr;
     unsigned int axes, buttons, povs;
 } cur;
 static int in_enum;
@@ -412,7 +412,7 @@ int bh_replay_is_xinput(int live) {
 }
 
 /* InputEnumDevices's CreateDevice: the harness's device, around the real one or alone. */
-long bh_replay_create_device(long hr, void **device) {
+int bh_replay_create_device(int hr, void **device) {
     if (bh_replay_pads == 1) {
         cur.create_hr = hr;
         if (hr >= 0 && *device != NULL) {
@@ -477,8 +477,8 @@ void bh_replay_enum_devices(void *dinput) {
         }
         cur.dev_type = type;
         cur.isx = isx;
-        cur.create_hr = (long)(bh_long32_t)ch;
-        cur.caps_hr = (long)(bh_long32_t)cp;
+        cur.create_hr = (bh_long32_t)ch;
+        cur.caps_hr = (bh_long32_t)cp;
         l += n;
         if (*l == ' ') {
             l++;
