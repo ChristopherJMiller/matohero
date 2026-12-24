@@ -168,8 +168,9 @@ native build. [docs/running.md](docs/running.md) has it all, with the boot timel
 take a screenshot before each key on the save screens, and press Escape there, never Return).
 `tools/playboot.py [--linux] [--exe EXE]` starts a session and boots it to the hub that way (tools/smoke.py's
 boot, each key checked from a screenshot), then leaves it running for you to drive. `tools/playgame run --linux
-[--timeout SECS] [-- ARGS]` runs the Linux build once without a session (a quick check, or a replay with
-`BH_REPLAY_PLAY` set) and prints the log's tail and the exit status; `start --plugins DIR` and `run --plugins DIR`
+[--timeout SECS] [--route FILE] [-- ARGS]` runs the Linux build once without a session (a quick check, a replay
+with `BH_REPLAY_PLAY` set, or with `--route` a route of playgame commands: keys, mouse, shots, pads) and prints
+the log's tail and the exit status; `start --plugins DIR` and `run --plugins DIR`
 point a `BH_PLUGINS=ON` exe at a folder of plugins.
 
 `tools/mcp/playgame_mcp.py` offers the same commands as tools to an MCP client (stdio, standard library only;

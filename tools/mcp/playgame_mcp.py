@@ -14,8 +14,9 @@ playgame's --sound (aloud under Wine) nor stop's --force (only the owner stops a
 Tools: playgame_start, playgame_key, playgame_keys, playgame_hold, playgame_mouse, playgame_pad,
 playgame_shot (the screenshot's path, and the picture itself, scaled to 512 pixels wide when ImageMagick is
 there), playgame_wait, playgame_status, playgame_log, playgame_stop, and playgame_run (one run of the Linux
-build without a session: playgame run --linux). Each takes `linux` (the native Linux build's session, as
-playgame's --linux).
+build without a session: playgame run --linux; with `route`, a list of playgame command lines, the run is driven
+like a session, playgame run --route, and its screenshots come back). Each takes `linux` (the native Linux build's
+session, as playgame's --linux).
 
 Nothing turns it on by itself: an MCP client is configured to start it (CONTRIBUTING.md, "Tools").
 It uses only Python's standard library.
@@ -26,6 +27,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -53,12 +55,18 @@ TOOLS = [
              "args": {"type": "array", "items": {"type": "string"}, "description": "arguments for the game"}})),
     ("playgame_run", "Linux only: run the Linux build once, without a session, on a private Xvfb until the game "
      "exits or timeout seconds pass (default 600); returns the log's tail and the exit status (124: the timeout "
-     "stopped it). Takes no lock: it may run alongside a session.",
+     "stopped it). Takes no lock: it may run alongside a session. With route (playgame command lines: "
+     "[\"wait 60\", \"shot title\", \"key Return\", \"pad attach\", ...]) the run is driven like a session and "
+     "stopped after the last line; its screenshots come back with image=true (default), at most 8.",
      schema({"exe": {"type": "string", "description": "the exe to run (default build-linux/bionicle)"},
              "timeout": {"type": "number", "description": "seconds before the game is stopped (default 600)"},
              "out": {"type": "string", "description": "the run's folder (default the Linux session folder's run/)"},
              "plugins": {"type": "string", "description": "a folder of plugin folders for a BH_PLUGINS=ON exe"},
              "lines": {"type": "integer", "description": "lines of the log to return (default 20)"},
+             "route": {"type": "array", "items": {"type": "string"},
+                       "description": "playgame commands, one a line: key, keys, hold, down, up, mouse, shot, wait, "
+                                      "pad (playgame run --route)"},
+             "image": {"type": "boolean", "default": True, "description": "return the route's screenshots"},
              "args": {"type": "array", "items": {"type": "string"}, "description": "arguments for the game"}})),
     ("playgame_key", "Press one key (xdotool names: Return, Escape, Up, space, KP_0 ...), held 0.3 s or hold s.",
      schema({"key": {"type": "string"}, "hold": {"type": "number"}}, ["key"])),
@@ -109,7 +117,7 @@ def argv_for(name, a):
         return out
     if cmd == "run":
         out = ["run"]
-        for k in ("exe", "timeout", "out", "plugins", "lines"):
+        for k in ("exe", "timeout", "out", "plugins", "lines", "route"):
             if a.get(k) is not None:
                 out += ["--" + k, str(a[k])]
         if a.get("args"):
@@ -166,6 +174,13 @@ def call(name, a):
                                          "(linux=true)"}], True
     if name == "playgame_run" and a.get("timeout") is not None and float(a["timeout"]) <= 0:
         return [{"type": "text", "text": "run needs a timeout above 0 seconds"}], True
+    route = None
+    if name == "playgame_run" and a.get("route"):
+        # The lines go to playgame as a route file, a temporary one.
+        route = tempfile.NamedTemporaryFile("w", prefix="playgame-route-", suffix=".txt", delete=False)
+        route.write("".join(str(l).replace("\n", " ") + "\n" for l in a["route"]))
+        route.close()
+        a = dict(a, route=route.name)
     argv = [sys.executable, str(PLAYGAME)] + (["--linux"] if a.get("linux") else []) + argv_for(name, a)
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     limit = None if name == "playgame_start" else float(a.get("seconds", 0)) + 600
@@ -176,6 +191,9 @@ def call(name, a):
                            stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return [{"type": "text", "text": f"playgame {name} did not return in {limit:.0f} s"}], True
+    finally:
+        if route is not None:
+            os.unlink(route.name)
     text = (r.stdout + r.stderr).strip() or f"(exit {r.returncode})"
     if r.returncode:
         text += f"\n(playgame exit {r.returncode}{': busy' if r.returncode == 75 else ''})"
@@ -184,6 +202,10 @@ def call(name, a):
         path = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
         if path and Path(path).exists():
             content.append(picture(path))
+    if route is not None and a.get("image", True):
+        # The route's shots: playgame prints each one's path on a line of its own.
+        shots = [l.strip() for l in r.stdout.splitlines() if l.strip().endswith(".png") and Path(l.strip()).exists()]
+        content += [picture(s) for s in shots[:8]]
     return content, r.returncode != 0
 
 

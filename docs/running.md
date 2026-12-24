@@ -127,6 +127,20 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   session down on `stop`, when the game exits or crashes, or after `--timeout` minutes (default
   120), so a forgotten session doesn't block other runs for long. Don't wrap it in
   `tools/gamelock`. Always `stop` when done.
+- **A queued start lives as long as its command (replay4, 2026-12-24).** With `--wait` the supervisor queues for
+  the lock only while the `start` command that asked for it still waits. Killed or interrupted while queued
+  (Ctrl-C, `timeout`, its agent's shell gone), `start` starts nothing later: an interrupted one tells its
+  supervisor and prints `playgame: start interrupted (SIGINT): the supervisor (pid N) gave up before it had the
+  lock: no session started`; a killed one's supervisor sees its parent gone within a second and gives up; and a
+  `start` whose own caller (the shell or tool that ran it) has ended stops waiting as if interrupted. Either
+  way supervisor.log and `status` say `gave up: the start that queued this session (pid N) was gone|interrupted
+  before the lock was free; no session started`. A session that had the lock already goes on (the message says
+  so): `stop` it. Before this the supervisor stayed queued and took the lock when it freed: plugv2's killed start
+  ran the Linux build idle at the title for 80 minutes, holding the Linux lock, while s64b's start queued behind
+  it. The queue itself is unchanged (a blocking `flock`; a one-second timer checks the parent). Tested with a
+  private lock folder (`BH_LOCK_DIR`): SIGKILL, SIGTERM, SIGINT and `timeout` on a queued `start --linux --wait`,
+  and a start whose shell ended, then the lock freed: no session, the lock free; a start that kept waiting got its
+  session as before; the same for a Wine start in a stand-in tree.
 - **Sessions have owners (2026-12-23).** `start` records `$PLAYGAME_OWNER`, else the caller's working
   directory, and `status` shows it. `stop` refuses a live session someone else started unless `--force`
   (only for an abandoned one), and `start` exits 75 while another session runs, or with `--wait`
@@ -439,7 +453,7 @@ tools/playgame stop --linux
 For a short check, or a replay driven by environment variables, without a session to start and stop:
 
 ```sh
-tools/playgame run --linux [--exe build-linux/bionicle] [--timeout 600] [--out DIR] [--plugins DIR] [-- ARGS]
+tools/playgame run --linux [--exe build-linux/bionicle] [--timeout 600] [--out DIR] [--plugins DIR] [--route FILE] [-- ARGS]
 BH_REPLAY_PLAY=$PWD/rec.bhr BH_REPLAY_LOG=$PWD/rec.log tools/playgame run --linux --timeout 1500
 ```
 
@@ -459,6 +473,44 @@ lock, Linux or game, and may run while a Linux or Wine session runs (yours or an
 one of your games all the same. Two runs in one folder are refused (exit 75): give the second its own `--out`.
 It replaces the per-unit `xr.sh` scripts (port/deps/run.sh with playgame's environment) of replay1 and replay2;
 port/deps/run.sh stays for its screenshots at fixed times.
+
+**Driven like a session (`--route FILE`, replay4, 2026-12-24).** A run plays a route of playgame commands, so a
+test that needs keys, the mouse, screenshots or pads doesn't wait for the Linux lock:
+
+```sh
+tools/playgame run --linux --timeout 300 --route route.txt          # shots in the run's folder
+BH_REPLAY_RECORD=$PWD/rec.bhr tools/playgame run --linux --route route.txt   # a recording, no session
+tools/replay.py record --linux --run --route route.txt rec.bhr      # the same through replay.py
+```
+
+```
+# route.txt: one playgame command a line, as for tools/replay.py record --route
+wait 60
+shot title
+key Return
+wait 4
+shot menu
+keys "Down Up"
+hold "Up Left" 2
+mouse rel 40 0 5
+pad attach
+wait 3
+pad press 0 a
+```
+
+The lines are checked before the game starts (a line that isn't `key`, `keys`, `hold`, `down`, `up`, `mouse`,
+`shot`, `wait` or `pad`, or has bad arguments, exits 2 with its line number; a leading `tools/playgame` and
+`--linux` are allowed). They run in order on the run's display, each printed with the seconds since the start;
+the game's window gets the focus as in a session, `pad` lines go to the run's own pads FIFO (`BH_PAD_FIFO`; the
+game opens it a few seconds in, so `wait` before the first), shots land in the run's folder (`NAME.png`; a name
+with a `/` is a path), and `wait` returns early if the game ends. After the last line the game is stopped. Exit
+status: 0 the route ran to its end (the game's own status if the game exited during the last line, a final long
+`wait` for a recording with `BH_REPLAY_END`); 3 a line failed (an xdotool error, a pad line before the game opened
+the FIFO) or the game exited before the last line; 124 the timeout; 128+N a crash. Without `--route` a run is as
+before (no pads FIFO, no window focus). The MCP server's `playgame_run` takes `route` as a list of lines and
+returns the route's screenshots. Tested: a recording made through `record --run --route` (the title, Return, the
+main menu, keys, a pad attached and moved, the mouse; 1110 frames) replayed `IDENTICAL` with `play --run`; a bad
+line, the timeout and a pad line before the game was up gave 2, 124 and 3.
 
 ### Smoke route on Linux (`tools/smoke_linux.py`, L4)
 
@@ -518,7 +570,8 @@ Reference recordings to replay: tests/replays/ ([README](../tests/replays/README
 Both port builds record and replay sessions (docs/replay.md): `tools/replay.py record [--linux] [--exe EXE] OUT`
 starts a playgame session that records the keyboard, the mouse and the pads at a fixed step (drive it with playgame, then
 `playgame stop`), `tools/replay.py play [--linux] [--exe EXE] OUT` replays it and reports the first frame whose
-state line differs, and `tools/replay.py compare A B` compares two recordings or replay logs. A recording or a
+state line differs, and `tools/replay.py compare A B` compares two recordings or replay logs. `record --linux --run
+--route FILE OUT` records in one `playgame run --linux --route` (replay4): no session and no lock. A recording or a
 replay skips the movies (the title comes about 50 s after the start), loads in the foreground, and saves nothing;
 without `BH_REPLAY_RECORD`/`BH_REPLAY_PLAY` the game is as before.
 

@@ -180,15 +180,24 @@ created on first use). It first fast-forwards staging to `main` if `main` has mo
 (it refuses if the two have diverged), builds a baseline report if staging has none for its
 HEAD, then squash-merges `worker/<name>` and checks:
 
-1. conflicts and leftover conflict markers;
+1. conflicts and leftover conflict markers (in every tracked text file);
 2. `tools/dupcheck.py` against staging's HEAD (only new problems count);
 3. `tools/build.py` (duplicate symbols fail the link);
-4. reccmp and `tools/regress.py` against the report from before the merge.
+4. reccmp and `tools/regress.py` against the report from before the merge;
+5. `tools/syntax64.py --check` (the 64-bit ratchet).
 
 All pass: it commits on `staging` (message `-m`, or the worker's commit subjects) and
 records the merged tip. Anything fails: it stops and leaves the merge in staging. Fix it
 there and run `tools/workspace.py merge --continue`, or drop it with `--abort`. Nothing is
-resolved automatically; `--no-commit` stops after the checks. Several branches can go
+resolved automatically; `--no-commit` stops after the checks.
+
+What the checks read is what is committed (replay4, 2026-12-24): before checking, `merge` stages staging's
+working tree, every change to a tracked file wherever it is (it lists the files it staged) and new files under
+`src/`, `tools/` and `docs/`, so a fix made in staging goes into the commit without `git add`. Before, only
+`src/`, `tools/` and `docs/` were staged: the integrator's fix in `port/replay/` for a ratchet failure passed
+`--continue`'s checks and was left out of the squash commit (it went in as a commit of its own, 40aeb038). A new
+file anywhere else stops the merge with its name: `git add` it in staging if it belongs to the merge, or remove
+it, then `--continue`. Several branches can go
 through staging before `main` is brought up to it once. Commit on `main` (docs, progress)
 only after that fast-forward, or staging and `main` diverge.
 

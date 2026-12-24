@@ -8,8 +8,10 @@ request conflict, stop and ask.
 
 - **Headless only.** The game runs on a private Xvfb, never on a visible desktop: unset `DISPLAY` and
   `WAYLAND_DISPLAY` for every game run. Use `tools/playgame` (both builds), `tools/smoke.py`,
-  `tools/smoke_linux.py`, `tools/replay.py`, or for a short Linux check `tools/playgame run --linux
-  [--timeout SECS] [-- ARGS]` (one run, no session, nothing left running; it takes no lock).
+  `tools/smoke_linux.py`, `tools/replay.py`, or for a Linux check `tools/playgame run --linux
+  [--timeout SECS] [--route FILE] [-- ARGS]` (one run, no session, nothing left running; it takes no lock;
+  `--route` drives it with playgame commands, keys, mouse, shots and pads, so a busy Linux lock needn't hold
+  you up).
 - **Software rendering only.** Never use or probe a GPU: no GPU tools, no other Vulkan or OpenGL driver than
   llvmpipe and lavapipe, which playgame and rungame set up. A new tool that starts Wine (even the compiler) or a
   GL or Vulkan program calls `softgpu.apply()` (tools/softgpu.py) or sources tools/softgpu.sh first. Never play
@@ -17,7 +19,8 @@ request conflict, stop and ask.
 - **Set `PLAYGAME_OWNER`** to your name for every playgame command, and for Linux runs `BH_PLAY_DIR` to a
   folder of your own. In a workspace (`tools/workspace.py`) playgame defaults them to the workspace's name and
   its `build/scratch/NAME/play-linux`. Start with `start --wait`: it queues behind the session that holds the
-  lock (the game lock for Wine, the `linux` lock for the Linux build). One game of yours at a time.
+  lock (the game lock for Wine, the `linux` lock for the Linux build), for as long as the command waits (killed
+  or interrupted while queued, it starts nothing later). One game of yours at a time.
 - **Stop only your own session.** Always `tools/playgame stop` when done. Never stop a session you didn't start;
   never use `stop --force`.
 - **Never save in the shared Wine prefix.** Its save folder must hold only `nuconfig.txt`. On the save screen

@@ -10,6 +10,7 @@ plugin hook macros are (MSVC exact 6282 -> 6282 with them).
 # Linux (set BH_PLAY_DIR to a folder of your own); the Wine session the same without --linux, --exe build-clang/Bionicle.exe
 tools/replay.py record --linux OUT.bhr            # then drive it with tools/playgame --linux ...; playgame stop ends it
 tools/replay.py record --linux --route R.txt OUT.bhr   # or R.txt's playgame commands, one a line
+tools/replay.py record --linux --run --route R.txt OUT.bhr   # the same in one playgame run: no session, no lock
 tools/replay.py play --linux OUT.bhr              # replay; RESULT and the first frame whose state line differs
 tools/replay.py compare A B                       # two recordings or replay logs (two runs, two builds)
 tools/replay.py refresh --linux REC OUT           # REC's inputs with the state lines of a replay on this build
@@ -47,6 +48,8 @@ any of these variables the game runs as without the harness: each seam is a load
 | Saves to the null device | `saveloadASSave` (saveload.c): `BH_REPLAY_SAVE_PATH` on both files' paths, `BH_REPLAY_LIVE(createslotfolder(...))` | a replay that goes wrong on the save screen writes nothing (under Wine the prefix's save folder must stay empty) |
 | Save status clock (replay3) | `saveloadASLoad`, `saveloadASSave`, `saveloadASCallEachFrame` (saveload.c): `BH_REPLAY_TICKS(GetTickCount())` | the status goes back to idle (1) a second after a load or a save by the wall clock, and the save and load screens wait for it; with the frames so far at the fixed step in its place it is always the same frame (31 frames after, at 30 Hz) |
 | Music streams settled | `SoundQueue::GetStatus` (nusound.cpp): `bh_queue_settle`, under `#if BH_REPLAY` with the per-stream counts in `SendCommand` and `Run` | each stereo stream's queue does its commands (open, seek, fill) on its own thread, and a cutscene with streamed audio waits for that seek: the frame it starts on followed the thread's speed (wine2, Results) |
+| Sample voices settled (replay4) | `SetVoice` and `UpdateVoices` (nusound.cpp): `bh_voice_status` after each `GetStatus`, `bh_voice_played` after `Play`, a reset in `AllocateVoice`, under `#if BH_REPLAY`; the loops' clock `BH_REPLAY_TICKS(timeGetTime())` | a safety margin: the status follows the mixer in real time, though the game's logic never reads it ("Real time and threads") |
+| Mappings.dat noted (replay4) | `PC_INPUT_RUNTIME::ReadConfiguration` (pcapi.cpp): `BH_REPLAY_MAPPINGS` on the file the game opened | custom bindings change what the recorded keys and pads do ("Pads") |
 | Read-only views of the generators' static state | `bh_replay_qrand_seed` (gamesys.cpp), `bh_replay_nurand` (nurand.c), `bh_replay_debris_seed` (debris.c), each at the end of its file under `#if BH_REPLAY` | for the state line and the seed |
 
 The input seams are at the device reads themselves, below everything that reads input: `NuPadUpdatePads` ->
@@ -83,6 +86,7 @@ build clang i686-linux-gnu, clang 21.1.8
 step 30
 seed 0
 settings nobgload movies=off pads=on saves=null
+mappings none                   the user folder's Mappings.dat: none, or "N bytes fnv1a H" (since replay4)
 start
 E end                           the joystick enumeration at start (none here; "Pads", below)
 K 1c=80                         the keyboard: the bytes that aren't 0 (scan code=value)
@@ -129,7 +133,22 @@ exe under Wine, which has none. Not recorded: what the game doesn't look at (the
 succeed), the XInput packet number, force feedback (the game sets none). The pads' bindings are the game's own
 configurations (`PcStaticInputConfigs`, found by product ID: an XInput pad is the 360 pad's) unless the user
 folder has a Mappings.dat (the controls screen's Accept writes one); a replay must have the same, which in
-playgame's Linux sessions and the Wine prefix is none.
+playgame's Linux sessions and runs and the Wine prefix is none.
+
+**Mappings.dat (replay4).** A recording notes the user folder's Mappings.dat in its header, where the game reads it
+(`ReadConfiguration`, at the input's setup, before the first input line): `mappings none`, or `mappings N bytes
+fnv1a H` (its size and FNV-1a hash). With one present the game prints `replay: warning: recording with a
+Mappings.dat in the user folder (...)` to its log, and `tools/replay.py record` repeats it from the header. A
+replay compares this machine's file with the note and warns (stderr and the replay log's `#` lines, which
+`tools/replay.py play` prints) when they differ: another file, a file where the recording had none, none where it
+had one; a recording from before the note (hub1, whub2, pad1: made in playgame's user folders, without one) warns
+only when this machine has one. Nothing is refused: the replay goes on, and its first difference shows what the
+bindings changed. (So that the note can go in the header, a recording's `start` line is written just before its
+first input line, not at boot.) Tested on the Linux build with a Mappings.dat that binds nothing (`VPAM`, version 4,
+no records: the game reads it and binds as without one): recorded with it, the header said `mappings 8 bytes fnv1a
+89564bcd` and both warnings came; replayed without it, with the same file and with another (version 5, which the
+game ignores), each 450 frames `IDENTICAL`, with the warning for none and for the other file and none for the same
+one; hub1 and a new `mappings none` recording replayed with the file warned ("no note of one", "made without one").
 
 Version 1 recordings (hub1, whub2) have no pad lines and replay as they were made, with no pads: none
 enumerated, XInput answering ERROR_DEVICE_NOT_CONNECTED, device changes left alone (as replay1's seams did).
@@ -150,7 +169,7 @@ What could make a frame depend on more than the recording's input, and what the 
 | Device arrival | `WM_DEVICECHANGE` | yes: the rescan schedule | the recording's R lines (replay3) |
 | Window focus | `WM_ACTIVATE`: `pc_app_active` | yes: an inactive window zeroes the pads and stops `NuFrameEnd`; `AllocateVoice` refuses | active in both modes (replay1) |
 | The movie player | dsplay_bink.cpp: `QueryPerformanceCounter`, `cbPlayVideo` | yes: the callback reads the keyboard and the pads at the movie's pace | no movies (replay1) |
-| The sample voices' DirectSound status | nusound.cpp: `SetVoice` (`GetStatus`: start the voice unless it plays), `UpdateVoices` (`GetStatus`: stop the one-shots that have ended, fade the loops held longer than their hold time by `timeGetTime`, with the measured `last_frame_time`) | no (below) | left as it is |
+| The sample voices' DirectSound status | nusound.cpp: `SetVoice` (`GetStatus`: start the voice unless it plays), `UpdateVoices` (`GetStatus`: stop the one-shots that have ended, fade the loops held longer than their hold time by `timeGetTime`, with the measured `last_frame_time`) | no (below) | settled (replay4, below) |
 | The sample loader thread | nusound.cpp: `PCSoundSampleWorker` loads and unloads the requested samples and sets each one's `valid_byte` | no: a sample not loaded yet only means that `NuSoundPlay*` plays nothing | left as it is |
 | The PC frame timer | `PCDISPLAY::UpdateFrameTimer` | no: run once at start (`ResetFrameTimer`), and `frame_time`/`frame_rate` are never read | - |
 | The time bars | nutimebar.c | no: a debug display | - |
@@ -169,6 +188,21 @@ the game's heap). The one value of the sound layer the game reads is the stereo 
 which wine2 settled; a stream's status changes only by its commands (a non-looping stream plays silence after
 its end and stays "playing"), except on a read error. The replays below agree on every frame across Wine's
 DirectSound and the Linux build's mixer (SDL's dummy driver), whose voices end at other times.
+
+**Settled all the same (replay4).** The maintainer wanted the voices settled as a safety margin. While recording
+or replaying, the status `SetVoice` and `UpdateVoices` read is the one a mixer in step with the fixed step would
+give: `bh_voice_played` notes, at each `Play`, the frame clock (`bh_replay_ticks`: the frames so far at the fixed
+step, in ms), the buffer and its length (`GetCaps`' bytes over `GetFormat`'s block size times `GetFrequency`); a
+one-shot then plays for that length on the frame clock and has ended after it, a looping voice plays until it is
+stopped, and a voice `AllocateVoice` has just given out has not started. The loops' hold time
+(`PCSoundUpdateClock`, `timeGetTime` in `UpdateVoices`) runs on the frame clock too (`BH_REPLAY_TICKS`), and the
+fade's `last_frame_time` was the fixed step already. So which voices are free, and so whether a later sound is
+heard, no longer depends on the machine's speed, on Wine's DirectSound or the Linux build's mixer. The real
+buffers still play as the mixer plays them: in a replay that runs faster than real time a one-shot can be stopped
+before it has been heard to its end, and in one that runs slower it is stopped late (a muted test hears neither).
+Without the harness's variables nothing changes, and the MSVC build doesn't see the seams. Still left as it is:
+the sample loader thread (whether a sample is loaded when the game first plays it), which only decides whether a
+sound is heard.
 
 ## Results
 
@@ -312,6 +346,25 @@ from a script that steered with the state lines' positions (the hub's route from
 makes a new DirectInput device for a joystick that is already there (the J lines' IDs 0, 1, 2: three rescans after
 it arrived), the game's own behaviour, which the recording keeps. The title ignored the pad's first button press,
 at frame 441 (the rescan had found the pad at about 410); the next one, at about 1140, took.
+
+### Sample voices and Mappings.dat, replay4
+
+The Linux build of worker/replay4 (main dd7a6f86 with the sample voices settled and the Mappings.dat note), the
+replays run with `tools/replay.py play --linux --run`, each next to main's Linux build of dd7a6f86 run the same way
+just after it:
+
+| Recording | worker/replay4 | main dd7a6f86 |
+|---|---|---|
+| hub1 | identical on all 9142 frames, 496 s | identical, 410 s |
+| pad1 | identical on all 5859 frames, 360 s | identical, 346 s |
+| whub2 | identical on all 21870 frames, 907 s (an earlier run: 1036 s) | identical, 644 s |
+
+None warned about a Mappings.dat (playgame's run folders have none). The speed cost isn't settled: the machine's
+load average was 16 to 25 throughout (other builds and replays), and worker/replay4's run went first in each pair,
+so the wall times are no measure; that worker/replay4 was slower in all three pairs (+21 %, +4 %, +41 %) is worth a
+CPU-time comparison on a quiet machine. By what the seams do it should be small: per frame `UpdateVoices`
+compares 64 voices with the table (a lookup and a subtraction each), and each `Play` reads the buffer's caps,
+format and frequency (three calls under the mixer's lock).
 
 ## The game's own recorder
 

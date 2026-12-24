@@ -462,6 +462,7 @@ void PC_INPUT_RUNTIME::ReadConfiguration(PC_INPUT_CONFIG *records, const char *d
     NuStrCpy(filename, (char *)directory);
     NuStrCat(filename, "Mappings.dat");
     s = PCBuildUserFilePath(filename, "", 0, "rb");
+    BH_REPLAY_MAPPINGS(s);
     if (s != NULL) {
         fseek(s, 0, SEEK_END);
         from = (int)ftell(s);

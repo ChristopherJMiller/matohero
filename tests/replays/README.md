@@ -38,8 +38,15 @@ session exactly. A difference prints the first frame whose state line differs an
 stops 30 frames later (`--after -1` goes on to the end). `tools/replay.py compare A B` compares two logs, for
 example the same recording replayed on two builds.
 
-Two notes:
+Three notes:
 
+- **Custom controller bindings (Mappings.dat).** The game binds keys and pads through the user folder's
+  Mappings.dat when there is one (the controls screen's Accept writes it). A replay warns, without stopping,
+  when the replaying machine's user folder has one that the recording didn't note (`replay: warning: this
+  machine's user folder has a Mappings.dat ...`, also in the replay log): these recordings were made without
+  one, and playgame's Linux sessions and runs and the Wine prefix have none, so a warning means a user folder of
+  your own (`start --linux --saves DIR`, say). Since replay4 a new recording notes the file in its header
+  (docs/replay.md, "Pads").
 - **hub1's state lines were refreshed** (`tools/replay.py refresh`, below) on 2026-12-24, after two deliberate
   changes to the Linux build (MSVC's `rand()`, and the construction prompts' fix; docs/linux.md 1.19) had made
   the original lines differ from frame 7447 (the debris generator's seed); the inputs are the original
@@ -65,5 +72,7 @@ on both builds before committing it: it must be `IDENTICAL` on each.
 
 ## Making a new one
 
-`tools/replay.py record` (docs/replay.md), then `xz -9` the file. Keep a recording to what it needs to cover;
-note here what it covers and which build made it.
+`tools/replay.py record` (docs/replay.md), then `xz -9` the file (`record --linux --run --route FILE` records
+without a session: no Linux lock). Keep a recording to what it needs to cover; note here what it covers and which
+build made it. Record without a Mappings.dat in the user folder (playgame's sessions and runs have none): its header
+should say `mappings none`, and `record` warns when it doesn't.

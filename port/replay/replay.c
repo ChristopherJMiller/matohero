@@ -21,7 +21,8 @@
  * text: a header (the build, the step, the seed, the settings), then per frame the input lines the game read (K
  * keyboard, M mouse; the pads: E enumerated devices, C and X XInput's capabilities and state, J a DirectInput
  * joystick's calls, R a device change) and the frame's F line (the state, state.cpp). Version 1 recordings (no
- * pads) replay as they were made: without pads. */
+ * pads) replay as they were made: without pads. Since replay4 the header also notes the user folder's Mappings.dat
+ * ("mappings none" or its size and hash; bh_replay_mappings), and a replay warns on another one. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -82,6 +83,11 @@ static unsigned int seed;
 static unsigned int end_frame;
 static int after = 30;
 static int version;      /* the recording's (replay), VERSION (recording) */
+static int start_pending; /* recording: the header is open, "start" not written yet (begin) */
+/* The user folder's Mappings.dat (replay4): recording, written in the header ("mappings none", "mappings N bytes
+ * fnv1a H"); replaying, the recording's note ("" when it has none: made before replay4). */
+static char mappings_note[128];
+static int mappings_done;
 
 /* Replay: one line of lookahead, the last mouse state (kept when the recording has none), the findings. */
 static char pending[LINE_MAX_LEN];
@@ -103,9 +109,19 @@ static void say(const char *fmt, const char *a, unsigned int n) {
     }
 }
 
+/* Recording: the header ends ("start") just before the first line of the session itself, so that what the game reads
+ * before it (the user folder's Mappings.dat, at the input's setup) can still go in it. */
+static void begin(void) {
+    if (start_pending) {
+        start_pending = 0;
+        fprintf(rec, "start\n");
+    }
+}
+
 static void finish(int code) {
     if (rec != NULL) {
         if (bh_replay_mode == 1) {
+            begin();
             fprintf(rec, "end %u\n", frame);
         }
         fclose(rec);
@@ -214,6 +230,7 @@ const char *bh_replay_take(char c, const char *what) {
 /* Recording: an input line (pads.cpp's). */
 void bh_replay_put(const char *line) {
     if (bh_replay_mode == 1 && rec != NULL) {
+        begin();
         fprintf(rec, "%s\n", line);
     }
 }
@@ -226,6 +243,7 @@ void bh_replay_keyboard(char *keys) {
 
     pc_app_active = 1;
     if (bh_replay_mode == 1) {
+        begin();
         pos = snprintf(line, sizeof(line), "K");
         for (i = 0; i < 256; i++) {
             if (keys[i] != 0) {
@@ -256,6 +274,7 @@ void bh_replay_mouse(unsigned char *state) {
 
     pc_app_active = 1;
     if (bh_replay_mode == 1) {
+        begin();
         memcpy(&x, state, 4);
         memcpy(&y, state + 4, 4);
         memcpy(&z, state + 8, 4);
@@ -290,6 +309,72 @@ unsigned int bh_replay_ticks(void) {
     return frame * 1000u / step_hz; /* 32 bits: 39 hours at 30 Hz */
 }
 
+/* What a Mappings.dat is: "none", or its size and FNV-1a hash. Reads FILE to its end and puts it back at the start
+ * (the game seeks it itself next). */
+static void mappings_describe(FILE *f, char *out, size_t cap) {
+    unsigned int h = 2166136261u;
+    unsigned long size = 0;
+    int c;
+
+    if (f == NULL) {
+        snprintf(out, cap, "none");
+        return;
+    }
+    fseek(f, 0, SEEK_SET);
+    while ((c = getc(f)) != EOF) {
+        h = (h ^ (unsigned char)c) * 16777619u;
+        size++;
+    }
+    clearerr(f);
+    fseek(f, 0, SEEK_SET);
+    snprintf(out, cap, "%lu bytes fnv1a %08x", size, h);
+}
+
+/* PC_INPUT_RUNTIME::ReadConfiguration has opened the user folder's Mappings.dat (FILE, NULL if there is none): the
+ * bindings the keys and the pads go through (docs/replay.md, "Pads"). A recording notes it in its header and warns
+ * when there is one; a replay warns when this machine's isn't the recording's. Neither refuses. */
+void bh_replay_mappings(void *file) {
+    char here[128];
+    char msg[LINE_MAX_LEN];
+
+    if (mappings_done) {
+        return; /* read once, at the input's setup */
+    }
+    mappings_done = 1;
+    mappings_describe((FILE *)file, here, sizeof(here));
+    if (bh_replay_mode == 1) {
+        if (start_pending) {
+            fprintf(rec, "mappings %s\n", here);
+        } else {
+            fprintf(rec, "# mappings %s (read after the session began)\n", here); /* not the header's: a comment */
+        }
+        if (file != NULL) {
+            snprintf(msg, sizeof(msg), "warning: recording with a Mappings.dat in the user folder (%s): custom "
+                     "controller bindings; a replay needs the same file (the recording's header notes it)", here);
+            say("%s", msg, 0);
+        }
+        return;
+    }
+    if (mappings_note[0] != '\0' && strcmp(mappings_note, here) == 0) {
+        return;
+    }
+    if (mappings_note[0] == '\0' || strcmp(mappings_note, "none") == 0) {
+        if (file == NULL) {
+            return; /* none here, and none recorded (or a recording from before the note: made without one) */
+        }
+        snprintf(msg, sizeof(msg), "warning: this machine's user folder has a Mappings.dat (%s) and the recording %s: "
+                 "its bindings may change what the recorded keys and pads do", here,
+                 mappings_note[0] == '\0' ? "has no note of one (made before replay4)" : "was made without one");
+    } else if (file == NULL) {
+        snprintf(msg, sizeof(msg), "warning: the recording was made with a Mappings.dat (%s) and this machine's user "
+                 "folder has none: the recorded keys and pads may do other things here", mappings_note);
+    } else {
+        snprintf(msg, sizeof(msg), "warning: this machine's Mappings.dat (%s) is not the recording's (%s): its bindings "
+                 "may change what the recorded keys and pads do", here, mappings_note);
+    }
+    say("%s", msg, 0);
+}
+
 void bh_replay_frame_end(void) {
     char state[LINE_MAX_LEN];
     char line[LINE_MAX_LEN];
@@ -314,6 +399,7 @@ void bh_replay_frame_end(void) {
         fflush(logf_);
     }
     if (bh_replay_mode == 1) {
+        begin();
         fprintf(rec, "%s\n", line);
         fflush(rec);
         if (end_frame != 0 && frame >= end_frame) {
@@ -381,6 +467,9 @@ static int read_header(const char *path) {
         if (version >= 2 && strncmp(line, "settings ", 9) == 0) {
             bh_replay_pads = strstr(line, " pads=on") != NULL ? 2 : 0;
         }
+        if (strncmp(line, "mappings ", 9) == 0) {
+            snprintf(mappings_note, sizeof(mappings_note), "%s", line + 9);
+        }
         if (logf_ != NULL) {
             fprintf(logf_, "# recording: %s\n", line);
         }
@@ -436,7 +525,7 @@ static void boot(void) {
         version = VERSION;
         bh_replay_pads = env_uint("BH_REPLAY_PADS", 1) != 0 ? 1 : 0;
         write_header(rec);
-        fprintf(rec, "start\n");
+        start_pending = 1; /* "start" goes in before the first input line (begin): the header can take the mappings */
         fflush(rec);
         if (logf_ != NULL) {
             fprintf(logf_, "BHREPLAY-LOG %d\nrecord %s\n", VERSION, record);

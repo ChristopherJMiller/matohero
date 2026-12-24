@@ -325,6 +325,55 @@ static void bh_queue_settle(SoundQueue *q) {
     fprintf(stderr, "replay: stream %d's queue still busy after 5 s (%d of %d commands done)\n", i,
             __atomic_load_n(&bh_queue_done[i], __ATOMIC_ACQUIRE), __atomic_load_n(&bh_queue_sent[i], __ATOMIC_ACQUIRE));
 }
+
+/* The sample voices (docs/replay.md, "Real time and threads"; replay4): a voice's DirectSound status follows the
+ * mixer, which plays in real time (a one-shot ends when the mixer has played it, Wine's DirectSound or the Linux
+ * build's mixer), and the loops' hold time is timeGetTime's. The game's logic never reads either (replay3), but
+ * while recording or replaying the status SetVoice and UpdateVoices read is the one a mixer in step with the fixed
+ * step would give, and the hold time runs on the frames' clock (bh_replay_ticks, as BH_REPLAY_TICKS): a voice plays
+ * from its Play for its length at its frequency, a looping one until it is stopped, and one not started (a voice
+ * AllocateVoice has just given out) is stopped. Kept outside the class (its layout is the original's), per voice. */
+static IDirectSoundBuffer *bh_voice_buffer[64]; /* the buffer the game started in the voice; NULL: not started */
+static unsigned int bh_voice_start[64];         /* when, bh_replay_ticks() */
+static unsigned int bh_voice_length[64];        /* how long it plays, ms; looping: until stopped */
+static int bh_voice_looping[64];
+
+static void bh_voice_played(int voice_id, IDirectSoundBuffer *buf, DWORD flags) {
+    DSBCAPS caps;
+    union {
+        WAVEFORMATEX wfx;
+        char room[64];
+    } format;
+    DWORD frequency = 0;
+    unsigned long long per_second = 0;
+
+    bh_voice_buffer[voice_id] = buf;
+    bh_voice_start[voice_id] = bh_replay_ticks();
+    bh_voice_looping[voice_id] = (flags & DSBPLAY_LOOPING) != 0;
+    bh_voice_length[voice_id] = 0;
+    memset(&caps, 0, sizeof(caps));
+    caps.dwSize = sizeof(caps);
+    memset(&format, 0, sizeof(format));
+    if (buf->GetCaps(&caps) >= 0 && buf->GetFormat(&format.wfx, sizeof(format), NULL) >= 0 && format.wfx.nBlockAlign) {
+        if (buf->GetFrequency(&frequency) < 0 || frequency == 0) {
+            frequency = format.wfx.nSamplesPerSec;
+        }
+        per_second = (unsigned long long)frequency * format.wfx.nBlockAlign;
+    }
+    if (per_second != 0) {
+        bh_voice_length[voice_id] = (unsigned int)((unsigned long long)caps.dwBufferBytes * 1000u / per_second);
+    }
+}
+
+static void bh_voice_status(int voice_id, IDirectSoundBuffer *buf, DWORD *status) {
+    if (buf == NULL || bh_voice_buffer[voice_id] != buf) {
+        *status = 0;
+    } else if (bh_voice_looping[voice_id]) {
+        *status = DSBSTATUS_PLAYING | DSBSTATUS_LOOPING;
+    } else {
+        *status = bh_replay_ticks() - bh_voice_start[voice_id] < bh_voice_length[voice_id] ? DSBSTATUS_PLAYING : 0;
+    }
+}
 #endif
 // GLOBAL: BIONICLE 0x34d6330
 int PCSoundStartedOneShotCount;
@@ -582,6 +631,9 @@ int SoundVoiceManagerPC::AllocateVoice(int sample_id, int bank) {
             if (result < 0) {
                 return -1;
             }
+#if BH_REPLAY
+            bh_voice_buffer[voice_id] = NULL; /* a new voice: not started */
+#endif
             voices[voice_id].sample_id = sample_id;
             voices[voice_id].sample = &samples[sample_id];
             active_count++;
@@ -612,8 +664,18 @@ void SoundVoiceManagerPC::SetVoice(int voice_id, bool spatial, float volume, int
     }
     v->SetVolume(level);
     voices[voice_id].voice->GetStatus(&status);
+#if BH_REPLAY
+    if (bh_replay_mode) {
+        bh_voice_status(voice_id, voices[voice_id].voice, &status);
+    }
+#endif
     if ((status & 1) == 0) {
         voices[voice_id].voice->Play(0, 0, voices[voice_id].is_spatial);
+#if BH_REPLAY
+        if (bh_replay_mode) {
+            bh_voice_played(voice_id, voices[voice_id].voice, voices[voice_id].is_spatial);
+        }
+#endif
     }
 }
 
@@ -1105,12 +1167,17 @@ void SoundVoiceManagerPC::UpdateVoices(void) {
 
     PCSoundLoopVoiceCount = 0;
     PCSoundOneShotVoiceCount = 0;
-    PCSoundUpdateClock = timeGetTime() & 0x7fffffff;
+    PCSoundUpdateClock = BH_REPLAY_TICKS(timeGetTime()) & 0x7fffffff;
     for (i = 0x20; i < 0x40; i++) {
         buf = voices[i].voice;
         if (buf != NULL) {
             PCSoundLoopVoiceCount++;
             buf->GetStatus(&status);
+#if BH_REPLAY
+            if (bh_replay_mode) {
+                bh_voice_status(i, buf, &status);
+            }
+#endif
             if (voices[i].sound_key != 0 && (status & DSBSTATUS_LOOPING) != 0) {
                 elapsed = PCSoundUpdateClock - voices[i].clock;
                 if (elapsed < 0) {
@@ -1142,6 +1209,11 @@ void SoundVoiceManagerPC::UpdateVoices(void) {
         if (buf != NULL) {
             PCSoundOneShotVoiceCount++;
             buf->GetStatus(&status);
+#if BH_REPLAY
+            if (bh_replay_mode) {
+                bh_voice_status(i, buf, &status);
+            }
+#endif
             if ((status & DSBSTATUS_PLAYING) == 0) {
                 StopVoice(i);
             }

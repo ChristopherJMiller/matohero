@@ -6,8 +6,8 @@
   tools/playgame start --linux [--exe build-linux/bionicle] [--deps DIR] [...]
                                          the native Linux build (below); then --linux on
                                          every command
-  tools/playgame run --linux [--exe EXE] [--timeout SECS] [--out DIR] [--plugins DIR] [-- GAME ARGS]
-                                         one run of the Linux build, no session (below)
+  tools/playgame run --linux [--exe EXE] [--timeout SECS] [--out DIR] [--plugins DIR] [--route FILE]
+                       [-- GAME ARGS]    one run of the Linux build, no session (below)
   tools/playgame key KEY [HOLD]          press one key, held HOLD seconds (default 0.3)
   tools/playgame keys "K1 K2:HOLD wait:SECS K3 ..." [--gap SECS]
                                          press keys in order (gap 0.5 s after each)
@@ -72,6 +72,19 @@ a session (its own folder, display and exe copy; run/game is only read), so it t
 alongside a Linux or Wine session; a second run in the same folder is refused (75). The environment
 passes through to the game (BH_REPLAY_PLAY, BH_NUCONFIG, ...). Exit status: the game's own; 124 the
 timeout stopped it; 128+N it died of signal N; 2 it could not start; 75 the folder is busy.
+
+A run driven like a session, `run --linux --route FILE`: FILE's lines are playgame commands, one a line (key,
+keys, hold, down, up, mouse, shot, wait, pad; blank lines and # comments skipped; as tools/replay.py record's
+--route), checked before the game starts. They run in order on the run's display once the game is up (the window
+gets the focus as in a session; `pad` lines go to the run's own pads FIFO, so attach first, after a wait), shots go
+to the run's folder, `wait` returns early if the game ends, and the game is stopped after the last line. So a test
+needs no session, and no Linux lock, to play a route. Exit status: 0 the route ran to its end (the game's own if it
+exited during the last line's wait); 3 a line failed, or the game exited before the last line; 124 and 128+N as
+above.
+
+--wait (start): the supervisor queues for the lock only while its start command waits for it: a start killed or
+interrupted while queued (Ctrl-C, timeout, its shell gone) starts nothing later; it says so in supervisor.log and in
+`status` (one that had the lock already goes on: `stop` it).
 """
 import argparse
 import fcntl
@@ -196,7 +209,12 @@ def alive(pid):
         return True
 
 
+RUN_SESSION = None  # run --route: the run's state (display, window), in place of a session's
+
+
 def session_or_die():
+    if RUN_SESSION is not None:
+        return RUN_SESSION
     s = load_session()
     if not s or not alive(s.get("supervisor")):
         die("no session running (tools/playgame start)")
@@ -294,6 +312,69 @@ def mute_on(log):
     return node, {"PULSE_SINK": name}
 
 
+class ClientGone(Exception):
+    """The `start` that queued this supervisor has gone (take_lock)."""
+
+
+def take_lock(fd, args, log, inherited=False):
+    """The session's lock on FD (the game lock or the Linux lock). Without --wait: now or never (BlockingIOError).
+    With --wait: queue for it, but only while the `start` command that asked for this session (its client, --client
+    PID: this process's parent) waits for it. If the client is gone before the lock is ours (Ctrl-C, `timeout`, its
+    shell ended), raise ClientGone: a session nobody waits for must not start later on its own (replay4, 2026-12-24;
+    plugv2's killed start took the Linux lock an hour later and held it 80 minutes at the title). The queue stays
+    flock's own (a blocking flock, so other waiters keep their chances): a timer's signal looks at the client every
+    second, and the client's SIGUSR1 (sent when it is interrupted) ends the wait at once."""
+    signal.signal(signal.SIGUSR1, signal.SIG_IGN)  # an interrupted client's word counts only while queued (below)
+    if not args.wait:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return
+    if not args.client or inherited:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return
+
+    def gone():
+        return os.getppid() != args.client  # the client is the parent: a gone parent's child is reparented
+
+    def check(sig, frm):
+        if sig == signal.SIGUSR1 or gone():
+            raise ClientGone("interrupted" if sig == signal.SIGUSR1 else "gone")
+    signal.signal(signal.SIGUSR1, check)
+    signal.signal(signal.SIGALRM, check)
+    try:
+        if gone():
+            raise ClientGone("gone")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            log(f"supervisor pid {os.getpid()}: queued for the lock while its start (pid {args.client}) waits")
+            signal.setitimer(signal.ITIMER_REAL, 1, 1)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.signal(signal.SIGUSR1, signal.SIG_IGN)  # from here on the session runs, its start gone or not
+        if gone():  # it went in the last second
+            raise ClientGone("gone")
+    except ClientGone:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGUSR1, signal.SIG_IGN)
+        fcntl.flock(fd, fcntl.LOCK_UN)  # if it was ours already (never an inherited fd's: above)
+        raise
+
+
+def gave_up(args, why, log):
+    """The supervisor's client went before the lock was free: say so in the log and, unless another start has written
+    the folder's session.json meanwhile, in the session's state (`status` shows it)."""
+    msg = (f"gave up: the start that queued this session (pid {args.client}) was {why} before the lock was free; "
+           "no session started")
+    log(msg)
+    try:
+        fd = os.open(SESSION, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except OSError:
+        return  # another start's session.json: leave it
+    with os.fdopen(fd, "w") as f:
+        f.write(json.dumps({"state": "ended", "why": msg, "exe": args.exe, "owner": args.owner}))
+
+
 def supervise(args):
     PLAY.mkdir(parents=True, exist_ok=True)
     logf = open(SUPLOG, "a", buffering=1)
@@ -311,14 +392,18 @@ def supervise(args):
                 fd = int(inh)
         except OSError:
             fd = None
+    inherited = fd is not None
     if fd is None:
         fd = os.open(LOCKFILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | (0 if args.wait else fcntl.LOCK_NB))
+        take_lock(fd, args, log, inherited)
     except BlockingIOError:
         holder = LOCKFILE.read_text().strip()
         SESSION.write_text(json.dumps({"state": "busy", "holder": holder}))
         log("busy: " + holder)
+        return 75
+    except ClientGone as e:
+        gave_up(args, str(e), log)
         return 75
     with open(LOCKFILE, "w") as f:
         f.write(f"pid {os.getpid()} since {time.strftime('%F %T')} in {os.getcwd()}: tools/playgame start "
@@ -562,11 +647,15 @@ def supervise_linux(args):
     LOCKDIR.mkdir(parents=True, exist_ok=True)
     fd = os.open(LINUX_LOCKFILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | (0 if args.wait else fcntl.LOCK_NB))
+        take_lock(fd, args, log)
     except BlockingIOError:
         holder = LINUX_LOCKFILE.read_text().strip()
         SESSION.write_text(json.dumps({"state": "busy", "holder": holder}))
         log("busy: " + holder)
+        os.close(fd)
+        return 75
+    except ClientGone as e:
+        gave_up(args, str(e), log)
         os.close(fd)
         return 75
     with open(LINUX_LOCKFILE, "w") as f:
@@ -763,7 +852,69 @@ def start_gate(args, what):
             told = True
         if time.time() > deadline:
             die(f"the {what} session of {s.get('owner')} did not end in 24 h", 75)
+        check_caller()
         time.sleep(2)
+
+
+CLIENT = {"sup": None, "ppid": None}  # start: the supervisor this command started; who ran this command
+
+
+class Interrupted(Exception):
+    """start: a signal (Ctrl-C, timeout's SIGTERM, the shell's SIGHUP) while the command waits."""
+
+
+def start_signals():
+    """start: a signal while this command waits ends it through start_interrupted (main)."""
+    def on_signal(sig, frm):
+        raise Interrupted(sig)
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, on_signal)
+    CLIENT["ppid"] = os.getppid()
+
+
+def check_caller():
+    """start, while it waits: the process that ran this command (a shell, a tool) has ended, so nobody waits for
+    the session any more: end as if interrupted (0: no signal)."""
+    if CLIENT["ppid"] not in (None, 1) and os.getppid() != CLIENT["ppid"]:
+        raise Interrupted(0)
+
+
+def start_interrupted(sig):
+    """The start was interrupted. A supervisor still queued for the lock is told (SIGUSR1) and gives up, starting
+    nothing (it also gives up by itself within a second when this command is killed outright: take_lock); one that
+    had the lock already goes on, and is left to `stop`. Says which, and exits 128+SIG."""
+    for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(s, signal.SIG_IGN)
+    name = signal.Signals(sig).name if sig else f"its caller, pid {CLIENT['ppid']}, has ended"
+    sup = CLIENT["sup"]
+    if sup is None:
+        msg = "nothing was started"
+    else:
+        if sup.poll() is None:
+            try:
+                os.kill(sup.pid, signal.SIGUSR1)
+            except ProcessLookupError:
+                pass
+        end, s = time.time() + 10, None
+        while time.time() < end and sup.poll() is None:
+            s = load_session()
+            if s and s.get("supervisor") == sup.pid and s.get("state") in ("starting", "running"):
+                break
+            time.sleep(0.1)
+        s = load_session()
+        if sup.poll() is not None:
+            msg = (f"the supervisor (pid {sup.pid}) gave up before it had the lock: no session started"
+                   if s and "gave up" in str(s.get("why")) or sup.returncode in (75, -signal.SIGUSR1) else
+                   f"the supervisor (pid {sup.pid}) has ended ({sup.returncode}); see {SUPLOG}")
+        else:
+            msg = (f"the session (supervisor pid {sup.pid}) had the lock already and goes on: "
+                   f"`tools/playgame{' --linux' if s and s.get('linux') else ''} stop` ends it")
+    try:
+        sys.stdout.flush()
+        print(f"playgame: start interrupted ({name}): {msg}", file=sys.stderr, flush=True)
+    except OSError:
+        pass  # the terminal is gone (SIGHUP)
+    sys.exit(128 + (sig or signal.SIGHUP))
 
 
 def cmd_start_linux(args):
@@ -790,7 +941,8 @@ def cmd_start_linux(args):
     print(f"running a copy of {exe}: {copy}")
     SESSION.unlink(missing_ok=True)
     cmd = [sys.executable, str(Path(__file__).resolve()), "_supervise", "--linux", "--exe", str(copy),
-           "--deps", str(deps), "--owner", caller_owner(), "--timeout", str(args.timeout)] + (["--wait"] if args.wait else []) + \
+           "--deps", str(deps), "--owner", caller_owner(), "--timeout", str(args.timeout)] + \
+          (["--wait", "--client", str(os.getpid())] if args.wait else []) + \
           (["--sound"] if args.sound else []) + (["--saves", str(Path(args.saves).resolve())] if args.saves else []) + \
           ["--", *args.game_args]
     env = dict(os.environ)
@@ -799,6 +951,7 @@ def cmd_start_linux(args):
     with open(SUPLOG, "a") as sl:
         sup = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=sl, stderr=sl,
                                cwd=str(HERE), env=env)
+    CLIENT["sup"] = sup
     deadline = time.time() + (24 * 3600 if args.wait else 60)
     while time.time() < deadline:
         s = load_session()
@@ -808,6 +961,7 @@ def cmd_start_linux(args):
             die(f"supervisor exited ({sup.returncode}); see {SUPLOG}")
         if s and s.get("state") == "running":
             break
+        check_caller()
         time.sleep(0.5)
     else:
         die(f"session did not start in time; see {SUPLOG}")
@@ -851,14 +1005,15 @@ def cmd_start(args):
         exe = copy
     SESSION.unlink(missing_ok=True)
     cmd = [sys.executable, str(Path(__file__).resolve()), "_supervise", "--exe", str(exe),
-           "--owner", caller_owner(), "--timeout", str(args.timeout)] + (["--wait"] if args.wait else []) + \
-          (["--sound"] if args.sound else []) + \
+           "--owner", caller_owner(), "--timeout", str(args.timeout)] + \
+          (["--wait", "--client", str(os.getpid())] if args.wait else []) + (["--sound"] if args.sound else []) + \
           (["--prefix", str(PREFIX)] if PREFIX != RUN / "prefix" else []) + ["--", *args.game_args]
     inh = os.environ.get("BH_GAME_LOCK_FD")
     with open(SUPLOG, "a") as sl:
         sup = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=sl, stderr=sl,
                                cwd=str(HERE), env=wine_env(),
                                pass_fds=(int(inh),) if inh and inh.isdigit() else ())
+    CLIENT["sup"] = sup
     deadline = time.time() + (24 * 3600 if args.wait else 180)
     while time.time() < deadline:
         s = load_session()
@@ -868,6 +1023,7 @@ def cmd_start(args):
             die(f"supervisor exited ({sup.returncode}); see {SUPLOG}")
         if s and s.get("state") == "running":
             break
+        check_caller()
         time.sleep(0.5)
     else:
         die(f"session did not start in time; see {SUPLOG}")
@@ -879,10 +1035,92 @@ def cmd_start(args):
           f"game {'running' if game_pids(exe.name) else 'not seen yet'}); log {GAMELOG}")
 
 
+ROUTE_COMMANDS = ("key", "keys", "hold", "down", "up", "mouse", "shot", "wait", "pad")
+
+
+def read_route(path):
+    """run --route FILE: its lines as playgame commands ([(line number, text, args)]), checked before the game
+    starts. One command a line, as `tools/replay.py record --route` takes them: key, keys, hold, down, up, mouse,
+    shot, wait, pad; blank lines and # comments skipped; a leading `tools/playgame` (or `playgame`) and --linux
+    are allowed. Exits 2 on a line it can't take."""
+    try:
+        text = Path(path).read_text()
+    except OSError as e:
+        die(f"--route {path}: {e.strerror}", 2)
+    ap, out = parser(), []
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            argv = shlex.split(line)
+        except ValueError as e:
+            die(f"--route {path}:{n}: {e}: {line}", 2)
+        if argv and (argv[0] == "playgame" or argv[0].endswith("/playgame")):
+            argv = argv[1:]
+        argv = [a for a in argv if a != "--linux"]
+        if not argv or argv[0] not in ROUTE_COMMANDS:
+            die(f"--route {path}:{n}: not a route command ({', '.join(ROUTE_COMMANDS)}): {line}", 2)
+        try:
+            with open(os.devnull, "w") as null:
+                err, sys.stderr = sys.stderr, null
+                try:
+                    a = ap.parse_args(["--linux"] + argv)
+                finally:
+                    sys.stderr = err
+        except SystemExit:
+            die(f"--route {path}:{n}: bad arguments: {line} (tools/playgame {argv[0]} --help)", 2)
+        out.append((n, line, a))
+    return out
+
+
+def find_window(s, env, log):
+    """run --route: the game's window, once it shows, gets the pointer and the focus (as a session's supervisor
+    does: Xvfb has no window manager, and SDL takes keys only after a FocusIn)."""
+    if s.get("window"):
+        return
+    r = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "BIONICLE"], env=env, capture_output=True,
+                       text=True)
+    win = r.stdout.split()[:1]
+    if win:
+        subprocess.run(["xdotool", "mousemove", "--window", win[0], "200", "200", "windowfocus", win[0]], env=env,
+                       capture_output=True)
+        s["window"] = win[0]
+        log(f"window {win[0]} shown and focused")
+
+
+def run_route(route, game, s, env, stopping, over, t0, log):
+    """run --route: each line in turn while the game runs. Returns None when every line ran (a `wait` the game's
+    exit ended early counts), else (number, text, why) of the first line that didn't."""
+    for n, text, a in route:
+        if stopping["why"] or over():
+            return n, text, stopping["why"] or "the timeout"
+        if game.poll() is not None:
+            return n, text, f"the game had exited ({game.returncode})"
+        find_window(s, env, log)
+        print(f"[{time.time() - t0:4.0f} s] > {text}", flush=True)
+        log(f"route line {n}: {text}")
+        try:
+            if a.cmd == "wait":
+                end = time.time() + a.secs
+                while time.time() < end and game.poll() is None and not stopping["why"] and not over():
+                    find_window(s, env, log)
+                    time.sleep(min(0.5, max(0.0, end - time.time())))
+                if stopping["why"] or over():
+                    return n, text, stopping["why"] or "the timeout"
+            else:
+                globals()["cmd_" + a.cmd](a)
+                sys.stdout.flush()
+        except SystemExit as e:  # die() in the command (xdotool, xwd, the pads FIFO ...)
+            return n, text, f"it failed ({e.code})"
+    return None
+
+
 def cmd_run(args):
     """One run of the Linux build, no session: its own folder, Xvfb and copy of the exe, no lock (it shares
-    nothing with a session); the game until it exits or --timeout seconds, then the log's tail."""
-    global PLAY, SESSION, GAMELOG, CRASHLOG, SUPLOG
+    nothing with a session); the game until it exits or --timeout seconds, then the log's tail. With --route FILE,
+    FILE's playgame commands drive the game as in a session, and the game is stopped after the last one."""
+    global PLAY, SESSION, GAMELOG, CRASHLOG, SUPLOG, RUN_SESSION
     if not args.linux:
         die("run is for the Linux build (run --linux); under Wine use start, or tools/smoke.py", 2)
     if not (GAME / "bionicle.dat").exists():
@@ -893,6 +1131,7 @@ def cmd_run(args):
     deps = Path(args.deps).resolve() if args.deps else exe.parent.parent / "build" / "deps"
     if not (deps / "nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json").exists():
         die(f"{deps}: no port/deps/build.sh libraries there (--deps DIR)", 2)
+    route = read_route(args.route) if args.route else None
     out = Path(args.out).resolve() if args.out else PLAY_LINUX / "run"
     if out in (PLAY_LINUX, RUN / "play"):
         die(f"--out {out}: that is a session's folder (a run has a folder of its own)", 2)
@@ -908,7 +1147,8 @@ def cmd_run(args):
     if args.plugins:
         plugin_dir(args, exe, wine=False)
     print(f"run: {exe} in {out}, on a private Xvfb, for up to {args.timeout:g} s (no lock: a run shares "
-          "nothing with a session)", flush=True)
+          "nothing with a session)" + (f"; route {args.route}, {len(route)} lines" if route is not None else ""),
+          flush=True)
     logf = open(SUPLOG, "w", buffering=1)
 
     def log(msg):
@@ -923,6 +1163,7 @@ def cmd_run(args):
     signal.signal(signal.SIGHUP, on_term)
 
     xvfb, game, rc, t0 = None, None, None, time.time()
+    route_done, unfinished = None, None
     try:
         user, cwd = out / "user", out / "cwd"
         for d in (user, cwd):
@@ -940,10 +1181,31 @@ def cmd_run(args):
         xvfb, display = start_xvfb(screen, logf)
         log(f"Xvfb {display} pid {xvfb.pid} ({screen})")
         env = linux_game_env(deps, display, user, conf, args.sound)
+        if route is not None:
+            pads = out / "pads"  # the route's `pad` lines, as a session's (BH_PAD_FIFO)
+            pads.unlink(missing_ok=True)
+            os.mkfifo(pads)
+            env["BH_PAD_FIFO"] = str(pads)
         with open(GAMELOG, "w") as glog:
             game = subprocess.Popen([str(copy), *args.game_args], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
                                     stdout=glog, stderr=subprocess.STDOUT, preexec_fn=no_core)
         log(f"game started: pid {game.pid}: {exe} {' '.join(args.game_args)} (deps {deps})")
+        if route is not None:
+            RUN_SESSION = {"supervisor": os.getpid(), "state": "running", "linux": True, "display": display,
+                           "game": game.pid, "exe": str(copy)}
+            unfinished = run_route(route, game, RUN_SESSION, env, stopping,
+                                   lambda: args.timeout and time.time() - t0 > args.timeout, t0, log)
+            route_done = unfinished is None
+            if route_done:
+                log("route done")
+                if game.poll() is None:
+                    stopping["why"] = "the route is done"
+            else:
+                log(f"route stopped at line {unfinished[0]} ({unfinished[1]}): {unfinished[2]}")
+                if args.timeout and time.time() - t0 > args.timeout and not stopping["why"]:
+                    stopping["why"] = f"timeout ({args.timeout:g} s)"
+                elif game.poll() is None and not stopping["why"]:
+                    stopping["why"] = f"route line {unfinished[0]} failed"
         while not stopping["why"]:
             rc = game.poll()
             if rc is not None:
@@ -980,10 +1242,24 @@ def cmd_run(args):
         print(f"--- crash ({CRASHLOG}):")
         for l in c[:args.crash_lines]:
             print(l)
+    if route is not None:
+        if route_done:
+            print(f"route: done, {len(route)} lines")
+        elif unfinished:
+            print(f"route: stopped at line {unfinished[0]} ({unfinished[1]}): {unfinished[2]}")
+        else:
+            print("route: not run (the run ended before it began)")
+    if rc is None and route_done and stopping["why"] == "the route is done":
+        print(f"exit status: 0 (the route is done; the game was stopped after {secs:.0f} s)")
+        sys.exit(0)
     if rc is None:
-        status = 124 if stopping["why"].startswith("timeout") else 2
+        status = 124 if stopping["why"].startswith("timeout") else 3 if route is not None and \
+            stopping["why"].startswith("route") else 2
         print(f"exit status: none, the game was stopped: {stopping['why']} after {secs:.0f} s (status {status})")
         sys.exit(status)
+    if route is not None and not route_done and rc >= 0:
+        print(f"exit status: 3 (the game exited ({rc}) after {secs:.0f} s, before the route's end)")
+        sys.exit(3)
     if rc < 0:
         print(f"exit status: the game died of signal {-rc} ({signal.Signals(-rc).name}) after {secs:.0f} s "
               f"(status {128 - rc})")
@@ -1206,7 +1482,7 @@ def describe(s):
     st = s.get("state")
     if st in ("starting", "running", "stopping") and not alive(s.get("supervisor")):
         st = "dead (supervisor gone)"
-    t = time.time() - s.get("started", time.time())
+    t = max(0.0, time.time() - s.get("started", time.time()))
     out = f"{st}: {s.get('exe')}; up {t:.0f}s"
     if s.get("owner"):
         out += f"; owner {s['owner']}"
@@ -1265,7 +1541,7 @@ def cmd_stop(args):
     print(describe(load_session()))
 
 
-def main():
+def parser():
     ap = argparse.ArgumentParser(prog="tools/playgame", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--linux", action="store_true", help="the native Linux build's session (docs/running.md)")
@@ -1280,7 +1556,8 @@ def main():
     p.add_argument("--prefix", metavar="DIR", help="Wine: run with this prefix (a copy of run/prefix) "
                    "instead of run/prefix (docs/running.md)")
     p.add_argument("--deps", help="--linux: the port's libraries (default: build/deps beside the exe's build-linux)")
-    p.add_argument("--wait", action="store_true", help="queue on the game lock instead of exiting 75")
+    p.add_argument("--wait", action="store_true", help="queue on the game lock (the Linux lock with --linux) "
+                   "instead of exiting 75, for as long as this command waits: killed while queued, it starts nothing")
     p.add_argument("--sound", action="store_true")
     p.add_argument("--saves", metavar="DIR", help="--linux: saves allowed, the user folder in DIR's XDG folders "
                    "(kept between sessions; docs/running.md)")
@@ -1298,9 +1575,14 @@ def main():
     p.add_argument("--lines", type=int, default=20, help="lines of the log to print at the end (default 20)")
     p.add_argument("--crash-lines", type=int, default=60)
     p.add_argument("--sound", action="store_true", help="SDL's disk driver into DIR/audio.raw (never aloud)")
+    p.add_argument("--route", metavar="FILE", help="drive the run with FILE's playgame commands, one a line (key, "
+                   "keys, hold, down, up, mouse, shot, wait, pad; # comments), as in a session; shots go to the run's "
+                   "folder; the game is stopped after the last line")
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("_supervise")
     p.add_argument("--exe", required=True)
+    p.add_argument("--client", type=int, default=0, help="with --wait: the start command's pid; gone before "
+                   "the lock is free, the supervisor gives up")
     p.add_argument("--prefix")
     p.add_argument("--owner", default="")
     p.add_argument("--deps")
@@ -1338,7 +1620,11 @@ def main():
     sub.add_parser("status")
     p = sub.add_parser("stop")
     p.add_argument("--force", action="store_true", help="stop a session another owner started (abandoned only)")
-    args = ap.parse_args()
+    return ap
+
+
+def main():
+    args = parser().parse_args()
     if args.cmd != "_supervise":
         global PLAY_LINUX
         DEFAULTS.update(workspace_defaults(args.linux))
@@ -1349,6 +1635,13 @@ def main():
         use_prefix(args.prefix)
     if args.cmd == "_supervise":
         sys.exit(supervise_linux(args) if args.linux else supervise(args))
+    if args.cmd == "start":
+        start_signals()
+        try:
+            cmd_start(args)
+        except Interrupted as e:
+            start_interrupted(e.args[0])
+        return
     globals()["cmd_" + args.cmd](args)
 
 

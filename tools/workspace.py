@@ -22,7 +22,10 @@ merge works in the staging workspace (branch staging): it squash-merges worker/N
 runs tools/dupcheck.py, tools/build.py, reccmp and tools/regress.py against the report
 from before the merge, then tools/syntax64.py --check (the 64-bit ratchet, docs/64bit.md 5),
 and commits only if all of that passes. Moving main up to staging
-(git merge --ff-only staging) is left to the integrator.
+(git merge --ff-only staging) is left to the integrator. The checks read staging's working
+tree, and the commit has what they read: merge (and --continue, after a fix made in staging)
+stages every change to a tracked file and the new files under src/, tools/ and docs/, and
+stops on a new file elsewhere until it is git-added or removed (docs/parallel.md).
 """
 import argparse
 import contextlib
@@ -443,13 +446,30 @@ def check_and_commit(main, st, record, state, args):
     if unmerged:
         print(f"still conflicted: {unmerged}{fail}")
         return 1
-    markers = git("grep", "-n", "-E", "^(<<<<<<<|>>>>>>>) ", "--", "src", "tools", "docs", cwd=st, check=False).stdout
+    markers = git("grep", "-n", "-I", "-E", "^(<<<<<<<|>>>>>>>) ", cwd=st, check=False).stdout
     if markers:
         print(f"conflict markers left:\n{markers}{fail}")
         return 1
-    # The checks below read the working tree, so stage it: a fix made after a failed check
-    # (without git add) would otherwise pass the checks and be left out of the commit.
+    # The checks below read the working tree, so what they check must be what is committed: stage it. Every change
+    # to a tracked file goes in, wherever it is (replay4, 2026-12-24: a fix made in staging's port/ after the 64-bit
+    # ratchet failed, without git add, passed --continue's checks and was left out of the commit, which staged only
+    # src/, tools/ and docs/), and so do new files under src/, tools/ and docs/. A new file anywhere else is refused
+    # until it is added by hand (part of the merge) or removed: it may be a stray, and the checks would read it.
+    new = [l[3:] for l in git("status", "--porcelain", "--untracked-files=all", cwd=st).splitlines()
+           if l.startswith("?? ")]
+    stray = [p for p in new if not p.startswith(("src/", "tools/", "docs/"))]
+    if stray:
+        print(f"new files in {st} outside src/, tools/ and docs/, which the checks would read but the commit would "
+              "leave out:\n" + "".join(f"  {p}\n" for p in stray) +
+              f"git add them there if they belong to the merge, or remove them; then tools/workspace.py merge "
+              "--continue (or --abort)")
+        return 1
+    unstaged = git("diff", "--name-only", cwd=st).splitlines() + [p for p in new if p not in stray]
     git("add", "-A", "--", "src", "tools", "docs", cwd=st)
+    git("add", "-u", cwd=st)
+    if unstaged:
+        print(f"staged the changes made in {st} (they go into the commit):\n" + "".join(f"  {p}\n" for p in unstaged),
+              end="", flush=True)
     print(f"checking {branch} ({state['tip'][:7]}) in {st}:", flush=True)
     print("  dupcheck...", flush=True)
     # Pass the alert lists too: without them a marker reccmp's parser rejects (which drops a

@@ -6,10 +6,12 @@ The harness is in the port builds (port/replay): BH_REPLAY_RECORD=FILE records t
 one state line a frame, at a fixed step; BH_REPLAY_PLAY=FILE feeds a recording back and compares each frame's
 state line with the recording's. This drives it through tools/playgame:
 
-  tools/replay.py record [--linux] [--exe EXE] [--step HZ] [--end N] [--route FILE] OUT
+  tools/replay.py record [--linux] [--exe EXE] [--step HZ] [--end N] [--route FILE] [--run] OUT
       Starts a playgame session that records into OUT. With --route, runs FILE's lines as playgame commands
       (`keys "Return wait:2"`, `hold "Up" 3`, `shot NAME`, `wait 5`, `mouse rel 40 0 5`; # comments), then
       stops the session; without it, drive the game yourself with tools/playgame and `tools/playgame stop`.
+      With --linux --run (and --route, or --end), one `playgame run --linux --route FILE` instead of a session: no
+      lock, the route's shots in WORK/run/, the run stopped after the route's last line.
   tools/replay.py play [--linux] [--exe EXE] [--log LOG] [--after N] REC
       Replays REC in a playgame session, waits for the game to exit at the recording's end (or after the first
       difference and N more frames), and reports the first frame whose state line differs from the recording's.
@@ -208,6 +210,26 @@ def compare(a, b, quiet=False):
     return rc_debug
 
 
+def header_mappings(rec):
+    """The recording's note of the user folder's Mappings.dat (replay4): "none", "N bytes fnv1a H", or None (no note:
+    made before replay4)."""
+    with open_text(rec) as f:
+        for line in f:
+            line = line.rstrip("\r\n")
+            if line == "start":
+                break
+            if line.startswith("mappings "):
+                return line[9:]
+    return None
+
+
+def warn_mappings(rec):
+    note = header_mappings(rec) if Path(rec).exists() else None
+    if note and note != "none":
+        print(f"warning: {rec} was recorded with a Mappings.dat in the user folder ({note}): custom controller "
+              "bindings; a replay needs the same file (docs/replay.md, \"Pads\")")
+
+
 def cmd_record(args):
     out = Path(args.out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -217,6 +239,23 @@ def cmd_record(args):
         env["BH_REPLAY_END"] = str(args.end)
     if args.log:
         env["BH_REPLAY_LOG"] = game_path(args.log, args.linux)
+    if args.run:
+        # One `playgame run --linux --route FILE` (replay4): no session and no lock; the route drives the run, which
+        # ends after its last line (or with BH_REPLAY_END), so a route that should let the game end itself ends with a
+        # long `wait`.
+        if not args.linux:
+            die("--run is for the Linux build (--linux)")
+        if not args.route and not args.end:
+            die("record --run needs --route FILE or --end N: nothing else would drive or end the run")
+        work = Path(args.work) / "run"
+        cmd = ["run", "--timeout", str(int(args.timeout * 60)), "--out", str(work)] + \
+            (["--route", str(Path(args.route).resolve())] if args.route else []) + (["--exe", args.exe] if args.exe else [])
+        print(f"recording into {out} (playgame run --linux, folder {work})", flush=True)
+        rc = pg(args, *cmd, env=env)
+        frames, _ = read_lines(out) if out.exists() else ({}, [])
+        print(f"recorded {len(frames)} frames into {out} (playgame run: status {rc})")
+        warn_mappings(out)
+        return 0 if rc == 0 and frames else 2
     start(args, env)
     print(f"recording into {out}")
     if not args.route and args.end:
@@ -229,6 +268,7 @@ def cmd_record(args):
     if not args.route:
         frames, _ = read_lines(out)
         print(f"recorded {len(frames)} frames into {out}")
+        warn_mappings(out)
         return 0
     for raw in Path(args.route).read_text().splitlines():
         line = raw.strip()
@@ -244,6 +284,7 @@ def cmd_record(args):
     pg(args, "stop")
     frames, _ = read_lines(out)
     print(f"recorded {len(frames)} frames into {out}")
+    warn_mappings(out)
     return 0
 
 
@@ -602,8 +643,9 @@ def main():
     common.add_argument("--exe", help="the exe (playgame's default otherwise)")
     common.add_argument("--playgame", default=str(ROOT / "tools" / "playgame"), help="tools/playgame to use")
     common.add_argument("--timeout", type=float, default=40, help="minutes before playgame ends the session")
-    common.add_argument("--run", action="store_true", help="with --linux, for the replays: one `playgame run --linux` "
-                        "each instead of a session (no lock: it may run beside another Linux session)")
+    common.add_argument("--run", action="store_true", help="with --linux: one `playgame run --linux` for each replay "
+                        "(or the recording: record --run --route FILE) instead of a session (no lock: it may run "
+                        "beside another Linux session)")
     common.add_argument("--work", default=str(ROOT / "build" / "scratch" / "replay"),
                         help="where a .xz recording is unpacked, and its logs go (default build/scratch/replay)")
     p = sub.add_parser("record", parents=[common])

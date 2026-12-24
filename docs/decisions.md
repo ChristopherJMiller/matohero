@@ -133,6 +133,20 @@ A decision changes only by a new decision: add the new one here with its date, a
   its stream thread to finish the commands sent to it (at most 5 s), so a level's intro no longer starts a
   frame early or late with the machine's load. *Why:* the replays split at the first frames of a level on
   that alone (wine2). *Status:* in force. [replay.md](replay.md).
+- **2026-12-24: replays settle the sample voices too,** as a safety margin (the maintainer's choice, though
+  replay3 found the game's logic never reads them): while recording or replaying, a voice's DirectSound status is
+  the one a mixer in step with the fixed step would give, and the loops' hold time runs on the frames' clock.
+  *Status:* in force. [replay.md](replay.md) ("Real time and threads").
+- **2026-12-24: a recording notes the user folder's Mappings.dat, and a replay only warns** when the
+  replaying machine's differs (custom controller bindings change what the recorded keys and pads do); no
+  refusal. *Status:* in force. [replay.md](replay.md) ("Pads").
+- **2026-12-24: a queued `playgame start --wait` lives as long as its command:** killed or interrupted while
+  queued for the lock, it starts nothing later. *Why:* plugv2's killed start took the Linux lock later on its own
+  and held it 80 minutes at the title. *Status:* in force. [running.md](running.md).
+- **2026-12-24: `tools/workspace.py merge` commits what its checks read:** it stages every change made in staging
+  (and refuses a new file outside `src/`, `tools/`, `docs/` until it is added or removed). *Why:* a ratchet fix
+  made in staging's `port/` passed `--continue` and was left out of the commit. *Status:* in force.
+  [parallel.md](parallel.md).
 - **2026-12-24: the playgame MCP server stays off for now.** Nothing in the repository turns it on; an agent
   that wants it adds it to its own client, e.g. `claude mcp add --env PLAYGAME_OWNER=NAME playgame -- python3
   tools/mcp/playgame_mcp.py` from the dev shell. *Status:* in force.
