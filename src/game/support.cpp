@@ -74,7 +74,14 @@ public:
     char pad[0x54];
     unsigned short active : 1;
 
+#if defined(_MSC_VER)
     virtual void Slot0();
+#else
+    /* The real class's first virtual is its destructor: one slot in MSVC's ABI (the scalar deleting
+     * destructor), two in the Itanium ABI of the Linux build (complete and deleting), where a plain
+     * Slot0 put Activate one slot early, on ContainsRotRectPoint (docs/linux.md 1.19). */
+    virtual ~GUIWindow();
+#endif
     virtual void Slot1();
     virtual void Slot2();
     virtual void Slot3();

@@ -1383,6 +1383,25 @@ changes the game. Factorio's lesson (Appendix A): document which plugin actions 
   harness and compares the event log with a stored expectation.
 - **The smoke route** with `test-events` loaded covers v0's events today. The route reaches no enemies or damage
   (docs/running.md), so damage tests need the replay harness or a level the route doesn't visit.
+- **The plugin replay test (built, replay2, 2026-12-24):** `tools/replay.py test-plugins` (docs/running.md,
+  "Replays"). It replays a recording that reaches damage on a `BH_PLUGINS=ON` exe twice, without plugins
+  (`BH_NO_PLUGINS=1`) and with halve-damage and event-logger, and fails (exit 3) unless: plugins.log shows both
+  plugins loaded and none disabled; the logger saw `level_start`, `level_exit`, `creature_spawned` and
+  `damage_applied`; every hit on the player that halve-damage logs is the original damage times its percent, with
+  its carry of the odd half (reset at each level), and its shutdown totals (when logged) add up; and the two
+  replays' state lines cover the same frames and differ only in the player's health, never lower with the plugins,
+  and only from the first frame the player is hit; the `rand()` state in `BH_REPLAY_DEBUG`'s lines is the same in
+  both, which shows the plugins draw nothing from the game's generator (7.3; nor do they import `rand`, docs/linux.md
+  1.19). Result on rec/hub1.bhr (replay1's Linux recording: the hub, the Piraka Bluff portal, a fight; 9142
+  frames), the same on both builds (build-linux-plug/bionicle through `playgame --linux`, before and after the
+  vtable fix of docs/linux.md 1.19, and the clang-cl `BH_PLUGINS=ON` exe under Wine):
+  "5 hits on the player, damage 50 -> 25 (50%); events: creature_removed 2, creature_spawned 8, damage_applied 12,
+  level_exit 1, level_start 2"; "9142 frames; the first hit at frame 8511; health differs on 632 frames, nothing
+  else; the rand() state compared on 9142 frames". The plugin build's replay without plugins is identical to the
+  vanilla build's and, on the fixed Linux build, to the clang-cl exe's under Wine (every state and debug line).
+  The replay ends the process with `_exit` at the recording's end, so the plugins' shutdown lines aren't written
+  in a replay and that check is skipped. The `test-api` plugin above (handle staleness, text draws, a deliberate
+  panic, a filter's cancel) is not built.
 
 ### 7.5 The matching gate
 
@@ -1434,8 +1453,8 @@ level, Piraka Bluff, under Wine and on Linux, the logger shows level_start and l
 being removed with their type names and the hits, and halve-damage turns the crabs' 10 into 5 (a quarter heart a hit
 instead of a half; the screenshots of the hearts went with the unit's report). Without plugins (the same
 `BH_PLUGINS=ON` exes, no plugin folder) the smoke route passes 18/18 on both builds (smoke.py --exe under Wine,
-smoke_linux.py). The matching build stays exact 6282 -> 6282. Not done: `test-api` on the replay harness, which unit
-replay1 is building at the same time. The input filter is placed so that the harness's injection at `NuPadRead` comes
+smoke_linux.py). The matching build stays exact 6282 -> 6282. Not done then: a test on the replay harness, which unit
+replay1 was building at the same time; replay2 built it (`tools/replay.py test-plugins`, 7.4). The input filter is placed so that the harness's injection at `NuPadRead` comes
 before it (4.11); it is tested against the mock host and, reading only, in the game.
 
 ### v2: data and the game's registries

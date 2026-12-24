@@ -594,9 +594,10 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   `bg_list->head` in the intro's frames, before StartGame's `bgProcInit` has made the list (a null read:
   SIGSEGV at 0x8 on Linux). The harness's seam (`BH_REPLAY_BG_READY`, bgproc_pc.c) returns while the list is
   null, in its modes only; a normal run is unchanged. Each build replays its recordings identically; across
-  the builds the first difference is the C library's `rand()` (MSVC's against glibc's: other sequences, and
-  debris.c's `GenCodeImplode` scales it for a 31-bit RAND_MAX, so imploding debris lives up to 2.43 times as
-  long on Linux), and a construction prompt shown for 38 frames by one build only (docs/replay.md, Results).
+  the builds replay1 found two differences: the C library's `rand()` (MSVC's against glibc's: other
+  sequences, and debris.c's `GenCodeImplode` scales it for a 31-bit RAND_MAX, so imploding debris lived up
+  to 2.43 times as long on Linux), and a construction prompt shown by the clang-cl exe only. replay2 fixed
+  both (1.19): MSVC's `rand()` in the Linux build, and a stand-in class's virtual slot count.
 
 ### 1.18 Met in the sound checks (sound1)
 
@@ -688,6 +689,50 @@ each re-aligned to a fraction of a sample, and effects with the music subtracted
   is shared and can't be swapped.
 - Under Wine, one run of the original (of two) hung on a black screen after entering Piraka Bluff's portal
   (over 6 minutes at 350% CPU; Escape did nothing); the other went in. Not investigated.
+
+### 1.19 Met in the replays across the builds (replay2)
+
+The Linux build and the clang-cl exe under Wine replaying the same recordings (docs/replay.md, Results;
+replay2, 2026-12-24). Two causes, both fixed; since then the two builds give identical state lines on both
+recordings tried.
+
+- **`rand()` and `srand()` are MSVC 7.1's** (Chris, 2026-12-24; port/shim/crt.c). The original links LIBCMT,
+  the multithreaded static CRT: its `rand` (0x5b562a) and `srand` (0x5b561d) call `_getptd` (0x5b9a9b) and
+  keep `_holdrand` at +0x14 in the thread's `_tiddata`, which `_getptd` sets to 1 when it makes a thread's
+  block (0x5b9ae3, `mov dword [esi+0x14], 1`). So the state is per thread and starts at 1; `rand` returns
+  `(_holdrand = _holdrand * 214013 + 2531011) >> 16 & 0x7fff`. The shim does the same with a `__thread`
+  state, and defines both with hidden visibility: every call in the exe binds to them (in the Linux exe
+  `rand` and `srand` are local symbols, not in `.dynsym`, and the three calls are direct, none through the
+  PLT), and nothing is exported, so the shared libraries (SDL, DXVK, FFmpeg, Mesa) and the plugins keep
+  glibc's. No plugin imports `rand` (the example plugins' .so files and DLLs, checked with nm and objdump),
+  so a plugin can't draw from the game's sequence (docs/plugins.md 7.3). glibc's `rand()` had another
+  generator and RAND_MAX 2^31-1; the Linux build drew other numbers from the same seeds (creatures,
+  pickups, weapons, the loading screen: `RandomInt`/`RandomFloat`, support.cpp) and debris.c's
+  `GenCodeImplode`, which scales `rand()` by 1503238528 (0.7 * 2^31), gave imploding debris up to 2.43
+  times the original's life (docs/replay.md). bh-linux.h defines RAND_MAX 0x7fff after `<stdlib.h>`. No
+  game source names RAND_MAX (`RandomInt` and `RandomFloat` take `rand() % 0x4000`; GenCodeImplode has its
+  own constant), so no object compiles differently for it; it is there for new code. replay1's opt-in
+  (`BH_CRT_RAND=msvc`, an interposer in port/replay/replay.c) is gone.
+- **Stand-in classes that count virtual slots: the Itanium ABI's two destructor slots.** support.cpp can't
+  include guimaker.h, so it declares a `GUIWindow` of its own with what `AlternateFlashGuiWindows` uses:
+  the `active` bit and `Activate`, the eleventh virtual, after ten placeholders (`Slot0` standing for the
+  destructor). In MSVC's ABI a virtual destructor takes one slot (the scalar deleting destructor), so the
+  call is through +0x28, as in the original. In the Itanium C++ ABI of the Linux build it takes two
+  (complete and deleting), so the real class has `Activate` at +0x2c, and the call through +0x28 reached
+  `GUIWindow::ContainsRotRectPoint(float, float, int *)`: on Linux every flash call did nothing and the
+  construction prompts (`Tooltip_ConstractToa` and its three siblings, help.cpp's `Help::Process`) never
+  showed. levelmgr.cpp's `CsmVtable` (a view of the cut-scene manager, to call its slot 6,
+  `ProcessEvenWhenPaused`, from `LevelManager::ResetPuzzles`) had the same flaw: on Linux the call reached
+  `CutSceneManager::Process(NULL, NULL)`. Both now declare `virtual ~X();` in place of `Slot0` outside
+  `_MSC_VER` (MSVC and clang-cl unchanged); the destructor is declared only (neither class is ever
+  constructed, so no vtable or destructor is emitted). In the Linux exe the calls are now through +0x2c
+  (`GUIWindow::Activate` in `_ZTV9GUIWindow`) and +0x1c (`CutSceneManager::ProcessEvenWhenPaused` in
+  `_ZTV15CutSceneManager`). Found by `BH_REPLAY_DEBUG` (docs/replay.md): the two builds had the same
+  camera matrix, targets, ability target, puzzle segment, help state and `rand()` state, and Help::Process
+  took the same branch to `AlternateFlashGuiWindows(Prompt_ConstractToa, ...)`, yet on Linux the window
+  stayed inactive. No other stand-in class has placeholder slots before a call (searched: the other
+  `Slot30`s are in real Thing subclasses, which declare the destructor; the other hand-made vtable calls
+  are COM's, which have no destructor slots). The Linux smoke route passes 18/18 with the fix (smoke_linux.py).
 
 ## 2. Options per subsystem
 

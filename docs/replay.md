@@ -19,8 +19,12 @@ end, status 0 if every frame matched, 3 if not), `BH_REPLAY_LOG=FILE` writes eve
 mode, and with `BH_REPLAY_GUI=1` a `# gui N: name:state ... sel=name` line whenever the active GUI windows
 change (what the state line's `gui` hash covers, readable). Recording only: `BH_REPLAY_STEP=HZ` (the fixed
 step, default 30), `BH_REPLAY_SEED=N`, `BH_REPLAY_END=N` (stop after frame N). Replay only: `BH_REPLAY_AFTER=N` (frames to go on after the first difference, default 30,
--1 to the end). On Linux, `BH_CRT_RAND=msvc` gives the game MSVC's `rand()` in place of glibc's (any mode;
-Results, below). Under Wine the paths are Windows names (`Z:\home\...`; tools/replay.py converts them). Without
+-1 to the end). Either mode: `BH_REPLAY_DEBUG=A-B` (or `1`: every frame) adds a `# dbg N: ...` line for frames
+A to B with what the state line doesn't cover (state.cpp, `bh_replay_debug`; replay2, below): the C library's
+`rand()` state (`crand`), a hash of the sine table and of three ease factors, the player's pitch, terrain matrix
+and camera matrix (`cam`, all 16 floats), the auto-aim's target list, each ability target's position in camera
+space, the ability target the player has and its construction's flags, and the construction prompt's state
+(`help`); `tools/replay.py compare` compares those lines too when both logs have them. Under Wine the paths are Windows names (`Z:\home\...`; tools/replay.py converts them). Without
 any of these variables the game runs as without the harness: each seam is a load and an untaken branch.
 
 ## What the harness does in both modes
@@ -60,7 +64,8 @@ each level start: `srand(0)`, `qrand_seed = 0x3039`, `NuRandSeed(0)` (`fseed`), 
 clock, so the game is deterministic in its random numbers already; the header's seed (`BH_REPLAY_SEED`, 0 by
 default: the game's own) sets them all at start, until the first Reset. The CRT's `rand()` (`RandomInt`,
 `RandomFloat` in support.cpp; debris.c) is the one generator the state line can't see: its state is inside the C
-library. It differs between the builds (below).
+library (`BH_REPLAY_DEBUG`'s `crand` shows it). Since replay2 both port builds have MSVC 7.1's, as the original
+(port/shim/crt.c on Linux; Results, below).
 
 ## The recording and the state line
 
@@ -127,30 +132,62 @@ is under 2.2e-5 of `etime` and such a particle lives as long as any other, while
 times `etime` and the particle lives up to 2.43 times as long. So the Linux build differs from the original in
 play, not only in replays: other random sequences everywhere `RandomInt` is used, longer-lived imploding debris.
 
-The experiment that shows it: port/replay/replay.c defines `rand()` and `srand()` in the Linux exe, glibc's own
-(`random()`, `srandom()`) unless `BH_CRT_RAND=msvc`, which gives MSVC's (per thread, from 1). The Wine recording
-(rec/whub1.bhr, which also has the level's opening cutscene) replayed on Linux:
+The experiment that showed it (replay1): port/replay/replay.c defined `rand()` and `srand()` in the Linux exe,
+glibc's own (`random()`, `srandom()`) unless `BH_CRT_RAND=msvc`, which gave MSVC's (per thread, from 1). The Wine
+recording (rec/whub1.bhr, which also has the level's opening cutscene) replayed on Linux:
 
 | Linux replay of rec/whub1.bhr | First difference | Then |
 |---|---|---|
-| glibc's `rand()` (the default) | frame 9435, `gui` | the debris seed too from 9440 on, every frame to the stop (9465) |
+| glibc's `rand()` (the default then) | frame 9435, `gui` | the debris seed too from 9440 on, every frame to the stop (9465) |
 | `BH_CRT_RAND=msvc` | frame 9435, `gui` | `gui` alone for frames 9435-9472 (38 frames), then every state line the same up to the stop, 300 frames after the first difference (9735) |
 
-With MSVC's `rand()` the random state never parts; with glibc's it parts in the first seconds of the fight.
-The `gui` difference is another one, the same with either `rand()`. With `BH_REPLAY_GUI=1` on both builds
-(rec/whub1.wine-gui.log, rec/whub1.linux-gui.log): at frame 9435 both open the hint `Tooltip_GenHint1`, and
-the clang-cl exe also opens `Tooltip_ConstractToa` for 38 frames, which the Linux build never shows. That
-prompt (help.cpp, `Help::Process`) follows the player's ability target, `TargetManager::FindBestTarget`
-(target.cpp): the target's position in camera space against width and height thresholds, then a ray cast,
-all through the camera matrix (`UseCamMtx`). The state line doesn't cover the camera or the target, and the
-player's position, health, the creatures and the random state are the same on both builds through those
-frames, so the likeliest cause is a float difference in the camera or the target maths that tips a borderline
-choice: the C library's maths functions (MSVC 7.1's against glibc's) or D3DX (Wine's d3dx9 against the
-port's). Not shown; the next step is the camera matrix and the target in the state line (or in
-`BH_REPLAY_GUI`'s lines).
+With MSVC's `rand()` the random state never parted; with glibc's it parted in the first seconds of the fight.
+The `gui` difference was another one, the same with either `rand()`: with `BH_REPLAY_GUI=1` on both builds, at
+frame 9435 both opened the hint `Tooltip_GenHint1`, and the clang-cl exe also opened `Tooltip_ConstractToa` for
+38 frames, which the Linux build never showed. replay1 guessed at a float difference in the camera or the
+target maths; it was a bug in the Linux build (below).
 
-(Run on a private Xvfb with port/deps/run.sh and playgame's environment, as the Linux lock was taken; the Linux
-recording replayed the same way a third time, identical.)
+(replay1's Linux runs of whub1 were on a private Xvfb with port/deps/run.sh and playgame's environment, as the
+Linux lock was taken; the Linux recording replayed the same way a third time, identical.)
+
+### Across the builds, replay2
+
+**`rand()`.** The Linux build now has MSVC 7.1's `rand()` and `srand()` always (port/shim/crt.c: per thread,
+from 1, 15 bits, as the original's LIBCMT; docs/linux.md 1.19), and the `BH_CRT_RAND` switch is gone.
+
+**The construction prompt.** `BH_REPLAY_DEBUG` (above) puts beside the state line what the prompt depends on.
+rec/whub1.bhr was gone with replay1's worktree, but rec/hub1.bhr (the Linux recording) shows the same thing: the
+clang-cl exe opens `Tooltip_ConstractToa` at frame 7840 for 19 frames and the Linux build doesn't. With debug
+lines on every frame, the two builds' replays of hub1 had the same `rand()` state, sine table, ease factors,
+camera matrix (every bit of all 16 floats), target lists, ability target, the puzzle segment's flags and the
+help state on every frame to 7839, and at 7840 too; at 7841 `ConstractPromptLocationActive` was 1 under Wine
+and 0 on Linux. A temporary probe in `Help::Process` showed the Linux build taking the same branch, to
+`AlternateFlashGuiWindows(Prompt_ConstractToa, NULL, ...)`, and the window still inactive after it: the flash's
+`Activate` call wasn't reaching `GUIWindow::Activate`. support.cpp calls it through a stand-in class that
+counts the destructor as one virtual slot, as MSVC does; the Itanium ABI of the Linux build gives it two, so
+the call landed one slot early, on `ContainsRotRectPoint`. Every construction prompt was missing on Linux, in
+play too, not only in replays. Fixed in the stand-in (and the same flaw in levelmgr.cpp's view of the
+cut-scene manager), docs/linux.md 1.19. So no float difference was involved: none of the values above differed
+by a bit.
+
+| Replay (to the end, `BH_REPLAY_GUI=1`, `BH_REPLAY_DEBUG=1`) | Result |
+|---|---|
+| rec/hub1.bhr (Linux recording, 9142 frames) on the fixed Linux build against the clang-cl exe under Wine | identical: every state line, `gui` line and debug line on all 9142 frames |
+| rec/hub1.bhr on the Linux build before the vtable fix, against the clang-cl exe | `gui` alone differs, on 57 frames: 7840-7858, 8986-9004 and 9054-9072, the three times the clang-cl exe shows the prompt (19 frames each); every other field and every debug line the same |
+| rec/whub2.bhr (a new Wine recording, the clang-cl exe, 21870 frames) on the fixed Linux build, against the recording's own state lines | identical: `diffs=0` on all 21870 frames |
+
+The hub1 replays differ from hub1's own state lines from frame 7447 on (the debris seed), as the recording
+was made with glibc's `rand()`; that is the recording's build, not the replays'.
+
+rec/whub2.bhr stands in for replay1's whub1 (whose file was lost with replay1's worktree): recorded with the
+clang-cl exe under Wine (the `_MSC_VER` side, unchanged by the fix), by playgame: the title, New Game, Escape
+on the save screen and Yes, the hub (walking, firing, the pause menu), the Zone Select room, Vezok's
+Coastline, the Piraka Bluff portal shot, the level loaded, a fight (up to 7 creatures, the player hit three
+times, 100 to 70), the pause menu, stop. The Linux build replays it with every state line the recording has:
+the debris seed through the fight, the creatures, the GUI (`Tooltip_ConstractToa` at frame 20897 included).
+The `rand()` state (`crand`) took 16154 values over the replay. (rec/ is build/scratch/replay2/rec/ in the
+replay2 worktree; not committed. The Linux replays of whub2 and of hub1 ran on a private Xvfb with
+port/deps/run.sh and playgame's environment; the plugin tests through playgame.)
 
 ## The game's own recorder
 

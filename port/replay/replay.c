@@ -10,7 +10,8 @@
  *   BH_REPLAY_END=N         recording: end (and exit) after frame N
  *   BH_REPLAY_AFTER=N       replay: frames to go on after the first difference before exiting (default 30; -1 all)
  *   BH_REPLAY_GUI=1         both: the log also names the active GUI windows (and their states) when they change
- *   BH_CRT_RAND=msvc        Linux, any mode: MSVC's rand()/srand() in place of glibc's (below)
+ *   BH_REPLAY_DEBUG=A-B     both: the log also has a "# dbg N:" line for frames A to B (1: every frame): the
+ *                           camera, the targets and the ability target (state.cpp, bh_replay_debug)
  *
  * In both modes: a fixed step in place of the measured frame time (NuFrameEnd), the foreground load
  * (multithreaded = 0, LoadingScreenLoop_NoBgLoad), no movies, no pads, the window treated as active, and saves to
@@ -43,41 +44,6 @@ const char bh_replay_null_file[] = "NUL";
 #include <unistd.h>
 #define BH_REPLAY_BUILD "clang i686-linux-gnu"
 const char bh_replay_null_file[] = "/dev/null";
-
-/* BH_CRT_RAND=msvc (Linux only, any mode): rand() and srand() as MSVC's CRT has them, the clang-cl build's and
- * the original's (the multithreaded CRT's per-thread _holdrand, starting at 1; RAND_MAX 32767). Otherwise
- * glibc's own: its rand() is random() and its srand() srandom() (glibc's stdlib/rand.c), so without the variable
- * these two are exactly glibc's. The game calls rand() in RandomInt/RandomFloat (support.cpp) and debris.c, and
- * glibc's generator is another algorithm with RAND_MAX 2^31-1: the first difference between the builds' replays
- * (docs/replay.md, Results). An experiment for that comparison, not a fix: whether the Linux build should use
- * MSVC's generator always is Chris's decision. */
-static int crt_rand_mode = -1;
-static __thread unsigned int msvc_holdrand = 1;
-
-static int crt_rand_msvc(void) {
-    if (crt_rand_mode < 0) {
-        const char *v = getenv("BH_CRT_RAND");
-
-        crt_rand_mode = v != NULL && strcmp(v, "msvc") == 0;
-    }
-    return crt_rand_mode;
-}
-
-int rand(void) {
-    if (crt_rand_msvc()) {
-        msvc_holdrand = msvc_holdrand * 214013u + 2531011u;
-        return (int)((msvc_holdrand >> 16) & 0x7fff);
-    }
-    return (int)random();
-}
-
-void srand(unsigned int seed) {
-    if (crt_rand_msvc()) {
-        msvc_holdrand = seed;
-        return;
-    }
-    srandom(seed);
-}
 #endif
 
 #define VERSION 1
@@ -91,6 +57,7 @@ extern int pc_app_active;
 void bh_replay_state(char *out, int cap);
 void bh_replay_gui_names(char *out, int cap);
 void bh_replay_seed_generators(unsigned int seed);
+void bh_replay_debug(char *out, int cap);
 
 int bh_replay_mode;
 
@@ -98,6 +65,7 @@ static FILE *rec;        /* the recording: written (1) or read (2) */
 static FILE *logf_;      /* BH_REPLAY_LOG */
 static int gui_names;    /* BH_REPLAY_GUI=1: the log also names the GUI windows when they change */
 static char last_gui[LINE_MAX_LEN];
+static unsigned int debug_from, debug_to; /* BH_REPLAY_DEBUG's frames (0, 0: none) */
 static unsigned int frame;
 static unsigned int step_hz = 30;
 static float step;
@@ -285,6 +253,10 @@ void bh_replay_frame_end(void) {
                 strcpy(last_gui, state);
             }
         }
+        if (debug_to != 0 && frame >= debug_from && frame <= debug_to) {
+            bh_replay_debug(state, sizeof(state));
+            fprintf(logf_, "# dbg %u: %s\n", frame, state);
+        }
         fprintf(logf_, "%s\n", line);
         fflush(logf_);
     }
@@ -366,11 +338,6 @@ static void write_header(FILE *f) {
     fprintf(f, "step %u\n", step_hz);
     fprintf(f, "seed %u\n", seed);
     fprintf(f, "settings nobgload movies=off pads=off saves=null\n");
-#if !defined(_WIN32)
-    if (crt_rand_msvc()) {
-        fprintf(f, "crt_rand msvc\n");
-    }
-#endif
 }
 
 static void boot(void) {
@@ -393,11 +360,6 @@ static void boot(void) {
         if (logf_ != NULL) {
             fprintf(logf_, "BHREPLAY-LOG %d\nreplay %s\nbuild %s, clang %s\n", VERSION, play, BH_REPLAY_BUILD,
                     __clang_version__);
-#if !defined(_WIN32)
-            if (crt_rand_msvc()) {
-                fprintf(logf_, "crt_rand msvc\n");
-            }
-#endif
         }
         if (!read_header(play)) {
             exit(2);
@@ -429,6 +391,16 @@ static void boot(void) {
         return;
     }
     gui_names = (int)env_uint("BH_REPLAY_GUI", 0);
+    {
+        const char *d = getenv("BH_REPLAY_DEBUG");
+
+        if (d != NULL && *d != '\0') {
+            if (sscanf(d, "%u-%u", &debug_from, &debug_to) != 2) {
+                debug_from = 1;
+                debug_to = 0xffffffffu;
+            }
+        }
+    }
     if (step_hz == 0 || step_hz > 1000) {
         step_hz = 30;
     }

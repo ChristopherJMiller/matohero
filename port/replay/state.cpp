@@ -9,6 +9,8 @@ extern "C" {
 #include <stdlib.h>
 #include <string.h>
 #include "nurand.h"
+#include "nuvec.h"
+#include "nutrig.h"
 }
 
 #include "lev.h"
@@ -16,6 +18,10 @@ extern "C" {
 #include "creaturemgr.h"
 #include "player.h"
 #include "gui/guimaker/guimaker.h"
+#include "target.h"
+#include "help.h"
+#include "levelmgr.h"
+#include "cutscn.h"
 
 #if defined(_WIN32)
 #define snprintf _snprintf
@@ -25,6 +31,9 @@ extern float FRAMETIME;
 extern char *DAT_006509e8; /* CURLEV */
 extern FPSPlayer *DAT_00652cbc; /* the player */
 extern GUIMaker *theGuiMaker;
+extern TargetManager *TheTargetManager;
+extern LevelManager *DAT_006517c0;
+extern float CALCPOW_0_1f, CALCPOW_0_3f, CALCPOW_1_0f;
 
 extern "C" {
 /* Read-only views of the generators' static state (each file's own, under BH_REPLAY). */
@@ -35,6 +44,12 @@ void bh_replay_boot(void);              /* replay.c */
 void bh_replay_state(char *out, int cap);
 void bh_replay_gui_names(char *out, int cap);
 void bh_replay_seed_generators(unsigned int seed);
+void bh_replay_debug(char *out, int cap);
+#if defined(_WIN32)
+void *__cdecl _getptd(void); /* LIBCMT's per-thread block: rand()'s _holdrand at +0x14 (port/shim/crt.c) */
+#else
+unsigned int bh_crt_rand_state(void); /* port/shim/crt.c */
+#endif
 }
 
 /* Before main: the mode, and multithreaded = 0 before the game reads it. */
@@ -172,4 +187,115 @@ void bh_replay_seed_generators(unsigned int seed) {
     NuWindQS = (int)(seed & 0xffff);
     *bh_replay_debris_seed() = seed;
     srand(seed);
+}
+
+/* BH_REPLAY_DEBUG's line (replay.c: "# dbg N: ..."), read only, for finding where the builds part when the
+ * state line can't say: the C library's rand() state (this thread's), the player's camera matrix (UseCamMtx,
+ * every float), its pitch (AngX) and terrain matrix, the sine table and three of the frame's ease factors
+ * (support.cpp's CALC_POW: NuPow, exp(log(x) * y)), the auto-aim's target list (the one FindBestTarget reads),
+ * each ability target's position in camera space with the two ratios FindBestTarget compares against its width
+ * and height checks, the ability target the player has (its position, and its puzzle segment's flags), and the
+ * construction prompt's state (help.cpp's Help::Process). */
+void bh_replay_debug(char *out, int cap) {
+    FPSPlayer *pl = DAT_00652cbc;
+    TargetManager *tm = TheTargetManager;
+    Fnv trig, terr, pow, tl;
+    unsigned int crand;
+    int n = 0;
+    int i, k;
+
+    out[0] = '\0';
+    trig.bytes(NuTrigTable, sizeof(NuTrigTable));
+    pow.f32(CALCPOW_0_1f);
+    pow.f32(CALCPOW_0_3f);
+    pow.f32(CALCPOW_1_0f);
+#if defined(_WIN32)
+    crand = *(unsigned int *)((char *)_getptd() + 0x14);
+#else
+    crand = bh_crt_rand_state();
+#endif
+    n += snprintf(out + n, cap - n, "crand=%08x trig=%08x pow=%08x", crand, trig.h, pow.h);
+    if (pl == NULL || n >= cap) {
+        out[cap - 1] = '\0';
+        return;
+    }
+    terr.bytes(&pl->TerrMtx(), sizeof(VuMtx));
+    n += snprintf(out + n, cap - n, " angx=%04x terr=%08x cam=", (unsigned short)pl->AngX, terr.h);
+    for (i = 0; i < 4 && n < cap; i++) {
+        for (k = 0; k < 4 && n < cap; k++) {
+            n += snprintf(out + n, cap - n, "%s%08x", i + k != 0 ? "," : "", bits(pl->UseCamMtx.m[i][k]));
+        }
+    }
+    if (tm != NULL && n < cap) {
+        int list = 1 - tm->CurrentTargetList;
+        int nt = tm->NumTargets[list];
+
+        for (i = 0; i < nt && i < 128; i++) {
+            TargetInfo *t = tm->Targets[list][i];
+
+            if (t != NULL && t->Mtx != NULL) {
+                tl.bytes(&t->Mtx->m[3][0], 12);
+            }
+            tl.u32(t != NULL ? *(unsigned int *)((char *)t + 0x24) : 0);
+        }
+        n += snprintf(out + n, cap - n, " tl=%d:%08x", nt, tl.h);
+        for (i = 0, k = 0; i < nt && i < 128 && k < 8 && n < cap; i++) {
+            TargetInfo *t = tm->Targets[list][i];
+            VuVec local;
+
+            if (t == NULL || t->Mtx == NULL || (*(unsigned int *)((char *)t + 0x24) & 0x200) == 0) {
+                continue;
+            }
+            NuVecInvMtxTransform((NUVEC *)&local, (NUVEC *)&t->Mtx->m[3][0], (NUMTX *)&pl->UseCamMtx);
+            n += snprintf(out + n, cap - n, " a%d=%08x,%08x,%08x", i, bits(local.x), bits(local.y), bits(local.z));
+            if (local.z != 0.0f && n < cap) {
+                float x = local.x < 0.0f ? -local.x : local.x;
+                float y = local.y < 0.0f ? -local.y : local.y;
+
+                n += snprintf(out + n, cap - n, "/%08x,%08x", bits(x * (1.0f / local.z)), bits((1.0f / local.z) * y));
+            }
+            k++;
+        }
+    }
+    if (n < cap) {
+        TargetInfo *a = pl->AbilityTargetInfo;
+        int idx = -1;
+
+        if (a != NULL && tm != NULL) {
+            int list = 1 - tm->CurrentTargetList;
+
+            for (i = 0; i < tm->NumTargets[list] && i < 128; i++) {
+                if (tm->Targets[list][i] == a) {
+                    idx = i;
+                }
+            }
+        }
+        if (a == NULL) {
+            n += snprintf(out + n, cap - n, " abil=0");
+        } else {
+            PUZZLESEGMENT *seg = a->Constraction;
+
+            n += snprintf(out + n, cap - n, " abil=%d:%08x,%08x,%08x", idx,
+                          a->Mtx != NULL ? bits(a->Mtx->m[3][0]) : 0, a->Mtx != NULL ? bits(a->Mtx->m[3][1]) : 0,
+                          a->Mtx != NULL ? bits(a->Mtx->m[3][2]) : 0);
+            if (seg != NULL && n < cap) {
+                n += snprintf(out + n, cap - n, " seg=%d,%d,%d,%d,%d,%d", (int)seg->SegColour, (int)seg->HoldComplete,
+                              seg->Parent != NULL ? (int)seg->Parent->Complete : -1, (int)seg->Automatic,
+                              (int)seg->SegColourUpgrade,
+                              DAT_006517c0 != NULL ? DAT_006517c0->PuzzleSegmentNeedsButton(seg) : -1);
+            }
+        }
+    }
+    /* Help::Process's construction prompt: its four windows (found?), whether the prompt's place is live, the
+     * flash toggle and the Toa it suggests; and whether a cutscene camera stops it. */
+    if (TheHelp != NULL && n < cap) {
+        Help *h = TheHelp;
+
+        n += snprintf(out + n, cap - n, " help=%d%d%d%d,%d,%d,%d,%d cut=%d", h->Prompt_ConstractAbility != NULL,
+                      h->Prompt_ConstractToa != NULL, h->Prompt_ConstractToa_Upgrade != NULL,
+                      h->Prompt_ConstractChange != NULL, h->ConstractPromptLocationActive, h->ConstractAbilityToggle,
+                      (int)h->IdealToa, (int)h->SuggestedConstractToa,
+                      theCutSceneManager != NULL && theCutSceneManager->CutCameraScene != NULL);
+    }
+    out[cap - 1] = '\0';
 }

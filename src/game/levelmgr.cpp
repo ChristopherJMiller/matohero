@@ -107,7 +107,13 @@ extern int gui_input_blocked_65251c;
 
 /* CutSceneManager's vtable slot 6, called through a view of the object (never constructed). */
 struct CsmVtable {
+#if defined(_MSC_VER)
     virtual void Slot0();
+#else
+    /* Thing's first virtual is its destructor: one slot in MSVC's ABI, two in the Itanium ABI of the Linux
+     * build, where a plain Slot0 made slot 6 (ProcessEvenWhenPaused) Process (docs/linux.md 1.19). */
+    virtual ~CsmVtable();
+#endif
     virtual void Slot1();
     virtual void Slot2();
     virtual void Slot3();

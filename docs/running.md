@@ -297,6 +297,20 @@ state line differs, and `tools/replay.py compare A B` compares two recordings or
 replay skips the movies (the title comes about 50 s after the start), loads in the foreground, and saves nothing;
 without `BH_REPLAY_RECORD`/`BH_REPLAY_PLAY` the game is as before.
 
+Since replay2: `BH_REPLAY_DEBUG=A-B` (or `1`, every frame) adds a `# dbg` line per frame with the C library's
+`rand()` state, the camera matrix, the target list and the ability target, the construction prompt's state
+(docs/replay.md), which `compare` compares too. `tools/replay.py test-plugins [--linux] [--exe EXE] --plugins DIR
+REC` is the plugin test (docs/plugins.md 7.4): on a `BH_PLUGINS=ON` exe it replays REC without plugins and with
+DIR's halve-damage and event-logger (`sdk/stage.sh TARGET DIR halve-damage event-logger`), checks plugins.log and
+that the state lines differ only in the player's health after the first hit, and exits 3 on a difference. For
+example, on Linux:
+
+```sh
+sdk/stage.sh i686-unknown-linux-gnu build/scratch/me/plugins-linux halve-damage event-logger
+BH_PLAY_DIR=$PWD/build/scratch/me/play tools/replay.py test-plugins --linux --exe build-linux-plug/bionicle \
+    --plugins build/scratch/me/plugins-linux build/scratch/me/hub1.bhr
+```
+
 ### Plugins (`BH_PLUGINS=ON`, plugv0, 2026-12-23)
 
 The port builds configured with `-DBH_PLUGINS=ON` load plugins (docs/plugins.md 4.10). `sdk/stage.sh TARGET OUT`

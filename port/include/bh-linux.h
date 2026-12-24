@@ -38,6 +38,14 @@ template <class T> inline T &bh_lvalue(const T &t) {
 }
 #endif
 
+/* rand() is MSVC 7.1's in this build too (port/shim/crt.c: 15 bits, per thread), so RAND_MAX is cl's,
+ * not glibc's 2^31-1. (No source names it today: RandomInt and RandomFloat take rand() % 0x4000, and
+ * debris.c's GenCodeImplode has its own constant.) <stdlib.h>'s guard keeps later includes from
+ * redefining it. */
+#include <stdlib.h>
+#undef RAND_MAX
+#define RAND_MAX 0x7fff
+
 /* The game names its files Windows-style (`\\` separators, any case) and opens them with the
  * CRT: fopen goes through the port's path translation (port/shim/path.c), which also keeps every
  * write out of the game's own folder. */
