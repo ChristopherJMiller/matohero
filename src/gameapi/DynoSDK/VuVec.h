@@ -99,6 +99,27 @@ struct __declspec(align(16)) VuVec {
     void Normalise();
 };
 
+#ifdef __clang__
+/* VuVec::Magnitude's SSE asm in C, for the clang builds (docs/64bit.md 3.1); cl keeps the asm,
+ * here (VuVec.cpp) and where the original has it inline (the VU_MAGNITUDE macros, the VuVecLength
+ * inlines). The asm squares the four lanes (mulps), adds y*y to x*x, then z*z to that (addss), and
+ * takes the square root (sqrtss); w is not summed. Each step here is the same single-precision
+ * operation in the same order: both clang builds do float math in SSE2 scalar, under the same MXCSR
+ * as the asm, and nothing is fused (contract off). The square root is the instruction itself
+ * (__builtin_elementwise_sqrt: sqrtf would be a call into 7.1's CRT on clang-cl, through a double).
+ * The asm's movaps needed a 16-byte aligned vector; this doesn't. tools/asmeq.py compares the two
+ * over many inputs. */
+inline float bh_vu_magnitude(const VuVec *v) {
+#pragma clang fp contract(off)
+    float x2 = v->x * v->x;
+    float y2 = v->y * v->y;
+    float z2 = v->z * v->z;
+    float sum = x2 + y2;
+    sum = sum + z2;
+    return __builtin_elementwise_sqrt(sum);
+}
+#endif
+
 /* By-value vector helpers the original inlined at many sites (DynoSDK and game code): each
  * component goes through a stack temporary, `fstp [t]; mov eax, [t]; mov [dst], eax`, which
  * the operators in place don't reproduce (docs/matching.md). Operand order matters:

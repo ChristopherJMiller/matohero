@@ -93,6 +93,9 @@ extern float FRAMETIME;
 extern "C" void *SetAIMessage(void *sys, char *name, float val, void *message);
 
 /* VuVec::Magnitude expanded in place (the SSE code with a pointer local; see ContactPoint.h). */
+#ifdef __clang__
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); } /* the asm below in C (VuVec.h) */
+#else
 #define VU_MAGNITUDE(vec, result) \
     { \
         VuVec *vp_ = &(vec); \
@@ -107,10 +110,11 @@ extern "C" void *SetAIMessage(void *sys, char *name, float val, void *message);
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 /* Whether the player (its slot in the 64-bit area mask at AIAREA + 0x30) stands in an area. */
 #define PLAYER_IN_AREA(area) \
-    (((unsigned __int64)1 << *(unsigned char *)((char *)DAT_00652cbc + 0xa3)) & *(unsigned __int64 *)((char *)(area) + 0x30))
+    (((unsigned __int64)1 << DAT_00652cbc->ApiId) & *(unsigned __int64 *)((char *)(area) + 0x30))
 
 // GLOBAL: BIONICLE 0x608f10
 int DAT_00608f10 = 0x10;
@@ -410,11 +414,11 @@ int CreatureSwitch::GetState() {
     } else if (Message != NULL) {
         v = (int)*(float *)((char *)Message + 0x28);
     } else if (Shootable != NULL) {
-        v = *(short *)((char *)Shootable + 0x100) != 0;
+        v = Shootable->Active != 0;
     } else if (Puzzle != NULL) {
         v = (unsigned char)~*(unsigned char *)(*(char **)Puzzle + 0x1e0) & 1;
     } else if (Context != NULL) {
-        if (*(int *)((char *)DAT_00652cbc + 0x1444) != 0 && Context == *(contextmovedata_s **)((char *)DAT_006517c0 + 0x934)) {
+        if (DAT_00652cbc->InsideContext != 0 && Context == (contextmovedata_s *)DAT_006517c0->CurrentContextMoveArea) {
             v = 1;
         } else {
             v = 0;
@@ -554,9 +558,9 @@ void CreatureSwitch::GetName(char *name, int len) {
     } else if (Message != NULL) {
         NuStrNCpy(name, (char *)Message + 8, len);
     } else if (Shootable != NULL) {
-        NuStrNCpy(name, *(char **)((char *)Shootable + 0xdc), len);
+        NuStrNCpy(name, Shootable->Name, len);
     } else if (Puzzle != NULL) {
-        NuStrNCpy(name, *(char **)((char *)Puzzle + 4), len);
+        NuStrNCpy(name, Puzzle->Name, len);
     } else if (SetId > 0) {
         sprintf(name, "%d", SetId);
     } else {

@@ -180,19 +180,14 @@ void BaseCamera::Process(gamepad_s *GPad, NUPAD **Pad) {
 
 /* VuVec::Magnitude expanded in place (SSE inline assembly on PC). `vec` is a reference parameter: the original
  * loads its address straight from the parameter slot (0x402dd3: mov eax, [ebp+0x14]), with no pointer local.
- * clang reads a reference named in __asm as the object it refers to (the vector's x, not its address), so
- * there the address goes through a pointer local, as the other files' VU_MAGNITUDE do. */
+ * (clang read a reference named in __asm as the object it refers to, the vector's x, not its address; its builds
+ * now have the asm in C, VuVec.h, which takes the address.) */
 #ifdef __clang__
-#define BH_VU_MAGNITUDE_ADDR(vec) \
-        VuVec *vp_ = &(vec); \
-        __asm mov eax, vp_
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); }
 #else
-#define BH_VU_MAGNITUDE_ADDR(vec) \
-        __asm mov eax, vec
-#endif
 #define VU_MAGNITUDE(vec, result) \
     { \
-        BH_VU_MAGNITUDE_ADDR(vec) \
+        __asm mov eax, vec \
         __asm movaps xmm0, [eax] \
         __asm mulps xmm0, xmm0 \
         __asm movaps xmm1, xmm0 \
@@ -203,6 +198,7 @@ void BaseCamera::Process(gamepad_s *GPad, NUPAD **Pad) {
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 // FUNCTION: BIONICLE 0x402c50
 void Camera::CalcPlayerCamera(VuMtx &Mtx, float TweenVal, VuVec &Start, VuVec &TempDir, float &CamDist, float ZoomExtraScale, float CamDistScale, VuVec *BaseShoulderPos) {

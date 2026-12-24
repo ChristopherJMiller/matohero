@@ -86,8 +86,9 @@ for 7.1's directories only and replaces CMake's default flags (`/DWIN32 /D_WINDO
   seven fields with version 1's magic (version 3 only appends fields; the unwind and try block
   maps and the funclets' EBP convention are the same). The game throws no C++ exceptions; the
   handler runs while an SEH exception unwinds through such a frame. clang also drops a
-  `__try` whose body it thinks can't fault: cpuid.cpp's SSE probe (`__asm orps xmm0, xmm0`) has
-  no handler in the clang object, which matters only on a CPU without SSE.
+  `__try` whose body it thinks can't fault: cpuid.cpp's SSE probe (`__asm orps xmm0, xmm0`) had
+  no handler in the clang object, which mattered only on a CPU without SSE. (The clang builds have
+  no probe now: the asm is in C, below.)
 - **PE header.** Subsystem 4.0, no NX or terminal-server flags and no manifest, as link.exe 7.1
   wrote the shipped exe (lld-link's defaults are 6.0, NX, TSAWARE).
 - Import libraries for `tools/lib/*.def` with llvm-lib (`tools/implib.py --llvm-lib`), name
@@ -175,7 +176,8 @@ Behaviour the source relies on that clang doesn't promise; kept as cl has it whe
   arithmetic SSE2 scalar but stops clang's own vector code (the vectorizers, struct copies through
   xmm registers): packed operations on memory went from thousands to about 100, all of them the
   original's inline SSE asm (support.cpp's `VuVecMagOut`, NuVecMtxTransformOutcodePC) or loads of
-  clang's constants. `tools/alignscan.py` lists aligned SSE instructions whose operand is a global
+  clang's constants. (Since s64b the clang builds compile C for that asm, which needs no alignment:
+  below.) `tools/alignscan.py` lists aligned SSE instructions whose operand is a global
   at an address that isn't 16-aligned, alone or indexed (none); the original keeps such globals
   16-aligned (numtx_identity at 0x6174e0, Local2dPickupPos at 0x605910), our builds don't.
   Operands through a pointer show up only at run time. The game's allocator returns 16-aligned
@@ -183,8 +185,22 @@ Behaviour the source relies on that clang doesn't promise; kept as cl has it whe
 - Inline assembly naming a reference: cl reads the reference's own slot (the address), clang the
   object it refers to. camera.cpp's `VU_MAGNITUDE` did `__asm mov eax, vec` on a `VuVec &`
   parameter (the original: 0x402dd3 `mov eax, [ebp+0x14]`), so under clang eax got the vector's x
-  and the following `movaps` faulted on entering the hub; under `__clang__` the address goes through
-  a pointer local, as the other files' `VU_MAGNITUDE` do. No other `__asm` names a reference.
+  and the following `movaps` faulted on entering the hub; under `__clang__` the address went through
+  a pointer local, as the other files' `VU_MAGNITUDE` do. No other `__asm` names a reference. Moot
+  since s64b: the clang builds compile the C below, which takes the address.
+- **The inline asm is C in both clang builds** (s64b, 2026-12-24; docs/64bit.md 3.1): every `__asm`
+  in src/ is in a branch only cl compiles (the seam is `__clang__`, as clang-cl defines `_MSC_VER`).
+  VuVec's magnitude is VuVec.h's `bh_vu_magnitude`, nurndr.c's transform and outcodes and cpuid.cpp's
+  detection are C beside the asm. `tools/asmeq.py` checks the C against the asm on i686. The
+  results are the asm's, with three differences, all outside what the game's data does: where two different NaNs
+  meet (two of a vector's x, y, z NaN), the result NaN may carry the other one's payload or sign
+  (LLVM may swap a commutative operation's operands; SSE returns the first operand's NaN); the C
+  doesn't fault on a vector that isn't 16-aligned, where `movaps` did; and the SSE probe
+  (`__try { orps }`) is gone, as every system these builds run on saves the SSE state. cpuid.cpp
+  uses the compiler's `<cpuid.h>`, which clang-cl finds beside its own headers (`/X` drops only
+  the `INCLUDE` paths). The magnitude's square root is `__builtin_elementwise_sqrt` (`sqrtss`):
+  `sqrtf` on clang-cl is 7.1's inline `(float)sqrt((double)x)`, a CRT call that rounds by the x87
+  control word, not MXCSR.
 - Uninitialized reads (cl reads whatever the slot holds; clang may assume anything):
   creature.cpp:2567 `lastMask`, gameaiscript.cpp:2034 `unset`, gameaiscript.cpp:3362 `LastTime`,
   GuiGame.cpp:3892 `col`, GuiGame.cpp:5350 `level`.

@@ -277,13 +277,13 @@ __inline void CopyStringAt(char *base, char *src, int off) {
 
 // FUNCTION: BIONICLE 0x44b750
 void GameSystem::Render(pipwindow_s *PipWindow) {
-    if (*(int *)((char *)PipWindow + 0x14) != 0) {
+    if (PipWindow->Flags != 0) {
         GameDebug.Draw();
     }
     if (GameDebug.DisableRenderThings == 0) {
         RenderThings(PipWindow);
     }
-    if (*(int *)((char *)PipWindow + 0x14) != 0) {
+    if (PipWindow->Flags != 0) {
         /* An empty function folded into 0x5292e0 (see src/stubs/0x5292e0.cpp). */
         ((GUIMaker *)&TheProfile)->DataSetLoaded(Game.Field3c0);
     }
@@ -1552,10 +1552,10 @@ static void CreateCheckpointMenu() {
                 i++;
             }
             if (DAT_006517c0 != NULL) {
-                n = *(int *)((char *)DAT_006517c0 + 0xaa4);
+                n = DAT_006517c0->NumCheckpoints;
                 for (j = 0; j < n; j++) {
-                    eduiMenuAddItem(CheckpointMenu, eduiItemSelCreate(j, &DAT_006052ec, 0, 0, cbEdResetCheckpoint, *(char **)(*(char **)(*(char **)((char *)DAT_006517c0 + 0xaa8) + j * 0x50 + 0x40) + 0x28)));
-                    n = *(int *)((char *)DAT_006517c0 + 0xaa4);
+                    eduiMenuAddItem(CheckpointMenu, eduiItemSelCreate(j, &DAT_006052ec, 0, 0, cbEdResetCheckpoint, DAT_006517c0->CheckpointData[j].Bounds->Name));
+                    n = DAT_006517c0->NumCheckpoints;
                 }
             }
         }
@@ -1892,13 +1892,13 @@ static void CreateVideoPostMenu() {
                 // STRING: BIONICLE 0x5cce18
                 eduiMenuAddItem(VideoPostMenu, eduiItemSliderCreate(4, &DAT_006052ec, 1, cbEdSetForceDayNight, -1.0f, 8.0f, -1.0f, "Force Day/NightState"));
                 // STRING: BIONICLE 0x5cce10
-                eduiMenuAddItem(VideoPostMenu, eduiItemSliderCreate(5, &DAT_006052ec, 1, cbEdSetSortAlpha, 0.05f, 0.95f, *(float *)((char *)DAT_006517c0 + 0x334), "Alpha5"));
+                eduiMenuAddItem(VideoPostMenu, eduiItemSliderCreate(5, &DAT_006052ec, 1, cbEdSetSortAlpha, 0.05f, 0.95f, DAT_006517c0->DayNight.Alpha[5], "Alpha5"));
                 // STRING: BIONICLE 0x5cce08
-                eduiMenuAddItem(VideoPostMenu, eduiItemSliderCreate(6, &DAT_006052ec, 1, cbEdSetSortAlpha, 0.05f, 0.95f, *(float *)((char *)DAT_006517c0 + 0x338), "Alpha6"));
+                eduiMenuAddItem(VideoPostMenu, eduiItemSliderCreate(6, &DAT_006052ec, 1, cbEdSetSortAlpha, 0.05f, 0.95f, DAT_006517c0->DayNight.Alpha[6], "Alpha6"));
                 // STRING: BIONICLE 0x5cce00
-                eduiMenuAddItem(VideoPostMenu, eduiItemSliderCreate(7, &DAT_006052ec, 1, cbEdSetSortAlpha, 0.05f, 0.95f, *(float *)((char *)DAT_006517c0 + 0x33c), "Alpha7"));
+                eduiMenuAddItem(VideoPostMenu, eduiItemSliderCreate(7, &DAT_006052ec, 1, cbEdSetSortAlpha, 0.05f, 0.95f, DAT_006517c0->DayNight.Alpha[7], "Alpha7"));
                 // STRING: BIONICLE 0x5ccdf8
-                eduiMenuAddItem(VideoPostMenu, eduiItemSliderCreate(8, &DAT_006052ec, 1, cbEdSetSortAlpha, 0.05f, 0.95f, *(float *)((char *)DAT_006517c0 + 0x340), "Alpha8"));
+                eduiMenuAddItem(VideoPostMenu, eduiItemSliderCreate(8, &DAT_006052ec, 1, cbEdSetSortAlpha, 0.05f, 0.95f, DAT_006517c0->DayNight.Alpha[8], "Alpha8"));
             }
         }
     }
@@ -2315,7 +2315,7 @@ void GameSystem::MonitorHardwareTRC(NUPAD *JPad) {
         break;
     }
     if (HardwareCheckState >= 3) {
-        if ((DAT_006517c0 == NULL || DAT_006517c0->LevelComplete(NULL, 0, 1) == 0) && (DAT_00652cbc == NULL || *(float *)((char *)DAT_00652cbc + 0x12f8) == 0.0f) && (CanPause() == 0 || InOptionsMenu == 0) && BlockXButtonTillReleased == 0) {
+        if ((DAT_006517c0 == NULL || DAT_006517c0->LevelComplete(NULL, 0, 1) == 0) && (DAT_00652cbc == NULL || DAT_00652cbc->LevelCompleteTimer == 0.0f) && (CanPause() == 0 || InOptionsMenu == 0) && BlockXButtonTillReleased == 0) {
             TheProfile.BlockingMenuInProgress();
         }
         BlockXButtonTillReleased = 0;
@@ -2363,7 +2363,7 @@ void GameSystem::Process() {
             // STRING: BIONICLE 0x5cd0d8
             DAT_0064e050 = theGuiMaker->FindWindow("Demo_Screen", 1);
         }
-        if ((*(unsigned char *)((char *)DAT_0064e050 + 0x58) & 1) == 0) {
+        if (DAT_0064e050->active == 0) {
             DAT_0064e050->Activate(1);
         }
     }

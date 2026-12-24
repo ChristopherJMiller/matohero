@@ -516,6 +516,9 @@ void PickupManager::PickBlock(DynLegoBlock *LegoBlock) {
 }
 
 /* VuVec::Magnitude expanded in place (the SSE code with a pointer local; see ContactPoint.h). */
+#ifdef __clang__
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); } /* the asm below in C (VuVec.h) */
+#else
 #define VU_MAGNITUDE(vec, result) \
     { \
         VuVec *vp_ = &(vec); \
@@ -530,6 +533,7 @@ void PickupManager::PickBlock(DynLegoBlock *LegoBlock) {
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 // GLOBAL: BIONICLE 0x60581c
 static int MAXLAUNCHEDLEGO = 75;

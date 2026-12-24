@@ -188,7 +188,7 @@ int ChangeLevel(int NextSlot, int FEndStart) {
     if (NextSlot != -1 && Game.QuitLevelTimer == 0 && Game.QuitLevelNow == 0 && LevelsAvail->LevelName[NextSlot] != 0) {
         Game.LevelSlotToLoad = NextSlot;
         Game.QuitLevelTimer = 10;
-        *(short *)((char *)DAT_006517c0 + 0x21e0) = 1;
+        DAT_006517c0->FadeOutLevelNow = 1;
         if (DAT_0064dc44 != 0) {
             DAT_0064dc44[0x2f68 / 4] = 1;
         }

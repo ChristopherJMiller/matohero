@@ -214,7 +214,7 @@ void Lerahk_AttackOpponent(int shots_requested) {
         Timer = CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Cycle;
         ShotCount++;
         CurrentBoss->AllowedToTurnWhilstAnimLocked = 1;
-        *(int *)((char *)CurrentBoss + 0x5b4) = 1 << CurrentBoss->AttackMode;
+        CurrentBoss->CPad.attacks = 1 << CurrentBoss->AttackMode;
     }
 }
 

@@ -309,7 +309,8 @@ makes a 14-point Arial font (pcapi.cpp:3660) that is never drawn with: the game'
 
 - cpuid.cpp: Intel's CPUID sample as `__asm` (vendor, features, extended features), then on Intel chips
   `__try { orps xmm0, xmm0 } __except` to see whether the OS saves SSE state: the only SEH in the game.
-  `cpu_sse` picks a path in nurndr.c:1517.
+  `cpu_sse` picks a path in nurndr.c:1517. (Since s64b the clang builds detect in C with `<cpuid.h>` and
+  have no probe: docs/64bit.md 3.1.)
 - COM: `CoInitialize(Ex)`, WMI for `IsXInputDevice`, `IGameExplorer::VerifyAccess` (`PcCheckGamePermissions`,
   3727: Vista parental controls). On Linux both report "not available" and the game's own fallbacks apply
   (no WMI: no pad is XInput by WMI; no Game Explorer: access granted).
@@ -327,7 +328,9 @@ byte-identical apart from line numbers in their debug records.
   creaturemgr.cpp, levelmgr.cpp, pickup.cpp, AmbSounds.cpp, ...): mostly the inlined SSE `VuVec::Magnitude`
   sequence (`movaps; mulps; shufps; addss; movhlps; sqrtss`), plus cpuid.cpp and nurndr.c:1328. clang takes
   MSVC-style blocks with `-fms-extensions` on Linux i686 too, not on 64-bit or ARM. They address globals
-  absolutely, so the game compiles `-fno-pic` and links `-no-pie`.
+  absolutely, so the game compiles `-fno-pic` and links `-no-pie`. Since s64b (2026-12-24) every block is
+  cl's only and the clang builds compile C for it (docs/64bit.md 3.1, `tools/asmeq.py`); `-fno-pic` and
+  `-no-pie` stay until a change that drops them is tested.
 - 20 `#pragma comment(linker, "/alternatename:...")` in 8 files. ELF linkers ignore them; L0 does them at
   link time with no source change (port/alternatename.cmake). nurndr.c's `_cpu_sse=?cpu_sse@@3HA` and
   `_pc_hw_feature_8` need nothing (Itanium doesn't mangle namespace-scope variables). 12 (10 symbols) are
@@ -495,7 +498,8 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   clang builds' copy of the macro goes through a pointer local, as the macro's nine other copies in the
   game already do: found here and by clang2 for the clang-cl exe at the same time; main keeps clang2's
   form (`BH_VU_MAGNITUDE_ADDR` under `__clang__`, docs/clang.md). Checked: no other `__asm` block names
-  a reference (the rest take pointers, `this`, or locals).
+  a reference (the rest take pointers, `this`, or locals). Since s64b the clang builds have the macro in
+  C (VuVec.h's `bh_vu_magnitude`, which takes the address), and `BH_VU_MAGNITUDE_ADDR` is gone.
 - **DirectInput's mouse axes are absolute.** `NuKeyboardOwner::Setup` sets `DIPROP_AXISMODE` to
   `DIPROPAXISMODE_ABS` and `UpdateMouse` takes the difference of two polls; L2's shim reported the
   motion since the last poll (relative mode's meaning), so the game saw differences of differences.

@@ -1031,7 +1031,7 @@ int BossRoomStuff::ProcessCharInst() {
         AnimTimer = BOSS_ANIM_SWITCH_TIME;
         CharInst->mtx = *(NUMTX *)&CreatMtx;
         if (DAT_006517c0 != NULL) {
-            rtlApplySetScale(*(void **)((char *)DAT_006517c0 + 8), &RtlLights, (NUVEC *)&CreatMtx.m[3][0], NULL, -1, 1.0f);
+            rtlApplySetScale(DAT_006517c0->rtl, &RtlLights, (NUVEC *)&CreatMtx.m[3][0], NULL, -1, 1.0f);
         }
         charbaseSetAnim(CharInst, AnimVal, 0);
         charbaseUpdateInst(CharInst, FRAMETIME);
@@ -3665,7 +3665,7 @@ void ButtonWall::Process(int Active, int Current, gamepad_s *GamePad, int &MenuD
         ((void (*)(NUGSCN *))NuEmptyFolded)(DonorScene);
     }
     if (DAT_006517c0 != NULL) {
-        rtlApplySetScale(*(void **)((char *)DAT_006517c0 + 8), &RtlLights, (NUVEC *)&Centre.m[3][0], NULL, -1, 1.0f);
+        rtlApplySetScale(DAT_006517c0->rtl, &RtlLights, (NUVEC *)&Centre.m[3][0], NULL, -1, 1.0f);
     }
     if (Current != 0) {
         if (MenuDepth == 1 && !MainInfoWindow->active && ContextArea->InterestSpline != NULL && DAT_006517c0->CurrentContextMoveArea == ContextArea) {

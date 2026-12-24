@@ -490,6 +490,9 @@ void GenWeapon::Render() {
  * folded identical copies. Defined here, before ProcessFire, so that MSVC sees which registers it preserves:
  * the original keeps Target in edx across the call. */
 static float VuVecMagOut(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -505,6 +508,7 @@ static float VuVecMagOut(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 

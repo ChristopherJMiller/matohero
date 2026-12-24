@@ -235,6 +235,57 @@ All under `#ifndef _MSC_VER` (or `__x86_64__`), so the matching build keeps the 
 Doing it for the i686 Linux build first tests it on the smoke route; `-fno-pic`/`-no-pie` (the asm
 addresses globals absolutely, cmake/linux.cmake) can go afterwards.
 
+**Done** (s64b, step 3, 2026-12-24). Every `__asm` in src/ is now in a branch only cl compiles, with
+C for both clang builds (clang-cl and Linux; the seam is `__clang__`, since clang-cl defines
+`_MSC_VER`). cl's text is untouched, so the MSVC exe's `.text` and `.data` are byte-identical.
+
+- **The magnitude**: one C function, `bh_vu_magnitude` (src/gameapi/DynoSDK/VuVec.h, under
+  `__clang__`): `x*x + y*y`, then `+ z*z`, then the square root, each a single-precision SSE
+  operation as in the asm (`#pragma clang fp contract(off)`, so nothing is fused on an FMA
+  target; `__builtin_elementwise_sqrt`, which is `sqrtss` on every target, where `sqrtf` would
+  call 7.1's CRT through a double on clang-cl). `VuVec::Magnitude`, the 10 `VU_MAGNITUDE` macros,
+  edspline.cpp's `VU_MAGNITUDE_OF`, gameaiscript.cpp's `VUVEC_LENGTH` and the 12 `VuVecLength`-style
+  inlines call it under `__clang__`. camera.cpp's seam for the reference parameter (clang.md) is
+  folded in: the C takes the address.
+- **nurndr.c `NuVecMtxTransformOutcodePC`**: plain C, lane by lane in the asm's order (each output
+  component `((m[12+c] + m[c]*x) + m[4+c]*y) + m[8+c]*z`, stored component by component as the asm
+  stores them, so even an in-place call gives the asm's result), and the outcodes from the same
+  comparisons (`cmpltps` is `<`, `cmpnleps` is `!(<=)`, true for a NaN) against the same tables,
+  read as the asm reads them (`pcvu_one` holds farclip by then: the caller writes it).
+- **cpuid.cpp**: `bh_cpu_detect`, with the compiler's `<cpuid.h>` (its `__get_cpuid_max` does the
+  EFLAGS.ID test on i686): the same leaves into the same globals, quirks kept (only Intel sets
+  `cpu_sse2`, Cyrix never `cpu_sse`, AMD reads leaf 0x80000001 whenever 0x80000000 returns
+  nonzero). The SSE probe (`__try { orps }`) is cl's only now: clang-cl had dropped its handler
+  anyway (clang.md), and every system the port builds run on saves the SSE state.
+
+How each was checked: `tools/asmeq.py` builds the asm and the C from the same source with the
+Linux build's game flags (the asm by undefining `__clang__` after the system headers, so each
+seam takes cl's branch, which clang compiles too) and compares their outputs on i686: the
+magnitude over 1.8 million vectors of every kind of float (game-sized, any bit pattern, tiny and
+huge, the specials), the transform over 8192 cases of 1 to 8 points (one in eight in place), each
+under 7 MXCSR modes (the four roundings, FTZ, DAZ, both), and the CPU detection on this CPU and on
+28,672 made-up ones (Intel, AMD, Cyrix, other vendors and near misses, 8 leaf-0 and 7
+leaf-0x80000000 maxima, random leaves; the asm's `cpuid` and `popfd` replaced by stand-ins, and no
+CPUID). All identical, except that where two different NaNs meet (two of x, y, z NaN) the result
+may carry the other one's payload or sign: LLVM may swap the operands of a commutative add, and SSE
+returns the first operand's NaN (5,586 of 1.8 million results, all NaN either way; no game value
+depends on a NaN's payload). The harness notices a one-ulp change (`--c-flags="-mfma
+-ffp-contract=fast"` fails it) and a changed CPUID case. The C also doesn't need 16-byte aligned
+vectors, where the asm's `movaps` faulted. Both clang builds compile the C to the same scalar SSE
+(`mulss`, `addss`, `sqrtss`; no x87), and no Linux translation unit that names `__asm` or includes
+the asm headers has MS inline asm left in its LLVM IR (`inteldialect`). The MSVC gate: `.text` and
+`.data` unchanged, exact 6282 to 6282. In the game: the clang-cl exe's smoke route under Wine and the
+Linux build's (`tools/smoke_linux.py`) pass, 18 of 18 checkpoints each, and both reference replays
+play `IDENTICAL` on Linux (hub1 9,142 frames, whub2 21,870).
+
+Left as asm, listed: port/msvc71/cxxframehandler3.c (clang-cl only: a naked `__CxxFrameHandler3`
+taking FuncInfo in eax, for 7.1's CRT; it has no meaning outside 32-bit Windows), port/mixer/
+stb_vorbis.c's `__asm int 3` (in `#if LIBVORBIS_MDCT`, never compiled), and src/plugin/loader.c's
+GNU `__asm__` for the FPU guard (`fnstcw`/`fldcw`, `stmxcsr`/`ldmxcsr`: no C for the x87 control
+word, and it is right on x86_64 as it is). `tools/scan64.py` now counts the asm outside cl-only
+branches (`asm-port`): 0 of src/'s 146 lines. `-fno-pic`/`-no-pie` are still on (cmake/linux.cmake):
+dropping them changes the code of every object and was not tried here.
+
 ### 3.2 Raw offsets
 
 Field accesses by byte offset instead of by name (`tools/scan64.py` "rawoff"): 145 lines written
@@ -253,6 +304,59 @@ where it is an unknown run (`Field0a4`, `unknown_0c`, `DAT_` globals), naming it
 matching build is unaffected by a named field at the same offset (the code is the same).
 **Medium**: mechanical where the field is known, research where it isn't. The layout checks keep
 each conversion honest on i686.
+
+**Under way** (s64b, step 4, 2026-12-24). Each access is rewritten in place (same line) as the field
+the struct already names at that offset; where the file lacked the struct's definition, its header is
+included (no file so changed uses `__LINE__`). Every conversion leaves the MSVC exe's `.text` and
+`.data` byte-identical (`tools/gate.py --same-exe`) and every object of the Linux build the same in
+code and data (`tools/seccmp.py` on the object trees): the offsets are the same, only the spelling
+changes. The offsets were mapped to names with clang's record layouts of the Linux build
+(`-Xclang -fdump-record-layouts-complete` on the file's compile command; cl's layout on i686).
+
+- 4a: things.cpp's `pipwindow_s` (`Flags` at 0x14, `SpecificThing` at 0x18; main.h included), the six
+  bosses' `CurrentBoss->CPad.attacks` (0x590 + 0x24), creature_brutaka.cpp's FPSPlayer `GoldMode` and
+  `CanGoGold` (0x1164, 0x1168), profile.cpp's `AutosaveWindow->active` (the bit-field at 0x58).
+  `tools/scan64.py` rawoff: 145 lines to 128.
+- 4b: creature.cpp's `ApiPos`, `ApiRadius`, `RotY` and the player's `CurrentTargetId` and `Attack`;
+  player.cpp's `theSoundManager->post_cutscene_timer`, `GenWeapon::WeapAttrib` and `PushVel`; the
+  download manager's `Toy.PirakaCharacterIndx` (GuiGame.cpp) and `Face.facePos` (gameaiscript.cpp).
+  rawoff 128 to 114. Left raw on purpose: CalcCameraMtx's `WAttrib + 0x34` and `+ 0x30`
+  (`ShoulderCamBase`): as a member access clang may assume the address in bounds (the raw form isn't,
+  under `-fwrapv`), and it merges the two `NewSeekHalfLife` calls, the same behaviour in other code.
+  Named, they want a run of the Linux build, not only the object comparison.
+- 4c: gamesys.cpp's `PipWindow->Flags`, the level manager's `NumCheckpoints` and
+  `DayNight.Alpha[5..8]`, the player's `LevelCompleteTimer`, `DAT_0064e050->active`; levelmgr.cpp's
+  `GenWeapon` `FirePressed` and `Overheated`. rawoff 114 to 103.
+- 4d: creaturemgr.cpp's CreatureSwitch (`Shootable->Active`, `->Name`, `Puzzle->Name`, the player's
+  `InsideContext` and `ApiId`, the level manager's `CurrentContextMoveArea`, cast to the switch's own
+  `contextmovedata_s *` as before), the level manager's `rtl` (download.cpp, frontend.cpp),
+  `WaitIntroCutscene` (cutscn.cpp) and `FadeOutLevelNow` (lev.cpp), leveldata_s's
+  `CharacterMemSize`. rawoff 103 to 92.
+- 4e: download.cpp's RootMotion stores `m->_32` and `m->_30` (NUMTX). rawoff 92 to 90.
+- 4f: player.cpp's climb trigger, `Trigger->Init` (ABILITYINIT) `ClimbStrafeMode`,
+  `ClimbStrafeSplineLookAhead` and `GameCriticalProgress`. rawoff 90 to 84.
+- 4g: creature.cpp's `CharInst->cd` (RemoveDependancies compares it, as an id, with a `bh_intptr_t`:
+  the raw `int` read would have taken half the pointer on LP64) and `CharInst->cur_state.state` and
+  `.cycle_time`. The Linux object differs in one instruction: `cmp %edi,0x40(%eax)` became
+  `cmp 0x40(%eax),%edi`, before a `jne` (equality: the same flags either way). rawoff 84 to 82.
+- 4h: chains through `char *` by name: gamesys.cpp's checkpoint names
+  (`CheckpointData[j].Bounds->Name`), levelmgr.cpp's cut-scene camera
+  (`Field0a4->cutscene->cameras->cutcams[Field0a0].mtx`) and its `Field0ac->cutscene->cameras`
+  test. rawoff 82 to 79.
+
+Checked in the game too: the reference replays play `IDENTICAL` on a Linux build whose objects are
+4c's (code and data the same as step 3's), and the Linux smoke route passes (18 of 18) on the
+build of 4h (its `.text`, `.data` and `.rodata` those of the binary the route ran).
+
+What's left (rawoff 79 lines in 19 files; `scan64.py --list rawoff`): offsets into a struct whose
+field there isn't named yet (padding: the player's 0x5f0 in TerrCharMem, the creature's 0x120 to 0x128,
+0x8b0, 0x6c0/0x6d0 in the terrain character, the player's 0x14f0 and 0x1530), offsets past the type
+the pointer has (`Obj + 0x10` on a 12-byte NUHSPECIAL, `int *DAT_0064dc44`), flag-word tests that
+would become bit-field reads (`GamePad + 0x3c`, `Seg[0x1e0]`; cl may compile those differently),
+pointers to types no header defines yet (`AIMESSAGE`) or held as `void *` (`ApiAi`, `prog->Task`,
+`DamageFnDataParent`), and float tables read by index (nuanim.c's key arrays, GuiMaker.cpp's movie
+material). Each wants its field or type named in a header first, with a layout check, then the same
+gate and object comparison.
 
 ### 3.3 Layout checks
 
@@ -443,8 +547,10 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    subtractions; fixed-size Win32 types in port/include/windows.h and the COM views'
    `HRESULT`s (fixing the `DWORD`/`unsigned long` mixes the link reports). Nothing changes on i686;
    these patterns cover about 600 of the 1,038 lines. **Done** (s64a): 624 lines, to 414 (below).
-3. **Asm in C** for non-MSVC builds (3.1), tested on the i686 smoke route.
-4. **Raw offsets to named fields** (3.2), file by file, the layout checks still on.
+3. **Asm in C** for non-MSVC builds (3.1), tested on the i686 smoke route. **Done** (s64b): every
+   `__asm` in src/ is cl's only (3.1); the C checked against the asm by `tools/asmeq.py`.
+4. **Raw offsets to named fields** (3.2), file by file, the layout checks still on. **Under way**
+   (s64b, 4a to 4h: rawoff 145 lines to 79; 3.2 says what's left).
 5. **Loaders, on i686 first** (section 2): each converting loader (or 32-bit-offset accessor) is
    written so it also runs on i686, where the on-disk and in-memory layouts are known to be the
    same, and is checked there (the smoke route; a dump of the loaded structures compared with the
@@ -503,6 +609,19 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 2d, `size_t` in `operator new`; `offsetof` for editor.cpp's member offsets | s64a | 903 | 714 | 92 | 6 + 33 | 0 |
 | 2e, the editor menus' `EDUIITEM.uval` (`bh_uintptr_t`; `(int)` where an int is read back) | s64a | 802 | 613 | 85 | 6 + 33 | 0 |
 | 2f, target ids, `RemoveDependancies`' ids, ints in GUI `param`s, the loading screen's buffer, VFX handles; pointer differences as `(int)` | s64a | 589 | 414 | 72 | 6 + 33 | 0 |
+| 3, the asm in C for the clang builds (scan64 `asm-port`: 146 lines to 0) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+| 4a, raw offsets to named fields in 9 files (scan64 rawoff: 145 lines to 128) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+| 4b, raw offsets to named fields in 4 more files (rawoff: 128 to 114) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+| 4c, gamesys.cpp and levelmgr.cpp (rawoff: 114 to 103) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+| 4d, creaturemgr.cpp, cutscn.cpp, download.cpp, frontend.cpp, lev.cpp (rawoff: 103 to 92) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+| 4e, download.cpp's matrix stores (rawoff: 92 to 90) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+| 4f, player.cpp's climb trigger (rawoff: 90 to 84) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+| 4g, creature.cpp's CharInst (rawoff: 84 to 82) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+| 4h, chains through `char *` in gamesys.cpp and levelmgr.cpp (rawoff: 82 to 79) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+
+Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
+(asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
+files are 36 by then: three more in the plugin host, src/plugin/manifest.c, merged after step 2.)
 
 What step 2 leaves (414 lines in 72 files): by syntax64's heuristic, 288 of the 589 diagnostics are
 fix-ups of stored offsets, and 154 of the lines are in three loaders (nugscn.c 75, nuhgobj.c 42,
@@ -554,6 +673,9 @@ python3 tools/syntax64.py --check -j 3
 # The text counts (asm, raw offsets, checks, long, operator new, unions, pointers to members):
 python3 tools/scan64.py
 python3 tools/scan64.py --list rawoff      # every match of one kind
+python3 tools/scan64.py --list asm-port    # asm the clang builds compile (0 since step 3)
+# Step 3's check, the asm against its C on i686 (a few seconds; tools/asmeq/ has the programs):
+python3 tools/asmeq.py
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

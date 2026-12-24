@@ -463,7 +463,7 @@ void Creature::UpdateOnScreen() {
     }
     if (room_id >= 0) {
         if (cr_portal != 0) {
-            if (NuPortalClipTest(*(NUGSCN **)(DAT_006509e8 + 0xc), (NUVEC *)((char *)this + 0x3c), *(float *)((char *)this + 0x38), room_id & 0xffff) == 0) {
+            if (NuPortalClipTest(*(NUGSCN **)(DAT_006509e8 + 0xc), &ApiPos, ApiRadius, room_id & 0xffff) == 0) {
                 on_screen = 0;
             }
         } else if (room_id < Game.NumPortalRooms) {
@@ -677,9 +677,9 @@ void Creature::ProcessAi() {
                     OffPathTime = 0.0f;
                 }
                 TimeSinceLastOnHit = FRAMETIME + TimeSinceLastOnHit;
-                if (*(char **)((char *)DAT_00652cbc + 0x1410) == (char *)Target) {
+                if (DAT_00652cbc->CurrentTargetId == (bh_intptr_t)Target) {
                     TimeLastTargeted = Game.LevelTime;
-                    if (*(int *)((char *)DAT_00652cbc + 0x146c) != 0) {
+                    if (DAT_00652cbc->Attack != 0) {
                         TimeLastShotAt = Game.LevelTime;
                     }
                 }
@@ -1082,6 +1082,9 @@ float PredictionAmount = 1.0f;
 float FFSCALE = 1.0f;
 
 /* VuVec::Magnitude expanded in place (SSE inline assembly on PC; see creaturemgr.cpp). */
+#ifdef __clang__
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); } /* the asm below in C (VuVec.h) */
+#else
 #define VU_MAGNITUDE(vec, result) \
     { \
         VuVec *vp_ = &(vec); \
@@ -1096,6 +1099,7 @@ float FFSCALE = 1.0f;
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 // FUNCTION: BIONICLE 0x4074b0
 void Creature::GetPredictedTargetPos(VuVec &FirePos, int BulletType, VuVec &TargetPos, int PredictedPos) {
@@ -1459,7 +1463,7 @@ void CreatureList::ProcessBegin() {
 /* PS2: Creature::RemoveDependancies, inlined into the list's. */
 __forceinline int Creature::RemoveDependancies(int DepType, bh_intptr_t Id) {
     if (DepType == 0) {
-        if (CharInst != NULL && *(int *)((char *)CharInst + 0x40) == Id) {
+        if (CharInst != NULL && (bh_intptr_t)CharInst->cd == Id) {
             charbaseFreeInst(CharInst);
             CharInst = NULL;
         }
@@ -2011,6 +2015,9 @@ void Creature::FootstepPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIIN
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
 __inline float VuVecLength(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -2026,6 +2033,7 @@ __inline float VuVecLength(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 // FUNCTION: BIONICLE 0x40adb0
@@ -2063,10 +2071,10 @@ int Creature::DefaultMoveAnim() {
         anim = 7;
         break;
     case 0:
-        if (*(short *)((char *)this + 0x836) > 0 && TurnWithoutAnim == 0) {
+        if (RotY > 0 && TurnWithoutAnim == 0) {
             anim = 0xe;
         }
-        if (*(short *)((char *)this + 0x836) < 0 && TurnWithoutAnim == 0) {
+        if (RotY < 0 && TurnWithoutAnim == 0) {
             anim = 0xf;
         }
         break;
@@ -3640,7 +3648,7 @@ int Creature::ManageAiState() {
     if ((ApiFlags & 0x1000) != 0) {
         if (ApiDead != 0) {
             if (Flying == 0 || TERRCHAR(this).OnGround != 0 || DeathFallMode == -1 || DeathTime + 2.0f < Game.LevelTime) {
-                if ((*(int *)((char *)CharInst + 0x44) == DeathAnimState && *(float *)((char *)CharInst + 0x58) >= DeathCycleTime) || DeathAnimState == -1 || DeathTime + 3.0f < Game.LevelTime) {
+                if ((CharInst->cur_state.state == DeathAnimState && CharInst->cur_state.cycle_time >= DeathCycleTime) || DeathAnimState == -1 || DeathTime + 3.0f < Game.LevelTime) {
                     GenerateLegoParts();
                     if (DAT_00652cbc != NULL) {
                         if (cdata->DiffRemapIndxA >= 0 && cdata->DiffRemapIndxA < 3) {

@@ -38,6 +38,15 @@ struct Pt4 {
 
 /* VuVec::Magnitude expanded in place (MSVC 7.1 never inlines a function holding __asm); w is
  * not summed. */
+#ifdef __clang__
+/* The asm below in C (VuVec.h). */
+#define VU_MAGNITUDE_OF(expr, result) \
+    { \
+        const VuVec &r_ = (expr); \
+        (result) = bh_vu_magnitude(&r_); \
+    }
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); }
+#else
 #define VU_MAGNITUDE_OF(expr, result) \
     { \
         const VuVec &r_ = (expr); \
@@ -67,6 +76,7 @@ struct Pt4 {
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 /* The spline editor (gameapi/edlevel/edspline.cpp on the PS2): the editor for the
  * level's splines, each a chain of knots with two handles (a Bezier spline) or just the

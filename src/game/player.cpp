@@ -166,7 +166,7 @@ int FPSPlayer::IsHUDRequired() {
     if (Game.Field3c0 != 0) {
         return 0;
     }
-    if (theSoundManager != 0 && *(int *)((char *)theSoundManager + 0x1cc) > 0) {
+    if (theSoundManager != 0 && theSoundManager->post_cutscene_timer > 0) {
         return 0;
     }
     if (DAT_0064dc44 != 0) {
@@ -442,7 +442,7 @@ weapattrib_s *FPSPlayer::GetCurrentWeaponAttrib() {
     GenWeapon *w = Weapon[CurrentCharacterSlot];
 
     if (w != 0) {
-        return *(weapattrib_s **)((char *)w + 0x610);
+        return w->WeapAttrib;
     }
     return 0;
 }
@@ -1452,7 +1452,7 @@ void FPSPlayer::CalcCameraMtx() {
         NuMtxPreScale((NUMTX *)&CameraMtx, (NUVEC *)&Scale);
         w = Weapon[CurrentCharacterSlot];
         if (w != 0) {
-            WAttrib = *(weapattrib_s **)((char *)w + 0x610);
+            WAttrib = w->WeapAttrib;
         } else {
             WAttrib = 0;
         }
@@ -1836,6 +1836,9 @@ void FPSPlayer::ProcessMasks(gamepad_s *GamePad) {
 }
 
 /* VuVec::Magnitude expanded in place (SSE inline assembly; see creature.cpp). */
+#ifdef __clang__
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); } /* the asm below in C (VuVec.h) */
+#else
 #define VU_MAGNITUDE(vec, result) \
     { \
         VuVec *vp_ = &(vec); \
@@ -1850,6 +1853,7 @@ void FPSPlayer::ProcessMasks(gamepad_s *GamePad) {
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 // FUNCTION: BIONICLE 0x492490
 void FPSPlayer::ProcessHitZone() {
@@ -2018,6 +2022,9 @@ static float HealthPulseTime = 1.2f;
  * download.cpp calls it too). */
 // FUNCTION: BIONICLE 0x48e980
 float VuVecMagOut(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -2033,6 +2040,7 @@ float VuVecMagOut(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 #include "nufloat.h"
@@ -2508,7 +2516,7 @@ void FPSPlayer::Render(int Flags) {
         VuVec D;
         TerrChar()->Render();
         P = GetPos();
-        D = *(VuVec *)((char *)this + 0x880);
+        D = PushVel;
         D.Normalise();
         D.x *= 3.0f;
         D.y *= 3.0f;
@@ -3904,14 +3912,14 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
                 }
                 Trigger = CurrentAbilityTrigger;
                 if (Trigger->Init != 0) {
-                    ClimbStrafeMode = *(short *)((char *)Trigger->Init + 0x12);
-                    ClimbStrafeSplineLookAhead = (int)*(float *)((char *)Trigger->Init + 0x14);
+                    ClimbStrafeMode = Trigger->Init->ClimbStrafeMode;
+                    ClimbStrafeSplineLookAhead = (int)Trigger->Init->ClimbStrafeSplineLookAhead;
                 } else {
                     ClimbStrafeMode = 1;
                     ClimbStrafeSplineLookAhead = 0;
                 }
                 if (Trigger->Triggered == 0) {
-                    if (Trigger->Init != 0 && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+                    if (Trigger->Init != 0 && Trigger->Init->GameCriticalProgress != 0) {
                         DAT_006517c0->FinishedProgressTask(Trigger);
                     }
                     CurrentAbilityTrigger->Triggered = 1;
@@ -3926,7 +3934,7 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
             break;
         case 1:
             if (CanDo != 0) {
-                if (Trigger->Triggered == 0 && Trigger->Init != 0 && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+                if (Trigger->Triggered == 0 && Trigger->Init != 0 && Trigger->Init->GameCriticalProgress != 0) {
                     DAT_006517c0->FinishedProgressTask(Trigger);
                     CurrentAbilityTrigger->Triggered = 1;
                 }
@@ -3941,7 +3949,7 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
             break;
         case 2:
             if (CanDo != 0) {
-                if (Trigger->Triggered == 0 && Trigger->Init != 0 && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+                if (Trigger->Triggered == 0 && Trigger->Init != 0 && Trigger->Init->GameCriticalProgress != 0) {
                     DAT_006517c0->FinishedProgressTask(Trigger);
                     CurrentAbilityTrigger->Triggered = 1;
                 }
@@ -3955,7 +3963,7 @@ void FPSPlayer::ProcessAbilityTrigger(gamepad_s *GamePad) {
             }
             break;
         case 0:
-            if (CanDo != 0 && Trigger->Triggered == 0 && Trigger->Init != 0 && *(short *)((char *)Trigger->Init + 0x10) != 0) {
+            if (CanDo != 0 && Trigger->Triggered == 0 && Trigger->Init != 0 && Trigger->Init->GameCriticalProgress != 0) {
                 DAT_006517c0->FinishedProgressTask(Trigger);
                 CurrentAbilityTrigger->Triggered = 1;
             }

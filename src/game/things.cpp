@@ -18,6 +18,7 @@
 #include "camera.h"
 #include "debug.h"
 #include "credits.h"
+#include "main.h" /* pipwindow_s, for its named fields (docs/64bit.md 3.2) */
 
 extern "C" {
 #include "nutimebar.h"
@@ -326,8 +327,8 @@ void ProcessThings(gamepad_s *GamePad, NUPAD **Pad, int Paused) {
 void RenderThings(pipwindow_s *PipWindow) {
     int i;
 
-    if (*(Thing **)((char *)PipWindow + 0x18) != NULL) {
-        (*(Thing **)((char *)PipWindow + 0x18))->Render(*(int *)((char *)PipWindow + 0x14));
+    if (PipWindow->SpecificThing != NULL) {
+        ((Thing *)PipWindow->SpecificThing)->Render(PipWindow->Flags);
         return;
     }
 
@@ -335,7 +336,7 @@ void RenderThings(pipwindow_s *PipWindow) {
         if (Things[i] != NULL) {
             // STRING: BIONICLE 0x5d8be0
             TIMEBAR_BEGIN(1, "Rnd")
-            Things[i]->Render(*(int *)((char *)PipWindow + 0x14));
+            Things[i]->Render(PipWindow->Flags);
             TIMEBAR_END(1)
         }
     }
@@ -345,14 +346,14 @@ void RenderThings(pipwindow_s *PipWindow) {
 void RenderThingsPostFx(pipwindow_s *PipWindow) {
     int i;
 
-    if (*(Thing **)((char *)PipWindow + 0x18) != NULL) {
-        (*(Thing **)((char *)PipWindow + 0x18))->PostFxRender(*(int *)((char *)PipWindow + 0x14));
+    if (PipWindow->SpecificThing != NULL) {
+        ((Thing *)PipWindow->SpecificThing)->PostFxRender(PipWindow->Flags);
         return;
     }
 
     for (i = 0; i < NumThings; i++) {
         if (Things[i] != NULL) {
-            Things[i]->PostFxRender(*(int *)((char *)PipWindow + 0x14));
+            Things[i]->PostFxRender(PipWindow->Flags);
         }
     }
 }
@@ -361,15 +362,15 @@ void RenderThingsPostFx(pipwindow_s *PipWindow) {
 void PostRenderThings(pipwindow_s *PipWindow) {
     int i;
 
-    if (*(Thing **)((char *)PipWindow + 0x18) != NULL) {
-        (*(Thing **)((char *)PipWindow + 0x18))->PostRender(*(int *)((char *)PipWindow + 0x14));
+    if (PipWindow->SpecificThing != NULL) {
+        ((Thing *)PipWindow->SpecificThing)->PostRender(PipWindow->Flags);
         return;
     }
 
     for (i = 0; i < NumThings; i++) {
         if (Things[i] != NULL) {
             TIMEBAR_BEGIN(1, "Rnd")
-            Things[i]->PostRender(*(int *)((char *)PipWindow + 0x14));
+            Things[i]->PostRender(PipWindow->Flags);
             TIMEBAR_END(1)
         }
     }

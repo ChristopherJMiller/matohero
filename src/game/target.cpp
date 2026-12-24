@@ -40,6 +40,9 @@ static __inline float AbsCopy(float f) {
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
 __inline float VuVecLength(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -55,6 +58,7 @@ __inline float VuVecLength(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 /* The PS2's inline VuMtx::NonAlignedCopy (its mIn and pm1 are among HitTarget's and

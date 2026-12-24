@@ -146,6 +146,7 @@ Run them in the dev shell. Long output goes to a file; read the summary.
 |---|---|---|
 | The gate | `tools/gate.py save` before you start, `tools/gate.py` after (add `--same-exe` for port-only changes, `--syntax64` for the ratchet) | `GATE PASS`: no drop in `tools/regress.py`, and the exe's code and data unchanged with `--same-exe` |
 | The 64-bit ratchet | `tools/syntax64.py --check` | the count in code is not above `tools/syntax64-baseline.tsv` |
+| Inline asm against its C | `tools/asmeq.py` (a few seconds; after a change to an `__asm` seam or the C beside it, [64bit.md 3.1](docs/64bit.md#31-inline-asm)) | `ASMEQ PASS` |
 | Smoke route under Wine | `tools/smoke.py --exe build/Bionicle.exe` (or `build-clang/Bionicle.exe`); `--quick` is the boot and the hub (about 3.5 minutes) | all 18 checkpoints pass against `build/smoke-ref` |
 | Smoke route on Linux | `BH_PLAY_DIR=DIR tools/smoke_linux.py --exe build-linux/bionicle` (about 10 minutes) | all 18 checkpoints pass |
 | Replays | `BH_PLAY_DIR=DIR tools/replay.py play --linux tests/replays/whub2.bhr.xz` ([tests/replays](tests/replays/README.md)) | `IDENTICAL` on every frame |

@@ -76,6 +76,9 @@ typedef char OffsetCheck4[offsetof(AIPACKET, apiobj) == 0xb0 ? 1 : -1];
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
 __inline float VuVecLength(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -91,11 +94,15 @@ __inline float VuVecLength(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 extern float AIFloat_6009e8;
 
 /* VuVecLength written out where the compiler won't inline the helper (big functions). */
+#ifdef __clang__
+#define VUVEC_LENGTH(result, vec) { (result) = bh_vu_magnitude(vec); } /* the asm below in C (VuVec.h) */
+#else
 #define VUVEC_LENGTH(result, vec) \
     { \
         VuVec *vl_v = (vec); \
@@ -112,6 +119,7 @@ extern float AIFloat_6009e8;
         __asm { movss vl_r, xmm0 } \
         (result) = vl_r; \
     }
+#endif
 
 /* A creature's terrain character, the player's (at 0x5f0 of FPSPlayer), and a matrix row. */
 #define TERRCHAR(cr) ((TerrainCharacter *)(cr)->TerrCharMem)
@@ -4741,7 +4749,7 @@ GAMEACT(JumpAttack) {
         if (ai->opponent == NULL || ai->opponent->ai == NULL || (opponent = (Creature *)ai->opponent->objptr) == NULL) {
             return 1;
         }
-        dv = (opponent->m_IsPlayer ? *(VuVec *)((char *)TheDownloadManager + 0x3de0) : TC_ROW(TERRCHAR(opponent), 3)) - TC_ROW(TERRCHAR(cr), 3);
+        dv = (opponent->m_IsPlayer ? TheDownloadManager->Face.facePos : TC_ROW(TERRCHAR(opponent), 3)) - TC_ROW(TERRCHAR(cr), 3);
         VUVEC_LENGTH(fMag, &dv)
         NuVecNorm((NUVEC *)&dv, (NUVEC *)&dv);
         dv.w = 1.0f;
@@ -4749,7 +4757,7 @@ GAMEACT(JumpAttack) {
             return 1;
         }
         if (fMag < cr->cdata->ChargeAttack.Range) {
-            target_pos = *(NUVEC *)((char *)TheDownloadManager + 0x3de0);
+            target_pos = *(NUVEC *)&TheDownloadManager->Face.facePos;
         } else {
             pos = TC_ROW(TERRCHAR(cr), 3) + dv * cr->cdata->ChargeAttack.Range;
             target_pos = *(NUVEC *)&pos;

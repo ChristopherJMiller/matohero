@@ -5808,7 +5808,7 @@ void GUI_GetPirakaUnlock3dA(GUIWindow *caller, void *destination, int param) {
         *(NUWCHAR **)destination = NULL;
         if (TheDownloadManager != NULL) {
             // STRING: BIONICLE 0x5d11bc
-            sprintf(text, "NEWPIRAKAUNLOCKA%d", *(int *)((char *)TheDownloadManager + 0x20) - 5);
+            sprintf(text, "NEWPIRAKAUNLOCKA%d", TheDownloadManager->Toy.PirakaCharacterIndx - 5);
             *(NUWCHAR **)destination = NuStringTableGetByName(text);
             if (*(NUWCHAR **)destination != NULL) {
                 return;
@@ -5828,7 +5828,7 @@ void GUI_GetPirakaUnlock3dB(GUIWindow *caller, void *destination, int param) {
         *(NUWCHAR **)destination = NULL;
         if (TheDownloadManager != NULL) {
             // STRING: BIONICLE 0x5d11d0
-            sprintf(text, "NEWPIRAKAUNLOCKB%d", *(int *)((char *)TheDownloadManager + 0x20) - 5);
+            sprintf(text, "NEWPIRAKAUNLOCKB%d", TheDownloadManager->Toy.PirakaCharacterIndx - 5);
             *(NUWCHAR **)destination = NuStringTableGetByName(text);
             if (*(NUWCHAR **)destination != NULL) {
                 return;
@@ -5847,7 +5847,7 @@ void GUI_GetPirakaUnlock3dC(GUIWindow *caller, void *destination, int param) {
         *(NUWCHAR **)destination = NULL;
         if (TheDownloadManager != NULL) {
             // STRING: BIONICLE 0x5d11e4
-            sprintf(text, "NEWPIRAKAUNLOCKC%d", *(int *)((char *)TheDownloadManager + 0x20) - 5);
+            sprintf(text, "NEWPIRAKAUNLOCKC%d", TheDownloadManager->Toy.PirakaCharacterIndx - 5);
             *(NUWCHAR **)destination = NuStringTableGetByName(text);
             if (*(NUWCHAR **)destination != NULL) {
                 return;

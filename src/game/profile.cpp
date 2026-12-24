@@ -2253,7 +2253,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
         SaveLoadInProgress = 3;
     }
     if (GameMenuLevel <= 0 && SaveLoadInProgress == 3 && DAT_006c9578 == 0) {
-        if (AutosaveWindow == NULL || (*(unsigned char *)((char *)AutosaveWindow + 0x58) & 1) == 0) {
+        if (AutosaveWindow == NULL || AutosaveWindow->active == 0) {
             SaveLoadInProgress = 0;
         }
     }

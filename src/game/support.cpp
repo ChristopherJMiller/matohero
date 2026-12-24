@@ -668,6 +668,9 @@ void AlternateFlashGuiWindows(GUIWindow *WinA, GUIWindow *WinB, int &Toggle) {
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
 __inline float VuVecLength(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -683,6 +686,7 @@ __inline float VuVecLength(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 /* NuVecNorm, then the Dyno vector's w back to 1. */
@@ -2003,6 +2007,9 @@ void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNo
 }
 
 /* VuVec::Magnitude expanded in place (SSE inline assembly; see creature.cpp). */
+#ifdef __clang__
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); } /* the asm below in C (VuVec.h) */
+#else
 #define VU_MAGNITUDE(vec, result) \
     { \
         VuVec *vp_ = &(vec); \
@@ -2017,6 +2024,7 @@ void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNo
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 // FUNCTION: BIONICLE 0x4a3ca0
 float FindBestSplineKVal(BIOSPLINE *Spline, VuVec *Pos, VuMtx *Axis, float MaxYDist, int Linear, int Style) {

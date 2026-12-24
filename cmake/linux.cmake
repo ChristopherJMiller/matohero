@@ -12,7 +12,8 @@ set(BH_PORT "${CMAKE_SOURCE_DIR}/port")
 
 # Both the decompiled source and the port layer.
 set(BH_LINUX_LANG_FLAGS
-  # The `__asm { }` blocks (22 files), __int64, __declspec.
+  # __int64, __declspec, MSVC's keywords and pragmas. (The `__asm { }` blocks are cl's only since
+  # step 3 of docs/64bit.md: this build compiles C for them.)
   -fms-extensions
   # cl 7.1's semantics, as in the clang-cl build: no code deleted on signed overflow or a null
   # dereference, no type-based alias analysis, no thread-safe statics.
@@ -20,7 +21,8 @@ set(BH_LINUX_LANG_FLAGS
   # SSE2 scalar float, as the clang-cl build (both clang builds round alike; plain x87 keeps
   # 80-bit intermediates, unlike either Windows build).
   -march=pentium4 -mfpmath=sse
-  # No PIC: the __asm blocks address globals absolutely (text relocations otherwise).
+  # No PIC: the __asm blocks addressed globals absolutely (text relocations otherwise). They are C
+  # here now (docs/64bit.md 3.1); dropping this changes every object and is not tested yet.
   -fno-pic
   # C89 as cl 7.1's C (gnu89: a non-static inline function is also an external definition, as
   # cl keeps one for other files). C++14 as the clang-cl build (its default): the source compiles

@@ -166,7 +166,7 @@ void Brutaka_AttackOpponent(int shots_requested) {
         Timer = CurrentBoss->cdata->Attacks[CurrentBoss->AttackMode].Cycle;
         ShotCount++;
         CurrentBoss->AllowedToTurnWhilstAnimLocked = 1;
-        *(int *)((char *)CurrentBoss + 0x5b4) = 1 << CurrentBoss->AttackMode;
+        CurrentBoss->CPad.attacks = 1 << CurrentBoss->AttackMode;
     }
 }
 
@@ -196,7 +196,7 @@ void Brutaka_Hide() {
     if (Timer == -1.0f) {
         Timer = HideTime;
     }
-    if (!(Timer > 0.0f) || ProcessTimer(Timer) == 0 || *(int *)((char *)DAT_00652cbc + 0x1164) != 0 || *(int *)((char *)DAT_00652cbc + 0x1168) != 0) {
+    if (!(Timer > 0.0f) || ProcessTimer(Timer) == 0 || DAT_00652cbc->GoldMode != 0 || DAT_00652cbc->CanGoGold != 0) {
         if (theCreatureManager->CreatureSet_NumActive(BossWaveOffset + 1) >= 2) {
             return;
         }

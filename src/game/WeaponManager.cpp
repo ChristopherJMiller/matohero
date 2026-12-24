@@ -361,6 +361,9 @@ void WeaponManager::RenderBullets() {
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC; support.cpp has the same). */
 __inline float VuVecLength(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -376,6 +379,7 @@ __inline float VuVecLength(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 /* Trail particle spacing along a beam: the step grows by StepMulScale * EffectStepSizeIncScale. */

@@ -610,7 +610,7 @@ int CutSceneManager::StartPlayingCutscene(instNUGCUTSCENE *icut, VuMtx *mtx, int
         instNuGCutScenePlay(icut, forwards);
         Triggered(icut);
         if (icut->cutscene->cameras != NULL) {
-            *(int *)((char *)DAT_006517c0 + 0x21f8) = 0;
+            DAT_006517c0->WaitIntroCutscene = 0;
             theGuiMaker->CloseAllWindowsImmediately(m_FadeinShutterWin);
             FadeIn(1);
             if (theSoundManager != NULL && MusicState() == 11) {

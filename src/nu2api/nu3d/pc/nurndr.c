@@ -1359,6 +1359,67 @@ PCVU4 pcvu_one = {{0x3f800000, 0x3f800000, 0x3f800000, 0x3f800000}};
 void NuVecMtxTransformOutcodePC(float *dst, float *src, float *mtx, int n, unsigned int *oc) {
     n = (n + 3) >> 2;
     if (n > 0) {
+#ifdef __clang__
+#pragma clang fp contract(off)
+        /* The asm below in C, for the clang builds (docs/64bit.md 3.1); cl keeps the asm. The same
+         * single-precision operations in the same order, lane by lane (both clang builds do float
+         * math in SSE2 scalar, under the asm's MXCSR). Output component c of a point is
+         * ((m[12 + c] + m[c] * x) + m[4 + c] * y) + m[8 + c] * z (the broadcasts, mulps, three
+         * addps), stored component by component as the asm stores them; the outcodes compare as
+         * cmpltps (`<`) and cmpnleps (`!(<=)`, true for a NaN) do, against the tables, read as the
+         * asm reads them (pcvu_one holds farclip by now, NuCameraClipTestExtents sets it), and against
+         * -(zx * z) as `* -1`. The matrix is read once, as the asm loads it into xmm4-xmm7. The
+         * asm's movaps needed 16-byte aligned arrays; this doesn't. tools/asmeq.py compares the
+         * two over many inputs. */
+        float m[16];
+        int c;
+        int k;
+
+        for (k = 0; k < 16; k++) {
+            m[k] = mtx[k];
+        }
+        do {
+            for (c = 0; c < 3; c++) {
+                for (k = 0; k < 4; k++) {
+                    float t = m[12 + c] + m[c] * src[k];
+                    t = t + m[4 + c] * src[4 + k];
+                    dst[4 * c + k] = t + m[8 + c] * src[8 + k];
+                }
+            }
+            for (k = 0; k < 4; k++) {
+                float z = dst[8 + k];
+                float lim;
+                unsigned int code = 0;
+
+                if (z < global_camera.nearclip) {
+                    code |= pcvu_out_near.u[k];
+                }
+                if (!(z <= pcvu_one.f[k])) {
+                    code |= pcvu_out_far.u[k];
+                }
+                lim = (zx * z) * pcvu_minus_one.f[k];
+                if (dst[k] < lim) {
+                    code |= pcvu_out_left.u[k];
+                }
+                lim = lim * pcvu_minus_one.f[k];
+                if (!(dst[k] <= lim)) {
+                    code |= pcvu_out_right.u[k];
+                }
+                lim = (zy * z) * pcvu_minus_one.f[k];
+                if (dst[4 + k] < lim) {
+                    code |= pcvu_out_top.u[k];
+                }
+                lim = lim * pcvu_minus_one.f[k];
+                if (!(dst[4 + k] <= lim)) {
+                    code |= pcvu_out_bottom.u[k];
+                }
+                oc[k] = code;
+            }
+            dst += 12;
+            src += 12;
+            oc += 4;
+        } while (--n != 0);
+#else
         __asm {
             push esi
             push edi
@@ -1479,6 +1540,7 @@ void NuVecMtxTransformOutcodePC(float *dst, float *src, float *mtx, int n, unsig
             pop edi
             pop esi
         }
+#endif
     }
 }
 

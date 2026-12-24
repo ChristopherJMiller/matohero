@@ -9,6 +9,9 @@ struct Material;
 /* VuVec::Magnitude expanded in place: the exe's manifold builders have the SSE code inline
  * with a pointer local (MSVC 7.1 won't inline an __asm function), where NewTerrain.cpp
  * calls 0x401000. Use inside a block; `result` is a float. */
+#ifdef __clang__
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); } /* the asm below in C (VuVec.h) */
+#else
 #define VU_MAGNITUDE(vec, result) \
     { \
         VuVec *vp_ = &(vec); \
@@ -23,6 +26,7 @@ struct Material;
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 /* A contact point, a node in a manifold's list (PS2: gameapi/DynoSDK/Engine; the PC has no
  * vtable, so Next is at 0). */

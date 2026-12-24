@@ -72,9 +72,106 @@ char cpu_no_cpuid_string[16] = "__No_CPUID__";
 // GLOBAL: BIONICLE 0x619de0
 char cpu_intel_string[16] = "GenuineIntel";
 
+#ifdef __clang__
+#include <cpuid.h>
+
+/* Whether CPUID leaf 0's ebx, edx, ecx spell one of the vendor strings (compared as the asm does,
+ * four bytes at a time). */
+static int bh_cpu_vendor_is(const char *s, unsigned int b, unsigned int d, unsigned int c) {
+    const unsigned int *w = (const unsigned int *)s;
+    return b == w[0] && d == w[1] && c == w[2];
+}
+
+/* CpuDetectFeatures' asm in C, for the clang builds (docs/64bit.md 3.1); cl keeps the asm. The
+ * same leaves into the same globals, in the same cases, quirks kept: only Intel gets cpu_sse2,
+ * Cyrix gets no cpu_sse, AMD reads leaf 0x80000001 whenever leaf 0x80000000 returns anything but
+ * 0, and leaf 1's type, family, model and stepping are the raw fields. <cpuid.h> is the compiler's:
+ * on i686 __get_cpuid_max does the asm's EFLAGS.ID test and returns 0 without CPUID, leaving the
+ * signature (leaf 0's ebx, the vendor's first four letters, never 0) as it was; x86_64 always has
+ * CPUID. tools/asmeq.py compares the two on this CPU and on made-up vendors. */
+static void bh_cpu_detect(void) {
+    unsigned int a, b, c, d;
+    unsigned int sig = 0;
+    unsigned int *vs = (unsigned int *)cpu_vendor_string;
+    const unsigned int *none = (const unsigned int *)cpu_no_cpuid_string;
+
+    if (__get_cpuid_max(0, &sig) == 0 && sig == 0) {
+        cpu_has_cpuid = 0;
+        cpu_max_level = 0;
+        vs[0] = none[0];
+        vs[1] = none[1];
+        vs[2] = none[2];
+        return;
+    }
+    cpu_has_cpuid = 1;
+    __cpuid(0, a, b, c, d);
+    cpu_max_level = (int)a;
+    vs[0] = b;
+    vs[1] = d;
+    vs[2] = c;
+    if (bh_cpu_vendor_is(cpu_intel_string, b, d, c)) {
+        cpu_vendor = 1;
+    } else if (bh_cpu_vendor_is(cpu_amd_string, b, d, c)) {
+        cpu_vendor = 2;
+    } else if (bh_cpu_vendor_is(cpu_cyrix_string, b, d, c)) {
+        cpu_vendor = 3;
+    } else {
+        cpu_vendor = 0;
+    }
+    if (a == 0) {
+        return;
+    }
+    __cpuid(1, a, b, c, d);
+    cpu_type = (a & 0x3000) >> 12;
+    cpu_family = (a & 0xf00) >> 8;
+    cpu_model = (a & 0xf0) >> 4;
+    cpu_stepping = a & 0xf;
+    cpu_brand_id = (char)b;
+    cpu_fpu = d & 0x1;
+    cpu_vme = (d & 0x2) >> 1;
+    cpu_de = (d & 0x4) >> 2;
+    cpu_pse = (d & 0x8) >> 3;
+    cpu_tsc = (d & 0x10) >> 4;
+    cpu_msr = (d & 0x20) >> 5;
+    cpu_pae = (d & 0x40) >> 6;
+    cpu_mce = (d & 0x80) >> 7;
+    cpu_cx8 = (d & 0x100) >> 8;
+    cpu_apic = (d & 0x200) >> 9;
+    cpu_mtrr = (d & 0x1000) >> 12;
+    cpu_pge = (d & 0x2000) >> 13;
+    cpu_mca = (d & 0x4000) >> 14;
+    cpu_cmov = (d & 0x8000) >> 15;
+    cpu_mmx = (d & 0x800000) >> 23;
+    if (cpu_vendor == 1) {
+        cpu_sse = (d & 0x2000000) >> 25;
+        cpu_sse2 = (d & 0x4000000) >> 26;
+    } else if (cpu_vendor == 2) {
+        cpu_sse = (d & 0x2000000) >> 25;
+        __cpuid(0x80000000, a, b, c, d);
+        cpu_ext_max = a;
+        if (a != 0) {
+            __cpuid(0x80000001, a, b, c, d);
+            cpu_ext_features = d;
+            cpu_amd_3dnow = d >> 31;
+        }
+    } else if (cpu_vendor == 3) {
+        /* (The asm's signed `jl` against 0x80000000 that comes first never jumps.) */
+        __cpuid(0x80000000, a, b, c, d);
+        cpu_ext_max = a;
+        if (0x80000001u <= cpu_ext_max) {
+            __cpuid(0x80000001, a, b, c, d);
+            cpu_ext_features = d;
+        }
+    }
+}
+#endif
+
 /* Asks the processor what it is (CPUID, if it has it) and whether its SSE works. */
 // FUNCTION: BIONICLE 0x5840e0
 extern "C" void CpuDetectFeatures(void) {
+#ifdef __clang__
+    bh_cpu_detect();
+#else
     __asm {
         pushfd
         pop eax
@@ -267,16 +364,19 @@ extern "C" void CpuDetectFeatures(void) {
         jmp done
     done:
     }
+#endif
     if (cpu_vendor == 2 && cpu_sse != 0) {
-#ifdef _MSC_VER
+#if defined(_MSC_VER) && !defined(__clang__)
         __try {
             __asm orps xmm0, xmm0
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             cpu_sse = 0;
         }
 #else
-        /* SEH is Windows-only. Linux has saved the SSE state of every process since 2.4: the
-         * instruction can't fault here, so cpu_sse stays. */
+        /* Not in the clang builds. SEH is Windows-only, and clang-cl dropped the __try around a
+         * body it thought couldn't fault (docs/clang.md), so its exe ran the orps unguarded. Every
+         * system these builds run on saves the SSE state (Windows since 98, Linux since 2.4), and
+         * their own float code is SSE2 throughout: the instruction can't fault, so cpu_sse stays. */
 #endif
     }
     cpu_detected = 1;

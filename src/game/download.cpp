@@ -517,7 +517,7 @@ int ToyResidentManager::ProcessCharInst() {
     DrawMtx.m[3][3] = 1.0f;
     Inst->mtx = *(NUMTX *)&DrawMtx;
     if (DAT_006517c0 != NULL) {
-        rtlApplySetScale(*(void **)((char *)DAT_006517c0 + 8), &RtlLights, (NUVEC *)&DrawMtx.m[3][0], NULL, -1, 1.0f);
+        rtlApplySetScale(DAT_006517c0->rtl, &RtlLights, (NUVEC *)&DrawMtx.m[3][0], NULL, -1, 1.0f);
     }
     charbaseUpdateInst(Inst, FRAMETIME);
     if (Body != 0) {
@@ -1178,7 +1178,7 @@ void CharacterResidentManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VA
     RequestArea = -1;
     BufferStart.intaddr = (Pntr->intaddr + 15) & ~15;
     Pntr->intaddr = (Pntr->intaddr + 15) & ~15;
-    Pntr->intaddr += *(int *)((char *)Lev + 0x14c);
+    Pntr->intaddr += Lev->CharacterMemSize;
     BufferEnd.intaddr = (Pntr->intaddr + 15) & ~15;
     BufferPntr = BufferStart;
     UpdatePermCreatures();
@@ -1745,8 +1745,8 @@ void ToyResidentManager::RootMotion(NUMTX *m, NUVEC *t1, NUVEC *t2, NUVEC *loc_o
         }
         RootAnimTime[1] = BodyCharInst[Body]->next_state.time;
     }
-    ((float *)m)[14] = 0.0f;
-    ((float *)m)[12] = 0.0f;
+    m->_32 = 0.0f;
+    m->_30 = 0.0f;
     NuVecMtxRotate(&a, &a, &BodyCharInst[Body]->mtx);
     a.y = 0.0f;
     NuVecMtxRotate(&b, &b, &BodyCharInst[Body]->mtx);
@@ -3258,6 +3258,9 @@ void SpineResidentManager::DrawLinks() {
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
 static __inline float VuVecMag(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -3273,6 +3276,7 @@ static __inline float VuVecMag(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 /* The face's look-at state (PS2: statics of download.cpp; zero-initialised ones are bss on

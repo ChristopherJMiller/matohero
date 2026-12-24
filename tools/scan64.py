@@ -5,7 +5,9 @@ see. Reads src/ (and port/, sdk/ where said); writes nothing unless --out.
   tools/scan64.py [--list KIND] [--out FILE]
 
 Kinds (each a regex over the source text, comments included unless said; see KINDS below):
-  asm          __asm blocks and statements, by file, and which are the VuVec magnitude sequence
+  asm          __asm blocks and statements, by file, and which are the VuVec magnitude sequence;
+               asm-port: those outside cl-only branches (#ifndef __clang__, #ifdef __clang__'s #else,
+               #if defined(_MSC_VER) && !defined(__clang__)), which the clang builds compile
   rawoff       field accesses by raw offset: ((char *)p)[0x..], *(T *)((char *)p + 0x..), the
                PL_I(0x..)-style macros and their uses, and p[0x76c / 4] (rawoff-index)
   checks       layout checks (typedef char x[... ? 1 : -1], OFFCHK, GS_OFFSET, ... and static_assert)
@@ -75,16 +77,48 @@ def rel(p):
     return p.relative_to(ROOT).as_posix()
 
 
+CLANG_IF = re.compile(r"#\s*(?:ifdef\s+__clang__\b|if\s+defined\s*\(?\s*__clang__\s*\)?\s*$)")
+CLANG_IFN = re.compile(r"#\s*(?:ifndef\s+__clang__\b|if\s+!\s*defined\s*\(?\s*__clang__\s*\)?\s*$)")
+CL_ONLY_IF = re.compile(r"#\s*if\s+defined\s*\(?\s*_MSC_VER\s*\)?\s*&&\s*!\s*defined\s*\(?\s*__clang__\s*\)?\s*$")
+
+
+def cl_only_lines(ls):
+    """For each line, whether only cl compiles it: inside #ifndef __clang__ (or the like), or the #else of
+    #ifdef __clang__. Other conditions count as compiled by both."""
+    stack = []  # per open #if: [cl-only now, cl-only after #else]
+    out = []
+    for t in ls:
+        s = t.strip()
+        if s.startswith("#"):
+            if CLANG_IF.match(s):
+                stack.append([False, True])
+            elif CLANG_IFN.match(s) or CL_ONLY_IF.match(s):
+                stack.append([True, False])
+            elif re.match(r"#\s*if", s):
+                stack.append([False, False])
+            elif re.match(r"#\s*elif", s) and stack:
+                stack[-1] = [False, False]
+            elif re.match(r"#\s*else", s) and stack:
+                stack[-1] = [stack[-1][1], stack[-1][1]]
+            elif re.match(r"#\s*endif", s) and stack:
+                stack.pop()
+        out.append(any(f[0] for f in stack))
+    return out
+
+
 def scan():
     hits = collections.defaultdict(list)  # kind -> [(file, line, text)]
     raw_macros = {}
     for p in sources():
         ls = lines(p)
+        cl_only = cl_only_lines(ls)
         in_union = 0
         union_buf = []
         for i, t in enumerate(ls, 1):
             if ASM.search(t):
                 hits["asm"].append((rel(p), i, t.strip()))
+                if not cl_only[i - 1]:
+                    hits["asm-port"].append((rel(p), i, t.strip()))
             m = RAW_MACRO_DEF.search(t)
             if m:
                 raw_macros[m.group(1)] = (rel(p), i)
@@ -153,10 +187,13 @@ def main():
     for f in asm_files:
         if MAGNITUDE.search((ROOT / f).read_text(errors="replace")):
             mag.add(f)
+    port_files = files(hits["asm-port"])
     out.append(f"asm: {len(hits['asm'])} lines naming __asm in {len(asm_files)} files; "
-               f"{len(mag)} of them hold the VuVec magnitude sequence (mulps xmm0, xmm0)")
+               f"{len(mag)} of them hold the VuVec magnitude sequence (mulps xmm0, xmm0); "
+               f"{len(hits['asm-port'])} lines in {len(port_files)} files outside cl-only branches (asm-port)")
     for f, n in asm_files.most_common():
-        out.append(f"    {n:4d}  {f}{'  (magnitude)' if f in mag else ''}")
+        port = f", {port_files[f]} outside cl-only branches" if port_files[f] else ""
+        out.append(f"    {n:4d}  {f}{'  (magnitude)' if f in mag else ''}{port}")
     for k, title in [("rawoff", "raw-offset accesses written inline"),
                      ("rawoff-index", "byte offsets used as array indexes ([0x.. / 4])"),
                      ("rawoff-macro", "raw-offset macros defined"),

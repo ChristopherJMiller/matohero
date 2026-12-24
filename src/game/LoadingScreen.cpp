@@ -264,6 +264,9 @@ float VuVecMagOut(VuVec *v);
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC); NewStatusSilverCanisters::SubProcess expands it. */
 __inline float VuVecLength(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -279,6 +282,7 @@ __inline float VuVecLength(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 /* Set once the whole status screen has finished (PS2 NewStatusAllDone). */

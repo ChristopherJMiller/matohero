@@ -37,6 +37,9 @@ extern VuVecData v010;
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC; support.cpp has the same). */
 __inline float VuVecLength(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -52,6 +55,7 @@ __inline float VuVecLength(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 /* The arc targets' block allocator (created in the constructor), and the arcs' debug mode. */

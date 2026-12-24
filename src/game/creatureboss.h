@@ -31,6 +31,9 @@ extern char *DAT_0064dc80;
 extern FPSPlayer *DAT_00652cbc;
 
 /* VuVec::Magnitude expanded in place (see creaturemgr.cpp). */
+#ifdef __clang__
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); } /* the asm below in C (VuVec.h) */
+#else
 #define VU_MAGNITUDE(vec, result) \
     { \
         VuVec *vp_ = &(vec); \
@@ -45,9 +48,13 @@ extern FPSPlayer *DAT_00652cbc;
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 /* VuVec::Magnitude as an inline function holding the asm (as creature.cpp's VuVecLength). */
 __inline float BossVecMagnitude(VuVec *v) {
+#ifdef __clang__
+    return bh_vu_magnitude(v); /* the asm below in C (VuVec.h) */
+#else
     float result;
 
     __asm {
@@ -63,6 +70,7 @@ __inline float BossVecMagnitude(VuVec *v) {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 #define TERRCHAR(c) (*(TerrainCharacter *)((c)->TerrCharMem))

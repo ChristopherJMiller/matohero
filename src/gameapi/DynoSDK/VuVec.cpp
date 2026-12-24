@@ -6,6 +6,10 @@ extern "C" {
 /* The vector's length (SSE inline assembly on PC; the PS2 uses the VU). */
 // FUNCTION: BIONICLE 0x401000
 float VuVec::Magnitude() {
+#ifdef __clang__
+    /* The asm below in C (VuVec.h). */
+    return bh_vu_magnitude(this);
+#else
     float result;
 
     __asm {
@@ -21,6 +25,7 @@ float VuVec::Magnitude() {
         movss result, xmm0
     }
     return result;
+#endif
 }
 
 // FUNCTION: BIONICLE 0x4055d0

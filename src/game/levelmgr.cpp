@@ -124,6 +124,9 @@ struct CsmVtable {
 };
 #define CSM_Slot6(mgr, a, b) ((CsmVtable *)(mgr))->Slot6(a, b)
 /* VuVec::Magnitude expanded in place (the SSE code with a pointer local; see ContactPoint.h). */
+#ifdef __clang__
+#define VU_MAGNITUDE(vec, result) { (result) = bh_vu_magnitude(&(vec)); } /* the asm below in C (VuVec.h) */
+#else
 #define VU_MAGNITUDE(vec, result) \
     { \
         VuVec *vp_ = &(vec); \
@@ -138,6 +141,7 @@ struct CsmVtable {
         __asm sqrtss xmm0, xmm0 \
         __asm movss result, xmm0 \
     }
+#endif
 
 /* The original copies a VuMtx word by word (the PS2's VuMtx has a member-wise operator=). */
 #define MTX_COPY(d, s) \
@@ -173,7 +177,7 @@ inline void *operator new(size_t, void *p) throw() {
 extern VuVecData v0m10;
 // FUNCTION: BIONICLE 0x46df70
 int CutSceneManager::Func_46df70() {
-    if (Field0ac != NULL && *(int *)(*(char **)((char *)Field0ac + 0x58) + 0x10) != 0 && Field0a0 == 0 && Field0a4 == 0) {
+    if (Field0ac != NULL && Field0ac->cutscene->cameras != NULL && Field0a0 == 0 && Field0a4 == 0) {
         return 1;
     }
     return 0;
@@ -1547,8 +1551,7 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
 
     Mtx = *(VuMtx *)NuSpecialGetDrawMtx(&FaceOn->Gfx);
     if ((theCutSceneManager->Field0a0 != 0 || 0 != theCutSceneManager->Field0a4) && theCutSceneManager->Field0a4 != 0) {
-        cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)((char *)theCutSceneManager->Field0a4 + 0x58) + 0x10) + 4) +
-                            theCutSceneManager->Field0a0 * 0x50);
+        cutcam = *(VuMtx *)&theCutSceneManager->Field0a4->cutscene->cameras->cutcams[theCutSceneManager->Field0a0].mtx;
         Rel.x = Mtx.m[3][0] - cutcam.m[3][0];
         Rel.y = Mtx.m[3][1] - cutcam.m[3][1];
         Rel.z = Mtx.m[3][2] - cutcam.m[3][2];
@@ -3626,7 +3629,7 @@ skip:
         anim_rotate2 -= 360.0f;
     }
     Weapon = DAT_00652cbc->Weapon[DAT_00652cbc->CurrentCharacterSlot];
-    if (Weapon == NULL || (*(int *)((char *)Weapon + 0x88c) != 0 && *(int *)((char *)Weapon + 0x898) == 0)) {
+    if (Weapon == NULL || (Weapon->FirePressed != 0 && Weapon->Overheated == 0)) {
         anim_reticle = 0.0f;
     } else {
         if (anim_reticle < 1.0f) {
