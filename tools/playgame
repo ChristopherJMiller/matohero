@@ -118,6 +118,19 @@ def use_linux():
     SUPLOG = PLAY / "supervisor.log"
 
 
+# Headless runs draw in software and never touch the VM's virtual GPU (2026-12-24): the host's QEMU
+# aborted on a GPU fault (virtio-gpu with Venus) while agents ran the game, and every Wine session's
+# log showed Mesa probing the virtio GPU (vdrm_device_connect, GET_CAPS) before it fell back to
+# llvmpipe, and Wine enumerates Vulkan devices at start (the 64-bit drivers include virtio_icd, Venus).
+# So: Mesa's software rasterizer only, and only lavapipe for Vulkan (the Linux session pins its own
+# i686 lavapipe below). Every child (Xvfb, Wine, the game, xdotool) inherits these.
+_LVP64 = "/run/opengl-driver/share/vulkan/icd.d/lvp_icd.x86_64.json"
+SOFTWARE_GPU = {"LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe",
+                "VK_DRIVER_FILES": _LVP64 if os.path.exists(_LVP64) else "/nonexistent/bh-no-vulkan.json"}
+SOFTWARE_GPU["VK_ICD_FILENAMES"] = SOFTWARE_GPU["VK_DRIVER_FILES"]
+os.environ.update(SOFTWARE_GPU)
+
+
 def die(msg, code=1):
     print("playgame: " + msg, file=sys.stderr)
     sys.exit(code)

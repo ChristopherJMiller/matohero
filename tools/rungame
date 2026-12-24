@@ -22,6 +22,12 @@ game="$root/run/game"
 export WINEPREFIX="$root/run/prefix"
 export WINEDEBUG="${WINEDEBUG:--all}"
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-mscoree,mshtml=}"
+# Software rendering only, never the VM's virtual GPU (as tools/playgame, 2026-12-24: the host's QEMU
+# aborted on a virtio-gpu/Venus fault while agents ran the game; Wine probed the virtio GPU each start).
+export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
+lvp64=/run/opengl-driver/share/vulkan/icd.d/lvp_icd.x86_64.json
+[[ -f $lvp64 ]] || lvp64=/nonexistent/bh-no-vulkan.json
+export VK_DRIVER_FILES="$lvp64" VK_ICD_FILENAMES="$lvp64"
 
 if [[ -f "$(git -C "$root" rev-parse --absolute-git-dir 2>/dev/null)/bh-workspace" ]]; then
     echo "tools/rungame: not from a workspace (tools/workspace.py); the game runs from the main tree" >&2
