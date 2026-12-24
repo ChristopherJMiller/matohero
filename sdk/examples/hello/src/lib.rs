@@ -1,5 +1,5 @@
 //! The hello-world plugin (docs/plugins.md 4.7): counts frames and draws them with the level's name.
-//! Where the host has `bh.creature` (the mock does; the game doesn't yet), it also shows the health of
+//! Where the host has `bh.creature` (the mock, and the game since ABI 0.2), it also shows the health of
 //! the player it saw at start-up, and "gone" once that creature is.
 
 use bh::prelude::*;

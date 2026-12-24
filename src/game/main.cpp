@@ -435,10 +435,12 @@ void PlayLevel() {
     DAT_00650658 = 0;
     LoadingScreenLoop_New(LoadLevelFn, 0);
     Game.Reset();
+    BH_HOOK_LEVEL_START();
     DAT_00652564 = 1;
     ((void (*)(NUFNT *))NuEmptyFolded)(DAT_006524ec);
     ((void (*)(int, int))NuEmptyFolded)(DAT_006052e4, DAT_006052e4);
     MainLevelLoop();
+    BH_HOOK_LEVEL_EXIT();
     Game.ExitLevel((leveldata_s *)DAT_006509e8, 1);
     Game.RemoveTempOnly();
     if (DAT_006509e8 != NULL) {
@@ -488,6 +490,7 @@ void ProcessInputs() {
             }
         }
     }
+    BH_FILTER_INPUT(jpad, NumPadInputs);
     Game.MonitorHardwareTRC(jpad[0]);
     if (Game.IsInteractive != 0 && jpad[0] != NULL && jpad[0]->valid && (jpad[0]->paddata & 0x40) != 0) {
         jpad[0]->paddata_db &= ~0x40;

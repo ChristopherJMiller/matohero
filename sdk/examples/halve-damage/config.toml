@@ -1,0 +1,4 @@
+# halve-damage's defaults. To change them, put the keys in plugin-config/halve-damage.toml next to
+# plugins.log (docs/plugins.md 4.11).
+percent = 50   # the share of each hit's damage the player takes
+on_screen = true

@@ -1,6 +1,7 @@
-/* loader.c: the plugin host (docs/plugins.md 3, 4.5): finds plugins, reads their manifests, orders them,
- * loads their libraries, gives them the core table and the bh.game and bh.render2d tables, and
- * dispatches the three v0 events, with the panic and FPU guards. Port builds only (BH_PLUGINS=ON).
+/* loader.c: the plugin host (docs/plugins.md 3, 4.5): finds plugins, reads their manifests and config
+ * files, orders them, reports conflicts, loads their libraries, gives them the core table and the
+ * bh.game, bh.render2d and bh.creature tables, keeps the creature handles' generations, and dispatches
+ * the events and filters, with the panic and FPU guards. Port builds only (BH_PLUGINS=ON).
  *
  * Where plugins come from: each folder holding <id>/plugin.toml.
  *   BH_PLUGIN_DIR set (tests): that folder only.
@@ -12,7 +13,8 @@
  * drop its 16 default arguments, so the variable is the switch that changes nothing else.)
  * plugins.log goes to the user folder (the game folder may be read-only), or into BH_PLUGIN_DIR when that
  * is set, so a test writes nothing elsewhere; only when some plugin folder was found. Every line also goes
- * to stderr. */
+ * to stderr. A plugin's configuration is its folder's config.toml with the user's plugin-config/<id>.toml
+ * (beside plugins.log) on top. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +27,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <limits.h>
+#include <pthread.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -65,6 +68,7 @@ struct bh_host {
     const bh_plugin_desc *desc;
     int state;
     int fpu_reported;
+    bh_config *cfg; /* NULL: no config file */
 };
 
 struct bh_ctx {
@@ -72,6 +76,47 @@ struct bh_ctx {
     int live;
     struct bh_host *host;
 };
+
+/* Every event and filter, by kind: its id, its name, and the context its callbacks get (one per kind,
+ * live only during a callback, so a kept context gets BH_ERR_CONTEXT). */
+enum {
+    K_GAME_READY,
+    K_FRAME,
+    K_RENDER_2D,
+    K_LEVEL_START,
+    K_LEVEL_EXIT,
+    K_CREATURE_SPAWNED,
+    K_CREATURE_REMOVED,
+    K_DAMAGE_APPLIED,
+    K_FL_DAMAGE,
+    K_FL_INPUT,
+    K_COUNT
+};
+static const struct {
+    uint32_t id;
+    const char *name;
+    int filter;
+} kinds[K_COUNT] = {
+    {BH_EV_GAME_READY, "game_ready", 0},
+    {BH_EV_FRAME, "frame", 0},
+    {BH_EV_RENDER_2D, "render_2d", 0},
+    {BH_EV_LEVEL_START, "level_start", 0},
+    {BH_EV_LEVEL_EXIT, "level_exit", 0},
+    {BH_EV_CREATURE_SPAWNED, "creature_spawned", 0},
+    {BH_EV_CREATURE_REMOVED, "creature_removed", 0},
+    {BH_EV_DAMAGE_APPLIED, "damage_applied", 0},
+    {BH_FL_DAMAGE, "damage filter", 1},
+    {BH_FL_INPUT, "input filter", 1},
+};
+static struct bh_ctx ctxs[K_COUNT];
+
+static int kind_of(uint32_t id) {
+    int k;
+    for (k = 0; k < K_COUNT; k++) {
+        if (kinds[k].id == id) return k;
+    }
+    return -1;
+}
 
 static struct bh_host hosts[MAX_PLUGINS];
 static int nhosts;
@@ -88,19 +133,31 @@ static int nsubs;
 
 static struct bh_host *initializing;
 static uint32_t frame_count;
-static struct bh_ctx ctx_ready, ctx_frame, ctx_render;
 static FILE *logf;
 static char notice[200];
 static float notice_left;
+static char cfgdir[PATHCAP]; /* the users' plugin-config folder, beside plugins.log */
 
-static const char *event_name(uint32_t ev) {
-    switch (ev) {
-    case BH_EV_GAME_READY: return "game_ready";
-    case BH_EV_FRAME: return "frame";
-    case BH_EV_RENDER_2D: return "render_2d";
-    default: return "?";
-    }
+
+/* ---- the main thread: plugin code runs only there ---- */
+
+#ifdef _WIN32
+static DWORD main_thread;
+static int on_main(void) {
+    return GetCurrentThreadId() == main_thread;
 }
+static CRITICAL_SECTION queue_lock;
+#define LOCK() EnterCriticalSection(&queue_lock)
+#define UNLOCK() LeaveCriticalSection(&queue_lock)
+#else
+static pthread_t main_thread;
+static int on_main(void) {
+    return pthread_equal(pthread_self(), main_thread);
+}
+static pthread_mutex_t queue_lock = PTHREAD_MUTEX_INITIALIZER;
+#define LOCK() pthread_mutex_lock(&queue_lock)
+#define UNLOCK() pthread_mutex_unlock(&queue_lock)
+#endif
 
 /* ---- plugins.log ---- */
 
@@ -179,7 +236,7 @@ static void BH_CALL core_log(bh_host *h, uint32_t level, bh_str m) {
 static int32_t BH_CALL core_subscribe(bh_host *h, uint32_t event, int32_t ord, bh_event_fn fn, void *user) {
     int i;
     if (!valid_host(h) || h != initializing) return BH_ERR_CONTEXT;
-    if (event < BH_EV_GAME_READY || event > BH_EV_RENDER_2D) return BH_ERR_UNSUPPORTED;
+    if (kind_of(event) < 0) return BH_ERR_UNSUPPORTED;
     if (fn == NULL || nsubs == MAX_SUBS) return BH_ERR_BAD_ARG;
     /* Dispatch order: order, then load order, then subscription order. Plugins initialise in load
      * order, so inserting after every subscription with an order not greater keeps all three. */
@@ -200,10 +257,22 @@ static int32_t BH_CALL core_plugin_dir(bh_host *h, bh_str *out) {
     return BH_OK;
 }
 
+static int32_t BH_CALL core_config_get(bh_host *h, bh_str key, uint32_t *type, bh_str *value) {
+    const bh_config_entry *e;
+    if (!valid_host(h) || (key.ptr == NULL && key.len != 0)) return BH_ERR_BAD_ARG;
+    if (h->cfg == NULL || (e = bh_config_find(h->cfg, key.ptr, key.len)) == NULL) return BH_ERR_NOT_FOUND;
+    if (type != NULL) *type = e->type;
+    if (value != NULL) {
+        value->ptr = e->value;
+        value->len = e->len;
+    }
+    return BH_OK;
+}
+
 /* ---- bh.game v0 ---- */
 
 static int live_ctx(bh_ctx *c) {
-    return c == &ctx_ready || c == &ctx_frame || c == &ctx_render ? c->live : 0;
+    return c >= ctxs && c < ctxs + K_COUNT ? c->live : 0;
 }
 
 static uint32_t BH_CALL game_frame_count(bh_ctx *c) {
@@ -244,7 +313,7 @@ static void to_font_text(bh_str s, char *out, unsigned int cap) {
 
 static int32_t BH_CALL r2d_text(bh_ctx *c, int32_t x, int32_t y, uint32_t rgba, bh_str text) {
     char buf[1000];
-    if (c != &ctx_render || !c->live) return BH_ERR_CONTEXT;
+    if (c != &ctxs[K_RENDER_2D] || !c->live) return BH_ERR_CONTEXT;
     if (text.ptr == NULL && text.len != 0) return BH_ERR_BAD_ARG;
     to_font_text(text, buf, sizeof buf);
     bhg_text(x, y, rgba, buf);
@@ -252,7 +321,7 @@ static int32_t BH_CALL r2d_text(bh_ctx *c, int32_t x, int32_t y, uint32_t rgba, 
 }
 
 static int32_t BH_CALL r2d_rect(bh_ctx *c, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t rgba) {
-    if (c != &ctx_render || !c->live) return BH_ERR_CONTEXT;
+    if (c != &ctxs[K_RENDER_2D] || !c->live) return BH_ERR_CONTEXT;
     if (w < 0 || h < 0) return BH_ERR_BAD_ARG;
     bhg_rect(x, y, w, h, rgba);
     return BH_OK;
@@ -260,31 +329,194 @@ static int32_t BH_CALL r2d_rect(bh_ctx *c, int32_t x, int32_t y, int32_t w, int3
 
 static const bh_render2d_v0 render2d_v0 = {sizeof(bh_render2d_v0), r2d_text, r2d_rect};
 
+/* ---- bh.creature v0: the handles (docs/plugins.md 3.5) ----
+ *
+ * One slot per creature block (Creature::m_id; the player is 47), outside the game's structs. A slot's
+ * generation is bumped when a creature arrives in it and when it leaves, and every slot's at level exit,
+ * so a handle names one creature's stay in one slot. Written on the main thread, or under the lock when
+ * the game makes or removes a creature on another thread (then the event waits for the main thread). */
+
+#define GEN_MASK ((1u << (32 - BH_HANDLE_SLOT_BITS)) - 1)
+static struct {
+    void *cr; /* the live Creature, or NULL */
+    uint32_t gen;
+} slots[BHG_CREATURE_SLOTS];
+
+static uint32_t bump(uint32_t gen) {
+    gen = (gen + 1) & GEN_MASK;
+    return gen != 0 ? gen : 1;
+}
+
+static bh_creature handle_of_slot(int slot) {
+    return slots[slot].cr != NULL ? (bh_creature)slot | slots[slot].gen << BH_HANDLE_SLOT_BITS : 0;
+}
+
+/* The player's Creature takes slot 47 when the host first sees it (level_start, or a call that asks). */
+static void track_player(void) {
+    void *p = bhg_player();
+    if (slots[BHG_PLAYER_SLOT].cr != p) {
+        slots[BHG_PLAYER_SLOT].cr = p;
+        slots[BHG_PLAYER_SLOT].gen = bump(slots[BHG_PLAYER_SLOT].gen);
+    }
+}
+
+/* The handle of a Creature the game passes to a hook point; 0 if the host doesn't know it. */
+static bh_creature handle_of(void *cr) {
+    int slot = bhg_creature_slot(cr);
+    if (slot < 0) return 0;
+    if (slot == BHG_PLAYER_SLOT) track_player();
+    return slots[slot].cr == cr ? handle_of_slot(slot) : 0;
+}
+
+/* The live Creature a handle names, or NULL: 0, out of range or stale. */
+static void *creature_of(bh_creature h) {
+    uint32_t slot = h & ((1u << BH_HANDLE_SLOT_BITS) - 1);
+    if (h == 0 || slot >= BHG_CREATURE_SLOTS) return NULL;
+    if (slot == BHG_PLAYER_SLOT) track_player();
+    if (slots[slot].cr == NULL || slots[slot].gen != h >> BH_HANDLE_SLOT_BITS) return NULL;
+    return slots[slot].cr;
+}
+
+/* Deferred writes (3.8): applied at the safe point after the frame event. */
+#define MAX_DEFERRED 256
+static struct {
+    bh_creature c;
+    int32_t health;
+} deferred[MAX_DEFERRED];
+static int ndeferred, deferred_dropped;
+
+static void apply_deferred(void) {
+    int i;
+    for (i = 0; i < ndeferred; i++) {
+        void *cr = creature_of(deferred[i].c);
+        if (cr != NULL) bhg_creature_set_health(cr, deferred[i].health);
+    }
+    ndeferred = 0;
+    if (deferred_dropped) {
+        bh_host_logf("host: %d deferred writes dropped this frame (more than %d)", deferred_dropped, MAX_DEFERRED);
+        deferred_dropped = 0;
+    }
+}
+
+static bh_creature BH_CALL cr_player(bh_ctx *c) {
+    if (!live_ctx(c)) return 0;
+    track_player();
+    return handle_of_slot(BHG_PLAYER_SLOT);
+}
+
+static bh_creature BH_CALL cr_next(bh_ctx *c, bh_creature prev) {
+    uint32_t slot;
+    if (!live_ctx(c)) return 0;
+    track_player();
+    slot = prev == 0 ? 0 : (prev & ((1u << BH_HANDLE_SLOT_BITS) - 1)) + 1;
+    for (; slot < BHG_CREATURE_SLOTS; slot++) {
+        if (slots[slot].cr != NULL) return handle_of_slot((int)slot);
+    }
+    return 0;
+}
+
+#define CREATURE_OR_FAIL(c, h, cr) \
+    do { \
+        if (!live_ctx(c)) return BH_ERR_CONTEXT; \
+        if (((cr) = creature_of(h)) == NULL) return BH_ERR_STALE; \
+    } while (0)
+
+static int32_t BH_CALL cr_position(bh_ctx *c, bh_creature h, bh_vec3 *out) {
+    void *cr;
+    float xyz[3];
+    CREATURE_OR_FAIL(c, h, cr);
+    if (out == NULL) return BH_ERR_BAD_ARG;
+    bhg_creature_position(cr, xyz);
+    out->x = xyz[0];
+    out->y = xyz[1];
+    out->z = xyz[2];
+    return BH_OK;
+}
+
+static int32_t BH_CALL cr_health(bh_ctx *c, bh_creature h, int32_t *out) {
+    void *cr;
+    CREATURE_OR_FAIL(c, h, cr);
+    if (out == NULL) return BH_ERR_BAD_ARG;
+    *out = bhg_creature_health(cr);
+    return BH_OK;
+}
+
+static int32_t BH_CALL cr_max_health(bh_ctx *c, bh_creature h, int32_t *out) {
+    void *cr;
+    CREATURE_OR_FAIL(c, h, cr);
+    if (out == NULL) return BH_ERR_BAD_ARG;
+    *out = bhg_creature_max_health(cr);
+    return BH_OK;
+}
+
+static int32_t BH_CALL cr_set_health(bh_ctx *c, bh_creature h, int32_t health) {
+    void *cr;
+    CREATURE_OR_FAIL(c, h, cr);
+    (void)cr;
+    if (ndeferred == MAX_DEFERRED) {
+        deferred_dropped++;
+        return BH_ERR_BAD_ARG;
+    }
+    deferred[ndeferred].c = h;
+    deferred[ndeferred].health = health;
+    ndeferred++;
+    return BH_OK;
+}
+
+static uint32_t BH_CALL cr_name(bh_ctx *c, bh_creature h, char *buf, uint32_t cap) {
+    void *cr;
+    const char *name;
+    uint32_t len;
+    if (!live_ctx(c) || (buf == NULL && cap != 0) || (cr = creature_of(h)) == NULL) return 0;
+    name = bhg_creature_name(cr);
+    if (name == NULL) name = "";
+    len = (uint32_t)strlen(name);
+    memcpy(buf, name, len < cap ? len : cap);
+    return len;
+}
+
+static const bh_creature_v0 creature_v0 = {sizeof(bh_creature_v0), cr_player, cr_next, cr_position, cr_health,
+                                           cr_set_health, cr_max_health, cr_name};
+
 static const void *BH_CALL core_get_interface(bh_host *h, const char *name, uint32_t version) {
     if (!valid_host(h) || name == NULL) return NULL;
     if (version == 0 && strcmp(name, BH_IFACE_GAME) == 0) return &game_v0;
     if (version == 0 && strcmp(name, BH_IFACE_RENDER2D) == 0) return &render2d_v0;
+    if (version == 0 && strcmp(name, BH_IFACE_CREATURE) == 0) return &creature_v0;
     bh_host_logf("host: %s asked for %s version %u: not in this host", h->mf.id, name, (unsigned)version);
     return NULL;
 }
 
 static const bh_core core = {sizeof(bh_core), BH_ABI_MAJOR, BH_ABI_MINOR, core_log, core_subscribe,
-                             core_plugin_dir, core_get_interface};
+                             core_plugin_dir, core_get_interface, core_config_get};
 
 /* ---- dispatch ---- */
 
+static int subscribed(int kind) {
+    int i;
+    for (i = 0; i < nsubs; i++) {
+        if (subs[i].event == kinds[kind].id && hosts[subs[i].host].state == ST_ENABLED) return 1;
+    }
+    return 0;
+}
+
 static void update_live(void) {
     int i, any = 0;
-    unsigned char live[BH_HP_COUNT] = {0, 0, 0};
+    unsigned char live[BH_HP_COUNT];
+    memset(live, 0, sizeof live);
     for (i = 0; i < norder; i++) {
         if (hosts[order[i]].state == ST_ENABLED) any = 1;
     }
-    for (i = 0; i < nsubs; i++) {
-        if (hosts[subs[i].host].state != ST_ENABLED) continue;
-        if (subs[i].event == BH_EV_GAME_READY) live[BH_HP_GAME_READY] = 1;
-        if (subs[i].event == BH_EV_RENDER_2D) live[BH_HP_RENDER_2D] = 1;
-    }
-    live[BH_HP_FRAME] = (unsigned char)any; /* the host counts frames for bh.game */
+    live[BH_HP_GAME_READY] = (unsigned char)subscribed(K_GAME_READY);
+    live[BH_HP_RENDER_2D] = (unsigned char)subscribed(K_RENDER_2D);
+    /* Whenever a plugin is enabled: the host counts frames for bh.game, applies deferred writes after the
+     * frame event, and keeps the creature handles (which need every spawn, removal and level change). */
+    live[BH_HP_FRAME] = (unsigned char)any;
+    live[BH_HP_LEVEL] = (unsigned char)any;
+    live[BH_HP_CREATURE] = (unsigned char)any;
+    live[BH_HP_INPUT] = (unsigned char)subscribed(K_FL_INPUT);
+    live[BH_HP_DAMAGE_APPLIED] = (unsigned char)subscribed(K_DAMAGE_APPLIED);
+    live[BH_HP_DAMAGE] = (unsigned char)(subscribed(K_FL_DAMAGE) || live[BH_HP_DAMAGE_APPLIED]);
     if (notice_left > 0.0f) live[BH_HP_RENDER_2D] = 1;
     for (i = 0; i < BH_HP_COUNT; i++) bh_live[i] = live[i];
 }
@@ -298,7 +530,11 @@ static void disable(struct bh_host *h, const char *why, const char *brief) {
     notice_left = 8.0f;
 }
 
-static void dispatch(uint32_t event, struct bh_ctx *c) {
+/* Runs every enabled subscriber of a kind, in order, with the payload (an event's, or a filter's, which
+ * each subscriber may change for the next). */
+static void dispatch(int kind, void *payload) {
+    struct bh_ctx *c = &ctxs[kind];
+    uint32_t event = kinds[kind].id;
     int i, changed = 0;
     for (i = 0; i < nsubs; i++) {
         struct bh_host *h = &hosts[subs[i].host];
@@ -309,17 +545,17 @@ static void dispatch(uint32_t event, struct bh_ctx *c) {
         c->host = h;
         c->live = 1;
         fp_save(&fp);
-        r = subs[i].fn(c, NULL, subs[i].user);
-        fp_restore(&fp, h, event_name(event));
+        r = subs[i].fn(c, payload, subs[i].user);
+        fp_restore(&fp, h, kinds[kind].name);
         c->live = 0;
         if (r != BH_OK) {
             char why[96], brief[48];
-            snprintf(why, sizeof why, "its %s callback returned %d%s", event_name(event), (int)r,
+            snprintf(why, sizeof why, "its %s callback returned %d%s", kinds[kind].name, (int)r,
                      r == BH_ERR_PANIC ? " (a panic)" : "");
             if (r == BH_ERR_PANIC) {
-                snprintf(brief, sizeof brief, "panic in %s", event_name(event));
+                snprintf(brief, sizeof brief, "panic in %s", kinds[kind].name);
             } else {
-                snprintf(brief, sizeof brief, "%s returned %d", event_name(event), (int)r);
+                snprintf(brief, sizeof brief, "%s returned %d", kinds[kind].name, (int)r);
             }
             disable(h, why, brief);
             changed = 1;
@@ -328,28 +564,225 @@ static void dispatch(uint32_t event, struct bh_ctx *c) {
     if (changed) update_live();
 }
 
+/* Creature events the game raised on another thread (a level load), for the main thread's next event. */
+#define MAX_QUEUED 128
+static struct {
+    int kind;
+    bh_creature c;
+} queued[MAX_QUEUED];
+static int nqueued, queued_dropped, offmain_reported;
+
+static void fire_creature(int kind, bh_creature c) {
+    bh_creature_event ev;
+    ev.size = sizeof ev;
+    ev.creature = c;
+    if (subscribed(kind)) dispatch(kind, &ev);
+}
+
+static void flush_queued(void) {
+    int i, n, dropped;
+    if (nqueued == 0 && queued_dropped == 0) return;
+    LOCK();
+    n = nqueued;
+    dropped = queued_dropped;
+    nqueued = 0;
+    queued_dropped = 0;
+    UNLOCK();
+    for (i = 0; i < n; i++) fire_creature(queued[i].kind, queued[i].c);
+    if (dropped) bh_host_logf("host: %d creature events from another thread dropped (more than %d)", dropped, MAX_QUEUED);
+}
+
+static int nhits; /* damage records: below, at bh_filter_damage */
+
 /* Also the host's own set-up, once, when some plugin is loaded. */
 BH_REALIGN void bh_fire_game_ready(void) {
     bhg_game_ready();
-    dispatch(BH_EV_GAME_READY, &ctx_ready);
+    dispatch(K_GAME_READY, NULL);
     update_live();
 }
 
 BH_REALIGN void bh_fire_frame(void) {
     frame_count++;
-    dispatch(BH_EV_FRAME, &ctx_frame);
-    /* The safe point: v0 has no deferred writes. */
+    flush_queued();
+    dispatch(K_FRAME, NULL);
+    apply_deferred(); /* the safe point (3.8) */
+    nhits = 0;
 }
 
 BH_REALIGN void bh_fire_render_2d(void) {
     bhg_render_begin();
-    dispatch(BH_EV_RENDER_2D, &ctx_render);
+    dispatch(K_RENDER_2D, NULL);
     if (notice_left > 0.0f) {
         bhg_text(16, 448, 0xff6060ffu, notice);
         notice_left -= bhg_frame_time() > 0.0f ? bhg_frame_time() : 1.0f / 30.0f;
         if (notice_left <= 0.0f) update_live();
     }
     bhg_render_end();
+}
+
+BH_REALIGN void bh_fire_level_start(void) {
+    track_player();
+    flush_queued();
+    dispatch(K_LEVEL_START, NULL);
+}
+
+/* After it every handle is stale: the level's creatures and its player go with it (most without a
+ * RemoveCreature: ~CreatureManager frees what is left). */
+BH_REALIGN void bh_fire_level_exit(void) {
+    int i;
+    flush_queued();
+    dispatch(K_LEVEL_EXIT, NULL);
+    ndeferred = 0;
+    for (i = 0; i < BHG_CREATURE_SLOTS; i++) {
+        if (slots[i].cr != NULL) slots[i].gen = bump(slots[i].gen);
+        slots[i].cr = NULL;
+    }
+}
+
+static void creature_point(int kind, void *cr) {
+    int slot = bhg_creature_slot(cr);
+    bh_creature h;
+    if (slot < 0 || slot == BHG_PLAYER_SLOT) return; /* not from the pool */
+    if (!on_main()) {
+        LOCK();
+    }
+    if (kind == K_CREATURE_SPAWNED) {
+        slots[slot].cr = cr;
+        slots[slot].gen = bump(slots[slot].gen);
+        h = handle_of_slot(slot);
+    } else {
+        h = slots[slot].cr == cr ? handle_of_slot(slot) : 0;
+    }
+    if (!on_main()) {
+        if (kind == K_CREATURE_REMOVED && h != 0) {
+            slots[slot].cr = NULL;
+            slots[slot].gen = bump(slots[slot].gen);
+        }
+        if (h != 0 && nqueued < MAX_QUEUED) {
+            queued[nqueued].kind = kind;
+            queued[nqueued].c = h;
+            nqueued++;
+        } else if (h != 0) {
+            queued_dropped++;
+        }
+        UNLOCK();
+        if (!offmain_reported) {
+            offmain_reported = 1;
+            bh_host_logf("host: a creature was %s on another thread: its events wait for the main thread",
+                         kind == K_CREATURE_SPAWNED ? "made" : "removed");
+        }
+        return;
+    }
+    if (h == 0) return;
+    fire_creature(kind, h);
+    if (kind == K_CREATURE_REMOVED) {
+        slots[slot].cr = NULL;
+        slots[slot].gen = bump(slots[slot].gen);
+    }
+}
+
+BH_REALIGN void bh_fire_creature_spawned(void *cr) {
+    creature_point(K_CREATURE_SPAWNED, cr);
+}
+
+BH_REALIGN void bh_fire_creature_removed(void *cr) {
+    creature_point(K_CREATURE_REMOVED, cr);
+}
+
+/* GenericDamage's entry records each hit's health before, for damage_applied at its end. Calls nest (a hit's
+ * script can hit something else) and some return early without reaching the end, so the end takes the
+ * latest record of its victim and drops what was above it; the frame event clears what is left. */
+#define MAX_HITS 16
+static struct {
+    void *victim;
+    int health;
+} hits[MAX_HITS];
+
+BH_REALIGN int bh_filter_damage(void *victim, int *damage, int *type, void *aggressor) {
+    bh_creature v;
+    if (!on_main()) return 0;
+    v = handle_of(victim);
+    if (bh_live[BH_HP_DAMAGE_APPLIED] && v != 0) {
+        if (nhits == MAX_HITS) {
+            memmove(&hits[0], &hits[1], sizeof hits[0] * (MAX_HITS - 1));
+            nhits--;
+        }
+        hits[nhits].victim = victim;
+        hits[nhits].health = bhg_creature_health(victim);
+        nhits++;
+    }
+    if (subscribed(K_FL_DAMAGE)) {
+        bh_damage d;
+        d.size = sizeof d;
+        d.victim = v;
+        d.aggressor = handle_of(bhg_target_owner(aggressor));
+        d.amount = *damage;
+        d.type = (uint32_t)*type;
+        d.cancel = 0;
+        dispatch(K_FL_DAMAGE, &d);
+        *damage = d.amount;
+        *type = (int)d.type;
+        if (d.cancel) {
+            if (bh_live[BH_HP_DAMAGE_APPLIED] && nhits > 0 && hits[nhits - 1].victim == victim) nhits--;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+BH_REALIGN void bh_fire_damage_applied(void *victim, int damage, int type, void *aggressor, int killed) {
+    bh_damage_applied d;
+    int i, before;
+    if (!on_main()) return;
+    for (i = nhits - 1; i >= 0 && hits[i].victim != victim; i--) {
+    }
+    before = i >= 0 ? hits[i].health : bhg_creature_health(victim);
+    if (i >= 0) nhits = i;
+    if (damage <= 0) return; /* nothing got through: invulnerable, or a multiplier of 0 */
+    d.size = sizeof d;
+    d.victim = handle_of(victim);
+    d.aggressor = handle_of(bhg_target_owner(aggressor));
+    d.amount = damage;
+    d.type = (uint32_t)type;
+    d.health_before = before;
+    d.health_after = bhg_creature_health(victim);
+    d.killed = killed != 0;
+    if (d.victim != 0) dispatch(K_DAMAGE_APPLIED, &d);
+}
+
+/* The input filter (after the pad reads, before the game uses them; docs/plugins.md 7.3: a replay's
+ * injection is earlier, at NuPadRead). The game gets back exactly what it read unless a subscriber
+ * changed something. */
+static uint32_t pad_prev[2]; /* the buttons the game got last frame, after the filter */
+static int pad_forced[2];    /* the filter changed the buttons last frame */
+
+BH_REALIGN void bh_filter_input(void *pads, int *counts) {
+    bh_input in, orig;
+    int i;
+    if (!on_main()) return;
+    in.size = sizeof in;
+    in.count = 2;
+    for (i = 0; i < 2; i++) {
+        bhg_pad_get(pads, i, &in.pads[i]);
+        if (counts[i] == 0) in.pads[i].valid = 0;
+    }
+    orig = in;
+    dispatch(K_FL_INPUT, &in);
+    for (i = 0; i < 2; i++) {
+        bh_pad *p = &in.pads[i];
+        const bh_pad *o = &orig.pads[i];
+        int forced = p->buttons != o->buttons;
+        if (forced || pad_forced[i]) {
+            /* The edges from the buttons the game got, so a press the filter adds or holds is seen once,
+             * and so is its release. */
+            if (p->pressed == o->pressed) p->pressed = (p->buttons ^ pad_prev[i]) & p->buttons;
+            if (p->released == o->released) p->released = (p->buttons ^ pad_prev[i]) & pad_prev[i];
+        }
+        p->valid = o->valid;
+        if (memcmp(p, o, sizeof *p) != 0) bhg_pad_set(pads, i, p);
+        pad_forced[i] = forced;
+        pad_prev[i] = p->buttons;
+    }
 }
 
 /* ---- finding plugins ---- */
@@ -395,6 +828,8 @@ static char *read_text(const char *path_utf8, const void *native) {
     return buf;
 }
 
+static int conflict_errors, conflict_reports; /* plugins.log's conflict summary (docs/plugins.md 2.5) */
+
 static int find_id(const char *id) {
     int i;
     for (i = 0; i < nhosts; i++) {
@@ -427,7 +862,8 @@ static void consider(const char *dir, const void *dirw) {
     }
     free(text);
     if (find_id(mf.id) >= 0) {
-        bh_host_logf("host: skipped %s: id \"%s\" is already %s", dir, mf.id, hosts[find_id(mf.id)].dir);
+        bh_host_logf("host: conflict: skipped %s: id \"%s\" is already %s", dir, mf.id, hosts[find_id(mf.id)].dir);
+        conflict_reports++;
         return;
     }
     if (nhosts == MAX_PLUGINS) {
@@ -569,6 +1005,218 @@ static void absolute(const char *in, char *out, size_t cap) {
     }
 }
 
+/* A small file by its UTF-8 path; NULL if it isn't there. The caller frees. */
+static char *read_text_path(const char *path) {
+#ifdef _WIN32
+    wchar_t w[PATHCAP + 300];
+    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, w, PATHCAP + 300) <= 0) return NULL;
+    return read_text(path, w);
+#else
+    return read_text(path, NULL);
+#endif
+}
+
+/* ---- config files: the plugin's config.toml, then the user's plugin-config/<id>.toml on top ---- */
+
+static void load_config(struct bh_host *h) {
+    char path[PATHCAP + 200], err[300], *text;
+    int keys = 0, ukeys = 0, over = 0, have = 0, uhave = 0;
+    bh_config *cfg = (bh_config *)calloc(1, sizeof *cfg);
+    if (cfg == NULL) return;
+    snprintf(path, sizeof path, "%sconfig.toml", h->dir);
+    if ((text = read_text_path(path)) != NULL) {
+        have = 1;
+        if (bh_config_parse(text, "config.toml", cfg, &keys, NULL, err, sizeof err) != 0) {
+            bh_host_logf("host: %s: %s; the keys before it are kept", h->mf.id, err);
+        }
+        free(text);
+    }
+    if (cfgdir[0] != '\0') {
+        char file[BH_MF_IDLEN + 8];
+        snprintf(path, sizeof path, "%s%c%s.toml", cfgdir, SEP, h->mf.id);
+        snprintf(file, sizeof file, "%s.toml", h->mf.id);
+        if ((text = read_text_path(path)) != NULL) {
+            uhave = 1;
+            if (bh_config_parse(text, file, cfg, &ukeys, &over, err, sizeof err) != 0) {
+                bh_host_logf("host: %s: %s; the keys before it are kept", h->mf.id, err);
+            }
+            free(text);
+        }
+    }
+    if (!have && !uhave) {
+        free(cfg);
+        return;
+    }
+    h->cfg = cfg;
+    if (uhave) {
+        bh_host_logf("host: %s's config: %d keys from %s, %d from %s (%d overriding)", h->mf.id, keys,
+                     have ? "its config.toml" : "(no config.toml)", ukeys, path, over);
+    } else {
+        bh_host_logf("host: %s's config: %d keys from its config.toml", h->mf.id, keys);
+    }
+}
+
+/* ---- data files: v2 will overlay them on bionicle.dat (docs/plugins.md 6); v1 reports a file that two
+ * plugins provide, the later in load order winning ---- */
+
+typedef struct {
+    char *path; /* relative to data/, lower case, '/' separators */
+    int ord;    /* the provider's place in the load order */
+} datafile;
+static datafile *dfiles;
+static int ndfiles, capdfiles;
+
+static void add_datafile(const char *rel, int ord) {
+    char *p;
+    size_t n = strlen(rel);
+    if (ndfiles == capdfiles) {
+        int cap = capdfiles ? capdfiles * 2 : 256;
+        datafile *d = (datafile *)realloc(dfiles, sizeof *d * (size_t)cap);
+        if (d == NULL) return;
+        dfiles = d;
+        capdfiles = cap;
+    }
+    p = (char *)malloc(n + 1);
+    if (p == NULL) return;
+    memcpy(p, rel, n + 1);
+    for (n = 0; p[n] != '\0'; n++) {
+        if (p[n] == '\\') p[n] = '/';
+        if (p[n] >= 'A' && p[n] <= 'Z') p[n] = (char)(p[n] - 'A' + 'a');
+    }
+    dfiles[ndfiles].path = p;
+    dfiles[ndfiles].ord = ord;
+    ndfiles++;
+}
+
+#ifdef _WIN32
+static void scan_data(const wchar_t *dirw, const char *rel, int ord, int depth) {
+    wchar_t pattern[PATHCAP + 4], subw[PATHCAP];
+    char name[400], sub[PATHCAP];
+    WIN32_FIND_DATAW fd;
+    HANDLE hf;
+    _snwprintf(pattern, PATHCAP + 4, L"%s*", dirw);
+    pattern[PATHCAP + 3] = 0;
+    hf = FindFirstFileW(pattern, &fd);
+    if (hf == INVALID_HANDLE_VALUE) return;
+    do {
+        if (fd.cFileName[0] == L'.' || utf8_of(fd.cFileName, name, sizeof name) != 0) continue;
+        snprintf(sub, sizeof sub, "%s%s%s", rel, rel[0] ? "/" : "", name);
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            _snwprintf(subw, PATHCAP, L"%s%s\\", dirw, fd.cFileName);
+            subw[PATHCAP - 1] = 0;
+            if (depth < 16) scan_data(subw, sub, ord, depth + 1);
+        } else {
+            add_datafile(sub, ord);
+        }
+    } while (FindNextFileW(hf, &fd));
+    FindClose(hf);
+}
+#else
+static void scan_data(const char *dir, const char *rel, int ord, int depth) {
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    char full[PATHCAP], sub[PATHCAP];
+    if (d == NULL) return;
+    while ((e = readdir(d)) != NULL) {
+        struct stat st;
+        if (e->d_name[0] == '.') continue;
+        snprintf(full, sizeof full, "%s/%s", dir, e->d_name);
+        snprintf(sub, sizeof sub, "%s%s%s", rel, rel[0] ? "/" : "", e->d_name);
+        if (stat(full, &st) != 0) continue;
+        if (S_ISDIR(st.st_mode)) {
+            if (depth < 16) scan_data(full, sub, ord, depth + 1);
+        } else {
+            add_datafile(sub, ord);
+        }
+    }
+    closedir(d);
+}
+#endif
+
+static int cmp_datafile(const void *a, const void *b) {
+    const datafile *x = (const datafile *)a, *y = (const datafile *)b;
+    int c = strcmp(x->path, y->path);
+    return c != 0 ? c : x->ord - y->ord;
+}
+
+static void report_data_conflicts(void) {
+    int i, j;
+    for (i = 0; i < norder; i++) {
+        struct bh_host *h = &hosts[order[i]];
+        if (h->state == ST_REFUSED) continue;
+#ifdef _WIN32
+        {
+            wchar_t w[PATHCAP + 8];
+            _snwprintf(w, PATHCAP + 8, L"%sdata\\", h->dirw);
+            w[PATHCAP + 7] = 0;
+            scan_data(w, "", i, 0);
+        }
+#else
+        {
+            char d[PATHCAP + 8];
+            snprintf(d, sizeof d, "%sdata", h->dir);
+            scan_data(d, "", i, 0);
+        }
+#endif
+    }
+    if (ndfiles == 0) return;
+    qsort(dfiles, (size_t)ndfiles, sizeof *dfiles, cmp_datafile);
+    for (i = 0; i < ndfiles; i = j) {
+        for (j = i + 1; j < ndfiles && strcmp(dfiles[j].path, dfiles[i].path) == 0; j++) {
+        }
+        if (j - i > 1) {
+            char line[600];
+            size_t used = 0;
+            int k;
+            line[0] = '\0';
+            for (k = i; k < j; k++) {
+                int w = snprintf(line + used, sizeof line - used, "%s%s", k > i ? ", " : "",
+                                 hosts[order[dfiles[k].ord]].mf.id);
+                if (w < 0 || (size_t)w >= sizeof line - used) break;
+                used += (size_t)w;
+            }
+            bh_host_logf("host: conflict: data/%s is in %s: %s's wins (the last in load order; overlays come in v2)",
+                         dfiles[i].path, line, hosts[order[dfiles[j - 1].ord]].mf.id);
+            conflict_reports++;
+        }
+    }
+    for (i = 0; i < ndfiles; i++) free(dfiles[i].path);
+    free(dfiles);
+    dfiles = NULL;
+    ndfiles = capdfiles = 0;
+}
+
+/* After the plugins' init: who listens where, in dispatch order, and the filters more than one plugin
+ * changes (a report: they compose, each seeing the one before). */
+static void report_hooks(void) {
+    int k, i;
+    for (k = 0; k < K_COUNT; k++) {
+        char line[700];
+        size_t used = 0;
+        int n = 0, plugins = 0, last = -1;
+        line[0] = '\0';
+        for (i = 0; i < nsubs; i++) {
+            int w;
+            if (subs[i].event != kinds[k].id || hosts[subs[i].host].state != ST_ENABLED) continue;
+            w = snprintf(line + used, sizeof line - used, "%s%s (order %d)", n ? ", " : "",
+                         hosts[subs[i].host].mf.id, (int)subs[i].order);
+            n++;
+            if (subs[i].host != last) plugins++; /* close enough: one plugin's subscriptions are adjacent */
+            last = subs[i].host;
+            if (w < 0 || (size_t)w >= sizeof line - used) break;
+            used += (size_t)w;
+        }
+        if (n == 0) continue;
+        bh_host_logf("host: %s: %s", kinds[k].name, line);
+        if (kinds[k].filter && plugins > 1) {
+            bh_host_logf("host: conflict: %d plugins change the %s's payload: they run in the order above, each "
+                         "seeing the one before's changes",
+                         plugins, kinds[k].name);
+            conflict_reports++;
+        }
+    }
+}
+
 /* ---- loading ---- */
 
 static void *open_library(struct bh_host *h, char *err, size_t errcap) {
@@ -604,12 +1252,24 @@ static bh_plugin_entry_fn find_entry(void *lib) {
 
 static void load_one(struct bh_host *h) {
     char err[PATHCAP + 300];
+    int i;
     void *lib;
     bh_plugin_entry_fn entry;
     const bh_plugin_desc *d;
     fpstate fp;
     int32_t r;
 
+    for (i = 0; i < h->mf.n_requires; i++) {
+        int k = find_id(h->mf.requires[i]);
+        if (k < 0 || hosts[k].state != ST_ENABLED) {
+            h->state = ST_REFUSED;
+            bh_host_logf("host: conflict: refused %s: it requires %s, which %s", h->mf.id, h->mf.requires[i],
+                         k < 0 ? "isn't installed" : "didn't load");
+            conflict_errors++;
+            return;
+        }
+    }
+    load_config(h);
     if (!h->mf.has_library) {
         h->state = ST_ENABLED;
         bh_host_logf("host: %s %s: data only (data overlays come in v2: nothing to load)", h->mf.id, h->mf.version);
@@ -701,9 +1361,15 @@ BH_REALIGN void bh_plugins_load(int argc, char **argv) {
     const char *env = getenv("BH_PLUGIN_DIR");
     int nroots = 0, i, j, refused[MAX_PLUGINS], placed;
     char cycle[400];
-    bh_manifest mfs[MAX_PLUGINS];
-    int sorted[MAX_PLUGINS];
+    static bh_manifest mfs[MAX_PLUGINS];
+    int sorted[MAX_PLUGINS], again;
 
+#ifdef _WIN32
+    main_thread = GetCurrentThreadId();
+    InitializeCriticalSection(&queue_lock);
+#else
+    main_thread = pthread_self();
+#endif
     for (i = 1; i < argc; i++) {
         if (argv[i] != NULL && strcmp(argv[i], "-noplugins") == 0) {
             fprintf(stderr, "plugins: -noplugins: none loaded\n");
@@ -749,27 +1415,56 @@ BH_REALIGN void bh_plugins_load(int argc, char **argv) {
 #endif
     bh_host_logf("host: plugin ABI %u.%u; log %s", BH_ABI_MAJOR, BH_ABI_MINOR, logf != NULL ? logpath : "(stderr only)");
     for (i = 0; i < nroots; i++) bh_host_logf("host: searched %s", roots[i]);
+    /* The users' config files: plugin-config/<id>.toml beside plugins.log. */
+    {
+        char *slash = strrchr(logpath, SEP);
+        if (slash != NULL) {
+            snprintf(cfgdir, sizeof cfgdir, "%.*s%cplugin-config", (int)(slash - logpath), logpath, SEP);
+            bh_host_logf("host: user config files: %s%c<id>.toml", cfgdir, SEP);
+        }
+    }
 
     /* Refusals that need no code: the ABI the manifest declares, and incompatible pairs. */
     for (i = 0; i < nhosts; i++) {
         bh_manifest *m = &hosts[i].mf;
         if (m->abi_major != BH_ABI_MAJOR || m->abi_minor > BH_ABI_MINOR) {
             hosts[i].state = ST_REFUSED;
-            bh_host_logf("host: refused %s: its manifest says ABI %u.%u, this host is %u.%u", m->id, m->abi_major,
-                         m->abi_minor, BH_ABI_MAJOR, BH_ABI_MINOR);
+            bh_host_logf("host: conflict: refused %s: its manifest says ABI %u.%u, this host is %u.%u", m->id,
+                         m->abi_major, m->abi_minor, BH_ABI_MAJOR, BH_ABI_MINOR);
+            conflict_errors++;
         }
     }
     for (i = 0; i < nhosts; i++) {
         for (j = 0; j < hosts[i].mf.n_incompatible; j++) {
             int k = find_id(hosts[i].mf.incompatible[j]);
             if (k >= 0 && k != i && hosts[i].state == ST_FOUND && hosts[k].state != ST_REFUSED) {
-                bh_host_logf("host: refused %s and %s: %s declares them incompatible", hosts[i].mf.id, hosts[k].mf.id,
-                             hosts[i].mf.id);
+                bh_host_logf("host: conflict: refused %s and %s: %s declares them incompatible", hosts[i].mf.id,
+                             hosts[k].mf.id, hosts[i].mf.id);
                 hosts[i].state = ST_REFUSED;
                 hosts[k].state = ST_REFUSED;
+                conflict_errors++;
             }
         }
     }
+
+    /* Required plugins that are missing or refused refuse their dependents, transitively. */
+    do {
+        again = 0;
+        for (i = 0; i < nhosts; i++) {
+            if (hosts[i].state != ST_FOUND) continue;
+            for (j = 0; j < hosts[i].mf.n_requires; j++) {
+                int k = find_id(hosts[i].mf.requires[j]);
+                if (k < 0 || hosts[k].state == ST_REFUSED) {
+                    bh_host_logf("host: conflict: refused %s: it requires %s, which %s", hosts[i].mf.id,
+                                 hosts[i].mf.requires[j], k < 0 ? "isn't installed" : "is refused");
+                    hosts[i].state = ST_REFUSED;
+                    conflict_errors++;
+                    again = 1;
+                    break;
+                }
+            }
+        }
+    } while (again);
 
     /* The load order, over the plugins still in. */
     {
@@ -784,7 +1479,9 @@ BH_REALIGN void bh_plugins_load(int argc, char **argv) {
         for (i = 0; i < n; i++) {
             if (refused[i]) {
                 hosts[idx[i]].state = ST_REFUSED;
-                bh_host_logf("host: refused %s: in or after a load-order cycle (%s)", hosts[idx[i]].mf.id, cycle);
+                bh_host_logf("host: conflict: refused %s: in or after a load-order cycle (%s)", hosts[idx[i]].mf.id,
+                             cycle);
+                conflict_errors++;
             }
         }
         norder = 0;
@@ -802,6 +1499,10 @@ BH_REALIGN void bh_plugins_load(int argc, char **argv) {
         bh_host_logf("host: load order: %s", norder ? line : "(none)");
     }
     for (i = 0; i < norder; i++) load_one(&hosts[order[i]]);
+    report_data_conflicts();
+    report_hooks();
+    bh_host_logf("host: conflicts: %d refused, %d reported%s", conflict_errors, conflict_reports,
+                 conflict_errors + conflict_reports ? " (the lines with \"conflict:\" above)" : "");
     update_live();
     if (bh_live[BH_HP_FRAME]) { /* some plugin is enabled */
         bh_live[BH_HP_GAME_READY] = 1; /* the host's own set-up (bhg_game_ready) runs then */

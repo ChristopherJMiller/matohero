@@ -23,6 +23,24 @@ name = "bh-sys"
 version = "0.1.0"
 
 [[package]]
+name = "event-logger"
+version = "0.1.0"
+dependencies = [
+ "bh",
+ "bh-mock",
+ "log",
+]
+
+[[package]]
+name = "halve-damage"
+version = "0.1.0"
+dependencies = [
+ "bh",
+ "bh-mock",
+ "log",
+]
+
+[[package]]
 name = "hello"
 version = "0.1.0"
 dependencies = [

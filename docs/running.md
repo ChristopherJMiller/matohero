@@ -309,6 +309,25 @@ writes nothing into run/game or the shared prefix. On Linux its lines are in pla
 translucent box, on the title and in the hub; hello-panic panics at frame 100 and a red line at the bottom left
 says it was disabled. `BH_NO_PLUGINS=1` loads none.
 
+Since v1 (ABI 0.2, plugv1, 2026-12-24; docs/plugins.md 4.11) the examples include halve-damage (the player takes
+half of each hit; a green line above the hearts counts them) and event-logger (level, creature and damage events at
+the top right, and in plugins.log). Stage them by name: `sdk/stage.sh TARGET OUT halve-damage event-logger`; each
+folder gets the example's `config.toml`. A plugin's settings can be overridden without touching its folder, in
+`plugin-config/<id>.toml` next to plugins.log (with `BH_PLUGIN_DIR`, inside that folder):
+
+```sh
+mkdir -p build/scratch/me/plugins-linux/plugin-config
+printf 'percent = 25\n' > build/scratch/me/plugins-linux/plugin-config/halve-damage.toml
+```
+
+plugins.log then lists the load order, each plugin's config keys, who subscribes to which hook, and the conflicts
+("conflict: ..." lines, with a summary). The quickest damage to test against is the first level, Piraka Bluff:
+its crabs attack as soon as the Toa walks in. From the hub's spawn: hold Up through the Zone Select corridor (about
+12 s), then Up+Right and Up to Vezok's Coastline's Zone Details; the hex gates beyond are Smugglers Cove and
+Shattered Wreck (locked), and the blue portal to their left is Piraka Bluff. Face it until the shoot icon shows
+under its caption and hold the fire button: the level loads in about 20 s. Mouse turns settle over a second or two
+(the camera eases), so screenshot after a short wait.
+
 ## The standalone exe (M4, 2026-12-23)
 
 `build/Bionicle.exe` runs the game alone (no original exe, no hook DLL): intro movies, title,

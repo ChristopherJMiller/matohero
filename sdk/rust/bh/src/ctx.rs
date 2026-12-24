@@ -84,9 +84,14 @@ impl<'f> Ctx<'f> {
         }
     }
 
-    /// Whether the host has the `bh.creature` table (the v1 preview: the game doesn't, yet).
+    /// Whether the host has the `bh.creature` table (ABI 0.2 hosts do).
     pub fn has_creatures(&self) -> bool {
         !self.t.creature.is_null()
+    }
+
+    /// The plugin's configuration.
+    pub fn config(&self) -> crate::Config<'_> {
+        crate::Config::new(self.t)
     }
 
     /// The player's creature, if there is one (and the host has `bh.creature`).
@@ -221,6 +226,37 @@ impl CreatureRef<'_> {
         // SAFETY: as for position.
         Error::check(unsafe { f(self.raw, self.id.raw(), &mut out) })?;
         Ok(out)
+    }
+
+    /// Its maximum health.
+    pub fn max_health(&self) -> Result<i32> {
+        let f = field!(self.t.creature, sys::bh_creature_v0, max_health).ok_or(Error::Unsupported)?;
+        let mut out = 0;
+        // SAFETY: as for position.
+        Error::check(unsafe { f(self.raw, self.id.raw(), &mut out) })?;
+        Ok(out)
+    }
+
+    /// Its creature type's name.
+    pub fn name(&self) -> Result<String> {
+        let f = field!(self.t.creature, sys::bh_creature_v0, name).ok_or(Error::Unsupported)?;
+        let mut buf = vec![0u8; 64];
+        loop {
+            // SAFETY: buf has buf.len() writable bytes; the host writes at most cap.
+            let n = unsafe { f(self.raw, self.id.raw(), buf.as_mut_ptr().cast(), buf.len() as u32) } as usize;
+            if n <= buf.len() {
+                buf.truncate(n);
+                return Ok(String::from_utf8_lossy(&buf).into_owned());
+            }
+            buf.resize(n, 0);
+        }
+    }
+
+    /// Whether it is the player.
+    pub fn is_player(&self) -> bool {
+        field!(self.t.creature, sys::bh_creature_v0, player)
+            // SAFETY: raw is the callback's ctx.
+            .is_some_and(|f| unsafe { f(self.raw) } == self.id.raw())
     }
 }
 

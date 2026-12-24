@@ -1,0 +1,4 @@
+# event-logger's defaults; plugin-config/event-logger.toml next to plugins.log overrides them.
+on_screen = true   # the last events at the top right
+lines = 8
+input = false     # also the buttons pressed on pad 0 (through the input filter)

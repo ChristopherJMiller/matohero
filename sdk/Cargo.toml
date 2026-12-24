@@ -8,6 +8,8 @@ members = [
     "examples/hello",
     "examples/hello-panic",
     "examples/hello-c",
+    "examples/halve-damage",
+    "examples/event-logger",
 ]
 
 [workspace.package]

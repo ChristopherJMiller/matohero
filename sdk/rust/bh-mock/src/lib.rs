@@ -1,5 +1,6 @@
-//! A mock plugin host: the core table and the `bh.game`, `bh.render2d` and `bh.creature` tables,
-//! implemented in Rust with no game, so `cargo test` can load plugins and drive them.
+//! A mock plugin host: the core table and the `bh.game`, `bh.render2d` and `bh.creature` tables, the
+//! ABI 0.2 events and filters and per-plugin configuration, implemented in Rust with no game, so
+//! `cargo test` can load plugins and drive them.
 //!
 //! It is written against `bh_plugin.h` alone (through `bh-sys`) and shares no code with the plugin SDK
 //! (`bh`), as the game's host won't: a test that passes here exercises the ABI, not one crate talking to
@@ -176,13 +177,15 @@ pub enum Draw {
 const CREATURE_SLOTS: usize = 48; // CreatureList::memblk: 48 blocks (creaturemgr.cpp:1300)
 const GEN_MASK: u32 = (1 << (32 - sys::BH_HANDLE_SLOT_BITS)) - 1;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Creature {
     health: i32,
+    max_health: i32,
     position: sys::bh_vec3,
+    name: String,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct CreatureSlot {
     generation: u32,
     live: Option<Creature>,
@@ -238,6 +241,8 @@ struct State {
     violations: Vec<String>,
     ctxs: Vec<Box<CtxObj>>,
     shut_down: bool,
+    /// (plugin id, key, BH_CFG_* type, value): what config_get serves.
+    config: Vec<(String, String, u32, String)>,
 }
 
 struct HostInner {
@@ -280,6 +285,7 @@ impl Host {
                 subscribe: Some(core_subscribe),
                 plugin_dir: Some(core_plugin_dir),
                 get_interface: Some(core_get_interface),
+                config_get: Some(core_config_get),
             },
             game: sys::bh_game_v0 {
                 size: size_of::<sys::bh_game_v0>() as u32,
@@ -300,6 +306,8 @@ impl Host {
                 position: Some(cr_position),
                 health: Some(cr_health),
                 set_health: Some(cr_set_health),
+                max_health: Some(cr_max_health),
+                name: Some(cr_name),
             },
             cfg,
             main_thread: thread::current().id(),
@@ -445,6 +453,11 @@ impl Host {
     }
 
     fn fire(&self, event: u32) {
+        self.fire_with(event, std::ptr::null_mut());
+    }
+
+    /// Runs every enabled subscriber of `event` in order with `payload` (a filter's may be changed).
+    fn fire_with(&self, event: u32, payload: *mut c_void) {
         let inner = &*self.inner;
         let mut list: Vec<(i32, PluginId, u64, Sub)> = {
             let st = inner.st.borrow();
@@ -468,7 +481,7 @@ impl Host {
             });
             let raw = std::ptr::from_ref::<CtxObj>(&ctx).cast_mut().cast::<sys::bh_ctx>();
             // SAFETY: the plugin subscribed f with user; ctx is live for the call.
-            let code = unsafe { (sub.f)(raw, std::ptr::null(), sub.user) };
+            let code = unsafe { (sub.f)(raw, payload.cast_const(), sub.user) };
             ctx.live.set(false);
             inner.st.borrow_mut().ctxs.push(ctx);
             if code != 0 {
@@ -531,35 +544,133 @@ impl Host {
         self.inner.st.borrow().frame_count
     }
 
-    /// Spawns a creature in the first free slot (`NewCreature`), bumping the slot's generation.
+    /// Spawns a creature in the first free slot (`NewCreature`), bumping the slot's generation, and fires
+    /// `BH_EV_CREATURE_SPAWNED`. Its name is "creature" and its maximum health `health`.
     pub fn spawn_creature(&self, health: i32, position: [f32; 3]) -> sys::bh_creature {
-        let mut st = self.inner.st.borrow_mut();
-        let slot = st
-            .creatures
-            .iter()
-            .position(|c| c.live.is_none())
-            .expect("the creature pool is full");
-        let c = &mut st.creatures[slot];
-        c.generation = bump(c.generation);
-        let [x, y, z] = position;
-        c.live = Some(Creature {
-            health,
-            position: sys::bh_vec3 { x, y, z },
-        });
-        slot as u32 | c.generation << sys::BH_HANDLE_SLOT_BITS
+        self.spawn_named("creature", health, health, position)
     }
 
-    /// Removes a creature (`RemoveCreature`), bumping its slot's generation so its handles go stale.
-    pub fn remove_creature(&self, h: sys::bh_creature) {
-        let mut st = self.inner.st.borrow_mut();
-        if live_mut(&mut st, h).is_some() {
-            let c = &mut st.creatures[slot_of(h)];
-            c.live = None;
+    /// As [`spawn_creature`](Host::spawn_creature), with a type name and a maximum health.
+    pub fn spawn_named(&self, name: &str, health: i32, max_health: i32, position: [f32; 3]) -> sys::bh_creature {
+        let h = {
+            let mut st = self.inner.st.borrow_mut();
+            let slot = st
+                .creatures
+                .iter()
+                .position(|c| c.live.is_none())
+                .expect("the creature pool is full");
+            let c = &mut st.creatures[slot];
             c.generation = bump(c.generation);
-            if st.player == h {
-                st.player = 0;
+            let [x, y, z] = position;
+            c.live = Some(Creature {
+                health,
+                max_health,
+                position: sys::bh_vec3 { x, y, z },
+                name: name.to_owned(),
+            });
+            slot as u32 | c.generation << sys::BH_HANDLE_SLOT_BITS
+        };
+        self.creature_event(sys::BH_EV_CREATURE_SPAWNED, h);
+        h
+    }
+
+    /// Removes a creature (`RemoveCreature`): fires `BH_EV_CREATURE_REMOVED` while it is still there,
+    /// then bumps its slot's generation so its handles go stale.
+    pub fn remove_creature(&self, h: sys::bh_creature) {
+        if live_mut(&mut self.inner.st.borrow_mut(), h).is_none() {
+            return;
+        }
+        self.creature_event(sys::BH_EV_CREATURE_REMOVED, h);
+        let mut st = self.inner.st.borrow_mut();
+        let c = &mut st.creatures[slot_of(h)];
+        c.live = None;
+        c.generation = bump(c.generation);
+        if st.player == h {
+            st.player = 0;
+        }
+    }
+
+    fn creature_event(&self, event: u32, h: sys::bh_creature) {
+        let mut ev = sys::bh_creature_event {
+            size: size_of::<sys::bh_creature_event>() as u32,
+            creature: h,
+        };
+        self.fire_with(event, std::ptr::from_mut(&mut ev).cast());
+    }
+
+    /// Fires `BH_EV_LEVEL_START` (set the level first with [`set_level`](Host::set_level)).
+    pub fn level_start(&self) {
+        self.fire(sys::BH_EV_LEVEL_START);
+    }
+
+    /// Fires `BH_EV_LEVEL_EXIT`, then ends the level's creatures as the game does: every live slot's
+    /// generation is bumped (no `creature_removed`), and the deferred writes are dropped.
+    pub fn level_exit(&self) {
+        self.fire(sys::BH_EV_LEVEL_EXIT);
+        let mut st = self.inner.st.borrow_mut();
+        for c in &mut st.creatures {
+            if c.live.take().is_some() {
+                c.generation = bump(c.generation);
             }
         }
+        st.player = 0;
+        st.deferred.clear();
+    }
+
+    /// A hit, as `GenericDamage` takes it: runs the damage filter chain; unless it is cancelled, takes
+    /// the final amount off the victim's health (down to 0) and, if it was more than 0, fires
+    /// `BH_EV_DAMAGE_APPLIED`. Returns the payload after the chain.
+    pub fn damage(&self, victim: sys::bh_creature, aggressor: sys::bh_creature, amount: i32, ty: u32) -> sys::bh_damage {
+        let mut d = sys::bh_damage {
+            size: size_of::<sys::bh_damage>() as u32,
+            victim,
+            aggressor,
+            amount,
+            type_: ty,
+            cancel: 0,
+        };
+        self.fire_with(sys::BH_FL_DAMAGE, std::ptr::from_mut(&mut d).cast());
+        if d.cancel != 0 || d.amount <= 0 {
+            return d;
+        }
+        let (before, after) = {
+            let mut st = self.inner.st.borrow_mut();
+            let Some(c) = live_mut(&mut st, victim) else { return d };
+            let before = c.health;
+            c.health = (c.health - d.amount).max(0);
+            (before, c.health)
+        };
+        let mut applied = sys::bh_damage_applied {
+            size: size_of::<sys::bh_damage_applied>() as u32,
+            victim,
+            aggressor,
+            amount: d.amount,
+            type_: d.type_,
+            health_before: before,
+            health_after: after,
+            killed: (after == 0) as i32,
+        };
+        self.fire_with(sys::BH_EV_DAMAGE_APPLIED, std::ptr::from_mut(&mut applied).cast());
+        d
+    }
+
+    /// The pads after the game read them: runs the input filter chain over them and returns its result
+    /// (the mock leaves working out the edges to the real host).
+    pub fn input(&self, pads: [sys::bh_pad; 2]) -> sys::bh_input {
+        let mut i = sys::bh_input {
+            size: size_of::<sys::bh_input>() as u32,
+            count: 2,
+            pads,
+        };
+        self.fire_with(sys::BH_FL_INPUT, std::ptr::from_mut(&mut i).cast());
+        i
+    }
+
+    /// Sets a key of a plugin's configuration (`BH_CFG_*` type, value as config_get returns it).
+    pub fn set_config(&self, plugin: &str, key: &str, ty: u32, value: &str) {
+        let mut st = self.inner.st.borrow_mut();
+        st.config.retain(|(p, k, _, _)| !(p == plugin && k == key));
+        st.config.push((plugin.to_owned(), key.to_owned(), ty, value.to_owned()));
     }
 
     /// Makes a creature the player.
@@ -570,6 +681,11 @@ impl Host {
     /// A creature's health as the game has it, or `None` if it is gone.
     pub fn creature_health(&self, h: sys::bh_creature) -> Option<i32> {
         live_mut(&mut self.inner.st.borrow_mut(), h).map(|c| c.health)
+    }
+
+    /// A handle with a slot and generation, to test stale and out-of-range handles.
+    pub fn raw_handle(slot: u32, generation: u32) -> sys::bh_creature {
+        slot | generation << sys::BH_HANDLE_SLOT_BITS
     }
 
     /// Every log line so far: the plugins' and the host's.
@@ -702,6 +818,13 @@ fn event_name(event: u32) -> &'static str {
         sys::BH_EV_GAME_READY => "game_ready",
         sys::BH_EV_FRAME => "frame",
         sys::BH_EV_RENDER_2D => "render_2d",
+        sys::BH_EV_LEVEL_START => "level_start",
+        sys::BH_EV_LEVEL_EXIT => "level_exit",
+        sys::BH_EV_CREATURE_SPAWNED => "creature_spawned",
+        sys::BH_EV_CREATURE_REMOVED => "creature_removed",
+        sys::BH_EV_DAMAGE_APPLIED => "damage_applied",
+        sys::BH_FL_DAMAGE => "damage filter",
+        sys::BH_FL_INPUT => "input filter",
         _ => "unknown",
     }
 }
@@ -819,7 +942,7 @@ unsafe extern "C" fn core_subscribe(
     if st.initializing != Some(index) {
         return sys::BH_ERR_CONTEXT;
     }
-    if !matches!(event, sys::BH_EV_GAME_READY | sys::BH_EV_FRAME | sys::BH_EV_RENDER_2D) {
+    if event_name(event) == "unknown" || (inner.cfg.abi_minor < 2 && event > sys::BH_EV_RENDER_2D) {
         return sys::BH_ERR_UNSUPPORTED;
     }
     let Some(f) = f else { return sys::BH_ERR_BAD_ARG };
@@ -875,6 +998,38 @@ unsafe extern "C" fn core_get_interface(host: *mut sys::bh_host, name: *const c_
     } else {
         std::ptr::null()
     }
+}
+
+unsafe extern "C" fn core_config_get(
+    host: *mut sys::bh_host,
+    key: sys::bh_str,
+    ty: *mut u32,
+    value: *mut sys::bh_str,
+) -> i32 {
+    // SAFETY: host is ours.
+    let Some((inner, index)) = (unsafe { host_of(host) }) else {
+        return sys::BH_ERR_BAD_ARG;
+    };
+    // SAFETY: key is the plugin's for the call.
+    let key = unsafe { read_str(key) };
+    let st = inner.st.borrow();
+    let id = &st.plugins[index].id;
+    let Some((_, _, t, v)) = st.config.iter().find(|(p, k, _, _)| p == id && *k == key) else {
+        return sys::BH_ERR_NOT_FOUND;
+    };
+    // SAFETY: the out-pointers are valid or NULL; the String's buffer stays until the key is set again.
+    unsafe {
+        if !ty.is_null() {
+            *ty = *t;
+        }
+        if !value.is_null() {
+            *value = sys::bh_str {
+                ptr: v.as_ptr().cast(),
+                len: v.len() as u32,
+            };
+        }
+    }
+    0
 }
 
 unsafe extern "C" fn game_frame_count(ctx: *mut sys::bh_ctx) -> u32 {
@@ -1000,6 +1155,36 @@ unsafe extern "C" fn cr_health(ctx: *mut sys::bh_ctx, c: sys::bh_creature, out: 
         None => return sys::BH_ERR_STALE,
     }
     0
+}
+
+unsafe extern "C" fn cr_max_health(ctx: *mut sys::bh_ctx, c: sys::bh_creature, out: *mut i32) -> i32 {
+    let inner = match unsafe { ctx_of(ctx, None) } {
+        Ok((inner, _)) => inner,
+        Err(e) => return e,
+    };
+    if out.is_null() {
+        return sys::BH_ERR_BAD_ARG;
+    }
+    match live_mut(&mut inner.st.borrow_mut(), c) {
+        // SAFETY: out is a valid out-pointer.
+        Some(cr) => unsafe { *out = cr.max_health },
+        None => return sys::BH_ERR_STALE,
+    }
+    0
+}
+
+unsafe extern "C" fn cr_name(ctx: *mut sys::bh_ctx, c: sys::bh_creature, buf: *mut c_char, cap: u32) -> u32 {
+    let Ok((inner, _)) = (unsafe { ctx_of(ctx, None) }) else {
+        return 0;
+    };
+    let mut st = inner.st.borrow_mut();
+    let Some(cr) = live_mut(&mut st, c) else { return 0 };
+    let n = cr.name.len().min(cap as usize);
+    if n > 0 && !buf.is_null() {
+        // SAFETY: buf has cap writable bytes.
+        unsafe { std::ptr::copy_nonoverlapping(cr.name.as_ptr(), buf.cast::<u8>(), n) };
+    }
+    cr.name.len() as u32
 }
 
 unsafe extern "C" fn cr_set_health(ctx: *mut sys::bh_ctx, c: sys::bh_creature, health: i32) -> i32 {

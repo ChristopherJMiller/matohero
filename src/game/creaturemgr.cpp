@@ -28,6 +28,8 @@ int LookupDebrisEffectPage(char *name, char pageid);
 extern "C" {
 #include "gamelib/audio.h"
 }
+/* The plugin hook points (docs/plugins.md 2.6): empty unless the port build has BH_PLUGINS=ON. */
+#include "../plugin/bh_hooks.h"
 
 /* game/creaturemgr.cpp (PC 0x419ad0-0x41d330; PS2: Bionicle.ps2/creaturemgr.cpp). */
 
@@ -587,6 +589,7 @@ Creature *CreatureManager::NewCreature(int id) {
             NuMemBlkFree(CreatureList::memblk, cr);
         } else {
             m_Creatures.Add(cr);
+            BH_HOOK_CREATURE_SPAWNED(cr);
             return cr;
         }
     }
@@ -786,6 +789,7 @@ void CreatureManager::RemoveCreature(Creature *cr) {
         }
     }
     SetAttackStatus(cr, 0);
+    BH_HOOK_CREATURE_REMOVED(cr);
     m_Creatures.Unlink(cr);
     cr->~Creature();
     NuMemBlkFree(CreatureList::memblk, cr);

@@ -8,7 +8,8 @@
 # 3. cargo test on the host (x86_64) and on i686-unknown-linux-gnu (run natively, 32-bit glibc);
 # 4. the plugins cross-built as i686-pc-windows-gnu DLLs: each exports only bh_plugin_entry and imports
 #    only system DLLs (rustc's layout asserts in bh-sys compile for that target on the way);
-# 5. under Wine (if it is on PATH), tests/wine/loader.exe loads each DLL and drives it.
+# 5. under Wine (if it is on PATH), tests/wine/loader.exe loads each DLL and drives it (for ABI 0.2: a
+#    level, the player and hits through the damage filter).
 # Wine's prefix is $BH_WINEPREFIX, or sdk/target/wine/prefix (made on first use, about 0.5 GB).
 set -euo pipefail
 
@@ -50,13 +51,14 @@ step "cargo test (i686-unknown-linux-gnu)"
 cargo test --workspace --quiet --target i686-unknown-linux-gnu
 
 step "Windows DLLs (i686-pc-windows-gnu)"
-cargo build --quiet --target i686-pc-windows-gnu -p bh-sys -p hello -p hello-panic -p hello-c
+cargo build --quiet --target i686-pc-windows-gnu -p bh-sys -p hello -p hello-panic -p hello-c -p halve-damage \
+  -p event-logger
 win=target/i686-pc-windows-gnu/debug
 mkdir -p target/wine
-cp "$win/hello.dll" "$win/hello_panic.dll" target/wine/
+cp "$win/hello.dll" "$win/hello_panic.dll" "$win/halve_damage.dll" "$win/event_logger.dll" target/wine/
 cp "$(ls -t "$win"/build/hello-c/*/out/hello_c.dll | head -1)" target/wine/
 system_dlls='^(kernel32|msvcrt|ntdll|userenv|ws2_32|bcryptprimitives|api-ms-win-core-synch-l1-2-0)\.dll$'
-for dll in hello hello_panic hello_c; do
+for dll in hello hello_panic hello_c halve_damage event_logger; do
   f=target/wine/$dll.dll
   exports=$(llvm-objdump -p "$f" | sed -n '/^Export Table:/,/^$/p' | awk '/^ +[0-9]+ +0x/ {print $3}')
   [ "$exports" = bh_plugin_entry ] || { echo "$f exports: $exports" >&2; exit 1; }
@@ -96,6 +98,17 @@ run hello_panic.dll hello-panic 102 \
   "[hello-panic] 1: panic in frame: frame 100 is one too many (at examples/hello-panic/src/lib.rs:14:17)" \
   "host: disabled hello-panic: its frame callback returned -1" \
   "host: done after 102 frames, plugin disabled, FPU state changed 0 times"
+run halve_damage.dll halve-damage 4 \
+  "[halve-damage] 3: level FrontEnd" \
+  "[halve-damage] 3: player hit 1: damage 10 -> 5 (type 0x20040, frame 2)" \
+  "damage 4: 10 -> 5" \
+  "text 4 (16,356) 00ff00ff: halve-damage: 2 hits on the player, damage 20 -> 10" \
+  "host: done after 4 frames, plugin enabled, FPU state changed 0 times"
+run event_logger.dll event-logger 3 \
+  "[event-logger] 3: frame 0: level_start FrontEnd" \
+  "[event-logger] 3: frame 2: damage_applied the player: 10 (type 0x20040), health 100 -> 90" \
+  "[event-logger] 3: frame 3: level_exit FrontEnd: 0 spawned, 0 removed, 1 hits" \
+  "host: done after 3 frames, plugin enabled, FPU state changed 0 times"
 wineserver -k 2>/dev/null || true
 echo
 echo "sdk/check.sh: all passed"

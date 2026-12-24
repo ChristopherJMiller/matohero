@@ -51,6 +51,8 @@ extern "C" {
 #include "Engine/RigidMass.h"
 #include "Geoms/Geom.h"
 #include "Geoms/KdTerrain.h"
+/* The plugin hook points (docs/plugins.md 2.6): empty unless the port build has BH_PLUGINS=ON. */
+#include "../plugin/bh_hooks.h"
 
 /* game/creature.cpp (PC 0x404020-0x40fc50; PS2: Bionicle.ps2/creature.cpp). */
 
@@ -3931,6 +3933,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
     float mul;
     int anim;
 
+    BH_FILTER_DAMAGE(this, &Damage, &DamageType, Aggressor, return 0);
     if (m_IsPlayer != 0) {
         HealthPntr = &PHealth;
         PHealth = (int)DAT_00652cbc->PlayerHealth;
@@ -4072,6 +4075,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
         ProcessShieldHit();
     }
     done:
+    BH_HOOK_DAMAGE_APPLIED(this, Damage, DamageType, Aggressor, DeadThisFrame);
     return DeadThisFrame;
 }
 

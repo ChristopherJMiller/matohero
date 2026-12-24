@@ -10,7 +10,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::Once;
 
-use crate::{Ctx, Error, Render2d, Result, sys};
+use crate::payload::{Config, Damage, DamageApplied, Input};
+use crate::{CreatureId, Ctx, Error, Render2d, Result, sys};
 
 /// Reads a table field the host may not have filled in: `None` if the table is NULL, its `size` doesn't
 /// cover the field, or the field is NULL. Reads through raw pointers only, so a short table from an
@@ -150,9 +151,14 @@ impl<P: Plugin> Registrar<P> {
         PathBuf::from(crate::host_str(out).into_owned())
     }
 
-    /// Whether the host has the `bh.creature` table (the v1 preview: the game doesn't, yet).
+    /// Whether the host has the `bh.creature` table (ABI 0.2 hosts do).
     pub fn has_creatures(&self) -> bool {
         !self.rt().t.creature.is_null()
+    }
+
+    /// The plugin's configuration: its `config.toml`, with the user's file on top.
+    pub fn config(&self) -> Config<'_> {
+        Config::new(&self.rt().t)
     }
 
     /// Runs `f` once, after the GUI and the title screen load. Lower `order` runs first.
@@ -198,6 +204,144 @@ impl<P: Plugin> Registrar<P> {
         )
     }
 
+    /// Runs `f` when a level (the front end too) has loaded, before its first frame.
+    pub fn on_level_start<R: CallbackReturn>(
+        &mut self,
+        order: i32,
+        mut f: impl FnMut(&mut P, &mut Ctx<'_>) -> R + 'static,
+    ) -> Result<()> {
+        self.subscribe(
+            sys::BH_EV_LEVEL_START,
+            "level_start",
+            order,
+            Box::new(move |p, t, raw, _| f(p, &mut Ctx::new(raw, t)).into_result()),
+        )
+    }
+
+    /// Runs `f` after a level's last frame, before it unloads. Every [`CreatureId`] is stale after it:
+    /// drop what is kept per creature.
+    pub fn on_level_exit<R: CallbackReturn>(
+        &mut self,
+        order: i32,
+        mut f: impl FnMut(&mut P, &mut Ctx<'_>) -> R + 'static,
+    ) -> Result<()> {
+        self.subscribe(
+            sys::BH_EV_LEVEL_EXIT,
+            "level_exit",
+            order,
+            Box::new(move |p, t, raw, _| f(p, &mut Ctx::new(raw, t)).into_result()),
+        )
+    }
+
+    /// Runs `f` when a creature joins the level. Its position and script are set just after: read
+    /// them on the next frame.
+    pub fn on_creature_spawned<R: CallbackReturn>(
+        &mut self,
+        order: i32,
+        f: impl FnMut(&mut P, &mut Ctx<'_>, CreatureId) -> R + 'static,
+    ) -> Result<()> {
+        self.creature_event(sys::BH_EV_CREATURE_SPAWNED, "creature_spawned", order, f)
+    }
+
+    /// Runs `f` when a creature leaves the level: it is still readable during the call and gone after
+    /// it. Creatures still there at level exit get no call (see [`on_level_exit`](Self::on_level_exit)).
+    pub fn on_creature_removed<R: CallbackReturn>(
+        &mut self,
+        order: i32,
+        f: impl FnMut(&mut P, &mut Ctx<'_>, CreatureId) -> R + 'static,
+    ) -> Result<()> {
+        self.creature_event(sys::BH_EV_CREATURE_REMOVED, "creature_removed", order, f)
+    }
+
+    fn creature_event<R: CallbackReturn>(
+        &mut self,
+        event: u32,
+        name: &'static str,
+        order: i32,
+        mut f: impl FnMut(&mut P, &mut Ctx<'_>, CreatureId) -> R + 'static,
+    ) -> Result<()> {
+        self.subscribe(
+            event,
+            name,
+            order,
+            Box::new(move |p, t, raw, payload| {
+                // SAFETY: the host passes this event a bh_creature_event, alive for the call.
+                let Some(ev) = (unsafe { payload_ref::<sys::bh_creature_event>(payload) }) else {
+                    return Err(Error::BadArg);
+                };
+                let Some(id) = CreatureId::from_raw(ev.creature) else {
+                    return Ok(());
+                };
+                f(p, &mut Ctx::new(raw, t), id).into_result()
+            }),
+        )
+    }
+
+    /// Runs `f` for each hit that got through (a creature's or the player's health went down).
+    pub fn on_damage_applied<R: CallbackReturn>(
+        &mut self,
+        order: i32,
+        mut f: impl FnMut(&mut P, &mut Ctx<'_>, &DamageApplied) -> R + 'static,
+    ) -> Result<()> {
+        self.subscribe(
+            sys::BH_EV_DAMAGE_APPLIED,
+            "damage_applied",
+            order,
+            Box::new(move |p, t, raw, payload| {
+                // SAFETY: the host passes this event a bh_damage_applied, alive for the call.
+                let Some(d) = (unsafe { payload_ref::<sys::bh_damage_applied>(payload) }) else {
+                    return Err(Error::BadArg);
+                };
+                let Some(d) = DamageApplied::from_raw(d) else {
+                    return Ok(());
+                };
+                f(p, &mut Ctx::new(raw, t), &d).into_result()
+            }),
+        )
+    }
+
+    /// Filters each hit before the game applies it: `f` may change the amount and type, or cancel it.
+    /// Subscribers run in order, each seeing the one before's changes.
+    pub fn on_damage<R: CallbackReturn>(
+        &mut self,
+        order: i32,
+        mut f: impl FnMut(&mut P, &mut Ctx<'_>, &mut Damage<'_>) -> R + 'static,
+    ) -> Result<()> {
+        self.subscribe(
+            sys::BH_FL_DAMAGE,
+            "damage filter",
+            order,
+            Box::new(move |p, t, raw, payload| {
+                // SAFETY: the host passes this filter a bh_damage it owns for the call and lets the
+                // subscriber change; nothing else touches it meanwhile.
+                let Some(d) = (unsafe { payload_mut::<sys::bh_damage>(payload) }) else {
+                    return Err(Error::BadArg);
+                };
+                f(p, &mut Ctx::new(raw, t), &mut Damage::new(d)).into_result()
+            }),
+        )
+    }
+
+    /// Filters the pads each frame, after the game reads them and before it uses them.
+    pub fn on_input<R: CallbackReturn>(
+        &mut self,
+        order: i32,
+        mut f: impl FnMut(&mut P, &mut Ctx<'_>, &mut Input<'_>) -> R + 'static,
+    ) -> Result<()> {
+        self.subscribe(
+            sys::BH_FL_INPUT,
+            "input filter",
+            order,
+            Box::new(move |p, t, raw, payload| {
+                // SAFETY: as for on_damage, with a bh_input.
+                let Some(i) = (unsafe { payload_mut::<sys::bh_input>(payload) }) else {
+                    return Err(Error::BadArg);
+                };
+                f(p, &mut Ctx::new(raw, t), &mut Input::new(i)).into_result()
+            }),
+        )
+    }
+
     fn subscribe(&mut self, event: u32, name: &'static str, order: i32, h: Handler<P>) -> Result<()> {
         let rt = self.rt();
         let subscribe = field!(rt.t.core, sys::bh_core, subscribe).ok_or(Error::Unsupported)?;
@@ -217,6 +361,34 @@ impl<P: Plugin> Registrar<P> {
         // removed from subs), and the host drops subscriptions before it would outlive that.
         Error::check(unsafe { subscribe(rt.t.host, event, order, Some(trampoline::<P>), user) })
     }
+}
+
+/// A payload as `T`, if it is there and its `size` covers `T` (a payload from an older host can be
+/// shorter; then the callback isn't run).
+///
+/// # Safety
+/// `payload` must be NULL or point at a `T`-like payload starting with its `uint32_t size`, alive for
+/// the call.
+unsafe fn payload_ref<'a, T>(payload: *const c_void) -> Option<&'a T> {
+    if payload.is_null() {
+        return None;
+    }
+    // SAFETY: per the contract, the payload starts with its size.
+    let size = unsafe { ptr::read(payload.cast::<u32>()) } as usize;
+    // SAFETY: size covers T, and the host keeps the payload alive for the call.
+    (size >= core::mem::size_of::<T>()).then(|| unsafe { &*payload.cast::<T>() })
+}
+
+/// As [`payload_ref`], mutable: for a filter's payload, which the host owns for the call and lets the
+/// subscriber change.
+///
+/// # Safety
+/// As for `payload_ref`, and nothing else may access the payload during the call.
+unsafe fn payload_mut<'a, T>(payload: *const c_void) -> Option<&'a mut T> {
+    // SAFETY: per the contract.
+    unsafe { payload_ref::<T>(payload) }?;
+    // SAFETY: the ABI makes a filter's payload writable for its subscriber (bh_plugin.h, Filters).
+    Some(unsafe { &mut *payload.cast_mut().cast::<T>() })
 }
 
 /// Where `export_plugin!` keeps the plugin's runtime.

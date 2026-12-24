@@ -1,0 +1,6 @@
+# plugins/event-logger/plugin.toml (docs/plugins.md 4.5)
+id = "event-logger"
+name = "Event logger"
+version = "0.1.0"
+abi = "0.2"
+library = "event_logger"

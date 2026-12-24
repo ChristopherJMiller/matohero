@@ -1,7 +1,9 @@
-/* manifest.c: plugin.toml (docs/plugins.md 4.5) and the load order (2.5). No dependency: a TOML subset
- * of `key = value` lines, where a value is a basic string ("..." with \" \\ \n \t escapes), an integer,
- * or an array of strings (which may span lines); `#` comments and blank lines. Tables and other value
- * types are errors, because a manifest that uses them was written for a later host. */
+/* manifest.c: plugin.toml (docs/plugins.md 4.5), the load order (2.5) and the plugins' config files. No
+ * dependency: a TOML subset of `key = value` lines, where a value is a basic string ("..." with \" \\ \n
+ * \t escapes), an integer, or an array of strings (which may span lines); `#` comments and blank lines.
+ * In plugin.toml, tables and other value types are errors, because a manifest that uses them was written
+ * for a later host. A config file (bh_config_parse) also has `[table]` headers, floats and booleans, and
+ * no arrays. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,10 +15,11 @@ typedef struct {
     int line;
     char *err;
     unsigned int errcap;
+    const char *file; /* for messages */
 } parser;
 
 static int fail(parser *ps, const char *what) {
-    snprintf(ps->err, ps->errcap, "plugin.toml line %d: %s", ps->line, what);
+    snprintf(ps->err, ps->errcap, "%s line %d: %s", ps->file, ps->line, what);
     return -1;
 }
 
@@ -130,6 +133,7 @@ int bh_manifest_parse(const char *text, bh_manifest *m, char *err, unsigned int 
     ps.line = 1;
     ps.err = err;
     ps.errcap = errcap;
+    ps.file = "plugin.toml";
     abi[0] = '\0';
     for (;;) {
         unsigned int n = 0;
@@ -175,6 +179,8 @@ int bh_manifest_parse(const char *text, bh_manifest *m, char *err, unsigned int 
             if (LIST(before)) return -1;
         } else if (strcmp(key, "incompatible") == 0) {
             if (LIST(incompatible)) return -1;
+        } else if (strcmp(key, "requires") == 0) {
+            if (LIST(requires)) return -1;
         } else {
             /* A key a later host may know: skip its value, say so. */
             char line[160], tmp[256];
@@ -207,11 +213,14 @@ int bh_manifest_parse(const char *text, bh_manifest *m, char *err, unsigned int 
     return 0;
 }
 
-/* True if a must come before b: b lists a in after, or a lists b in before. */
+/* True if a must come before b: b lists a in after or requires, or a lists b in before. */
 static int edge(const bh_manifest *m, int a, int b) {
     int k;
     for (k = 0; k < m[b].n_after; k++) {
         if (strcmp(m[b].after[k], m[a].id) == 0) return 1;
+    }
+    for (k = 0; k < m[b].n_requires; k++) {
+        if (strcmp(m[b].requires[k], m[a].id) == 0) return 1;
     }
     for (k = 0; k < m[a].n_before; k++) {
         if (strcmp(m[a].before[k], m[b].id) == 0) return 1;
@@ -285,4 +294,127 @@ int bh_manifest_sort(const bh_manifest *m, int n, int *order, int *refused, char
     }
     free(placed);
     return count;
+}
+
+/* ---- config files ---- */
+
+/* A config value: a string's contents, or a literal's text. */
+static int parse_value(parser *ps, char *out, unsigned int cap, unsigned int *type) {
+    const char *start = ps->p;
+    unsigned int n;
+    if (*ps->p == '"') {
+        *type = BH_CFG_STRING;
+        return parse_string(ps, out, cap);
+    }
+    if (*ps->p == '[') return fail(ps, "arrays are not supported in config files");
+    if (strncmp(ps->p, "true", 4) == 0 || strncmp(ps->p, "false", 5) == 0) {
+        *type = BH_CFG_BOOLEAN;
+        ps->p += *ps->p == 't' ? 4 : 5;
+    } else {
+        if (*ps->p == '+' || *ps->p == '-') ps->p++;
+        while ((*ps->p >= '0' && *ps->p <= '9') || *ps->p == '_') ps->p++;
+        *type = BH_CFG_INTEGER;
+        if (*ps->p == '.' || *ps->p == 'e' || *ps->p == 'E') {
+            *type = BH_CFG_FLOAT;
+            if (*ps->p == '.') ps->p++;
+            while (*ps->p >= '0' && *ps->p <= '9') ps->p++;
+            if (*ps->p == 'e' || *ps->p == 'E') {
+                ps->p++;
+                if (*ps->p == '+' || *ps->p == '-') ps->p++;
+                while (*ps->p >= '0' && *ps->p <= '9') ps->p++;
+            }
+        }
+        if (ps->p == start || (ps->p == start + 1 && (*start == '+' || *start == '-'))) {
+            return fail(ps, "expected a value (string, integer, float or boolean)");
+        }
+        if (memchr(start, '_', (size_t)(ps->p - start)) != NULL) return fail(ps, "numbers with _ are not supported");
+    }
+    n = (unsigned int)(ps->p - start);
+    if (n + 1 > cap) return fail(ps, "value too long");
+    memcpy(out, start, n);
+    out[n] = '\0';
+    return 0;
+}
+
+static int set_entry(bh_config *cfg, const char *key, unsigned int type, const char *value, int *overrides) {
+    int i;
+    char *v;
+    size_t len = strlen(value);
+    for (i = 0; i < cfg->n; i++) {
+        if (strcmp(cfg->e[i].key, key) == 0) break;
+    }
+    if (i == cfg->n) {
+        if (cfg->n == BH_CFG_MAX) return -1;
+        cfg->n++;
+        cfg->e[i].value = NULL;
+        snprintf(cfg->e[i].key, sizeof cfg->e[i].key, "%s", key);
+    } else if (overrides != NULL) {
+        (*overrides)++;
+    }
+    v = (char *)malloc(len + 1);
+    if (v == NULL) return -1;
+    memcpy(v, value, len + 1);
+    free(cfg->e[i].value);
+    cfg->e[i].value = v;
+    cfg->e[i].len = (unsigned int)len;
+    cfg->e[i].type = type;
+    return 0;
+}
+
+int bh_config_parse(const char *text, const char *file, bh_config *cfg, int *keys, int *overrides, char *err,
+                    unsigned int errcap) {
+    parser ps;
+    char table[BH_CFG_KEYLEN], key[BH_CFG_KEYLEN], full[BH_CFG_KEYLEN], value[1024];
+    ps.p = text;
+    ps.line = 1;
+    ps.err = err;
+    ps.errcap = errcap;
+    ps.file = file;
+    table[0] = '\0';
+    if (keys != NULL) *keys = 0;
+    for (;;) {
+        unsigned int n = 0, type = 0;
+        int bracket;
+        skip(&ps, 1);
+        if (*ps.p == '\0') break;
+        bracket = *ps.p == '[';
+        if (bracket) {
+            ps.p++;
+            skip(&ps, 0);
+        }
+        while ((*ps.p >= 'a' && *ps.p <= 'z') || (*ps.p >= 'A' && *ps.p <= 'Z') || (*ps.p >= '0' && *ps.p <= '9') ||
+               *ps.p == '_' || *ps.p == '-' || *ps.p == '.') {
+            if (n + 1 >= sizeof key) return fail(&ps, "key too long");
+            key[n++] = *ps.p++;
+        }
+        key[n] = '\0';
+        if (n == 0) return fail(&ps, bracket ? "expected a table name" : "expected a key");
+        skip(&ps, 0);
+        if (bracket) {
+            if (*ps.p != ']') return fail(&ps, "expected ]");
+            ps.p++;
+            snprintf(table, sizeof table, "%s", key);
+        } else {
+            if (*ps.p != '=') return fail(&ps, "expected =");
+            ps.p++;
+            skip(&ps, 0);
+            if (parse_value(&ps, value, sizeof value, &type)) return -1;
+            if ((size_t)snprintf(full, sizeof full, "%s%s%s", table, table[0] ? "." : "", key) >= sizeof full) {
+                return fail(&ps, "key too long");
+            }
+            if (set_entry(cfg, full, type, value, overrides)) return fail(&ps, "too many keys (256 at most)");
+            if (keys != NULL) (*keys)++;
+        }
+        skip(&ps, 0);
+        if (*ps.p != '\n' && *ps.p != '\0') return fail(&ps, "expected the end of the line");
+    }
+    return 0;
+}
+
+const bh_config_entry *bh_config_find(const bh_config *cfg, const char *key, unsigned int keylen) {
+    int i;
+    for (i = 0; i < cfg->n; i++) {
+        if (strlen(cfg->e[i].key) == keylen && memcmp(cfg->e[i].key, key, keylen) == 0) return &cfg->e[i];
+    }
+    return NULL;
 }

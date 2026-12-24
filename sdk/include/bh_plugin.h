@@ -1,4 +1,4 @@
-/* bh_plugin.h: the BIONICLE Heroes plugin ABI, version 0.1 (docs/plugins.md, section 3).
+/* bh_plugin.h: the BIONICLE Heroes plugin ABI, version 0.2 (docs/plugins.md, section 3).
  *
  * The one file a plugin needs. C99 or C++, for modern compilers only: plugins (any C or C++ compiler;
  * Rust through bh-sys, generated from this file by tools/bindgen-sdk.sh) and the port builds' plugin host
@@ -27,7 +27,7 @@
 /* ABI version. The host loads a plugin whose major equals its own and whose minor is not newer. Before
  * 1.0 any minor may break, and plugins are rebuilt with the game. */
 #define BH_ABI_MAJOR 0u
-#define BH_ABI_MINOR 1u
+#define BH_ABI_MINOR 2u
 
 #if defined(_WIN32)
 #define BH_CALL __cdecl
@@ -68,6 +68,7 @@ typedef struct bh_vec3 {
 #define BH_ERR_BAD_ARG (-3)     /* an argument is invalid */
 #define BH_ERR_UNSUPPORTED (-4) /* this host lacks the ABI version, event, table or function */
 #define BH_ERR_CONTEXT (-5)     /* not valid here: ctx outside its callback, or the wrong callback */
+#define BH_ERR_NOT_FOUND (-6)   /* ABI 0.2: no such key (bh_core.config_get) */
 
 /* Log levels for bh_core.log. */
 #define BH_LOG_ERROR 1u
@@ -75,12 +76,36 @@ typedef struct bh_vec3 {
 #define BH_LOG_INFO 3u
 #define BH_LOG_DEBUG 4u
 
-/* Events (ABI 0.1). Payload: none (NULL) for all three. */
-#define BH_EV_GAME_READY 1u /* once, after the GUI data and the title screen load (StartGame) */
+/* Events. Every subscriber runs, in order (lower order first, then load order, then subscription
+ * order); an event's payload is read only. */
+#define BH_EV_GAME_READY 1u /* once, after the GUI data and the title screen load (StartGame). Payload NULL */
 #define BH_EV_FRAME 2u      /* each frame, after the game's logic (MainProcessFrame); the safe point,
-                             * where the host applies deferred writes, follows it */
+                             * where the host applies deferred writes, follows it. Payload NULL */
 #define BH_EV_RENDER_2D 3u  /* each frame, in the 2D scene after the GUI (MainRender2d); bh.render2d
-                             * works only here */
+                             * works only here. Payload NULL */
+/* ABI 0.2 */
+#define BH_EV_LEVEL_START 4u /* a level has loaded and reset, before its first frame (PlayLevel); the front
+                              * end (title and hub) is a level too. Payload NULL; level_name names it */
+#define BH_EV_LEVEL_EXIT 5u  /* after a level's last frame, before it unloads (PlayLevel). Payload NULL.
+                              * Every creature handle goes stale when it returns */
+#define BH_EV_CREATURE_SPAWNED 6u /* a creature joined the level (CreatureManager::NewCreature). Payload
+                                   * bh_creature_event. The game sets its position and script just after,
+                                   * so read those on the next frame */
+#define BH_EV_CREATURE_REMOVED 7u /* a creature is leaving the level (CreatureManager::RemoveCreature): it
+                                   * is still readable during the event and stale after it. Payload
+                                   * bh_creature_event. Creatures still there at level exit get no event:
+                                   * level_exit ends them all */
+#define BH_EV_DAMAGE_APPLIED 8u /* a creature or the player lost health to a hit (Creature::GenericDamage,
+                                 * at its end). Payload bh_damage_applied */
+
+/* Filters (ABI 0.2): subscribed with bh_core.subscribe like events, but the payload is a struct the host
+ * owns for the call and the subscriber may change (cast the const away). Subscribers run in order, each
+ * seeing the previous one's changes, and every one runs, even after a cancel; the game then acts on the
+ * final payload. */
+#define BH_FL_DAMAGE 0x101u /* a hit, before the game applies it (Creature::GenericDamage, at its entry).
+                             * Payload bh_damage */
+#define BH_FL_INPUT 0x102u  /* the pads, after the game reads them and before it uses them
+                             * (ProcessInputs, after the NuPs2ReadPad loop). Payload bh_input */
 
 /* An event subscriber. payload: the event's payload struct, or NULL; user: what subscribe was given.
  * Return BH_OK, or an error to have the plugin disabled. */
@@ -101,7 +126,20 @@ typedef struct bh_core {
     /* A subsystem table by name (BH_IFACE_*) and version, or NULL if this host has no such table. The
      * table lives until shutdown. */
     const void *(BH_CALL *get_interface)(bh_host *host, const char *name, uint32_t version);
+    /* ABI 0.2. A value from the plugin's configuration: the keys of plugins/<id>/config.toml (the
+     * plugin's defaults), overridden by those of the user's plugin-config/<id>.toml (next to
+     * plugins.log). key: a TOML key, dotted for a table's ("display.colour"). On BH_OK, *type (if not
+     * NULL) is a BH_CFG_* constant and *value the value's text: a string's contents, or an integer's,
+     * float's or boolean's literal as written. Valid until shutdown. BH_ERR_NOT_FOUND if no file sets
+     * the key. Any thread. */
+    int32_t(BH_CALL *config_get)(bh_host *host, bh_str key, uint32_t *type, bh_str *value);
 } bh_core;
+
+/* bh_core.config_get's value types. */
+#define BH_CFG_STRING 1u
+#define BH_CFG_INTEGER 2u
+#define BH_CFG_FLOAT 3u
+#define BH_CFG_BOOLEAN 4u
 
 /* Nonzero if the table at ptr (of type type, possibly from an older host) has a non-NULL field. */
 #define BH_HAS(ptr, type, field) \
@@ -130,25 +168,109 @@ typedef struct bh_render2d_v0 {
     int32_t(BH_CALL *rect)(bh_ctx *ctx, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t rgba);
 } bh_render2d_v0;
 
-/* "bh.creature" version 0: a preview of v1 (plugins.md 2.4, 3.5). The game host returns NULL for it
- * until creature handles land there; the SDK's mock host has it.
- * A handle is a slot in bits 0-11 and a generation in bits 12-31, 0 meaning none. The host bumps a
- * slot's generation when its creature goes, so a kept handle goes stale (BH_ERR_STALE) and never names
- * the slot's next creature. */
+/* "bh.creature" version 0 (ABI 0.2; 0.1's host had none). Creatures are the game's pool (47 slots) and
+ * the player (slot 47), all main thread only. A handle is a slot in bits 0-11 and a generation in bits
+ * 12-31, 0 meaning none. The host bumps a slot's generation when a creature arrives in it and when it
+ * goes, and every slot's at level exit, so a kept handle goes stale (BH_ERR_STALE) and never names the
+ * slot's next creature. Health is the game's: 0 to max_health (the player's is its PlayerHealth). */
 #define BH_IFACE_CREATURE "bh.creature"
 typedef uint32_t bh_creature;
 #define BH_HANDLE_SLOT_BITS 12u
 typedef struct bh_creature_v0 {
     uint32_t size;
     bh_creature(BH_CALL *player)(bh_ctx *ctx); /* 0 if none */
-    /* Iterates the live creatures: the next after prev (0 starts), 0 at the end. */
+    /* Iterates the live creatures in slot order, the player last: the next after prev (0 starts), 0 at
+     * the end. */
     bh_creature(BH_CALL *next)(bh_ctx *ctx, bh_creature prev);
     int32_t(BH_CALL *position)(bh_ctx *ctx, bh_creature c, bh_vec3 *out);
     int32_t(BH_CALL *health)(bh_ctx *ctx, bh_creature c, int32_t *out);
     /* Deferred: checked now, applied at the safe point after BH_EV_FRAME, so reads return the old
-     * value until then. */
+     * value until then. The game clamps it to 1..max_health: setting health never kills. */
     int32_t(BH_CALL *set_health)(bh_ctx *ctx, bh_creature c, int32_t health);
+    /* ABI 0.2 */
+    int32_t(BH_CALL *max_health)(bh_ctx *ctx, bh_creature c, int32_t *out);
+    /* The creature type's name (its creature data's), UTF-8, into buf: writes
+     * min(length, cap) bytes, no NUL. Returns the full length, or 0 if the handle is stale. */
+    uint32_t(BH_CALL *name)(bh_ctx *ctx, bh_creature c, char *buf, uint32_t cap);
 } bh_creature_v0;
+
+/* BH_EV_CREATURE_SPAWNED and BH_EV_CREATURE_REMOVED. */
+typedef struct bh_creature_event {
+    uint32_t size;
+    bh_creature creature;
+} bh_creature_event;
+
+/* BH_FL_DAMAGE: a hit as Creature::GenericDamage gets it, after the x4 damage cheat and before the
+ * game's multipliers (elemental, sub-target and, for the player, the Toa's strength) and its
+ * invulnerability check. Only creature damage passes here: the player's falls, traps and shootables'
+ * contact damage set its health directly and don't. */
+typedef struct bh_damage {
+    uint32_t size;
+    bh_creature victim;
+    bh_creature aggressor; /* the creature behind the hit; 0 if none, or not a creature */
+    int32_t amount;        /* in/out */
+    uint32_t type;         /* in/out: the game's damage-type bits (BH_DMG_*) */
+    int32_t cancel;        /* in/out: nonzero after the chain, the game skips the hit entirely */
+} bh_damage;
+
+/* Some of bh_damage.type's bits (GenericDamage): bits 0-6 are elements, each with a multiplier per
+ * creature type. */
+#define BH_DMG_ELEMENTS 0x7fu
+#define BH_DMG_GOLD 0x80u           /* passes invulnerability; only hurts what gold can */
+#define BH_DMG_PLAYER_ONLY 0x20000u /* skipped unless the victim is the player */
+#define BH_DMG_NOT_PLAYER 0x40000u  /* skipped if the victim is the player */
+
+/* BH_EV_DAMAGE_APPLIED: a hit that got through (amount > 0). */
+typedef struct bh_damage_applied {
+    uint32_t size;
+    bh_creature victim;
+    bh_creature aggressor; /* as in bh_damage */
+    int32_t amount;        /* after the game's multipliers; for the player, before the Toa's strength */
+    uint32_t type;
+    int32_t health_before;
+    int32_t health_after;
+    int32_t killed; /* nonzero if this hit killed the victim */
+} bh_damage_applied;
+
+/* BH_FL_INPUT: one pad as the game read it this frame. */
+typedef struct bh_pad {
+    int32_t valid;     /* nonzero if a pad is there (read only) */
+    uint32_t buttons;  /* in/out: held, as BH_PAD_* bits */
+    uint32_t pressed;  /* in/out: went down this frame */
+    uint32_t released; /* in/out: went up this frame */
+    /* in/out: the sticks, 0-255 with 128 the centre; x to the right, y down. */
+    uint8_t lx;
+    uint8_t ly;
+    uint8_t rx;
+    uint8_t ry;
+} bh_pad;
+
+/* The pads: buttons are the PS2's bits, whatever the device (the PC's input runtime maps keys and
+ * pads onto them); the mouse's look and aim don't pass here. If a subscriber changes buttons, the
+ * host works out pressed and released from them and the buttons the game got the frame before;
+ * otherwise it keeps theirs. */
+typedef struct bh_input {
+    uint32_t size;
+    uint32_t count; /* pads in use: 2 */
+    bh_pad pads[2];
+} bh_input;
+
+#define BH_PAD_L2 0x0001u
+#define BH_PAD_R2 0x0002u
+#define BH_PAD_L1 0x0004u
+#define BH_PAD_R1 0x0008u
+#define BH_PAD_TRIANGLE 0x0010u
+#define BH_PAD_CIRCLE 0x0020u
+#define BH_PAD_CROSS 0x0040u
+#define BH_PAD_SQUARE 0x0080u
+#define BH_PAD_SELECT 0x0100u
+#define BH_PAD_L3 0x0200u
+#define BH_PAD_R3 0x0400u
+#define BH_PAD_START 0x0800u
+#define BH_PAD_UP 0x1000u
+#define BH_PAD_RIGHT 0x2000u
+#define BH_PAD_DOWN 0x4000u
+#define BH_PAD_LEFT 0x8000u
 
 /* What a plugin describes itself with. */
 typedef struct bh_plugin_desc {

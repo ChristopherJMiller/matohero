@@ -3,13 +3,14 @@
 // Generated from sdk/include/bh_plugin.h by tools/bindgen-sdk.sh. Do not edit.
 
 pub const BH_ABI_MAJOR: u32 = 0;
-pub const BH_ABI_MINOR: u32 = 1;
+pub const BH_ABI_MINOR: u32 = 2;
 pub const BH_OK: u32 = 0;
 pub const BH_ERR_PANIC: i32 = -1;
 pub const BH_ERR_STALE: i32 = -2;
 pub const BH_ERR_BAD_ARG: i32 = -3;
 pub const BH_ERR_UNSUPPORTED: i32 = -4;
 pub const BH_ERR_CONTEXT: i32 = -5;
+pub const BH_ERR_NOT_FOUND: i32 = -6;
 pub const BH_LOG_ERROR: u32 = 1;
 pub const BH_LOG_WARN: u32 = 2;
 pub const BH_LOG_INFO: u32 = 3;
@@ -17,10 +18,41 @@ pub const BH_LOG_DEBUG: u32 = 4;
 pub const BH_EV_GAME_READY: u32 = 1;
 pub const BH_EV_FRAME: u32 = 2;
 pub const BH_EV_RENDER_2D: u32 = 3;
+pub const BH_EV_LEVEL_START: u32 = 4;
+pub const BH_EV_LEVEL_EXIT: u32 = 5;
+pub const BH_EV_CREATURE_SPAWNED: u32 = 6;
+pub const BH_EV_CREATURE_REMOVED: u32 = 7;
+pub const BH_EV_DAMAGE_APPLIED: u32 = 8;
+pub const BH_FL_DAMAGE: u32 = 257;
+pub const BH_FL_INPUT: u32 = 258;
+pub const BH_CFG_STRING: u32 = 1;
+pub const BH_CFG_INTEGER: u32 = 2;
+pub const BH_CFG_FLOAT: u32 = 3;
+pub const BH_CFG_BOOLEAN: u32 = 4;
 pub const BH_IFACE_GAME: &[u8; 8] = b"bh.game\0";
 pub const BH_IFACE_RENDER2D: &[u8; 12] = b"bh.render2d\0";
 pub const BH_IFACE_CREATURE: &[u8; 12] = b"bh.creature\0";
 pub const BH_HANDLE_SLOT_BITS: u32 = 12;
+pub const BH_DMG_ELEMENTS: u32 = 127;
+pub const BH_DMG_GOLD: u32 = 128;
+pub const BH_DMG_PLAYER_ONLY: u32 = 131072;
+pub const BH_DMG_NOT_PLAYER: u32 = 262144;
+pub const BH_PAD_L2: u32 = 1;
+pub const BH_PAD_R2: u32 = 2;
+pub const BH_PAD_L1: u32 = 4;
+pub const BH_PAD_R1: u32 = 8;
+pub const BH_PAD_TRIANGLE: u32 = 16;
+pub const BH_PAD_CIRCLE: u32 = 32;
+pub const BH_PAD_CROSS: u32 = 64;
+pub const BH_PAD_SQUARE: u32 = 128;
+pub const BH_PAD_SELECT: u32 = 256;
+pub const BH_PAD_L3: u32 = 512;
+pub const BH_PAD_R3: u32 = 1024;
+pub const BH_PAD_START: u32 = 2048;
+pub const BH_PAD_UP: u32 = 4096;
+pub const BH_PAD_RIGHT: u32 = 8192;
+pub const BH_PAD_DOWN: u32 = 16384;
+pub const BH_PAD_LEFT: u32 = 32768;
 pub const BH_PLUGIN_ENTRY_NAME: &[u8; 16] = b"bh_plugin_entry\0";
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -87,10 +119,13 @@ pub struct bh_core {
             version: u32,
         ) -> *const ::core::ffi::c_void,
     >,
+    pub config_get: ::core::option::Option<
+        unsafe extern "C" fn(host: *mut bh_host, key: bh_str, type_: *mut u32, value: *mut bh_str) -> i32,
+    >,
 }
 #[allow(clippy::unnecessary_operation, clippy::identity_op)]
 const _: () = {
-    ["Size of bh_core"][::core::mem::size_of::<bh_core>() - 48usize];
+    ["Size of bh_core"][::core::mem::size_of::<bh_core>() - 56usize];
     ["Alignment of bh_core"][::core::mem::align_of::<bh_core>() - 8usize];
     ["Offset of field: bh_core::size"][::core::mem::offset_of!(bh_core, size) - 0usize];
     ["Offset of field: bh_core::abi_major"][::core::mem::offset_of!(bh_core, abi_major) - 4usize];
@@ -99,6 +134,7 @@ const _: () = {
     ["Offset of field: bh_core::subscribe"][::core::mem::offset_of!(bh_core, subscribe) - 24usize];
     ["Offset of field: bh_core::plugin_dir"][::core::mem::offset_of!(bh_core, plugin_dir) - 32usize];
     ["Offset of field: bh_core::get_interface"][::core::mem::offset_of!(bh_core, get_interface) - 40usize];
+    ["Offset of field: bh_core::config_get"][::core::mem::offset_of!(bh_core, config_get) - 48usize];
 };
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]
@@ -149,10 +185,15 @@ pub struct bh_creature_v0 {
         ::core::option::Option<unsafe extern "C" fn(ctx: *mut bh_ctx, c: bh_creature, out: *mut bh_vec3) -> i32>,
     pub health: ::core::option::Option<unsafe extern "C" fn(ctx: *mut bh_ctx, c: bh_creature, out: *mut i32) -> i32>,
     pub set_health: ::core::option::Option<unsafe extern "C" fn(ctx: *mut bh_ctx, c: bh_creature, health: i32) -> i32>,
+    pub max_health:
+        ::core::option::Option<unsafe extern "C" fn(ctx: *mut bh_ctx, c: bh_creature, out: *mut i32) -> i32>,
+    pub name: ::core::option::Option<
+        unsafe extern "C" fn(ctx: *mut bh_ctx, c: bh_creature, buf: *mut ::core::ffi::c_char, cap: u32) -> u32,
+    >,
 }
 #[allow(clippy::unnecessary_operation, clippy::identity_op)]
 const _: () = {
-    ["Size of bh_creature_v0"][::core::mem::size_of::<bh_creature_v0>() - 48usize];
+    ["Size of bh_creature_v0"][::core::mem::size_of::<bh_creature_v0>() - 64usize];
     ["Alignment of bh_creature_v0"][::core::mem::align_of::<bh_creature_v0>() - 8usize];
     ["Offset of field: bh_creature_v0::size"][::core::mem::offset_of!(bh_creature_v0, size) - 0usize];
     ["Offset of field: bh_creature_v0::player"][::core::mem::offset_of!(bh_creature_v0, player) - 8usize];
@@ -160,6 +201,109 @@ const _: () = {
     ["Offset of field: bh_creature_v0::position"][::core::mem::offset_of!(bh_creature_v0, position) - 24usize];
     ["Offset of field: bh_creature_v0::health"][::core::mem::offset_of!(bh_creature_v0, health) - 32usize];
     ["Offset of field: bh_creature_v0::set_health"][::core::mem::offset_of!(bh_creature_v0, set_health) - 40usize];
+    ["Offset of field: bh_creature_v0::max_health"][::core::mem::offset_of!(bh_creature_v0, max_health) - 48usize];
+    ["Offset of field: bh_creature_v0::name"][::core::mem::offset_of!(bh_creature_v0, name) - 56usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_creature_event {
+    pub size: u32,
+    pub creature: bh_creature,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_creature_event"][::core::mem::size_of::<bh_creature_event>() - 8usize];
+    ["Alignment of bh_creature_event"][::core::mem::align_of::<bh_creature_event>() - 4usize];
+    ["Offset of field: bh_creature_event::size"][::core::mem::offset_of!(bh_creature_event, size) - 0usize];
+    ["Offset of field: bh_creature_event::creature"][::core::mem::offset_of!(bh_creature_event, creature) - 4usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_damage {
+    pub size: u32,
+    pub victim: bh_creature,
+    pub aggressor: bh_creature,
+    pub amount: i32,
+    pub type_: u32,
+    pub cancel: i32,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_damage"][::core::mem::size_of::<bh_damage>() - 24usize];
+    ["Alignment of bh_damage"][::core::mem::align_of::<bh_damage>() - 4usize];
+    ["Offset of field: bh_damage::size"][::core::mem::offset_of!(bh_damage, size) - 0usize];
+    ["Offset of field: bh_damage::victim"][::core::mem::offset_of!(bh_damage, victim) - 4usize];
+    ["Offset of field: bh_damage::aggressor"][::core::mem::offset_of!(bh_damage, aggressor) - 8usize];
+    ["Offset of field: bh_damage::amount"][::core::mem::offset_of!(bh_damage, amount) - 12usize];
+    ["Offset of field: bh_damage::type_"][::core::mem::offset_of!(bh_damage, type_) - 16usize];
+    ["Offset of field: bh_damage::cancel"][::core::mem::offset_of!(bh_damage, cancel) - 20usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_damage_applied {
+    pub size: u32,
+    pub victim: bh_creature,
+    pub aggressor: bh_creature,
+    pub amount: i32,
+    pub type_: u32,
+    pub health_before: i32,
+    pub health_after: i32,
+    pub killed: i32,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_damage_applied"][::core::mem::size_of::<bh_damage_applied>() - 32usize];
+    ["Alignment of bh_damage_applied"][::core::mem::align_of::<bh_damage_applied>() - 4usize];
+    ["Offset of field: bh_damage_applied::size"][::core::mem::offset_of!(bh_damage_applied, size) - 0usize];
+    ["Offset of field: bh_damage_applied::victim"][::core::mem::offset_of!(bh_damage_applied, victim) - 4usize];
+    ["Offset of field: bh_damage_applied::aggressor"][::core::mem::offset_of!(bh_damage_applied, aggressor) - 8usize];
+    ["Offset of field: bh_damage_applied::amount"][::core::mem::offset_of!(bh_damage_applied, amount) - 12usize];
+    ["Offset of field: bh_damage_applied::type_"][::core::mem::offset_of!(bh_damage_applied, type_) - 16usize];
+    ["Offset of field: bh_damage_applied::health_before"]
+        [::core::mem::offset_of!(bh_damage_applied, health_before) - 20usize];
+    ["Offset of field: bh_damage_applied::health_after"]
+        [::core::mem::offset_of!(bh_damage_applied, health_after) - 24usize];
+    ["Offset of field: bh_damage_applied::killed"][::core::mem::offset_of!(bh_damage_applied, killed) - 28usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_pad {
+    pub valid: i32,
+    pub buttons: u32,
+    pub pressed: u32,
+    pub released: u32,
+    pub lx: u8,
+    pub ly: u8,
+    pub rx: u8,
+    pub ry: u8,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_pad"][::core::mem::size_of::<bh_pad>() - 20usize];
+    ["Alignment of bh_pad"][::core::mem::align_of::<bh_pad>() - 4usize];
+    ["Offset of field: bh_pad::valid"][::core::mem::offset_of!(bh_pad, valid) - 0usize];
+    ["Offset of field: bh_pad::buttons"][::core::mem::offset_of!(bh_pad, buttons) - 4usize];
+    ["Offset of field: bh_pad::pressed"][::core::mem::offset_of!(bh_pad, pressed) - 8usize];
+    ["Offset of field: bh_pad::released"][::core::mem::offset_of!(bh_pad, released) - 12usize];
+    ["Offset of field: bh_pad::lx"][::core::mem::offset_of!(bh_pad, lx) - 16usize];
+    ["Offset of field: bh_pad::ly"][::core::mem::offset_of!(bh_pad, ly) - 17usize];
+    ["Offset of field: bh_pad::rx"][::core::mem::offset_of!(bh_pad, rx) - 18usize];
+    ["Offset of field: bh_pad::ry"][::core::mem::offset_of!(bh_pad, ry) - 19usize];
+};
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct bh_input {
+    pub size: u32,
+    pub count: u32,
+    pub pads: [bh_pad; 2usize],
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of bh_input"][::core::mem::size_of::<bh_input>() - 48usize];
+    ["Alignment of bh_input"][::core::mem::align_of::<bh_input>() - 4usize];
+    ["Offset of field: bh_input::size"][::core::mem::offset_of!(bh_input, size) - 0usize];
+    ["Offset of field: bh_input::count"][::core::mem::offset_of!(bh_input, count) - 4usize];
+    ["Offset of field: bh_input::pads"][::core::mem::offset_of!(bh_input, pads) - 8usize];
 };
 #[repr(C)]
 #[derive(Debug, Copy, Clone)]

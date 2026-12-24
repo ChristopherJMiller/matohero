@@ -27,6 +27,8 @@
 //!   outside a callback.
 //! - **Handles are checked.** A [`CreatureId`] carries a generation: once its creature is gone,
 //!   [`Ctx::creature`] returns `None`, never a different creature that reused the slot.
+//! - **Filters change a payload, events only report one.** [`Registrar::on_damage`] and
+//!   [`Registrar::on_input`] get `&mut` views of the hit and the pads; every other callback reads.
 //! - **Writes are deferred.** [`CreatureMut::set_health`] is applied by the host at the safe point after
 //!   the frame event, outside every game loop, and it needs `&mut Ctx`.
 //! - **Panics stop at the boundary.** Every entry point catches panics: the panic is logged with its
@@ -49,14 +51,16 @@ compile_error!("bh plugins must build with panic = \"unwind\": with \"abort\" a 
 pub mod __rt;
 mod ctx;
 mod macros;
+mod payload;
 
 pub use __rt::{CallbackReturn, Plugin, Registrar};
 pub use bh_sys as sys;
 pub use ctx::{CreatureMut, CreatureRef, Creatures, Ctx, Render2d};
+pub use payload::{Buttons, Config, ConfigValue, Damage, DamageApplied, Input, Pad};
 
 /// What plugins usually need: `use bh::prelude::*;`.
 pub mod prelude {
-    pub use crate::{CreatureId, Ctx, Plugin, Registrar, Render2d, Rgba, Vec3};
+    pub use crate::{Buttons, CreatureId, Ctx, Damage, DamageApplied, Input, Plugin, Registrar, Render2d, Rgba, Vec3};
 }
 
 /// An error from the host or the SDK. Each is a status code of the ABI (`BH_ERR_*`).
@@ -72,6 +76,8 @@ pub enum Error {
     Unsupported,
     /// Not valid in this callback (`BH_ERR_CONTEXT`).
     Context,
+    /// No such key (`BH_ERR_NOT_FOUND`).
+    NotFound,
     /// A status code this SDK doesn't know.
     Other(i32),
 }
@@ -89,6 +95,7 @@ impl Error {
             sys::BH_ERR_BAD_ARG => Err(Error::BadArg),
             sys::BH_ERR_UNSUPPORTED => Err(Error::Unsupported),
             sys::BH_ERR_CONTEXT => Err(Error::Context),
+            sys::BH_ERR_NOT_FOUND => Err(Error::NotFound),
             other => Err(Error::Other(other)),
         }
     }
@@ -101,6 +108,7 @@ impl Error {
             Error::BadArg => sys::BH_ERR_BAD_ARG,
             Error::Unsupported => sys::BH_ERR_UNSUPPORTED,
             Error::Context => sys::BH_ERR_CONTEXT,
+            Error::NotFound => sys::BH_ERR_NOT_FOUND,
             Error::Other(code) => code,
         }
     }
@@ -114,6 +122,7 @@ impl core::fmt::Display for Error {
             Error::BadArg => f.write_str("invalid argument"),
             Error::Unsupported => f.write_str("not supported by this host"),
             Error::Context => f.write_str("not valid in this callback"),
+            Error::NotFound => f.write_str("not found"),
             Error::Other(code) => write!(f, "status {code}"),
         }
     }

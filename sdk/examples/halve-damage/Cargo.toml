@@ -1,0 +1,18 @@
+[package]
+name = "halve-damage"
+description = "Halves the damage the player takes (docs/plugins.md 4.7)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bh.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+bh-mock.workspace = true

@@ -1,0 +1,18 @@
+[package]
+name = "event-logger"
+description = "Logs the ABI 0.2 events: levels, creatures, damage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bh.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+bh-mock.workspace = true

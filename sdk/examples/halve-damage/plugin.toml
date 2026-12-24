@@ -1,0 +1,6 @@
+# plugins/halve-damage/plugin.toml (docs/plugins.md 4.5)
+id = "halve-damage"
+name = "Halve the player's damage"
+version = "0.1.0"
+abi = "0.2"
+library = "halve_damage"

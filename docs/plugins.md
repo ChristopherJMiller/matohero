@@ -65,6 +65,21 @@ Each with the options and my recommendation (marked **rec**). Sections below giv
     plugins. This is a licence change, so the ask-before rule applies. *Deferred, 2026-12-23: until then the
     SDK, like the rest of the repository, is GPLv3, and nothing in sdk/ presumes the answer.*
 
+**Open since v1 (unit plugv1, 2026-12-24; 4.11).** Each is built as the recommendation, so nothing waits on it.
+
+11. **`damage_applied` for a hit the game ignores.** The player's grace after a hit makes `SetHealth` ignore the
+    next hits for a moment, so health doesn't change. (a) Fire anyway, with `health_before == health_after`, as for
+    any hit that reached the apply step; (b) fire only when health changed or the victim died. **Rec: (a)**, as
+    built: a plugin can tell the two apart from the payload, and with (b) it couldn't see those hits at all.
+12. **The damage payloads' aggressor.** The design sketched a `bh_target` handle (creature, shootable or pickup).
+    (a) A `bh_creature` now, 0 when no creature is behind the hit, and shootables later as their own handle kind in
+    the same 32 bits; (b) define `bh_target` now. **Rec: (a)**, as built: nothing yet hands out shootable or pickup
+    handles, so (b) would be a type with one kind.
+13. **Where a user's plugin settings live.** (a) `plugin-config/<id>.toml` next to plugins.log (the user folder),
+    on top of the plugin's own `config.toml`, so an update that replaces the plugin folder keeps them; (b) the user
+    edits the plugin folder's `config.toml`; (c) one file for all plugins. **Rec: (a)**, as built, with the TOML
+    subset 4.11 describes (no arrays yet).
+
 ## 1. Where the game's systems are
 
 Hook points go where the game already passes through a system once per event. These are the entry points, with their
@@ -335,6 +350,11 @@ Notes on placement:
   (creaturemgr.cpp:582). Its callers (`AddDynamicCreature`, `AddDynamicSplineCreature` and `ManageAICreatures`,
   creaturemgr.cpp:597, 607, 1117) set the position and script afterwards, so the event carries the handle only, and
   the plugin reads the position on its next `frame`.
+- *As built (4.11):* the v1 rows are in, at the lines 4.11's table gives (main.cpp:438, 443, 493;
+  creaturemgr.cpp:592, 792; creature.cpp:3936, 4078). `damage_applied` sits at GenericDamage's `done:` label, the
+  one end every applying path reaches. The player isn't made by `NewCreature`, so it has no `creature_spawned`; and
+  a level's creatures go at its exit without `RemoveCreature`, so they have no `creature_removed` (their handles go
+  stale at `level_exit`).
 
 ### 2.5 Ordering and conflicts
 
@@ -412,6 +432,9 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
 - src/plugin/ is not in tools/build.py's `PROJECTS`, so the matching build never compiles the host. The CMake build
   adds it when `BH_PLUGINS=ON`, from a "port-only" source list kept next to the shared file list that unit clang1 is
   making.
+- *As built (4.11):* `bh_hooks.h` has eleven macros, the four of v0 and seven of v1, each with its place in the
+  file's header comment. The damage site is as above. The two damage points have a `bh_live` byte each
+  (`BH_HP_DAMAGE`, `BH_HP_DAMAGE_APPLIED`); the level pair shares one, and so does the creature pair.
 
 ## 3. The ABI
 
@@ -577,7 +600,9 @@ Rust their lifetime is tied to the context (`&'ctx str`).
 ### 3.11 The v0 header
 
 The design's listing. The built header is `sdk/include/bh_plugin.h`: the same ABI 0.1 with a few additions (4.9),
-and it is the one to read.
+and it is the one to read. It is ABI 0.2 since v1 (4.11), which differs from the v1 sketch below: the filter ids
+are 0x101 and 0x102, `bh_target` isn't there (the aggressor is a `bh_creature`), and `bh_creature_v0` has `next`
+second and adds `max_health` and `name`.
 
 ```c
 /* sdk/include/bh_plugin.h: the plugin ABI, version 0.1. C99; includes no game header. */
@@ -1088,6 +1113,128 @@ callbacks, the library stays loaded, a log line, and a red line at the bottom le
 ("Plugin hello-panic disabled (panic in frame): see plugins.log"). Shutdown runs from
 `atexit`, in reverse load order, for enabled plugins only.
 
+### 4.11 v1 as built: gameplay (unit plugv1, 2026-12-24)
+
+ABI 0.2 on both port builds. A 0.1 plugin loads unchanged (its minor isn't newer than the host's); a 0.2 plugin
+on a 0.1 host is refused before its library loads. `sdk/include/bh_plugin.h` is the reference; what it adds:
+
+- **Events** `BH_EV_LEVEL_START` 4, `BH_EV_LEVEL_EXIT` 5, `BH_EV_CREATURE_SPAWNED` 6 and `BH_EV_CREATURE_REMOVED` 7
+  (payload `bh_creature_event`: the handle), `BH_EV_DAMAGE_APPLIED` 8 (`bh_damage_applied`). **Filters**
+  `BH_FL_DAMAGE` 0x101 (`bh_damage`) and `BH_FL_INPUT` 0x102 (`bh_input`), subscribed with the same `subscribe`;
+  filter ids have bit 8 set so they can't be mistaken for events. Every payload starts with `size`.
+- **`bh.creature` version 0** (3.11's sketch, plus `max_health` and `name`), and `BH_ERR_NOT_FOUND`.
+- **`bh_core.config_get`** (appended to the core table, so a 0.1 host's shorter table reads as "no config").
+- The design's `bh_target` isn't in 0.2: the damage payloads' aggressor is a `bh_creature`, 0 when the hit has no
+  creature behind it (a trap, a shootable). A target handle can come with shootable damage in v2 without changing
+  the field's size.
+
+**Hook points**, each a statement where no float is live (2.2), and empty in the matching build (exact 6282 ->
+6282). src/plugin/bh_hooks.h lists them with their places:
+
+| Macro | Where |
+|---|---|
+| `BH_HOOK_LEVEL_START()` | `PlayLevel`, right after `Game.Reset()` (main.cpp:438) |
+| `BH_HOOK_LEVEL_EXIT()` | `PlayLevel`, after `MainLevelLoop()`, before `Game.ExitLevel(...)` (main.cpp:443) |
+| `BH_FILTER_INPUT(jpad, NumPadInputs)` | `ProcessInputs`, after the `for (i = 0; i < 2; i++)` loop that calls `NuPs2ReadPad(jpad[i])`, before `Game.MonitorHardwareTRC(jpad[0])` (main.cpp:493) |
+| `BH_HOOK_CREATURE_SPAWNED(cr)` | `CreatureManager::NewCreature`, after `m_Creatures.Add(cr)` (creaturemgr.cpp:592) |
+| `BH_HOOK_CREATURE_REMOVED(cr)` | `CreatureManager::RemoveCreature`, after `SetAttackStatus(cr, 0)`, before `m_Creatures.Unlink(cr)` (creaturemgr.cpp:792) |
+| `BH_FILTER_DAMAGE(this, &Damage, &DamageType, Aggressor, return 0)` | `Creature::GenericDamage`, after its locals, before `if (m_IsPlayer != 0)` (creature.cpp:3936) |
+| `BH_HOOK_DAMAGE_APPLIED(this, Damage, DamageType, Aggressor, DeadThisFrame)` | `Creature::GenericDamage`, at its `done:` label, before `return DeadThisFrame` (creature.cpp:4078) |
+
+The level and creature points are live whenever a plugin is enabled (the host keeps the handles whether anyone
+listens or not), the input point only while someone subscribes to the input filter, and GenericDamage's two points
+only while someone subscribes to the damage filter or damage_applied.
+
+**The input filter and the replay harness (7.3).** The filter runs once a frame in `ProcessInputs`, after both
+pads are read and before the game looks at them (`MonitorHardwareTRC`, the pause and the player's controls). The
+reads go `NuPs2ReadPad` -> `NuPadRead` -> `NuPadReadMapped`, so a replay that injects at `NuPadRead` comes first:
+the filter sees the replayed pads, as it sees live ones, and the game sees the filter's result. A recording made
+at `NuPadRead` is of the raw pads, without plugin changes, so a replay with the same plugins gives the same frames
+(for plugins that are deterministic). Only the pads pass through: the mouse's look and aim reach the game another
+way, and the filter doesn't see them.
+
+**Handles** (3.4-3.5). A creature's slot is its block in the creature pool (`Creature::m_id`, 0-46); the player,
+FPSPlayer's Creature, which `NewCreature` doesn't make, is slot 47 from `level_start` (or the first `player()`
+call). A slot's 20-bit generation is bumped when a creature arrives and when it leaves, and every slot's at level
+exit, since `~CreatureManager` frees the rest without `RemoveCreature`: there is no `creature_removed` for them.
+A handle is readable during its own `creature_removed` and stale after it. The player keeps its handle through a
+death and the next Toa (the same Creature). A creature event on another thread (none seen; a load could) waits for
+the main thread's next event, and the host logs it once.
+
+**`bh.creature`.** `position` is `GetPos()`. `health` is `FPSPlayer::PlayerHealth` (a float, truncated) for the
+player and `Creature::Health` otherwise; for the player 100 is five hearts, 20 a heart. `max_health` is the same
+pair's maximum. `set_health` is deferred to the safe point after `frame`, clamped to 1..max (it never kills); the
+player's goes through `SetHealth(v, 1)`. `name` is the creature data's name: `1_Vohtarak`, `2_Boggarak`,
+`4_kohrak_kal` and `shopkeeper` in the first level and the hub. `next` iterates live slots in order, the player
+last.
+
+**Damage.** The filter's `amount` is GenericDamage's at entry: before invulnerability, the element and sub-target
+multipliers and, for the player, the Toa's strength. Every subscriber runs, in order, each seeing the one before's
+changes, also after a cancel (it may un-cancel). A cancel makes GenericDamage return 0 at once: no `LastHitBy`, no
+hit flash, nothing. An amount of 0 is different: the game still records the hit (`TimeLastHit`, the attacker) but
+takes no health. `damage_applied` fires at the end when the damage after the multipliers is above 0 and the victim
+has a handle: `amount` is that damage (for the player before the Toa's strength), `health_before` was read at the
+entry, `health_after` at the end. The two can be equal: the player's grace after a hit (`SetHealth(.., 0)` ignores
+the hit) shows as "health 80 -> 80" in the first level. Not seen by either: damage the game writes with `SetHealth`
+directly (falls, edges: levelmgr.cpp:2713, 3393) and shootables' damage (v2).
+
+**Input.** `bh_input` holds both pads; a pad is `bh_pad`: `valid`, `buttons` (`paddata`), `pressed` (`paddata_db`),
+`released` (`paddata_dbr`) and the sticks' bytes (`l_alg_x` ... `r_alg_y`, 0x80 the centre). Buttons are the PS2's
+bits (`BH_PAD_*`), whatever the device: the PC's input maps keys and pads onto them. The host writes a pad back only
+if a subscriber changed it. When the buttons change, the edges are worked out again from the buttons the game got
+the frame before (unless the subscriber set `pressed` or `released` itself), so a press a plugin adds is seen once,
+and so is its release; when the sticks change, their derived values are worked out as `NuPadProcessReadData` does.
+
+**Config files** (2.5). A plugin's configuration is its folder's `config.toml`, with the user's
+`plugin-config/<id>.toml` on top: in the folder `plugins.log` is in (the user folder, or `BH_PLUGIN_DIR`). The
+format is a TOML subset: `key = "string" | integer | float | true/false`, comments, and `[table]` headers, which make
+dotted keys (`display.colour`); arrays and inline tables are errors. An error is logged with the file and line, and
+the keys before it are kept. `config_get(host, key, &type, &value)` gives the value's text and type
+(`BH_CFG_STRING`, `_INTEGER`, `_FLOAT`, `_BOOLEAN`) or `BH_ERR_NOT_FOUND`; it works any time after `init` starts, and
+the text lives until shutdown. plugins.log says where each plugin's keys came from ("event-logger's config: 2 keys
+from its config.toml, 1 from .../plugin-config/event-logger.toml (1 overriding)"). In Rust: `reg.config()` or
+`ctx`'s, with `str`, `int`, `float` and `bool`.
+
+**Conflicts in plugins.log** (2.5). Errors: a missing `requires` (the new manifest key: a list of ids that must be
+installed and load first; refused before anything loads, transitively), `incompatible`, a cycle, an ABI mismatch, a
+second folder with the same id. Reports: a data file under `data/` that two plugins have (compared without case, the
+later in load order wins; v2 overlays them), and a filter that more than one plugin subscribes to (they compose).
+After the plugins' init the log lists each hook's subscribers in dispatch order, then a summary: "host: conflicts:
+1 refused, 1 reported (the lines with "conflict:" above)"; each such line starts with "conflict:".
+
+**The SDK.** `bh` adds `Registrar::on_level_start`, `on_level_exit`, `on_creature_spawned`, `on_creature_removed`,
+`on_damage_applied` (a `DamageApplied` value), `on_damage` (a `Damage` with setters) and `on_input` (an `Input` of
+`Pad`s, with `Buttons`), `config()`, and `CreatureRef::max_health`, `name` and `is_player`. A payload shorter than
+the struct the SDK was built with fails the callback with `BadArg` (so a host with a shorter struct can't be read
+past). bh-mock fires all of it (`level_start`, `level_exit`, `spawn_named`, `remove_creature`, `damage`, `input`,
+`set_config`); rust/bh/tests/v1.rs tests filter order and cancels, handles across removal and level exit, the input
+filter and typed config. sdk/tests/wine/loader.c drives a level with the player taking hits, so check.sh runs the
+new examples under Wine too. Two examples:
+
+- `examples/halve-damage`: the player takes `percent` (config, default 50) of each hit, the remainder carried in
+  hundredths so that it is exact over many hits; it logs each hit and draws "halve-damage: N hits on the player,
+  damage A -> B" above the hearts.
+- `examples/event-logger`: logs every v1 event with its frame and shows the last `lines` at the top right; with
+  `input = true` also pad 0's presses (the input filter, reading only).
+
+**In the game** (sdk/stage.sh copies config.toml too). On Linux (playgame --linux, `BH_PLUGIN_DIR` at the staged
+folder): level_start frontend_hub; the shopkeeper spawned (#0.1) and removed when the Toa walked off; level_exit
+frontend_hub and level_start water1 (Piraka Bluff) when the portal was shot; nine creatures spawned as Lewa walked
+in (`1_Vohtarak`, `2_Boggarak`, `4_kohrak_kal`; slot 0 came back as #0.3); the crabs' hits went 10 -> 5 each ("player
+hit 1: damage 10 -> 5 (type 0x20040, frame 16828)", health 100 -> 95: a quarter heart a hit instead of a half), 15
+-> 7 then 15 -> 8 with the carry, Lewa killed at "health 2 -> 0, killed" and the next Toa back at 100; Lewa's shots
+on a Kohrak-Kal as "damage_applied 4_kohrak_kal #7.1 by the player: 15 (type 0x40004), health 80 -> 65"; Quit gave
+"level_exit water1: 9 spawned, 0 removed, 81 hits". halve-damage's shutdown: "79 hits on the player, damage 812 ->
+406".
+Under Wine (the clang-cl exe, playgame, `BH_PLUGIN_DIR` a `Z:\` path; event-logger with `input = true`): the same
+plugins.log, with "input filter: event-logger" too; the input filter read Return as 0x40 (cross), the arrows in
+menus as the d-pad bits, and Escape as 0x10 (triangle) on the save screen but 0x800 (start) in the level (the PC's
+input maps keys per context); the same nine spawns in water1 and the
+crabs' hits halved (10 -> 5, health 100 -> 95); a Vohtarak shot down by Lewa ("health 15 -> 0, killed", then
+"creature_removed 1_Vohtarak #5.1 (health 0, at 11 1 20)"), slots coming back with later generations (#0.11, #8.9),
+and Quit: "level_exit water1: 17 spawned, 9 removed, 46 hits". (playgame's stop ends the exe under Wine without its
+atexit, so no shutdown lines there.)
+
 ## 5. Other languages
 
 - **C and C++** work from the header alone: `sdk/examples/hello-c/hello.c` proves it. A header-only C++ wrapper
@@ -1279,6 +1426,16 @@ Creature handles and the generation table, `bh.creature` (player, iterate, posit
 `level_start`/`level_exit`, `creature_spawned`/`removed`, the `damage` filter and `damage_applied`, the `input` filter,
 per-plugin config files, and `plugins.log` conflict reporting. Tests: `test-api` on the replay harness, which v1
 should land together with, since damage can't be reached on the smoke route.
+
+*Done on both port builds, 2026-12-24 (unit plugv1, 4.11), ABI 0.2.* Everything listed above, plus the manifest key
+`requires`, `max_health` and `name` in `bh.creature`, and the examples halve-damage and event-logger. In the first
+level, Piraka Bluff, under Wine and on Linux, the logger shows level_start and level_exit, creatures spawning and
+being removed with their type names and the hits, and halve-damage turns the crabs' 10 into 5 (a quarter heart a hit
+instead of a half; the screenshots of the hearts went with the unit's report). Without plugins (the same
+`BH_PLUGINS=ON` exes, no plugin folder) the smoke route passes 18/18 on both builds (smoke.py --exe under Wine,
+smoke_linux.py). The matching build stays exact 6282 -> 6282. Not done: `test-api` on the replay harness, which unit
+replay1 is building at the same time. The input filter is placed so that the harness's injection at `NuPadRead` comes
+before it (4.11); it is tested against the mock host and, reading only, in the game.
 
 ### v2: data and the game's registries
 

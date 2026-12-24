@@ -25,7 +25,7 @@ BH_CHECK_FIELD(bh_vec3, x, 0);
 BH_CHECK_FIELD(bh_vec3, y, 4);
 BH_CHECK_FIELD(bh_vec3, z, 8);
 
-BH_CHECK_SIZE(bh_core, 28, 4);
+BH_CHECK_SIZE(bh_core, 32, 4);
 BH_CHECK_FIELD(bh_core, size, 0);
 BH_CHECK_FIELD(bh_core, abi_major, 4);
 BH_CHECK_FIELD(bh_core, abi_minor, 8);
@@ -33,6 +33,7 @@ BH_CHECK_FIELD(bh_core, log, 12);
 BH_CHECK_FIELD(bh_core, subscribe, 16);
 BH_CHECK_FIELD(bh_core, plugin_dir, 20);
 BH_CHECK_FIELD(bh_core, get_interface, 24);
+BH_CHECK_FIELD(bh_core, config_get, 28);
 
 BH_CHECK_SIZE(bh_game_v0, 20, 4);
 BH_CHECK_FIELD(bh_game_v0, size, 0);
@@ -46,13 +47,52 @@ BH_CHECK_FIELD(bh_render2d_v0, size, 0);
 BH_CHECK_FIELD(bh_render2d_v0, text, 4);
 BH_CHECK_FIELD(bh_render2d_v0, rect, 8);
 
-BH_CHECK_SIZE(bh_creature_v0, 24, 4);
+BH_CHECK_SIZE(bh_creature_v0, 32, 4);
 BH_CHECK_FIELD(bh_creature_v0, size, 0);
 BH_CHECK_FIELD(bh_creature_v0, player, 4);
 BH_CHECK_FIELD(bh_creature_v0, next, 8);
 BH_CHECK_FIELD(bh_creature_v0, position, 12);
 BH_CHECK_FIELD(bh_creature_v0, health, 16);
 BH_CHECK_FIELD(bh_creature_v0, set_health, 20);
+BH_CHECK_FIELD(bh_creature_v0, max_health, 24);
+BH_CHECK_FIELD(bh_creature_v0, name, 28);
+
+BH_CHECK_SIZE(bh_creature_event, 8, 4);
+BH_CHECK_FIELD(bh_creature_event, size, 0);
+BH_CHECK_FIELD(bh_creature_event, creature, 4);
+
+BH_CHECK_SIZE(bh_damage, 24, 4);
+BH_CHECK_FIELD(bh_damage, size, 0);
+BH_CHECK_FIELD(bh_damage, victim, 4);
+BH_CHECK_FIELD(bh_damage, aggressor, 8);
+BH_CHECK_FIELD(bh_damage, amount, 12);
+BH_CHECK_FIELD(bh_damage, type, 16);
+BH_CHECK_FIELD(bh_damage, cancel, 20);
+
+BH_CHECK_SIZE(bh_damage_applied, 32, 4);
+BH_CHECK_FIELD(bh_damage_applied, size, 0);
+BH_CHECK_FIELD(bh_damage_applied, victim, 4);
+BH_CHECK_FIELD(bh_damage_applied, aggressor, 8);
+BH_CHECK_FIELD(bh_damage_applied, amount, 12);
+BH_CHECK_FIELD(bh_damage_applied, type, 16);
+BH_CHECK_FIELD(bh_damage_applied, health_before, 20);
+BH_CHECK_FIELD(bh_damage_applied, health_after, 24);
+BH_CHECK_FIELD(bh_damage_applied, killed, 28);
+
+BH_CHECK_SIZE(bh_pad, 20, 4);
+BH_CHECK_FIELD(bh_pad, valid, 0);
+BH_CHECK_FIELD(bh_pad, buttons, 4);
+BH_CHECK_FIELD(bh_pad, pressed, 8);
+BH_CHECK_FIELD(bh_pad, released, 12);
+BH_CHECK_FIELD(bh_pad, lx, 16);
+BH_CHECK_FIELD(bh_pad, ly, 17);
+BH_CHECK_FIELD(bh_pad, rx, 18);
+BH_CHECK_FIELD(bh_pad, ry, 19);
+
+BH_CHECK_SIZE(bh_input, 48, 4);
+BH_CHECK_FIELD(bh_input, size, 0);
+BH_CHECK_FIELD(bh_input, count, 4);
+BH_CHECK_FIELD(bh_input, pads, 8);
 
 BH_CHECK_SIZE(bh_plugin_desc, 28, 4);
 BH_CHECK_FIELD(bh_plugin_desc, size, 0);

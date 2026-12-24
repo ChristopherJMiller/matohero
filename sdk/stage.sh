@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Lays the example plugins out as the game loads them (docs/plugins.md 4.5): OUT/<id>/plugin.toml (the
-# example's) and its library, built for TARGET (release). Run it in the dev shell.
+# example's), its config.toml if it has one (4.11), and its library, built for TARGET (release). Run it
+# in the dev shell.
 #   sdk/stage.sh i686-pc-windows-gnu OUT [EXAMPLE...]     # OUT/hello/hello.dll, for the clang-cl exe
 #   sdk/stage.sh i686-unknown-linux-gnu OUT [EXAMPLE...]  # OUT/hello/libhello.so, for the Linux exe
 # EXAMPLE: a folder under sdk/examples with a plugin.toml (default: hello hello-panic).
@@ -31,5 +32,10 @@ for ex in $examples; do
   mkdir -p "$out/$id"
   cp "$toml" "$out/$id/plugin.toml"
   cp "target/$target/release/$file" "$out/$id/$file"
-  echo "$out/$id: plugin.toml $file"
+  extra=
+  if [ -f "examples/$ex/config.toml" ]; then
+    cp "examples/$ex/config.toml" "$out/$id/config.toml"
+    extra=" config.toml"
+  fi
+  echo "$out/$id: plugin.toml$extra $file"
 done
