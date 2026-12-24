@@ -1,34 +1,58 @@
 #!/bin/sh
-# The Linux build as a folder that runs anywhere it is copied (docs/linux.md 2.7, 7: L5), and a tarball of it:
+# The Linux build as a folder that runs anywhere it is copied (docs/linux.md 2.7, 4.5, 7: L5), and a tarball of it:
 #
-#   port/package/package.sh [OUT]       default OUT build/package/bionicle-heroes-linux-i686 (and OUT.tar.xz)
+#   port/package/package.sh [--release] [OUT]
+#       default OUT build/package/bionicle-heroes-linux-i686 (--release: build/package-rel/...), and OUT.tar.xz
 #
 # OUT/bionicle-heroes   the launcher (port/package/bionicle-heroes): the game folder, the user's folders, DXVK's
 #                       settings; run it, or `bionicle-heroes /path/to/BIONICLE Heroes` the first time
-# OUT/bionicle          build-linux/bionicle with the system's loader (/lib/ld-linux.so.2) and $ORIGIN/lib as its
-#                       run path (patchelf on a copy: the build tree's exe keeps the store's loader)
-# OUT/lib/              the libraries port/deps/build.sh built (SDL3, DXVK's d3d9, FFmpeg's three, vkd3d-shader),
-#                       and the i686 libstdc++ and libgcc_s the exe and DXVK were linked with (gcc 16: newer than
-#                       most systems'), each under its soname
+# OUT/bionicle          the exe with the system's loader (/lib/ld-linux.so.2) and $ORIGIN/lib as its run path
+#                       (patchelf on a copy: the dev build's exe keeps the store's loader)
+# OUT/lib/              the libraries port/deps/build.sh built (SDL3, DXVK's d3d9, FFmpeg's three, vkd3d-shader), each
+#                       under its soname; the dev build adds the i686 libstdc++ and libgcc_s the exe and DXVK were
+#                       linked with (gcc 16), which the release build links statically instead
 # OUT/licenses/         the libraries' licences, the game's (GPL-3.0), SOURCES.txt (where each library's source is)
 # OUT/README.txt        port/package/README.txt
+# OUT.debug/            not in the tarball: each ELF's debug information (objcopy --only-keep-debug), as
+#                       OUT.debug/bionicle.debug, OUT.debug/lib/libSDL3.so.0.debug, ..., and by build ID
+#                       (.build-id/xx/rest.debug) for those that have one; the shipped files are stripped and name
+#                       theirs (gnu-debuglink). `llvm-symbolizer --obj=OUT.debug/bionicle.debug ADDRESS` symbolizes
+#                       the crash report's exe addresses (port/shim/log.c), and gdb or llvm-symbolizer
+#                       --debug-file-directory=OUT.debug finds them by build ID.
+# OUT.glibc.txt         not in the tarball: each shipped ELF's highest GLIBC_ (and GLIBCXX_, CXXABI_, GCC_) symbol
+#                       version and its NEEDED libraries.
 #
-# What the system must have (32-bit, as Steam's runtime does): glibc 2.44 or later (the store's: libm's i386
-# symbol versions of 2.43 and 2.44, sqrtf, atan2f, fmod, cosh..., are in the exe, SDL3, libavutil and vkd3d-shader;
-# docs/linux.md 7), the Vulkan loader (libvulkan.so.1) with an i386 Vulkan driver, and libX11, libXext, libXi
-# for SDL's X11 video (loaded with dlopen). Run it in the dev shell (patchelf, readelf, xz).
+# The dev build (build-linux, build/deps) needs what the store has: glibc 2.44 (libm's i386 symbol versions of 2.43
+# and 2.44, sqrtf, atan2f, fmod, cosh..., in the exe, SDL3, libavutil and vkd3d-shader). --release packages the
+# release build (build-linux-rel, build/deps-rel: Debian 11's glibc 2.31, docs/linux.md 4.5) and fails if any
+# shipped ELF needs a GLIBC_ version above 2.31 or anything of libstdc++ or libgcc_s. Either way the system must
+# have, 32-bit, the Vulkan loader (libvulkan.so.1) with an i386 Vulkan 1.3 driver, and libX11, libXext, libXi for
+# SDL's X11 video (loaded with dlopen). Run it in the dev shell (patchelf, readelf, llvm-objcopy, xz).
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
-B=${BH_BUILD:-$root/build-linux}
-D=${BH_DEPS:-$root/build/deps}
-out=${1:-$root/build/package/bionicle-heroes-linux-i686}
+release=
+if [ "$1" = --release ]; then
+    release=1
+    shift
+fi
+if [ -n "$release" ]; then
+    B=${BH_BUILD:-$root/build-linux-rel}
+    D=${BH_DEPS:-$root/build/deps-rel}
+    out=${1:-$root/build/package-rel/bionicle-heroes-linux-i686}
+    glibc_max=2.31
+else
+    B=${BH_BUILD:-$root/build-linux}
+    D=${BH_DEPS:-$root/build/deps}
+    out=${1:-$root/build/package/bionicle-heroes-linux-i686}
+fi
 exe=$B/bionicle
-[ -x "$exe" ] || { echo "package.sh: no $exe (docs/linux.md 4.1)" >&2; exit 1; }
+[ -x "$exe" ] || { echo "package.sh: no $exe (docs/linux.md 4.1, 4.5)" >&2; exit 1; }
 
-rm -rf "$out"
-mkdir -p "$out/lib" "$out/licenses"
+rm -rf "$out" "$out.debug" "$out.tar.xz" "$out.glibc.txt"
+mkdir -p "$out/lib" "$out/licenses" "$out.debug/lib"
 cp "$exe" "$out/bionicle"
-# The exe's libraries from build/deps, and libstdc++/libgcc_s from its run path (the i686 gcc runtime).
+# The exe's libraries from build/deps, and (the dev build) libstdc++/libgcc_s from its run path (the i686 gcc
+# runtime).
 needed() { readelf -d "$1" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'; }
 runpath=$(readelf -d "$exe" | sed -n 's/.*(RUNPATH).*\[\(.*\)\]/\1/p' | tr ':' ' ')
 copy_lib() {
@@ -47,7 +71,7 @@ for lib in $(needed "$exe"); do
     *) copy_lib "$lib" || { echo "package.sh: $lib not found" >&2; exit 1; } ;;
     esac
 done
-# What those need in turn (libavformat needs libavcodec and libavutil, DXVK libstdc++).
+# What those need in turn (libavformat needs libavcodec and libavutil, the dev build's DXVK libstdc++).
 for f in "$out"/lib/*; do
     for lib in $(needed "$f"); do
         [ -e "$out/lib/$lib" ] && continue
@@ -62,6 +86,45 @@ for f in "$out"/lib/*; do
     patchelf --set-rpath '$ORIGIN' "$f"
 done
 
+# Stripped, with the debug information beside the package (OUT.debug) and named in each file (gnu-debuglink).
+unstripped=$(du -sk "$out" | cut -f1)
+elfs="bionicle $(cd "$out" && echo lib/*)"
+for rel in $elfs; do
+    f=$out/$rel
+    dbg=$out.debug/$rel.debug
+    llvm-objcopy --only-keep-debug "$f" "$dbg"
+    llvm-objcopy --strip-all --add-gnu-debuglink="$dbg" "$f"
+    id=$(readelf -n "$f" | sed -n 's/.*Build ID: *\([0-9a-f]*\).*/\1/p')
+    if [ -n "$id" ]; then
+        mkdir -p "$out.debug/.build-id/$(echo "$id" | cut -c1-2)"
+        ln -sfn "../../$rel.debug" "$out.debug/.build-id/$(echo "$id" | cut -c1-2)/$(echo "$id" | cut -c3-).debug"
+    fi
+done
+
+# Each shipped ELF's highest symbol versions; --release: glibc 2.31 at most, nothing from libstdc++ or libgcc_s.
+bad=
+for rel in $elfs; do
+    vers=$(objdump -T "$out/$rel" | grep -o '\(GLIBC\|GLIBCXX\|CXXABI\|GCC\)_[0-9.]*' | sort -uV)
+    top=
+    for v in GLIBC GLIBCXX CXXABI GCC; do
+        t=$(echo "$vers" | grep "^${v}_" | tail -1)
+        [ -n "$t" ] && top="$top $t"
+    done
+    echo "$rel:$top; NEEDED $(needed "$out/$rel" | tr '\n' ' ')" >> "$out.glibc.txt"
+    if [ -n "$release" ]; then
+        g=$(echo "$vers" | sed -n 's/^GLIBC_//p' | tail -1)
+        if [ "$(printf '%s\n%s\n' "$g" "$glibc_max" | sort -V | tail -1)" != "$glibc_max" ]; then
+            echo "package.sh: $rel needs GLIBC_$g (above $glibc_max)" >&2
+            bad=1
+        fi
+        if echo "$vers" | grep -q '^\(GLIBCXX\|CXXABI\|GCC\)_' || needed "$out/$rel" | grep -q 'libstdc++\|libgcc_s'; then
+            echo "package.sh: $rel needs libstdc++ or libgcc_s (the release build links them statically)" >&2
+            bad=1
+        fi
+    fi
+done
+[ -z "$bad" ] || exit 1
+
 cp "$root/port/package/bionicle-heroes" "$out/bionicle-heroes"
 chmod +x "$out/bionicle-heroes"
 cp "$root/port/package/README.txt" "$out/README.txt"
@@ -72,6 +135,14 @@ cp "$D/nix/ffmpeg-src/COPYING.LGPLv2.1" "$out/licenses/FFmpeg-LGPL-2.1.txt"
 cp "$D/src/vkd3d/COPYING" "$out/licenses/vkd3d.txt"
 cp "$D/src/vkd3d/LICENSE" "$out/licenses/vkd3d-LGPL-2.1.txt"
 sdl=$(sed -n 's/.*SDL_MICRO_VERSION *\([0-9]*\).*/\1/p' "$D/sdl3/include/SDL3/SDL_version.h" | head -1)
+if [ -n "$release" ]; then
+    runtime="- libstdc++ and libgcc from GCC 10.2.1 (Debian 11's gcc-10 10.2.1-6; GPL-3.0 with the GCC Runtime Library
+  Exception), linked statically into bionicle and libdxvk_d3d9.so.0, https://gcc.gnu.org
+- glibc 2.31's start files and libc_nonshared.a (Debian 11's libc6-dev 2.31-13+deb11u11; LGPL-2.1-or-later,
+  with their linking exceptions), linked into bionicle and the libraries, https://www.gnu.org/software/libc"
+else
+    runtime="- libstdc++ and libgcc_s from GCC 16.2.0 (GPL-3.0 with the GCC Runtime Library Exception), https://gcc.gnu.org"
+fi
 cat > "$out/licenses/SOURCES.txt" <<EOF
 The game: GPL-3.0 (GPL-3.0.txt); its source, with port/ (the Linux layer: Wine 11.0's d3dx9 effect, texture
 and constant-table code in port/bhdx9/wine, LGPL-2.1-or-later, and stb_vorbis 1.25, public domain or MIT, its
@@ -84,9 +155,11 @@ The libraries in lib/, built by port/deps/build.sh from these sources, unchanged
   pins, configured with only the Bink demuxer and decoders, https://ffmpeg.org
 - vkd3d-shader 2.1 (LGPL-2.1-or-later, vkd3d.txt and vkd3d-LGPL-2.1.txt): git tag vkd3d-2.1, commit fb7f9ff3c1f8,
   https://gitlab.winehq.org/wine/vkd3d
-- libstdc++ and libgcc_s from GCC 16.2.0 (GPL-3.0 with the GCC Runtime Library Exception), https://gcc.gnu.org
+$runtime
 The LGPL libraries are linked dynamically: any build of the same sonames can replace them.
 EOF
 
 tar -C "$(dirname "$out")" -cJf "$out.tar.xz" "$(basename "$out")"
-echo "package.sh: $out ($(du -sh "$out" | cut -f1)), $out.tar.xz ($(du -sh "$out.tar.xz" | cut -f1))"
+echo "package.sh: $out ($(du -sh "$out" | cut -f1); $((unstripped / 1024)) MB before stripping), $out.tar.xz" \
+     "($(du -sh "$out.tar.xz" | cut -f1)), debug information in $out.debug ($(du -sh "$out.debug" | cut -f1))"
+cat "$out.glibc.txt"

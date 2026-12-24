@@ -93,13 +93,15 @@ foreach(t IN LISTS BH_PROJECTS)
 endforeach()
 
 # The port's libraries (docs/linux.md 4.2): SDL3, DXVK native's d3d9 and FFmpeg's Bink decoder, i686,
-# built into build/deps by port/deps/build.sh (each prefix can be set to another build).
-set(BH_SDL3_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/sdl3" CACHE PATH "SDL3 for i686 (include/, lib/)")
-set(BH_DXVK_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/dxvk" CACHE PATH "DXVK native for i686 (lib/libdxvk_d3d9.so)")
-set(BH_FFMPEG_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/ffmpeg" CACHE PATH "FFmpeg for i686 (libavformat, libavcodec)")
+# built into build/deps by port/deps/build.sh (each prefix can be set to another build; the release toolchain,
+# cmake/clang-linux-i686-release.cmake, sets BH_DEPS_DIR to build/deps-rel).
+set(BH_DEPS_DIR "${CMAKE_SOURCE_DIR}/build/deps" CACHE PATH "port/deps/build.sh's folder (BH_DEPS)")
+set(BH_SDL3_PREFIX "${BH_DEPS_DIR}/sdl3" CACHE PATH "SDL3 for i686 (include/, lib/)")
+set(BH_DXVK_PREFIX "${BH_DEPS_DIR}/dxvk" CACHE PATH "DXVK native for i686 (lib/libdxvk_d3d9.so)")
+set(BH_FFMPEG_PREFIX "${BH_DEPS_DIR}/ffmpeg" CACHE PATH "FFmpeg for i686 (libavformat, libavcodec)")
 find_library(BH_SDL3_LIB SDL3 PATHS "${BH_SDL3_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
 find_library(BH_DXVK_D3D9_LIB dxvk_d3d9 PATHS "${BH_DXVK_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
-set(BH_VKD3D_PREFIX "${CMAKE_SOURCE_DIR}/build/deps/vkd3d" CACHE PATH "vkd3d-shader for i686 (lib/libvkd3d-shader.so)")
+set(BH_VKD3D_PREFIX "${BH_DEPS_DIR}/vkd3d" CACHE PATH "vkd3d-shader for i686 (lib/libvkd3d-shader.so)")
 find_library(BH_VKD3D_SHADER_LIB vkd3d-shader PATHS "${BH_VKD3D_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)
 foreach(_lib avformat avcodec avutil)
   find_library(BH_${_lib}_LIB ${_lib} PATHS "${BH_FFMPEG_PREFIX}/lib" NO_DEFAULT_PATH REQUIRED)

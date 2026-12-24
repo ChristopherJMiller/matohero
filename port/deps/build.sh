@@ -17,12 +17,22 @@
 # ffmpeg vkd3d (default: all; a step whose result is installed is skipped, delete its folder to redo it). BH_DEPS sets
 # the folder (default build/deps), BH_JOBS the parallelism (default 2). cmake/linux.cmake finds the libraries
 # there; port/deps/run.sh runs the game with them.
+#
+# The release build (docs/linux.md 4.5): BH_SYSROOT=DIR (port/deps/sysroot.sh's Debian 11 sysroot, glibc 2.31) with
+# BH_DEPS=build/deps-rel builds the same libraries against that sysroot, so they need glibc 2.31 at most: D/bin gets
+# i686-linux-gnu-clang and -clang++, the dev shell's clang and lld with --sysroot=DIR instead of the store's glibc,
+# first on PATH for every step. They link libgcc (and libstdc++, for C++) statically and keep those archives'
+# symbols local (--exclude-libs), give each ELF a build ID (the package's debug files, port/package/package.sh) and
+# /lib/ld-linux.so.2 as the loader. SDL3 takes the sysroot's X11 headers and libraries; the audio headers stay the
+# store's (SDL3 wants PipeWire 0.3.44 or later; Debian 11 has 0.3.19).
+#   BH_DEPS=build/deps-rel BH_SYSROOT=build/sysroot/debian11-i386 port/deps/build.sh
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 D=${BH_DEPS:-$root/build/deps}
 J=${BH_JOBS:-2}
 mkdir -p "$D"
 D=$(cd "$D" && pwd)
+S=${BH_SYSROOT:+$(cd "$BH_SYSROOT" && pwd)}
 steps=${*:-nix sdl3 dxvk ffmpeg vkd3d}
 
 dxvk_tag=v3.2.1
@@ -41,8 +51,30 @@ step_nix() {
       in import $root/nix/linux-deps.nix { inherit pkgs; }"
 }
 
-# The dev shell's i686 compilers for cmake and meson.
+# The release compilers (BH_SYSROOT): the dev shell's clang and lld, taken from its i686-linux-gnu-clang, against
+# the sysroot.
+release_compilers() {
+    dev=$(command -v i686-linux-gnu-clang)
+    case $dev in "$D/bin/"*) return ;; esac
+    clang=$(sed -n 's/^exec \([^ ]*\/clang\) .*/\1/p' "$dev")
+    lld=$(sed -n 's/.*--ld-path=\([^ ]*\).*/\1/p' "$dev")
+    [ -x "$clang" ] && [ -x "$lld" ] && [ -e "$S/usr/lib/i386-linux-gnu/libc.so" ] ||
+        { echo "port/deps/build.sh: no clang, lld or sysroot ($dev, $S)" >&2; exit 1; }
+    mkdir -p "$D/bin"
+    # The tree's and the sysroot's paths out of the binaries (assert's __FILE__) and the debug information: the
+    # tree's files as relative paths, the sysroot's as the system's (the last matching map wins).
+    flags="--target=i686-linux-gnu --sysroot=$S --ld-path=$lld -Qunused-arguments -static-libgcc \
+  -Wl,--exclude-libs,ALL -Wl,--build-id -Wl,--dynamic-linker=/lib/ld-linux.so.2 \
+  -ffile-prefix-map=$root/= -ffile-prefix-map=$S="
+    printf '#!/bin/sh\nexec %s %s "$@"\n' "$clang" "$flags" > "$D/bin/i686-linux-gnu-clang"
+    printf '#!/bin/sh\nexec %s++ %s -static-libstdc++ "$@"\n' "$clang" "$flags" > "$D/bin/i686-linux-gnu-clang++"
+    chmod +x "$D/bin/i686-linux-gnu-clang" "$D/bin/i686-linux-gnu-clang++"
+    PATH=$D/bin:$PATH
+}
+
+# The dev shell's i686 compilers for cmake and meson (with BH_SYSROOT, the release ones).
 toolchains() {
+    [ -n "$S" ] && release_compilers
     cat > "$D/i686-toolchain.cmake" <<EOF
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR i686)
@@ -71,6 +103,13 @@ EOF
 step_sdl3() {
     [ -e "$D/sdl3/lib/libSDL3.so" ] && return
     x11=$D/nix/x11
+    x11inc=$x11/include
+    x11lib=$x11/lib
+    if [ -n "$S" ]; then
+        x11=$S/usr
+        x11inc=$S/usr/include
+        x11lib=$S/usr/lib/i386-linux-gnu
+    fi
     audio=$D/nix/audio
     # The audio libraries are loaded at run time by soname: SDL's configure takes the soname from a library's
     # file name, so it is given empty files of those names (sonames/) rather than libraries to link.
@@ -80,9 +119,9 @@ step_sdl3() {
     cmake -S "$D/nix/sdl3-src" -B "$D/sdl3-build" -G Ninja --toolchain "$D/i686-toolchain.cmake" \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$D/sdl3" -DCMAKE_PREFIX_PATH="$x11" \
         -DPKG_CONFIG_EXECUTABLE="$D/nix/pkg-config/bin/pkg-config" \
-        -DX11_INCLUDE_DIR="$x11/include" -DX11_X11_INCLUDE_PATH="$x11/include" -DX11_X11_LIB="$x11/lib/libX11.so" \
-        -DX11_Xext_INCLUDE_PATH="$x11/include" -DX11_Xext_LIB="$x11/lib/libXext.so" \
-        -DX11_Xi_INCLUDE_PATH="$x11/include" -DX11_Xi_LIB="$x11/lib/libXi.so" \
+        -DX11_INCLUDE_DIR="$x11inc" -DX11_X11_INCLUDE_PATH="$x11inc" -DX11_X11_LIB="$x11lib/libX11.so" \
+        -DX11_Xext_INCLUDE_PATH="$x11inc" -DX11_Xext_LIB="$x11lib/libXext.so" \
+        -DX11_Xi_INCLUDE_PATH="$x11inc" -DX11_Xi_LIB="$x11lib/libXi.so" \
         -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_INSTALL_TESTS=OFF \
         -DSDL_X11=ON -DSDL_X11_SHARED=ON -DSDL_X11_XCURSOR=OFF -DSDL_X11_XINPUT=ON -DSDL_X11_XRANDR=OFF \
         -DSDL_X11_XFIXES=OFF -DSDL_X11_XSCRNSAVER=OFF -DSDL_X11_XSHAPE=OFF -DSDL_X11_XTEST=OFF \
@@ -135,14 +174,18 @@ step_ffmpeg() {
     mkdir -p "$D/ffmpeg-build"
     (
         cd "$D/ffmpeg-build"
-        "$D/nix/ffmpeg-src/configure" --prefix="$D/ffmpeg" --enable-cross-compile --arch=x86 --cpu=pentium4 \
+        # The release build installs through DESTDIR: libavutil keeps its configure line (avutil_configuration),
+        # which then names no folder of this machine.
+        prefix=$D/ffmpeg
+        [ -n "$S" ] && prefix=/ffmpeg
+        "$D/nix/ffmpeg-src/configure" --prefix="$prefix" --enable-cross-compile --arch=x86 --cpu=pentium4 \
             --target-os=linux --cc=i686-linux-gnu-clang --cxx=i686-linux-gnu-clang++ --ar=llvm-ar --nm=llvm-nm \
             --ranlib=llvm-ranlib --strip=llvm-strip --enable-shared --disable-static --enable-pic --disable-x86asm \
             --disable-autodetect --disable-programs --disable-doc --disable-network --disable-everything \
             --disable-avdevice --disable-avfilter --disable-swscale --disable-swresample \
             --enable-demuxer=bink --enable-decoder=bink,binkaudio_rdft,binkaudio_dct --enable-protocol=file
         make -j"$J"
-        make install
+        make install ${S:+DESTDIR=$D}
     )
 }
 

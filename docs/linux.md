@@ -1078,6 +1078,124 @@ The data stubs (pc_effect_*_data, nu_shader_source and the other zero-filled tab
 the original's bytes before anything renders; however M4 provides them (extracted from the user's
 Bionicle.exe at build time, presumably), the Linux build takes them the same way.
 
+### 4.5 The release build (rel1)
+
+The dev build (4.1) links against the store's glibc 2.44, and its exe, SDL3, libavutil and vkd3d-shader need
+libm's i386 symbol versions of 2.43 and 2.44 (sqrtf, atan2f, log10f, fmod, cosh, ...), newer than any
+distribution's. The release build is the same source and flags against Debian 11's glibc 2.31, so it runs on
+glibc 2.31 and later (Debian 11, Ubuntu 20.04, the Steam runtime "sniper"); the dev build is unchanged.
+
+```sh
+port/deps/sysroot.sh                                       # build/sysroot/debian11-i386 (Docker; 80 MB)
+BH_DEPS=build/deps-rel BH_SYSROOT=build/sysroot/debian11-i386 port/deps/build.sh
+cmake -S . -B build-linux-rel -G Ninja --toolchain cmake/clang-linux-i686-release.cmake
+ninja -C build-linux-rel -j2
+port/package/package.sh --release                          # build/package-rel/
+```
+
+- **Sysroot** (port/deps/sysroot.sh): 25 Debian 11 packages, i386, from deb.debian.org's bullseye suite (11.11)
+  through `apt-get download` in a debian:bullseye container pinned by digest, unpacked into
+  build/sysroot/debian11-i386 with absolute symlinks made relative, their versions and .deb hashes in its
+  PACKAGES.txt: libc6 and libc6-dev 2.31-13+deb11u11, linux-libc-dev 5.10.223, GCC 10.2.1-6's libgcc-10-dev,
+  libstdc++-10-dev, libgcc-s1 and libstdc++6, and libX11 1.7.2, libXext, libXi 1.7.10, libXfixes, libxcb, libXau,
+  libXdmcp with their headers. 16 MB downloaded, nothing in the store. (bullseye-security's files are gone from
+  deb.debian.org since its LTS ended; they are on archive.debian.org, which port/package/distrotest.sh uses.)
+- **Compilers**: with `BH_SYSROOT`, port/deps/build.sh writes build/deps-rel/bin/i686-linux-gnu-clang and
+  -clang++, the dev shell's clang 21 and lld (taken from its own wrappers) with `--target=i686-linux-gnu
+  --sysroot=...` instead of the store's glibc, and puts them first on PATH for every step; the release
+  toolchain file points CMake at them and at build/deps-rel (`BH_DEPS_DIR`, which cmake/linux.cmake now takes
+  its library prefixes from; the dev default stays build/deps). They add `-static-libgcc` (and
+  `-static-libstdc++` for C++), `-Wl,--exclude-libs,ALL`, `-Wl,--build-id`, `/lib/ld-linux.so.2` as the loader
+  and `-ffile-prefix-map` for the tree and the sysroot (no path of the build machine in the binaries or the
+  debug information; llvm-symbolizer shows the game's files as build-linux-rel/src/...). FFmpeg is configured
+  with `--prefix=/ffmpeg` and installed through `DESTDIR`, since libavutil keeps its configure line.
+- **The C++ runtime is linked statically**, into the exe and libdxvk_d3d9.so.0 (GCC 10's libstdc++.a and
+  libgcc_eh.a; DXVK 3.2.1 needs only C++17 and builds against GCC 10's headers unchanged), and the package ships
+  no libstdc++.so.6 or libgcc_s.so.1. A bundled libstdc++ older than the system's would be the one the process
+  loads (same soname, our run path), and the system's Mesa needs the system's: lavapipe, radv and the others link
+  LLVM, which wants GLIBCXX_3.4.30 and later on current distributions. `--exclude-libs` keeps the static copies'
+  symbols out of the libraries' dynamic tables (DXVK exports its 14 API functions only).
+- **SDL3** takes the sysroot's X11 headers and libraries (for the sonames it dlopens); the audio headers stay
+  nix/linux-deps.nix's, since SDL3 wants PipeWire 0.3.44 and Debian 11 has 0.3.19 (all three backends are
+  dlopened, so the headers' version doesn't bind the system's).
+- **One source fix**, behind no seam since it is the Linux build's header: nudebug_pc.cpp calls `_exit`, which
+  cl's `<stdlib.h>` declares and glibc's `<unistd.h>` does; glibc 2.34 and later's `<signal.h>` includes
+  `<unistd.h>` (bits/sigstksz.h) and 2.31's doesn't, so port/include/bh-linux.h declares it as glibc does. The
+  MSVC build never reads bh-linux.h (exact 6282 -> 6282).
+- **libm**: the release build binds the GLIBC_2.0 versions of sqrtf, atan2f and log10f (the dev build 2.43's) and
+  exp, exp2, log, log2 and pow at GLIBC_2.29 as before; glibc keeps the old versions as compatibility symbols, so
+  on a newer system the release build still calls them. sqrtf is correctly rounded either way; atan2f and log10f
+  may differ in the last bit between the two builds, which matters only for comparisons between them (replays).
+
+What each shipped ELF needs (package.sh writes it to OUT.glibc.txt and fails `--release` above GLIBC_2.31 or on
+any libstdc++/libgcc_s dependency):
+
+| File | release: highest GLIBC_ | dev build (for comparison) |
+|---|---|---|
+| bionicle | 2.29 (exp, log, pow...) | 2.43, GLIBCXX_3.4, libstdc++.so.6, libgcc_s.so.1 |
+| libSDL3.so.0 | 2.29 | 2.43 |
+| libdxvk_d3d9.so.0 | 2.27 | 2.38, GLIBCXX_3.4.32 |
+| libavformat.so.63, libavcodec.so.63, libavutil.so.61 | 2.7, 2.27, 2.29 | 2.33, 2.34, 2.44 |
+| libvkd3d-shader.so.1 | 2.30 (gettid) | 2.43 |
+| libstdc++.so.6, libgcc_s.so.1 | not shipped | 2.38, 2.35 (GCC 16.2.0's) |
+
+**Stripped package.** package.sh (both modes) strips every shipped ELF (`llvm-objcopy --strip-all`) after
+copying its debug information to OUT.debug/ beside the package (`--only-keep-debug`; OUT.debug/bionicle.debug,
+OUT.debug/lib/*.debug, and .build-id/xx/rest.debug links for the files with a build ID, all of the release
+build's) and naming it in the file (`--add-gnu-debuglink`). `llvm-symbolizer --obj=OUT.debug/bionicle.debug
+ADDRESS` turns the crash report's exe addresses (port/shim/log.c) into lines, as does `llvm-symbolizer
+--debug-file-directory=OUT.debug --obj=OUT/bionicle ADDRESS` by build ID.
+
+| Package | folder before | after | .tar.xz before | after | OUT.debug |
+|---|---|---|---|---|---|
+| dev build (as linux7's) | 31 MB | 19 MB | 9.5 MB | 5.5 MB | 13 MB |
+| release build | 29 MB | 17 MB | 9.0 MB | 4.9 MB | 13 MB |
+
+**On other distributions** (port/package/distrotest.sh, docs/running.md): the release package in Docker, no
+network, each distribution's official image with only libc6, libvulkan1, mesa-vulkan-drivers, libx11-6, libxext6
+and libxi6 (i386) and what apt brought with them, a private Xvfb (the store's, mounted read only, as xdotool and
+xwd), the main tree's run/game read only, a scratch HOME, the package's own launcher. Screenshots and logs in the
+unit's build/scratch/rel1/dist/.
+
+| Distribution | glibc | Mesa (lavapipe) | Result |
+|---|---|---|---|
+| Debian 11 | 2.31 | 20.3.5 (LLVM 11) | every library resolves (`ld-linux.so.2 --list`: lib/ and the system's libc, libm, libpthread, libdl), the launcher seeds nuconfig.txt, the window opens; DXVK skips llvmpipe ("does not support Vulkan 1.3") and the game aborts |
+| Debian 12 | 2.36 | 22.3.6 (LLVM 15) | the same, DXVK skips llvmpipe for want of `shaderSampledImageArrayDynamicIndexing` |
+| Debian 13 | 2.41 | 25.0.7 (LLVM 19) | logo and intro movies, title, main menu, Load Game with the Windows save (below), the hub |
+| Ubuntu 24.04 | 2.39 | 25.2.8 (LLVM 20) | logo and intro movies, title, main menu, New Game, the save screen's Escape and Yes, the hub |
+
+What each had to provide, i386 (`/pkgs.txt` in each image): Debian 11, 34 packages: libc6 2.31-13+deb11u14,
+libvulkan1 1.2.162, mesa-vulkan-drivers, libllvm11, libstdc++6 10.2.1 and libgcc-s1 (for Mesa), libx11-6 1.7.2,
+libx11-xcb1, libxext6, libxi6, libxcb1 and libxcb-dri3/present/randr/sync, libxshmfence1, libxau6, libxdmcp6,
+libdrm2, libdrm-amdgpu1, libwayland-client0, libelf1, libexpat1, libffi7, libz3-4, libzstd1, zlib1g, libedit2,
+libtinfo6, libbsd0, libmd0, libatomic1, libcrypt1, gcc-10-base. Debian 12, 38: the same set with libllvm15,
+libicu72, libxml2, liblzma5, libxcb-shm0 and libxcb-xfixes0. Debian 13, 37, and Ubuntu 24.04, 37: as Debian 12
+with libllvm19/libllvm20, libelf1t64, libicu74 (Ubuntu). Of these the package itself needs only libc6 (libc, libm,
+libpthread, libdl, the loader) and, loaded at run time, libvulkan1, libX11, libXext and libXi; the rest are Mesa's.
+
+So the glibc floor holds (Debian 11 loads and runs everything up to the Vulkan device), but **no distribution
+with glibc 2.31 ships a Vulkan driver DXVK 3.2 accepts**: Debian 11 has Mesa 20.3, Ubuntu 20.04 Mesa 21.2.6
+(focal-updates, checked with apt-cache, not run), and neither has a newer Mesa in an official archive (Debian 11
+has no backport). On such systems only NVIDIA's driver (or a newer Mesa from elsewhere) runs it; inside Steam's
+sniper runtime the host's driver is used. Debian 12's lavapipe is also refused (its radv and anv, with real
+hardware, were not tried). openSUSE Leap 15.6 was looked at for a glibc 2.31 system with a newer Mesa: it has
+glibc 2.38 and no 32-bit lavapipe. Without a usable driver DXVK throws out of `Direct3DCreate9` and the game
+aborts with no message of its own; the launcher now prints one when DXVK's log says so.
+
+**The whole smoke route on the release build**: tools/smoke_linux.py passes 18/18 with the release exe on this
+machine (a copy given the store's loader with patchelf, its libraries build/deps-rel through its run path, the
+store's lavapipe, as playgame runs the dev build: build/scratch/rel1/relrun/bin/bionicle beside a build/deps link
+to build/deps-rel, since smoke_linux.py takes no --deps), as the dev build does; colour distances 0.002-0.051.
+
+**A save written by the original on Windows** (Wine, "Completed 0%": the main tree's
+build/scratch/route1/old-save/savegame_0, copied) loads on Linux: on Debian 13 in the container above, copied
+into the scratch HOME's `.local/share/EIDOS/BIONICLE Heroes/`, Load Game shows slot 1 as "Completed: 0%", Confirm
+Load (Up selects Yes) loads it, "Autosave will now use Game 1", OK, and the hub; the save's files were unchanged
+afterwards. savegame.bin is a field stream (1.6, 2.7), so no layout differs. The other way, a Linux save on the
+original under Wine, needs a save in the Wine prefix's save folder, which must hold only nuconfig.txt: it would
+take a prefix of its own (WINEPREFIX in a scratch folder, the original installed or run/game copied into it,
+the Linux savegame_0 copied into its `AppData/Local/EIDOS/BIONICLE Heroes/`), under the game lock; not done.
+
 ## 5. Testing on Linux
 
 ### 5.1 Headless
@@ -1365,6 +1483,16 @@ runs in `$XDG_STATE_HOME/bionicle-heroes`) and a README. All its libraries resol
 sqrtf, atan2f, fmod, cosh ...), newer than any distribution ships, so the release build wants an older
 sysroot (the Steam runtime's, glibc 2.31) or a container; the package was not run on another distribution.
 
+**Release preparation (rel1, 2026-12-24).** 4.5 has it all: a release build against Debian 11's glibc 2.31
+(port/deps/sysroot.sh, `BH_SYSROOT` in port/deps/build.sh, cmake/clang-linux-i686-release.cmake, `package.sh
+--release`), whose shipped ELFs need GLIBC_2.30 at most and no libstdc++ or libgcc_s (linked statically); the
+package stripped, its debug information beside it (17 MB and 4.9 MB packed, from 29 MB and 9.0 MB); run in Docker
+on Debian 11 and 12 (everything loads, but their Mesa has no Vulkan driver DXVK 3.2 accepts, nor does any
+glibc 2.31 distribution's), Debian 13 and Ubuntu 24.04 (title, menus, the hub); a save the original wrote under
+Wine loaded on Linux. docs/release.md is the package's licence inventory with the open questions for Chris. The
+dev build is unchanged but for bh-linux.h's `_exit` declaration; tools/smoke_linux.py passed on it, 18/18, and on
+the release exe (with the store's loader), 18/18.
+
 **L5: equivalence (M each).** 18. DXVK-on-Wine reference runs of the original (5.3, step 1). 19. The Windows
 portable flavour and the per-subsystem A/B. 20. Shader and effect comparisons (5.4). 21. Replay comparison
 Linux vs Windows once the replay harness exists.
@@ -1395,3 +1523,6 @@ About 20 units: 4 at S-M for L0, 4 M for L1, two L-sized and two M for L2, then 
 - Whether SDL3's public headers compile against the 2003 Platform SDK (the Windows portable flavour).
 - The Windows portable flavour's DLL sources (prebuilt SDL3 and FFmpeg for Windows): not looked up.
 - What `GameSystem`'s own recorder (`RecActive`, gamesys.cpp) does, for the replay harness.
+- The release package rendering on a glibc 2.31 system (4.5: none ships a Vulkan driver DXVK 3.2 accepts; Debian 11
+  and Ubuntu 20.04 would need NVIDIA's driver or a Mesa from outside their archives), on real GPUs (radv, anv,
+  NVIDIA), with sound through PipeWire, PulseAudio or ALSA, and inside Steam's sniper runtime.

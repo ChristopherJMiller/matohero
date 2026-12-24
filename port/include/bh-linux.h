@@ -20,6 +20,14 @@
 /* cl's spelling of strdup (shadercompiler.h). */
 #define _strdup strdup
 
+/* cl's <stdlib.h> declares _exit (nudebug_pc.cpp); glibc's <unistd.h> does, which the <signal.h> of glibc 2.34
+ * and later includes (bits/sigstksz.h) and 2.31's, the release build's (docs/linux.md 4.5), doesn't. The same
+ * declaration as glibc's. */
+#ifdef __cplusplus
+extern "C"
+#endif
+void _exit(int __status) __attribute__((__noreturn__));
+
 #ifdef __cplusplus
 /* cl binds a temporary to a non-const reference (`void SetPos(VuVec &); SetPos(a + b);`), an
  * extension clang does not have: the calls take bh_lvalue(a + b) under __clang__, as in the

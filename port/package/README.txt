@@ -17,9 +17,12 @@ Controllers: any pad SDL knows as a gamepad plays as an Xbox 360 pad (XInput; up
 as DirectInput joysticks, which the controls menu can bind. They can be plugged in while the game runs.
 
 What the system needs (the 32-bit versions; a 64-bit system with Steam installed usually has them):
-- glibc 2.44 or later (for now: the build's own),
-- the Vulkan loader (libvulkan.so.1) and a 32-bit Vulkan driver (Mesa's radv, anv or lavapipe, or NVIDIA's),
-  Vulkan 1.3 with the extensions DXVK 3.2 asks for,
+- glibc 2.31 or later (Debian 11, Ubuntu 20.04, Steam's "sniper" runtime and newer),
+- the Vulkan loader (libvulkan.so.1) and a 32-bit Vulkan 1.3 driver with the features DXVK 3.2 asks for:
+  NVIDIA's, or Mesa's radv or anv (Vulkan 1.3 since Mesa 22.0; not tried), or Mesa's software lavapipe from
+  Mesa 25.0 (Debian 13, Ubuntu 24.04; Debian 12's 22.3 is refused). Debian 11's Mesa 20.3 and Ubuntu 20.04's
+  21.2 have no Vulkan 1.3 driver. Without one the game stops at start-up and the launcher says so (DXVK's log:
+  ~/.cache/bionicle-heroes/bionicle_d3d9.log),
 - libX11, libXext and libXi (SDL's X11 video), and for sound PipeWire, PulseAudio or ALSA's library.
 
 Environment: BH_GAME_DIR (the game folder), BH_USER_DIR (instead of the XDG folder), BH_WINDOWED=1 (a window

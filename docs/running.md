@@ -262,8 +262,31 @@ lands tens of degrees apart), so `FACE` matters more here.
   prints `DIKTABLE PASS` or the failures (docs/linux.md 1.17).
 - `port/package/package.sh [OUT]` (in the dev shell, after building build-linux) makes
   build/package/bionicle-heroes-linux-i686/ and its .tar.xz: the exe, its libraries and licences,
-  the `bionicle-heroes` launcher and a README (docs/linux.md 7). To try it here, where the system
+  the `bionicle-heroes` launcher and a README (docs/linux.md 7), stripped, with the debug information
+  in OUT.debug/ beside it and each ELF's glibc needs in OUT.glibc.txt. To try it here, where the system
   loader isn't at /lib/ld-linux.so.2, start the exe through the store's loader on a private Xvfb.
+
+### Release build and other distributions (rel1)
+
+The release build needs glibc 2.31 at most (docs/linux.md 4.5; its licences: docs/release.md):
+
+```sh
+port/deps/sysroot.sh                                       # build/sysroot/debian11-i386 (Docker)
+BH_DEPS=build/deps-rel BH_SYSROOT=build/sysroot/debian11-i386 port/deps/build.sh
+cmake -S . -B build-linux-rel -G Ninja --toolchain cmake/clang-linux-i686-release.cmake
+ninja -C build-linux-rel -j2
+port/package/package.sh --release                          # build/package-rel/; fails above glibc 2.31
+```
+
+`port/package/distrotest.sh` runs a package on another distribution in Docker (no network, the
+distribution's own i386 libraries, a private Xvfb from the store, the game folder read only, a scratch
+HOME): `image DIST` once (debian11, debian12, debian13, ubuntu2404), then `start DIST PKG GAME OUT`, `shot DIST
+NAME` (OUT/NAME.png), `key DIST KEY`, `stop DIST`. The game runs windowed with SDL's dummy audio and
+lavapipe, its window in the 1024x768 screen's top left corner. From the title: Return
+(main menu), Return (New Game: the save screen), Escape (the cancel prompt), Up (Yes: the chosen item
+blinks), Return (the hub). OUT is the container's HOME, so saves made there stay in OUT; a save copied into
+OUT/home/.local/share/EIDOS/BIONICLE Heroes/ before `start` shows in Load Game (title: Return, Down, Return,
+Return on the slot, Up for Yes on Confirm Load, Return, Return on the autosave notice).
 
 ### Plugins (`BH_PLUGINS=ON`, plugv0, 2026-12-23)
 
