@@ -283,8 +283,33 @@ taking FuncInfo in eax, for 7.1's CRT; it has no meaning outside 32-bit Windows)
 stb_vorbis.c's `__asm int 3` (in `#if LIBVORBIS_MDCT`, never compiled), and src/plugin/loader.c's
 GNU `__asm__` for the FPU guard (`fnstcw`/`fldcw`, `stmxcsr`/`ldmxcsr`: no C for the x87 control
 word, and it is right on x86_64 as it is). `tools/scan64.py` now counts the asm outside cl-only
-branches (`asm-port`): 0 of src/'s 146 lines. `-fno-pic`/`-no-pie` are still on (cmake/linux.cmake):
-dropping them changes the code of every object and was not tried here.
+branches (`asm-port`): 0 of src/'s 146 lines. `-fno-pic`/`-no-pie` were still on (cmake/linux.cmake)
+after step 3.
+
+**PIE** (s64c, 2026-12-24). With no asm left in the Linux build, cmake/linux.cmake drops `-fno-pic` (the
+game's flags and bh_dx9's) and `-no-pie` (the link), so the exe is clang's default on Linux: `-fPIE`
+code linked `-pie`, loaded at a random base. Nothing in the game needed a fixed address: the pools are
+allocated at run time, the data's own pointers (vtables, tables of strings and functions) are 11,022
+`R_386_RELATIVE` slots the loader fills, and there are no text relocations (no `TEXTREL`). i686 has no
+PC-relative data addressing, so every function that touches a global first finds the GOT in a
+register (`ebx`): `.text` grows from 2,246,376 to 2,440,952 bytes (+8.7%). The crash report
+(port/shim/log.c) now prints code addresses relative to the exe (`eip 0x1af6`; the exe's base on a
+line of its own; a library's as `name+offset`), so `llvm-symbolizer --obj build-linux/bionicle`
+resolves them as it did; checked on a test program that crashes in a PIE. `tools/asmeq.py` builds
+its C as PIC like the game and keeps `-fno-pic` for the asm side only (the asm addresses its tables
+absolutely); it still passes (the magnitude, the transform and the CPU detection identical, NaN
+payloads as before). The release build (cmake/clang-linux-i686-release.cmake, Debian 11's glibc
+2.31) builds and packages (`port/package/package.sh --release`; the exe needs at most GLIBC_2.29, and
+lists ld-linux.so.2 as NEEDED now, for `___tls_get_addr`), and the packaged exe runs to the title;
+the plugin build (`-DBH_PLUGINS=ON`) builds and loads the hello plugin. The smoke route passes (18 of
+18) and the three reference replays play `IDENTICAL` (hub1 9,142 frames, whub2 21,870, pad1 5,859).
+Speed: not cleanly measurable on this machine. The hub1 replay took 378 s on the non-PIE build, then 414 s
+and 490 s on PIE, back to back, with the load average at 22-24 from other units' builds the whole
+time (lavapipe draws on the CPU, so the load sets the frame rate); the smoke's frame-rate lines on PIE
+read 19.7 to 35.8 frames a second in play (running.md gives 17 to 37 for the hub on lavapipe),
+against 34.9 to 63.4 in s64b's non-PIE smoke, run at another time under another load. PIE was 10% and 30% slower in those runs, which differ from each
+other by 18% on the same exe, so the PIE cost (on i686 usually a few percent: a register given to
+the GOT) can't be told apart from the load here; a replay's CPU time on an idle machine would settle it.
 
 ### 3.2 Raw offsets
 
@@ -348,15 +373,92 @@ Checked in the game too: the reference replays play `IDENTICAL` on a Linux build
 4c's (code and data the same as step 3's), and the Linux smoke route passes (18 of 18) on the
 build of 4h (its `.text`, `.data` and `.rodata` those of the binary the route ran).
 
-What's left (rawoff 79 lines in 19 files; `scan64.py --list rawoff`): offsets into a struct whose
-field there isn't named yet (padding: the player's 0x5f0 in TerrCharMem, the creature's 0x120 to 0x128,
-0x8b0, 0x6c0/0x6d0 in the terrain character, the player's 0x14f0 and 0x1530), offsets past the type
-the pointer has (`Obj + 0x10` on a 12-byte NUHSPECIAL, `int *DAT_0064dc44`), flag-word tests that
-would become bit-field reads (`GamePad + 0x3c`, `Seg[0x1e0]`; cl may compile those differently),
-pointers to types no header defines yet (`AIMESSAGE`) or held as `void *` (`ApiAi`, `prog->Task`,
-`DamageFnDataParent`), and float tables read by index (nuanim.c's key arrays, GuiMaker.cpp's movie
-material). Each wants its field or type named in a header first, with a layout check, then the same
-gate and object comparison.
+**Finished** (s64c, 2026-12-24), under the maintainer's rule of that day, "equivalent code + runs": a
+Linux object may change where the change provably does the same thing (operand order, register choice,
+a merged call), as long as the smoke route and the reference replays stay the same; the MSVC exe's
+`.text` and `.data` stay byte-identical as before. rawoff 79 lines to 15, rawoff-index 51 to 41, the
+raw-offset macros 15 to 5 (their uses 138 lines to 94); syntax64 589 diagnostics to 584 (the pointer
+casts that went with download.cpp's `CD_MEMSTART`/`CD_MEMEND` stores and `PL_I(0x7f8) = (int)this`).
+
+- Fields named in their headers where the code read padding: creature.h's `ai_action_pos` (0x120, the
+  AI processor's action position; Roodaka's jump reads it as three parameters), with a layout check
+  for the clang builds only (`#ifdef __clang__`: one more typedef there and cl 7.1 compiles
+  `MapRoomStuff::Initialise`, in frontend.cpp, which doesn't use it, with two loads in the other
+  order), and aicreat.h's `AIPATHNODE_s::appflags` (0x29). The gate's byte comparison is the check
+  that each name sits at the old offset.
+- Types the files didn't have, declared from aisys.h's (the game files can't include it next to the
+  game headers' forward declarations) with their real member types, so they hold on LP64 too:
+  aicreat.h's `AISTATE_s`, `AIACTION_s`, `AISCRIPTACTIONDEF_s`, `AIGROUP_s`, `AIPACKET_s` (its path
+  fields), `AIMESSAGE` (`val`), and `AISYS_s` (moved from creaturemgr.cpp, for creature.cpp's
+  `aisys->creatures`). From elsewhere: `Rigid::Body` (levelmgr.cpp, 5 lines), `NUFMVMTL` (GuiMaker.cpp's
+  movie material), `HITTARGET`/`Creature` behind `DamageFnDataParent` (target.cpp), `ABILITYTRIGGER`
+  behind `prog->Task` (GuiGame.cpp), the cut-scene character's `CharDef->obj` (cutscn.cpp), the
+  camera's `NuCam`/`MtxLastFrame` (main.cpp), the light's `view`/`warpTransform` floats
+  (nurndrshadow.c).
+- Flag words as their bit-fields: `GamePad->AnyButtonPressed` and `MenuCancel`, the shop room's
+  `bActive` and `bit3`, `ICut->is_playing`/`is_paused`, the puzzle segment's `Completed`/`Automatic`,
+  `RigidBody::InScene`/`Sleeping`, the collision spline's `NotWater` ... `PuzzleTurnOn` (levelmgr.cpp's
+  `CS_*` macros), the target list's `Targetable` ... `Critter` (target.cpp's `TFL`). cl 7.1 compiles a
+  one-bit test in a condition as the mask test (tried on its own first: a bit read as a value, say
+  returned, can compile differently); each file here compiled the same.
+- The macros gone: player.cpp's `FE_I` and `PL_I` (the front end's rooms' `Active`, `MainHub`,
+  `NewSessionStart`; the terrain character's `ParentPlayer`, `Health`), levelmgr.cpp's `PL_I`/`PL_F`
+  (`InsideContext`, `Flags2`, `DeathTime`, `CharacterDeathTime[]`, `SfxIdCheckpoint`, `GoldMode`,
+  `CurrentLegoCount`), AmbSounds.cpp's `PL_F` (`GetPos()`), levelmgr.cpp's `CS_*`, target.cpp's
+  `TFL`, download.cpp's `CD_MEMSTART`, `CD_MEMEND` and `CD_ISBOSSMASK`. download.cpp keeps
+  `CD_LOADTYPE` for `ProcessEvenWhenPaused`'s 7 uses: with all 16 of the file's uses named, cl
+  compiles `SpineResidentManager::ProcessLink`, which uses none, with two loads swapped (not the
+  line numbers, not the macro table: any two of the three groups of uses named compile the same,
+  all three don't).
+- Also by name: the Roodaka jump, `WasMagnetisedMtx` and `CameraMtx` rows, the opponent's
+  `GetPos()` and terrain matrix (`TERRCHAR`), `Target->Mtx`, the AI path info's `onpath`, the
+  locators' `pos` (`AILOCATOR`), `CharAttrib`'s head-explosion names, `Mtl->attrib` as a word,
+  `ShoulderCamBase` (CalcCameraMtx, left raw in 4b).
+
+Every change left the MSVC objects' code and data the same (each file compiled alone and compared,
+then `tools/gate.py --same-exe`). Of the Linux build's 582 objects 579 are the same in code and data as
+step 1's (the PIE build), and three differ, each checked instruction by instruction:
+
+- creature.cpp, `ResetDynamicCreature`: `row->alive |= 1 << (ai_groupix - ai_group->nacross *
+  ai_formz)` multiplies the 32-bit word at `nacross` (`imul 0x8(%eax),%edi`) where it had loaded the
+  byte (`movzbl`). Only the low 6 bits of the product reach the shift (`shl %cl`, `test $0x20,%cl`),
+  and those depend only on the low byte of each factor, which is `nacross`; the 3 bytes after it are
+  the struct's own padding, which clang now knows is there. Registers otherwise.
+- gamesys.cpp, `GameSystem::Process` and `InterpretPad`: the shop room's `bit3` and `bActive` load
+  the bit-field's 32-bit unit (`movl 0x3a8`) where the raw code loaded its first byte (`movzbl`),
+  then keep only bit 3 or bit 0 as before. Two bytes shorter, so one alignment pad is 16 bytes
+  shorter, and every later function's address in the object moves by 0x10 (the `GOTOFF .text` lea's
+  and the call and branch targets; no other instruction changes).
+- player.cpp, `FPSPlayer::CalcCameraMtx`: with `ShoulderCamBase` named, clang keeps `WAttrib` in a
+  register instead of a stack slot, swaps two locals' stack slots, and the two `NewSeekHalfLife`
+  calls share one call site (the same arguments chosen by the branch; the weight `CALCPOW_0_1f` still
+  read after the first call). The loads, stores and calls are the same, in the same order.
+
+Checked in the game: the Linux build of all this passes the smoke route (18 of 18) and
+plays the three reference replays `IDENTICAL` (hub1 9,142 frames, whub2 21,870, pad1 5,859); the clang-cl
+exe's smoke route under Wine passes too (18 of 18; the Wine prefix's save folder still holds only nuconfig.txt).
+
+What's left (rawoff 15 lines in 5 files, `scan64.py --list rawoff`; rawoff-index 41; the macros):
+
+- File data read in place (step 5): nuanim.c's packed curves read their scales as the first floats
+  of `key_array` (9 lines), edspline.cpp the spline count as `((int *)voidptr)[2]` (2), nuhgobj.c the
+  object file's header as an `int` array (39 rawoff-index lines). All 4-byte fields, so right on
+  LP64 as they are; they get names with their loaders.
+- The material's shader description (`NUMTL.desc`, `NUSHADERMTLDESC` held as ints because its double
+  would pad NUMTL): nurndr.c's three bytes at 0xfc-0xfe, nushaderobject_pc.cpp's `MTL_F`/`MTL_I`/
+  `MTL_U` (44 lines) and creaturemgr.cpp's `MTL_I` (43). Their fields are unknown (`unknown_038[]`,
+  ...) and NUMTL is loaded in place from the object files (section 2): naming them belongs to the
+  NUMTL conversion.
+- `Creature::TerrCharMem` (0x210 bytes holding a `TerrainCharacter`): player.h's `TerrMtx()`
+  (`this + 0x6b0`) and creature.h's `GetPos()` (`TerrCharMem + 0xf0`, not counted by the scan).
+  TerrainCharacter holds pointers (`Body` at 0x24), so on LP64 it outgrows 0x210 and its `Mtx` moves:
+  the char array has to become the type (a header change cl may compile differently, so not here).
+- nurndritem.cpp's `((int *)item->unknown_20)[0x22]`: the vertex stride, 0x88 into a NUGEOM, past the
+  fields nugeom's header declares (no PS2 name for it).
+- download.cpp's `CD_LOADTYPE` (above: cl).
+- nugscn.c's `void *unknown_00[0x2c / 4]` (the D3D buffers' vtable slots before `Lock`) and
+  nurndrshadow.c's `[0x48 / 4]` (a texture's `GetSurfaceLevel`): COM vtable slots by index, the same
+  slots on any pointer size; they count as rawoff-index only because the index is written as bytes / 4.
 
 ### 3.3 Layout checks
 
@@ -548,9 +650,12 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    `HRESULT`s (fixing the `DWORD`/`unsigned long` mixes the link reports). Nothing changes on i686;
    these patterns cover about 600 of the 1,038 lines. **Done** (s64a): 624 lines, to 414 (below).
 3. **Asm in C** for non-MSVC builds (3.1), tested on the i686 smoke route. **Done** (s64b): every
-   `__asm` in src/ is cl's only (3.1); the C checked against the asm by `tools/asmeq.py`.
-4. **Raw offsets to named fields** (3.2), file by file, the layout checks still on. **Under way**
-   (s64b, 4a to 4h: rawoff 145 lines to 79; 3.2 says what's left).
+   `__asm` in src/ is cl's only (3.1); the C checked against the asm by `tools/asmeq.py`. Then the
+   Linux build position-independent (s64c, 3.1: `-fno-pic`/`-no-pie` gone, `.text` +8.7%).
+4. **Raw offsets to named fields** (3.2), file by file, the layout checks still on. **Done** as far
+   as names and types exist (s64b, 4a to 4h: rawoff 145 lines to 79; s64c: to 15, under "equivalent
+   code + runs"); 3.2 says what's left and why (file data for step 5, NUMTL's shader description,
+   `TerrCharMem`).
 5. **Loaders, on i686 first** (section 2): each converting loader (or 32-bit-offset accessor) is
    written so it also runs on i686, where the on-disk and in-memory layouts are known to be the
    same, and is checked there (the smoke route; a dump of the loaded structures compared with the
@@ -558,7 +663,7 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    fields), the fonts (`sysfont`, `.fnt`), the GUI paks' textures, then the title screen's scene
    and objects with their anims (which files it loads was not checked), then the characters (paks
    of objects and anims), the levels (scenes and their pointer blocks), cutscenes, lights and
-   splines.
+   splines. **Begun** (s64c): the `.dat` index and the pak item table (below).
 6. **The x86_64 build**: toolchain, x86_64 deps, the guards gone, layout checks gated, pools by
    count. Milestone: **boots to the title** (`tools/playgame start --linux` with an x86_64 exe,
    `BH_NO_SAVES=1`): needs step 5's boot-path loaders and the movie (Bink via FFmpeg) and sound.
@@ -618,6 +723,9 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 4f, player.cpp's climb trigger (rawoff: 90 to 84) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
 | 4g, creature.cpp's CharInst (rawoff: 84 to 82) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
 | 4h, chains through `char *` in gamesys.cpp and levelmgr.cpp (rawoff: 82 to 79) | s64b | 589 | 414 | 72 | 6 + 36 | 0 |
+| 3.1, PIE: the Linux build position-independent (`-fno-pic`, `-no-pie` gone; no source change) | s64c | 589 | 414 | 72 | 6 + 36 | 0 |
+| 4i, the rest of the raw offsets that have a name or a type to take (rawoff: 79 to 15; rawoff-index 51 to 41; macros 15 to 5) | s64c | 584 | 409 | 72 | 6 + 36 | 0 |
+| 5a, the `.dat` index's names as offsets, the pak items' unused function pointers as 32-bit slots | s64c | 583 | 408 | 72 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -629,7 +737,30 @@ gcutscn.c 37): step 5's work, where a type change alone would hide a file layout
 small: int fields that hold a pointer in a struct whose layout is a step 4 matter (creature.h's
 `ai_pathinfo`, the render items' `vb`/`ib`, `NAMEID.Id` in support.cpp's power table, a jiggy's
 `Id`), callbacks whose shared type has int parameters (`GUI_ControlCodeHandler`), download.cpp's
-`CD_MEMSTART`/`CD_MEMEND` raw-offset stores, `strlen` results, and port/bhdx9/wine (Wine's code).
+`CD_MEMSTART`/`CD_MEMEND` raw-offset stores (named since s64c), `strlen` results, and port/bhdx9/wine (Wine's code).
+
+**Step 5, the first loaders** (s64c, 2026-12-24). The port builds (`__clang__`: clang-cl and Linux) read
+both as the files hold them, so the structs are the same on every target; the MSVC build keeps the
+original's code (its objects the same).
+
+- The `.dat` index (nufile.h, nufile.c): `NUDFNODE.txt` stays the file's offset into the leaf names
+  (an `int`) instead of becoming a pointer once the index is read, so a node is the file's 8 bytes on
+  every target and the tree is used where it was read. `NUDFNODE_TXT(ndh, ix)` gives a node's name
+  (the leaf names' address plus the offset; NULL for the root, as the original's fix-up leaves it); its
+  one reader, `NuDatFileFindTree`, uses it, and `NuDatOpenEx`'s fix-up loop is `NUDFNODE_FIX`, nothing
+  in the port builds. Under cl both macros are the original's expressions.
+- The pak item table (nufilepak.h): `NUFILEPAKITEM`'s `PreMove` and `PostMove`, function pointers
+  nothing reads, are `unsigned int` slots, so the item stays the file's 0x1c bytes (a size check, port
+  builds only). The Linux objects are the same as before (nothing used them).
+- The check: with `BH_DAT_CHECK=FILE`, each index the port builds open is checked against the in-place
+  load and dumped to FILE (`NuDatCheckIndex`, nufile.c): the original's fix-up applied to a copy of the
+  tree must give every node the same name pointer as `NUDFNODE_TXT`, and every file's path, rebuilt
+  from the tree, must find its own index through `NuDatFileFindTree`. On i686 (the Linux build, during its smoke route,
+  which passes 18 of 18): bionicle.dat's index (5,618 files, 5,970 nodes) checks `OK`, all 5,970 names
+  the same pointers as in place and all 5,618 files found by path, and the dump's 11,588 node and file
+  lines are the same as an independent read of the file's index (a script in the unit's scratch
+  folder, not kept). The pad1 replay plays `IDENTICAL` on this build; hub1 and whub2 weren't run on it (the machine
+  restarted during hub1, and afterwards had too little disk free to go on).
 
 ## 6. Risks
 

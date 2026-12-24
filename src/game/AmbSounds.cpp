@@ -20,7 +20,6 @@ extern int DAT_005f90d0;
 extern float FRAMETIME;
 #define LEV ((leveldata_s *)DAT_006509e8)
 #define GF(off) (Game.GenFlags[off])
-#define PL_F(off) (*(float *)((char *)DAT_00652cbc + (off)))
 
 // FUNCTION: BIONICLE 0x4010c0
 void AmbSfxMgr::Display() {
@@ -339,11 +338,11 @@ void AmbSfxMgr::Process() {
             for (j = 0; j < 4; j++) {
                 if (LEV->AmbArea[i].Sfx[j] != NULL) {
                     if (LEV->AmbArea[i].positioned != 0) {
-                        pos.Set(PL_F(0x6e0), PL_F(0x6e4), PL_F(0x6e8));
+                        pos.Set(DAT_00652cbc->GetPos().x, DAT_00652cbc->GetPos().y, DAT_00652cbc->GetPos().z);
                         pos.x += NuRandFloat() * LEV->AmbArea[i].radius * 2 - LEV->AmbArea[i].radius;
                         pos.z += NuRandFloat() * LEV->AmbArea[i].radius * 2 - LEV->AmbArea[i].radius;
                     } else {
-                        pos.Set(PL_F(0x6e0), PL_F(0x6e4), PL_F(0x6e8));
+                        pos.Set(DAT_00652cbc->GetPos().x, DAT_00652cbc->GetPos().y, DAT_00652cbc->GetPos().z);
                         pos.x += NuRandFloat() * 200.0f - 100.0f;
                         pos.z += NuRandFloat() * 200.0f - 100.0f;
                     }

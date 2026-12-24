@@ -334,8 +334,8 @@ BaseCamera *DAT_0063a2c8;
 // FUNCTION: BIONICLE 0x4888a0
 void MainRender3d(int rtarget, int ztarget, int clear, pipwindow_s *PipWindow) {
     if ((PipWindow->Flags & 1) != 0 && DAT_0063a2c8 != NULL) {
-        ((void (*)(void *))NuEmptyFolded)(DAT_0063a2c8->ChangedLastFrame != 0 ? *(void **)((char *)DAT_0063a2c8 + 8)
-                                                                               : (char *)DAT_0063a2c8 + 0x50);
+        ((void (*)(void *))NuEmptyFolded)(DAT_0063a2c8->ChangedLastFrame != 0 ? (void *)DAT_0063a2c8->NuCam
+                                                                               : (void *)&DAT_0063a2c8->MtxLastFrame);
     }
     if ((PipWindow->Flags & 0x40) != 0) {
         NuRndrClear(clear, Game.BackgroundColour, 1.0f);

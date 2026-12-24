@@ -147,12 +147,12 @@ int NuRndrGetShadowCamera(int index, NUCAMERA *camera) {
         if (cam->light != NULL) {
             camera->mtx = cam->light->projection;
             near = *(int *)&pc_shadow_nearclip;
-            camera->fov = ((float *)cam->light)[0x88 / 4] * 0.5f;
+            camera->fov = cam->light->warpTransform._02 * 0.5f;
             camera->aspect = 1.0f;
             *(int *)&camera->nearclip = near;
-            camera->farclip = ((float *)cam->light)[0x2c / 4];
+            camera->farclip = cam->light->view._23;
             camera->cnearclip = 1.0f;
-            camera->cfarclip = ((float *)cam->light)[0x2c / 4];
+            camera->cfarclip = cam->light->view._23;
             camera->portalnearclip = 0.0f;
             camera->scale.x = 1.0f;
             camera->scale.y = 1.0f;

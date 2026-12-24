@@ -58,14 +58,6 @@ struct LOSLOCATOR {
     char name[16];
     NUVEC pos;
 };
-struct AISYS_s {
-    char pad_000[0xc];
-    LOSPATHSYS *aipathsys;
-    int ncreatures;
-    AICREATURE *creatures;
-    char pad_018[0x137a - 0x18];
-    unsigned short done_reset : 1;
-};
 
 extern "C" int sprintf(char *buffer, const char *format, ...);
 
@@ -412,7 +404,7 @@ int CreatureSwitch::GetState() {
             }
         }
     } else if (Message != NULL) {
-        v = (int)*(float *)((char *)Message + 0x28);
+        v = (int)Message->val;
     } else if (Shootable != NULL) {
         v = Shootable->Active != 0;
     } else if (Puzzle != NULL) {

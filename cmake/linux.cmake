@@ -21,9 +21,9 @@ set(BH_LINUX_LANG_FLAGS
   # SSE2 scalar float, as the clang-cl build (both clang builds round alike; plain x87 keeps
   # 80-bit intermediates, unlike either Windows build).
   -march=pentium4 -mfpmath=sse
-  # No PIC: the __asm blocks addressed globals absolutely (text relocations otherwise). They are C
-  # here now (docs/64bit.md 3.1); dropping this changes every object and is not tested yet.
-  -fno-pic
+  # Position-independent, clang's default on Linux (-fPIE, and -pie at the link): the -fno-pic and
+  # -no-pie that were here served the __asm blocks, which addressed globals absolutely; they are C
+  # in this build since step 3 of docs/64bit.md (dropped in s64c, 64bit.md 3.1).
   # C89 as cl 7.1's C (gnu89: a non-static inline function is also an external definition, as
   # cl keeps one for other files). C++14 as the clang-cl build (its default): the source compiles
   # as both.
@@ -129,7 +129,7 @@ file(GLOB BH_DX9_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/bhdx9/wine/*.c" "${BH_POR
 add_library(bh_dx9 OBJECT ${BH_DX9_SOURCES})
 target_include_directories(bh_dx9 PRIVATE "${BH_PORT}/bhdx9/include" "${BH_PORT}/bhdx9/wine"
                            "${BH_DXVK_PREFIX}/include/dxvk" "${BH_VKD3D_PREFIX}/include")
-target_compile_options(bh_dx9 PRIVATE -O2 -g -std=gnu11 -fno-pic -march=pentium4 -mfpmath=sse -fwrapv
+target_compile_options(bh_dx9 PRIVATE -O2 -g -std=gnu11 -march=pentium4 -mfpmath=sse -fwrapv
                        -fno-strict-aliasing "SHELL:-include \"${BH_PORT}/bhdx9/include/bhdx9_wine.h\""
                        -Wall -Wno-unused-parameter -Wno-missing-declarations -Wno-pragma-pack
                        -Wno-unused-but-set-variable -Wno-unused-variable)
@@ -189,7 +189,7 @@ include("${BH_PORT}/alternatename.cmake")
 # __real_main.
 # --no-dependent-libraries: the source's #pragma comment(lib, "dsound.lib") and the like name
 # Windows libraries (ELF keeps them in .deplibs, which lld would look for).
-target_link_options(bionicle PRIVATE -no-pie -Wl,--wrap=main -Wl,--no-dependent-libraries -Wl,--error-limit=0
+target_link_options(bionicle PRIVATE -Wl,--wrap=main -Wl,--no-dependent-libraries -Wl,--error-limit=0
                     ${BH_ALTERNATENAME_LINK_FLAGS}
                     "-Wl,-Map,${CMAKE_BINARY_DIR}/bionicle.map")
 # SDL3, DXVK and FFmpeg by their own folders (run path), and everything they load at run time (the Vulkan

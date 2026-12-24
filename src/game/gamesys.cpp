@@ -363,7 +363,7 @@ void GameSystem::LoadLoadingScreen(char **FileName, NUMTL **p_Mtl, int *TexIds, 
         }
         if (TexIds[i] != 0) {
             Mtl = NuMtlCreate(1);
-            *(unsigned int *)((char *)Mtl + 0x40) = (*(unsigned int *)((char *)Mtl + 0x40) & 0x801eeff1) | 0x12e001;
+            *(unsigned int *)&Mtl->attrib = (*(unsigned int *)&Mtl->attrib & 0x801eeff1) | 0x12e001;
             Mtl->tid = (short)TexIds[i];
             NuMtlUpdate(Mtl);
             p_Mtl[i] = Mtl;
@@ -2329,7 +2329,7 @@ void GameSystem::MonitorHardwareTRC(NUPAD *JPad) {
 
 // FUNCTION: BIONICLE 0x450a80
 void GameSystem::Process() {
-    PcInput_SetKeyboardUiOverride((Field3c0 != 0 || (DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 8) != 0)) ? 1 : 0);
+    PcInput_SetKeyboardUiOverride((Field3c0 != 0 || (DAT_0064dc44 != NULL && ((FrontEnd *)DAT_0064dc44)->ShopRoom.bit3 != 0)) ? 1 : 0);
     if (Game.GenFlags[0xa8] != 0 && Game.LevelTime > 2.0f && DAT_0064dc44 == NULL) {
         Game.GenFlags[0x4b] = 1;
     }
@@ -2873,7 +2873,7 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
         GamePad->ActivateGoldMode = Pad[0]->paddata_db >> 7;
         GamePad->SpecialAbility = Pad[0]->paddata >> 5;
         GamePad->SpecialAbilityDB = Pad[0]->paddata_db >> 5;
-        GamePad->DebugRun = GameDebug.Enabled != 0 && (Pad[0]->paddata & 0x4000) != 0 && !(DAT_0064dc44 != NULL && (((char *)DAT_0064dc44)[0x3a8] & 1) != 0);
+        GamePad->DebugRun = GameDebug.Enabled != 0 && (Pad[0]->paddata & 0x4000) != 0 && !(DAT_0064dc44 != NULL && ((FrontEnd *)DAT_0064dc44)->ShopRoom.bActive != 0);
         GamePad->AlterZoom = 0;
         GamePad->MenuActivate = Pad[0]->paddata_db >> 6;
         GamePad->MenuCancel = Pad[0]->paddata_db >> 4;
@@ -3258,7 +3258,7 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
         ((void (*)(int, int))NuEmptyFolded)(0, 0);
     }
     if (1 == DemoPan && GenFlags[0x2c] == 0) {
-        if ((*(unsigned int *)((char *)GamePad + 0x3c) & 0x2000000) != 0 || TheProfile.BlockingMenuInProgress() != 0) {
+        if (GamePad->AnyButtonPressed != 0 || TheProfile.BlockingMenuInProgress() != 0) {
             AttractTimer = 0.0f;
         }
         if (DemoPanScreenWindow4 != NULL && WINDOW_ACTIVE(DemoPanScreenWindow4)) {
@@ -3291,7 +3291,7 @@ void GameSystem::Process(gamepad_s *GamePad, NUPAD **Pad, int Val) {
                 DemoPan = 0;
             }
         }
-    } else if (DemoPan == 3 && (ProcessTimer(InfoScreenTimer) != 0 || (*(unsigned int *)((char *)GamePad + 0x3c) & 0x1000) != 0)) {
+    } else if (DemoPan == 3 && (ProcessTimer(InfoScreenTimer) != 0 || GamePad->MenuCancel != 0)) {
         if (Game.GenFlags[0x2c] != 0) {
             InfoScreenWindow->Activate(0);
             InfoScreenWindow = NULL;

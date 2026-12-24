@@ -317,7 +317,10 @@ struct Creature {
     /* 0x0b4 */ struct nulistlnk_s *ai_aiactionlnk; /* an AIACTION (its link is first) */
     char pad_0b8[0xbc - 0xb8];
     /* 0x0bc */ float ai_scriptparams[4];
-    char pad_0cc[0x158 - 0xcc];
+    char pad_0cc[0x120 - 0xcc];
+    /* 0x120 */ NUVEC ai_action_pos; /* ai.processor.action_pos: the action's position, or three of its
+                                      * parameters (Roodaka's jump start, delay and end) */
+    char pad_12c[0x158 - 0x12c];
     /* The AI packet's (AIPACKET) tail, from 0xa8 (ai_base_aiscript is its processor's). */
     /* 0x158 */ void *ai_apiobj;
     /* 0x15c */ void *ai_nearest_opponent;
@@ -714,6 +717,11 @@ typedef char CreatureCheck_AnimTurn[(int)&((Creature *)0)->AnimTurn == 0x86c ? 1
 typedef char CreatureCheck_TargetMtx[(int)&((Creature *)0)->TargetMtx == 0x8e0 ? 1 : -1];
 typedef char CreatureCheck_HitTargets[(int)&((Creature *)0)->HitTargets == 0x920 ? 1 : -1];
 typedef char CreatureCheck_pathpos[(int)&((Creature *)0)->ai_pathpos == 0x204 ? 1 : -1];
+#ifdef __clang__
+/* Checks of fields named for the 64-bit port (docs/64bit.md 3.2), for the clang builds only: under cl 7.1 a
+ * new typedef here changed MapRoomStuff::Initialise (frontend.cpp: two loads in the other order). */
+typedef char CreatureCheck_action_pos[(int)&((Creature *)0)->ai_action_pos == 0x120 ? 1 : -1];
+#endif
 typedef char CreatureCheck_TargetFlyingHeight[(int)&((Creature *)0)->TargetFlyingHeight == 0xd94 ? 1 : -1];
 typedef char CreatureCheck_AttackPos[(int)&((Creature *)0)->AttackPos == 0xd60 ? 1 : -1];
 typedef char CreatureCheck_JumpRatio[(int)&((Creature *)0)->JumpRatio == 0xd7c ? 1 : -1];

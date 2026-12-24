@@ -1,6 +1,7 @@
 #include "profile.h"
 #include "pickup.h"
 #include "gamesys.h"
+#include "frontend.h"
 #include "support.h"
 #include "folded.h"
 #include "gui/guimaker/guimaker.h"
@@ -1403,7 +1404,7 @@ void Profile::NewGame() {
     Game.NumLevelsUnlocked = 0;
     Game.PirakaUnlocked = -1;
     if (DAT_0064dc44 != NULL) {
-        DAT_0064dc44[0x2f6c / 4] = 1;
+        ((FrontEnd *)DAT_0064dc44)->NewSessionStart = 1;
     }
     for (i = 0; i < 6; i++) {
         ToaStrengthLevel[i] = 0;
@@ -2201,7 +2202,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
             AwaitingLoading = 1;
             SaveLoadInProgress = 3;
         }
-        if ((DAT_0064dc44 != NULL && DAT_0064dc44[0x3010 / 4] == 1 && Game.LevelTime > 1.0f) || Game.Field5d4 != 0) {
+        if ((DAT_0064dc44 != NULL && ((FrontEnd *)DAT_0064dc44)->FlushedPending == 1 && Game.LevelTime > 1.0f) || Game.Field5d4 != 0) {
             if (theCutSceneManager != NULL && theCutSceneManager->Func_405800() != 0) {
                 SaveTimer = 3.0f;
             }
@@ -2265,7 +2266,7 @@ void Profile::ProcessHardware(NUPAD *Pad) {
             Game.NumLevelsUnlocked = 0;
             Game.PirakaUnlocked = -1;
             if (DAT_0064dc44 != NULL) {
-                DAT_0064dc44[0x2f6c / 4] = 1;
+                ((FrontEnd *)DAT_0064dc44)->NewSessionStart = 1;
             }
             AwaitingLoading = 0;
             Game.ReadyToPlay();

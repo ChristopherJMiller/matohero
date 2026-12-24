@@ -40,9 +40,18 @@ typedef struct nufilepakitem_s {
     int size;
     int align;
     NUFILEPAKITEMATTR attrib;
+#ifdef __clang__
+    /* never used: 32-bit slots, as in the file, on every target (docs/64bit.md 5, step 5) */
+    unsigned int PreMove;
+    unsigned int PostMove;
+#else
     NuFilePakMemMoveFn *PreMove;
     NuFilePakMemMoveFn *PostMove;
+#endif
 } NUFILEPAKITEM;
+#ifdef __clang__
+typedef char check_NUFILEPAKITEM[sizeof(NUFILEPAKITEM) == 0x1c ? 1 : -1];
+#endif
 
 typedef enum {
     NUFILEPAK_ERROR_NONE = 0,

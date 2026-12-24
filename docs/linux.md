@@ -328,9 +328,9 @@ byte-identical apart from line numbers in their debug records.
   creaturemgr.cpp, levelmgr.cpp, pickup.cpp, AmbSounds.cpp, ...): mostly the inlined SSE `VuVec::Magnitude`
   sequence (`movaps; mulps; shufps; addss; movhlps; sqrtss`), plus cpuid.cpp and nurndr.c:1328. clang takes
   MSVC-style blocks with `-fms-extensions` on Linux i686 too, not on 64-bit or ARM. They address globals
-  absolutely, so the game compiles `-fno-pic` and links `-no-pie`. Since s64b (2026-12-24) every block is
-  cl's only and the clang builds compile C for it (docs/64bit.md 3.1, `tools/asmeq.py`); `-fno-pic` and
-  `-no-pie` stay until a change that drops them is tested.
+  absolutely, so the game compiled `-fno-pic` and linked `-no-pie`. Since s64b (2026-12-24) every block is
+  cl's only and the clang builds compile C for it (docs/64bit.md 3.1, `tools/asmeq.py`), and since s64c the
+  Linux build is position-independent (clang's default: `-fPIE`, a PIE exe; 64bit.md 3.1).
 - 20 `#pragma comment(linker, "/alternatename:...")` in 8 files. ELF linkers ignore them; L0 does them at
   link time with no source change (port/alternatename.cmake). nurndr.c's `_cpu_sse=?cpu_sse@@3HA` and
   `_pc_hw_feature_8` need nothing (Itanium doesn't mangle namespace-scope variables). 12 (10 symbols) are
@@ -1324,14 +1324,14 @@ ninja -C build-linux -j4          # build-linux/bionicle (ELF i386), bionicle.ma
   fetched. libstdc++ is gcc's i686 runtime.
 - Language flags, both for the game and the port: `-fms-extensions` (asm blocks, `__int64`,
   `__declspec`), `-fwrapv -fno-delete-null-pointer-checks -fno-strict-aliasing -fno-threadsafe-statics`,
-  `-march=pentium4 -mfpmath=sse`, `-fno-pic`, `-std=gnu89` (a non-static C `inline` is an external
+  `-march=pentium4 -mfpmath=sse`, `-std=gnu89` (a non-static C `inline` is an external
   definition, as cl keeps one) and `-std=gnu++14 -fno-rtti`. **Not `-fms-compatibility`:** on Linux it
   leaves `__GNUC__` undefined, and glibc's headers then fail (`__extern_always_inline`; 212 TUs in the
   first pass). Nothing turned out to need it. GenWeapon.cpp's gotos got a block (1.12), and the shader
   manager's view casts that failed clang1's pass compile without it.
 - The game only: `-malign-double -mms-bitfields` (4.3), the clang-cl build's warning downgrades, and
   `-include port/include/bh-linux.h`.
-- Link: `-no-pie -Wl,--wrap=main -Wl,--no-dependent-libraries`, port/alternatename.cmake's `--defsym`s,
+- Link: `-Wl,--wrap=main -Wl,--no-dependent-libraries` (a PIE since s64c), port/alternatename.cmake's `--defsym`s,
   `-lm -lpthread -ldl`. The pools' extents come from `tools/pools.py --header` (force-included; L0 linked
   `tools/pools.py --elf`'s rests with port/linux.ld, replaced by clang2), and the blobs from tools/blobs.py,
   as in the other builds.

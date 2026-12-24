@@ -4,6 +4,7 @@
 /* Only for game files that do not include gameapi/ai/aisys/aisys.h (creature.cpp,
  * creaturemgr.cpp): the full types clash with these names. */
 #include "nutypes.h"
+#include "nulist.h"
 
 /* The AI system's creature list entry (gameapi/ai/aisys's AICREATURE, 0xa4 bytes; that
  * header can't be included next to the game headers' forward declarations). The PC's has
@@ -54,7 +55,9 @@ struct AIPATHNODE_s {
     /* 0x18 */ float miny;
     char pad_1c[4];
     /* 0x20 */ float maxy;
-    char pad_24[0x58 - 0x24];
+    char pad_24[0x29 - 0x24];
+    /* 0x29 */ unsigned char appflags; /* bit 1: out of the player's line of sight */
+    char pad_2a[0x58 - 0x2a];
 };
 
 /* A connection of two nodes (AIPATHCNX): the node indices at 0x10. */
@@ -84,6 +87,56 @@ struct AIPATHINFO_s {
     unsigned short narrow_path : 1;
     /* 0x10 */ float dist;
     /* 0x14 */ float width;
+};
+
+/* More of the AI system's types (gameapi/ai/aisys/aisys.h), their leading fields as far as creature.cpp,
+ * creaturemgr.cpp, levelmgr.cpp and player.cpp read them. */
+struct AISTATE_s {
+    NULISTLNK lnk;
+    NULISTHDR conditions;
+    NULISTHDR actions;
+    /* 0x18 */ char *name;
+};
+struct AISCRIPTACTIONDEF_s {
+    /* 0x00 */ char *name;
+};
+struct AIACTION_s {
+    NULISTLNK lnk;
+    char **params;
+    int nparams;
+    /* 0x10 */ AISCRIPTACTIONDEF_s *actiondef;
+};
+struct AIGROUP_s {
+    /* 0x00 */ void *leader; /* APIOBJECT * */
+    /* 0x04 */ short rotspeed;
+    /* 0x06 */ unsigned char nrows;
+    /* 0x07 */ unsigned char nmembers;
+    /* 0x08 */ unsigned char nacross;
+    unsigned char pad[3];
+    /* 0x0c */ void *members[16]; /* APIOBJECT * */
+    /* 0x4c */ int alive; /* a bit per member */
+};
+/* A creature's AI packet (aisys.h's AIPACKET): the path it is on. */
+struct AIPACKET_s {
+    char pad_000[0x144];
+    /* 0x144 */ AIPATHINFO_s pathinfo;
+    /* 0x15c */ NUVEC pathpos;
+};
+/* The AI system (aisys.h's AISYS): its path system, its creature list and the reset flag. */
+struct LOSPATHSYS; /* creaturemgr.cpp's view of aisys.h's AIPATHSYS */
+struct AISYS_s {
+    char pad_000[0xc];
+    /* 0x00c */ LOSPATHSYS *aipathsys;
+    /* 0x010 */ int ncreatures;
+    /* 0x014 */ AICREATURE *creatures;
+    char pad_018[0x137a - 0x18];
+    /* 0x137a */ unsigned short done_reset : 1;
+};
+/* A named value the scripts and the game pass to each other (aisys.h's AIMESSAGE_s). */
+struct AIMESSAGE {
+    NULISTLNK lnk;
+    char name[32];
+    /* 0x28 */ float val;
 };
 
 #endif

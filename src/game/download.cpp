@@ -65,11 +65,9 @@ extern CreatureData CData;
 int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End);
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
 #define CURLEV ((leveldata_s *)DAT_006509e8)
-/* creaturedata_s members lev.h keeps in its padding. */
+/* creaturedata_s::LoadType, raw for ProcessEvenWhenPaused: written as the field in all of this file's
+ * uses, cl 7.1 compiles SpineResidentManager::ProcessLink with two loads in the other order (64bit.md 3.2). */
 #define CD_LOADTYPE(c) (*(int *)((char *)(c) + 0x568))
-#define CD_MEMSTART(c) (*(int *)((char *)(c) + 0x780))
-#define CD_MEMEND(c) (*(int *)((char *)(c) + 0x784))
-#define CD_ISBOSSMASK(c) (*(int *)((char *)(c) + 0x2ac))
 /* The name of a chardef (its text is the PC's own buffer). */
 #define CHARDEF_NAME(cd) ((char *)(cd)->text_base + (cd)->name)
 /* Every material of a loaded body is drawn late and opaque-sorted. */
@@ -1142,11 +1140,11 @@ void CharacterResidentManager::InitialiseOnce(VARIPTR *Buffer, VARIPTR End, Down
 void CharacterResidentManager::BgProcStandard(DOWNLOADINFO *Info) {
     creaturedata_s *c = (creaturedata_s *)Info->BGParamA;
 
-    CD_MEMSTART(c) = BufferPntr.intaddr;
+    c->MemStart.intaddr = BufferPntr.intaddr;
     charbaseInitCharDef(c->CharDef, &BufferPntr, BufferEnd, NULL);
-    CD_MEMEND(c) = BufferPntr.intaddr;
+    c->MemEnd.intaddr = BufferPntr.intaddr;
     CData.FixUpCreatureData(c);
-    CD_LOADTYPE(c) = 2;
+    c->LoadType = 2;
 }
 
 // FUNCTION: BIONICLE 0x423e10
@@ -1164,7 +1162,7 @@ void CharacterResidentManager::BgProcPermanent(DOWNLOADINFO *Info) {
         p->MaxMemUsed = Used;
     }
     CData.FixUpCreatureData(p->NewCData);
-    CD_LOADTYPE(p->CData) = 3;
+    p->CData->LoadType = 3;
     p->Blocked = 0;
 }
 
@@ -1187,20 +1185,20 @@ void CharacterResidentManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VA
     for (i = 0; i < NumNow; i++) {
 #define LC CURLEV->LevelChars[i]
         Game.MemWatchStart(CHARDEF_NAME(LC->CharDef));
-        CD_MEMSTART(LC) = DAT_0064ecd0->intaddr;
+        LC->MemStart.intaddr = DAT_0064ecd0->intaddr;
         if (LC->DiffRemapIndxA == -1) {
             charbaseInitCharDef(LC->CharDef, DAT_0064ecd0, *(VARIPTR *)&DAT_0064eccc, NULL);
-            if (BossMaskCharDef == NULL && CD_ISBOSSMASK(LC) != 0) {
+            if (BossMaskCharDef == NULL && LC->IsBossMask != 0) {
                 BossMaskCharDef = LC->CharDef;
             }
         }
-        CD_MEMEND(LC) = DAT_0064ecd0->intaddr;
-        CD_LOADTYPE(LC) = 3;
+        LC->MemEnd.intaddr = DAT_0064ecd0->intaddr;
+        LC->LoadType = 3;
         Game.MemWatchStop();
 #undef LC
     }
     for (i = NumNow; i < CURLEV->NumLevelChars; i++) {
-        CD_LOADTYPE(CURLEV->LevelChars[i]) = 0;
+        CURLEV->LevelChars[i]->LoadType = 0;
     }
 }
 
@@ -4172,11 +4170,11 @@ void ToyResidentManager::DieExplode(int Slot, int FullBodyExplosion) {
             MtxMul(&Mtx, &HeadPositionMtx[0], &DrawMtx);
             PartVec = *(VuVec *)&Mtx.m[3][0];
             Key = -1;
-            DetonatePartId = TheEffectsManager->GetPartDebris(*(char **)((char *)CharAttrib + 0x688));
+            DetonatePartId = TheEffectsManager->GetPartDebris(CharAttrib->HeadExplosionPartName);
             if (DetonatePartId != -1) {
                 TheEffectsManager->AddPartDebris(DetonatePartId, &PartVec);
             }
-            DetonateParticleId = LookupDebrisEffectPage(*(char **)((char *)CharAttrib + 0x68c), 0);
+            DetonateParticleId = LookupDebrisEffectPage(CharAttrib->HeadExplosionParticleName, 0);
             if (DetonateParticleId != -1) {
                 AddFiniteShotDebrisEffect(&Key, DetonateParticleId, (NUVEC *)&PartVec, 1);
             }

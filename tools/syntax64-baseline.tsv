@@ -15,7 +15,7 @@ src/game/GenWeapon.cpp	1	1
 src/game/GuiGame.cpp	3	3
 src/game/creature.cpp	2	2
 src/game/cutscn.cpp	3	3
-src/game/download.cpp	21	20
+src/game/download.cpp	17	16
 src/game/editor.h	1	1
 src/game/frontend.cpp	5	5
 src/game/gameai.cpp	7	5
@@ -26,7 +26,7 @@ src/game/jiggy.cpp	3	3
 src/game/levelmgr.cpp	3	3
 src/game/main.cpp	3	3
 src/game/pickup.cpp	2	1
-src/game/player.cpp	15	15
+src/game/player.cpp	14	14
 src/game/radar.cpp	2	2
 src/game/readcfg.cpp	2	2
 src/game/scenemgr.cpp	1	1
@@ -66,7 +66,7 @@ src/nu2api/nu3d/pc/nushadermanager_gen.cpp	5	3
 src/nu2api/nu3d/pc/nutex.c	3	3
 src/nu2api/nu3d/pc/shader_compiler.cpp	3	3
 src/nu2api/nu3d/pc/shader_hlsl.cpp	1	1
-src/nu2api/nucore/nufile.c	4	4
+src/nu2api/nucore/nufile.c	3	3
 src/nu2api/nucore/nuheap.c	1	1
 src/nu2api/nucore/numem.c	1	1
 src/nu2api/nucore/nuptrblock.c	2	2

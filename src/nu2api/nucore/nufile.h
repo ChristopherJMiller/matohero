@@ -79,7 +79,11 @@ typedef struct nudatinfo_s {
 typedef struct nudfnode_s {
     short childix;
     short sibix;
+#ifdef __clang__
+    int txt; /* the name: an offset into the leaf names, as in the file (NUDFNODE_TXT) */
+#else
     char *txt;
+#endif
 } NUDFNODE;
 
 typedef struct nuiffhdr_s {
@@ -115,6 +119,21 @@ typedef struct nudathdr_s {
     char *name;
     int pos;
 } NUDATHDR;
+
+/* A .dat tree node's name (docs/64bit.md 5, step 5's first loader). The original turns the names'
+ * offsets into pointers once the index is read (NuDatOpenEx); the port builds keep the offsets, so a
+ * node is the file's 8 bytes on every target, and add the leaf names' address where a name is read.
+ * NUDAT_LOADED: the port builds' check of a loaded index (BH_DAT_CHECK, nufile.c). */
+#ifdef __clang__
+#define NUDFNODE_TXT(ndh, ix) ((ix) == 0 ? (char *)NULL : (ndh)->leafnames + (ndh)->filetree[ix].txt)
+#define NUDFNODE_FIX(ndh, ix, base) ((void)0)
+#define NUDAT_LOADED(ndh) NuDatCheckIndex(ndh)
+void NuDatCheckIndex(NUDATHDR *ndh);
+#else
+#define NUDFNODE_TXT(ndh, ix) ((ndh)->filetree[ix].txt)
+#define NUDFNODE_FIX(ndh, ix, base) ((ndh)->filetree[ix].txt += (int)(base))
+#define NUDAT_LOADED(ndh)
+#endif
 
 typedef struct nudatfile_s {
     NUDATHDR *ndh;

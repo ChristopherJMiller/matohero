@@ -402,7 +402,7 @@ int NuDatFileFindTree(NUDATHDR *ndh, char *fname) {
         *slash = '\0';
     }
     do {
-        if (NuStrICmp(ndh->filetree[pix].txt, n) == 0) {
+        if (NuStrICmp(NUDFNODE_TXT(ndh, pix), n) == 0) {
             if (slash == NULL) {
                 if (ndh->filetree[pix].childix > 0) {
                     return -1;
@@ -1254,13 +1254,13 @@ NUDATHDR *NuDatOpenEx(char *fname, VARIPTR *buff, int *req, short openmode) {
         ndh->leafnamesize = *hdr.s32++;
         ndh->leafnames = hdr.s8;
         for (n = 0; n < ndh->treecnt; n++) {
-            ndh->filetree[n].txt += (int)hdr.s8;
+            NUDFNODE_FIX(ndh, n, hdr.s8);
         }
-        ndh->filetree[0].txt = NULL;
+        ndh->filetree[0].txt = 0;
         ndh->dfhandle = 0;
         ndh->fh = fh;
         ndh->openmode = openmode;
-        ndh->pos = 0;
+        ndh->pos = 0; NUDAT_LOADED(ndh);
         if (datsys_offset) {
             for (n = 0; n < ndh->nfiles; n++) {
                 ndh->finfo[n].foffset += datsys_offset;
@@ -1419,3 +1419,84 @@ int NuFileLoadBufferVP(char *fname, VARIPTR *ptr, VARIPTR *end) {
     ptr->intaddr += size;
     return size;
 }
+
+#ifdef __clang__
+/* BH_DAT_CHECK=FILE (the port builds; docs/64bit.md 5): each .dat index opened is checked against the
+ * in-place load and dumped to FILE. The original's fix-up is applied to a copy of the tree (each name
+ * the field's value plus the leaf names' address, the root's NULL), and every node's name must be the
+ * same pointer as NUDFNODE_TXT's; then every file's path, rebuilt from the tree, must find its own
+ * index through NuDatFileFindTree. */
+#include <stdlib.h>
+
+static int dat_check_paths(NUDATHDR *ndh, int ix, char *path, int len, FILE *f, int *files) {
+    int bad = 0;
+    int l;
+    char *name;
+
+    for (; ix > 0 && ix < ndh->treecnt; ix = ndh->filetree[ix].sibix) {
+        name = NUDFNODE_TXT(ndh, ix);
+        l = len + (len != 0) + (int)strlen(name);
+        if (l >= 255) {
+            fprintf(f, "LONG %s\\%s\n", path, name);
+            bad++;
+            continue;
+        }
+        sprintf(path + len, len != 0 ? "\\%s" : "%s", name);
+        if (ndh->filetree[ix].childix > 0) {
+            bad += dat_check_paths(ndh, ndh->filetree[ix].childix, path, l, f, files);
+        } else {
+            int found = NuDatFileFindTree(ndh, path);
+            (*files)++;
+            fprintf(f, "F %d %s\n", -ndh->filetree[ix].childix, path);
+            if (found != -ndh->filetree[ix].childix) {
+                fprintf(f, "LOOKUP %s: %d\n", path, found);
+                bad++;
+            }
+        }
+        path[len] = '\0';
+    }
+    return bad;
+}
+
+void NuDatCheckIndex(NUDATHDR *ndh) {
+    const char *out = getenv("BH_DAT_CHECK");
+    char **inplace;
+    char path[256];
+    FILE *f;
+    int n;
+    int same = 0;
+    int bad = 0;
+    int files = 0;
+
+    if (out == NULL || *out == '\0' || (f = fopen(out, "a")) == NULL) {
+        return;
+    }
+    fprintf(f, "# %s: ver %d, %d files, %d nodes, %d bytes of names\n", ndh->name, ndh->ver, ndh->nfiles,
+            ndh->treecnt, ndh->leafnamesize);
+    inplace = (char **)malloc((ndh->treecnt > 0 ? ndh->treecnt : 1) * sizeof(char *));
+    for (n = 0; n < ndh->treecnt; n++) {
+        inplace[n] = (char *)((bh_uintptr_t)(unsigned int)ndh->filetree[n].txt + (bh_uintptr_t)ndh->leafnames);
+    }
+    if (ndh->treecnt > 0) {
+        inplace[0] = NULL;
+    }
+    for (n = 0; n < ndh->treecnt; n++) {
+        char *name = NUDFNODE_TXT(ndh, n);
+        fprintf(f, "N %d %d %d %s\n", n, ndh->filetree[n].childix, ndh->filetree[n].sibix, name != NULL ? name : "(root)");
+        if (name == inplace[n]) {
+            same++;
+        } else {
+            fprintf(f, "NAME %d: %p, in place %p\n", n, (void *)name, (void *)inplace[n]);
+            bad++;
+        }
+    }
+    free(inplace);
+    path[0] = '\0';
+    if (ndh->treecnt > 0) {
+        bad += dat_check_paths(ndh, ndh->filetree[0].childix, path, 0, f, &files);
+    }
+    fprintf(f, "# %s: %d names the same as in place, %d files found by path; %s (%d bad)\n", ndh->name, same, files,
+            bad == 0 ? "OK" : "FAIL", bad);
+    fclose(f);
+}
+#endif

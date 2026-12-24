@@ -59,6 +59,19 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-24: port objects may change when the code is provably equivalent ("equivalent code + runs").** From
+  64-bit step 4 on, a change for the port builds may alter their objects (operand order, a merged pure call,
+  register choice, a widened load whose extra bits are unused) when each difference is shown to be the same
+  behaviour, listed with why, and the smoke route and the reference replays stay identical. The MSVC output
+  stays byte-identical as always. *Status:* in force. [64bit.md](64bit.md) 3.2.
+- **2026-12-24: the C versions of the inline asm may differ from the asm in NaN payloads** (the only difference
+  `tools/asmeq.py` found on 1.8 million inputs). *Status:* accepted. [64bit.md](64bit.md).
+- **2026-12-24: the four out-of-bounds reads give the original's values in the port builds,** each through an
+  explicit lookup (a negative music volume, `MenuInfo[-1]`, the shader lexer's negative indices,
+  `PCSetQualityLevel` past its tables). The music volume's lookup covers the range the game reaches; beyond it the
+  port takes 0, which is also what the original reads there in most cases. Unreferenced exe data such a lookup
+  needs comes from the player's exe at build time like the other blobs (`pc_quality_after`), not from the source.
+  *Status:* in force. [linux.md](linux.md) 1.22.
 - **2026-12-24: the port builds fix the game's own level-change race.** The original can store a stale
   background-job pointer and wait for it for ever at the next level change (a black screen). The port
   builds carry a fix behind a seam (the MSVC build keeps the original's code); tests of the original under

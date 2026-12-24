@@ -38,12 +38,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HARNESS = ROOT / "tools" / "asmeq"
 
-# cmake/linux.cmake's BH_LINUX_LANG_FLAGS and BH_GAME_FLAGS, as the game's objects are compiled.
+# cmake/linux.cmake's BH_LINUX_LANG_FLAGS and BH_GAME_FLAGS, as the game's objects are compiled
+# (position-independent, clang's default). The asm builds add ASM_FLAGS: the asm addresses globals
+# absolutely, which only links without PIC; the programs are linked -no-pie.
 FLAGS = ["-O2", "-fms-extensions", "-fwrapv", "-fno-delete-null-pointer-checks", "-fno-strict-aliasing",
-         "-fno-threadsafe-statics", "-march=pentium4", "-mfpmath=sse", "-fno-pic", "-malign-double",
+         "-fno-threadsafe-statics", "-march=pentium4", "-mfpmath=sse", "-malign-double",
          "-mms-bitfields", "-mno-implicit-float", "-Wno-ignored-pragmas", "-Wno-ignored-attributes",
          "-Wno-unknown-pragmas", "-Wno-incompatible-ms-struct", "-Wno-builtin-macro-redefined",
          "-include", str(ROOT / "port/include/bh-linux.h")]
+ASM_FLAGS = ["-fno-pic"]
 CFLAGS = ["-std=gnu89", "-Wno-error=implicit-function-declaration"]
 CXXFLAGS = ["-std=gnu++14", "-fno-rtti"]
 INCLUDES = [f"-I{ROOT / d}" for d in ("tools/asmeq", "src/gameapi/DynoSDK", "src/gameapi", "src/nu2api/nucore",
@@ -148,7 +151,7 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     (out / "pre_asm.h").write_text(PRE_ASM)
-    pre = ["-include", str(out / "pre_asm.h")]
+    pre = ASM_FLAGS + ["-include", str(out / "pre_asm.h")]
     results = []
     with open(out / "build.log", "w") as log:
         try:
@@ -168,7 +171,7 @@ def main():
                 results.append(compare("mag", a, b, 6, 5, lambda i: "magnitude"))
             if "xform" in only:
                 cut_xform(out)
-                for v, extra in (("c", cflags), ("asm", ["-DASMEQ_ASM"])):
+                for v, extra in (("c", cflags), ("asm", ASM_FLAGS + ["-DASMEQ_ASM"])):
                     run([cc] + base + CFLAGS + [f"-I{out}"] + extra + ["-c", HARNESS / "xform.c", "-o", out / f"xform_{v}.o"], log)
                     run([cc, "-no-pie", out / f"xform_{v}.o", "-o", out / f"xform_{v}"], log)
                 n = "1024" if args.quick else "8192"

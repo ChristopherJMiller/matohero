@@ -3436,11 +3436,11 @@ void GUIIcon::Draw(float sx, float sy, float sw, float sh, float angle, float px
     if (movie != NULL) {
         movie->visible = 1;
         if (movie->fmvmtl != NULL) {
-            mtl = *(void **)movie->fmvmtl;
-            u0 = ((float *)movie->fmvmtl)[3];
-            u1 = ((float *)movie->fmvmtl)[4];
-            v0 = ((float *)movie->fmvmtl)[1];
-            v1 = ((float *)movie->fmvmtl)[2];
+            mtl = ((NUFMVMTL *)movie->fmvmtl)->mtl;
+            u0 = ((NUFMVMTL *)movie->fmvmtl)->uv_left;
+            u1 = ((NUFMVMTL *)movie->fmvmtl)->uv_right;
+            v0 = ((NUFMVMTL *)movie->fmvmtl)->uv_top;
+            v1 = ((NUFMVMTL *)movie->fmvmtl)->uv_bottom;
         }
     }
     if (mtl == NULL && !theGuiMaker->editmode) {

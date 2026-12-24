@@ -6394,7 +6394,7 @@ void RadarManager::AddBlip(LEGOSTATIC *mask) {
         if (*(float *)((char *)DAT_00652cbc + 0x113c + mask->Type * 4) == 0.0f && show_all == 0) {
             return;
         }
-        if (prog != NULL && prog->Type == 1 && *(int *)((char *)prog->Task + 0x84) == mask->Type) {
+        if (prog != NULL && prog->Type == 1 && ((ABILITYTRIGGER *)prog->Task)->Type == mask->Type) {
             crit = 1;
         }
     }

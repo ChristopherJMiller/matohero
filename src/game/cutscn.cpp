@@ -190,7 +190,7 @@ int CutSceneManager::FixProxy(char *name, Creature *c) {
     for (p = &proxys[num_proxys]; p != &proxys[0];) {
         p--;
         if (NuStrICmp(p->name, name) == 0) {
-            if (*(int *)(*(char **)(*(char **)((char *)c + 0x20) + 0x560) + 0x1c) == 0) {
+            if (c->cdata->CharDef->obj == NULL) {
                 return 0;
             }
             p->c = c;

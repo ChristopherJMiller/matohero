@@ -435,13 +435,17 @@ tools/playgame stop --linux
   key press focuses it again (xdotool `windowfocus`). The exclusive mouse follows the pointer and
   puts it back in the window's middle near an edge (docs/linux.md 1.16), so `mouse rel` turns the
   camera without limit.
-- **Crashes:** the port prints the signal, the faulting address and a backtrace to game.log; when
-  the game dies of a signal the supervisor writes crash.txt with those addresses resolved by
-  `llvm-symbolizer` against the copy (it has its debug information), and `log`/`status` show it.
-  No core files (the limit is 0).
+- **Crashes:** the port prints the signal, the faulting address and a backtrace to game.log (the exe's
+  code addresses relative to where it loaded, since the Linux build is a PIE; a library's as
+  `name+offset`, port/shim/log.c); when the game dies of a signal the supervisor writes crash.txt with
+  the exe's addresses resolved by `llvm-symbolizer` against the copy (it has its debug
+  information), and `log`/`status` show it. No core files (the limit is 0).
 - **Frame rate:** game.log gets the event pump's rate every 30 s (`BH_FPS_LOG=30`: `frames:
   N/s`); the hub runs at 17-37 frames a second on lavapipe on a 12-core test machine (the menus' and
   movies' lines count their own loops).
+- **The `.dat` index check:** with `BH_DAT_CHECK=FILE` (passed through like the rest of the
+  environment) the port builds check each `.dat` index they open against the original's in-place load
+  and append a dump of it to FILE, ending `OK` or `FAIL` (docs/64bit.md 5, step 5).
 - **Timeline (idle machine):** the long Eidos/TT logo (57 s; Return skips it only in a window
   counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s; in `Movies/` since route1, as under Wine; the port also
   looks in `Movies/files_EFIGSD`, where older extractions left it), the legal screen, then the title

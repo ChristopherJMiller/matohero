@@ -1,4 +1,5 @@
 #include "levelmgr.h"
+#include "aicreat.h"
 #include "edshootable.h"
 #include "gamesys.h"
 #include "lev.h"
@@ -170,8 +171,6 @@ inline void *operator new(size_t, void *p) throw() {
 }
 #define LEV ((leveldata_s *)DAT_006509e8)
 #define GF(off) (Game.GenFlags[off])
-#define PL_I(off) (*(int *)((char *)DAT_00652cbc + (off)))
-#define PL_F(off) (*(float *)((char *)DAT_00652cbc + (off)))
 #define AISYS (*(void **)(DAT_0064dc80 + 0x1564))
 
 extern VuVecData v0m10;
@@ -510,10 +509,10 @@ int LevelManager::InsideAutoPickup(VuVec *Pos) {
         AutoPickupMessage = (AIMESSAGE *)CheckAIMessage(AISYS, "AutoPickup", NULL);
     }
     if (AutoPickupMessage != NULL) {
-        if (*(float *)((char *)AutoPickupMessage + 0x28) > 0.0f) {
+        if (AutoPickupMessage->val > 0.0f) {
             return 1;
         }
-        if (*(float *)((char *)AutoPickupMessage + 0x28) < 0.0f) {
+        if (AutoPickupMessage->val < 0.0f) {
             return 0;
         }
     }
@@ -1717,7 +1716,7 @@ PUZZLE *LevelManager::FindPuzzleByAccessId(int AccessId) {
 // FUNCTION: BIONICLE 0x474fb0
 int LevelManager::PuzzleSegmentNeedsButton(PUZZLESEGMENT *seg) {
     if (!seg->Automatic && !seg->NoPressButton) {
-        if (seg->ICut == NULL || (*(unsigned int *)((char *)seg->ICut + 0x88) & 2) == 0 || (*(unsigned int *)((char *)seg->ICut + 0x88) & 4) != 0) {
+        if (seg->ICut == NULL || !seg->ICut->is_playing || seg->ICut->is_paused) {
             return 1;
         }
         if (seg->SegColour != 7) {
@@ -3013,15 +3012,15 @@ void LevelManager::ProcessCheckpoints() {
     int i;
     CHECKPOINTDATA *NextCheck;
 
-    bContextBlocked = PL_I(0x1444);
+    bContextBlocked = DAT_00652cbc->InsideContext;
     if (bContextBlocked != 0 && CurrentContextMoveArea != NULL && CurrentContextMoveArea->Init->AllowCheckpoint != 0) {
         CurrentCheckpointAreaId = -1;
         bContextBlocked = 0;
     } else {
         CurrentCheckpointAreaId = -1;
     }
-    if (NumCheckpoints != 0 && bContextBlocked == 0 && (PL_I(0xf30) & 0x10000000) == 0 && PL_F(0x1480) == 0.0f &&
-        PL_F(0x12cc + DAT_00652cbc->CurrentCharacterSlot * 4) == 0.0f) {
+    if (NumCheckpoints != 0 && bContextBlocked == 0 && (DAT_00652cbc->Flags2 & 0x10000000) == 0 && DAT_00652cbc->DeathTime == 0.0f &&
+        DAT_00652cbc->CharacterDeathTime[DAT_00652cbc->CurrentCharacterSlot] == 0.0f) {
         for (i = 0; i < NumCheckpoints; i++) {
             NextCheck = &CheckpointData[i];
             if (InsideSpline(NextCheck->Bounds, &DAT_00652cbc->GetPos()) != 0) {
@@ -3045,7 +3044,7 @@ void LevelManager::ProcessCheckpoints() {
         m_RequestCheckPointWindow = 0;
         theGuiMaker->ActivateWindow("CheckPoint", 1);
         if (DAT_00652cbc != NULL) {
-            PlaySfxById(PL_I(0x1eb4), NULL);
+            PlaySfxById(DAT_00652cbc->SfxIdCheckpoint, NULL);
         }
     }
 }
@@ -3219,10 +3218,10 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
         if (Shootable->OriginalObj != NULL) {
             Obj = *Shootable->OriginalObj;
             if (Obj->Type == 3 && Impulse != NULL) {
-                /* The Rigid's body (Rigid isn't declared yet; its Body is at +0x10). */
-                (*(RigidBody **)((char *)Obj + 0x10))->WakeUp();
-                if ((*(RigidBody **)((char *)Obj + 0x10))->MyRigidMass != NULL) {
-                    (*(RigidBody **)((char *)Obj + 0x10))->MyRigidMass->ApplyImpulseForce(*Impulse);
+                /* The Rigid's body (Rigid::Body, +0x10). */
+                ((Rigid *)Obj)->Body->WakeUp();
+                if (((Rigid *)Obj)->Body->MyRigidMass != NULL) {
+                    ((Rigid *)Obj)->Body->MyRigidMass->ApplyImpulseForce(*Impulse);
                 }
             }
         }
@@ -3373,7 +3372,7 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
             Shootable->OriginalObj[i]->SetCollision(0);
             Obj = Shootable->OriginalObj[i];
             if (Obj->Type == 3) {
-                Body = *(RigidBody **)((char *)Obj + 0x10);
+                Body = ((Rigid *)Obj)->Body;
                 if (Body->InScene) {
                     DAT_0069a830->RemoveBody(Body);
                 }
@@ -3387,7 +3386,7 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
             Shootable->ReplacementObj[i]->SetCollision(1);
             Obj = Shootable->ReplacementObj[i];
             if (Obj->Type == 3) {
-                Body = *(RigidBody **)((char *)Obj + 0x10);
+                Body = ((Rigid *)Obj)->Body;
                 if (!Body->InScene) {
                     DAT_0069a830->AddBody(Body);
                 }
@@ -3597,7 +3596,7 @@ void LevelManager::ProcessAnimRotate() {
     if (DAT_00652cbc == NULL) {
         return;
     }
-    Vel = *(VuVec *)((char *)DAT_00652cbc + 0x1530);
+    Vel = *(VuVec *)DAT_00652cbc->CameraMtx.m[2];
     DAT_00651824 = DAT_00651828;
     DAT_00651828 = (float)NuAtan2D(Vel.x, Vel.z) * 0.0054931640625f;
     anim_rotate = (FRAMETIME * 180.0f - (DAT_00651828 - DAT_00651824)) + anim_rotate;
@@ -6316,8 +6315,8 @@ void LevelManager::PuzzleSegmentCompleted(PUZZLE *puzz, PUZZLESEGMENT *seg) {
         instNuGCutSceneReset(seg->ICut);
         seg->Completed = 0;
         if (seg->SegColour == 7) {
-            PL_I(0x1164) = 0;
-            PL_F(0x1338) = -0.1f;
+            DAT_00652cbc->GoldMode = 0;
+            DAT_00652cbc->CurrentLegoCount = -0.1f;
         }
     } else {
         if (seg->ResetToStage != 0) {
@@ -6344,8 +6343,8 @@ done:
         puzz->RepeatCount = i;
         puzz->NumRepeats = j + 1;
         if (seg->SegColour == 7) {
-            PL_I(0x1164) = 0;
-            PL_F(0x1338) = -0.1f;
+            DAT_00652cbc->GoldMode = 0;
+            DAT_00652cbc->CurrentLegoCount = -0.1f;
         }
         if (puzz->RepeatCount > 0) {
             puzz->RepeatCount--;
@@ -6887,7 +6886,7 @@ void LevelManager::ProcessShootable() {
             if (Data->Active != 0) {
                 Obj = NULL;
                 if (Data->OriginalObj != NULL && (Obj = Data->OriginalObj[0]) != NULL && Obj->Type == 3 &&
-                    (*(unsigned short *)(*(char **)((char *)Obj + 0x10) + 0x1e) & 2) != 0 && (*(unsigned short *)(*(char **)((char *)Obj + 0x10) + 0x1e) & 4) == 0) {
+                    ((Rigid *)Obj)->Body->InScene && !((Rigid *)Obj)->Body->Sleeping) {
                     ShootableUpdateMtx(Data, NULL);
                 }
                 active = 1;
@@ -7471,12 +7470,6 @@ SHOOTABLE *LevelManager::FindSplineGrowables(char *SplineName, SHOOTABLE *Data, 
  * FindShootable's register allocation. */
 
 extern int DAT_006517d4;
-/* The offsets of terrchar.cpp's COLLSPLINE that this file reads. */
-#define CS_FLAGS(s) (*(unsigned int *)((char *)(s) + 0x48))
-#define CS_SHOOTABLE(s) (*(SHOOTABLE **)((char *)(s) + 0x28))
-#define CS_PUZZLE(s) (*(PUZZLE **)((char *)(s) + 0x2c))
-#define CS_MESSAGE(s) (*(char **)((char *)(s) + 0x30))
-#define CS_MAX(s) ((VuVec *)((char *)(s) + 0x10))
 
 /* terrchar.cpp's box overlap test (the original's copy at 0x4a8e80, registers for arguments: the
  * original's linker folded this file's copy into terrchar.cpp's, so the two are the same code, with
@@ -7514,12 +7507,12 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
     if (DAT_006517d4 == 0) {
         if (Char->ClimbWallMode == 0) {
             for (i = 0; i < NumEdgeCollisionSplines; i++) {
-                if (EdgeCollisionSpline[i] != NULL && (!(CS_FLAGS(EdgeCollisionSpline[i]) & 2) || Char->WalkWaterMode == 0) && (!(CS_FLAGS(EdgeCollisionSpline[i]) & 8) || Char->WalkFireMode == 0) &&
-                    (!(CS_FLAGS(EdgeCollisionSpline[i]) & 4) || Char->WalkWaterMode != 0) && (!(CS_FLAGS(EdgeCollisionSpline[i]) & 0x10) || Char->WalkFireMode != 0) &&
-                    (CS_SHOOTABLE(EdgeCollisionSpline[i]) == NULL || CS_SHOOTABLE(EdgeCollisionSpline[i])->Active != 0) &&
-                    (CS_PUZZLE(EdgeCollisionSpline[i]) == NULL ||
-                     (((CS_FLAGS(EdgeCollisionSpline[i]) & 1) != 0 || IsPuzzleCompleted(CS_PUZZLE(EdgeCollisionSpline[i])) == 0) && ((CS_FLAGS(EdgeCollisionSpline[i]) & 1) == 0 || IsPuzzleCompleted(CS_PUZZLE(EdgeCollisionSpline[i])) != 0))) &&
-                    (CS_MESSAGE(EdgeCollisionSpline[i]) == NULL || *(float *)(CS_MESSAGE(EdgeCollisionSpline[i]) + 0x28) == 0.0f)) {
+                if (EdgeCollisionSpline[i] != NULL && (!EdgeCollisionSpline[i]->NotWater || Char->WalkWaterMode == 0) && (!EdgeCollisionSpline[i]->NotFire || Char->WalkFireMode == 0) &&
+                    (!EdgeCollisionSpline[i]->OnlyWater || Char->WalkWaterMode != 0) && (!EdgeCollisionSpline[i]->OnlyFire || Char->WalkFireMode != 0) &&
+                    (EdgeCollisionSpline[i]->Shootable == NULL || ((SHOOTABLE *)EdgeCollisionSpline[i]->Shootable)->Active != 0) &&
+                    (EdgeCollisionSpline[i]->Puzzle == NULL ||
+                     ((EdgeCollisionSpline[i]->PuzzleTurnOn || IsPuzzleCompleted((PUZZLE *)EdgeCollisionSpline[i]->Puzzle) == 0) && (!EdgeCollisionSpline[i]->PuzzleTurnOn || IsPuzzleCompleted((PUZZLE *)EdgeCollisionSpline[i]->Puzzle) != 0))) &&
+                    (EdgeCollisionSpline[i]->Message == NULL || ((AIMESSAGE *)EdgeCollisionSpline[i]->Message)->val == 0.0f)) {
                     Colour = 0xff00ff;
                     if (DebugEdgeCollisionSpline == EdgeCollisionSpline[i]) {
                         Colour = RandCol;
@@ -7528,7 +7521,7 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
                         Colour = 0xffff00;
                     }
                     AddTerrSegmentsFromSpline(EdgeCollisionSpline[i], Min, Max);
-                    if (Draw != 0 && BoxesOverlap(Min, CS_MAX(EdgeCollisionSpline[i]), Max, (VuVec *)EdgeCollisionSpline[i]) != 0) {
+                    if (Draw != 0 && BoxesOverlap(Min, &EdgeCollisionSpline[i]->Max, Max, &EdgeCollisionSpline[i]->Min) != 0) {
                         DrawSpline(EdgeCollisionSpline[i], 0.2f, Colour, Colour, 0, 3);
                     }
                 }
@@ -7554,7 +7547,7 @@ void LevelManager::AddEdgeCollisionToTerrSeg(VuVec *Min, VuVec *Max, TerrainChar
         }
         if (CurrentContextMoveArea != NULL && CurrentContextMoveArea->EdgeSpline != NULL) {
             AddTerrSegmentsFromSpline(CurrentContextMoveArea->EdgeSpline, Min, Max);
-            if (Draw != 0 && BoxesOverlap(Min, CS_MAX(CurrentContextMoveArea->EdgeSpline), Max, (VuVec *)CurrentContextMoveArea->EdgeSpline) != 0) {
+            if (Draw != 0 && BoxesOverlap(Min, &CurrentContextMoveArea->EdgeSpline->Max, Max, &CurrentContextMoveArea->EdgeSpline->Min) != 0) {
                 Colour = DebugEdgeCollisionSpline == CurrentContextMoveArea->EdgeSpline ? RandCol : 0xffff00;
                 DrawSpline(CurrentContextMoveArea->EdgeSpline, 0.2f, Colour, 0xffff00, 0, 2);
             }

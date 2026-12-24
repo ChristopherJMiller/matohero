@@ -430,7 +430,7 @@ void Creature::MagnetiseToPoint(VuMtx *Mtx) {
     Magnetised = 1;
     TERRCHAR(this).OnGround = 1;
     if (m_IsPlayer != 0 && WasMagnetised != 0) {
-        int a = NuAtan2D(*(float *)((char *)DAT_00652cbc + 0x14f0), *(float *)((char *)DAT_00652cbc + 0x14f8));
+        int a = NuAtan2D(DAT_00652cbc->WasMagnetisedMtx.m[2][0], DAT_00652cbc->WasMagnetisedMtx.m[2][2]);
         int b = NuAtan2D(Mtx->m[2][0], Mtx->m[2][2]);
         NuMtxPreRotateY((NUMTX *)&TERRCHAR(this).Mtx, (short)(b - a));
     }
@@ -627,7 +627,7 @@ void Creature::UpdateShield() {
         }
         if (ShieldVfxHandle >= 0) {
             if (Opponent != NULL) {
-                float *om = *(float **)((char *)Opponent + 0x8b0);
+                float *om = (float *)((TargetInfo *)Opponent->Target)->Mtx;
                 to_opponent = *(VuVec *)(om + 12);
                 to_opponent.x = to_opponent.x - MTXPOS(TargetMtx).x;
                 to_opponent.z = to_opponent.z - MTXPOS(TargetMtx).z;
@@ -671,7 +671,7 @@ void Creature::ProcessAi() {
                 AISysProcessCharacter(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, (char *)this + 0xa8, 1, FRAMETIME, 1, 1);
                 UpdateHiddenNode();
                 ChooseOpponent();
-                if ((*(unsigned char *)((char *)this + 0x1fa) & 1) == 0) {
+                if (((AIPATHINFO_s *)ai_pathinfo)->onpath == 0) {
                     OffPathTime = FRAMETIME + OffPathTime;
                 } else {
                     OffPathTime = 0.0f;
@@ -1586,7 +1586,7 @@ void Creature::PoiObject(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
         m = *(VuMtx *)lmtx;
         VuMtxMul(&m, &m, &RenderMtx);
         if (Opponent != NULL) {
-            VuVec dir = *(VuVec *)((char *)Opponent + 0x6d0) - *(VuVec *)(m.m[3]);
+            VuVec dir = Opponent->GetPos() - *(VuVec *)(m.m[3]);
             NuVecNorm((NUVEC *)&dir, (NUVEC *)&dir);
             dir.w = 1.0f;
             NuMtxAlignZ((NUMTX *)&m, (NUVEC *)&dir);
@@ -1684,7 +1684,7 @@ void Creature::PoiAttack(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
 // FUNCTION: BIONICLE 0x4063e0
 void Creature::UpdateHiddenNode() {
     if (RequiresHiddenNode != 0) {
-        if (HiddenNode != NULL && (((unsigned char *)HiddenNode)[0x29] & 2) == 0) {
+        if (HiddenNode != NULL && (((AIPATHNODE_s *)HiddenNode)->appflags & 2) == 0) {
             HiddenNode = NULL;
         }
         if (HiddenNode == NULL) {
@@ -2119,8 +2119,8 @@ void Creature::UpdateWeapon() {
             CanShoot = 1;
             Flags = 0;
             if (!((Game.GenFlags[0x18] == 0 && Game.GenFlags[0x19] != 0) || Opponent == NULL)) {
-                dv2 = -*(VuVec *)((char *)Opponent + 0x6c0);
-                dv1 = *(VuVec *)((char *)Opponent + 0x6d0) - GetPos();
+                dv2 = -*(VuVec *)TERRCHAR(Opponent).Mtx.m[2];
+                dv1 = Opponent->GetPos() - GetPos();
                 NuVecNorm((NUVEC *)&dv1, (NUVEC *)&dv1);
                 dv1.w = 1.0f;
                 fDot = dv1.x * dv2.x + dv1.y * dv2.y + dv1.z * dv2.z;
@@ -2180,7 +2180,7 @@ void Creature::ResetAICreature(AISYS_s *aisys) {
     AILOCATOR *respawn_locator = NULL;
 
     if (aisys != NULL) {
-        aicreat = &(*(AICREATURE **)((char *)aisys + 0x14))[AiIndex];
+        aicreat = &aisys->creatures[AiIndex];
         LastTimeDamaged = 0.0f;
         LastTimeTargeted = 0.0f;
         dp.x = (float)((ai_formx + 1) / 2) * aicreat->xspacing;
@@ -2283,9 +2283,9 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     AIScriptProcessorInit(aisys, &ai_base_aiscript, &ai_base_aiscript, aicreat, scriptname, NULL, 1, NULL, NULL);
     SetAiScriptParams();
     if (ai_group != NULL) {
-        *(int *)((char *)ai_group + 0x4c) |= (int)((__int64)1 << ai_groupix);
+        ai_group->alive |= (int)((__int64)1 << ai_groupix);
         row = (DYNROW *)((char *)ai_group + ai_formz * 0x34 + 0x54);
-        row->alive |= (unsigned char)((__int64)1 << (ai_groupix - *(unsigned char *)((char *)ai_group + 8) * ai_formz));
+        row->alive |= (unsigned char)((__int64)1 << (ai_groupix - ai_group->nacross * ai_formz));
         if (ai_formx == 0) {
             row->p = ApiPos;
             *(DYNPATHINFO *)row->pathinfo = *(DYNPATHINFO *)ai_pathinfo;
@@ -3009,9 +3009,9 @@ void Creature::Render() {
         int col;
 
         if (ai_locator != NULL) {
-            *(NUVEC *)&p = *(NUVEC *)((char *)ai_locator + 0x10);
+            *(NUVEC *)&p = ((AILOCATOR *)ai_locator)->pos;
         } else {
-            *(NUVEC *)&p = *(NUVEC *)(AiLocatorMem + 0x10);
+            *(NUVEC *)&p = ((AILOCATOR *)AiLocatorMem)->pos;
         }
         col = NuRandInt();
         DrawDebugSphere3(&p, 1.0f, col, 1, 3, 2500.0f);
@@ -3130,10 +3130,10 @@ void Creature::Display() {
             DbgPrint(x, y, 2, 0, "script %s", *(char **)(ai_aiscript + 8));
             y += dy;
             // STRING: BIONICLE 0x5c86f0
-            DbgPrint(x, y, 2, 0, "state %s", *(char **)((char *)ai_aistate + 0x18));
+            DbgPrint(x, y, 2, 0, "state %s", ai_aistate->name);
             y += dy;
-            if (ai_aiactionlnk != NULL && *(char ***)((char *)ai_aiactionlnk + 0x10) != NULL) {
-                action_name = **(char ***)((char *)ai_aiactionlnk + 0x10);
+            if (ai_aiactionlnk != NULL && ((AIACTION_s *)ai_aiactionlnk)->actiondef != NULL) {
+                action_name = ((AIACTION_s *)ai_aiactionlnk)->actiondef->name;
             }
             // STRING: BIONICLE 0x5c86e4
             DbgPrint(x, y, 2, 0, "action %s", action_name);
@@ -3678,7 +3678,7 @@ int Creature::ManageAiState() {
                             if (kill_group) {
                                 DestroyAIGroup(group);
                             } else {
-                                for (j = 0; j < *(unsigned char *)((char *)ai_group + 7); j++) {
+                                for (j = 0; j < ai_group->nmembers; j++) {
                                     if (*(char **)((char *)ai_group + 0xc + j * 4) == (char *)this + 0x28) {
                                         *(char **)((char *)ai_group + 0xc + j * 4) = NULL;
                                     }
@@ -3893,8 +3893,8 @@ void Creature::ChooseOpponent() {
         } else {
             AimTime = 0.0f;
         }
-        *(NUVEC *)(OpponentLastSeenLocatorMem + 0x10) = *(NUVEC *)((char *)nearest->ApiAi + 0x15c);
-        *(PATHINFO24 *)(OpponentLastSeenLocatorMem + 0x20) = *(PATHINFO24 *)((char *)nearest->ApiAi + 0x144);
+        ((AILOCATOR *)OpponentLastSeenLocatorMem)->pos = ((AIPACKET_s *)nearest->ApiAi)->pathpos;
+        *(PATHINFO24 *)((AILOCATOR *)OpponentLastSeenLocatorMem)->pathinfo = *(PATHINFO24 *)&((AIPACKET_s *)nearest->ApiAi)->pathinfo;
         return;
     }
     theCreatureManager->SetAttackStatus(this, 0);

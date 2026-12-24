@@ -5,6 +5,7 @@
 #include "soundmgr.h"
 #include "lev.h"
 #include "levelmgr.h"
+#include "frontend.h"
 #include "creaturemgr.h"
 #include "terrchar.h"
 #include "support.h"
@@ -17,6 +18,7 @@
 #include "Entities/RigidBody.h"
 #include "debug.h"
 #include "creature.h"
+#include "aicreat.h"
 #include "scenemgr.h"
 #include "scenemgr_raycast.h"
 #include "numtx.h"
@@ -90,9 +92,6 @@ float NuFsqrt(float f);
 static float GoldPrice = 650.0f;
 // GLOBAL: BIONICLE 0x6059a8
 static float GoldPriceStep = 25.0f;
-
-/* The front end's fields (frontend.h names few of them). */
-#define FE_I(off) (*(int *)((char *)DAT_0064dc44 + (off)))
 
 // FUNCTION: BIONICLE 0x48ea20
 int FPSPlayer::GetNextCharacterSlot() {
@@ -170,25 +169,25 @@ int FPSPlayer::IsHUDRequired() {
         return 0;
     }
     if (DAT_0064dc44 != 0) {
-        if (FE_I(0x1a04) != 0) {
+        if (((FrontEnd *)DAT_0064dc44)->MapRoom.Active != 0) {
             return 0;
         }
-        if (FE_I(0x1aa4) != 0) {
+        if (((FrontEnd *)DAT_0064dc44)->UnlockRoom.Active != 0) {
             return 0;
         }
-        if (FE_I(0x2684) != 0) {
+        if (((FrontEnd *)DAT_0064dc44)->BossRoom.Active != 0) {
             return 0;
         }
-        if ((((char *)DAT_0064dc44)[0x3a8] & 1) != 0) {
+        if (((FrontEnd *)DAT_0064dc44)->ShopRoom.bActive != 0) {
             return 0;
         }
-        if (FE_I(0x2dc4) != 0) {
+        if (((FrontEnd *)DAT_0064dc44)->CreatureRoom[0].Active != 0) {
             return 0;
         }
-        if (FE_I(0x2df8) != 0) {
+        if (((FrontEnd *)DAT_0064dc44)->CreatureRoom[1].Active != 0) {
             return 0;
         }
-        if (FE_I(0x2e2c) != 0) {
+        if (((FrontEnd *)DAT_0064dc44)->CreatureRoom[2].Active != 0) {
             return 0;
         }
     }
@@ -217,12 +216,12 @@ void FPSPlayer::ActivateHUD(bool bActivate, bool SniperToo) {
             CurrentGuiBorder->Activate(1);
         }
         // STRING: BIONICLE 0x5d5184
-        if ((DAT_00652d00 != 0 || (DAT_00652d00 = theGuiMaker->FindWindow("hex_char", 1)) != 0) && DAT_00652d00->active == 0 && DAT_006517c0->GUIOffCanIActivate("hex_char") != 0 && (DAT_0064dc44 == 0 || (FE_I(0x1a04) != 1 && FE_I(0x1aa4) != 1))) {
+        if ((DAT_00652d00 != 0 || (DAT_00652d00 = theGuiMaker->FindWindow("hex_char", 1)) != 0) && DAT_00652d00->active == 0 && DAT_006517c0->GUIOffCanIActivate("hex_char") != 0 && (DAT_0064dc44 == 0 || (((FrontEnd *)DAT_0064dc44)->MapRoom.Active != 1 && ((FrontEnd *)DAT_0064dc44)->UnlockRoom.Active != 1))) {
             DAT_00652d00->Activate(1);
             DAT_00652d00->Process(FRAMETIME, 1);
         }
         if (RadarWindow != 0) {
-            if ((DAT_0064dc44 == 0 || FE_I(0x3018) != 0) && Game.GenFlags[0x24] == 0 && (DAT_006517c0 == 0 || (((char *)DAT_006517c0)[0x988] & 2) == 0) && DAT_006517c0->GUIOffCanIActivate("radar") != 0) {
+            if ((DAT_0064dc44 == 0 || ((FrontEnd *)DAT_0064dc44)->OnBeach != 0) && Game.GenFlags[0x24] == 0 && (DAT_006517c0 == 0 || DAT_006517c0->NoRadarSplinesInside == 0) && DAT_006517c0->GUIOffCanIActivate("radar") != 0) {
                 RadarWindow->Activate(1);
                 RadarWindow->Process(FRAMETIME, 1);
             } else {
@@ -859,7 +858,7 @@ void FPSPlayer::UpdateTheMaskGivenChoice(int Character) {
     _Health = (float)MaxHealth;
     PlayerHealth = _Health > _Health ? _Health : (float)MaxHealth;
     CharacterDeathTime[Character] = 0.0f;
-    *(int *)((char *)this + 0x5f0) = 1;
+    ((TerrainCharacter *)TerrCharMem)->Active = 1;
     if (Character != CurrentCharacterSlot && Weapon[Character] != 0) {
         *(int *)((char *)Weapon[Character] + 0x828) = 0;
     }
@@ -1461,8 +1460,8 @@ void FPSPlayer::CalcCameraMtx() {
         } else {
             NewSeekHalfLife(&CURRENTBASESHOULDERCAM, &DEFAULTBASESHOULDERCAM, CALCPOW_0_1f);
         }
-        if (WAttrib != 0 && *(float *)((char *)WAttrib + 0x34) != 0.0f) {
-            NewSeekHalfLife(&BaseShoulderCam, (VuVec *)((char *)WAttrib + 0x30), CALCPOW_0_1f);
+        if (WAttrib != 0 && WAttrib->ShoulderCamBase.y != 0.0f) {
+            NewSeekHalfLife(&BaseShoulderCam, &WAttrib->ShoulderCamBase, CALCPOW_0_1f);
         } else {
             NewSeekHalfLife(&BaseShoulderCam, &CURRENTBASESHOULDERCAM, CALCPOW_0_1f);
         }
@@ -2430,7 +2429,7 @@ void FPSPlayer::Render(int Flags) {
     if (Dead != 0) {
         return;
     }
-    if (DAT_0064dc44 != 0 && (((char *)DAT_0064dc44)[0x3a8] & 1) != 0 && ((char *)DAT_0064dc44)[0x3ac] == 7) {
+    if (DAT_0064dc44 != 0 && ((FrontEnd *)DAT_0064dc44)->ShopRoom.bActive != 0 && ((FrontEnd *)DAT_0064dc44)->ShopRoom.ShopState == 7) {
         return;
     }
     if (DAT_00652d08 != 0) {
@@ -2535,7 +2534,7 @@ void FPSPlayer::Render(int Flags) {
     }
     if (Game.GenFlags[0x3b] != 0) {
         NUVEC P;
-        P = *(NUVEC *)((char *)this + 0x2c0);
+        P = ((AILOCATOR *)AiLocatorMem)->pos;
         DrawDebugPoint((VuVec *)&P, 1.0f, NuRandInt(), 1, 2, 2500.0f);
     }
     DAT_006517c0->SetDefaultComplexShadows();
@@ -2875,8 +2874,6 @@ static float ZoomTargetDistInit = 20.0f;
 // GLOBAL: BIONICLE 0x60597c
 static float RespawnInvulInit = 3.0f;
 
-#define PL_I(off) (*(int *)((char *)this + (off)))
-
 // FUNCTION: BIONICLE 0x497b50
 void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int i;
@@ -3056,11 +3053,11 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         NUHSPECIAL Special;
         VuMtx Mtx;
 
-        if (((DAT_0064dc44 != 0 && FE_I(8) != 0) || Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] != 0)) {
+        if (((DAT_0064dc44 != 0 && ((FrontEnd *)DAT_0064dc44)->MainHub != 0) || Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] != 0)) {
             if (Game.LevelsAvailable->BonusStage[Game.LastLevelPlayed] == 0) {
                 FrontEndFlag = 0;
                 if (DAT_0064dc44 != 0) {
-                    FrontEndFlag = FE_I(0x2f6c);
+                    FrontEndFlag = ((FrontEnd *)DAT_0064dc44)->NewSessionStart;
                 }
                 if (Game.LastLevelCompleted != 0) {
                     TheProfile.ToolTips[52] = 1000;
@@ -3068,7 +3065,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 }
                 if (Game.QuitFlag3c4 == 0) {
                     if (FrontEndFlag == 0) {
-                        if (FE_I(8) != 0 && Game.FrontEndEnterLocation == 3) {
+                        if (((FrontEnd *)DAT_0064dc44)->MainHub != 0 && Game.FrontEndEnterLocation == 3) {
                             // STRING: BIONICLE 0x5d53a8
                             Found = NuSpecialFind(Level->Scene, &Special, "StartPosBonus", 0);
                             if (Found != 0) {
@@ -3130,7 +3127,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     ApiDead = 0;
     ApiFlags |= 0x1000;
     Flags2 &= 0xe7ffffff;
-    PL_I(0x7f8) = (int)this;
+    ((TerrainCharacter *)TerrCharMem)->ParentPlayer = this;
     BlockFireTimer = 0.0f;
     if (SoftReset != 2) {
         BaseShoulderCam = *(VuVec *)&DEFAULTBASESHOULDERCAM;
@@ -3142,7 +3139,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         MaxLevelProgressIndx = -1;
         MinLevelProgressIndx = -1;
         HealthBars = 9;
-        PL_I(0xb0c) = MaxHealth;
+        Health = MaxHealth;
         {
             float Health = (float)MaxHealth;
             if (Health > (float)MaxHealth) Health = (float)MaxHealth;
@@ -3547,12 +3544,12 @@ void FPSPlayer::ProcessGoldMode(gamepad_s *GamePad) {
     if (GetAIMessage(AISYS, "GOLDMODEOFF", DAT_006517c0->m_GoldModeOffMsg) > 0.0f) {
         GoldMode = 0;
         if (DAT_006517c0 != 0 && DAT_006517c0->m_GoldModeOffMsg != 0) {
-            *(int *)((char *)DAT_006517c0->m_GoldModeOffMsg + 0x28) = 0;
+            DAT_006517c0->m_GoldModeOffMsg->val = 0.0f;
         }
     }
     if (GoldMode != 0) {
         if (CurrentGoldConstraction != 0) {
-            if ((((char *)CurrentGoldConstraction)[0x1e0] & 1) == 0) {
+            if (!CurrentGoldConstraction->Completed) {
                 return;
             }
             GoldMode = 0;
@@ -3562,8 +3559,8 @@ void FPSPlayer::ProcessGoldMode(gamepad_s *GamePad) {
                 return;
             }
             Seg = AbilityTargetInfo->Constraction;
-            if (Seg == 0 || Seg->SegColour != 7 || (((char *)Seg)[0x1e0] & 2) != 0 || Seg->ICut == 0 ||
-                (((char *)Seg->ICut)[0x88] & 2) == 0) {
+            if (Seg == 0 || Seg->SegColour != 7 || Seg->Automatic || Seg->ICut == 0 ||
+                !Seg->ICut->is_playing) {
                 return;
             }
             CurrentGoldConstraction = Seg;
@@ -3592,7 +3589,7 @@ void FPSPlayer::ProcessDeath(gamepad_s *GPad) {
 
     NoControl = 0;
     AnyMasksQ = 0;
-    if ((((unsigned char *)this)[0x690] & 0x1c) == 0 && TerrEdgeFlag != 0 && MegaJump == 0 &&
+    if (ClimbWallMode == 0 && WalkWaterMode == 0 && WalkFireMode == 0 && TerrEdgeFlag != 0 && MegaJump == 0 &&
         DAT_006517c0->InSafeExclusion(&GetPos()) == 0) {
         NuMtxCopy((NUMTX *)&LastSafeMtx, (NUMTX *)&TerrMtx());
     }
@@ -3607,7 +3604,7 @@ void FPSPlayer::ProcessDeath(gamepad_s *GPad) {
                         AnyMasksQ = 1;
                     }
                 }
-                if (CurrentCharacterSlot == 1 && (((unsigned char *)this)[0x690] & 8) != 0) {
+                if (CurrentCharacterSlot == 1 && WalkWaterMode != 0) {
                     NuMtxCopy((NUMTX *)&_Mtx, (NUMTX *)DAT_006517c0->GetCheckpointMtx(-1));
                     NuMtxCopy((NUMTX *)&LastSafeMtx, (NUMTX *)&_Mtx);
                 }
@@ -4203,11 +4200,11 @@ void FPSPlayer::Terrain() {
                 PM->m[3][3] = 1.0f;
             }
             if (timeScale >= 0.95f || overrideAnimWait != 0) {
-                if (((int *)DAT_0064dc44)[0x76c / 4] > -1) {
-                    if (Game.LevelsAvailable->BonusStage[((int *)DAT_0064dc44)[0x76c / 4]] != 0) {
+                if (((FrontEnd *)DAT_0064dc44)->MapRoom.vortexChosen > -1) {
+                    if (Game.LevelsAvailable->BonusStage[((FrontEnd *)DAT_0064dc44)->MapRoom.vortexChosen] != 0) {
                         TheProfile.CreatureDiffLev = 0;
                     }
-                    ChangeLevel(((int *)DAT_0064dc44)[0x76c / 4], 0);
+                    ChangeLevel(((FrontEnd *)DAT_0064dc44)->MapRoom.vortexChosen, 0);
                 } else {
                     ChangeLevel("FrontEnd_Hub", 2);
                 }

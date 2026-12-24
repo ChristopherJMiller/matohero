@@ -1,6 +1,7 @@
 #include "effectsmgr.h"
 #include "lev.h"
 #include "gamesys.h"
+#include "frontend.h"
 #include "soundmgr.h"
 #include "scenemgr.h"
 
@@ -190,7 +191,7 @@ int ChangeLevel(int NextSlot, int FEndStart) {
         Game.QuitLevelTimer = 10;
         DAT_006517c0->FadeOutLevelNow = 1;
         if (DAT_0064dc44 != 0) {
-            DAT_0064dc44[0x2f68 / 4] = 1;
+            ((FrontEnd *)DAT_0064dc44)->ChangingLevel = 1;
         }
         return 1;
     }

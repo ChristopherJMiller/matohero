@@ -40,14 +40,14 @@ void Creature::RoodakaMove() {
     DropLegoOnDamage = Invulnerable == 0;
     ((TargetInfo *)Target)->ForceWeaponReflect = Invulnerable;
     if (TERRCHAR(this).CanWalkOnWalls != 0) {
-        if (*(float *)((char *)this + 0x120) != 0.0f) {
-            fJumpStart = *(float *)((char *)this + 0x120);
+        if (ai_action_pos.x != 0.0f) {
+            fJumpStart = ai_action_pos.x;
         }
-        if (*(float *)((char *)this + 0x128) != 0.0f) {
-            fJumpEnd = *(float *)((char *)this + 0x128);
+        if (ai_action_pos.z != 0.0f) {
+            fJumpEnd = ai_action_pos.z;
         }
         float fStart = fJumpStart;
-        float fJumpDelay = *(float *)((char *)this + 0x124);
+        float fJumpDelay = ai_action_pos.y;
         float fEnd = fJumpEnd;
         AimUp.x = 0.0f;
         AimUp.y = 1.0f;

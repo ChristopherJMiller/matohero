@@ -159,10 +159,10 @@ void TargetManager::GetName(char *targetName, TargetInfo *Target) {
     if (Target->type > 0) {
         if (Target->type > 2) {
             if (Target->type == 5) {
-                NuStrCpy(targetName, **(char ***)((char *)Target->DamageFnDataParent + 4));
+                NuStrCpy(targetName, ((HITTARGET *)Target->DamageFnDataParent)->Data->Name);
             }
         } else {
-            sprintf(targetName, **(char ***)((char *)Target->DamageFnDataParent + 0x20));
+            sprintf(targetName, ((Creature *)Target->DamageFnDataParent)->cdata->name);
         }
     }
     if (Target->Shootable != NULL) {
@@ -579,7 +579,6 @@ int DrawLookPoints;
 
 /* The auto-aim: collects the targets inside the cone of the view matrix Mtx (up to 16) and returns
  * the best one (or, in the look mode, the angle to look up or down by; Priority gets its weight). */
-#define TFL(n) (*(unsigned int *)((char *)TargetList[n] + 0x24))
 // FUNCTION: BIONICLE 0x4a7510
 bh_intptr_t TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, bh_intptr_t TargetId, int SearchMode, float WidthCheck, float Range, float *Priority) {
     TargetInfo **TargetList;
@@ -662,32 +661,32 @@ bh_intptr_t TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, bh_intpt
         HeightCheck = HeightCheck * ZoomHeightScale;
     }
     for (i = 0; i < NumTargets[1 - CurrentTargetList]; i++) {
-        if (NumValidTargets >= 16 || (OnlyTargetable && (TFL(i) & 2) == 0)) {
+        if (NumValidTargets >= 16 || (OnlyTargetable && !TargetList[i]->Targetable)) {
             continue;
         }
         if (!JustDraw) {
-            if (NotAbility && (TFL(i) & 0x200) != 0 && (TFL(i) & 0x20000) == 0) {
+            if (NotAbility && TargetList[i]->AbilityTarget && !TargetList[i]->Critter) {
                 continue;
             }
-            if (AbilityOnly && (TFL(i) & 0x200) == 0) {
+            if (AbilityOnly && !TargetList[i]->AbilityTarget) {
                 continue;
             }
-            if (NotLego && (TFL(i) & 0x60) != 0) {
+            if (NotLego && TargetList[i]->LegoTarget != 0) {
                 continue;
             }
-            if (LegoOnly && (TFL(i) & 0x60) == 0) {
+            if (LegoOnly && TargetList[i]->LegoTarget == 0) {
                 continue;
             }
-            if (!SniperOnly && (TFL(i) & 0x400) != 0) {
+            if (!SniperOnly && TargetList[i]->SniperTarget) {
                 continue;
             }
-            if (!NotSniper && (TFL(i) & 0x400) == 0) {
+            if (!NotSniper && !TargetList[i]->SniperTarget) {
                 continue;
             }
-            if ((TFL(i) & 1) == 0 && LockableOnly) {
+            if (!TargetList[i]->Lockable && LockableOnly) {
                 continue;
             }
-            if (CalcYLook && ((TFL(i) & 0x80) != 0 || ((TFL(i) & 8) != 0 && (TFL(i) & 2) == 0))) {
+            if (CalcYLook && (TargetList[i]->LowPriority || (TargetList[i]->Creature && !TargetList[i]->Targetable))) {
                 continue;
             }
         }
