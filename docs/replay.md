@@ -22,7 +22,7 @@ Or by hand: `BH_REPLAY_RECORD=FILE` records, `BH_REPLAY_PLAY=FILE` replays (the 
 end, status 0 if every frame matched, 3 if not), `BH_REPLAY_LOG=FILE` writes every frame's state line in either
 mode, and with `BH_REPLAY_GUI=1` a `# gui N: name:state ... sel=name` line whenever the active GUI windows
 change (what the state line's `gui` hash covers, readable). Recording only: `BH_REPLAY_STEP=HZ` (the fixed
-step, default 30), `BH_REPLAY_SEED=N`, `BH_REPLAY_END=N` (stop after frame N). Replay only: `BH_REPLAY_AFTER=N` (frames to go on after the first difference, default 30,
+step, default 30), `BH_REPLAY_SEED=N`, `BH_REPLAY_END=N` (stop after frame N), `BH_REPLAY_PADS=0` (no pads: below). Replay only: `BH_REPLAY_AFTER=N` (frames to go on after the first difference, default 30,
 -1 to the end). Either mode: `BH_REPLAY_DEBUG=A-B` (or `1`: every frame) adds a `# dbg N: ...` line for frames
 A to B with what the state line doesn't cover (state.cpp, `bh_replay_debug`; replay2, below): the C library's
 `rand()` state (`crand`), a hash of the sine table and of three ease factors, the player's pitch, terrain matrix
@@ -37,14 +37,15 @@ any of these variables the game runs as without the harness: each seam is a load
 |---|---|---|
 | Keyboard: the 256-byte state recorded after each read, or the recording's put in | `NuKeyboardOwner::PollKeyboard` (pcapi.cpp), after `GetDeviceState(0x100, ...)`: `BH_REPLAY_KEYBOARD`; the `Poll` result before it: `BH_REPLAY_POLL_OK` | the PC game reads the keyboard itself, not only through the pads: `PcInput_KeyDown`/`KeyChanged` (menus, movies, the binding screen) read `pc_key_states`, and the keyboard's pad bindings (`TranslateBindings`) read the same buffer |
 | Mouse: the 16-byte `DIMOUSESTATE` (absolute axes, 4 buttons) | `NuKeyboardOwner::PollMouse`, after `GetDeviceState(0x10, ...)`: `BH_REPLAY_MOUSE`; `BH_REPLAY_POLL_OK` on its `Poll` | the camera reads the mouse deltas (`PcInput_GetMouseDeltaX`, `UpdateMouse`), not a pad |
-| No pads | `NuKeyboardOwner::Setup` and `RescanDevices`: `BH_REPLAY_LIVE(dinput->EnumDevices(...))`; `RescanDevices`'s `XInputGetCapabilities`: `BH_REPLAY_NO_PAD` | pads aren't recorded (below); so that a pad on the machine can't add live input |
+| Pads (replay3) | `NuKeyboardOwner::Setup` and `RescanDevices`: `BH_REPLAY_ENUM_DEVICES(dinput->EnumDevices(...))`; `InputEnumDevices`: `BH_REPLAY_IS_XINPUT(IsXInputDevice(...))`, `BH_REPLAY_CREATE_DEVICE`; `SampleDevice` and `RescanDevices`: `BH_REPLAY_XINPUT_STATE`, `BH_REPLAY_XINPUT_CAPS`; `WindowProc`'s `WM_DEVICECHANGE` (port/shim/game.cpp on Linux): `BH_REPLAY_DEVICE_CHANGE` | what the game reads of its controllers is recorded where it reads it, and a replay asks the machine nothing ("Pads", below) |
 | The window counts as active | in each input seam and the frame-time seam (`pc_app_active = 1`) | an inactive window zeroes the pads (`ReadSample`) and stops `NuFrameEnd` |
 | Fixed step | `NuFrameEnd` (nuapi.c), after the measured `last_frame_time`: `BH_REPLAY_FRAME_TIME` | `FRAMETIME` comes from it (main.cpp, LoadingScreen.cpp): every timer of the game logic, the GUI, `DayNightStuff`'s (through `ProcessTimer`), `Game.LevelTime`, the pad rescan timer |
 | State line | the end of `NuFrameEnd`, after `NuPadUpdatePads`: `BH_REPLAY_FRAME_END` | after the frame's logic and its input read; one line a frame |
 | Foreground load | `multithreaded = 0` before main (state.cpp's static initialiser), so `LoadingScreenLoop_New` takes `LoadingScreenLoop_NoBgLoad` and no loader thread starts | the background load's pace isn't deterministic (docs/matching.md, round 60) |
 | No movies | `NuFmvPlayV` (dsplay_bink.cpp): `BH_REPLAY_MOVIE` | the movie player calls its callback (`cbPlayVideo`, which reads the keyboard and the pads) at the movie's pace in real time, and the Bink players differ between the builds (binkw32.dll, FFmpeg) |
 | Request list before `bgProcInit` | `NuFrameEndBgLoadPS` (bgproc_pc.c): `BH_REPLAY_BG_READY` | with `multithreaded` 0 from the start, the intro's frames come before StartGame's `bgProcInit`; the original then reads `bg_list->head` through a null pointer (its own `NOBGLOAD` switch crashes at the intro the same way: the first run here died there with SIGSEGV at 0x8) |
-| Saves to the null device | `saveloadASSave` (saveload.c): `BH_REPLAY_SAVE_PATH` on both files' paths, `BH_REPLAY_LIVE(createslotfolder(...))` | a replay that goes wrong on the save screen writes nothing (under Wine the prefix's save folder must stay empty); the save's own status timer is `GetTickCount`, real time |
+| Saves to the null device | `saveloadASSave` (saveload.c): `BH_REPLAY_SAVE_PATH` on both files' paths, `BH_REPLAY_LIVE(createslotfolder(...))` | a replay that goes wrong on the save screen writes nothing (under Wine the prefix's save folder must stay empty) |
+| Save status clock (replay3) | `saveloadASLoad`, `saveloadASSave`, `saveloadASCallEachFrame` (saveload.c): `BH_REPLAY_TICKS(GetTickCount())` | the status goes back to idle (1) a second after a load or a save by the wall clock, and the save and load screens wait for it; with the frames so far at the fixed step in its place it is always the same frame (31 frames after, at 30 Hz) |
 | Music streams settled | `SoundQueue::GetStatus` (nusound.cpp): `bh_queue_settle`, under `#if BH_REPLAY` with the per-stream counts in `SendCommand` and `Run` | each stereo stream's queue does its commands (open, seek, fill) on its own thread, and a cutscene with streamed audio waits for that seek: the frame it starts on followed the thread's speed (wine2, Results) |
 | Read-only views of the generators' static state | `bh_replay_qrand_seed` (gamesys.cpp), `bh_replay_nurand` (nurand.c), `bh_replay_debris_seed` (debris.c), each at the end of its file under `#if BH_REPLAY` | for the state line and the seed |
 
@@ -56,12 +57,12 @@ the pad read, sits above them: the harness feeds the devices, plugins see and ch
 The keyboard and the mouse are each read once a frame (`keyboard_polled`/`mouse_polled`, cleared by
 `PCPresentFrame`), at the end of `NuFrameEnd`; a recording's frame is the input lines the game read in it and then
 its F line. On replay, a seam that finds another kind of line, or input the game didn't read, counts as a desync
-(the replay's RESULT line has them).
+(the replay's RESULT line has them). The replay ends at the recording's end: the first read after its last F line,
+or (replay3) the game's own exit right after it, when the recording ends with Quit to Windows (an `atexit` handler;
+an exit before the recording's end gives no RESULT line, which `tools/replay.py play` reports).
 
-**Pads.** XInput pads and DirectInput joysticks aren't recorded. Their presence comes from `EnumDevices` (with the
-WMI query `IsXInputDevice` marking XInput pads) and `XInputGetCapabilities` at start and at each rescan, and their
-state from `XInputGetState`/`GetDeviceState` per port in `SampleDevice`; recording them means recording the
-enumeration too. With the keyboard and the mouse a session plays as with a pad (playgame and smoke drive those).
+**Pads** (replay3, below): what the game reads of its XInput pads and DirectInput joysticks is in the
+recording since version 2, so a session played with a pad replays on a machine without one.
 
 **Randomness.** Every generator starts from a constant and `GameSystem::Reset` (gamesys.cpp) puts them back at
 each level start: `srand(0)`, `qrand_seed = 0x3039`, `NuRandSeed(0)` (`fseed`), `DebrisSetSeed(0)`,
@@ -77,14 +78,17 @@ library (`BH_REPLAY_DEBUG`'s `crand` shows it). Since replay2 both port builds h
 Text, one line each:
 
 ```
-BHREPLAY 1
+BHREPLAY 2
 build clang i686-linux-gnu, clang 21.1.8
 step 30
 seed 0
-settings nobgload movies=off pads=off saves=null
+settings nobgload movies=off pads=on saves=null
 start
+E end                           the joystick enumeration at start (none here; "Pads", below)
 K 1c=80                         the keyboard: the bytes that aren't 0 (scan code=value)
 M -312 -184 0 80000000          the mouse: x y z (absolute) and the four buttons
+X 0 48f                         XInputGetState(0): ERROR_DEVICE_NOT_CONNECTED (ports 0-3, each frame)
+X 1 0 1000 0 0 -1200 30000 0 0  XInputGetState(1): a pad, A held, the left stick up
 F 1 fb5e421b lvl=e3160fb1 lt=00000000 rnd=00000000,3039,00000001,1365,005c0999,0000000d p=00000000,00000000,00000000 hp=00000000 cr=0:811c9dc5 gui=0:e3160fb1 ft=00000000
 ...
 end 1234                        (when the recording stopped itself)
@@ -97,6 +101,74 @@ player's position (`Creature::GetPos`) and `PlayerHealth`; `cr` the live creatur
 slot (`m_id`), position and `Health`, in list order; `gui` the active GUI windows' count and a hash of their names
 and states and the selected window's name (so a menu that goes elsewhere shows before anything moves); `ft`
 `FRAMETIME`. A replay's log has the same F lines; `tools/replay.py compare` names the fields that differ.
+
+## Pads (replay3)
+
+Since version 2 a recording has the game's controllers as the game reads them (port/replay/pads.cpp). The game
+finds them with DirectInput's `EnumDevices(DI8DEVCLASS_GAMECTRL)` at start (`NuKeyboardOwner::Setup`) and at
+each rescan (`RescanDevices`: three at 0.2 s after the start, and three at 2 s after each `WM_DEVICECHANGE`);
+`InputEnumDevices` asks `IsXInputDevice` (WMI) about each one and puts an XInput pad at the next of ports 0-3, or
+makes a DirectInput device for any other joystick at ports 4-9; `RescanDevices` asks `XInputGetCapabilities`
+about ports 0-3; and every frame `SampleDevice` reads `XInputGetState` for ports 0-3 and each joystick's `Poll`
+and `GetDeviceState`. Each of those calls is a seam: recording, the call is made and its answer written as a
+line, in the order the game made the calls; replaying, the line is the answer and the call isn't made.
+
+| Line | The game's call | Notes |
+|---|---|---|
+| `E TYPE PRODUCT ISX CREATE CAPS AXES BUTTONS POVS NAME` | a device `EnumDevices` gave `InputEnumDevices`: its type, product GUID and product name, `IsXInputDevice`'s answer, and for a DirectInput joystick `CreateDevice`'s and `GetCapabilities`' results and the counts | replaying, the harness calls `InputEnumDevices` with each recorded device |
+| `E end` | the end of an enumeration | |
+| `C PORT RESULT [...]` | `XInputGetCapabilities(PORT)` (`RescanDevices`; `SampleDevice` the first time) | the capabilities when RESULT is 0 |
+| `X PORT RESULT [BUTTONS LT RT LX LY RX RY]` | `XInputGetState(PORT)` | ports 0-3 every frame: `X 0 48f` without a pad (0x48f, ERROR_DEVICE_NOT_CONNECTED) |
+| `J ID P HR`, `J ID A HR`, `J ID S HR [I=V ...]` | a DirectInput joystick's `Poll`, `Acquire` and `GetDeviceState` (`SampleDevice`), ID counting the joysticks created | the state as the DIJOYSTATE2's 32-bit words that aren't 0; the harness's device (`BH_REPLAY_CREATE_DEVICE`) wraps the real one while recording and stands alone in a replay |
+| `R` | a device change: `WindowProc`'s `WM_DEVICECHANGE`, on Linux an SDL joystick added or removed (port/shim/game.cpp), which calls `ScheduleRescan(2 s, 3)` | written during `PCProcessMessages`; a replay drops the live ones and schedules the recording's at the frame-time seam, just before `PCProcessMessages` in the same `NuFrameEnd` |
+
+So a replay needs no pad and a pad on the replaying machine adds nothing (it is never asked about), and a session
+played with the Linux build's virtual pads (`BH_PAD_FIFO`, `tools/playgame --linux pad`) replays on the clang-cl
+exe under Wine, which has none. Not recorded: what the game doesn't look at (the enumeration's
+`SetDataFormat`, `SetCooperativeLevel`, `SetProperty` and `Acquire`, `Unacquire` and `Release`: in a replay they
+succeed), the XInput packet number, force feedback (the game sets none). The pads' bindings are the game's own
+configurations (`PcStaticInputConfigs`, found by product ID: an XInput pad is the 360 pad's) unless the user
+folder has a Mappings.dat (the controls screen's Accept writes one); a replay must have the same, which in
+playgame's Linux sessions and the Wine prefix is none.
+
+Version 1 recordings (hub1, whub2) have no pad lines and replay as they were made, with no pads: none
+enumerated, XInput answering ERROR_DEVICE_NOT_CONNECTED, device changes left alone (as replay1's seams did).
+`BH_REPLAY_PADS=0` records that way too (`pads=off` in the settings line). `BH_REPLAY_DEBUG`'s line ends with
+`pads=` (the rescans left, the rescan timer's bits, the XInput pads the last scan found, ports 0-9's device
+kinds, `d` where a DirectInput device is set, and game pad 0's port).
+
+## Real time and threads (replay3)
+
+What could make a frame depend on more than the recording's input, and what the harness does about it:
+
+| Source | Where | Reaches the game's state? | In a replay |
+|---|---|---|---|
+| The frame time | `NuFrameEnd`: `QueryPerformanceCounter` | yes: `FRAMETIME` and every timer | the fixed step (replay1) |
+| The background loader thread | bgproc_pc.c, `LoadingScreenLoop_New` | yes: when a level's data is there | the foreground load, `multithreaded` 0 (replay1) |
+| The music streams' threads | `SoundQueue::Run` and `GetStatus` | yes: a cutscene with streamed audio waits for the music's seek | settled (wine2) |
+| The save status timer | saveload.c: `GetTickCount` | yes: `saveload_status` goes back to 1 a second after a load or a save, and the screens wait for it | the frames so far (replay3) |
+| Device arrival | `WM_DEVICECHANGE` | yes: the rescan schedule | the recording's R lines (replay3) |
+| Window focus | `WM_ACTIVATE`: `pc_app_active` | yes: an inactive window zeroes the pads and stops `NuFrameEnd`; `AllocateVoice` refuses | active in both modes (replay1) |
+| The movie player | dsplay_bink.cpp: `QueryPerformanceCounter`, `cbPlayVideo` | yes: the callback reads the keyboard and the pads at the movie's pace | no movies (replay1) |
+| The sample voices' DirectSound status | nusound.cpp: `SetVoice` (`GetStatus`: start the voice unless it plays), `UpdateVoices` (`GetStatus`: stop the one-shots that have ended, fade the loops held longer than their hold time by `timeGetTime`, with the measured `last_frame_time`) | no (below) | left as it is |
+| The sample loader thread | nusound.cpp: `PCSoundSampleWorker` loads and unloads the requested samples and sets each one's `valid_byte` | no: a sample not loaded yet only means that `NuSoundPlay*` plays nothing | left as it is |
+| The PC frame timer | `PCDISPLAY::UpdateFrameTimer` | no: run once at start (`ResetFrameTimer`), and `frame_time`/`frame_rate` are never read | - |
+| The time bars | nutimebar.c | no: a debug display | - |
+| `NuTimeGetTime` | main.cpp, twice | no: the result is dropped | - |
+| Input time stamps | - | none: the keyboard, the mouse and the joysticks are read with `GetDeviceState` (no buffered data, no time stamps); XInput's packet number isn't read | - |
+
+**The voices can't change a frame.** The game reaches them only through `NuSoundPlay`, `NuSoundPlayPri`,
+`NuSoundPlay3d`, `NuSoundPlay3dPri`, `NuSoundPlay3dLoopSfx`, `NuSoundStopSFX` and `NuSoundKillAllAudio`, which
+return nothing; the voice table (`SoundVoiceManager.voices`), the samples' `valid_byte`, `PCSoundUpdateClock`
+and the voice counters (`PCSoundStartedOneShotCount` and the others) are read nowhere outside nusound.cpp. A
+voice's status decides which of the 64 voices are free, so whether a later sound is heard, never a value the
+game's logic reads. The worker thread reads the dat's file tree (`NuDatGetFileInfo`, `NuFileGetCurrentDirectory`:
+reads only) and writes only the samples' own fields and DirectSound buffers (the Linux shim's are `calloc`'d, not
+the game's heap). The one value of the sound layer the game reads is the stereo streams' status
+(`NuSoundGetStereoStreamStatus`: audio.c's music state machine, `MusicSeeking` for the cutscenes and soundmgr.cpp),
+which wine2 settled; a stream's status changes only by its commands (a non-looping stream plays silence after
+its end and stays "playing"), except on a read error. The replays below agree on every frame across Wine's
+DirectSound and the Linux build's mixer (SDL's dummy driver), whose voices end at other times.
 
 ## Results
 
@@ -219,6 +291,27 @@ the game always sees a thread that is never late, which is what the recordings m
 | rec/hub1.bhr, with the settled streams | first difference at 7447 (the intro at 6507 as recorded) |
 | rec/whub2.bhr, with the settled streams | identical: `diffs=0` on all 21870 frames |
 | rec/whub2.bhr, with the settled streams, a scratch build with `-ftrivial-auto-var-init=pattern` | identical: `diffs=0` on all 21870 frames |
+
+### Pads and the clock, replay3
+
+The builds of worker/replay3 (main 20248871 with the pads, the save clock and the `atexit` result; the Linux build
+in `build-linux`, the clang-cl exe in `build-clang`, both with `BH_REPLAY` on). The Linux replays ran with
+`tools/playgame run --linux` (a private Xvfb, the session's environment, no lock: the Linux session was taken), the
+Wine ones with `tools/replay.py play --exe build-clang/Bionicle.exe`; `--after -1` throughout.
+
+| Recording | Linux build | clang-cl exe under Wine | `replay.py compare` of the two logs |
+|---|---|---|---|
+| hub1 (version 1) | identical: `diffs=0 desyncs=0` on all 9142 frames | identical on all 9142 frames | identical: every state line the same |
+| whub2 (version 1) | identical on all 21870 frames | identical on all 21870 frames | identical: every state line the same |
+| pad1 (version 2, pads) | identical on all 5859 frames (`RESULT end-of-recording` from the `atexit` handler: the recording ends with Quit to Windows) | identical on all 5859 frames (the `atexit` result too) | identical: every state line the same |
+
+pad1 was recorded on the Linux build with its virtual pads (`BH_PAD_FIFO`) through `tools/playgame --linux pad`,
+from a script that steered with the state lines' positions (the hub's route from hub1's); 27739 X lines, 1404 J,
+43 C, 17 E and 5 R, 112 KB compressed. Two things seen on the way: the left stick's x axis turns the player
+(`GamePad->Turn`) and the right stick looks around (`FreeLookX`/`Y`), so the pads have no strafe; and each rescan
+makes a new DirectInput device for a joystick that is already there (the J lines' IDs 0, 1, 2: three rescans after
+it arrived), the game's own behaviour, which the recording keeps. The title ignored the pad's first button press,
+at frame 441 (the rescan had found the pad at about 410); the next one, at about 1140, took.
 
 ## The game's own recorder
 

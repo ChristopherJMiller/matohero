@@ -958,13 +958,13 @@ int PC_INPUT_RUNTIME::SampleDevice(int port, PC_INPUT_RAW_SAMPLE *sample) {
         return 0;
     }
     if (port < 4) {
-        xresult = XInputGetState(port, &xstate);
+        BH_REPLAY_XINPUT_STATE(xresult = XInputGetState(port, &xstate), port, xresult, &xstate);
         if (devices[port].kind != PC_INPUT_DEVICE_XINPUT) {
             return 0;
         }
         if (xresult == 0) {
             if (!devices[port].capabilities_valid) {
-                xresult = XInputGetCapabilities(port, 1, &caps);
+                BH_REPLAY_XINPUT_CAPS(xresult = XInputGetCapabilities(port, 1, &caps), port, xresult, &caps);
                 devices[port].capabilities_valid = xresult == 0;
                 if (devices[port].capabilities_valid) {
                     InitXInputCaps(&caps, &devices[port]);
@@ -2261,7 +2261,7 @@ extern "C" int __stdcall InputEnumDevices(const PC_DI_DEVICE_INSTANCE *instance,
 
     runtime = PcInput_GetRuntime();
     device_records = runtime->devices;
-    if (IsXInputDevice(&instance->product)) {
+    if (BH_REPLAY_IS_XINPUT(IsXInputDevice(&instance->product))) {
         i = pc_joystick_count;
         *(GUID *)&device_records[i].product_id = instance->product;
         name_size = strlen(instance->product_name);
@@ -2280,7 +2280,7 @@ extern "C" int __stdcall InputEnumDevices(const PC_DI_DEVICE_INSTANCE *instance,
     switch (instance->dev_type & 0xff) {
     case 0x14: /* DI8DEVTYPE_JOYSTICK */
     case 0x15: /* DI8DEVTYPE_GAMEPAD */
-        hr = dinput->CreateDevice(&instance->instance, &di_device, NULL);
+        BH_REPLAY_CREATE_DEVICE(hr = dinput->CreateDevice(&instance->instance, &di_device, NULL), hr, di_device);
         if (hr >= 0) {
             for (i = 4; i < 10; i++) {
                 if (device_records[i].kind == 0) {
@@ -2364,7 +2364,7 @@ void NuKeyboardOwner::Setup(HWND__ *window, HINSTANCE__ *instance) {
     nu_input_state = new PC_INPUT_RUNTIME;
     device_count = 0;
     pc_joystick_count = 0;
-    BH_REPLAY_LIVE(dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1));
+    BH_REPLAY_ENUM_DEVICES(dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1), dinput);
     nu_keyboard_owner.ScheduleRescan(0.2f, 3);
 }
 
@@ -2464,8 +2464,7 @@ void NuKeyboardOwner::RescanDevices() {
     device_count = 0;
     pc_joystick_count = 0;
     for (i = 0; i < 4; i++) {
-        j = XInputGetCapabilities(i, 1, &capsInfo);
-        BH_REPLAY_NO_PAD(j);
+        BH_REPLAY_XINPUT_CAPS(j = XInputGetCapabilities(i, 1, &capsInfo), i, j, &capsInfo);
         if (j == 0) {
             devices[i].capabilities_valid = 1;
             state->InitXInputCaps(&capsInfo, &devices[i]);
@@ -2489,7 +2488,7 @@ void NuKeyboardOwner::RescanDevices() {
     }
     device_count = 0;
     pc_joystick_count = 0;
-    BH_REPLAY_LIVE(dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1));
+    BH_REPLAY_ENUM_DEVICES(dinput->EnumDevices(4, (void *)InputEnumDevices, NULL, 1), dinput);
 }
 
 /* Releases the joysticks, the keyboard, the mouse and DirectInput, and the input runtime.
@@ -2892,10 +2891,10 @@ extern "C" LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam,
     case WM_DEVICECHANGE:
         switch (wparam) {
         case 0x8000: /* DBT_DEVICEARRIVAL */
-            nu_keyboard_owner.ScheduleRescan(2.0f, 3);
+            BH_REPLAY_DEVICE_CHANGE(nu_keyboard_owner.ScheduleRescan(2.0f, 3));
             break;
         case 7: /* DBT_DEVNODES_CHANGED */
-            nu_keyboard_owner.ScheduleRescan(2.0f, 3);
+            BH_REPLAY_DEVICE_CHANGE(nu_keyboard_owner.ScheduleRescan(2.0f, 3));
             break;
         }
         return 1;

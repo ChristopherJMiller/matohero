@@ -191,12 +191,12 @@ if(BH_PLUGINS)
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_plugin>")
 endif()
 
-# The replay harness: replay.c (the C library only) and state.cpp (the game's flags and include path).
+# The replay harness: replay.c (the C library only), state.cpp and pads.cpp (the game's flags and include path).
 if(BH_REPLAY)
   foreach(t IN LISTS BH_PROJECTS)
     target_compile_definitions(${t} PRIVATE BH_REPLAY=1)
   endforeach()
-  add_library(bh_replay OBJECT port/replay/replay.c port/replay/state.cpp)
+  add_library(bh_replay OBJECT port/replay/replay.c port/replay/state.cpp port/replay/pads.cpp)
   add_dependencies(bh_replay bh_gen)
   target_compile_definitions(bh_replay PRIVATE BH_REPLAY=1)
   target_include_directories(bh_replay PRIVATE ${bh_game_INCLUDES})

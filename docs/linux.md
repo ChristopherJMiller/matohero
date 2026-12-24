@@ -588,7 +588,7 @@ Left as they are (decompiled behaviour), to settle in a later stage:
   already holds it); nothing writes the game folder or the current directory on the routes tried.
 - **The replay harness** (replay1, docs/replay.md) is in both port builds (port/replay, CMake option
   `BH_REPLAY`, on by default; seams in src/ that are empty in the matching build). It records the keyboard
-  and the mouse at their `GetDeviceState` reads, runs at a fixed step from `NuFrameEnd`, loads in the
+  and the mouse at their `GetDeviceState` reads (and since replay3 the pads: docs/replay.md, "Pads"), runs at a fixed step from `NuFrameEnd`, loads in the
   foreground and writes a state line a frame. One original fault met on the way: with `multithreaded` 0 from
   the start (the original's own `NOBGLOAD` switch does the same), `NuFrameEndBgLoadPS` reads
   `bg_list->head` in the intro's frames, before StartGame's `bgProcInit` has made the list (a null read:

@@ -118,6 +118,14 @@ A decision changes only by a new decision: add the new one here with its date, a
   level-change race most of the time under Wine; a stuck verdict on the original (`BGProc` stuck,
   `tools/portal.py`) is the original's behaviour and is accepted, not a failure. *Status:* in force.
   [AGENTS.md](../AGENTS.md), [running.md](running.md) ("Known: a black screen at a level change").
+- **2026-12-24: pads are in recordings.** The maintainer asked for them after the first reference recordings
+  (which had none): since recording format version 2 the harness records what the game reads of its XInput pads
+  and DirectInput joysticks (the enumeration, the capabilities, each frame's state, the device changes) and a
+  replay gives the game those answers without asking the machine, so a session played with a pad replays on
+  either port build with no pad attached. Version 1 recordings still replay, with no pads. *Why:* the game is
+  played with a pad as much as with the keyboard, and its pad code (binding, the port mapping, hot plug) is
+  part of what a replay checks. *Status:* in force. [replay.md](replay.md) ("Pads"),
+  [tests/replays/README.md](../tests/replays/README.md).
 - **2026-12-24: the reference replays are checked at every merge:** `tools/verify_merge.py` replays each of
   `tests/replays/` on the new Linux build, and each must be `IDENTICAL`. *Status:* in force.
   [CONTRIBUTING.md](../CONTRIBUTING.md#parallel-work-and-merging).
@@ -137,8 +145,8 @@ A decision changes only by a new decision: add the new one here with its date, a
 - **2026-12-24: reference replay recordings live in the repo,** xz-compressed, in `tests/replays/`.
   *Status:* in force. [tests/replays/README.md](../tests/replays/README.md).
 - **2026-12-24: the replay harness is on by default in both port builds** (CMake option `BH_REPLAY`); without
-  its environment variables the game runs as before. Gamepads are not recorded yet. *Status:* in force.
-  [replay.md](replay.md).
+  its environment variables the game runs as before. Gamepads are not recorded yet. *Status:* in force, but for
+  the gamepads: superseded by "pads are in recordings" (2026-12-24, above). [replay.md](replay.md).
 - **2026-12-23: the headless harness shows the game as on period hardware:** 1024x768, shader model 3.0, high
   textures, the GPU reported as a GeForce 7800 GT, and Microsoft's own `d3dx9_30.dll` from the game's
   redistributable under Wine. *Why:* with the shipped settings neither the original nor ours drew the scene

@@ -1,7 +1,7 @@
 # Reference replay recordings
 
-Recordings of the replay harness ([docs/replay.md](../../docs/replay.md)): the keyboard and the mouse as the game
-read them, at a fixed step of 30 frames a second, and the game's state line for every frame. Replaying one on a
+Recordings of the replay harness ([docs/replay.md](../../docs/replay.md)): the keyboard, the mouse and (since
+format version 2) the pads as the game read them, at a fixed step of 30 frames a second, and the game's state line for every frame. Replaying one on a
 port build feeds the same input back and compares each frame's state line with the stored one. They are
 xz-compressed (`xz -9`); `tools/replay.py` reads them as they are.
 
@@ -9,9 +9,10 @@ xz-compressed (`xz -9`); `tools/replay.py` reads them as they are.
 |---|---|---|---|
 | `hub1.bhr.xz` | the Linux build | 9142 (5 min) | the title, New Game, Escape on the save screen and Yes to cancel the save, the hub (walking, firing, the pause menu), the corridor to Smugglers Cove, a mouse turn to the Piraka Bluff portal, the level loaded, a fight at its start (up to 7 creatures, the player hit), the pause menu |
 | `whub2.bhr.xz` | the clang-cl exe under Wine | 21870 (12 min) | the same route, longer: the Zone Select room and Vezok's Coastline, the portal, the level's opening cut-scene, a fight in which the player is hit three times (health 100 to 70), the pause menu |
+| `pad1.bhr.xz` | the Linux build, with its virtual pads (version 2) | 5859 (3 min) | played with pads only (the keyboard just for Escape on the save screen): an XInput pad attached at the start, the title, New Game, the save cancelled, the hub's route to the Piraka Bluff portal (walking and turning with the left stick), the level's opening, three Toa changes (Y, RB, LB), walking, looking with the right stick, firing, the pause menu and Resume; then the XInput pad unplugged and a DirectInput joystick plugged in ("USB Joystick", 0E8F:0003), which takes over with its start button: walking, turning, firing, a Toa change, the right stick, the hat, the pause menu, a fight; Quit to Windows from the pause menu |
 
 A recording skips the movies, loads levels in the foreground and saves nothing; both build flavours read the
-same files.
+same files. hub1 and whub2 are version 1 recordings (no pads); they replay with no pads, as they were made.
 
 ## Replaying
 
@@ -37,15 +38,15 @@ session exactly. A difference prints the first frame whose state line differs an
 stops 30 frames later (`--after -1` goes on to the end). `tools/replay.py compare A B` compares two logs, for
 example the same recording replayed on two builds.
 
-Two notes on the current state:
+Two notes:
 
 - **hub1's state lines were refreshed** (`tools/replay.py refresh`, below) on 2026-12-24, after two deliberate
   changes to the Linux build (MSVC's `rand()`, and the construction prompts' fix; docs/linux.md 1.19) had made
   the original lines differ from frame 7447 (the debris generator's seed); the inputs are the original
   recording's.
-- **whub2 on the Linux build** replays `IDENTICAL` on all 21870 frames on the build this file was committed
-  with, but some builds have shown a first difference late in the fight (frame 20070), from a latent
-  layout-dependent bug that is being fixed; until then that difference is known.
+- **whub2's first difference at frame 20070**, which some Linux builds showed, was the level intro waiting on
+  the music stream's thread, in real time; since wine2 the harness settles the streams and whub2 replays
+  `IDENTICAL` on both builds (docs/replay.md, "Music streams" and the replay3 results).
 
 ## Refreshing a recording
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """tools/replay.py: record a session, replay it, and compare the state lines (docs/replay.md).
 
-The harness is in the port builds (port/replay): BH_REPLAY_RECORD=FILE records the keyboard and the mouse as the
-game reads them and one state line a frame, at a fixed step; BH_REPLAY_PLAY=FILE feeds a recording back and
-compares each frame's state line with the recording's. This drives it through tools/playgame:
+The harness is in the port builds (port/replay): BH_REPLAY_RECORD=FILE records the keyboard, the mouse and the pads
+(XInput and DirectInput, since version 2: drive them with `tools/playgame --linux pad`) as the game reads them and
+one state line a frame, at a fixed step; BH_REPLAY_PLAY=FILE feeds a recording back and compares each frame's
+state line with the recording's. This drives it through tools/playgame:
 
   tools/replay.py record [--linux] [--exe EXE] [--step HZ] [--end N] [--route FILE] OUT
       Starts a playgame session that records into OUT. With --route, runs FILE's lines as playgame commands

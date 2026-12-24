@@ -5,6 +5,7 @@
 
 #include "pcdisplay.h"
 #include "pcapi.h"
+#include "../replay/bh_replay.h"
 
 extern NuKeyboardOwner nu_keyboard_owner;
 
@@ -18,9 +19,9 @@ void bh_game_set_requested_windowed(int windowed) {
     pc_display.SetRequestedWindowed(windowed);
 }
 
-/* WindowProc's WM_DEVICECHANGE (DBT_DEVICEARRIVAL, DBT_DEVNODES_CHANGED). */
+/* WindowProc's WM_DEVICECHANGE (DBT_DEVICEARRIVAL, DBT_DEVNODES_CHANGED), with its replay seam. */
 void bh_game_schedule_input_rescan(void) {
-    nu_keyboard_owner.ScheduleRescan(2.0f, 3);
+    BH_REPLAY_DEVICE_CHANGE(nu_keyboard_owner.ScheduleRescan(2.0f, 3));
 }
 
 }

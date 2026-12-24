@@ -47,6 +47,7 @@ void bh_replay_state(char *out, int cap);
 void bh_replay_gui_names(char *out, int cap);
 void bh_replay_seed_generators(unsigned int seed);
 void bh_replay_debug(char *out, int cap);
+void bh_replay_pads_debug(char *out, int cap); /* pads.cpp */
 #if defined(_WIN32)
 void *__cdecl _getptd(void); /* LIBCMT's per-thread block: rand()'s _holdrand at +0x14 (port/shim/crt.c) */
 #else
@@ -312,6 +313,11 @@ void bh_replay_debug(char *out, int cap) {
         n += snprintf(out + n, cap - n, " pend=%d,%d,%d,%08x,%08x,%d", cm->m_PendingCutscene.icut != NULL,
                       cm->m_PendingCutscene.id, cm->m_PendingCutscene.streamed, bits(cm->m_FadeTimer),
                       bits(cm->m_PreseekTimeout), cm->m_PreSeekFailed);
+    }
+    /* The pads (pads.cpp): the rescan schedule, the ports' kinds, game pad 0's port. */
+    if (n > 0 && n < cap - 2) {
+        out[n++] = ' ';
+        bh_replay_pads_debug(out + n, cap - n);
     }
     out[cap - 1] = '\0';
 }

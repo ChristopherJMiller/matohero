@@ -1,22 +1,27 @@
 /* replay.c: the deterministic replay harness, platform half (docs/replay.md). Both port builds (the clang-cl exe
  * against MSVC 7.1's CRT, and the Linux build against glibc) compile it; it uses only the C library.
  *
- *   BH_REPLAY_RECORD=FILE   record a session: the keyboard and mouse as the game reads them, one state line a frame
+ *   BH_REPLAY_RECORD=FILE   record a session: the keyboard, the mouse and the pads as the game reads them, one state
+ *                           line a frame
  *   BH_REPLAY_PLAY=FILE     replay one: the recording's input in place of the devices, each frame's state line
  *                           compared with the recording's; the game exits at the recording's end
  *   BH_REPLAY_LOG=FILE      both: every frame's state line (and the replay's findings) to FILE too
  *   BH_REPLAY_STEP=HZ       recording: the fixed step, 1/HZ seconds a frame (default 30)
  *   BH_REPLAY_SEED=N        recording: a seed for the game's generators at start (default 0: the game's own)
  *   BH_REPLAY_END=N         recording: end (and exit) after frame N
+ *   BH_REPLAY_PADS=0        recording: no pads (as the version 1 recordings: none enumerated, none read)
  *   BH_REPLAY_AFTER=N       replay: frames to go on after the first difference before exiting (default 30; -1 all)
  *   BH_REPLAY_GUI=1         both: the log also names the active GUI windows (and their states) when they change
  *   BH_REPLAY_DEBUG=A-B     both: the log also has a "# dbg N:" line for frames A to B (1: every frame): the
  *                           camera, the targets and the ability target (state.cpp, bh_replay_debug)
  *
  * In both modes: a fixed step in place of the measured frame time (NuFrameEnd), the foreground load
- * (multithreaded = 0, LoadingScreenLoop_NoBgLoad), no movies, no pads, the window treated as active, and saves to
- * the null device. The recording is text: a header (the build, the step, the seed, the settings), then per frame
- * the input lines the game read (K keyboard, M mouse) and the frame's F line (the state, state.cpp). */
+ * (multithreaded = 0, LoadingScreenLoop_NoBgLoad), no movies, the pads from the recording (pads.cpp), the window
+ * treated as active, the save status's clock from the frame count, and saves to the null device. The recording is
+ * text: a header (the build, the step, the seed, the settings), then per frame the input lines the game read (K
+ * keyboard, M mouse; the pads: E enumerated devices, C and X XInput's capabilities and state, J a DirectInput
+ * joystick's calls, R a device change) and the frame's F line (the state, state.cpp). Version 1 recordings (no
+ * pads) replay as they were made: without pads. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,7 +51,8 @@ const char bh_replay_null_file[] = "NUL";
 const char bh_replay_null_file[] = "/dev/null";
 #endif
 
-#define VERSION 1
+/* 2 (replay3): the pads. Version 1 recordings (replay1, replay2) have none and still replay. */
+#define VERSION 2
 #define LINE_MAX_LEN 4096
 
 /* The game's globals the harness sets (C linkage: bgproc_pc.c, pcapi_stubs.c). */
@@ -58,8 +64,11 @@ void bh_replay_state(char *out, int cap);
 void bh_replay_gui_names(char *out, int cap);
 void bh_replay_seed_generators(unsigned int seed);
 void bh_replay_debug(char *out, int cap);
+/* pads.cpp */
+void bh_replay_pads_frame(void);
 
 int bh_replay_mode;
+int bh_replay_pads;
 
 static FILE *rec;        /* the recording: written (1) or read (2) */
 static FILE *logf_;      /* BH_REPLAY_LOG */
@@ -72,6 +81,7 @@ static float step;
 static unsigned int seed;
 static unsigned int end_frame;
 static int after = 30;
+static int version;      /* the recording's (replay), VERSION (recording) */
 
 /* Replay: one line of lookahead, the last mouse state (kept when the recording has none), the findings. */
 static char pending[LINE_MAX_LEN];
@@ -147,6 +157,18 @@ static const char *peek_line(void) {
     return have_pending ? pending : NULL;
 }
 
+/* Replay: the game quits by itself (Quit to Windows in the recording, replay3). If that was the recording's last
+ * frame, the recording ends there, as when the next frame finds nothing more; before it, there is no result. */
+static void replay_at_exit(void) {
+    if (rec == NULL || bh_replay_mode != 2) {
+        return;
+    }
+    if (peek_line() == NULL) {
+        replay_result("end-of-recording");
+    }
+    say("the game exited at frame %s%u, before the recording's end", "", frame);
+}
+
 static void desync(const char *what) {
     desyncs++;
     if (desyncs == 1) {
@@ -155,9 +177,26 @@ static void desync(const char *what) {
     }
 }
 
-/* Replay: the next input line of kind c ('K' or 'M') for this frame, or NULL (a desync) if the recording has
- * another kind next, or nothing. */
-static const char *take_input(char c) {
+/* Replay: a desync on reading WHAT (the keyboard, the mouse, a pad), with the line the recording has instead. */
+void bh_replay_desync(const char *what, const char *line) {
+    char msg[LINE_MAX_LEN];
+
+    snprintf(msg, sizeof(msg), "the game read %s, the recording has \"%.200s\"", what, line != NULL ? line : "");
+    desync(msg);
+}
+
+/* Replay: the next line of the recording (comments skipped), NULL at its end; bh_replay_drop takes it. */
+const char *bh_replay_peek(void) {
+    return peek_line();
+}
+
+void bh_replay_drop(void) {
+    have_pending = 0;
+}
+
+/* Replay: the next input line of kind c ('K', 'M', and pads.cpp's) for this frame, or NULL (a desync) if the
+ * recording has another kind next. At the recording's end, the replay's result. */
+const char *bh_replay_take(char c, const char *what) {
     const char *l = peek_line();
 
     if (l == NULL) {
@@ -165,12 +204,18 @@ static const char *take_input(char c) {
         return NULL;
     }
     if (l[0] != c || (l[1] != ' ' && l[1] != '\0')) {
-        desync(c == 'K' ? "the game read the keyboard, the recording has something else" :
-                          "the game read the mouse, the recording has something else");
+        bh_replay_desync(what, l);
         return NULL;
     }
     have_pending = 0;
     return l;
+}
+
+/* Recording: an input line (pads.cpp's). */
+void bh_replay_put(const char *line) {
+    if (bh_replay_mode == 1 && rec != NULL) {
+        fprintf(rec, "%s\n", line);
+    }
 }
 
 void bh_replay_keyboard(char *keys) {
@@ -191,7 +236,7 @@ void bh_replay_keyboard(char *keys) {
         return;
     }
     memset(keys, 0, 256);
-    l = take_input('K');
+    l = bh_replay_take('K', "the keyboard");
     if (l == NULL) {
         return;
     }
@@ -217,7 +262,7 @@ void bh_replay_mouse(unsigned char *state) {
         fprintf(rec, "M %d %d %d %02x%02x%02x%02x\n", x, y, z, state[12], state[13], state[14], state[15]);
         return;
     }
-    l = take_input('M');
+    l = bh_replay_take('M', "the mouse");
     if (l == NULL || sscanf(l + 1, " %d %d %d %x", &x, &y, &z, &b) != 4) {
         memcpy(state, last_mouse, 16);
         return;
@@ -235,6 +280,14 @@ void bh_replay_mouse(unsigned char *state) {
 void bh_replay_frame_time(float *seconds) {
     *seconds = step;
     pc_app_active = 1;
+    if (bh_replay_pads == 2) {
+        bh_replay_pads_frame(); /* the recording's device changes, where PCProcessMessages had them */
+    }
+}
+
+/* The save status's clock (saveload.c): the frames so far, at the fixed step, in milliseconds. */
+unsigned int bh_replay_ticks(void) {
+    return frame * 1000u / step_hz; /* 32 bits: 39 hours at 30 Hz */
 }
 
 void bh_replay_frame_end(void) {
@@ -308,12 +361,13 @@ static unsigned int env_uint(const char *name, unsigned int dflt) {
 static int read_header(const char *path) {
     char line[LINE_MAX_LEN];
     size_t n;
-    int version = 0;
 
-    if (fgets(line, sizeof(line), rec) == NULL || sscanf(line, "BHREPLAY %d", &version) != 1 || version != VERSION) {
-        fprintf(stderr, "replay: %s is not a version %d recording\n", path, VERSION);
+    if (fgets(line, sizeof(line), rec) == NULL || sscanf(line, "BHREPLAY %d", &version) != 1 || version < 1 ||
+        version > VERSION) {
+        fprintf(stderr, "replay: %s is not a version 1 to %d recording\n", path, VERSION);
         return 0;
     }
+    bh_replay_pads = 0; /* version 1: no pads; version 2 says (the settings line) */
     while (fgets(line, sizeof(line), rec) != NULL) {
         n = strlen(line);
         while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) {
@@ -324,6 +378,9 @@ static int read_header(const char *path) {
         }
         sscanf(line, "step %u", &step_hz);
         sscanf(line, "seed %u", &seed);
+        if (version >= 2 && strncmp(line, "settings ", 9) == 0) {
+            bh_replay_pads = strstr(line, " pads=on") != NULL ? 2 : 0;
+        }
         if (logf_ != NULL) {
             fprintf(logf_, "# recording: %s\n", line);
         }
@@ -337,7 +394,7 @@ static void write_header(FILE *f) {
     fprintf(f, "build %s, clang %s\n", BH_REPLAY_BUILD, __clang_version__);
     fprintf(f, "step %u\n", step_hz);
     fprintf(f, "seed %u\n", seed);
-    fprintf(f, "settings nobgload movies=off pads=off saves=null\n");
+    fprintf(f, "settings nobgload movies=off pads=%s saves=null\n", bh_replay_pads ? "on" : "off");
 }
 
 static void boot(void) {
@@ -366,6 +423,7 @@ static void boot(void) {
         }
         after = (int)env_uint("BH_REPLAY_AFTER", 30);
         bh_replay_mode = 2;
+        atexit(replay_at_exit);
     } else if (record != NULL && *record != '\0') {
         rec = fopen(record, "wb"); /* binary: LF line ends from both builds */
         if (rec == NULL) {
@@ -375,6 +433,8 @@ static void boot(void) {
         step_hz = env_uint("BH_REPLAY_STEP", 30);
         seed = env_uint("BH_REPLAY_SEED", 0);
         end_frame = env_uint("BH_REPLAY_END", 0);
+        version = VERSION;
+        bh_replay_pads = env_uint("BH_REPLAY_PADS", 1) != 0 ? 1 : 0;
         write_header(rec);
         fprintf(rec, "start\n");
         fflush(rec);
@@ -409,8 +469,9 @@ static void boot(void) {
     if (seed != 0) {
         bh_replay_seed_generators(seed);
     }
-    fprintf(stderr, "replay: %s %s, step 1/%u s, seed %u\n", bh_replay_mode == 1 ? "recording" : "replaying",
-            bh_replay_mode == 1 ? record : play, step_hz, seed);
+    fprintf(stderr, "replay: %s %s (version %d), step 1/%u s, seed %u, pads %s\n",
+            bh_replay_mode == 1 ? "recording" : "replaying", bh_replay_mode == 1 ? record : play, version, step_hz, seed,
+            bh_replay_pads ? "on" : "off");
 }
 
 /* Before main (state.cpp's static initialiser calls it), so multithreaded is 0 before the game starts its

@@ -143,7 +143,7 @@ void saveloadASLoad(int slotid, void *data, int size) {
     fread(data, size, 1, fp);
     fclose(fp);
     statuswait = 1;
-    savetimer = GetTickCount();
+    savetimer = BH_REPLAY_TICKS(GetTickCount());
     saveload_slotid = slotid;
     saveload_autosave = slotid;
 }
@@ -152,7 +152,7 @@ void saveloadASLoad(int slotid, void *data, int size) {
 // FUNCTION: BIONICLE 0x563090
 void saveloadASCallEachFrame(void) {
     if (statuswait) {
-        if ((int)GetTickCount() - savetimer > 1000) {
+        if ((int)BH_REPLAY_TICKS(GetTickCount()) - savetimer > 1000) {
             statuswait = 0;
             saveload_getinfo();
             saveload_status = 1;
@@ -170,7 +170,7 @@ void saveloadASSave(int slotid, void *data, int size, unsigned int code) {
         BH_REPLAY_LIVE(createslotfolder(slotid));
     }
     statuswait = 1;
-    savetimer = GetTickCount();
+    savetimer = BH_REPLAY_TICKS(GetTickCount());
     saveload_status = 11;
     path = fullslotname(slotid);
     BH_REPLAY_SAVE_PATH(path);

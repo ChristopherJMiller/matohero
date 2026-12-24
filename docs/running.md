@@ -506,7 +506,7 @@ Return on the slot, Up for Yes on Confirm Load, Return, Return on the autosave n
 
 Reference recordings to replay: tests/replays/ ([README](../tests/replays/README.md)).
 Both port builds record and replay sessions (docs/replay.md): `tools/replay.py record [--linux] [--exe EXE] OUT`
-starts a playgame session that records the keyboard and the mouse at a fixed step (drive it with playgame, then
+starts a playgame session that records the keyboard, the mouse and the pads at a fixed step (drive it with playgame, then
 `playgame stop`), `tools/replay.py play [--linux] [--exe EXE] OUT` replays it and reports the first frame whose
 state line differs, and `tools/replay.py compare A B` compares two recordings or replay logs. A recording or a
 replay skips the movies (the title comes about 50 s after the start), loads in the foreground, and saves nothing;
