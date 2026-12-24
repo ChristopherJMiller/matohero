@@ -472,7 +472,8 @@ when the rows they change are adjacent: take either side, then `--update` on the
 `--update` records a lower count; `--force` records a rise that was decided. Layout-check lines
 are not counted (they fail on x86_64 by design until step 6 gates them). Every translation unit
 has to be checked (build/deps, or `--deps`), or the check refuses. It takes about 16 s at `-j3`
-with other builds running.
+with other builds running. **`tools/workspace.py merge` runs it** after reccmp and regress (Chris,
+2026-12-24), with the main tree's build/deps: a merge whose count rose fails there, like a reccmp drop.
 
 Each step 2 change is a typedef that is the same type under `_MSC_VER` (the MSVC and clang-cl
 exes keep their `.text` and `.data` byte for byte; only the debug directory differs) and the same

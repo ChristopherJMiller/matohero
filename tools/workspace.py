@@ -20,7 +20,8 @@ main.
 
 merge works in the staging workspace (branch staging): it squash-merges worker/NAME, then
 runs tools/dupcheck.py, tools/build.py, reccmp and tools/regress.py against the report
-from before the merge, and commits only if all of that passes. Moving main up to staging
+from before the merge, then tools/syntax64.py --check (the 64-bit ratchet, docs/64bit.md 5),
+and commits only if all of that passes. Moving main up to staging
 (git merge --ff-only staging) is left to the integrator.
 """
 import argparse
@@ -463,6 +464,19 @@ def check_and_commit(main, st, record, state, args):
     if r.returncode:
         print(f"regressions against staging before the merge{fail}")
         return 1
+    # The 64-bit ratchet (docs/64bit.md 5; Chris, 2026-12-24): the x86_64-only diagnostics in code must not
+    # rise. A rise that was decided goes in with the branch's own `tools/syntax64.py --update --force`.
+    # Staging has no build/deps (the port's libraries), so the main tree's are used.
+    s64 = st / "tools" / "syntax64.py"
+    if s64.exists():
+        deps = main / "build" / "deps"
+        ok, out = run_step("syntax64", [sys.executable, str(s64), "--check", "-j", "4"]
+                           + (["--deps", str(deps)] if deps.is_dir() else []), st)
+        if not ok:
+            print(f"{out}\nthe 64-bit count rose, or the check could not run (tools/syntax64.py --check, "
+                  f"in the dev shell; docs/64bit.md 5){fail}")
+            return 1
+        print("".join(f"  {l.strip()}\n" for l in out.splitlines() if "diagnostics on" in l).rstrip())
     if not git("diff", "--cached", "--name-only", cwd=st):
         del record["merging"]
         save_info(st, record)
