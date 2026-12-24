@@ -1,0 +1,2 @@
+# @ID@'s settings. A player overrides them in plugin-config/@ID@.toml next to plugins.log.
+greeting = "Hello from @ID@"

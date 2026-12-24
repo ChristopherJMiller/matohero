@@ -1,0 +1,159 @@
+# Design decisions
+
+The project's standing decisions, newest first within each part: what was decided, why, whether it still
+holds, and where the details are. All were made by the maintainer. The long history of matching rounds
+behind some of them is in [roadmap.md](roadmap.md) ("Decisions"); open questions are at the end.
+
+A decision changes only by a new decision: add the new one here with its date, and mark the old one
+**superseded** with a pointer, rather than editing it away.
+
+## The matching build and the gate
+
+- **2026-12-23: the MSVC gate stays.** Every change keeps the matching MSVC 7.1 build's output: no function
+  may drop in reccmp's report at a merge, and portability goes behind `#if` seams that leave the MSVC
+  output byte-identical. *Why:* the matching build is the reference the ports are checked against, and
+  the game's behaviour is only known to be the original's where the bytes are. It relaxes when a real
+  change needs it, and the maintainer is asked then. The state at the decision is tagged
+  `matching-baseline-2026-12-23`. *Status:* in force.
+  [CONTRIBUTING.md](../CONTRIBUTING.md#the-gate), [parallel.md](parallel.md).
+- **2026-12-24: the 64-bit ratchet is part of the merge gate.** `tools/syntax64.py --check` runs after reccmp
+  in `tools/workspace.py merge`: the count of 64-bit problems in code may fall, never rise without a recorded
+  decision. *Why:* every new pointer-size assumption makes a later 64-bit build dearer.
+  *Status:* in force. [64bit.md](64bit.md) section 5.
+- **2026-12-22: the counting check must be sound.** A function counts as matched only if it is exact or proven
+  the same code (register renamings proved consistent, reordered code proved equivalent by
+  `tools/dfequiv.py`); whatever stays unproven stops counting, even at a cost to the total. Changes to the
+  counting tools need an independent audit before they merge. *Status:* in force. [roadmap.md](roadmap.md)
+  ("Decisions", 2026-12-22 and 2026-12-23), [progress.md](progress.md).
+- **2026-12-22: identical-function folding in both links,** with the counting tools fixed so that folding
+  costs no counted function, and the hook table also hooking the original's folded targets. *Why:* the
+  original's linker folded identical functions; a hook on one must see every caller. *Status:* in force.
+- **2026-12-21: behaviour over the last bytes.** The functions that do not match need not match byte for byte,
+  but the game must run equivalently, because the code will be modified (plugin hooks). A change that makes
+  ours do what the original does is applied even when the function's score drops (the drop is named in
+  `BH_ALLOW_DROP` and noted in the docs); a shape-only change that drops a score is held. *Why:* a port is
+  only as faithful as its behaviour. *Status:* in force. [matching.md](matching.md) ("Behaviour
+  equivalence").
+- **2026-12-22: the equivalence phase's rules.** Loads moved around a call that writes no memory count as the
+  same behaviour (recorded as places a hook could expose); value-neutral store-order fixes stay; the
+  original's order of loads, stores and arguments is restored in counted functions too, since a plugin hook
+  could observe it. *Status:* in force. [matching.md](matching.md) ("Behaviour equivalence").
+- **2026-12-17 and 2026-12-18: accepted stand-in forms.** Where the original's binary leaves no trace of a
+  source construct, a small set of stand-in forms is accepted (named value locals, a `char` loop variable, a
+  dead initialiser, a never-read local where the original shows the load, and others), each with no change
+  of behaviour and a comment at the source. Never a change of rounding; a new kind of form is asked about
+  first. *Status:* in force. [roadmap.md](roadmap.md) ("Decisions").
+- **2026-12-17: what counts.** The statically linked CRT, import thunks, standard-library and SDK-header code
+  are library code and leave the totals; compiler-generated static initialisers are not counted; the engine
+  code linked after the CRT is. *Status:* in force. [progress.md](progress.md).
+- **2026-12-21: `/Ob2` for edui.c only.** The original is `/Ob1` everywhere else (it calls functions `/Ob2`
+  would inline). *Status:* in force (tools/build.py's `FILE_FLAGS`).
+- **2026-11-28: naming-only residue** is counted under three mechanical rules (private statics, vtables by
+  contents, function-relative tables), never by name. *Status:* in force.
+- **2026-09-30: names come from the PS2 prototype's debug information.** Functions, struct fields, parameters
+  and locals follow it; other decompilations are sources of code, not of names. *Status:* in force.
+  [ps2-prototype.md](ps2-prototype.md).
+- **2026-09-30: test decompiled code in the original game through a hook DLL** before the decompilation was
+  complete. *Status:* kept as a tool; the standalone exe (milestone M4) replaced it for running the game.
+  [running.md](running.md) ("Hook DLL").
+
+## The port
+
+- **2026-12-24: the port builds fix the game's own level-change race.** The original can store a stale
+  background-job pointer and wait for it for ever at the next level change (a black screen). The port
+  builds carry a fix behind a seam (the MSVC build keeps the original's code); tests of the original under
+  Wine check for the race and restart. *Status:* in force. [running.md](running.md) ("Known: a black screen
+  at a level change"), [linux.md](linux.md) 1.20.
+- **2026-12-24: the Linux build uses MSVC 7.1's `rand()`.** The C library's generator is the one the original
+  shipped with, so random sequences, and the debris that depends on `rand()`'s range, are the original's.
+  *Status:* in force. [replay.md](replay.md), [linux.md](linux.md) 1.19.
+- **2026-12-24: old distributions without a 32-bit Vulkan 1.3 driver are not supported;** the package's README
+  and launcher say so. *Status:* in force. [linux.md](linux.md) 4.5.
+- **2026-12-24: the mixer keeps its windowed-sinc resampler,** and the 3D distance law stays Wine's (the game's
+  settings give the same result either way). *Status:* in force. [linux.md](linux.md) 1.18.
+- **2026-12-23: the Linux platform layer.** Keep the Direct3D 9 renderer and run it on DXVK's native d3d9
+  (Vulkan); replace D3DX9 with `bhdx9` (Wine's effect and texture code with vkd3d-shader); SDL3 under small
+  shims of exactly the Win32, DirectSound, DirectInput, XInput and Bink calls the game makes; a mixer of our
+  own; Bink 1 movies through FFmpeg; the music's `.ogg` decoded at run time; the user folder under XDG; the
+  MSVC layout flags (`-malign-double -mms-bitfields`) on the decompiled code only. *Why:* the decompiled files
+  keep one copy of their logic and the matching build never changes. *Status:* built.
+  [linux.md](linux.md#decisions-for-chris).
+- **2026-12-23: a first run on Linux seeds the video settings with shader version "auto"** (shader model 3),
+  where the original's first run fell back to shader model 1 only because nothing set it. A user setting, not
+  game logic. *Status:* in force. [linux.md](linux.md) 1.17.
+- **2026-12-23: the second compiler is clang** (clang-cl for Windows, clang for Linux), built with CMake and
+  Ninja; `tools/build.py` stays the MSVC build. *Why:* it accepts MSVC's `__asm` blocks, one compiler serves
+  Windows and Linux, and LLVM is shared with the Rust plugin SDK. The clang builds keep cl 7.1's semantics
+  where the code relies on them (`-fwrapv`, `-fno-delete-null-pointer-checks`) and use SSE2 floats (an x87
+  option for comparisons is a follow-up). *Status:* in force. [clang.md](clang.md).
+- **2026-12-23: the original's data blobs are not committed.** The shader bytecode, the built-in font and the
+  shader builder's HLSL are extracted at build time from the user's own `orig/Bionicle.exe` (`tools/blobs.py`).
+  *Status:* in force. [running.md](running.md) ("The standalone exe").
+- **2026-12-23: third-party code.** Code under LGPL-2.1+, MIT, zlib, BSD or public domain may be ported or
+  bundled, with its notices kept and its origin recorded in the docs; anything else is asked about first.
+  *Status:* in force. [release.md](release.md).
+
+## Plugins and the SDK
+
+- **2026-12-24: plugin API v1 (ABI 0.2) as built.** `damage_applied` fires for hits the game ignores too; a
+  hit's aggressor is a creature handle, 0 if none; a player's settings for a plugin live in
+  `plugin-config/<id>.toml` beside `plugins.log`. A test plugin for the API comes with the next stage (v2).
+  *Status:* in force. [plugins.md](plugins.md) 4.11.
+- **2026-12-23: the plugin design.** Hook points compiled into the game, and compiled out of the matching
+  build; a core function table plus subsystem tables found by name and version; a hand-written C header as
+  the ABI's source of truth, with Rust bindings generated by bindgen; no hot reload in v1; load order from
+  the plugins' manifests; data mods as a file overlay on `bionicle.dat`. *Status:* v0 and v1 built.
+  [plugins.md](plugins.md#decisions-for-chris).
+- **2026-12-23: the Rust SDK** targets `i686-pc-windows-gnu` (the clang-cl exe) and `i686-unknown-linux-gnu`
+  (the Linux build), with mingw-w64 in the dev shell; plugins in C work from the header alone.
+  *Status:* built. [sdk/README.md](../sdk/README.md).
+
+## Testing
+
+- **2026-12-24: game runs are software-rendered only.** No test uses or probes a GPU: Mesa's llvmpipe for
+  OpenGL (Wine), lavapipe for Vulkan (DXVK), and the reference screenshots are software-rendered too.
+  *Why:* reproducible pictures, and test machines whose GPU must not be disturbed. *Status:* in force.
+  [running.md](running.md).
+- **2026-12-24: reference replay recordings live in the repo,** xz-compressed, in `tests/replays/`.
+  *Status:* in force. [tests/replays/README.md](../tests/replays/README.md).
+- **2026-12-24: the replay harness is on by default in both port builds** (CMake option `BH_REPLAY`); without
+  its environment variables the game runs as before. Gamepads are not recorded yet. *Status:* in force.
+  [replay.md](replay.md).
+- **2026-12-23: the headless harness shows the game as on period hardware:** 1024x768, shader model 3.0, high
+  textures, the GPU reported as a GeForce 7800 GT, and Microsoft's own `d3dx9_30.dll` from the game's
+  redistributable under Wine. *Why:* with the shipped settings neither the original nor ours drew the scene
+  as real PC screenshots show it. *Status:* in force. [running.md](running.md) ("Video settings").
+- **2026-12-23: the smoke route pins the hub's day/night phase by timing** (the boot anchors on the title
+  music) and checks colours, rather than comparing phase-aware, which would hide wrong colours.
+  *Status:* in force. [running.md](running.md) ("Scripted smoke route").
+- **2026-12-23: no save games in the shared Wine prefix,** and the reference screenshots come from a fresh
+  install's state; a test that must save uses a copy of the prefix or a scratch user folder.
+  *Status:* in force. [running.md](running.md).
+- **2026-12-15: the game runs headless,** on a private Xvfb, never on a desktop session. *Status:* in force.
+  [AGENTS.md](../AGENTS.md).
+- **2026-11-29: the smoke route's references come from the unhooked original** (`tools/smoke.py --original
+  --update-ref`). *Status:* in force. [running.md](running.md).
+
+## The repository
+
+- **2026-12-24: the repository is written for people first.** A README for players and modders, an
+  availability table that claims only what was tested, CONTRIBUTING.md with the tenets and the planning,
+  AGENTS.md for coding agents, this file, and nothing specific to one machine in any of them. Helpers that
+  workers kept rewriting move into `tools/`. *Status:* in force.
+- **2026-12-23: the licence stays GPL-3.0 for now;** whether the SDK and plugins get an exception or another
+  licence is settled before any SDK or plugin is published. *Status:* open. [plugins.md](plugins.md)
+  decision 10, [release.md](release.md) section 6.
+- **2026-11-29: `main` is pushed as work lands;** never force-pushed, never rewritten; worker branches are not
+  pushed. Superseded the first rule (2026-09-30) that commits stay local. *Status:* in force.
+- **2026-09-30: GPL-3.0,** so that code can be ported from opensagadev/saga, a GPL-3.0 decompilation of a game
+  on the same engine. *Status:* in force (see the open questions below).
+- **Standing: ask before** large downloads, deleting anything outside `build/`, licence changes, and
+  publishing anything (a release, a package, a post to another project). *Status:* in force.
+  [roadmap.md](roadmap.md) ("Working rules").
+
+## Open
+
+- **Publishing a binary release** of the port: the decompiled game under GPL-3.0, the original's bytes compiled
+  into the exe, which notices to ship, and how the sources are offered. [release.md](release.md) section 6.
+- **The plugin SDK's licence** (above).
+- **When the MSVC gate relaxes** (above): asked when a change needs it.

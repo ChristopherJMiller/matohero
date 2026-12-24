@@ -39,3 +39,7 @@ run/
 # The Linux build (cmake/linux.cmake) and its release build (cmake/clang-linux-i686-release.cmake)
 /build-linux/
 /build-linux-rel/
+
+# Plugin builds of the port (docs/plugins.md 4.10), configured with -DBH_PLUGINS=ON
+/build-linux-plug/
+/build-clang-plug/

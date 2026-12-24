@@ -1,127 +1,238 @@
-# BIONICLE Heroes decomp
+# BIONICLE Heroes: decompilation and source port
 
-A work-in-progress matching decompilation of **BIONICLE Heroes** (PC, 2006, Traveller's
-Tales / Eidos). The goal is C/C++ source that compiles with the original toolchain
-(MSVC 7.1 / Visual Studio .NET 2003 SP1) into code identical to the shipped
-executable, function by function. Later goals: build with modern compilers (GCC/Clang)
-and make it practical to modify or replace engine modules.
+![Piraka Bluff, the first level, in the native Linux build](docs/images/linux-piraka-bluff.jpg)
 
-This repository contains **no game code or assets**. You need your own copy of the
-game.
+A reconstruction of **BIONICLE Heroes** (PC, 2006, Traveller's Tales / Eidos) as C and C++ source. It began
+as a **matching decompilation**: source that the original compiler (Visual C++ .NET 2003, MSVC 7.1 SP1)
+turns back into code identical to the shipped executable, function by function. From that source the
+project has grown into a **source port**:
 
-Licensed under GPL-3.0. Parts of the Nu2 engine code are ported from
-[opensagadev/saga](https://github.com/opensagadev/saga) (GPL-3.0), a matching decomp of
-LEGO Star Wars: The Complete Saga, which shares the engine, and a few from
-[denzi-gh/crashwoc-decomp-ps2](https://github.com/denzi-gh/crashwoc-decomp-ps2) (GPL-3.0),
-a matching decomp of Crash Bandicoot: The Wrath of Cortex (PS2), the first Nu2 game.
+- **the Windows exe**, rebuilt from the source, both with MSVC 7.1 (the matching build) and with clang-cl;
+- **a native Linux build** (32-bit x86), with Direct3D 9 on Vulkan through DXVK, SDL3 for the window, input
+  and sound, and FFmpeg for the Bink movies, plus a release package for other distributions;
+- **a plugin system with a Rust SDK**, for mods written in Rust or C ([SDK guide](sdk/README.md));
+- **a replay harness** that records a session's input and replays it frame for frame on any port build.
 
-## Setup
+**Status (December 2026).** 6502 of the game's 6790 functions are matched (95.8%; [progress](docs/progress.md)).
+The rebuilt exe runs the game on its own; the port builds boot, play the hub and fight in the first level,
+with sound, movies, saves and (virtual) gamepads on Linux. Testing has been headless and automated, on Linux:
+the Windows exes have been run under Wine only, never on Windows itself, and no level has yet been played
+through to its end in testing. The [availability table](#availability) says exactly what was tested where.
 
-Requires Nix with flakes. `nix develop` (or `direnv allow`) provides Ghidra, rizin,
-ImHex, binutils/LLVM tools, Python (pefile, capstone, lief), unpackers and Wine.
+| | |
+|---|---|
+| ![The title screen](docs/images/title.jpg) | ![The hub's gate to Vezok's Coastline](docs/images/hub.jpg) |
+| The title screen (the rebuilt exe under Wine) | The hub |
+| ![A fight in Piraka Bluff](docs/images/piraka-bluff-fight.jpg) | ![The shop](docs/images/shop.jpg) |
+| A fight in Piraka Bluff, the first level | The shop |
 
-Populate `orig/` (gitignored) from your disc image:
+## Legal
 
-```sh
-tools/extract_orig.py path/to/retail.zip-or-.bin-or-.iso [path/to/nodrm.iso]
-```
+You need your own copy of the game. This repository contains **no game data**: no assets, no movies, no
+music and none of the original executable's code or data. The build reads what it needs (the original's
+embedded data blobs) from your own copy at build time, and the game runs from your own installed game folder.
 
-This produces:
+BIONICLE and LEGO are trademarks of the LEGO Group; Eidos and Traveller's Tales are their owners' names
+and marks. This project is not affiliated with or endorsed by any of them.
 
-- `orig/Bionicle.exe`: the reference binary (decrypted; see
-  [docs/binary-notes.md](docs/binary-notes.md) for why this one)
-- `orig/retail/`: the untouched SecuROM executables
-- `orig/game/`: the installed game (data, movies, DLLs), runnable with the reference exe
+The source is licensed under the GPL-3.0 ([LICENSE](LICENSE)). Parts of the Nu2 engine code are ported from
+[opensagadev/saga](https://github.com/opensagadev/saga) (GPL-3.0), a matching decompilation of LEGO Star Wars:
+The Complete Saga, which shares the engine, and a few from
+[denzi-gh/crashwoc-decomp-ps2](https://github.com/denzi-gh/crashwoc-decomp-ps2) (GPL-3.0), Crash Bandicoot:
+The Wrath of Cortex. The port bundles third-party libraries under their own licences (LGPL-2.1+, zlib, MIT
+and others; [docs/release.md](docs/release.md)). Whether a binary built from this source may be published,
+and on what terms, is an open question ([docs/release.md](docs/release.md) section 6); nothing has been
+published.
 
-The script verifies the reference binary by SHA-1.
+## Get the game files
 
-### Compiler
+Everything is built and run in the project's Nix dev shell: install [Nix](https://nixos.org/download/) with
+flakes, then run `nix develop` (or `direnv allow`) in the repository. It brings the compilers, Wine, Python
+and the tools below.
 
-The game was built with MSVC 7.1 SP1 (`cl` 13.10.6030). Download `VisualStudio2003.zip`
-and `VisualStudio2003-sp1.zip` from
-[archive.org/details/visual-studio-2003-unpacked](https://archive.org/details/visual-studio-2003-unpacked),
-then:
-
-```sh
-tools/setup_msvc.py path/to/VisualStudio2003.zip path/to/VisualStudio2003-sp1.zip
-tools/msvc cl /nologo /c foo.c     # any MSVC tool, run under Wine
-```
-
-This assembles a portable toolchain in `toolchain/msvc71` (gitignored): the RTM
-compiler, CRT and Platform SDK, with SP1's replacement files overlaid from the
-patch's embedded cabinet, so no installer runs. `tools/msvc` uses a private Wine prefix
-in `toolchain/wineprefix`.
-
-## Building and comparing
-
-```sh
-tools/build.py                           # compile src/ under Wine, link build/Bionicle.exe + PDB
-tools/reccmp reccmp --target BIONICLE    # per-function similarity report
-tools/reccmp reccmp --target BIONICLE --verbose 0x565550            # diff one function
-tools/progress.py                        # refresh docs/progress.md
-tools/objinfo.py numath/nuvec --asm      # what's known about an object before decompiling it
-tools/permute.py NuVecRotateX            # search source variants of a near-miss (--apply)
-tools/permute.py NuVecRotateX --try f   # score hand-written bodies (separated by ----)
-tools/msvctest.py t.c                   # emission order + remaining calls of a test file
-tools/workspace.py create NAME          # a worker's own worktree (docs/parallel.md)
-cmake -S . -B build-clang -G Ninja --toolchain cmake/clang-cl-i686.cmake && ninja -C build-clang -j4
-                                         # the clang build of the same source (docs/clang.md)
-```
-
-`tools/reccmp` writes `reccmp-user.yml` and `reccmp-build.yml` (paths relative to the tree)
-when they're missing.
-
-Source lives in `src/`, mirroring the original tree recovered from the PS2 prototype:
-`nu2api/<module>/` (engine), `gameapi/` (TT's game framework) and `game/` (BIONICLE
-itself), with `pc/` where the PS2 tree has `ps2/`. Each original project compiled from
-its own directory, and assert strings embed `__FILE__` relative to it, so `tools/build.py`
-does the same (its `PROJECTS` table): `src/nu2api/gamelib/listman.c` compiles as
-`.\listman.c`. Annotate each decompiled function with its original address:
-
-```c
-// FUNCTION: BIONICLE 0x565840
-NULNKHDR *NuLstGetByIdx(NULSTHDR *list, i32 index) {
-```
-
-Use the original names and types from the PS2 prototype (`orig/ps2proto/stdump/`,
-see [docs/ps2-prototype.md](docs/ps2-prototype.md)).
-
-Globals use `// GLOBAL:`, string literals `// STRING:`, and placeholders for
-not-yet-decompiled callees `// STUB:`. See the
-[reccmp annotation docs](https://github.com/isledecomp/reccmp/blob/master/docs/annotations.md).
-
-Gotchas:
-
-- Put notes *above* the marker. A comment between `// FUNCTION:` and the definition makes
-  reccmp silently skip the function.
-- Don't use `#line` to reproduce an original `__LINE__`: it shifts every later line and
-  reccmp pairs functions with the wrong addresses. Pass the number explicitly (see
-  `NuMemAllocAt`).
-- Code that touches an undefined global or function compares as a mismatch. Define the
-  global with `// GLOBAL:` or add a `// STUB:` so reccmp can map the address.
-
-## Ghidra
+From your own disc or disc image (the retail disc as a .bin/.cue in a .zip, a .bin or .iso, or the "No
+DRM" .iso):
 
 ```sh
-tools/ghidra import                 # create ghidra/BionicleHeroes and auto-analyze (~90 s)
-tools/ghidra export                 # function list + source hints -> ghidra/export/
-tools/ps2names.py && tools/ghidra names   # name functions from the PS2 prototype
-tools/reccmp ghidra-import --target BIONICLE --local-project-name BionicleHeroes \
-    --local-project-dir "$PWD/ghidra" --file /Bionicle.exe   # names/signatures of matched code
-tools/ghidra decompile 0x565840     # print decompiled C
+tools/extract_orig.py path/to/your-disc.iso
 ```
 
-The project in `ghidra/` is gitignored; every step above can be rerun. PS2 names carry
-a plate comment with the PS2 signature, source object and how the pairing was found.
+This fills `orig/` (ignored by git): `orig/Bionicle.exe`, the reference executable (checked by SHA-1),
+and `orig/game/`, the installed game (data, movies, music, DLLs). Then `tools/rungame setup` copies the game
+into `run/game` and finishes the install as the installer would (the music conversion, the controller
+settings). An existing install of the game works as a game folder too: the Linux launcher takes its folder,
+and the Windows exe goes into it.
 
-## Docs
+## Build and run
 
-- [docs/roadmap.md](docs/roadmap.md): milestones toward a Linux build, and the work queue
-- [docs/running.md](docs/running.md): running the game under Wine, including headless smoke tests
-- [docs/parallel.md](docs/parallel.md): several workers at once (workspaces, merging, limits)
-- [docs/matching.md](docs/matching.md): MSVC 7.1 matching patterns learned so far
-- [docs/ps2-prototype.md](docs/ps2-prototype.md): the PS2 prototype's symbols, map and source tree
-- [docs/progress.md](docs/progress.md): matching progress
-- [docs/prior-art.md](docs/prior-art.md): existing BH/Nu2 reverse-engineering work and tooling
-- [docs/binary-notes.md](docs/binary-notes.md): the target binary, toolchain
-  fingerprint, engine and section layout
+All the builds read the same `src/`. Which one you want:
+
+| You want to | Build |
+|---|---|
+| play on Linux | the [Linux build](#linux) and its package |
+| play on Windows, or under Wine | the [clang-cl exe](#windows-the-clang-cl-exe) |
+| work on the decompilation | the [matching MSVC build](#windows-the-matching-msvc-build) (and [CONTRIBUTING.md](CONTRIBUTING.md)) |
+| write a plugin | either port build with `-DBH_PLUGINS=ON` ([SDK guide](sdk/README.md)) |
+
+### Linux
+
+Needs `orig/Bionicle.exe` (above) and the dev shell; no Windows toolchain.
+
+```sh
+port/deps/build.sh                    # once: SDL3, DXVK, FFmpeg and vkd3d-shader, built into build/deps
+cmake -S . -B build-linux -G Ninja --toolchain cmake/clang-linux-i686.cmake
+ninja -C build-linux                  # build-linux/bionicle
+```
+
+That is the development build: the one the tests run (headless, through `tools/playgame --linux`;
+[docs/running.md](docs/running.md)). It links against the dev shell's glibc (2.44), newer than any
+distribution ships, so **to play, build the release package**, against Debian 11's glibc 2.31 (the sysroot is
+made in Docker):
+
+```sh
+port/deps/sysroot.sh                                       # build/sysroot/debian11-i386
+BH_DEPS=build/deps-rel BH_SYSROOT=build/sysroot/debian11-i386 port/deps/build.sh
+cmake -S . -B build-linux-rel -G Ninja --toolchain cmake/clang-linux-i686-release.cmake
+ninja -C build-linux-rel
+port/package/package.sh --release                          # build/package-rel/bionicle-heroes-linux-i686/ and its .tar.xz
+```
+
+The package is a folder that runs where it is copied: the exe, its libraries, the licences and a launcher.
+Give the launcher your game folder the first time (it remembers it):
+
+```sh
+build/package-rel/bionicle-heroes-linux-i686/bionicle-heroes "/path/to/BIONICLE Heroes"
+```
+
+It needs, in 32-bit versions: glibc 2.31 or later, the Vulkan loader with a **32-bit Vulkan 1.3 driver**
+(NVIDIA's, Mesa's radv or anv, or Mesa 25's lavapipe; Debian 11 and 12 and Ubuntu 20.04 have none that
+DXVK accepts), libX11, libXext and libXi, and PipeWire, PulseAudio or ALSA for sound. A 64-bit system with
+Steam installed usually has them. The package's README has the details; `BH_WINDOWED=1` gives a window
+instead of full screen.
+
+### Windows: the clang-cl exe
+
+The Windows builds compile against the original's own C runtime and Platform SDK, from Visual Studio .NET
+2003 and its SP1. Download `VisualStudio2003.zip` and `VisualStudio2003-sp1.zip` from
+[archive.org](https://archive.org/details/visual-studio-2003-unpacked), then:
+
+```sh
+tools/setup_msvc.py path/to/VisualStudio2003.zip path/to/VisualStudio2003-sp1.zip   # once: toolchain/msvc71
+cmake -S . -B build-clang -G Ninja --toolchain cmake/clang-cl-i686.cmake
+ninja -C build-clang                  # build-clang/Bionicle.exe
+```
+
+Under Wine, from the copy `tools/rungame setup` made:
+
+```sh
+tools/rungame --exe build-clang/Bionicle.exe       # in a window on your desktop
+```
+
+On Windows, copy `Bionicle.exe` into the game's install folder, next to `bionicle.dat` (not tried yet).
+
+### Windows: the matching MSVC build
+
+The build that decompilation work is measured with: MSVC 7.1 itself, run under Wine, after the same
+`tools/setup_msvc.py` step.
+
+```sh
+tools/build.py                            # build/Bionicle.exe, .pdb, .map
+tools/reccmp reccmp --target BIONICLE     # each function against the original
+tools/rungame --exe build/Bionicle.exe    # it runs the game too
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rest: the checks, the gate, parallel work.
+
+## Play
+
+### Controls
+
+The game's own defaults (Options > Configure Controls changes them):
+
+| Action | Keyboard and mouse | Gamepad (Xbox 360 layout) |
+|---|---|---|
+| Walk forward, back | Up, Down | left stick |
+| Strafe left, right | Left, Right | |
+| Turn and look | the mouse | right stick |
+| Shoot | left mouse button | |
+| Build ("Constract") | right mouse button | |
+| Change Toa | keypad 0 | |
+| Next, previous Toa | mouse wheel up, down | |
+| Canister HUD | right Ctrl | |
+| Pause | Escape | Start |
+| Menus | arrows, Return; Escape goes back | d-pad, A |
+
+On Linux any pad SDL knows as a gamepad plays as an Xbox 360 pad (up to four), and other joysticks as
+DirectInput joysticks, which the controls menu can bind; pads can be plugged in while the game runs. The
+pad that presses a button at "Press any button" is player 1. Gamepads were tested with SDL's virtual pads
+only, so the gamepad column lists only what was seen working; the controls menu shows the rest.
+
+### Settings
+
+Options > Video sets the resolution, the shader version, texture quality, brightness, gamma, antialiasing
+and widescreen; Options > Audio the volumes. The game writes them to `nuconfig.txt` in your user folder.
+On Linux the first run picks the best shader version the driver offers (shader model 3) and writes
+`nuconfig.txt` itself; on Windows the game starts at 640x480 and shader version 1.1 until you raise them.
+
+### Saves and settings
+
+| Platform | Folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\EIDOS\BIONICLE Heroes\` |
+| Wine | `drive_c/users/<you>/AppData/Local/EIDOS/BIONICLE Heroes/` in the Wine prefix |
+| Linux | `~/.local/share/EIDOS/BIONICLE Heroes/` (`$XDG_DATA_HOME`; `BH_USER_DIR` overrides it) |
+
+Each holds the save slots (`savegame_N/`), `nuconfig.txt` and `Mappings.dat` (the controller mappings), and
+with plugins `plugins/` and `plugins.log`. The files are the same on every platform: a save copied across
+loads (a save the original wrote under Wine loads on Linux). The Linux launcher keeps the game folder's
+path in `~/.config/bionicle-heroes/` and DXVK's shader cache and log in `~/.cache/bionicle-heroes/`.
+
+### Known issues
+
+- **No level has been finished in testing yet:** the hub, the shop and Piraka Bluff's fights were played, and
+  the later levels are untested.
+- **A black screen at a level change** is the original game's own race between its threads (it shows when the
+  game has run a while in the hub). The port builds fix it; the matching MSVC exe keeps the original's code,
+  so it can happen there and in the original: restart the game.
+  ([running.md](docs/running.md#known-a-black-screen-at-a-level-change-wine1-2026-12-24))
+- **Linux needs a 32-bit Vulkan 1.3 driver;** without one the game stops at start-up and the launcher says so.
+- The camera can sit inside the rock on Piraka Bluff's first slope, and the game spells "Constract" and
+  "Brigthness": all three are the original's.
+- On Linux, Escape does not leave the credits (Return does); not yet compared with the original.
+
+## Availability
+
+What each build does, as recorded in the docs and test logs. **Untested** means nobody has tried it; it is
+not a claim that it fails. Everything marked as working was tested headless on Linux, the Windows exes
+**under Wine**: nothing has been run on Windows itself.
+
+| Platform, build | Builds | Boots | Plays | Sound | Movies | Gamepads | Saves | Plugins | Replays | Status |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Windows, matching MSVC exe (`build/Bionicle.exe`) | yes (MSVC 7.1 under Wine) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights (under Wine) | untested (runs muted in tests) | yes (intro, extras trailer) | untested | untested (tests never save under Wine) | no (compiled out) | no (compiled out) | the decompilation's reference build |
+| Windows, clang-cl exe (`build-clang/Bionicle.exe`) | yes (CMake, Ninja) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights (under Wine) | untested | yes (boot to the title) | untested | untested | yes, v1 (under Wine) | yes | runs under Wine; Windows itself untested |
+| Linux i686, development build (`build-linux/bionicle`) | yes (dev shell) | yes (smoke route 18/18) | hub, shop, Piraka Bluff fights | yes (compared with the original under Wine, sample by sample) | yes (logo, intro, trailer; FFmpeg) | virtual pads only: XInput and DirectInput paths, hot plug | yes (written and loaded; the original's save loads) | yes, v1 | yes (identical to the clang-cl exe on every frame) | works; needs the dev shell's glibc |
+| Linux i686, release package (glibc 2.31+, a 32-bit Vulkan 1.3 driver) | yes (Debian 11 sysroot, Docker) | yes on Debian 13 and Ubuntu 24.04 (containers); Debian 11 and 12 lack a Vulkan 1.3 driver | title, menus, hub (containers); smoke route 18/18 on its exe | untested (silent driver in tests) | yes (logo, in a container) | untested | a save loads (container) | not built in | built in, untested | ready but unpublished: licence questions open |
+| 64-bit | no | | | | | | | | | planned: [docs/64bit.md](docs/64bit.md) |
+| macOS | no | | | | | | | | | not planned (no DXVK Direct3D 9 on macOS; a second renderer would be needed) |
+
+Sources: [running.md](docs/running.md), [linux.md](docs/linux.md) (sections 1.17, 1.18, 4.5, 7),
+[clang.md](docs/clang.md), [plugins.md](docs/plugins.md) (4.10, 4.11), [replay.md](docs/replay.md),
+[release.md](docs/release.md).
+
+## Plugins
+
+![The hello and halve-damage plugins at work](docs/images/plugin-halve-damage.jpg)
+
+The port builds configured with `-DBH_PLUGINS=ON` load plugins: native libraries (Rust or C) that get the
+game's events (frames, levels, creatures, damage) and can change damage and input, draw text, and read a
+config file. The [SDK guide](sdk/README.md) takes you from a new plugin to seeing it in the game; the design
+and the ABI are in [docs/plugins.md](docs/plugins.md).
+
+## More
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): how the tree is organised, the design tenets, the checks, parallel work
+- [AGENTS.md](AGENTS.md): the rules for coding agents working on this project
+- [sdk/README.md](sdk/README.md): the plugin SDK guide
+- [docs/README.md](docs/README.md): an index of every document
+- [docs/decisions.md](docs/decisions.md): the design decisions and why
+- [tests/replays/README.md](tests/replays/README.md): the reference replay recordings

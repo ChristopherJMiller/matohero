@@ -1,0 +1,19 @@
+# A game plugin made by sdk/new-plugin.sh (sdk/README.md). Its own Cargo workspace, outside the SDK's.
+[package]
+name = "@CRATE@"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+# cdylib: the library the game loads; rlib: so that `cargo test` can load it in the mock host.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bh = { path = "@SDK@/rust/bh" }
+log = "0.4"
+
+[dev-dependencies]
+bh-mock = { path = "@SDK@/rust/bh-mock" }
+
+[workspace]

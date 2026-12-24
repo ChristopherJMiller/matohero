@@ -15,6 +15,10 @@ compares each frame's state line with the recording's. This drives it through to
   tools/replay.py compare A B
       Compares the F lines of two recordings or logs (two replays, or two builds): the first frame where they
       differ, and the fields that differ there; and BH_REPLAY_DEBUG's "# dbg" lines when both have them.
+  tools/replay.py refresh [--linux] [--exe EXE] REC OUT
+      Replays REC to its end on the current build and writes OUT: REC's header and inputs, with each frame's
+      state line taken from the replay. For a reference recording whose stored state lines are older than a
+      deliberate change to the game's behaviour (tests/replays/README.md); check the change first.
   tools/replay.py test-plugins [--linux] [--exe EXE] --plugins DIR [--out DIR] [--base LOG] REC
       The plugin test (docs/plugins.md 7.4): replays REC, which must reach damage, on a BH_PLUGINS=ON exe twice,
       without plugins (BH_NO_PLUGINS=1; or --base, such a replay's log) and with DIR's (sdk/stage.sh TARGET DIR
@@ -27,11 +31,18 @@ compares each frame's state line with the recording's. This drives it through to
 Without --linux the session is the Wine one (the clang-cl exe: --exe build-clang/Bionicle.exe), under the game
 lock (always --wait); paths go to the game as Z:\\... names. With --linux, set BH_PLAY_DIR to a folder of your own.
 Exit status of play and compare: 0 identical, 3 a difference, 2 an error.
+
+A recording (REC, A, B) may be xz-compressed (NAME.bhr.xz, as tests/replays/ keeps them): play, refresh and
+test-plugins unpack it into --work (default build/scratch/replay/ of this tree) for the game, and put their
+logs there too unless --log or --out says otherwise; compare reads it directly. OUT ending in .xz is written
+compressed (xz -9).
 """
 import argparse
+import lzma
 import os
 import re
 import shlex
+import shutil
 import struct
 import subprocess
 import sys
@@ -85,10 +96,34 @@ def wait_exit(args, limit):
     return False
 
 
+def open_text(path):
+    """A recording or log, xz-compressed (.xz) or not."""
+    if str(path).endswith(".xz"):
+        return lzma.open(path, "rt", errors="replace")
+    return open(path, errors="replace")
+
+
+def rec_stem(rec):
+    """hub1 for hub1.bhr, hub1.bhr.xz."""
+    name = rec.name[:-3] if rec.name.endswith(".xz") else rec.name
+    return name[:-4] if name.endswith(".bhr") else Path(name).stem
+
+
+def plain_recording(rec, work):
+    """A file the game can read: REC itself, or REC.xz unpacked into WORK."""
+    if not rec.name.endswith(".xz"):
+        return rec
+    work.mkdir(parents=True, exist_ok=True)
+    out = work / rec.name[:-3]
+    with lzma.open(rec) as f, open(out, "wb") as g:
+        shutil.copyfileobj(f, g)
+    return out
+
+
 def read_lines(path):
     """F lines: {frame: (line, fields)}, and the order of frames; plus the # lines."""
     frames, notes = {}, []
-    with open(path, errors="replace") as f:
+    with open_text(path) as f:
         for line in f:
             line = line.rstrip("\n")
             if line.startswith("#"):
@@ -109,7 +144,7 @@ def read_lines(path):
 def read_debug(path):
     """BH_REPLAY_DEBUG's lines: {frame: {field: value}} ("# dbg N: k=v ...")."""
     out = {}
-    with open(path, errors="replace") as f:
+    with open_text(path) as f:
         for line in f:
             if not line.startswith("# dbg "):
                 continue
@@ -232,8 +267,14 @@ def cmd_play(args):
     rec = Path(args.rec).resolve()
     if not rec.exists():
         die(f"no recording {rec}")
-    log = Path(args.log).resolve() if args.log else rec.with_suffix(".replay.log")
-    notes = replay(args, rec, log)
+    work = Path(args.work).resolve()
+    if args.log:
+        log = Path(args.log).resolve()
+    elif rec.name.endswith(".xz"):
+        log = work / f"{rec_stem(rec)}.replay.log"
+    else:
+        log = rec.with_suffix(".replay.log")
+    notes = replay(args, plain_recording(rec, work), log)
     for n in notes:
         print(n)
     result = [n for n in notes if "RESULT" in n]
@@ -344,16 +385,67 @@ def check_states(base, withp, problems):
             f"nothing else; the rand() state compared on {len(both)} frames")
 
 
+def cmd_refresh(args):
+    """REC's header and inputs with the state lines of a replay on this build, into OUT."""
+    rec = Path(args.rec).resolve()
+    if not rec.exists():
+        die(f"no recording {rec}")
+    out = Path(args.out).resolve()
+    if out == rec:
+        die("OUT must not be REC")
+    work = Path(args.work).resolve()
+    log = Path(args.log).resolve() if args.log else work / f"{rec_stem(rec)}.refresh.log"
+    args.after = -1
+    notes = replay(args, plain_recording(rec, work), log)
+    for n in notes:
+        print(n)
+    if not any("RESULT end-of-recording" in n for n in notes):
+        die(f"the replay didn't reach the recording's end ({log}): nothing written")
+    fresh, _ = read_lines(log)
+    lines, replaced, missing = [], 0, []
+    with open_text(rec) as f:
+        for line in f:
+            if line.startswith("F "):
+                n = int(line.split()[1])
+                if n not in fresh:
+                    missing.append(n)
+                    continue
+                if fresh[n][0] != line.rstrip("\n"):
+                    replaced += 1
+                line = fresh[n][0] + "\n"
+            lines.append(line)
+    if missing:
+        die(f"the replay log has no state line for {len(missing)} of the recording's frames (first {missing[0]}): "
+            "nothing written")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    text = "".join(lines)
+    if out.name.endswith(".xz"):
+        with lzma.open(out, "wt", preset=9) as f:
+            f.write(text)
+    else:
+        out.write_text(text)
+    total = sum(1 for line in lines if line.startswith("F "))
+    print(f"wrote {out}: {total} frames, {replaced} state lines changed (inputs and header kept)")
+    return 0
+
+
 def cmd_test_plugins(args):
     rec = Path(args.rec).resolve()
     if not rec.exists():
         die(f"no recording {rec}")
+    work = Path(args.work).resolve()
     pdir = Path(args.plugins).resolve()
     for pid in ("halve-damage", "event-logger"):
         if not (pdir / pid / "plugin.toml").exists():
             die(f"no {pid} in {pdir} (sdk/stage.sh TARGET {pdir} halve-damage event-logger)")
-    out = Path(args.out).resolve() if args.out else rec.parent / f"{rec.stem}.plugtest"
+    if args.out:
+        out = Path(args.out).resolve()
+    elif rec.name.endswith(".xz"):
+        out = work / f"{rec_stem(rec)}.plugtest"
+    else:
+        out = rec.parent / f"{rec.stem}.plugtest"
     out.mkdir(parents=True, exist_ok=True)
+    rec = plain_recording(rec, work)
     args.after = -1
     problems = []
     # The debug lines carry the C library's rand() state, which check_states compares.
@@ -399,6 +491,8 @@ def main():
     common.add_argument("--exe", help="the exe (playgame's default otherwise)")
     common.add_argument("--playgame", default=str(ROOT / "tools" / "playgame"), help="tools/playgame to use")
     common.add_argument("--timeout", type=float, default=40, help="minutes before playgame ends the session")
+    common.add_argument("--work", default=str(ROOT / "build" / "scratch" / "replay"),
+                        help="where a .xz recording is unpacked, and its logs go (default build/scratch/replay)")
     p = sub.add_parser("record", parents=[common])
     p.add_argument("--step", type=int, default=30, help="the fixed step: 1/HZ seconds a frame")
     p.add_argument("--end", type=int, default=0, help="end the recording (and the game) after frame N")
@@ -413,6 +507,11 @@ def main():
     p = sub.add_parser("compare")
     p.add_argument("a")
     p.add_argument("b")
+    p = sub.add_parser("refresh", parents=[common])
+    p.add_argument("--log", help="the replay's state lines (default WORK/NAME.refresh.log)")
+    p.add_argument("--limit", type=float, default=1800, help="seconds to wait for the replay to end")
+    p.add_argument("rec")
+    p.add_argument("out", help="the refreshed recording (.xz: compressed)")
     p = sub.add_parser("test-plugins", parents=[common])
     p.add_argument("--plugins", required=True, help="the staged plugins (sdk/stage.sh TARGET DIR halve-damage "
                    "event-logger); plugins.log is written there")
@@ -425,6 +524,8 @@ def main():
         sys.exit(compare(args.a, args.b))
     if args.cmd == "test-plugins":
         sys.exit(cmd_test_plugins(args))
+    if args.cmd == "refresh":
+        sys.exit(cmd_refresh(args))
     sys.exit(cmd_record(args) if args.cmd == "record" else cmd_play(args))
 
 

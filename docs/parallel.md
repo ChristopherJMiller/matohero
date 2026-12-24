@@ -75,6 +75,10 @@ tools/dupcheck.py
 git add -A src && git commit -m "nu3d/pc/nurndr.c: part 3 (12 exact, 3 near)"   # its own branch only
 ```
 
+`tools/gate.py` runs the first two lines and summarises them (`tools/gate.py save` first keeps the baseline;
+`--same-exe` also checks that a port-only change left the exe's code and data byte-identical, with
+`tools/seccmp.py`).
+
 Game code (`src/game`): a class belongs to its file's header (`LevelManager` in
 levelmgr.h). A worker that needs another file's class extends the declaration where it
 lives (gamesys.h has partial `Profile`, `FPSPlayer`, `GenWeapon`...) instead of declaring a
@@ -188,7 +192,9 @@ resolved automatically; `--no-commit` stops after the checks. Several branches c
 through staging before `main` is brought up to it once. Commit on `main` (docs, progress)
 only after that fast-forward, or staging and `main` diverge.
 
-Then in the main tree, as before: rebuild, hook test, `tools/progress.py`, docs, then
+Then in the main tree, as before: rebuild (`tools/verify_merge.py save` before the fast-forward and
+`tools/verify_merge.py` after it compare the new MSVC exe with the pre-merge one and rebuild and smoke the
+Linux build), hook test, `tools/progress.py`, docs, then
 `tools/workspace.py remove nurndr3 --delete-branch` (it refuses on uncommitted changes or
 processes inside; it keeps an unmerged branch unless `--force`).
 

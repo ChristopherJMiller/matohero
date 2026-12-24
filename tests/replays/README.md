@@ -1,0 +1,68 @@
+# Reference replay recordings
+
+Recordings of the replay harness ([docs/replay.md](../../docs/replay.md)): the keyboard and the mouse as the game
+read them, at a fixed step of 30 frames a second, and the game's state line for every frame. Replaying one on a
+port build feeds the same input back and compares each frame's state line with the stored one. They are
+xz-compressed (`xz -9`); `tools/replay.py` reads them as they are.
+
+| Recording | Made with | Frames | What it covers |
+|---|---|---|---|
+| `hub1.bhr.xz` | the Linux build | 9142 (5 min) | the title, New Game, Escape on the save screen and Yes to cancel the save, the hub (walking, firing, the pause menu), the corridor to Smugglers Cove, a mouse turn to the Piraka Bluff portal, the level loaded, a fight at its start (up to 7 creatures, the player hit), the pause menu |
+| `whub2.bhr.xz` | the clang-cl exe under Wine | 21870 (12 min) | the same route, longer: the Zone Select room and Vezok's Coastline, the portal, the level's opening cut-scene, a fight in which the player is hit three times (health 100 to 70), the pause menu |
+
+A recording skips the movies, loads levels in the foreground and saves nothing; both build flavours read the
+same files.
+
+## Replaying
+
+In the dev shell, from a port build (the Linux build, or the clang-cl exe under Wine), one game at a time:
+
+```sh
+# Linux: BH_PLAY_DIR is the session's folder, one of your own
+BH_PLAY_DIR=$PWD/build/scratch/me/play PLAYGAME_OWNER=me \
+    tools/replay.py play --linux --exe build-linux/bionicle tests/replays/whub2.bhr.xz
+
+# Wine: the clang-cl exe, queued behind any other Wine session
+PLAYGAME_OWNER=me tools/replay.py play --exe build-clang/Bionicle.exe tests/replays/whub2.bhr.xz
+```
+
+`play` unpacks the recording into `build/scratch/replay/` (`--work DIR` moves it), runs it in a headless
+`tools/playgame` session, writes the replay's state lines there (`whub2.replay.log`; `--log` names another
+file) and prints the result. A replay runs as fast as the game renders in software: a few minutes for hub1,
+about 9 for whub2.
+
+**The expected result is `IDENTICAL`** on every frame (exit status 0): the build reproduces the recorded
+session exactly. A difference prints the first frame whose state line differs and the fields that differ
+(position, health, creatures, the random state, the GUI; docs/replay.md has the fields), and the replay
+stops 30 frames later (`--after -1` goes on to the end). `tools/replay.py compare A B` compares two logs, for
+example the same recording replayed on two builds.
+
+Two notes on the current state:
+
+- **hub1's state lines were refreshed** (`tools/replay.py refresh`, below) on 2026-12-24, after two deliberate
+  changes to the Linux build (MSVC's `rand()`, and the construction prompts' fix; docs/linux.md 1.19) had made
+  the original lines differ from frame 7447 (the debris generator's seed); the inputs are the original
+  recording's.
+- **whub2 on the Linux build** replays `IDENTICAL` on all 21870 frames on the build this file was committed
+  with, but some builds have shown a first difference late in the fight (frame 20070), from a latent
+  layout-dependent bug that is being fixed; until then that difference is known.
+
+## Refreshing a recording
+
+When a change to the game's behaviour is deliberate (and checked), a recording's stored state lines can be
+brought up to date from a replay on the current build, keeping its header and every input:
+
+```sh
+BH_PLAY_DIR=$PWD/build/scratch/me/play tools/replay.py refresh --linux --exe build-linux/bionicle \
+    tests/replays/hub1.bhr.xz build/scratch/me/hub1.bhr.xz
+tools/replay.py compare tests/replays/hub1.bhr.xz build/scratch/me/hub1.bhr.xz   # what changed, then copy it over
+```
+
+`refresh` replays to the end (whatever the differences), checks that the replay reached the recording's end
+and logged every frame, and writes the new file (compressed when its name ends in `.xz`). Replay the new file
+on both builds before committing it: it must be `IDENTICAL` on each.
+
+## Making a new one
+
+`tools/replay.py record` (docs/replay.md), then `xz -9` the file. Keep a recording to what it needs to cover;
+note here what it covers and which build made it.

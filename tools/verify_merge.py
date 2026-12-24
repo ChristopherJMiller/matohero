@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""The integrator's checks after main moves up to staging (CONTRIBUTING.md, "Merging").
+
+  tools/verify_merge.py save         in the main tree, before `git merge --ff-only staging`: keep
+                                     build/Bionicle.exe as the pre-merge exe (in --dir)
+  tools/verify_merge.py [run]        after it: rebuild and check, each step logged in --dir:
+      msvc       tools/build.py in this tree, then the new build/Bionicle.exe against the pre-merge exe:
+                 .text and .data must be byte-identical (tools/seccmp.py; only the debug directory's
+                 timestamp may differ) unless --msvc-changes (a merge that changes decompiled code on purpose)
+      linux      cmake (if build-linux/ is not configured yet) and ninja -C build-linux
+      syntax64   tools/syntax64.py --check (the 64-bit ratchet)
+      smoke      tools/smoke_linux.py --wait on the new Linux build (about 10 minutes; the Linux game lock,
+                 queued) unless --no-smoke
+
+  --dir DIR         the pre-merge exe and the logs (default build/scratch/verify)
+  --msvc-changes    report the MSVC exe's differences without failing on them
+  --no-smoke        skip tools/smoke_linux.py
+  -j N              build jobs (default 2)
+
+Run it in the dev shell, in the tree whose build/ the merge should leave as it was (the main tree). The
+smoke run needs BH_PLAY_DIR and PLAYGAME_OWNER set as for any game run. Exit status: 0 every step passed,
+1 a check failed, 2 a step could not run.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def rel(p):
+    return p.relative_to(ROOT) if p.is_relative_to(ROOT) else p
+
+
+def step(label, cmd, log, env=None):
+    t0 = time.time()
+    with open(log, "w") as f:
+        r = subprocess.run(cmd, cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
+    print(f"{label:9} exit {r.returncode} ({time.time() - t0:.0f} s; {rel(log)})", flush=True)
+    return r.returncode
+
+
+def tail(log, n):
+    return log.read_text(errors="replace").splitlines()[-n:]
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="tools/verify_merge.py", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", nargs="?", default="run", choices=("run", "save"))
+    ap.add_argument("--dir", default=str(ROOT / "build" / "scratch" / "verify"))
+    ap.add_argument("--msvc-changes", action="store_true", help="don't fail on a changed MSVC exe")
+    ap.add_argument("--no-smoke", action="store_true", help="skip tools/smoke_linux.py")
+    ap.add_argument("-j", "--jobs", type=int, default=2)
+    args = ap.parse_args()
+    out = Path(args.dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    os.chdir(ROOT)
+    exe, pre = ROOT / "build" / "Bionicle.exe", out / "Bionicle.pre.exe"
+    if args.cmd == "save":
+        if not exe.exists():
+            print("verify_merge.py: no build/Bionicle.exe to save (tools/build.py first)", file=sys.stderr)
+            return 2
+        shutil.copy2(exe, pre)
+        print(f"saved {rel(pre)}")
+        return 0
+    if not pre.exists():
+        print(f"verify_merge.py: no pre-merge exe {rel(pre)}: `tools/verify_merge.py save` before the merge",
+              file=sys.stderr)
+        return 2
+    py = sys.executable
+    failed, broken = [], []
+    if step("msvc", [py, "tools/build.py"], out / "msvc-build.log"):
+        print("\n".join(tail(out / "msvc-build.log", 10)))
+        broken.append("tools/build.py")
+    else:
+        rc = step("seccmp", [py, "tools/seccmp.py", "--only", ".text,.data", str(pre), str(exe)], out / "seccmp.log")
+        for line in (out / "seccmp.log").read_text(errors="replace").splitlines():
+            print(f"  {line}")
+        if rc == 1 and not args.msvc_changes:
+            failed.append("the MSVC exe's .text or .data changed (--msvc-changes if the merge meant to)")
+        elif rc == 2:
+            broken.append("tools/seccmp.py")
+    lin = ROOT / "build-linux"
+    ok_linux = True
+    if not (lin / "build.ninja").exists():
+        if step("cmake", ["cmake", "-S", ".", "-B", "build-linux", "-G", "Ninja", "--toolchain",
+                          "cmake/clang-linux-i686.cmake"], out / "linux-cmake.log"):
+            print("\n".join(tail(out / "linux-cmake.log", 10)))
+            broken.append("cmake for build-linux")
+            ok_linux = False
+    if ok_linux and step("linux", ["ninja", "-C", "build-linux", f"-j{args.jobs}"], out / "linux-build.log"):
+        print("\n".join(tail(out / "linux-build.log", 10)))
+        failed.append("the Linux build")
+        ok_linux = False
+    if step("syntax64", [py, "tools/syntax64.py", "--check", "-j", str(args.jobs)], out / "syntax64.log"):
+        print("\n".join(f"  {line}" for line in tail(out / "syntax64.log", 4)))
+        failed.append("the 64-bit ratchet")
+    if ok_linux and not args.no_smoke:
+        if not os.environ.get("PLAYGAME_OWNER") or not os.environ.get("BH_PLAY_DIR"):
+            print("smoke     skipped: set PLAYGAME_OWNER and BH_PLAY_DIR for the Linux session")
+            broken.append("smoke (no PLAYGAME_OWNER/BH_PLAY_DIR)")
+        else:
+            env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+            rc = step("smoke", [py, "tools/smoke_linux.py", "--exe", "build-linux/bionicle", "--out",
+                                str(out / "smoke-linux"), "--wait"], out / "smoke-linux.log", env=env)
+            print("\n".join(f"  {line}" for line in tail(out / "smoke-linux.log", 3)))
+            if rc:
+                failed.append("tools/smoke_linux.py")
+    if failed or broken:
+        print("VERIFY FAIL: " + "; ".join(failed + [f"could not run {b}" for b in broken]))
+        return 1 if failed else 2
+    print("VERIFY PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -12,7 +12,11 @@ tools/replay.py record --linux OUT.bhr            # then drive it with tools/pla
 tools/replay.py record --linux --route R.txt OUT.bhr   # or R.txt's playgame commands, one a line
 tools/replay.py play --linux OUT.bhr              # replay; RESULT and the first frame whose state line differs
 tools/replay.py compare A B                       # two recordings or replay logs (two runs, two builds)
+tools/replay.py refresh --linux REC OUT           # REC's inputs with the state lines of a replay on this build
 ```
+
+The reference recordings are in tests/replays/ ([README](../tests/replays/README.md)), xz-compressed: every
+command reads `.bhr.xz` files directly.
 
 Or by hand: `BH_REPLAY_RECORD=FILE` records, `BH_REPLAY_PLAY=FILE` replays (the game exits at the recording's
 end, status 0 if every frame matched, 3 if not), `BH_REPLAY_LOG=FILE` writes every frame's state line in either

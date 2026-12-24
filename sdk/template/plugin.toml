@@ -1,0 +1,10 @@
+# The game reads this file to load the plugin (docs/plugins.md 4.5).
+id = "@ID@"
+name = "@ID@"
+version = "0.1.0"
+abi = "0.2"
+library = "@LIB@"
+after = []
+before = []
+priority = 0
+incompatible = []

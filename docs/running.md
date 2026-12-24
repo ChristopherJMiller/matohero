@@ -370,6 +370,7 @@ Return on the slot, Up for Yes on Confirm Load, Return, Return on the autosave n
 
 ### Replays (`tools/replay.py`, replay1, 2026-12-24)
 
+Reference recordings to replay: tests/replays/ ([README](../tests/replays/README.md)).
 Both port builds record and replay sessions (docs/replay.md): `tools/replay.py record [--linux] [--exe EXE] OUT`
 starts a playgame session that records the keyboard and the mouse at a fixed step (drive it with playgame, then
 `playgame stop`), `tools/replay.py play [--linux] [--exe EXE] OUT` replays it and reports the first frame whose
@@ -392,6 +393,8 @@ BH_PLAY_DIR=$PWD/build/scratch/me/play tools/replay.py test-plugins --linux --ex
 ```
 
 ### Plugins (`BH_PLUGINS=ON`, plugv0, 2026-12-23)
+
+Writing one: the SDK guide, [sdk/README.md](../sdk/README.md).
 
 The port builds configured with `-DBH_PLUGINS=ON` load plugins (docs/plugins.md 4.10). `sdk/stage.sh TARGET OUT`
 builds the example plugins and lays them out as folders (`OUT/hello/plugin.toml` with `hello.dll` or
