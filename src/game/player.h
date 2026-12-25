@@ -134,7 +134,11 @@ struct FPSPlayer : Thing, Creature {
     using Thing::operator new;
     using Thing::operator delete;
     /* TerrainCharacter.Mtx (0x6b0; its row 3 is Pos, 0x6e0). */
+#ifdef __clang__
+    VuMtx &TerrMtx() { return TerrCharMem.Mtx; }
+#else
     VuMtx &TerrMtx() { return *(VuMtx *)((char *)this + 0x6b0); }
+#endif
     /* The Creature subobject (0x10, up to 0xf50) is where Thing's 8 bytes and the
      * 16-aligned TerrCharMem leave it; the fields below it are the PS2's plus 0x10. */
     char pad_f50[0x10e0 - 0xf50];
@@ -380,7 +384,11 @@ struct FPSPlayer : Thing, Creature {
     /* 0x1f08 */ ANIMMASKDATA ClrAnmMasks[7];
     /* 0x1fb0 */ float mScrollOffset;
 
+#ifdef __clang__
+    struct TerrainCharacter *TerrChar() { return &TerrCharMem; }
+#else
     struct TerrainCharacter *TerrChar() { return (struct TerrainCharacter *)((char *)this + 0x5f0); }
+#endif
     void VortexJump(VuVec *JumpTo);
     void GetPredictedPosition(VuVec &pos, float delay, float amount);
     void CalcCameraMtx();
@@ -467,13 +475,31 @@ struct FPSPlayer : Thing, Creature {
 };
 
 #ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof" /* FPSPlayer isn't standard-layout; cl's layout is meant */
 /* clang folds &((FPSPlayer *)0)->Target with the null pointer converted to Creature * first,
  * which stays null: the Creature subobject's offset (0x10) is lost. offsetof keeps it. */
 typedef char chk_FPSPlayer_Target[__builtin_offsetof(FPSPlayer, Target) == 0x890 ? 1 : -1];
 typedef char chk_FPSPlayer_Hurt[__builtin_offsetof(FPSPlayer, MaxHealth) == 0xb10 ? 1 : -1];
+/* The terrain character, where TerrChar() and TerrMtx() found it by offset (cl's; they hold on i686). */
+typedef char chk_FPSPlayer_TerrChar[__builtin_offsetof(FPSPlayer, TerrCharMem) == 0x5f0 ? 1 : -1];
+typedef char chk_FPSPlayer_TerrMtx[__builtin_offsetof(FPSPlayer, TerrCharMem.Mtx) == 0x6b0 ? 1 : -1];
+#pragma clang diagnostic pop
 #else
 typedef char chk_FPSPlayer_Target[(int)&((FPSPlayer *)0)->Target == 0x890 ? 1 : -1];
 typedef char chk_FPSPlayer_Hurt[(int)&((FPSPlayer *)0)->MaxHealth == 0xb10 ? 1 : -1];
+#endif
+
+/* The player's terrain character, its matrix and its position, which the original's code finds at
+ * fixed offsets of the player (0x5f0, 0x6b0, 0x6e0): by name in the port builds, cl's text under cl. */
+#ifdef __clang__
+#define FPSPLAYER_TERRCHAR(p) (&(p)->TerrCharMem)
+#define FPSPLAYER_TERRMTX(p) (&(p)->TerrCharMem.Mtx)
+#define FPSPLAYER_TERRPOS(p) ((VuVec *)&(p)->TerrCharMem.Mtx.m[3][0])
+#else
+#define FPSPLAYER_TERRCHAR(p) ((TerrainCharacter *)((char *)(p) + 0x5f0))
+#define FPSPLAYER_TERRMTX(p) ((VuMtx *)((char *)(p) + 0x6b0))
+#define FPSPLAYER_TERRPOS(p) ((VuVec *)((char *)(p) + 0x6e0))
 #endif
 
 #endif

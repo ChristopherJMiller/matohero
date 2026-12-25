@@ -615,7 +615,7 @@ float *NuGCutLocatorCalcMtx_3(NUGCUTLOCATOR *locator, NUMTX *mtx, float current_
     NUANGVEC rf;
 
     CurveResults = NuAnimCurveExtractAllNodeCurves_3((ANI3_ANIMHEADER *)locator->anim, 0, current_frame, NULL);
-    if (((ANI3_ANIMHEADER *)locator->anim)->curvesetflags[0] & 1) {
+    if (ANI3_PTR((ANI3_ANIMHEADER *)locator->anim, curvesetflags, unsigned char *)[0] & 1) {
         r.x = CurveResults[3];
         r.y = CurveResults[4];
         r.z = CurveResults[5];
@@ -1172,7 +1172,7 @@ void NuGCutRigidCalcMtx_3(NUGCUTRIGID *rigid, float current_frame, NUMTX *mtx) {
     NUVEC scale;
 
     CurveResults = NuAnimCurveExtractAllNodeCurves_3((ANI3_ANIMHEADER *)rigid->anim, 0, current_frame, NULL);
-    curvesetflags = ((ANI3_ANIMHEADER *)rigid->anim)->curvesetflags[0];
+    curvesetflags = ANI3_PTR((ANI3_ANIMHEADER *)rigid->anim, curvesetflags, unsigned char *)[0];
     if (curvesetflags & 1) {
         r.x = CurveResults[3];
         r.y = CurveResults[4];
@@ -1512,7 +1512,7 @@ void NuGCutCharAnimProcess_3(NUGCUTCHAR *cutchar, float current_frame, NUMTX *mt
 
     animdata = (ANI3_ANIMHEADER *)cutchar->char_anim;
     CurveResults = NuAnimCurveExtractAllNodeCurves_3(animdata, 0, current_frame, NULL);
-    curvesetflags = animdata->curvesetflags[0];
+    curvesetflags = ANI3_PTR(animdata, curvesetflags, unsigned char *)[0];
     if (animdata->NumCurves > 6) {
         *is_visible = GCUT_ROUND(CurveResults[6]);
     } else {

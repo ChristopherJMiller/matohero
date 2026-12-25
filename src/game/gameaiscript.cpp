@@ -122,8 +122,8 @@ extern float AIFloat_6009e8;
 #endif
 
 /* A creature's terrain character, the player's (at 0x5f0 of FPSPlayer), and a matrix row. */
-#define TERRCHAR(cr) ((TerrainCharacter *)(cr)->TerrCharMem)
-#define PLAYER_TERRCHAR(p) ((TerrainCharacter *)((char *)(p) + 0x5f0))
+#define TERRCHAR(cr) CREATURE_TERRCHAR(cr)
+#define PLAYER_TERRCHAR(p) FPSPLAYER_TERRCHAR(p)
 #define TC_ROW(tc, n) (*(VuVec *)(tc)->Mtx.m[n])
 /* The API object inside a creature (PS2: Creature::apiobj). */
 #define CREATURE_APIOBJ(cr) ((APIOBJECT *)((char *)(cr) + 0x28))
@@ -335,7 +335,7 @@ static float Condition_MovingBeyondOpponent(AISYS *aisys, AISCRIPTPROCESS *proce
 
     if (ai != NULL && ai->apiobj != NULL && (ch = AI_CREATURE(ai)) != NULL && ch->Opponent != NULL) {
         NuVecSub((NUVEC *)&vToOpponent, (NUVEC *)((char *)ch->Opponent + 0x3c), &ai->apiobj->pos);
-        vMoveDir = -*(VuVec *)((TerrainCharacter *)ch->TerrCharMem)->Mtx.m[2];
+        vMoveDir = -*(VuVec *)CREATURE_TERRCHAR(ch)->Mtx.m[2];
         if (vToOpponent.x * vMoveDir.x + vMoveDir.y * vToOpponent.y + vToOpponent.z * vMoveDir.z < 0.0f) {
             return 1.0f;
         }
@@ -926,7 +926,7 @@ GAMEACT(CanWalkOnWalls) {
     if (ai != NULL && ai->apiobj != NULL) {
         cr = AI_CREATURE(ai);
         if (cr != NULL && init) {
-            tc = (TerrainCharacter *)cr->TerrCharMem;
+            tc = CREATURE_TERRCHAR(cr);
             if (nparams >= 1) {
                 if (AIParamToFloatEx(ai, &ai->processor, params[0]) == 0.0f) {
                     tc->CanWalkOnWalls = 0;
@@ -2082,7 +2082,7 @@ GAMEACT(CreateVisual) {
         cr = AI_CREATURE(ai);
     }
     if (cr != NULL && vfx != NULL) {
-        VFX_TriggerByName(vfx, (NUMTX *)((char *)cr + 0x6a0));
+        VFX_TriggerByName(vfx, (NUMTX *)&CREATURE_TERRCHAR(cr)->Mtx);
         return 1;
     }
     return 1;

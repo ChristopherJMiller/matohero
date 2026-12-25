@@ -954,6 +954,9 @@ NUFILE NuFileOpen(char *file, NUFILEMODE mode) {
     int c3;
 
     device = NuFileGetDeviceFromPath(file);
+#ifdef __clang__
+    NuDatCheckFile("O", file, mode);
+#endif
 #if BH_PLUGINS
     /* The plugins' data overlay (docs/plugins.md 6): a path a mod provides opens its loose file. */
     if (device == NULL && mode == NUFILE_READ && bh_live[BH_HP_FILE] && bh_file_overlay(file, lfile, sizeof lfile)) {
@@ -1408,6 +1411,9 @@ int NuFileLoadBuffer(char *fname, void *mem, int buffsize) {
             }
         }
     }
+#ifdef __clang__
+    NuDatCheckFile("L", fname, size);
+#endif
     return size;
 }
 
@@ -1427,6 +1433,7 @@ int NuFileLoadBufferVP(char *fname, VARIPTR *ptr, VARIPTR *end) {
  * same pointer as NUDFNODE_TXT's; then every file's path, rebuilt from the tree, must find its own
  * index through NuDatFileFindTree. */
 #include <stdlib.h>
+#include <time.h>
 
 static int dat_check_paths(NUDATHDR *ndh, int ix, char *path, int len, FILE *f, int *files) {
     int bad = 0;
@@ -1456,6 +1463,19 @@ static int dat_check_paths(NUDATHDR *ndh, int ix, char *path, int len, FILE *f, 
         path[len] = '\0';
     }
     return bad;
+}
+
+/* With BH_DAT_CHECK, every file the game opens (O, with its mode) or loads whole (L, with the size read; 0 if
+ * it failed), and the time in seconds: which files a part of the game reads, and so which loaders it needs. */
+void NuDatCheckFile(const char *what, const char *name, int n) {
+    const char *out = getenv("BH_DAT_CHECK");
+    FILE *f;
+
+    if (out == NULL || *out == '\0' || (f = fopen(out, "a")) == NULL) {
+        return;
+    }
+    fprintf(f, "%s %u %d %s\n", what, (unsigned int)time(NULL), n, name != NULL ? name : "(null)");
+    fclose(f);
 }
 
 void NuDatCheckIndex(NUDATHDR *ndh) {

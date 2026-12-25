@@ -177,7 +177,9 @@ pointers), `Mappings.dat` (`PC_INPUT_CONFIG`, no pointers), and every text forma
 
 Not checked: the types inside the scene's pointer blocks (octree, box tree, occlusion, the two
 kd-trees, dyno), the NUTRIGGERSYS and cutscene stream-chunk loaders (not in src/ yet), and which of
-ANI3, version-2 anims, `.led` and `.job` the shipped data still uses (bionicle.dat not inspected).
+`.led` and `.job` the shipped data still uses. (The animations were checked in s64d: every `.an3` is
+'ANI4', 'ANI4' headers also sit in the paks, scenes and cutscenes, the `.bsa` files are version 2, and
+neither 'ANI3' nor 'ANI5' occurs in bionicle.dat; section 5.)
 
 ### 2.3 The fix-up routines
 
@@ -453,12 +455,54 @@ What's left (rawoff 15 lines in 5 files, `scan64.py --list rawoff`; rawoff-index
   (`this + 0x6b0`) and creature.h's `GetPos()` (`TerrCharMem + 0xf0`, not counted by the scan).
   TerrainCharacter holds pointers (`Body` at 0x24), so on LP64 it outgrows 0x210 and its `Mtx` moves:
   the char array has to become the type (a header change cl may compile differently, so not here).
+  **Done** (s64d, below).
 - nurndritem.cpp's `((int *)item->unknown_20)[0x22]`: the vertex stride, 0x88 into a NUGEOM, past the
   fields nugeom's header declares (no PS2 name for it).
 - download.cpp's `CD_LOADTYPE` (above: cl).
 - nugscn.c's `void *unknown_00[0x2c / 4]` (the D3D buffers' vtable slots before `Lock`) and
   nurndrshadow.c's `[0x48 / 4]` (a texture's `GetSurfaceLevel`): COM vtable slots by index, the same
   slots on any pointer size; they count as rawoff-index only because the index is written as bytes / 4.
+
+**`TerrCharMem`** (s64d, 2026-12-24; the maintainer's decision of that day: the type under `__clang__`
+only, the MSVC build keeps the char array). In the port builds `Creature::TerrCharMem` is the
+`TerrainCharacter` itself, so its size and fields follow the pointer width:
+
+- The struct moved, unchanged, from game/terrchar.h to its own header, game/terrchartype.h, which
+  terrchar.h includes where the struct was (cl reads the same declarations in the same order) and
+  creature.h includes in the port builds (terrchar.h can't be included there: it includes creature.h
+  through gamesys.h). Under cl, creature.h still declares the char array.
+- The uses take the address through a macro, `CREATURE_TERRCHAR(cr)` (`&cr->TerrCharMem` in the port
+  builds, the original's `(TerrainCharacter *)cr->TerrCharMem` under cl), and `CREATURE_TERRPOS(cr)` for
+  the position (`TerrCharMem.Mtx` row 3; cl: `TerrCharMem + 0xf0`): 27 places in 12 files, the four
+  `TERRCHAR(c)` macros among them, each line edited in place. `GetPos()`, player.h's `TerrMtx()` and
+  `TerrChar()` name the fields under `__clang__`. Where the player's terrain character was found by
+  the player's own offsets (`(char *)DAT_00652cbc + 0x6e0`, `+ 0x6b0`, `+ 0x5f0`, `+ 0x6d0` for the
+  matrix's third row: debug.cpp, frontend.cpp, pickup.cpp, gameaiscript.cpp's `PLAYER_TERRCHAR`),
+  player.h's `FPSPLAYER_TERRCHAR`, `FPSPLAYER_TERRMTX` and `FPSPLAYER_TERRPOS` name it in the port builds and
+  are those expressions under cl; creaturemgr.cpp's `cr + 0x6d0` and gameaiscript.cpp's `cr + 0x6a0` (a
+  creature's position and matrix) take the creature macros.
+- The player's view of the terrain character in the same union (`TerrEdgeFlag`, which is `OnGround`,
+  `TerrainType`, the climbing and walking bits, `TerrRadiusVecY`, `TerrRadiusOffsetY`; FPSPlayer's code
+  reads them as its own members, about 70 uses) is placed in the port builds by the struct's own offsets
+  (`__builtin_offsetof(TerrainCharacter, OnGround)` ... as the pads), so it stays over the same fields on
+  any pointer size; under cl its pads are the constants they were.
+- Layout checks, port builds only (a new typedef can change cl 7.1's code, 3.2 above), all cl's i686
+  offsets: TerrainCharacter's `Body` 0x24, `OnGround` 0x80, `Mtx` 0xc0, `RadiusVec` 0x140, `ParentCreature`
+  0x20c and its size 0x210 (terrchartype.h); `Creature::TerrCharMem` 0x5e0, its `Mtx` 0x6a0, and the view's
+  fields at 0x5e0 plus 0x80, 0x94, 0x144, 0x154 (creature.h); FPSPlayer's `TerrCharMem` 0x5f0 and its `Mtx`
+  0x6b0 (player.h, with `-Winvalid-offsetof` off around its checks: FPSPlayer isn't standard-layout).
+
+The MSVC exe's `.text` and `.data` are byte-identical (`tools/gate.py --same-exe`, exact 6282 to 6282), and
+so are all 582 objects of the Linux build, code and data, against main's (`tools/seccmp.py`): under
+`-fno-strict-aliasing` the member and the cast char array give clang the same address arithmetic, so no
+difference had to be argued under the equivalent-code rule. `tools/scan64.py` now counts the raw offsets
+outside cl-only branches as well (`rawoff-port`, like `asm-port`) and the raw-offset addresses that aren't
+dereferenced on their line (`rawaddr`: `(T *)((char *)p + 0x..)`, which `rawoff` doesn't match): rawoff
+stays 15 lines (`TerrMtx()`'s is cl's only now), rawoff-port 15 to 14, rawaddr-port 97 to 87. What rawaddr
+lists next: the player's `Creature` subobject as `(char *)DAT_00652cbc + 0x10` (19 lines with `this` and
+`Player`), its `TargetInfo` at 0x890 (8), the API object and AI packet macros (`+ 0x28`, `+ 0xa8`: 7), the
+bosses' `Opponent + 0x3c` (15),
+download.cpp's and charattrib.cpp's `characterattrib_s` offsets (0x260, 0x2a0, 0x2b0).
 
 ### 3.3 Layout checks
 
@@ -663,7 +707,8 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    fields), the fonts (`sysfont`, `.fnt`), the GUI paks' textures, then the title screen's scene
    and objects with their anims (which files it loads was not checked), then the characters (paks
    of objects and anims), the levels (scenes and their pointer blocks), cutscenes, lights and
-   splines. **Begun** (s64c): the `.dat` index and the pak item table (below).
+   splines. **Begun** (s64c): the `.dat` index and the pak item table (below); s64d: the fonts, the
+   native textures and the 'ANI4' animations (below).
 6. **The x86_64 build**: toolchain, x86_64 deps, the guards gone, layout checks gated, pools by
    count. Milestone: **boots to the title** (`tools/playgame start --linux` with an x86_64 exe,
    `BH_NO_SAVES=1`): needs step 5's boot-path loaders and the movie (Bink via FFmpeg) and sound.
@@ -726,6 +771,9 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 3.1, PIE: the Linux build position-independent (`-fno-pic`, `-no-pie` gone; no source change) | s64c | 589 | 414 | 72 | 6 + 36 | 0 |
 | 4i, the rest of the raw offsets that have a name or a type to take (rawoff: 79 to 15; rawoff-index 51 to 41; macros 15 to 5) | s64c | 584 | 409 | 72 | 6 + 36 | 0 |
 | 5a, the `.dat` index's names as offsets, the pak items' unused function pointers as 32-bit slots | s64c | 583 | 408 | 72 | 6 + 36 | 0 |
+| 4j, `Creature::TerrCharMem` the `TerrainCharacter` itself in the port builds (scan64 rawoff-port: 15 to 14; rawaddr-port: 97 to 87) | s64d | 583 | 408 | 72 | 6 + 36 | 0 |
+| 5b, the fonts (sysfont, `.qfn`) by converting loaders; the native textures' size by name; the check's file list | s64d | 582 | 407 | 72 | 6 + 36 | 0 |
+| 5c, the 'ANI4' animations' arrays as offsets from the header (`ANI3_PTR`) | s64d | 570 | 401 | 72 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -761,6 +809,82 @@ original's code (its objects the same).
   lines are the same as an independent read of the file's index (a script in the unit's scratch
   folder, not kept). The pad1 replay plays `IDENTICAL` on this build; hub1 and whub2 weren't run on it (the machine
   restarted during hub1, and afterwards had too little disk free to go on).
+
+**Step 5 continued: the fonts and the native textures** (s64d, 2026-12-24), in section 5's order, each
+written so it runs on i686 too and checked there.
+
+- What the PC game loads (bionicle.dat read, not assumed): the built-in `sysfont` (a pointer block in the
+  exe's data, from the original at build time) and the GUI's fonts as `.qfn` files (`gui\fonts\*.qfn`,
+  their textures `.dds` beside them; NuQFntLoadPtr). NuQFntRead's `<name>_pc.fnt` exists for no font in
+  the dat, and GUIFont's `fnt` is always NULL, so NuQFntCreate (an old-style `NUFNT`) never runs; both
+  paths are converted anyway where they share code (a `.fnt` is a pointer block like sysfont).
+- The fonts (nuqfnt.h, nuqfnt.c): `VUFNT_FILE` is a VUFNT as the files hold it, its nine pointers 32-bit
+  slots (0x4c bytes on every target; a check that a VUFNT is that size on i686, where cl's code uses the
+  bytes in place). In the port builds NuQFntReadBuffer reads the block with `NuQFntFromBlock` instead of
+  fixing it up (`NuPtrBlockFix`): the block's first two slots give the VUFNT_FILE and the texture, each of
+  the VUFNT's pointers is the slot's address plus the offset it holds (NULL for 0), and the VUFNT is a new
+  one from the buffer, before NuQFntReadPS's `psdata`; the block isn't written, so sysfont could be read
+  again. NuQFntLoadPtr reads a `.qfn` with `NuQFntFromQfn`: `chars` and `index_table` are the file's
+  address plus their offsets (the original's `RemapAddr`), the other pointers keep the file's values as in
+  place (stale exporter addresses, which the loader replaces, but `fnt` and `header`, which nothing
+  reads), and the VUFNT is allocated after the file, with the buffer left 16-aligned after it for
+  `psdata` as the original leaves it after the file. So the in-memory VUFNT is the converting loader's on
+  i686 as well, and the buffer's later allocations sit 0x50 bytes further on per font.
+- The native textures (nutex.h, nutex.c): NuTexCreateNative takes a DDS file as a `NUTEX` and reads the
+  data's size through its `pal` (0x14 on i686), which lies over the DDS header's linear size;
+  `NUTEX_NATIVE` declares the 0x80-byte header (with a check that `pal` is `linearsize` on i686), and the
+  port builds read the field by name (`NUTEX_NATIVE_SIZE`; cl's text under cl): (b), one field.
+- The check, `BH_DAT_CHECK=FILE` as for the `.dat` index: each font is compared with the original's
+  in-place load of a copy of its file (`NuPtrBlockFix` on a copy of the block, `RemapAddr` on a copy of the
+  `.qfn`): its eleven numbers equal, and each pointer NULL in both, at the same offset of its own copy, or
+  the same value (a `.qfn`'s stale ones); a block's pointer table may list only the slots the loader
+  converts (the two at the start and the VUFNT's nine). Each font's numbers, glyphs (`C`) and index
+  (`I`) are appended to FILE and end `OK` or `FAIL`; each native texture appends its header and, on i686,
+  the size as the original reads it against `NUTEX_NATIVE`'s (`T`).
+- Which files a part of the game reads, for the loaders still to come: with `BH_DAT_CHECK` the port builds
+  also append a line for every file the game opens (`O`, its mode) or loads whole (`L`, the bytes read, 0
+  when it failed), with the time in seconds (NuFileOpen, NuFileLoadBuffer).
+- Checked on i686 (s64d): the three reference replays with `BH_DAT_CHECK` set, each `IDENTICAL`, load
+  sysfont, `franklin.qfn` and `bioglyph.qfn` (the GUI's other fonts weren't loaded): all `OK`, and their
+  numbers, glyphs and index the same as an independent parse of the files in bionicle.dat (a script,
+  not the game's code); one native texture (sysfont's, 128x128, the only one these runs create) `OK`.
+  The files the replays read (the trace, the same in the three but for two `.an3` in whub2): the dat,
+  116 `.dds` and 24 `.guic` opened, 32 paks loaded whole, the scenes (`frontend_hub.nup`, `MapRoom.nup`,
+  `misc/things.nup`, two material `.nup`s, `water1.nup`), the hub's and water1's `.job`, `.rtl` and
+  `cutscene_cu2.pak`, `misc/GOLDtemp.CU2` and particles (`.ptl`, `.par`); no `_pc.fnt` and no PC `.fpk`
+  is in the dat (both loads return 0 bytes; the dat has only the PS2 `.fpk`s).
+
+**Step 5 continued: the 'ANI4' animations** (s64d, 2026-12-24), the anims of section 5's next group (the title's
+scene and objects with their anims), the one piece of it that is (b).
+
+- What the data holds (bionicle.dat read): all 1,147 `.an3` files are 'ANI4', and 'ANI4' headers sit inside
+  the paks (12,402 occurrences of the marker), the cutscenes (`.cu2`, 11,937) and the scenes (`.nup`, 11);
+  no 'ANI3' and no 'ANI5' marker anywhere, so `NuAnimData2Fixup`'s pointer-block branch ('ANI5') and the 'ANI3'
+  relocation never run on the shipped data. The `.bsa` files (160) are version 2 (`NUANIMDATA2`, relocated by
+  `address_offset`), the cutscenes versions 0x204 and 0x205: other steps.
+- `ANI3_ANIMHEADER` (nuanimv3.h): in the port builds its seven array fields are `int`s as the file holds
+  them, offsets from the header (0 for none), so the header is the file's 0x3c bytes on every target (a
+  size check); `ANI3_PTR(hdr, field, type)` reads one as its pointer (the header's address plus the
+  offset, NULL for 0; under cl the field itself). Its readers: the three players in nuanimv3.c (16
+  lines), nuanimbuffer.c's `NuAnimCurve2SetApplyToMatrix_3` and three cutscene functions in gcutscn.c
+  (`curvesetflags`), each line edited in place.
+- `ANI_FixUpAddrs` (port builds): a header fixed against its own address (an `.an3`, a pak's anim, a
+  scene's) is left as the file has it; one fixed against a cutscene's base (`Offset` its
+  `anim_address_offset`, with `RelocateFlag`) has each nonzero field made relative to the header (plus
+  `Offset` minus the header's address), so `ANI3_PTR` gives the original's pointer either way. (A
+  header fixed against its own address a second time stays as it is, where the original would add the
+  address again.)
+- The check, `BH_DAT_CHECK`: each header fixed up appends its numbers and its fields (`A file ...`, or
+  `A rebased ...` for a cutscene's), and on i686 each array's pointer as `ANI3_PTR` gives it against the
+  original's in-place fix-up (the file's value plus `Offset`), ending `OK` or `FAIL`.
+- Checked on i686 (s64d): in the three reference replays (`IDENTICAL`) 1,059 to 1,061 headers are fixed
+  up, all `OK` and all against their own address, each one of the headers an independent parse of
+  bionicle.dat finds; no cutscene header was rebased in these runs, so that branch is checked by
+  reading only.
+- The three steps together: the Linux build passes the smoke route with `BH_DAT_CHECK` set (18 of 18
+  checkpoints; its fonts, texture and 539 anims `OK`), the clang-cl exe the Wine smoke (`tools/smoke.py
+  --exe`, 18 of 18), and the reference replays stay `IDENTICAL` after the fonts and after the anims
+  (s64d; `TerrCharMem` leaves every Linux object byte-identical).
 
 ## 6. Risks
 
@@ -804,6 +928,8 @@ python3 tools/syntax64.py --check -j 3
 # The text counts (asm, raw offsets, checks, long, operator new, unions, pointers to members):
 python3 tools/scan64.py
 python3 tools/scan64.py --list rawoff      # every match of one kind
+python3 tools/scan64.py --list rawoff-port # those the clang builds compile (outside cl-only branches)
+python3 tools/scan64.py --list rawaddr-port # raw-offset addresses, (T *)((char *)p + 0x..), likewise
 python3 tools/scan64.py --list asm-port    # asm the clang builds compile (0 since step 3)
 # Step 3's check, the asm against its C on i686 (a few seconds; tools/asmeq/ has the programs):
 python3 tools/asmeq.py

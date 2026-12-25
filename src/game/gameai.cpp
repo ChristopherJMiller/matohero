@@ -1335,7 +1335,7 @@ void GlobalCharacterRender(NUVEC *p, short roty, int id, int highlight, EDCREATU
 /* 0x3612a1c, the threshold PreparingForSpecialMove compares the facing dot product with, is an
  * entry of the sine table (0x360a300), not a global of its own. */
 extern "C" float NuTrigTable[32768];
-#define TERRCHAR(c) (*(TerrainCharacter *)((c)->TerrCharMem))
+#define TERRCHAR(c) (*CREATURE_TERRCHAR(c))
 #define CR_AI(c) ((AIPACKET *)((char *)(c) + 0xa8))
 
 // FUNCTION: BIONICLE 0x43bd00

@@ -128,13 +128,13 @@ void ANI_Ani3ExtractAllNodeCurves(ANI3_ANIMHEADER *AHdr, float Frame, float *Res
     FrameFrac = Frame - IFrame;
     ISubKey = IFrame & 3;
     CurveSize = AHdr->CurveGroupSize;
-    CurveFlags = (unsigned char *)(AHdr->KeyTypes + AHdr->NumNodes * NumCurves);
-    KeyTypes = AHdr->KeyTypes;
-    CurveScalesMins = AHdr->CurveScalesMins;
-    ShortArray = (short *)AHdr->Constants;
-    Constants = AHdr->Constants + AHdr->NumShortIntegers - 16;
+    CurveFlags = (unsigned char *)(ANI3_PTR(AHdr, KeyTypes, unsigned short *) + AHdr->NumNodes * NumCurves);
+    KeyTypes = ANI3_PTR(AHdr, KeyTypes, unsigned short *);
+    CurveScalesMins = ANI3_PTR(AHdr, CurveScalesMins, ANI3_SCALEMIN *);
+    ShortArray = (short *)ANI3_PTR(AHdr, Constants, unsigned short *);
+    Constants = ANI3_PTR(AHdr, Constants, unsigned short *) + AHdr->NumShortIntegers - 16;
     IKeyBlock = IFrame / 4;
-    Keys = (unsigned char *)AHdr->Keys + IKeyBlock * CurveSize;
+    Keys = (unsigned char *)ANI3_PTR(AHdr, Keys, void *) + IKeyBlock * CurveSize;
     for (a = 0; a < NodeNum; a++) {
         for (b = 0; b < NumCurves; b++) {
             KeyType = *KeyTypes++;
@@ -291,7 +291,7 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
     float Blend;
     float Value1;
 
-    curvesetflags = AHdr->curvesetflags;
+    curvesetflags = ANI3_PTR(AHdr, curvesetflags, unsigned char *);
     if (AHdr->NumFrames == 1) {
         Frame = 0.0f;
     } else {
@@ -306,12 +306,12 @@ int ANI_SimpleAni3PlayerV4Joint(ANI3_ANIMHEADER *AHdr, float Frame, NUANIMBUFF *
     Results = (float *)AnimBuf->joints;
     IFrame = Frame;
     CurveSize = AHdr->CurveGroupSize;
-    KeyTypes = AHdr->KeyTypes;
-    CurveScalesMins = AHdr->CurveScalesMins;
-    Constants = AHdr->Constants - 16;
+    KeyTypes = ANI3_PTR(AHdr, KeyTypes, unsigned short *);
+    CurveScalesMins = ANI3_PTR(AHdr, CurveScalesMins, ANI3_SCALEMIN *);
+    Constants = ANI3_PTR(AHdr, Constants, unsigned short *) - 16;
     FrameFrac = Frame - IFrame;
     ISubKey = IFrame & 3;
-    Keys = (unsigned char *)AHdr->Keys + IFrame / 4 * CurveSize;
+    Keys = (unsigned char *)ANI3_PTR(AHdr, Keys, void *) + IFrame / 4 * CurveSize;
     NJ = NumJoints;
     if (AHdr->NumNodes < NJ) {
         NJ = AHdr->NumNodes;
@@ -416,7 +416,7 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
     float InvBlend;
 
     InvBlend = 1.0f - ABlend;
-    curvesetflags = AHdr->curvesetflags;
+    curvesetflags = ANI3_PTR(AHdr, curvesetflags, unsigned char *);
     Frame = (Frame - AHdr->FirstFrame) * (AHdr->NumFrames - 1) / (AHdr->OriginalNumFrames - 1);
     if (Frame < 0.0f) {
         Frame = 0.0f;
@@ -426,13 +426,13 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
     }
     Results = (float *)AnimBuf->joints;
     IFrame = Frame;
-    CurveScalesMins = AHdr->CurveScalesMins;
-    Constants = AHdr->Constants - 16;
+    CurveScalesMins = ANI3_PTR(AHdr, CurveScalesMins, ANI3_SCALEMIN *);
+    Constants = ANI3_PTR(AHdr, Constants, unsigned short *) - 16;
     FrameFrac = Frame - IFrame;
-    KeyTypes = AHdr->KeyTypes;
+    KeyTypes = ANI3_PTR(AHdr, KeyTypes, unsigned short *);
     ISubKey = IFrame & 3;
     CurveSize = AHdr->CurveGroupSize;
-    Keys = (unsigned char *)AHdr->Keys + IFrame / 4 * CurveSize;
+    Keys = (unsigned char *)ANI3_PTR(AHdr, Keys, void *) + IFrame / 4 * CurveSize;
     if (AHdr->NumNodes < NumJoints) {
         NumJoints = AHdr->NumNodes;
     }
@@ -535,6 +535,39 @@ int ANI_SimpleAni3PlayerV4Joint_Blend(ANI3_ANIMHEADER *AHdr, float Frame, NUANIM
 // FUNCTION: BIONICLE 0x552660
 void ANI_FixUpAddrs(ANI3_ANIMHEADER *AHdr, int Offset) {
     if (AHdr->Version == 'ANI4') {
+#ifdef __clang__
+        /* The port builds keep the arrays' fields offsets from the header (ANI3_PTR, docs/64bit.md 5): a
+         * header fixed against its own address (an .an3, a scene's anims) stays as the file has it; one
+         * fixed against another base (a cutscene's, Offset its delta) is made relative to itself. */
+        int rel = Offset - (int)(bh_intptr_t)AHdr;
+        int file[6];
+
+        file[0] = AHdr->Constants;
+        file[1] = AHdr->CurveScalesMins;
+        file[2] = AHdr->Keys;
+        file[3] = AHdr->KeyTypes;
+        file[4] = AHdr->curvesetflags;
+        file[5] = AHdr->TangentKeys;
+        if (AHdr->Constants != 0) {
+            AHdr->Constants += rel;
+        }
+        if (AHdr->CurveScalesMins != 0) {
+            AHdr->CurveScalesMins += rel;
+        }
+        if (AHdr->Keys != 0) {
+            AHdr->Keys += rel;
+        }
+        if (AHdr->KeyTypes != 0) {
+            AHdr->KeyTypes += rel;
+        }
+        if (AHdr->curvesetflags != 0) {
+            AHdr->curvesetflags += rel;
+        }
+        if (AHdr->TangentKeys != 0) {
+            AHdr->TangentKeys += rel;
+        }
+        Ani3CheckFixUp(AHdr, Offset, file);
+#else
         if (AHdr->Constants != NULL) {
             AHdr->Constants = (unsigned short *)((int)AHdr->Constants + Offset);
         }
@@ -553,6 +586,7 @@ void ANI_FixUpAddrs(ANI3_ANIMHEADER *AHdr, int Offset) {
         if (AHdr->TangentKeys != NULL) {
             AHdr->TangentKeys = (unsigned char *)((int)AHdr->TangentKeys + Offset);
         }
+#endif
     } else if (AHdr->Version == 'ANI3') {
         NUANIMDATA2 *animdata;
 
@@ -565,3 +599,42 @@ void ANI_FixUpAddrs(ANI3_ANIMHEADER *AHdr, int Offset) {
     }
 
 }
+
+#ifdef __clang__
+/* BH_DAT_CHECK=FILE (docs/64bit.md 5): each 'ANI4' header fixed up, its numbers and its arrays' offsets from
+ * the header appended to FILE ("file": as the file holds them; "rebased": against a cutscene's base), and on
+ * i686 each array's pointer as ANI3_PTR gives it against the original's in-place fix-up (the file's value
+ * plus Offset, NULL kept). */
+#include <stdio.h>
+#include <stdlib.h>
+
+void Ani3CheckFixUp(ANI3_ANIMHEADER *AHdr, int Offset, int *file) {
+    const char *out = getenv("BH_DAT_CHECK");
+    void *conv[6];
+    FILE *f;
+    int bad = 0;
+    int i;
+
+    if (out == NULL || *out == '\0' || (f = fopen(out, "a")) == NULL) {
+        return;
+    }
+    conv[0] = ANI3_PTR(AHdr, Constants, void *);
+    conv[1] = ANI3_PTR(AHdr, CurveScalesMins, void *);
+    conv[2] = ANI3_PTR(AHdr, Keys, void *);
+    conv[3] = ANI3_PTR(AHdr, KeyTypes, void *);
+    conv[4] = ANI3_PTR(AHdr, curvesetflags, void *);
+    conv[5] = ANI3_PTR(AHdr, TangentKeys, void *);
+    for (i = 0; i < 6; i++) {
+        if (sizeof(void *) == 4 &&
+            conv[i] != (void *)(bh_uintptr_t)(file[i] != 0 ? (unsigned int)file[i] + (unsigned int)Offset : 0u)) {
+            bad++;
+        }
+    }
+    fprintf(f, "A %s nodes %u frames %u group %u original %u curves %u first %u end %u shorts %u: constants %#x scales %#x "
+            "keys %#x keytypes %#x setflags %#x tangents %#x; %s\n", Offset == (int)(bh_intptr_t)AHdr ? "file" : "rebased",
+            AHdr->NumNodes, AHdr->NumFrames, AHdr->CurveGroupSize, AHdr->OriginalNumFrames, AHdr->NumCurves,
+            AHdr->FirstFrame, AHdr->EndFrames, AHdr->NumShortIntegers, AHdr->Constants, AHdr->CurveScalesMins, AHdr->Keys,
+            AHdr->KeyTypes, AHdr->curvesetflags, AHdr->TangentKeys, bad == 0 ? "OK" : "FAIL");
+    fclose(f);
+}
+#endif

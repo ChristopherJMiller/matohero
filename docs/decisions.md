@@ -59,6 +59,14 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-24: `Creature::TerrCharMem` is the `TerrainCharacter` itself in the port builds** (`__clang__` only);
+  the MSVC build keeps the 0x210-byte char array, and the checks of cl's layout hold on i686. *Status:* built
+  (s64d). [64bit.md](64bit.md) 3.2.
+- **2026-12-24: four pieces of the 64-bit work are accepted as built and not to be redone:** the material's
+  shader-description macros (`NUMTL.desc`, `MTL_F`/`MTL_I`) wait for step 5's material loader; the two clang-only
+  workarounds for cl 7.1's load reordering (creature.h's check under `__clang__`, download.cpp's `CD_LOADTYPE`);
+  the vertex-stride read of a `NUGEOM` waits for the loader step; aicreat.h's partial AI types. *Status:* in
+  force. [64bit.md](64bit.md) 3.2.
 - **2026-12-24: port objects may change when the code is provably equivalent ("equivalent code + runs").** From
   64-bit step 4 on, a change for the port builds may alter their objects (operand order, a merged pure call,
   register choice, a widened load whose extra bits are unused) when each difference is shown to be the same

@@ -49,7 +49,7 @@ src/gameapi/vfx/vfx_ed.c	3	3
 src/gameapi/vfx/vfx_sys.c	7	4
 src/nu2api/gamelib/gcutscn.c	53	37
 src/nu2api/nu3d/nuanim.c	20	12
-src/nu2api/nu3d/nuanimv3.c	15	8
+src/nu2api/nu3d/nuanimv3.c	3	2
 src/nu2api/nu3d/nudlist.c	2	2
 src/nu2api/nu3d/nugscn_gen.c	1	1
 src/nu2api/nu3d/nuqfnt.c	2	1
@@ -63,7 +63,7 @@ src/nu2api/nu3d/pc/nurndrq.c	2	2
 src/nu2api/nu3d/pc/nurndrstencil.cpp	4	2
 src/nu2api/nu3d/pc/nushadermanager.cpp	2	2
 src/nu2api/nu3d/pc/nushadermanager_gen.cpp	5	3
-src/nu2api/nu3d/pc/nutex.c	3	3
+src/nu2api/nu3d/pc/nutex.c	2	2
 src/nu2api/nu3d/pc/shader_compiler.cpp	3	3
 src/nu2api/nu3d/pc/shader_hlsl.cpp	1	1
 src/nu2api/nucore/nufile.c	3	3

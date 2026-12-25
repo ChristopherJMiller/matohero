@@ -26,7 +26,7 @@ extern "C" {
 
 extern NUCAMERA global_camera;
 extern float FRAMETIME;
-#define TERRCHAR(c) (*(TerrainCharacter *)((c)->TerrCharMem))
+#define TERRCHAR(c) (*CREATURE_TERRCHAR(c))
 extern TargetManager *TheTargetManager;
 extern CreatureManager *theCreatureManager;
 extern "C" void edbitsRegisterBaseTerrain(void *ter);

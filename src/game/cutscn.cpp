@@ -1627,7 +1627,7 @@ void CUT_EvalCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
             cr = p->c;
             if (cr != NULL) {
                 cr->ApiPos = *(NUVEC *)&mtx.m[3][0];
-                tc = (TerrainCharacter *)cr->TerrCharMem;
+                tc = CREATURE_TERRCHAR(cr);
                 NuMtxCopy((NUMTX *)&tc->Mtx, (NUMTX *)&mtx);
                 tc->Mtx.m[3][1] += 1.0f;
                 pos = (NUVEC *)&tc->Mtx.m[3][0];
@@ -1811,7 +1811,7 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
                 dir = *(NUVEC *)&((NUMTX *)&wm)->_20;
                 NuAtan2(dir.x, dir.z);
                 p->c->ApiPos = *(NUVEC *)&wm.m[3][0];
-                NuMtxCopy((NUMTX *)&((TerrainCharacter *)p->c->TerrCharMem)->Mtx, (NUMTX *)&wm);
+                NuMtxCopy((NUMTX *)&CREATURE_TERRCHAR(p->c)->Mtx, (NUMTX *)&wm);
                 p->c->CutsceneControl = 1;
                 rtlApplySetScale(DAT_006517c0->rtl, (RTLDATA *)((char *)p->c + 0x2e0), (NUVEC *)&wm.m[3][0], NULL, -1, 1.0f);
                 rtlSetLights((RTLDATA *)((char *)p->c + 0x2e0));

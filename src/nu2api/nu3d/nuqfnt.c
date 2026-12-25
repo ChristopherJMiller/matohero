@@ -456,16 +456,26 @@ int NuQFntReadPS(VUFNT *fv, int tid, int flags, int renderplane, VARIPTR *ptr, V
 /* A font saved as a pointer block: fixes it up, creates its texture and sets it up.
  * Inlined everywhere, so the linker dropped it from the PC executable. */
 __inline NUQFNT *NuQFntReadBuffer(VARIPTR *font, VARIPTR *ptr, VARIPTR buffend) {
+#ifdef __clang__
+    void *tex;
+#else
     void **header;
+#endif
     VUFNT *rv;
     int tid;
 
     if (font->voidptr == NULL) {
         return NULL;
     }
+#ifdef __clang__
+    /* The block read, not fixed up; the VUFNT from the buffer (docs/64bit.md 5). */
+    rv = NuQFntFromBlock(font->voidptr, &tex, ptr);
+    tid = NuTexCreateNative(tex);
+#else
     header = NuPtrBlockFix(font->voidptr);
     rv = header[0];
     tid = NuTexCreateNative(header[1]);
+#endif
     NuQFntReadPS(rv, tid, 4, 0, ptr, buffend);
     return rv;
 }
@@ -664,10 +674,15 @@ NUQFNT *NuQFntLoadPtr(char *name, char *texname, int unknown3, int unknown4, VAR
     sprintf(filename, "%s.qfn", name);
     size = NuFileLoadBuffer(filename, ptr->voidptr, (int)(end->intaddr - ptr->intaddr));
     if (size != 0) {
+#ifdef __clang__
+        /* The file read, not fixed up; the VUFNT after it (docs/64bit.md 5). */
+        fv = NuQFntFromQfn((VUFNT_FILE *)ptr->voidptr, size, ptr, filename);
+#else
         fv = ptr->voidptr;
         RemapAddr(fv, NULL, &fv->chars);
         RemapAddr(fv, NULL, &fv->index_table);
         ptr->intaddr = (ptr->intaddr + size + 15) & ~15;
+#endif
         fv->psdata = ptr->voidptr;
         ptr->intaddr += sizeof(VUFNT_PC);
         fv->scale_x = &((VUFNT_PC *)fv->psdata)->scale_x;
@@ -914,3 +929,216 @@ void NuQFntPrintEx(NUQFNT *fnt, int x, int y, int origin, char *fmt, ...) {
     NuQFntPrintU(fnt, text);
     NuQFntPopPrintMode();
 }
+
+#ifdef __clang__
+/* The fonts' converting loaders (docs/64bit.md 5, step 5): the port builds read a font's VUFNT_FILE and
+ * fill a VUFNT of their own from the buffer, where the original fixes the file's pointers up in place
+ * and uses its bytes. BH_DAT_CHECK=FILE compares each font so loaded with the original's in-place load
+ * of a copy of the file (NuPtrBlockFix, RemapAddr: i686's fix-ups) and appends a dump of it to FILE. */
+#include <stdlib.h>
+
+static void qfnt_check(const char *name, VUFNT *fv, void *file, int size, void *tex);
+
+/* A pointer block's slot: NULL for 0, else the slot's own address plus the offset it holds. */
+static void *qfnt_slot(int *slot) {
+    return *slot != 0 ? (void *)((char *)slot + *slot) : NULL;
+}
+
+/* A VUFNT from the buffer (16-aligned, as the original's own allocations), with the file's numbers. */
+static VUFNT *qfnt_new(VUFNT_FILE *ff, VARIPTR *ptr) {
+    VUFNT *fv = (VUFNT *)((ptr->intaddr + 15) & ~15);
+
+    ptr->intaddr = (bh_uintptr_t)(fv + 1);
+    fv->version = ff->version;
+    fv->type = ff->type;
+    fv->flags = ff->flags;
+    fv->size = ff->size;
+    fv->numchars = ff->numchars;
+    fv->unicodetablesize = ff->unicodetablesize;
+    fv->height = ff->height;
+    fv->baseline = ff->baseline;
+    fv->spacewidth = ff->spacewidth;
+    fv->sendid = ff->sendid;
+    fv->icgap = ff->icgap;
+    return fv;
+}
+
+/* A font saved as a pointer block (the built-in sysfont, a .fnt): the block's first two slots are its
+ * VUFNT_FILE and its texture (*tex), and each of the VUFNT's nine pointers is a slot. The block is left
+ * as it is, so it can be read again. The VUFNT comes from ptr, before NuQFntReadPS's psdata. */
+VUFNT *NuQFntFromBlock(void *block, void **tex, VARIPTR *ptr) {
+    int *top = (int *)((char *)block + 4);
+    VUFNT_FILE *ff = (VUFNT_FILE *)qfnt_slot(&top[0]);
+    VUFNT *fv;
+
+    *tex = qfnt_slot(&top[1]);
+    fv = qfnt_new(ff, ptr);
+    fv->fnt = (NUFNT *)qfnt_slot(&ff->fnt);
+    fv->scale_x = (float *)qfnt_slot(&ff->scale_x);
+    fv->scale_y = (float *)qfnt_slot(&ff->scale_y);
+    fv->chars = (VUCHAR *)qfnt_slot(&ff->chars);
+    fv->index_table.a = (unsigned char *)qfnt_slot(&ff->index_table);
+    fv->header.voidptr = qfnt_slot(&ff->header);
+    fv->mtl = (NUMTL *)qfnt_slot(&ff->mtl);
+    fv->abgr = (unsigned int *)qfnt_slot(&ff->abgr);
+    fv->psdata = qfnt_slot(&ff->psdata);
+    qfnt_check(block == (void *)sysfont ? "sysfont" : "(a .fnt)", fv, block, 0, *tex);
+    return fv;
+}
+
+/* A .qfn of size bytes, read at ptr: chars and index_table are offsets from the file start; the other
+ * pointers keep the file's values, as in place (NuQFntLoadPtr replaces them, but fnt and header, which
+ * nothing reads). The VUFNT comes after the file, and ptr is left 16-aligned after it, where the original
+ * leaves it after the file, for psdata. */
+VUFNT *NuQFntFromQfn(VUFNT_FILE *ff, int size, VARIPTR *ptr, char *name) {
+    VUFNT *fv;
+
+    ptr->intaddr = (ptr->intaddr + size + 15) & ~15;
+    fv = qfnt_new(ff, ptr);
+    ptr->intaddr = (ptr->intaddr + 15) & ~15;
+    fv->fnt = (NUFNT *)(bh_uintptr_t)(unsigned int)ff->fnt;
+    fv->scale_x = (float *)(bh_uintptr_t)(unsigned int)ff->scale_x;
+    fv->scale_y = (float *)(bh_uintptr_t)(unsigned int)ff->scale_y;
+    fv->chars = (VUCHAR *)((char *)ff + ff->chars);
+    fv->index_table.a = (unsigned char *)ff + ff->index_table;
+    fv->header.voidptr = (void *)(bh_uintptr_t)(unsigned int)ff->header;
+    fv->mtl = (NUMTL *)(bh_uintptr_t)(unsigned int)ff->mtl;
+    fv->abgr = (unsigned int *)(bh_uintptr_t)(unsigned int)ff->abgr;
+    fv->psdata = (void *)(bh_uintptr_t)(unsigned int)ff->psdata;
+    qfnt_check(name, fv, ff, size, NULL);
+    return fv;
+}
+
+/* Converted against in place: a pointer is the same when both are NULL, when both point at the same
+ * offset of their own copy of the file, or when both hold the same value (a .qfn's stale ones). */
+static int qfnt_same_ptr(const void *conv, const char *file, const void *inplace, const char *copy) {
+    if (conv == inplace) {
+        return 1;
+    }
+    return conv != NULL && inplace != NULL && (const char *)conv - file == (const char *)inplace - copy;
+}
+
+static void qfnt_check(const char *name, VUFNT *fv, void *file, int size, void *tex) {
+    const char *out = getenv("BH_DAT_CHECK");
+    int block = size == 0;
+    char *copy = NULL;
+    VUFNT *ip;
+    void *iptex = NULL;
+    FILE *f;
+    int same = 0;
+    int bad = 0;
+    int slots = 0;
+    int i;
+
+    if (out == NULL || *out == '\0' || (f = fopen(out, "a")) == NULL) {
+        return;
+    }
+    if (block) {
+        /* the block's size: its pointer table is last (an offset at the start, then a count) */
+        unsigned int t = *(unsigned int *)file;
+
+        size = (int)t + 4 + 4 * *(int *)((char *)file + t);
+    }
+    if (sizeof(void *) != 4) {
+        /* the in-place load is the original's i686 code (it stores addresses in 32-bit slots) */
+        fprintf(f, "# font %s: no in-place load to compare with on this target\n", name);
+        goto dump;
+    }
+    copy = (char *)malloc(size);
+    memcpy(copy, file, size);
+    if (block) {
+        void **header = (void **)NuPtrBlockFix(copy);
+        unsigned int t = *(unsigned int *)copy;
+        int n = *(int *)(copy + t);
+        char *vf;
+
+        ip = (VUFNT *)header[0];
+        iptex = header[1];
+        /* every slot the table lists must be one the loader converts: the two at the start, the VUFNT's
+         * nine pointers (from its fnt at 0x28 to its psdata at 0x48) */
+        vf = (char *)ip;
+        for (i = 0; i < n; i++) {
+            char *entry = copy + t + 4 + 4 * i;
+            char *slot = entry + *(int *)entry;
+            int off = (int)(slot - copy);
+
+            slots++;
+            if (off != 4 && off != 8 && !(slot >= vf + 0x28 && slot <= vf + 0x48 && (slot - vf) % 4 == 0)) {
+                fprintf(f, "SLOT %s: a pointer at +%#x the loader doesn't convert\n", name, off);
+                bad++;
+            }
+        }
+    } else {
+        ip = (VUFNT *)copy;
+        RemapAddr(ip, NULL, &ip->chars);
+        RemapAddr(ip, NULL, &ip->index_table);
+    }
+#define QFNT_NUM(fld)                                                                                         \
+    do {                                                                                                      \
+        if (fv->fld == ip->fld) {                                                                             \
+            same++;                                                                                           \
+        } else {                                                                                              \
+            fprintf(f, "FIELD %s: " #fld " %g, in place %g\n", name, (double)fv->fld, (double)ip->fld);        \
+            bad++;                                                                                            \
+        }                                                                                                     \
+    } while (0)
+#define QFNT_PTR(conv, inpl, what)                                                                            \
+    do {                                                                                                      \
+        if (qfnt_same_ptr((conv), (char *)file, (inpl), copy)) {                                              \
+            same++;                                                                                           \
+        } else {                                                                                              \
+            fprintf(f, "POINTER %s: %s %p, in place %p\n", name, what, (void *)(conv), (void *)(inpl));       \
+            bad++;                                                                                            \
+        }                                                                                                     \
+    } while (0)
+    QFNT_NUM(version);
+    QFNT_NUM(type);
+    QFNT_NUM(flags);
+    QFNT_NUM(size);
+    QFNT_NUM(numchars);
+    QFNT_NUM(unicodetablesize);
+    QFNT_NUM(height);
+    QFNT_NUM(baseline);
+    QFNT_NUM(spacewidth);
+    QFNT_NUM(sendid);
+    QFNT_NUM(icgap);
+    QFNT_PTR(fv->fnt, ip->fnt, "fnt");
+    QFNT_PTR(fv->scale_x, ip->scale_x, "scale_x");
+    QFNT_PTR(fv->scale_y, ip->scale_y, "scale_y");
+    QFNT_PTR(fv->chars, ip->chars, "chars");
+    QFNT_PTR(fv->index_table.a, ip->index_table.a, "index_table");
+    QFNT_PTR(fv->header.voidptr, ip->header.voidptr, "header");
+    QFNT_PTR(fv->mtl, ip->mtl, "mtl");
+    QFNT_PTR(fv->abgr, ip->abgr, "abgr");
+    QFNT_PTR(fv->psdata, ip->psdata, "psdata");
+    if (block) {
+        QFNT_PTR(tex, iptex, "texture");
+    }
+#undef QFNT_NUM
+#undef QFNT_PTR
+dump:
+    fprintf(f, "# font %s (%s, %d bytes): version %d type %d flags %d size %d numchars %d unicodetablesize %d height %.9g "
+            "baseline %.9g spacewidth %.9g sendid %d icgap %.9g chars +%#x index +%#x tex ", name, block ? "pointer block" : "qfn",
+            size, fv->version, fv->type, fv->flags, fv->size, fv->numchars, fv->unicodetablesize, fv->height, fv->baseline,
+            fv->spacewidth, fv->sendid, fv->icgap, (unsigned int)((char *)fv->chars - (char *)file),
+            (unsigned int)(fv->index_table.a - (unsigned char *)file));
+    if (tex != NULL) {
+        fprintf(f, "+%#x\n", (unsigned int)((char *)tex - (char *)file));
+    } else {
+        fprintf(f, "-\n");
+    }
+    for (i = 0; i < fv->numchars; i++) {
+        fprintf(f, "C %d %.9g %.9g %.9g\n", i, fv->chars[i].u, fv->chars[i].v, fv->chars[i].w);
+    }
+    for (i = 0; i < fv->unicodetablesize; i++) {
+        fprintf(f, "I %d %d %d\n", i, fv->index_table.w[i].unicode, fv->index_table.w[i].index);
+    }
+    fprintf(f, "# font %s: %d fields the same as in place", name, same);
+    if (block) {
+        fprintf(f, ", %d pointer slots", slots);
+    }
+    fprintf(f, "; %s (%d bad)\n", bad == 0 ? "OK" : "FAIL", bad);
+    free(copy);
+    fclose(f);
+}
+#endif

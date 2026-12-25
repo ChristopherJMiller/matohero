@@ -58,7 +58,7 @@ extern "C" {
 
 /* The terrain character, at 0x5e0 in the creature. */
 #define MTXPOS(mx) (*(VuVec *)&(mx).m[3][0])
-#define TERRCHAR(c) (*(TerrainCharacter *)((c)->TerrCharMem))
+#define TERRCHAR(c) (*CREATURE_TERRCHAR(c))
 
 /* Placeholder globals of other game files. */
 extern char *DAT_006509e8;
@@ -4212,7 +4212,7 @@ Creature::Creature(int id, int isplayer) {
         next = NULL;
         prev = NULL;
     }
-    ((TerrainCharacter *)TerrCharMem)->TerrainCharacter::TerrainCharacter();
+    CREATURE_TERRCHAR(this)->TerrainCharacter::TerrainCharacter();
     AnimQueue.count = 0;
     startpos.x = 0.0f;
     startpos.y = 0.0f;

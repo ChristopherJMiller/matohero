@@ -18,6 +18,10 @@ extern "C" {
  * word at 0xf24). */
 
 struct TerrainCharacter;
+#ifdef __clang__
+/* The port builds hold the TerrainCharacter itself (TerrCharMem below). */
+#include "terrchartype.h"
+#endif
 struct rtldata_s;
 typedef rtldata_s RTLDATA;
 struct RigidBody;
@@ -405,10 +409,32 @@ struct Creature {
     /* 0x5d0 */ RigidBody *Body;
     char pad_5d4[0x5e0 - 0x5d4];
     /* 0x5e0 */ union {
+#ifdef __clang__
+        /* The type itself in the port builds (docs/64bit.md 3.2): its size and fields follow the pointer
+         * width, where cl's 0x210 bytes fit i686 only. CREATURE_TERRCHAR(cr) is its address in both. */
+        TerrainCharacter TerrCharMem;
+#else
         __declspec(align(16)) char TerrCharMem[0x210]; /* TerrainCharacter */
+#endif
         /* The player's code reads these of it as its own members (FPSPlayer is the only user):
          * offsets within the TerrainCharacter (the PC's player offsets minus 0x5f0). */
         struct {
+#ifdef __clang__
+            /* The same fields, placed by the TerrainCharacter's own offsets (the same numbers on i686). */
+            char pad_t00[__builtin_offsetof(TerrainCharacter, OnGround)];
+            int TerrEdgeFlag; /* OnGround, tested as an int */
+            char pad_t84[__builtin_offsetof(TerrainCharacter, TerrainType) - __builtin_offsetof(TerrainCharacter, OnGround) - sizeof(int)];
+            int TerrainType;
+            char pad_t98[__builtin_offsetof(TerrainCharacter, HitFlags) - sizeof(unsigned int) - __builtin_offsetof(TerrainCharacter, TerrainType) - sizeof(int)];
+            unsigned int unk690 : 2; /* the unit before HitFlags: RequiresHeight, CanWalkOnWalls */
+            unsigned int ClimbWallMode : 1;
+            unsigned int WalkWaterMode : 1;
+            unsigned int WalkFireMode : 1;
+            char pad_t0a4[__builtin_offsetof(TerrainCharacter, RadiusVec) + sizeof(float) - __builtin_offsetof(TerrainCharacter, HitFlags)];
+            float TerrRadiusVecY; /* RadiusVec.y */
+            char pad_t148[__builtin_offsetof(TerrainCharacter, RadiusOffset) - __builtin_offsetof(TerrainCharacter, RadiusVec) - sizeof(float)];
+            float TerrRadiusOffsetY; /* RadiusOffset.y */
+#else
             char pad_t00[0x80];
             int TerrEdgeFlag; /* 0x80, tested as an int */
             char pad_t84[0x94 - 0x84];
@@ -422,6 +448,7 @@ struct Creature {
             float TerrRadiusVecY; /* RadiusVec.y */
             char pad_t148[0x154 - 0x148];
             float TerrRadiusOffsetY; /* RadiusOffset.y */
+#endif
         };
     };
     /* 0x7f0 */ VuMtx FacingMtx;
@@ -568,7 +595,11 @@ struct Creature {
 
     /* The terrain character's matrix translation (TerrChar.Mtx._30). */
     VuVec &GetPos() {
+#ifdef __clang__
+        return *(VuVec *)&TerrCharMem.Mtx.m[3][0];
+#else
         return *(VuVec *)(TerrCharMem + 0xf0);
+#endif
     }
 
     static int HitTargetHaloEnabled;
@@ -704,6 +735,16 @@ struct Creature {
     int NidhikiProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
 };
 
+/* A creature's TerrainCharacter (a pointer), and its position as a VuVec pointer: the type itself in the
+ * port builds, cl's char array cast as the original does. */
+#ifdef __clang__
+#define CREATURE_TERRCHAR(cr) (&(cr)->TerrCharMem)
+#define CREATURE_TERRPOS(cr) ((VuVec *)&(cr)->TerrCharMem.Mtx.m[3][0])
+#else
+#define CREATURE_TERRCHAR(cr) ((TerrainCharacter *)(cr)->TerrCharMem)
+#define CREATURE_TERRPOS(cr) ((VuVec *)((cr)->TerrCharMem + 0xf0))
+#endif
+
 typedef char CreatureCheck_EvalMtxArray[(int)&((Creature *)0)->EvalMtxArray == 0x440 ? 1 : -1];
 typedef char CreatureCheck_EvalLayerMask[(int)&((Creature *)0)->EvalLayerMask == 0x444 ? 1 : -1];
 typedef char CreatureCheck_SpecialMoveTimer[(int)&((Creature *)0)->SpecialMoveTimer == 0xea0 ? 1 : -1];
@@ -721,6 +762,13 @@ typedef char CreatureCheck_pathpos[(int)&((Creature *)0)->ai_pathpos == 0x204 ? 
 /* Checks of fields named for the 64-bit port (docs/64bit.md 3.2), for the clang builds only: under cl 7.1 a
  * new typedef here changed MapRoomStuff::Initialise (frontend.cpp: two loads in the other order). */
 typedef char CreatureCheck_action_pos[(int)&((Creature *)0)->ai_action_pos == 0x120 ? 1 : -1];
+/* The TerrainCharacter and the player's view of it (cl's offsets; they hold on i686). */
+typedef char CreatureCheck_TerrCharMem[(int)&((Creature *)0)->TerrCharMem == 0x5e0 ? 1 : -1];
+typedef char CreatureCheck_TerrCharMtx[(int)&((Creature *)0)->TerrCharMem.Mtx == 0x6a0 ? 1 : -1];
+typedef char CreatureCheck_TerrEdgeFlag[(int)&((Creature *)0)->TerrEdgeFlag == 0x5e0 + 0x80 ? 1 : -1];
+typedef char CreatureCheck_TerrainType[(int)&((Creature *)0)->TerrainType == 0x5e0 + 0x94 ? 1 : -1];
+typedef char CreatureCheck_TerrRadiusVecY[(int)&((Creature *)0)->TerrRadiusVecY == 0x5e0 + 0x144 ? 1 : -1];
+typedef char CreatureCheck_TerrRadiusOffsetY[(int)&((Creature *)0)->TerrRadiusOffsetY == 0x5e0 + 0x154 ? 1 : -1];
 #endif
 typedef char CreatureCheck_TargetFlyingHeight[(int)&((Creature *)0)->TargetFlyingHeight == 0xd94 ? 1 : -1];
 typedef char CreatureCheck_AttackPos[(int)&((Creature *)0)->AttackPos == 0xd60 ? 1 : -1];

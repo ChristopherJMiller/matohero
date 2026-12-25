@@ -9,7 +9,10 @@ Kinds (each a regex over the source text, comments included unless said; see KIN
                asm-port: those outside cl-only branches (#ifndef __clang__, #ifdef __clang__'s #else,
                #if defined(_MSC_VER) && !defined(__clang__)), which the clang builds compile
   rawoff       field accesses by raw offset: ((char *)p)[0x..], *(T *)((char *)p + 0x..), the
-               PL_I(0x..)-style macros and their uses, and p[0x76c / 4] (rawoff-index)
+               PL_I(0x..)-style macros and their uses, and p[0x76c / 4] (rawoff-index); rawoff-port:
+               the rawoff lines outside cl-only branches (as asm-port), which the clang builds compile
+  rawaddr      field addresses by raw offset, not dereferenced on the line: (T *)((char *)p + 0x..)
+               (a TargetInfo, a terrain character's position ...); rawaddr-port as rawoff-port
   checks       layout checks (typedef char x[... ? 1 : -1], OFFCHK, GS_OFFSET, ... and static_assert)
   long         `long` (not `long long`, not `double`) in declarations, headers and sources apart
   new          operator new/delete declared with `unsigned int` sizes
@@ -36,6 +39,9 @@ RAW_INLINE = re.compile(
     r"|\*\s*\(\s*[\w ]+\*+\s*\)\s*\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)\s*[A-Za-z_][\w>.\-]*\s*\+\s*(?:0x)?[0-9a-fA-F]+\s*\)"
     r"|\(\s*\(\s*(?:unsigned\s+)?(?:int|float|short)\s*\*\s*\)\s*(?:this|[A-Za-z_][\w>.\-]*)\s*\)\s*\[\s*(?:0x)?[0-9a-fA-F]+\s*\]")
 # ((int *)p)[0x76c / 4]: a byte offset as an index into an int or pointer array.
+# (T *)((char *)p + 0x..) not preceded by a dereference: the address of a field by raw offset.
+RAW_ADDR = re.compile(r"(?<![*\w)\]])\s*\(\s*(?:struct\s+)?\w+\s*\*+\s*\)\s*\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)"
+                      r"\s*\(?\s*[A-Za-z_][\w>.\-]*\s*\)?\s*\+\s*0x[0-9a-fA-F]+")
 RAW_INDEX = re.compile(r"\[\s*0x[0-9a-fA-F]+\s*/\s*(?:4|sizeof\s*\(\s*\w+\s*\))\s*\]")
 RAW_MACRO_DEF = re.compile(r"#\s*define\s+(\w+)\s*\(\s*\w+\s*\)\s*\(?\s*\*\s*\(\s*[\w ]+\*\s*\)\s*\(\s*\(\s*(?:unsigned\s+)?char\s*\*\s*\)")
 CHECK = re.compile(r"typedef\s+(?:unsigned\s+|signed\s+)?char\s+\w+\s*\[[^\]]*\?\s*1\s*:\s*-1"
@@ -125,6 +131,12 @@ def scan():
                 hits["rawoff-macro"].append((rel(p), i, t.strip()))
             elif RAW_INLINE.search(t) and not t.lstrip().startswith("#"):
                 hits["rawoff"].append((rel(p), i, t.strip()))
+                if not cl_only[i - 1]:
+                    hits["rawoff-port"].append((rel(p), i, t.strip()))
+            elif RAW_ADDR.search(t) and not CHECK.search(t):
+                hits["rawaddr"].append((rel(p), i, t.strip()))
+                if not cl_only[i - 1]:
+                    hits["rawaddr-port"].append((rel(p), i, t.strip()))
             elif RAW_INDEX.search(t):
                 hits["rawoff-index"].append((rel(p), i, t.strip()))
             if CHECK.search(t) and not CHECK_MACRO_DEF.search(t):
@@ -195,6 +207,9 @@ def main():
         port = f", {port_files[f]} outside cl-only branches" if port_files[f] else ""
         out.append(f"    {n:4d}  {f}{'  (magnitude)' if f in mag else ''}{port}")
     for k, title in [("rawoff", "raw-offset accesses written inline"),
+                     ("rawoff-port", "of them outside cl-only branches"),
+                     ("rawaddr", "field addresses by raw offset, not dereferenced"),
+                     ("rawaddr-port", "of them outside cl-only branches"),
                      ("rawoff-index", "byte offsets used as array indexes ([0x.. / 4])"),
                      ("rawoff-macro", "raw-offset macros defined"),
                      ("rawoff-macro-use", "lines using a raw-offset macro"),

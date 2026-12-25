@@ -79,6 +79,30 @@ void NuTexLoadDefaults(void);
 void NuTexRecreateRenderTargets(void);
 int NuTexCreate(NUTEX *tex);
 int NuTexCreateNative(NUTEX *tex);
+
+/* A native texture as the files hold it (the GUI paks' .pnt, a font's): a DDS file, the magic and the
+ * 124-byte DDS_HEADER (0x80 bytes), then the data. NuTexCreateNative takes it as a NUTEX, whose pal (0x14
+ * on i686) lies over the header's pitch-or-linear size, the top level's size; the port builds read that
+ * field by name (docs/64bit.md 5), where a NUTEX's pal moves with the pointer size. */
+#ifdef __clang__
+typedef struct nutex_native_s {
+    unsigned int magic; /* "DDS " */
+    unsigned int size;  /* 124 */
+    unsigned int flags;
+    unsigned int height;
+    unsigned int width;
+    unsigned int linearsize;
+    unsigned int depth;
+    unsigned int mipmapcount;
+    unsigned int rest[24];
+} NUTEX_NATIVE;
+typedef char NUTEX_NATIVE_size_check[sizeof(NUTEX_NATIVE) == 0x80 ? 1 : -1];
+typedef char NUTEX_NATIVE_pal_check[sizeof(void *) != 4 || __builtin_offsetof(NUTEX, pal) == __builtin_offsetof(NUTEX_NATIVE, linearsize) ? 1 : -1];
+#define NUTEX_NATIVE_SIZE(tex) ((int)((NUTEX_NATIVE *)(tex))->linearsize)
+void NuTexCheckNative(NUTEX *tex, int size);
+#else
+#define NUTEX_NATIVE_SIZE(tex) ((int)(tex)->pal)
+#endif
 int NuTexRead(char *fname, VARIPTR *buff, VARIPTR buffend);
 
 #endif

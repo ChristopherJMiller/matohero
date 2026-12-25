@@ -1615,7 +1615,7 @@ void FrontEnd::ProcessZones() {
     }
     Zone = FrontEndSplines;
     for (i = 0; i < NumZones; i++, Zone++) {
-        if ((Zone->Exit != NULL && Zone->Inside != 0 && InsideSpline(Zone->Exit, (VuVec *)((char *)DAT_00652cbc + 0x6e0)) == 0) || InsideSpline(Zone->Enter, (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
+        if ((Zone->Exit != NULL && Zone->Inside != 0 && InsideSpline(Zone->Exit, FPSPLAYER_TERRPOS(DAT_00652cbc)) == 0) || InsideSpline(Zone->Enter, FPSPLAYER_TERRPOS(DAT_00652cbc)) != 0) {
             int In;
 
             if (Zone->Inside == 0 && Zone->OnEnter != NULL) {
@@ -3232,7 +3232,7 @@ void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
             }
             break;
         }
-        if (InsideSpline(BonusAreaLock[i], (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
+        if (InsideSpline(BonusAreaLock[i], FPSPLAYER_TERRPOS(DAT_00652cbc)) != 0) {
             if (i == 0) {
                 if (!TheFrontEnd->UnlockedTrophy) {
                     sprintf(TheFrontEnd->RoomDescStr, "UNLOCKROOM_DESC");
@@ -3268,7 +3268,7 @@ void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
             }
         }
     }
-    if (InsideSpline(ChangeArea, (VuVec *)((char *)DAT_00652cbc + 0x6e0)) != 0) {
+    if (InsideSpline(ChangeArea, FPSPLAYER_TERRPOS(DAT_00652cbc)) != 0) {
         DAT_00652cbc->BlockFireTimer = DAT_00605970;
         if (MainHub != 0) {
             MapRoom.ChosenLevelIndx = FindLevelByName("PirakaBeach");
@@ -4538,7 +4538,7 @@ void CShopRoom::Process(gamepad_s *GamePad) {
         NuMtxCopy((NUMTX *)&TargetH.Mtx0, (NUMTX *)&Centre);
         CTX(ContextArea)->Active = 0;
         {
-            VuVec *g = (VuVec *)((char *)DAT_00652cbc + 0x6d0);
+            VuVec *g = (VuVec *)FPSPLAYER_TERRMTX(DAT_00652cbc)->m[2];
             d = Centre.m[3][2] * g->z + Centre.m[3][1] * g->y + g->x * Centre.m[3][0];
         }
         CTX(ContextArea)->Backoff = 1;

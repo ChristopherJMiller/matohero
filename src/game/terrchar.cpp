@@ -986,7 +986,7 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
         }
         while (OtherCreature != NULL) {
             if (OtherCreature != ParentCreature && (OtherCreature->ApiFlags & 0x1000) != 0 && OtherCreature->ApiDead == 0 && OtherCreature->NoCollision == 0 && (ParentCreature->ApiPushPriority < OtherCreature->ApiPushPriority || OtherCreature->m_IsPlayer != 0)) {
-                TerrainCharacter *OtherTC = (TerrainCharacter *)OtherCreature->TerrCharMem;
+                TerrainCharacter *OtherTC = CREATURE_TERRCHAR(OtherCreature);
                 float cr_height = OtherTC->RadiusVec.y;
                 VuVec *cr_pos = &MTXPOS(OtherTC->Mtx);
                 if (Game.GenFlags[0x9f] != 0 && ParentPlayer != NULL) {
@@ -1017,8 +1017,8 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
                         OtherCreature->LastTouched = ParentCreature;
                         if (Game.GenFlags[0x97] == 0) {
                             if (!ParentCreature->Flying) {
-                                ((TerrainCharacter *)ParentCreature->TerrCharMem)->EdgeCollision = 1;
-                                ((TerrainCharacter *)ParentCreature->TerrCharMem)->EdgeCollisionTime = 2.0f;
+                                CREATURE_TERRCHAR(ParentCreature)->EdgeCollision = 1;
+                                CREATURE_TERRCHAR(ParentCreature)->EdgeCollisionTime = 2.0f;
                             }
                             if (!OtherCreature->Flying) {
                                 OtherTC->EdgeCollision = 1;

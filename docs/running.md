@@ -462,9 +462,11 @@ tools/playgame stop --linux
 - **Frame rate:** game.log gets the event pump's rate every 30 s (`BH_FPS_LOG=30`: `frames:
   N/s`); the hub runs at 17-37 frames a second on lavapipe on a 12-core test machine (the menus' and
   movies' lines count their own loops).
-- **The `.dat` index check:** with `BH_DAT_CHECK=FILE` (passed through like the rest of the
-  environment) the port builds check each `.dat` index they open against the original's in-place load
-  and append a dump of it to FILE, ending `OK` or `FAIL` (docs/64bit.md 5, step 5).
+- **The loaders' check:** with `BH_DAT_CHECK=FILE` (passed through like the rest of the
+  environment) the port builds check each `.dat` index they open, each font, each native texture and
+  each 'ANI4' animation against the original's in-place load and append a dump of it to FILE, each
+  ending `OK` or `FAIL`, and list every file the game opens or loads whole (`O`, `L`; docs/64bit.md
+  5, step 5).
 - **Timeline (idle machine):** the long Eidos/TT logo (57 s; Return skips it only in a window
   counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s; in `Movies/` since route1, as under Wine; the port also
   looks in `Movies/files_EFIGSD`, where older extractions left it), the legal screen, then the title

@@ -457,7 +457,7 @@ void Camera::Process(gamepad_s *GamePad, NUPAD **Pad) {
         NuMtxCopy((NUMTX *)&OldCamDrawMtx, (NUMTX *)&CamDrawMtx);
         cre = theCreatureManager->GetCreById(DEBUG_CRE_CAM_ID);
         if (cre != NULL) {
-            NuMtxCopy((NUMTX *)&CamDrawMtx, (NUMTX *)&((TerrainCharacter *)cre->TerrCharMem)->Mtx);
+            NuMtxCopy((NUMTX *)&CamDrawMtx, (NUMTX *)&CREATURE_TERRCHAR(cre)->Mtx);
         } else if (DAT_00652cbc != NULL) {
             NuMtxCopy((NUMTX *)&CamDrawMtx, (NUMTX *)&DAT_00652cbc->CameraMtx);
         }

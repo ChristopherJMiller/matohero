@@ -326,7 +326,7 @@ void NuAnimCurve2SetApplyToMatrix_3(ANI3_ANIMHEADER *animdata, int NodeNum, floa
     int curvesetflags;
     float *Results;
 
-    curvesetflags = animdata->curvesetflags[NodeNum];
+    curvesetflags = ANI3_PTR(animdata, curvesetflags, unsigned char *)[NodeNum];
     Results = (float *)globalbuffer->joints;
     ANI_Ani3ExtractAllNodeCurves(animdata, current_frame - 1.0f, Results, NodeNum, NULL);
     if (curvesetflags & 1) {

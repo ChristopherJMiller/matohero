@@ -6361,7 +6361,7 @@ void RadarManager::AddBlip(Creature *cr) {
     RadarBlip *blip;
 
     if (cr != NULL && !cr->cdata->AbilityTarget) {
-        blip = AddBlipInternal((VuVec *)(cr->TerrCharMem + 0xf0), 0);
+        blip = AddBlipInternal(CREATURE_TERRPOS(cr), 0);
         if (blip != NULL) {
             if (cr->cdata->IsBoss != 0) {
                 blip->type = 5;

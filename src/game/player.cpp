@@ -858,7 +858,7 @@ void FPSPlayer::UpdateTheMaskGivenChoice(int Character) {
     _Health = (float)MaxHealth;
     PlayerHealth = _Health > _Health ? _Health : (float)MaxHealth;
     CharacterDeathTime[Character] = 0.0f;
-    ((TerrainCharacter *)TerrCharMem)->Active = 1;
+    CREATURE_TERRCHAR(this)->Active = 1;
     if (Character != CurrentCharacterSlot && Weapon[Character] != 0) {
         *(int *)((char *)Weapon[Character] + 0x828) = 0;
     }
@@ -3127,7 +3127,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     ApiDead = 0;
     ApiFlags |= 0x1000;
     Flags2 &= 0xe7ffffff;
-    ((TerrainCharacter *)TerrCharMem)->ParentPlayer = this;
+    CREATURE_TERRCHAR(this)->ParentPlayer = this;
     BlockFireTimer = 0.0f;
     if (SoftReset != 2) {
         BaseShoulderCam = *(VuVec *)&DEFAULTBASESHOULDERCAM;

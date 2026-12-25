@@ -82,6 +82,43 @@ typedef struct vufnt_s {
     void *psdata;
 } VUFNT;
 
+#ifdef __clang__
+/* A VUFNT as the font files hold it (docs/64bit.md 5): the built-in sysfont and a .fnt are pointer
+ * blocks (NuPtrBlockFix), whose pointers are self-relative offsets (0 for NULL); a .qfn holds offsets
+ * from the file start in chars and index_table, and in the rest of its pointers the exporter's stale
+ * values, which the loader replaces (fnt and header aside, which nothing reads). 0x4c bytes on every
+ * target. The port builds don't fix a font up in place: they read this and fill a VUFNT of their own
+ * from the buffer (NuQFntFromBlock, NuQFntFromQfn), so the same code serves every pointer size. */
+typedef struct vufnt_file_s {
+    int version;
+    short type;
+    short flags;
+    int size;
+    int numchars;
+    int unicodetablesize;
+    float height;
+    float baseline;
+    float spacewidth;
+    int sendid;
+    float icgap;
+    int fnt;
+    int scale_x;
+    int scale_y;
+    int chars;
+    int index_table;
+    int header;
+    int mtl;
+    int abgr;
+    int psdata;
+} VUFNT_FILE;
+typedef char VUFNT_FILE_size_check[sizeof(VUFNT_FILE) == 0x4c ? 1 : -1];
+/* cl's code uses the file's bytes as its VUFNT: the same size on i686. */
+typedef char VUFNT_size_check[sizeof(void *) != 4 || sizeof(VUFNT) == sizeof(VUFNT_FILE) ? 1 : -1];
+
+VUFNT *NuQFntFromBlock(void *block, void **tex, VARIPTR *ptr);
+VUFNT *NuQFntFromQfn(VUFNT_FILE *ff, int size, VARIPTR *ptr, char *name);
+#endif
+
 /* PC's per-font state behind psdata (name ours; the layout of saga's VUFNT_ANDROID).
  * abgr, scale_x and scale_y point into it. */
 typedef struct vufnt_pc_s {

@@ -73,7 +73,7 @@ __inline float BossVecMagnitude(VuVec *v) {
 #endif
 }
 
-#define TERRCHAR(c) (*(TerrainCharacter *)((c)->TerrCharMem))
+#define TERRCHAR(c) (*CREATURE_TERRCHAR(c))
 
 #define BOSS_CINEMATIC(m) CinematicInProgress(m)
 

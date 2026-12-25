@@ -129,6 +129,7 @@ typedef struct nudathdr_s {
 #define NUDFNODE_FIX(ndh, ix, base) ((void)0)
 #define NUDAT_LOADED(ndh) NuDatCheckIndex(ndh)
 void NuDatCheckIndex(NUDATHDR *ndh);
+void NuDatCheckFile(const char *what, const char *name, int n);
 #else
 #define NUDFNODE_TXT(ndh, ix) ((ndh)->filetree[ix].txt)
 #define NUDFNODE_FIX(ndh, ix, base) ((ndh)->filetree[ix].txt += (int)(base))

@@ -186,9 +186,10 @@ alloc:
     return id + 1;
 }
 
-/* Takes a free slot for tex and creates its Direct3D texture from the data at pal (past
- * a 0x80-byte header); returns the id, or 0 if creation failed. Same slot search as
- * NuTexCreateFromDDS. PS2 name (the PS2 takes the native data as a void *). */
+/* Takes a free slot for tex and creates its Direct3D texture from the DDS file at tex (its
+ * 0x80-byte header, then as many bytes as the header's linear size, which NUTEX's pal lies
+ * over); returns the id, or 0 if creation failed. Same slot search as NuTexCreateFromDDS.
+ * PS2 name (the PS2 takes the native data as a void *). */
 // FUNCTION: BIONICLE 0x54b8b0
 int NuTexCreateNative(NUTEX *tex) {
     int i;
@@ -196,7 +197,10 @@ int NuTexCreateNative(NUTEX *tex) {
     int size;
     D3DSURFACE_DESC_PC *desc;
 
-    size = (int)tex->pal + 0x80; /* the DDS file follows the NUTEX; pal holds its size */
+    size = NUTEX_NATIVE_SIZE(tex) + 0x80; /* the DDS file's header and its top level (NUTEX_NATIVE) */
+#ifdef __clang__
+    NuTexCheckNative(tex, size);
+#endif
     for (i = 0; i < 3000; i++) {
         if (tinfo[i].d3dtexture == NULL) {
             goto found;
@@ -657,3 +661,30 @@ void NuTexInit(void) {
     initialised = 1;
     NuTexLoadDefaults();
 }
+
+#ifdef __clang__
+/* BH_DAT_CHECK=FILE (docs/64bit.md 5): each native texture's header, and on i686 the size as the original
+ * reads it (NUTEX's pal) against NUTEX_NATIVE's, appended to FILE. */
+#include <stdio.h>
+#include <stdlib.h>
+
+void NuTexCheckNative(NUTEX *tex, int size) {
+    const char *out = getenv("BH_DAT_CHECK");
+    NUTEX_NATIVE *n = (NUTEX_NATIVE *)tex;
+    FILE *f;
+    int bad = 0;
+
+    if (out == NULL || *out == '\0' || (f = fopen(out, "a")) == NULL) {
+        return;
+    }
+    if (n->magic != 0x20534444 || n->size != 124) {
+        bad++;
+    }
+    if (sizeof(void *) == 4 && (int)(bh_intptr_t)tex->pal + 0x80 != size) {
+        bad++;
+    }
+    fprintf(f, "T %ux%u flags %#x linear size %u, %u levels: %d bytes; %s\n", n->width, n->height, n->flags,
+            n->linearsize, n->mipmapcount, size, bad == 0 ? "OK" : "FAIL");
+    fclose(f);
+}
+#endif

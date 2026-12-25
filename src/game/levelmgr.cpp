@@ -6836,7 +6836,7 @@ void LevelManager::ProcessShootable() {
                 if (grow != 0) {
                     if (Data->RebuildCutsceneBank == NULL || Data->RebuildCutsceneBank->started != 2) {
                         /* the player's Pos (GetPos() reorders the call's two address loads) */
-                        if (nextPuzzle != NULL && (VuVecDistSqr((VuVec *)(DAT_00652cbc->TerrCharMem + 0xf0), (VuVec *)&nextPuzzle->PuzzleSegment->TriggerMtx.m[3][0]) < 4000.0f ||
+                        if (nextPuzzle != NULL && (VuVecDistSqr(CREATURE_TERRPOS(DAT_00652cbc), (VuVec *)&nextPuzzle->PuzzleSegment->TriggerMtx.m[3][0]) < 4000.0f ||
                                                    Data->RebuildCutsceneBank->started == 1)) {
                             if (Data->SpawnTimer < 0.0f) {
                                 Data->SpawnTimer = (Data->Init->RandomTimeMax - Data->Init->RandomTimeMin) * NuRandFloat() + Data->Init->RandomTimeMin;

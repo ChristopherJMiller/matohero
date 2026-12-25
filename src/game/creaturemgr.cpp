@@ -614,7 +614,7 @@ Creature *CreatureManager::AddDynamicSplineCreature(int id, char *scriptname, AI
     if (cr == NULL) {
         return NULL;
     }
-    TerrainCharacter *tc = (TerrainCharacter *)cr->TerrCharMem;
+    TerrainCharacter *tc = CREATURE_TERRCHAR(cr);
     FindBestSplinePoint(spline, 0.0f, &vStart, 0);
     cr->ApiAngY = 0;
     cr->ApiPos = *(NUVEC *)&vStart;
@@ -1402,8 +1402,8 @@ void CreatureManager::ProcessPush() {
     for (creature1 = m_Creatures.head; creature1 != NULL; creature1 = creature1->next) {
         if ((player->ApiFlags & 0x1000) && player->ApiDead == 0 && (creature1->ApiFlags & 0x1000) && creature1->ApiDead == 0) {
             TerrainCharacter *ptc;
-            ptc = (TerrainCharacter *)player->TerrCharMem;
-            TerrainCharacter *ctc = (TerrainCharacter *)creature1->TerrCharMem;
+            ptc = CREATURE_TERRCHAR(player);
+            TerrainCharacter *ctc = CREATURE_TERRCHAR(creature1);
             VuVec &ppos = player->GetPos();
             VuVec &cpos = creature1->GetPos();
             h1 = ptc->RadiusVec.y;
@@ -1452,13 +1452,13 @@ void CreatureManager::ProcessPush() {
     for (creature1 = m_Creatures.head; creature1 != NULL; creature1 = creature1->next) {
         for (creature2 = creature1->next; creature2 != NULL; creature2 = creature2->next) {
             if ((creature1->ApiFlags & 0x1000) && creature1->ApiDead == 0 && (creature2->ApiFlags & 0x1000) && creature2->ApiDead == 0) {
-                h1 = ((TerrainCharacter *)creature1->TerrCharMem)->RadiusVec.y;
-                h2 = ((TerrainCharacter *)creature2->TerrCharMem)->RadiusVec.y;
+                h1 = CREATURE_TERRCHAR(creature1)->RadiusVec.y;
+                h2 = CREATURE_TERRCHAR(creature2)->RadiusVec.y;
                 if (h1 + creature1->GetPos().y > creature2->GetPos().y - h2 && creature1->GetPos().y - h1 < h2 + creature2->GetPos().y) {
                     dv = creature1->GetPos() - creature2->GetPos();
                     dv.y = 0.0f;
                     d2 = dv[0] * dv[0] + dv[2] * dv[2];
-                    mindist = ((TerrainCharacter *)creature2->TerrCharMem)->Radius + ((TerrainCharacter *)creature1->TerrCharMem)->Radius;
+                    mindist = CREATURE_TERRCHAR(creature2)->Radius + CREATURE_TERRCHAR(creature1)->Radius;
                     mindist += mindist;
                     if (d2 < mindist * mindist) {
                         d = NuFsqrt(d2);
@@ -1526,11 +1526,11 @@ void CreatureManager::ProcessCreatureLOS() {
             }
             if (cr0->TeamId != cr1->TeamId) {
                 VuVec vStart = cr0->GetPos();
-                VuVec r = SubOffsY(vStart, cr1->GetPos(), ((TerrainCharacter *)cr0->TerrCharMem)->RadiusVec.y);
+                VuVec r = SubOffsY(vStart, cr1->GetPos(), CREATURE_TERRCHAR(cr0)->RadiusVec.y);
                 dv = r;
                 VuVec v;
                 v = dv;
-                v.y = v.y + ((TerrainCharacter *)cr1->TerrCharMem)->RadiusVec.y;
+                v.y = v.y + CREATURE_TERRCHAR(cr1)->RadiusVec.y;
                 cr0_viewdistance = cr0->cdata->VIEWDISTANCE;
                 cr1_viewdistance = cr1->cdata->VIEWDISTANCE;
                 float fMagSqr = v.y * v.y + v.z * v.z + v.x * v.x;
@@ -1619,7 +1619,7 @@ void CreatureManager::ProcessCreatureSFX(AISYS_s *aisys) {
         range_max.y = creature_sfx_range + vPos.y;
     }
     for (cr = m_Creatures.head; cr != NULL;) {
-        VuVec *p = (VuVec *)((char *)cr + 0x6d0);
+        VuVec *p = CREATURE_TERRPOS(cr);
 
         if (p->x > range_min.x && p->x < range_max.x && p->y > range_min.y && p->y < range_max.y && p->z > range_min.z &&
             p->z < range_max.z) {

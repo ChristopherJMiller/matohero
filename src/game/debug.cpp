@@ -320,7 +320,7 @@ int DebugSupport::Process(int Paused, NUPAD *PadA, NUPAD *PadB) {
                 VuVec vuCamPos((float *)edcamGetPosPointer());
                 *(V128 *)&DAT_00652cbc->GetPos() = *(V128 *)&vuCamPos;
                 DAT_00652cbc->GetPos().w = 1.0f;
-                DAT_00652cbc->ResetToMtx((numtx_s *)((char *)DAT_00652cbc + 0x6b0));
+                DAT_00652cbc->ResetToMtx((numtx_s *)FPSPLAYER_TERRMTX(DAT_00652cbc));
             }
             InvOldPadData = ~PadB->paddata;
         }
