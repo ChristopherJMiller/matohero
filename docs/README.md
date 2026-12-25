@@ -13,7 +13,7 @@ tree the work was done in, not part of the repository; the results that matter a
 
 | Doc | What is in it |
 |---|---|
-| [running.md](running.md) | Running the game under Wine and natively, headless: `tools/rungame`, `tools/playgame` (both builds), the video settings, the smoke routes, replays, plugins in the game, the hook DLL, known issues |
+| [running.md](running.md) | Running the game under Wine and natively, headless: `tools/rungame`, `tools/playgame` (both builds), the video settings, the smoke routes, replays, plugins in the game, the test aids (`BH_TEST_CHEATS`), the hook DLL, known issues |
 | [linux.md](linux.md) | The Linux platform layer: its plan and decisions, what each stage met and fixed, the build, the release build, testing |
 | [clang.md](clang.md) | The clang-cl Windows build: flags, the standalone exe's build-time pieces, source changes, known differences from the MSVC build |
 | [replay.md](replay.md) | The replay harness: recording, replaying, the state line, results across the builds |

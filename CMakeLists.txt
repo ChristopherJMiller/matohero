@@ -53,6 +53,10 @@ set(BH_SDK_INCLUDE "${CMAKE_SOURCE_DIR}/sdk/include")
 # (port/replay/bh_replay.h) on. On by default in both port builds, whatever BH_PLUGINS is; with no
 # BH_REPLAY_RECORD or BH_REPLAY_PLAY in the environment the game runs as without it.
 option(BH_REPLAY "Build the replay harness and its seams (docs/replay.md)" ON)
+# The test aids (docs/running.md, "Test aids"): port/testaids, and BH_TEST_AIDS=1 for the game, which turns its
+# seams (port/testaids/bh_testaids.h) on. On by default in both port builds; with no BH_TEST_CHEATS in the
+# environment the game runs as without it.
+option(BH_TEST_AIDS "Build the test aids (BH_TEST_CHEATS) and their seams (docs/running.md)" ON)
 
 if(BH_LINUX)
   include(cmake/linux.cmake)
@@ -203,6 +207,20 @@ if(BH_REPLAY)
   target_compile_options(bh_replay PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"
                          ${BH_CLANG_FLAGS})
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_replay>")
+endif()
+
+# The test aids: testaids.cpp, with the game's flags and include path.
+if(BH_TEST_AIDS)
+  foreach(t IN LISTS BH_PROJECTS)
+    target_compile_definitions(${t} PRIVATE BH_TEST_AIDS=1)
+  endforeach()
+  add_library(bh_testaids OBJECT port/testaids/testaids.cpp)
+  add_dependencies(bh_testaids bh_gen)
+  target_compile_definitions(bh_testaids PRIVATE BH_TEST_AIDS=1)
+  target_include_directories(bh_testaids PRIVATE ${bh_game_INCLUDES})
+  target_compile_options(bh_testaids PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"
+                         ${BH_CLANG_FLAGS})
+  list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_testaids>")
 endif()
 
 # Glue between clang's code and MSVC 7.1's CRT (port/msvc71): the C++ EH handler clang's tables

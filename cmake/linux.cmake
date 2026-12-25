@@ -180,6 +180,21 @@ if(BH_REPLAY)
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_replay>" "$<TARGET_OBJECTS:bh_replay_game>")
 endif()
 
+# The test aids (docs/running.md, "Test aids"): testaids.cpp with the game's flags; BH_TEST_AIDS=1 for the game's
+# projects, which turns its seams on.
+if(BH_TEST_AIDS)
+  foreach(t IN LISTS BH_PROJECTS)
+    target_compile_definitions(${t} PRIVATE BH_TEST_AIDS=1)
+  endforeach()
+  add_library(bh_testaids OBJECT "${BH_PORT}/testaids/testaids.cpp")
+  add_dependencies(bh_testaids bh_gen)
+  target_compile_definitions(bh_testaids PRIVATE BH_TEST_AIDS=1)
+  target_include_directories(bh_testaids PRIVATE ${bh_game_INCLUDES} "${BH_PORT}/include")
+  target_compile_options(bh_testaids PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"
+                         ${BH_LINUX_LANG_FLAGS} ${BH_GAME_FLAGS})
+  list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_testaids>")
+endif()
+
 add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS:bh_dx9> $<TARGET_OBJECTS:bh_port_game>)
 set_target_properties(bionicle PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 # /alternatename on ELF (port/alternatename.cmake): symbols the linker defines as others.

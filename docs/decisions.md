@@ -134,6 +134,15 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## Testing
 
+- **2026-12-25: test aids come from the game itself.** Play-testers stalled in the first level (its crab swarms
+  kill a Toa in 8-10 s while Hewkii builds for 12-16 s), so the port builds have a switch for the original's
+  own debug flags rather than a new code path: an environment variable, `BH_TEST_CHEATS`, off in normal play,
+  read once at start, and never active in recordings or replays. Four aids (`invincible` = NoPlayerDeath, `hero` =
+  PermGoldMode, `unlock`, `alltoa`) and no more; an unknown word is left out with a line in the log. No saves are
+  written while an aid is on, unless the list has the word `saves`, for a test of the saves themselves (the save at
+  a level's end, then Load Game) in a private save folder. *Why:* the game's own logic and HUD then handle the aid,
+  so a test with it still tests the game; and progress made with the aids stays out of saves unless a test needs it.
+  *Status:* in force. [running.md](running.md) ("Test aids").
 - **2026-12-24: the original game is compared in the hub and the menus only.** Comparisons at a level's entry
   use our MSVC exe (`build/Bionicle.exe`, the original's code) instead, since the original loses the
   level-change race most of the time under Wine; a stuck verdict on the original (`BGProc` stuck,

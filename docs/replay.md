@@ -55,6 +55,10 @@ any of these variables the game runs as without the harness: each seam is a load
 | nuconfig.txt noted (replay6) | `PCLoadNuConfig` (pcapi.cpp), after the reads: `BH_REPLAY_NUCONFIG` | the mouse's sensitivity and Invert Y and widescreen change play ("nuconfig.txt", below) |
 | Read-only views of the generators' static state | `bh_replay_qrand_seed` (gamesys.cpp), `bh_replay_nurand` (nurand.c), `bh_replay_debris_seed` (debris.c), each at the end of its file under `#if BH_REPLAY` | for the state line and the seed |
 
+The test aids (`BH_TEST_CHEATS`, [running.md](running.md) "Test aids") are refused while recording or replaying: the
+game says so on stderr (`bh-test-cheats: BH_TEST_CHEATS=... refused: BH_REPLAY_RECORD is set ...`) and runs without
+them, so a recording is always of the game as it plays.
+
 The input seams are at the device reads themselves, below everything that reads input: `NuPadUpdatePads` ->
 `NuPadReadPS` -> `ReadSample` -> `PollKeyboardOnce`/`UpdateMouse`/`SampleDevice`, which `NuPadRead`
 (pcapi.cpp) and `ProcessInputs` (main.cpp) only see the result of. plugv1's `input` filter in `ProcessInputs`, after

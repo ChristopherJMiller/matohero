@@ -55,6 +55,8 @@ void NuPCEmptyFolded(...);
 #include "Engine/DynoScene.h"
 /* The plugin hook points (docs/plugins.md 2.6): empty unless the port build has BH_PLUGINS=ON. */
 #include "../plugin/bh_hooks.h"
+/* The test aids' seam (docs/running.md, "Test aids"): empty unless the port build has BH_TEST_AIDS. */
+#include "../../port/testaids/bh_testaids.h"
 
 /* A flag the game start-up sets (name unknown). */
 // GLOBAL: BIONICLE 0x616c68
@@ -2104,6 +2106,7 @@ int NuMain(int argc, char **argv) {
     Game.MaxFCompFrames = 6;
     SetOverrides(argc, argv);
     BH_PLUGINS_LOAD(argc, argv);
+    BH_TEST_AIDS_START();
     if (gui_text_raised_65245c != 0) {
         // STRING: BIONICLE 0x5d5028
         platform = "PAL";

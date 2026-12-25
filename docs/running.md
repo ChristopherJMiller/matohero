@@ -709,6 +709,67 @@ Shattered Wreck (locked), and the blue portal to their left is Piraka Bluff. Fac
 under its caption and hold the fire button: the level loads in about 20 s. Mouse turns settle over a second or two
 (the camera eases), so screenshot after a short wait.
 
+### Test aids (`BH_TEST_CHEATS`, cheat1, 2026-12-25)
+
+**For testing only.** To get a play-test past fights it can't win yet (the first level's crab swarms kill a Toa in
+8-10 s while Hewkii builds for 12-16 s), the port builds (the Linux build and build-clang's exe; not the original
+or the MSVC exe) turn on some of the original's own debug flags from the environment, as the maintainer decided
+(docs/decisions.md, "Testing"): the game's own code, HUD included, then does the rest.
+
+```sh
+BH_TEST_CHEATS=invincible,unlock tools/playgame start --linux --wait --saves build/scratch/me/saves
+tools/playgame start --linux --wait --cheats invincible      # the same through playgame (start and run)
+```
+
+| Aid | The game's flag (GenFlagLists) | What it does |
+|---|---|---|
+| `invincible` | `NoPlayerDeath` (`Game.GenFlags[2]`; the debug GUI's "GOD MODE") | no Toa dies: `FPSPlayer::SetHealth` fills the health again when a hit would take it to 0. Hits still take health (the hearts go down, then back to full) |
+| `hero` | `PermGoldMode` (`GenFlags[0x44]`) | hero mode all the time, in the hub too: `ProcessGoldMode` keeps the invulnerability time up, so no hit takes health at all; the Toa is gold (gold hearts, the hero music), and the gold constructions can be built, which a normal game allows only in hero mode |
+| `unlock` | `UnlockLevels` (`GenFlags[0x78]`) | every level counts as unlocked (`Profile::GetLevelUnlocked`): the hub's zones open, their unlock cutscenes play when the Toa walks past, and the hub has all six Toa |
+| `alltoa` | `AllToa` (`GenFlags[5]`) | all six Toa from a level's start (`FPSPlayer::Process` gives each its mask), and the Piraka unlocked (from the code; not tried in a game yet) |
+
+- **Read once, at start:** `NuMain` calls `bh_test_aids_start` (port/testaids/testaids.cpp) after `SetOverrides`,
+  which sets each flag with `GameSystem::SetGenFlag`, as the original's command line does for an argument
+  `SetFlag_NAME` (or a bare flag name). Words are separated by commas or spaces, in any case; an unknown one is
+  left out with a line saying so. Unset, empty or `0`: nothing changes.
+- **The log** (game.log on Linux, stderr) says which aids are on:
+  `bh-test-cheats: test aids on, for testing only (BH_TEST_CHEATS=invincible):` and a line for each.
+- **Never in recordings or replays:** with `BH_REPLAY_RECORD` or `BH_REPLAY_PLAY` set the game refuses the aids
+  (`bh-test-cheats: BH_TEST_CHEATS=... refused: BH_REPLAY_RECORD is set ...`) and runs without them;
+  `playgame --cheats` refuses to start then.
+- **No saves while they are on:** the flags themselves are not saved, but what they let a test do would be (a
+  level finished without dying, the hub's unlock cutscenes marked as played under `unlock`), so `saveloadASSave`
+  sends both slot files to the null device, as a replay does (`BH_TEST_AIDS_SAVE_PATH`), and makes no new slot
+  folder. Loads work as always: load a hub save (a copy, with `--saves DIR`) and test from there. The game still
+  shows its "saving" messages.
+- **`saves`, to test the saves themselves** (the save at a level's end, then Load Game showing that progress): the
+  word `saves` in the list (`BH_TEST_CHEATS=invincible,saves`, `--cheats invincible,saves`) is not an aid, it lets
+  the game write its saves as normal while the aids are on. The progress in them was made with the aids, so use it
+  **only with a private save folder** (`start --linux --saves DIR`, a copy), never the one you play from. The log
+  says which: `bh-test-cheats: saves: the game writes its saves as normal ...` or `saves go to the null device ...`.
+- **The original's other ways** to set these flags, for the record: its debug menu (`EdGameFlagsCreate`'s "Game
+  Flags", with GameDebug on: the command line's `DEBUG`), the GUI actions `ToggleGodMode` and `GiveAllToa` (no
+  shipped GUI script uses them), the loading screen's pad combination (`ProcessBuildInfoStage`, which needs a save
+  whose preferences carry the cheat bits; the PC game never writes them), and the command line. That last one is
+  open to the port builds as it was to the original (`tools/playgame start --linux -- ...`), but any argument
+  replaces the original's whole default command line (biomain.cpp's `DefaultArgv`: `DFS bionicle.dat`, `mouse`,
+  `fmv`, ...), so `BH_TEST_CHEATS` is the way to use them. The shop's goodies have no invincibility: its string
+  ("Invincibility", `SHOP_CHEAT_TITLE7`) is in the game, but shop.cfg comments the entry out and no code reads it.
+  The main menu's Extras hold only the credits and a trailer: the PC game has no code entry.
+
+Tested (cheat1, Linux build, a copy of a hub save at 0% loaded with `--saves`, the same hub route and the same spot
+in Piraka Bluff's first crab swarm, standing without firing): without an aid Lewa went from 5 hearts to 0 in about
+25 s and died (his mask lost), and Kopaka, who took over, was at 2 hearts 20 s later. With `invincible` Lewa's hearts
+went down to 1 and back to full twice in 45 s and he never died. With `hero` the Toa was gold from the hub on, and
+kept all 5 hearts through 75 s among the crabs. With `unlock` the hub's HUD showed all six Toa masks at once (one
+without), a zone's unlock cutscene played on the way, and the Toa walked into Hakann's Volcano, a zone the save had
+not opened. With an aid on, New Game's save over slot 1 and into the empty slot 2 ("Autosave will now use Game 2")
+left slot 1's files byte-identical and made no slot 2 folder; no session changed its save folder. With
+`invincible,saves` the same save into the empty slot 2 wrote its folder and both files; with `invincible` alone, run
+again on the same build, it still wrote nothing. A replay of
+tests/replays/hub1 with all four aids set was refused by the game and stayed `IDENTICAL`. build-clang's exe builds
+with the aids but was not run with them under Wine.
+
 ## The standalone exe (M4, 2026-12-23)
 
 `build/Bionicle.exe` runs the game alone (no original exe, no hook DLL): intro movies, title,
