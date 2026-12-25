@@ -7,7 +7,8 @@
                                          the native Linux build (below); then --linux on
                                          every command
   tools/playgame run --linux [--exe EXE] [--timeout SECS] [--out DIR] [--plugins DIR] [--route FILE]
-                       [-- GAME ARGS]    one run of the Linux build, no session (below)
+                       [--saves DIR] [-- GAME ARGS]
+                                         one run of the Linux build, no session (below)
   tools/playgame key KEY [HOLD]          press one key, held HOLD seconds (default 0.3)
   tools/playgame keys "K1 K2:HOLD wait:SECS K3 ..." [--gap SECS]
                                          press keys in order (gap 0.5 s after each)
@@ -71,7 +72,9 @@ run.log, DXVK's log and caches, user/ and cwd/ (emptied each run), a copy of the
 a session (its own folder, display and exe copy; run/game is only read), so it takes no lock and may run
 alongside a Linux or Wine session; a second run in the same folder is refused (75). The environment
 passes through to the game (BH_REPLAY_PLAY, BH_NUCONFIG, ...). Exit status: the game's own; 124 the
-timeout stopped it; 128+N it died of signal N; 2 it could not start; 75 the folder is busy.
+timeout stopped it; 128+N it died of signal N; 2 it could not start; 75 the folder is busy. `--saves DIR`
+(a save test) lets the run save as `start --saves` does: the user folder in DIR's XDG folders, kept between
+runs; a first run writes the runs' nuconfig.txt there.
 
 A run driven like a session, `run --linux --route FILE`: FILE's lines are playgame commands, one a line (key,
 keys, hold, down, up, mouse, shot, wait, pad; blank lines and # comments skipped; as tools/replay.py record's
@@ -717,7 +720,7 @@ def supervise_linux(args):
         env["BH_PAD_FIFO"] = str(pads)
         if args.saves:
             for k in ("BH_USER_DIR", "BH_NO_SAVES"):
-                env.pop(k)
+                env.pop(k, None)
             env.update(XDG_DATA_HOME=str(xdg / "data"), XDG_CONFIG_HOME=str(xdg / "config"),
                        XDG_CACHE_HOME=str(xdg / "cache"))
 
@@ -1315,13 +1318,36 @@ def cmd_run(args):
         copy = out / "exe" / exe.name
         copy.parent.mkdir(exist_ok=True)
         shutil.copy2(exe, copy)
-        cfg = user / "EIDOS" / "BIONICLE Heroes" / "nuconfig.txt"
-        cfg.parent.mkdir(parents=True)
-        screen = write_nuconfig(cfg, log)
+        if args.saves:
+            # A save test (portal1): the user folder in DIR's XDG folders as `start --saves`, kept between runs;
+            # a first run writes the runs' nuconfig.txt there (not the port's 640x480 seed), so runs compare.
+            xdg = Path(args.saves).resolve()
+            for d in ("data", "config", "cache"):
+                (xdg / d).mkdir(parents=True, exist_ok=True)
+            cfg = xdg / "data" / "EIDOS" / "BIONICLE Heroes" / "nuconfig.txt"
+            if cfg.exists():
+                text = cfg.read_bytes().decode("latin-1")
+                w = re.search(r"(?m)^NU_PCRESW[ \t]+(\d+)", text)
+                h = re.search(r"(?m)^NU_PCRESH[ \t]+(\d+)", text)
+                screen = f"{w.group(1) if w else 640}x{h.group(1) if h else 480}"
+                log(f"saves allowed: XDG folders in {xdg} (its nuconfig.txt)")
+            else:
+                cfg.parent.mkdir(parents=True, exist_ok=True)
+                screen = write_nuconfig(cfg, log)
+                log(f"saves allowed: XDG folders in {xdg} (nuconfig.txt written)")
+        else:
+            cfg = user / "EIDOS" / "BIONICLE Heroes" / "nuconfig.txt"
+            cfg.parent.mkdir(parents=True)
+            screen = write_nuconfig(cfg, log)
         conf = write_dxvk_conf(out)
         xvfb, display = start_xvfb(screen, logf)
         log(f"Xvfb {display} pid {xvfb.pid} ({screen})")
         env = linux_game_env(deps, display, user, conf, args.sound)
+        if args.saves:
+            for k in ("BH_USER_DIR", "BH_NO_SAVES"):
+                env.pop(k, None)
+            env.update(XDG_DATA_HOME=str(xdg / "data"), XDG_CONFIG_HOME=str(xdg / "config"),
+                       XDG_CACHE_HOME=str(xdg / "cache"))
         if route is not None:
             pads = out / "pads"  # the route's `pad` lines, as a session's (BH_PAD_FIFO)
             pads.unlink(missing_ok=True)
@@ -1730,6 +1756,9 @@ def parser():
     p.add_argument("--lines", type=int, default=20, help="lines of the log to print at the end (default 20)")
     p.add_argument("--crash-lines", type=int, default=60)
     p.add_argument("--sound", action="store_true", help="SDL's disk driver into DIR/audio.raw (never aloud)")
+    p.add_argument("--saves", metavar="DIR", help="saves allowed, the user folder in DIR's XDG folders as for "
+                   "start --saves (kept between runs; a first run writes the runs' nuconfig.txt there); DIR a "
+                   "scratch folder of your own")
     p.add_argument("--route", metavar="FILE", help="drive the run with FILE's playgame commands, one a line (key, "
                    "keys, hold, down, up, mouse, shot, wait, pad; # comments), as in a session; shots go to the run's "
                    "folder; the game is stopped after the last line")

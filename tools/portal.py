@@ -18,10 +18,11 @@ BGProc (TheDownloadManager->BGProc, the pointer the race leaves stale) is read a
 under Wine with tools/winpeek (ReadProcessMemory through the session's wineserver, no debugger; the addresses
 are the original's, or from the exe's map file: build/Bionicle.map, build-clang/Bionicle.map), on Linux from
 /proc/PID/mem (this tool makes itself the session's subreaper, so the game is its descendant and Yama allows
-the read; addresses from build-linux/bionicle.map). Stuck means BGProc non-NULL with BGAction 0 (and the
-loader's bg_active NULL where it is known) in 3 samples running: the next level change would hang. When it is
-stuck before the portal the tool says so and restarts the session instead of entering (the workaround for the
-original; the port builds have the fix, docs/linux.md 1.20); --enter-stuck enters anyway.
+the read; addresses from build-linux/bionicle.map, plus the load address of a PIE build). Stuck means BGProc
+non-NULL with BGAction 0 (and the loader's bg_active NULL where it is known) in 3 samples running: the next
+level change would hang. When it is stuck before the portal the tool says so and restarts the session instead
+of entering (the workaround for the original; the port builds have the fix, docs/linux.md 1.20); --enter-stuck
+enters anyway.
 
 --hub-wait takes one value or a list cycled over the entries (seconds; default 30). OUT (default
 build/scratch/portal/<time>) gets one folder per entry: run.log, peek.log or mem.log (the samples), the boot
@@ -244,12 +245,30 @@ def hexs(v):
     return "?" if v is None else "%#x" % v
 
 
+def pie_base(pid):
+    """Where the kernel loaded a PIE exe (ELF type ET_DYN): the start of its first mapping in /proc/PID/maps;
+    0 for a fixed-address exe (ET_EXEC), whose map addresses are absolute."""
+    try:
+        exe = os.readlink("/proc/%d/exe" % pid)
+        with open(exe, "rb") as f:
+            if struct.unpack_from("<H", f.read(18), 16)[0] != 3:
+                return 0
+        for line in open("/proc/%d/maps" % pid):
+            f = line.split()
+            if len(f) >= 6 and f[5] == exe:
+                return int(f[0].split("-")[0], 16)
+    except (OSError, struct.error):
+        pass
+    return 0
+
+
 class ProcMem(Sampler):
     """/proc/PID/mem of the Linux game (a descendant of this process: see subreaper())."""
 
     def __init__(self, log, pid, addrs):
         super().__init__(log)
-        self.pid, self.addrs = pid, addrs
+        base = pie_base(pid)  # the map's addresses are the exe's own: a PIE build (s64c) loads elsewhere
+        self.pid, self.addrs = pid, {k: v + base for k, v in addrs.items()}
 
     def u32(self, f, addr):
         f.seek(addr)

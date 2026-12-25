@@ -312,7 +312,8 @@ tools/portal.py --linux [--exe build-linux/bionicle] [--race] ...               
 - **`BGProc`:** under Wine through tools/winpeek (`build/winpeek/peek.exe`, this tree's or the main one's:
   `tools/winpeek/build.sh`), with the original's addresses or the exe's map file (playgame copies it beside the
   exe: build/Bionicle.map, build-clang/Bionicle.map); on Linux from `/proc/PID/mem` with build-linux/bionicle.map's
-  addresses (no debugger, no port change: the tool makes itself a child subreaper, `PR_SET_CHILD_SUBREAPER`, so
+  addresses plus the exe's load address (the build is PIE since s64c; added by portal1) (no debugger, no port
+  change: the tool makes itself a child subreaper, `PR_SET_CHILD_SUBREAPER`, so
   the supervisor that `playgame start` leaves behind is reparented to it and the game is its descendant, which
   Yama's `ptrace_scope` 1 allows). Also `BGRequestsPosted` (downloads posted). Stuck is wine1's definition: `BGProc`
   non-NULL with `BGAction` 0 and the loader's `bg_active` NULL (where the map has it; the MSVC map lacks statics)
@@ -478,7 +479,7 @@ tools/playgame stop --linux
 For a short check, or a replay driven by environment variables, without a session to start and stop:
 
 ```sh
-tools/playgame run --linux [--exe build-linux/bionicle] [--timeout 600] [--out DIR] [--plugins DIR] [--route FILE] [-- ARGS]
+tools/playgame run --linux [--exe build-linux/bionicle] [--timeout 600] [--out DIR] [--plugins DIR] [--route FILE] [--saves DIR] [-- ARGS]
 BH_REPLAY_PLAY=$PWD/rec.bhr BH_REPLAY_LOG=$PWD/rec.log tools/playgame run --linux --timeout 1500
 ```
 
@@ -498,6 +499,13 @@ lock, Linux or game, and may run while a Linux or Wine session runs (yours or an
 one of your games all the same. Two runs in one folder are refused (exit 75): give the second its own `--out`.
 It replaces the per-unit `xr.sh` scripts (port/deps/run.sh with playgame's environment) of replay1 and replay2;
 port/deps/run.sh stays for its screenshots at fixed times.
+
+**Saves allowed (`--saves DIR`, portal1, 2026-12-24).** A run doesn't save (`BH_NO_SAVES`); with `--saves DIR` it
+saves as `start --linux --saves DIR` does: the user folder in DIR's XDG folders (`DIR/data/EIDOS/BIONICLE
+Heroes/`), kept between runs, so one run can save a New Game and the next Load it. A first run writes the runs'
+nuconfig.txt there; later runs use the one they find (its resolution sizes the Xvfb). DIR is a scratch folder of
+your own, never the Wine prefix. Tested: a route that saved a New Game in slot 1 with one run and a route that
+loaded it with the next.
 
 **Driven like a session (`--route FILE`, replay4, 2026-12-24).** A run plays a route of playgame commands, so a
 test that needs keys, the mouse, screenshots or pads doesn't wait for the Linux lock:

@@ -939,6 +939,53 @@ its baseline); the Linux and clang-cl builds build; hub1, pad1 and whub2 replay 
 (the stream's volume is not in the state line); a build of 1.21's bounds recipe replays hub1 `IDENTICAL` and
 reports only the first group's six places (lev.cpp, frontend.cpp, radar.cpp, numtl.c, GuiMaker.cpp).
 
+### 1.23 A portal shot that led nowhere (play7, portal1)
+
+- **Reported** (play7, 2026-12-24, the Linux build of main at 098b5bac): boot, New Game, a save in slot 1 of a
+  private save folder (`start --linux --saves`), play3's hub route to Piraka Bluff's portal, the caption and the
+  shoot icon on screen, `hold mouse1 1.5`: the portal "flared" but no level came. Two minutes later the hub still
+  ran (55-72 fps): the Toa standing, the icon gone, three more shots did nothing, no black fade. After a restart,
+  Load Game of that slot reached the level 3 times out of 3.
+- **Not reproduced** (portal1, 2026-12-25). 18 runs of the Linux build with `playgame run --linux --route` (its
+  new `--saves`, docs/running.md) and a monitor that read the level-change state from /proc/PID/mem every 0.05 to
+  0.25 s: the tester's boot, then a New Game saved in slot 1 (14 runs), Load Game of a saved slot (2) or a New
+  Game without a save folder (1), play3's walk, a screenshot-guided approach until the shoot icon showed, the
+  shot, and 90 s of watch. All 17 shots reached the level (the hub gone 2 to 6 s after the shot); one walk went
+  astray. Variations: the build of 098b5bac (the tester's, 6 runs) and of e9617d99 (the PIE layout); 150 s in
+  the hub before the walk; 35 s standing at the portal (the idle animation playing); the shot in the frame the
+  toy's idle timer ran out, so the vortex jump began with the idle animation's background load (action 7) just
+  posted; 640x480. `BGProc` was NULL and the loader idle at every shot. The frame rate could not be matched:
+  15-24 fps here against the tester's 55-72, with the machine under load (640x480 changed nothing). Four runs at
+  the tester's own timing without the approach: one reached the level, three stopped in the select spline
+  without facing the door (caption, no icon, a shot that does nothing, as in the original).
+- **What the code allows.** Inside a level's select spline, facing its door (the dot of the Toa's heading with
+  the door's direction above 0.85; the icon then shows), `MenuActivate` starts `FPSPlayer::VortexJump`
+  (frontend.cpp, `MapRoomStuff::Process`). From then on `FPSPlayer::Terrain` calls `ChangeLevel` at most 4.6 s
+  later (0.57 s, then the jump animation's 95 % or a 4 s timer), and `ChangeLevel` starts the black fade the same
+  frame; it refuses only while a level change is already under way (or for a slot without a level). While
+  `VortexJumping` is set the camera does not move (camera.cpp) and neither does the Toa by input, and only
+  `FPSPlayer::Initialise` clears it (a soft reset, or `ResetToMtx` after a death or at a checkpoint, neither of
+  which happens at the portal). `Terrain` doesn't run while a cutscene camera is in use (`FPSPlayer::Process`
+  returns first), which only delays the jump.
+- **What the tester's screenshots say.** In the first five after the shot (28 to 98 s after the screenshot with
+  the icon) the caption is gone, so the Toa stood outside every select spline, nearer the portal than before;
+  in the last three the caption is back without the icon, and the camera has moved between them, so by then no
+  jump was in progress (it holds the camera). A weapon's shot that hits the portal ("flared") is what mouse1 does
+  outside an unlocked level's select spline: inside it `BlockFireTimer` is set to 1 s every frame and the weapon
+  doesn't fire. Two readings remain and neither is proven. (1) The shot never started a jump, the original's
+  behaviour when the Toa is not inside the spline facing the door at that moment; the icon window
+  (`NewLevelPressX`, frontend.guic: `Timeout 0.4` and a 0.3 s fade) can show for a moment after the facing
+  ends. Against it: the screenshot with the icon was taken after the Toa had stopped (a `hold Down 1`, which
+  keeps the heading), and nothing but a jump moves the Toa toward the door without input. (2) A jump started,
+  carried the Toa toward the door and out of the spline, and was undone before `ChangeLevel`. Against it:
+  nothing found can undo one there. No port-only cause was found and nothing was changed in the game.
+- **If it comes back:** keep the session running and read the state before stopping it: `VortexJumping`
+  (`FPSPlayer` 0x17d0, the player at 0x652cbc in the original), `Game.QuitLevelTimer` and `QuitLevelNow` (0x3cc,
+  0x3d0), the level manager's `FadeOutLevelNow` (0x21e0), `MapRoom.vortexChosen` and `ChosenLevelIndx` (front end
+  0x3d0 + 0x39c and 0x398) and `TheDownloadManager->BGProc` (0x40c0). A process may read the game's memory only
+  if it is the game's ancestor (Yama), so start the session or run from the reading tool, as tools/portal.py
+  does.
+
 ## 2. Options per subsystem
 
 ### 2.1 Rendering
