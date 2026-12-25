@@ -111,10 +111,10 @@ foreach(_lib avformat avcodec avutil)
 endforeach()
 
 # The port layer: Win32/DirectX stand-ins (port/shim), D3DX (port/bhdx9), Bink (port/bink), the audio mixer and
-# the music decoder (port/mixer) and the entry point, the window and the event pump (port/sdl), compiled without
-# the layout flags.
+# the music decoder (port/mixer), the entry point, the window and the event pump (port/sdl) and the diagnostic lines'
+# BH_LOG_FILE (port/diag), compiled without the layout flags.
 file(GLOB BH_PORT_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/shim/*.c" "${BH_PORT}/sdl/*.c" "${BH_PORT}/bhdx9/core.c"
-     "${BH_PORT}/bhdx9/math.c" "${BH_PORT}/bink/*.c" "${BH_PORT}/mixer/*.c")
+     "${BH_PORT}/bhdx9/math.c" "${BH_PORT}/bink/*.c" "${BH_PORT}/mixer/*.c" "${BH_PORT}/diag/*.c")
 add_library(bh_port OBJECT ${BH_PORT_SOURCES})
 target_include_directories(bh_port PRIVATE "${BH_PORT}/include" "${BH_SDL3_PREFIX}/include" "${BH_FFMPEG_PREFIX}/include")
 target_compile_options(bh_port PRIVATE -O2 -g ${BH_LINUX_LANG_FLAGS} -Wall -Wno-unused-parameter)

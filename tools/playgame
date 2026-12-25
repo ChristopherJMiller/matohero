@@ -19,7 +19,8 @@
   tools/playgame mouse move X Y | rel DX DY [STEPS] | click [BUTTON] [HOLD] | down B | up B
   tools/playgame shot NAME               screenshot to run/play/NAME.png (prints the path)
   tools/playgame wait SECS               wait, returning early if the game ends
-  tools/playgame log [LINES] [--all]     the game's log (Wine noise filtered) and any crash
+  tools/playgame log [LINES] [--all]     the game's log (Wine noise filtered), the port's port.log (Wine
+                                         sessions) and any crash
   tools/playgame status                  running or not, uptime, crash
   tools/playgame stop                    end the session: kills only its own wineserver,
                                          releases the game lock; first cancels your own
@@ -37,8 +38,15 @@ throwaway PipeWire null sink) unless --sound. Never the desktop: DISPLAY is alwa
 
 Crashes: for the session's life the prefix's AeDebug debugger is `winedbg --auto` with its
 output appended to run/play/crash.txt, and Wine's crash dialog is off; both are put back on
-teardown. `log` and `status` show the crash. Files: run/play/ (session.json, game.log, crash.txt,
+teardown. `log` and `status` show the crash. Files: run/play/ (session.json, game.log, port.log, crash.txt,
 supervisor.log, screenshots). Works from a workspace too: run/ is always the main tree's.
+
+The port's lines under Wine (winlog1): the game runs under `explorer /desktop`, which gives it no standard
+handles, so what an exe writes to stderr reaches no file. The port builds (build-clang's exe) also append their own
+lines (the level-change lines, the replay harness's `replay:` lines, the test aids' and the plugin host's) to the
+file BH_LOG_FILE names: a Wine session sets it to run/play/port.log (as the Z:\\... path Wine needs; a new file each
+session, replacing any BH_LOG_FILE of the caller's), and `log` shows that file's last LINES lines after game.log's.
+The original and the MSVC exe write none. Linux sessions don't set it: their stderr is game.log.
 
 The native Linux build (docs/linux.md, docs/running.md "playgame --linux"): `start --linux [--exe
 PATH]` runs build-linux/bionicle (default: this tree's) on its own Xvfb, Vulkan on lavapipe, with
@@ -147,6 +155,7 @@ PREFIX = RUN / "prefix"
 PLAY = RUN / "play"
 SESSION = PLAY / "session.json"
 GAMELOG = PLAY / "game.log"
+PORTLOG = PLAY / "port.log"  # BH_LOG_FILE: the port builds' own lines under Wine (no stderr there)
 CRASHLOG = PLAY / "crash.txt"
 SUPLOG = PLAY / "supervisor.log"
 LOCKDIR = Path(os.environ.get("BH_LOCK_DIR") or (os.environ.get("XDG_RUNTIME_DIR") or "/tmp") + "/biheroes-locks")
@@ -175,10 +184,11 @@ LINUX_GPU = (0x10de, 0x0092)  # GeForce 7800 GT: a card pc_gpu_table knows (shad
 
 def use_linux():
     """--linux: the commands use the Linux session's files."""
-    global PLAY, SESSION, GAMELOG, CRASHLOG, SUPLOG
+    global PLAY, SESSION, GAMELOG, PORTLOG, CRASHLOG, SUPLOG
     PLAY = PLAY_LINUX
     SESSION = PLAY / "session.json"
     GAMELOG = PLAY / "game.log"
+    PORTLOG = PLAY / "port.log"
     CRASHLOG = PLAY / "crash.txt"
     SUPLOG = PLAY / "supervisor.log"
 
@@ -472,6 +482,7 @@ def supervise(args):
         if gs.returncode:
             raise RuntimeError("tools/gamesettings.py failed")
         CRASHLOG.unlink(missing_ok=True)
+        PORTLOG.unlink(missing_ok=True)
         saved = crash_capture_on(log)
 
         r, w = os.pipe()
@@ -494,6 +505,9 @@ def supervise(args):
 
         env = wine_env(display)
         env.update(extra)
+        # The port builds' own lines (stderr reaches nothing under explorer /desktop): port.log, a Windows path.
+        env["BH_LOG_FILE"] = "Z:" + str(PORTLOG).replace("/", "\\")
+        log(f"the port's lines: BH_LOG_FILE={env['BH_LOG_FILE']}")
         with open(GAMELOG, "w") as glog:
             wine = subprocess.Popen(["wine", "explorer", f"/desktop=bionicle,{SCREEN}", str(exe), *args.game_args],
                                     cwd=GAME, env=env, stdin=subprocess.DEVNULL, stdout=glog, stderr=glog)
@@ -1670,6 +1684,11 @@ def cmd_log(args):
         lines = [l for l in lines if not NOISE.match(l)]
     for l in lines[-args.lines:]:
         print(l)
+    if PORTLOG.exists() and PORTLOG.stat().st_size:  # a Wine session's BH_LOG_FILE (a port build's exe)
+        lines = PORTLOG.read_text(errors="replace").splitlines()
+        print(f"--- the port's lines ({PORTLOG}, BH_LOG_FILE; last {min(args.lines, len(lines))} of {len(lines)}):")
+        for l in lines[-args.lines:]:
+            print(l)
     c = crash_summary()
     if c:
         print(f"--- crash ({CRASHLOG}):")
@@ -1907,7 +1926,9 @@ def parser():
     p.add_argument("name")
     p = sub.add_parser("wait")
     p.add_argument("secs", type=float)
-    p = sub.add_parser("log")
+    p = sub.add_parser("log", description="The session's game.log (Wine noise filtered), then a Wine session's "
+                       "port.log (BH_LOG_FILE: a port build's own lines, which under Wine reach no stderr), the last "
+                       "LINES lines of each, then any crash.")
     p.add_argument("lines", type=int, nargs="?", default=40)
     p.add_argument("--all", action="store_true")
     p.add_argument("--crash-lines", type=int, default=150)

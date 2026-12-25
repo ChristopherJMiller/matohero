@@ -1102,7 +1102,8 @@ live (2.2): `BH_PLUGINS_LOAD(argc, argv)` right after `SetOverrides` in `NuMain`
   (docs/linux.md 2.7), and playgame runs a copy of the exe. With `BH_PLUGIN_DIR` it goes into that folder, so a
   test writes nowhere else. It is written only when some plugin folder was found,
   so the plugin build without plugins writes nothing; every line also goes to stderr (`plugins: ...`: in
-  playgame's game.log on Linux; under Wine the exe's stderr doesn't reach it).
+  playgame's game.log on Linux; under Wine the exe's stderr doesn't reach it) and to `BH_LOG_FILE` when it is set
+  (a playgame Wine session's port.log: docs/running.md, "The port's log file"; winlog1).
 
 **Loading** follows 4.5 and 2.5: the manifest's `abi` is checked before the library loads, `incompatible` refuses
 both plugins, `after`/`before` are hard edges (an id that isn't installed is no edge), ties go by `priority` and

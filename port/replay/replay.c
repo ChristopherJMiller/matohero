@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../diag/bh_diag.h"
 #include "bh_replay.h"
 
 #if defined(_WIN32)
@@ -108,8 +109,7 @@ static void say(const char *fmt, const char *a, unsigned int n) {
     char msg[LINE_MAX_LEN];
 
     snprintf(msg, sizeof(msg), fmt, a, n);
-    fprintf(stderr, "replay: %s\n", msg);
-    fflush(stderr);
+    bh_diag_printf("replay: %s\n", msg);
     if (logf_ != NULL) {
         fprintf(logf_, "# %s\n", msg);
         fflush(logf_);
@@ -560,7 +560,7 @@ static int read_header(const char *path) {
 
     if (fgets(line, sizeof(line), rec) == NULL || sscanf(line, "BHREPLAY %d", &version) != 1 || version < 1 ||
         version > VERSION) {
-        fprintf(stderr, "replay: %s is not a version 1 to %d recording\n", path, VERSION);
+        bh_diag_printf("replay: %s is not a version 1 to %d recording\n", path, VERSION);
         return 0;
     }
     bh_replay_pads = 0; /* version 1: no pads; version 2 says (the settings line) */
@@ -587,7 +587,7 @@ static int read_header(const char *path) {
             fprintf(logf_, "# recording: %s\n", line);
         }
     }
-    fprintf(stderr, "replay: %s has no start line\n", path);
+    bh_diag_printf("replay: %s has no start line\n", path);
     return 0;
 }
 
@@ -607,13 +607,13 @@ static void boot(void) {
     if (log != NULL && *log != '\0') {
         logf_ = fopen(log, "wb");
         if (logf_ == NULL) {
-            fprintf(stderr, "replay: can't write %s\n", log);
+            bh_diag_printf("replay: can't write %s\n", log);
         }
     }
     if (play != NULL && *play != '\0') {
         rec = fopen(play, "r");
         if (rec == NULL) {
-            fprintf(stderr, "replay: can't read %s\n", play);
+            bh_diag_printf("replay: can't read %s\n", play);
             exit(2);
         }
         if (logf_ != NULL) {
@@ -629,7 +629,7 @@ static void boot(void) {
     } else if (record != NULL && *record != '\0') {
         rec = fopen(record, "wb"); /* binary: LF line ends from both builds */
         if (rec == NULL) {
-            fprintf(stderr, "replay: can't write %s\n", record);
+            bh_diag_printf("replay: can't write %s\n", record);
             exit(2);
         }
         step_hz = env_uint("BH_REPLAY_STEP", 30);
@@ -671,7 +671,7 @@ static void boot(void) {
     if (seed != 0) {
         bh_replay_seed_generators(seed);
     }
-    fprintf(stderr, "replay: %s %s (version %d), step 1/%u s, seed %u, pads %s\n",
+    bh_diag_printf("replay: %s %s (version %d), step 1/%u s, seed %u, pads %s\n",
             bh_replay_mode == 1 ? "recording" : "replaying", bh_replay_mode == 1 ? record : play, version, step_hz, seed,
             bh_replay_pads ? "on" : "off");
 }

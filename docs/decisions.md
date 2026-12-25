@@ -190,6 +190,14 @@ A decision changes only by a new decision: add the new one here with its date, a
   cancels it; the default stays the one above. *Status:* in force. [running.md](running.md).
 - **2026-12-25: `playgame stop` also cancels your own queued `start --detach`** in that session folder (the same
   owner), never anyone else's, and says what it cancelled. *Status:* in force. [running.md](running.md).
+- **2026-12-25: the port's diagnostic lines also go to a file the environment names** (`BH_LOG_FILE=PATH`,
+  appended, flushed at each line, and to stderr as before), and playgame's Wine sessions set it to their folder's
+  port.log, which `playgame log` shows. *Why:* under Wine the game runs under `explorer /desktop` without standard
+  handles, so the clang-cl exe's level-change, replay and test-aid lines reached no log. *Status:* in force.
+  [running.md](running.md) ("The port's log file").
+- **2026-12-25: smoke references are updated from the main tree only:** `tools/smoke.py --update-ref` refuses
+  where build/smoke-ref is a symlink (a workspace's link to the main tree's). *Status:* in force.
+  [parallel.md](parallel.md).
 - **2026-12-24: `tools/workspace.py merge` commits what its checks read:** it stages every change made in staging
   (and refuses a new file outside `src/`, `tools/`, `docs/` until it is added or removed). *Why:* a ratchet fix
   made in staging's `port/` passed `--continue` and was left out of the commit. *Status:* in force.

@@ -30,7 +30,10 @@ A to B with what the state line doesn't cover (state.cpp, `bh_replay_debug`; rep
 and camera matrix (`cam`, all 16 floats), the auto-aim's target list, each ability target's position in camera
 space, the ability target the player has and its construction's flags, and the construction prompt's state
 (`help`); `tools/replay.py compare` compares those lines too when both logs have them. Under Wine the paths are Windows names (your Wine prefix's `Z:\...` path of the Linux folder; tools/replay.py converts them). Without
-any of these variables the game runs as without the harness: each seam is a load and an untaken branch.
+any of these variables the game runs as without the harness: each seam is a load and an untaken branch. The
+harness's own lines (`replay: replaying ...`, its warnings, the `RESULT` line) go to stderr and, with `BH_LOG_FILE`
+set, to that file too: a playgame Wine session sets it to run/play/port.log, as the exe's stderr reaches nothing
+there (winlog1; docs/running.md, "The port's log file"); the replay log's `#` lines have them in both builds.
 
 ## What the harness does in both modes
 

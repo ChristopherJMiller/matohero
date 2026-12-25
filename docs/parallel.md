@@ -57,7 +57,9 @@ Each name gets `../<tree>-worktrees/<name>` (`<tree>` is the main tree's directo
 - `build/smoke-ref`, the smoke routes' reference screenshots (the original under Wine, `tools/smoke.py
   --original --update-ref`), as a symlink to the main tree's (lvlog1, 2026-12-25), so `tools/smoke_linux.py` and
   `tools/smoke.py` find them; without them smoke_linux's boot can't tell its screens apart (it now refuses at
-  once). Read only: `tools/smoke.py --update-ref` in a workspace would write through it into the main tree's. A
+  once). Read only: `tools/smoke.py --update-ref` refuses where `build/smoke-ref` is a symlink (winlog1,
+  2026-12-25: `smoke.py: --update-ref refused: ... is a symlink (to ...), as in a workspace; references are updated
+  from the main tree only`, exit 2, before any run), since it would write through the link into the main tree's. A
   workspace made before has none: `tools/workspace.py link-ref [NAME ...]` links it (default: the workspace you
   are in; a `build/smoke-ref` of its own is left as it is). `tools/build.py --clean` removes `build/` and the link
   with it (not the main tree's files): link it again. `remove` unlinks it first, as the other links.
@@ -104,11 +106,11 @@ Also fine: `tools/permute.py`, `tools/msvctest.py`, `tools/odrank.py`, `tools/ob
 decompile`, `tools/progress.py` (prints only; it won't rewrite `docs/progress.md` in a
 workspace).
 
-Not allowed: killing processes by pattern (`pkill -f`, `killall`, `pgrep -f … | xargs kill`: they match other workers' builds and the integrator's game runs; kill only PIDs you started yourself), running scratch scripts from a shared directory (a stray `bisect.py` there once shadowed the standard library), `tools/hook.py --install` and `tools/rungame` (both refuse in a workspace),
+Not allowed: killing processes by pattern (`pkill -f`, `killall`, `pgrep -f … | xargs kill`: they match other workers' builds and the integrator's game runs; kill only PIDs you started yourself), running scratch scripts from a shared directory (a stray `bisect.py` there once shadowed the standard library), `tools/hook.py --install`, `tools/rungame` and `tools/smoke.py --update-ref` (all three refuse in a workspace; smoke.py since winlog1, as its `build/smoke-ref` is a symlink to the main tree's),
 commits to any branch but its own, `git push`, merging or rebasing, `wineserver -k`, edits
 under `docs/` (findings for `docs/matching.md` go in the hand-back message instead),
-`tools/setup_msvc.py`, `tools/extract_orig.py`, `tools/ps2map.py`, `tools/ps2names.py`, `tools/smoke.py
---update-ref` (they write through the symlinks into the main tree), and anything outside its workspace.
+`tools/setup_msvc.py`, `tools/extract_orig.py`, `tools/ps2map.py`, `tools/ps2names.py` (they write through the
+symlinks into the main tree), and anything outside its workspace.
 
 Don't wait on a background job with `until ! pgrep -f permute.py; do sleep 5; done`: `pgrep -f`
 matches the waiting shell's own command line, so the loop never ends (two such loops outlived

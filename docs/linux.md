@@ -994,8 +994,10 @@ After 1.23 (a hang that left nothing to read), both port builds log the level-ch
 lines, the Linux build's through `bh_port_log` (port/shim/log.c) into game.log. The clang-cl exe writes the same
 lines to its stderr, which a playgame Wine session doesn't capture: the game is started by `explorer /desktop`,
 which gives it no standard handles, so that game.log stays empty (hub1 replayed so, lvlog1; the replay harness's
-own stderr lines are lost the same way). The seams are `#if BH_LEVLOG` blocks (port/diag/bh_levlog.h: 1 under `__clang__`, `-DBH_LEVLOG=0`
-turns them off) in player.cpp, lev.cpp and frontend.cpp; each include of the header is under `#ifdef __clang__`
+own stderr lines are lost the same way). Since winlog1 both builds also append them to the file `BH_LOG_FILE`
+names (port/diag/bh_diag.h), which a Wine session sets to run/play/port.log and `playgame log` shows
+(docs/running.md, "The port's log file"). The seams are `#if BH_LEVLOG` blocks (port/diag/bh_levlog.h: 1 under
+`__clang__`, `-DBH_LEVLOG=0` turns them off) in player.cpp, lev.cpp and frontend.cpp; each include of the header is under `#ifdef __clang__`
 (docs/clang.md: the include alone changed cl's code). They only read the game's state: the reference replays stay
 `IDENTICAL`. A few lines per level change, none per frame:
 
@@ -1389,7 +1391,9 @@ main.c, window.c, events.c and port.h; `bhdx9/` math.c and core.c; `bink/bink.c`
 `deps/` build.sh and run.sh (4.2, 7).
 
 lvlog1 adds `diag/bh_levlog.h`, the level-change lines (1.24): a header only, which both port builds' game files
-include (under `__clang__`, so not the matching build).
+include (under `__clang__`, so not the matching build). winlog1 adds `diag/bh_diag.h` and `diag/diag.c`
+(`bh_diag_printf`: the port's diagnostic lines on stderr and in `BH_LOG_FILE`; docs/running.md, "The port's log
+file"), in both port builds (the Linux build's port layer, the clang-cl exe's `bh_diag` object).
 
 ### 3.3 Builds
 

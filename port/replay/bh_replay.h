@@ -38,6 +38,10 @@ int bh_replay_create_device(int hr, void **device); /* an HRESULT: 32 bits */
 void bh_replay_enum_devices(void *dinput);
 int bh_replay_device_change(void);
 
+/* A diagnostic line of the harness's in the game's files (nusound.cpp): stderr and BH_LOG_FILE (port/diag/bh_diag.h,
+ * diag.c; winlog1). */
+void bh_diag_printf(const char *format, ...);
+
 #ifdef __cplusplus
 }
 #endif

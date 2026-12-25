@@ -223,6 +223,13 @@ if(BH_TEST_AIDS)
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_testaids>")
 endif()
 
+# The port's diagnostic lines on stderr and in BH_LOG_FILE (port/diag/diag.c, the C library only): the level-change
+# lines, the replay harness's, the test aids' and the plugin host's call it.
+add_library(bh_diag OBJECT port/diag/diag.c)
+target_compile_options(bh_diag PRIVATE ${BH_COMMON_FLAGS} ${BH_CLANG_FLAGS})
+add_dependencies(bh_diag bh_gen)
+list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_diag>")
+
 # Glue between clang's code and MSVC 7.1's CRT (port/msvc71): the C++ EH handler clang's tables
 # name, for 7.1's.
 if(BH_MSVC71)

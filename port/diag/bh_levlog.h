@@ -6,8 +6,10 @@
  * frame. They only read the game's state.
  *
  * Both port builds (__clang__) have them: the Linux build's go through bh_port_log (port/shim/log.c: "bh-port: "
- * on stderr, which playgame's game.log gets), the clang-cl exe's to its stderr with the same prefix (which a
- * playgame Wine session doesn't capture: the game runs under `explorer /desktop`, without std handles).
+ * on stderr, which playgame's game.log gets), the clang-cl exe's through bh_diag_printf (bh_diag.h) to its stderr
+ * with the same prefix and to BH_LOG_FILE (a playgame Wine session doesn't capture the exe's stderr: the game runs
+ * under `explorer /desktop`, without std handles; it sets BH_LOG_FILE to the session folder's port.log instead).
+ * The Linux build's bh_port_log appends them to BH_LOG_FILE too.
  *
  * The matching build (cl) doesn't include this header (each include is under `#ifdef __clang__`: including it,
  * empty as it is for cl, changed cl's registers in a function of frontend.cpp), so BH_LEVLOG is undefined there,
@@ -23,6 +25,8 @@
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
+
+#include "bh_diag.h"
 
 #ifndef _WIN32
 #ifdef __cplusplus
@@ -60,8 +64,7 @@ static inline void bh_levlog(const char *format, ...) {
     bh_levlog_vformat(line, sizeof line, format, args);
     va_end(args);
 #ifdef _WIN32
-    fprintf(stderr, "bh-port: level: %s\n", line);
-    fflush(stderr);
+    bh_diag_printf("bh-port: level: %s\n", line);
 #else
     bh_port_log("level: %s", line);
 #endif

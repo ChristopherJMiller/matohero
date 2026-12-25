@@ -322,7 +322,7 @@ static void bh_queue_settle(SoundQueue *q) {
         }
         Sleep(1);
     }
-    fprintf(stderr, "replay: stream %d's queue still busy after 5 s (%d of %d commands done)\n", i,
+    bh_diag_printf("replay: stream %d's queue still busy after 5 s (%d of %d commands done)\n", i,
             __atomic_load_n(&bh_queue_done[i], __ATOMIC_ACQUIRE), __atomic_load_n(&bh_queue_sent[i], __ATOMIC_ACQUIRE));
 }
 

@@ -13,8 +13,8 @@
  * drop its 16 default arguments, so the variable is the switch that changes nothing else.)
  * plugins.log goes to the user folder (the game folder may be read-only), or into BH_PLUGIN_DIR when that
  * is set, so a test writes nothing elsewhere; only when some plugin folder was found. Every line also goes
- * to stderr. A plugin's configuration is its folder's config.toml with the user's plugin-config/<id>.toml
- * (beside plugins.log) on top. */
+ * to stderr (and BH_LOG_FILE: port/diag/bh_diag.h). A plugin's configuration is its folder's config.toml with the
+ * user's plugin-config/<id>.toml (beside plugins.log) on top. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,6 +32,7 @@
 #include <unistd.h>
 #endif
 
+#include "../../port/diag/bh_diag.h"
 #include "bh_plugin.h"
 #include "bh_hooks.h"
 #include "host.h"
@@ -186,8 +187,7 @@ static void log_line(const char *line) {
         fprintf(logf, "%s\n", line);
         fflush(logf);
     }
-    fprintf(stderr, "plugins: %s\n", line);
-    fflush(stderr);
+    bh_diag_printf("plugins: %s\n", line);
 }
 
 void bh_host_logf(const char *fmt, ...) {
@@ -1772,12 +1772,12 @@ BH_REALIGN void bh_plugins_load(int argc, char **argv) {
 #endif
     for (i = 1; i < argc; i++) {
         if (argv[i] != NULL && strcmp(argv[i], "-noplugins") == 0) {
-            fprintf(stderr, "plugins: -noplugins: none loaded\n");
+            bh_diag_printf("plugins: -noplugins: none loaded\n");
             return;
         }
     }
     if (env_set("BH_NO_PLUGINS")) {
-        fprintf(stderr, "plugins: BH_NO_PLUGINS: none loaded\n");
+        bh_diag_printf("plugins: BH_NO_PLUGINS: none loaded\n");
         return;
     }
     user_folder(user, sizeof user, 0);
@@ -1794,7 +1794,7 @@ BH_REALIGN void bh_plugins_load(int argc, char **argv) {
     }
     for (i = 0; i < nroots; i++) scan(roots[i]);
     if (nhosts == 0) {
-        for (i = 0; i < nroots; i++) fprintf(stderr, "plugins: none in %s\n", roots[i]);
+        for (i = 0; i < nroots; i++) bh_diag_printf("plugins: none in %s\n", roots[i]);
         return;
     }
 

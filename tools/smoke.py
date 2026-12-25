@@ -16,7 +16,8 @@ checkpoint (docs/running.md, "What drives it").
 
 Checkpoints compare screenshots (the game's picture: tools/gamesettings.py's resolution, which fills
 the virtual desktop) against references
-in build/smoke-ref/ (made by `--original --update-ref`, the unhooked exe) by mean absolute
+in build/smoke-ref/ (made by `--original --update-ref`, the unhooked exe, in the main tree only: refused where
+build/smoke-ref is a symlink, as in a workspace) by mean absolute
 pixel difference on a 64x48 reduction, and against simple conditions (a level frame
 is not blank; the HUD hearts are there); scene frames also by colour (4x3 cells, COLOUR_MAX:
 the hub's day/night cycle makes the boot timing matter, see TITLE_MUSIC).  Exit status 0 = all
@@ -951,7 +952,9 @@ def main():
     ap.add_argument("--original", action="store_true", help="run the unhooked exe (reference frames)")
     ap.add_argument("--exe", help="run this exe unhooked through the same route and schedule (our standalone "
                     "build/Bionicle.exe against the references)")
-    ap.add_argument("--update-ref", action="store_true", help="store this run's screenshots as the references")
+    ap.add_argument("--update-ref", action="store_true", help="store this run's screenshots as the references "
+                    "(refused when build/smoke-ref is a symlink, as in a workspace: references are updated from the "
+                    "main tree only)")
     ap.add_argument("--out", default=os.path.join(BASE, "build/smoke-out"))
     ap.add_argument("--route", help="a JSON route instead of the built-in one (development)")
     ap.add_argument("--no-retry", action="store_true", help="do not rerun once on failure")
@@ -960,6 +963,12 @@ def main():
     a = ap.parse_args()
     if a.shim is not None:
         return shim_main(a.shim)
+    if a.update_ref and os.path.islink(REFDIR):
+        # A workspace links the main tree's references (tools/workspace.py create, link-ref): writing through the
+        # link would replace the main tree's (winlog1).
+        print("smoke.py: --update-ref refused: %s is a symlink (to %s), as in a workspace; references are updated "
+              "from the main tree only" % (REFDIR, os.path.realpath(REFDIR)), file=sys.stderr)
+        return 2
     a.out = os.path.abspath(a.out)  # the run's shell works in the main tree
     if not a.original and not a.exe:
         problem = refresh_counted(os.path.abspath(a.out).rstrip("/") + "-counted.log")

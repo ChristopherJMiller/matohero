@@ -117,7 +117,7 @@ tools/playgame hold "Up Left" 2        # several keys held together for 2 s (wal
 tools/playgame down Up / up Up         # press or release and leave it so
 tools/playgame mouse rel 40 0 5        # mouse look: 5 relative moves; also move X Y,
                                        # click [BUTTON] [HOLD], down B, up B
-tools/playgame log                     # the game's log (Wine noise filtered) and any crash
+tools/playgame log                     # the game's log (Wine noise filtered), the port's port.log and any crash
 tools/playgame status                  # running or not, uptime, crash
 tools/playgame stop                    # always: kills only its own wineserver, frees the lock (and cancels your detached starts)
 ```
@@ -207,8 +207,14 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   (tools/gamesettings.py, the crash debugger's registry values, `wineserver -k`) then happens in DIR;
   session.json records it (`prefix`), and `stop` uses it. The rest is as always: run/game, run/play, the
   game lock. Without `--prefix` (or with run/prefix itself) nothing changes. Delete the copy afterwards.
-- **Files:** `run/play/`: `session.json` (state), `game.log`, `crash.txt`, `supervisor.log`, and
-  the screenshots (`shot NAME`; a name with a `/` is a path).
+- **Files:** `run/play/`: `session.json` (state), `game.log`, `port.log` (a port build's own lines: below),
+  `crash.txt`, `supervisor.log`, and the screenshots (`shot NAME`; a name with a `/` is a path).
+- **The port's lines: port.log (winlog1, 2026-12-25).** Under `explorer /desktop` the game has no standard
+  handles, so what an exe writes to stderr reaches no file (game.log gets only what Wine itself writes). A Wine
+  session sets `BH_LOG_FILE` to `run/play/port.log` (as its `Z:\...` path, in supervisor.log; a new file each
+  session, in place of any `BH_LOG_FILE` of the caller's), the port builds (build-clang's exe) append their own lines
+  to it, and `log` prints its last LINES lines after game.log's, under `--- the port's lines (...)`. The original
+  and the MSVC exe write none. See "The port's log file" below.
 - **Crashes come back as text.** For the session's life the prefix's AeDebug debugger is
   `cmd /c winedbg --auto %ld %ld >> run/play/crash.txt` and Wine's crash dialog is off
   (`HKCU\Software\Wine\WineDbg\ShowCrashDialog=0`); both are put back on teardown (the dialog
@@ -480,8 +486,9 @@ tools/playgame stop --linux
   ChangeLevel accepts or refuses a level (and which of its checks refused it), when a jump ends, when a shot
   at a portal does nothing (not in its select spline facing the door) and when LoadLevel loads a level: a few
   lines per level change, none per frame (docs/linux.md 1.24). The clang-cl exe writes the same lines to its
-  stderr, but a Wine session's game.log doesn't get them: playgame starts the game through `explorer /desktop`,
-  which passes it no standard handles.
+  stderr, which a Wine session's game.log doesn't get (playgame starts the game through `explorer /desktop`,
+  which passes it no standard handles), and to `BH_LOG_FILE`: a Wine session's port.log (winlog1; "The port's
+  log file").
 - **Frame rate:** game.log gets the event pump's rate every 30 s (`BH_FPS_LOG=30`: `frames:
   N/s`); the hub runs at 17-37 frames a second on lavapipe on a 12-core test machine (the menus' and
   movies' lines count their own loops).
@@ -746,7 +753,7 @@ tools/playgame start --linux --wait --cheats invincible      # the same through 
   which sets each flag with `GameSystem::SetGenFlag`, as the original's command line does for an argument
   `SetFlag_NAME` (or a bare flag name). Words are separated by commas or spaces, in any case; an unknown one is
   left out with a line saying so. Unset, empty or `0`: nothing changes.
-- **The log** (game.log on Linux, stderr) says which aids are on:
+- **The log** (stderr: game.log on Linux; port.log in a Wine session, `BH_LOG_FILE`) says which aids are on:
   `bh-test-cheats: test aids on, for testing only (BH_TEST_CHEATS=invincible):` and a line for each.
 - **Never in recordings or replays:** with `BH_REPLAY_RECORD` or `BH_REPLAY_PLAY` set the game refuses the aids
   (`bh-test-cheats: BH_TEST_CHEATS=... refused: BH_REPLAY_RECORD is set ...`) and runs without them;
@@ -783,6 +790,52 @@ left slot 1's files byte-identical and made no slot 2 folder; no session changed
 again on the same build, it still wrote nothing. A replay of
 tests/replays/hub1 with all four aids set was refused by the game and stayed `IDENTICAL`. build-clang's exe builds
 with the aids but was not run with them under Wine.
+
+### The port's log file (`BH_LOG_FILE`, winlog1, 2026-12-25)
+
+The port builds' own lines go to stderr: the level-change lines (`bh-port: level: ...`, docs/linux.md 1.24), the
+replay harness's (`replay: ...`, docs/replay.md), the test aids' (`bh-test-cheats: ...`, above) and the plugin
+host's (`plugins: ...`, docs/plugins.md). Under Wine that reaches nothing: playgame (as rungame) starts the game
+through `explorer /desktop`, which gives it no standard handles. So, as the maintainer chose (2026-12-25), with
+`BH_LOG_FILE=PATH` in the environment the port builds append the same lines to PATH as well:
+
+```sh
+BH_LOG_FILE=/tmp/bh.log build-linux/bionicle ...                    # any port build; under Wine a Windows path
+tools/playgame start --exe build-clang/Bionicle.exe --wait            # a Wine session sets it: run/play/port.log
+tools/playgame log                                                    # game.log, then port.log's last lines
+```
+
+- **What it gets:** every line the writers above send to stderr, the same text, appended (a run's lines begin
+  with `bh-log: the clang-cl exe at 2026-12-25 05:04:46: its lines from here`, a line only the file has), flushed
+  at each write, so a crash keeps every line before it; LF line ends from both builds. The file is opened at the
+  first line; if it can't be, a line on stderr says so (`bh-port: BH_LOG_FILE=...: can't append to it (...)`) and
+  the lines go to stderr only. stderr gets what it got before.
+- **Both port builds:** the clang-cl exe and the Linux build; the original and the MSVC exe know nothing of it.
+  The Linux build also appends its port layer's `bh-port:` lines (`bh_port_log`, port/shim/log.c: the level
+  lines are among them, so the file holds the same port lines from both builds); its `bh-stub:` lines and what
+  the libraries print (DXVK, SDL, Mesa) stay on stderr only. A Linux session doesn't set it: its game.log is the
+  game's stderr already.
+- **playgame's Wine sessions** set it to `run/play/port.log` (`Z:\...`, as supervisor.log notes; a new file each
+  session, in place of any `BH_LOG_FILE` of the caller's), and `tools/playgame log [LINES]` prints its last LINES
+  lines after game.log's, under `--- the port's lines (.../port.log, BH_LOG_FILE; last N of M):`. tools/replay.py
+  and tools/portal.py run their Wine sessions through playgame, so they get it too; tools/smoke.py's runs go
+  through tools/rungame, which doesn't set it.
+- **The code:** port/diag/bh_diag.h and diag.c: `bh_diag_printf` (as `fprintf(stderr, ...)`, flushed, then the
+  same to the file) and `bh_diag_file`, called by bh_levlog.h (the clang-cl exe's level lines), replay.c (and the
+  one line in nusound.cpp's `#if BH_REPLAY` seam), testaids.cpp and src/plugin/loader.c. The matching build compiles
+  none of it (`tools/gate.py --same-exe`: unchanged).
+
+Tested (winlog1, 2026-12-25): the clang-cl exe in a playgame Wine session to the hub and into Piraka Bluff
+(`tools/portal.py --exe build-clang/Bionicle.exe`, this tree's playgame): game.log stayed empty, port.log had the
+`bh-log:` line and the whole chain, `LoadLevel(slot 3 frontend_hub)` to `LoadLevel(slot 9 Water1)`, and
+`playgame log` showed it. tests/replays/hub1 replayed by the clang-cl exe under Wine (`tools/replay.py play`, with
+`BH_TEST_CHEATS=invincible` set, which a replay refuses): `IDENTICAL` on all 9142 frames, and port.log had the
+`replay:` lines (the start, the nuconfig note, the `RESULT`), the `bh-test-cheats: ... refused` line and the same
+level chain as the Linux build's replay (the shot ignored at 0.59, the door 11.0 away). The Linux build: hub1 and
+whub2 with `BH_LOG_FILE` set stayed `IDENTICAL`, the file held exactly game.log's `bh-port:` and `replay:` lines,
+and game.log matched lvlog1's run of the same replay but for the frame-rate lines; two runs with one file appended
+(two `bh-log:` lines); a path in a missing folder gave the `can't append` line on stderr and nothing else. The
+save folder held nuconfig.txt alone after each Wine run.
 
 ## The standalone exe (M4, 2026-12-23)
 
@@ -1080,8 +1133,9 @@ during the route's development, `run/prefix/drive_c/users/$USER/AppData/Local/EI
 Heroes/savegame_0`; on Chris's decision, 2026-12-23, it was moved out of the prefix into a local scratch
 folder, so the runs start from a fresh install's state).
 `--original --update-ref` runs the unhooked exe the same way to make the references; it also stores
-the boot's save-screen templates (`boot-*.png`). Use it as the standard smoke test for merges that
-touch gameplay code; the quick key-timeline test still suits boot-only changes (with the intro, its
+the boot's save-screen templates (`boot-*.png`). In the main tree only: where build/smoke-ref is a symlink (a
+workspace's, linked to the main tree's) it refuses at once, exit 2 (winlog1, 2026-12-25). Use it as the
+standard smoke test for merges that touch gameplay code; the quick key-timeline test still suits boot-only changes (with the intro, its
 keys come about 85 s later).
 
 ## Variant search (`tools/permute.py`, `tools/permbatch.py`, 2026-11-29)

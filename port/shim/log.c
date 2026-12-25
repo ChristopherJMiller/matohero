@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../diag/bh_diag.h"
 #include "shim.h"
 
 #define BH_MAX_FUNCTIONS 256
@@ -168,8 +169,12 @@ void bh_stub_log(const char *function, const char *format, ...) {
     pthread_mutex_unlock(&lock);
 }
 
+/* "bh-port: " lines on stderr, and appended to BH_LOG_FILE too when it is set (port/diag/bh_diag.h: the level-change
+ * lines among them, so the file has the same lines from both port builds). The file's three writes are one under its
+ * stdio lock, so the other writers' lines (bh_diag_printf, any thread) don't land inside one. */
 void bh_port_log(const char *format, ...) {
     va_list args;
+    FILE *f = bh_diag_file();
 
     pthread_mutex_lock(&lock);
     fprintf(stderr, "bh-port: ");
@@ -177,5 +182,15 @@ void bh_port_log(const char *format, ...) {
     vfprintf(stderr, format, args);
     va_end(args);
     fprintf(stderr, "\n");
+    if (f != NULL) {
+        flockfile(f);
+        fprintf(f, "bh-port: ");
+        va_start(args, format);
+        vfprintf(f, format, args);
+        va_end(args);
+        fprintf(f, "\n");
+        fflush(f);
+        funlockfile(f);
+    }
     pthread_mutex_unlock(&lock);
 }

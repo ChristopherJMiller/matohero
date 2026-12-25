@@ -22,6 +22,7 @@ extern "C" {
 
 #include "gamesys.h"
 #include "bh_testaids.h"
+#include "../diag/bh_diag.h"
 
 extern "C" {
 int bh_test_cheats;
@@ -90,7 +91,7 @@ extern "C" void bh_test_aids_start(void) {
         return;
     }
     if (set_env("BH_REPLAY_RECORD") != NULL || set_env("BH_REPLAY_PLAY") != NULL) {
-        fprintf(stderr, "bh-test-cheats: BH_TEST_CHEATS=%s refused: %s is set, and recordings and replays run without "
+        bh_diag_printf("bh-test-cheats: BH_TEST_CHEATS=%s refused: %s is set, and recordings and replays run without "
                 "test aids (the game runs as without it)\n", list,
                 set_env("BH_REPLAY_RECORD") != NULL ? "BH_REPLAY_RECORD" : "BH_REPLAY_PLAY");
         return;
@@ -107,12 +108,12 @@ extern "C" void bh_test_aids_start(void) {
             } else if (same_word(p, saves_word, n)) {
                 saves = 1;
             } else {
-                fprintf(stderr, "bh-test-cheats: unknown test aid \"%.*s\" in BH_TEST_CHEATS, left out (the aids: ",
+                bh_diag_printf("bh-test-cheats: unknown test aid \"%.*s\" in BH_TEST_CHEATS, left out (the aids: ",
                         (int)n, p);
                 for (i = 0; i < NUM_AIDS; i++) {
-                    fprintf(stderr, "%s, ", aids[i].name);
+                    bh_diag_printf("%s, ", aids[i].name);
                 }
-                fprintf(stderr, "and %s to write the saves)\n", saves_word);
+                bh_diag_printf("and %s to write the saves)\n", saves_word);
             }
         }
         p += n;
@@ -123,24 +124,23 @@ extern "C" void bh_test_aids_start(void) {
     for (i = 0; i < NUM_AIDS; i++) {
         if (on[i] && Game.SetGenFlag((char *)aids[i].flag, 1)) {
             if (!any) {
-                fprintf(stderr, "bh-test-cheats: test aids on, for testing only (BH_TEST_CHEATS=%s):\n", list);
+                bh_diag_printf("bh-test-cheats: test aids on, for testing only (BH_TEST_CHEATS=%s):\n", list);
             }
             any = 1;
-            fprintf(stderr, "bh-test-cheats:   %s: the game's %s flag: %s\n", aids[i].name, aids[i].flag, aids[i].what);
+            bh_diag_printf("bh-test-cheats:   %s: the game's %s flag: %s\n", aids[i].name, aids[i].flag, aids[i].what);
         }
     }
     if (any) {
         bh_test_cheats = 1;
         if (saves) {
-            fprintf(stderr, "bh-test-cheats: saves: the game writes its saves as normal, with progress made with the "
+            bh_diag_printf("bh-test-cheats: saves: the game writes its saves as normal, with progress made with the "
                     "aids: use a private save folder only (playgame --saves DIR)\n");
         } else {
             bh_test_saves_null = 1;
-            fprintf(stderr, "bh-test-cheats: saves go to the null device while the aids are on (saves are read, never "
+            bh_diag_printf("bh-test-cheats: saves go to the null device while the aids are on (saves are read, never "
                     "written; the word %s writes them)\n", saves_word);
         }
     } else if (saves) {
-        fprintf(stderr, "bh-test-cheats: %s in BH_TEST_CHEATS=%s without an aid changes nothing\n", saves_word, list);
+        bh_diag_printf("bh-test-cheats: %s in BH_TEST_CHEATS=%s without an aid changes nothing\n", saves_word, list);
     }
-    fflush(stderr);
 }
