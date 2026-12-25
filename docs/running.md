@@ -107,7 +107,7 @@ Log: `run/game.log`. Wine debug channels go through `WINEDEBUG`, e.g.
 at a time: press keys, look at a screenshot, decide, press more.
 
 ```sh
-tools/playgame start [--exe build/Bionicle.exe] [--prefix DIR] [--plugins DIR] [--wait] [--sound] [--timeout MIN] [-- ARGS]
+tools/playgame start [--exe build/Bionicle.exe] [--prefix DIR] [--plugins DIR] [--wait [--detach]] [--sound] [--timeout MIN] [-- ARGS]
 tools/playgame wait 90                 # wait (returns early if the game exits or crashes)
 tools/playgame shot title              # run/play/title.png (prints the path)
 tools/playgame key Return              # one key, held 0.3 s (key Return 0.8 holds longer)
@@ -141,6 +141,25 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   private lock folder (`BH_LOCK_DIR`): SIGKILL, SIGTERM, SIGINT and `timeout` on a queued `start --linux --wait`,
   and a start whose shell ended, then the lock freed: no session, the lock free; a start that kept waiting got its
   session as before; the same for a Wine start in a stand-in tree.
+- **A detached start outlives its caller (`--detach`, replay5, 2026-12-24).** For a script that queues a session
+  and returns: `start --detach` (it implies `--wait`) goes on in the background, in a process session of its own
+  (stdin `/dev/null`, its output appended to the session folder's `start.log`), and the command returns as soon as
+  the background start says where it is, exit 0: `started: ...` when the lock was free, else `queued: ...` (behind
+  the folder's session or another start, or its supervisor waiting for the lock, with the lock's holder), then
+  `playgame: detached: the start (pid N) waits by itself ...`. If the background start fails first (a missing
+  exe), its error and its status are the command's. The background start is the start `--wait` would be, with no
+  caller to watch: it and its supervisor keep waiting after the calling shell has exited (as every queued start
+  did before replay4) and start the session when its turn comes; it holds the folder's `.start.lock` meanwhile, so
+  another start in the folder waits behind it as behind any start. `status` shows it while it waits (`queued: a
+  detached start (pid N, owner O) waits ...`); `kill N` cancels it (TERM, INT or HUP: its supervisor gives up, as
+  above). The session it starts is like any other: drive it and `stop` it. The default, without `--detach`, stays
+  the one above. Tested with a private lock folder and session folder: behind a held Linux lock, `start --linux
+  --detach` from a shell that then exited returned `queued` in about a second, the start and its supervisor waited
+  on and the session started when the lock freed; killed while queued, nothing started; with the lock free it
+  returned `started`; behind a session of the same folder it returned `queued: behind the Linux session ...` and
+  started once that session was stopped; a missing exe gave the error and status 1; the default `start --wait`
+  from an exiting shell still gave up. The Wine path the same in a stand-in tree (queued, then past the lock; or
+  cancelled).
 - **Sessions have owners (2026-12-23).** `start` records `$PLAYGAME_OWNER`, else the caller's working
   directory, and `status` shows it. `stop` refuses a live session someone else started unless `--force`
   (only for an abandoned one), and `start` exits 75 while another session runs, or with `--wait`

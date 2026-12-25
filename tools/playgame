@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Interactive headless game session: the game keeps running on its own Xvfb between commands.
 
-  tools/playgame start [--exe PATH] [--prefix DIR] [--plugins DIR] [--wait] [--sound] [--timeout MIN]
-                       [-- GAME ARGS]
+  tools/playgame start [--exe PATH] [--prefix DIR] [--plugins DIR] [--wait [--detach]] [--sound]
+                       [--timeout MIN] [-- GAME ARGS]
   tools/playgame start --linux [--exe build-linux/bionicle] [--deps DIR] [...]
                                          the native Linux build (below); then --linux on
                                          every command
@@ -85,6 +85,15 @@ above.
 --wait (start): the supervisor queues for the lock only while its start command waits for it: a start killed or
 interrupted while queued (Ctrl-C, timeout, its shell gone) starts nothing later; it says so in supervisor.log and in
 `status` (one that had the lock already goes on: `stop` it).
+
+--detach (start; implies --wait): a queued start that outlives its caller, for scripts that queue a session and
+return. The start goes on in the background, in a process session of its own (stdin /dev/null, its output appended
+to the session folder's start.log), and this command returns as soon as it has said where it is: `started: ...`
+(the lock was free), or `queued: ...` (behind the folder's session or another start, or its supervisor waiting for
+the lock), exit 0; if it fails first, its error and status. It and its supervisor then keep waiting after the
+calling shell has exited (as every queued start did before replay4) and start the session when the lock frees;
+`status` shows a detached start that waits, and `kill PID` (its pid, printed) cancels it: its supervisor gives up
+as an interrupted start's does. `stop` the session once it has started, as any other.
 """
 import argparse
 import fcntl
@@ -832,12 +841,20 @@ def start_gate(args, what):
     session's state: hold a lock on it until the start returns, and with --wait queue there until the
     folder's current session (another agent's, maybe) has ended; without --wait, exit 75 while one
     runs.  The supervisor then queues on the machine-wide lock as before.  The lock's fd is not
-    inherited (close_fds), so it goes when this command exits."""
+    inherited (close_fds), so it goes when this command exits.  With --detach all this happens in the background
+    start (detach), which says where it waits (report)."""
+    if args.detach:
+        detach(args, what)
     fd = os.open(PLAY / ".start.lock", os.O_RDWR | os.O_CREAT, 0o644)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | (0 if args.wait else fcntl.LOCK_NB))
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        die(f"another {what} start is under way in {PLAY}; wait and retry (--wait queues)", 75)
+        if not args.wait:
+            die(f"another {what} start is under way in {PLAY}; wait and retry (--wait queues)", 75)
+        if args.detach:
+            print(f"waiting for another {what} start under way in {PLAY} ...", flush=True)
+        report(f"queued: behind another {what} start under way in {PLAY}")
+        fcntl.flock(fd, fcntl.LOCK_EX)
     told = False
     deadline = time.time() + 24 * 3600
     while True:
@@ -849,6 +866,7 @@ def start_gate(args, what):
                 "wait for it to end and retry, or start --wait to queue (never stop another agent's session)", 75)
         if not told:
             print(f"waiting for the {what} session of {s.get('owner')} (pid {s['supervisor']}) to end ...", flush=True)
+            report(f"queued: behind the {what} session of {s.get('owner')} (pid {s['supervisor']}) in {PLAY}")
             told = True
         if time.time() > deadline:
             die(f"the {what} session of {s.get('owner')} did not end in 24 h", 75)
@@ -856,7 +874,9 @@ def start_gate(args, what):
         time.sleep(2)
 
 
-CLIENT = {"sup": None, "ppid": None}  # start: the supervisor this command started; who ran this command
+# start: the supervisor this command started; who ran this command; with --detach, the pipe to the command that
+# started this background start (detach, report)
+CLIENT = {"sup": None, "ppid": None, "report": None}
 
 
 class Interrupted(Exception):
@@ -877,6 +897,119 @@ def check_caller():
     the session any more: end as if interrupted (0: no signal)."""
     if CLIENT["ppid"] not in (None, 1) and os.getppid() != CLIENT["ppid"]:
         raise Interrupted(0)
+
+
+def detach(args, what):
+    """start --detach (replay5): the start goes on in the background, detached from its caller, as a queued start
+    went on before replay4. The background start is a process session of its own (setsid), stdin /dev/null, its
+    output appended to the session folder's start.log; it is the start --wait would be, with no caller to watch
+    (check_caller), so it and its supervisor keep waiting after the shell that ran this command has ended, and a
+    signal to it (kill PID: TERM, INT, HUP) still ends it as start_interrupted says. It notes itself in
+    detached.PID.json for `status` while it runs. This command (the parent) waits for its first word through a pipe
+    (report: queued, or started), prints it and exits 0; if the background start ends without a word (it failed),
+    the parent prints the start's output and exits with its status. Interrupted, the parent leaves it running."""
+    log = PLAY / "start.log"
+    try:
+        at = log.stat().st_size
+    except OSError:
+        at = 0
+    r, w = os.pipe()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    pid = os.fork()
+    if pid:
+        os.close(w)
+        data = b""
+        try:
+            while b"\n" not in data:
+                chunk = os.read(r, 4096)
+                if not chunk:
+                    break
+                data += chunk
+        except Interrupted as e:
+            name = signal.Signals(e.args[0]).name if e.args[0] else "its caller has ended"
+            print(f"playgame: start --detach interrupted ({name}): the background start (pid {pid}) goes on; "
+                  f"`kill {pid}` cancels it", file=sys.stderr, flush=True)
+            sys.exit(128 + (e.args[0] or signal.SIGHUP))
+        line = data.decode(errors="replace").split("\n")[0]
+        if line:
+            print(line)
+            if not line.startswith("started:"):
+                lx = " --linux" if args.linux else ""
+                print(f"playgame: detached: the start (pid {pid}) waits by itself, after this command and its shell "
+                      f"too, and starts the session when its turn comes; its output in {log}; `tools/playgame{lx} "
+                      f"status` shows it, `kill {pid}` cancels it")
+            sys.exit(0)
+        _, status = os.waitpid(pid, 0)
+        try:
+            with open(log, "rb") as f:
+                f.seek(at)
+                sys.stderr.write(f.read().decode(errors="replace"))
+        except OSError:
+            pass
+        sys.stderr.flush()
+        code = os.waitstatus_to_exitcode(status)
+        sys.exit(code if code >= 0 else 128 - code)
+    # The background start.
+    os.close(r)
+    os.setsid()
+    nul = os.open(os.devnull, os.O_RDONLY)
+    out = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+    os.dup2(nul, 0)
+    os.dup2(out, 1)
+    os.dup2(out, 2)
+    keep = {0, 1, 2, w}
+    inh = os.environ.get("BH_GAME_LOCK_FD")
+    if inh and inh.isdigit():
+        keep.add(int(inh))
+    for name in os.listdir("/proc/self/fd"):  # nothing of the caller's (its pipes) stays open here
+        if int(name) not in keep:
+            try:
+                os.close(int(name))
+            except OSError:
+                pass
+    sys.stdout.reconfigure(line_buffering=True)
+    CLIENT["ppid"] = None  # no caller to watch: this start waits for itself
+    CLIENT["report"] = w
+    note = PLAY / f"detached.{os.getpid()}.json"
+    note.write_text(json.dumps({"pid": os.getpid(), "owner": caller_owner(), "since": time.time(), "log": str(log),
+                                "what": what}))
+    import atexit
+    atexit.register(note.unlink, missing_ok=True)
+    print(f"{time.strftime('%F %T')} pid {os.getpid()}: tools/playgame start --detach ({what}, owner "
+          f"{caller_owner()})", flush=True)
+
+
+def report(msg):
+    """start --detach: the background start's first word on where it is (queued, started) to the command that
+    started it (detach), which prints it and returns. Once; nothing without --detach."""
+    w = CLIENT["report"]
+    if w is None:
+        return
+    CLIENT["report"] = None
+    try:
+        os.write(w, (msg.replace("\n", " ") + "\n").encode())
+        os.close(w)
+    except OSError:
+        pass
+
+
+def report_queued(sup, at, lockfile, what):
+    """start --detach, while the supervisor SUP comes up: once it has logged (take_lock, in SUPLOG after offset AT)
+    that it is queued for the lock, report so, with the lock's holder."""
+    if CLIENT["report"] is None:
+        return
+    try:
+        with open(SUPLOG, "rb") as f:
+            f.seek(at)
+            if f"supervisor pid {sup.pid}: queued for the lock".encode() not in f.read():
+                return
+        holder = lockfile.read_text().strip()
+    except OSError:
+        holder = "?"
+    msg = f"queued: the supervisor (pid {sup.pid}) waits for the {what} lock, held by: {holder or '?'}"
+    print(msg, flush=True)
+    report(msg)
 
 
 def start_interrupted(sig):
@@ -949,6 +1082,7 @@ def cmd_start_linux(args):
     if os.environ.get("BH_PLAY_DIR"):
         env["BH_PLAY_DIR"] = str(PLAY_LINUX)
     with open(SUPLOG, "a") as sl:
+        at = sl.tell()
         sup = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=sl, stderr=sl,
                                cwd=str(HERE), env=env)
     CLIENT["sup"] = sup
@@ -962,11 +1096,14 @@ def cmd_start_linux(args):
         if s and s.get("state") == "running":
             break
         check_caller()
+        report_queued(sup, at, LINUX_LOCKFILE, "Linux")
         time.sleep(0.5)
     else:
         die(f"session did not start in time; see {SUPLOG}")
-    print(f"started: {copy} on Xvfb {s['display']} (supervisor pid {s['supervisor']}, game pid {s['game']}); "
-          f"log {GAMELOG}")
+    msg = (f"started: {copy} on Xvfb {s['display']} (supervisor pid {s['supervisor']}, game pid {s['game']}); "
+           f"log {GAMELOG}")
+    print(msg)
+    report(msg)
 
 
 def cmd_start(args):
@@ -1010,6 +1147,7 @@ def cmd_start(args):
           (["--prefix", str(PREFIX)] if PREFIX != RUN / "prefix" else []) + ["--", *args.game_args]
     inh = os.environ.get("BH_GAME_LOCK_FD")
     with open(SUPLOG, "a") as sl:
+        at = sl.tell()
         sup = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=sl, stderr=sl,
                                cwd=str(HERE), env=wine_env(),
                                pass_fds=(int(inh),) if inh and inh.isdigit() else ())
@@ -1024,6 +1162,7 @@ def cmd_start(args):
         if s and s.get("state") == "running":
             break
         check_caller()
+        report_queued(sup, at, LOCKFILE, "game")
         time.sleep(0.5)
     else:
         die(f"session did not start in time; see {SUPLOG}")
@@ -1031,8 +1170,10 @@ def cmd_start(args):
     t0 = time.time()
     while time.time() - t0 < 30 and not game_pids(exe.name):
         time.sleep(0.5)
-    print(f"started: {exe} on Xvfb {s['display']} (supervisor pid {s['supervisor']}; "
-          f"game {'running' if game_pids(exe.name) else 'not seen yet'}); log {GAMELOG}")
+    msg = (f"started: {exe} on Xvfb {s['display']} (supervisor pid {s['supervisor']}; "
+           f"game {'running' if game_pids(exe.name) else 'not seen yet'}); log {GAMELOG}")
+    print(msg)
+    report(msg)
 
 
 ROUTE_COMMANDS = ("key", "keys", "hold", "down", "up", "mouse", "shot", "wait", "pad")
@@ -1497,6 +1638,17 @@ def describe(s):
 
 def cmd_status(args):
     print(describe(load_session()))
+    for note in sorted(PLAY.glob("detached.*.json")):  # start --detach: the background starts still waiting
+        try:
+            d = json.loads(note.read_text())
+        except (OSError, ValueError):
+            continue
+        if not alive(d.get("pid")):
+            note.unlink(missing_ok=True)
+            continue
+        print(f"queued: a detached start (pid {d['pid']}, owner {d.get('owner')}) waits for the {d.get('what')} "
+              f"session, for {time.time() - d.get('since', time.time()):.0f}s; its output in {d.get('log')}; "
+              f"`kill {d['pid']}` cancels it")
 
 
 def cmd_wait(args):
@@ -1558,6 +1710,9 @@ def parser():
     p.add_argument("--deps", help="--linux: the port's libraries (default: build/deps beside the exe's build-linux)")
     p.add_argument("--wait", action="store_true", help="queue on the game lock (the Linux lock with --linux) "
                    "instead of exiting 75, for as long as this command waits: killed while queued, it starts nothing")
+    p.add_argument("--detach", action="store_true", help="--wait in the background: return once the start is "
+                   "queued or started; it keeps waiting after this command and its shell have ended (start.log; "
+                   "`status` shows it, `kill PID` cancels it)")
     p.add_argument("--sound", action="store_true")
     p.add_argument("--saves", metavar="DIR", help="--linux: saves allowed, the user folder in DIR's XDG folders "
                    "(kept between sessions; docs/running.md)")
@@ -1636,6 +1791,7 @@ def main():
     if args.cmd == "_supervise":
         sys.exit(supervise_linux(args) if args.linux else supervise(args))
     if args.cmd == "start":
+        args.wait = args.wait or args.detach
         start_signals()
         try:
             cmd_start(args)

@@ -140,8 +140,9 @@ A decision changes only by a new decision: add the new one here with its date, a
   part of what a replay checks. *Status:* in force. [replay.md](replay.md) ("Pads"),
   [tests/replays/README.md](../tests/replays/README.md).
 - **2026-12-24: the reference replays are checked at every merge:** `tools/verify_merge.py` replays each of
-  `tests/replays/` on the new Linux build, and each must be `IDENTICAL`. *Status:* in force.
-  [CONTRIBUTING.md](../CONTRIBUTING.md#parallel-work-and-merging).
+  `tests/replays/` on the new Linux build, and each must be `IDENTICAL`. Since replay5 each replay is one
+  `playgame run --linux` (`tools/replay.py play --run`), with no Linux lock, so the check doesn't queue behind a
+  tester's session. *Status:* in force. [CONTRIBUTING.md](../CONTRIBUTING.md#parallel-work-and-merging).
 - **2026-12-24: replays settle the music streams.** While recording or replaying, the sound queue waits for
   its stream thread to finish the commands sent to it (at most 5 s), so a level's intro no longer starts a
   frame early or late with the machine's load. *Why:* the replays split at the first frames of a level on
@@ -153,9 +154,17 @@ A decision changes only by a new decision: add the new one here with its date, a
 - **2026-12-24: a recording notes the user folder's Mappings.dat, and a replay only warns** when the
   replaying machine's differs (custom controller bindings change what the recorded keys and pads do); no
   refusal. *Status:* in force. [replay.md](replay.md) ("Pads").
+- **2026-12-24: the game's writes of Mappings.dat go to the null device while recording or replaying,** as the
+  saves do (and the per-configuration .dat and .txt files, which the game never turns on); its reads stay, with
+  replay4's note and warnings. *Why:* a recording that presses Accept on the controls screen wrote the file into
+  the user folder (or the Wine prefix), where it changes every later session's bindings. *Status:* in force.
+  [replay.md](replay.md) ("Pads").
 - **2026-12-24: a queued `playgame start --wait` lives as long as its command:** killed or interrupted while
   queued for the lock, it starts nothing later. *Why:* plugv2's killed start took the Linux lock later on its own
   and held it 80 minutes at the title. *Status:* in force. [running.md](running.md).
+- **2026-12-24: `playgame start --detach` is the queued start that outlives its caller,** for scripts that queue a
+  session and return: it goes on in the background and starts the session when its turn comes, and `kill PID`
+  cancels it; the default stays the one above. *Status:* in force. [running.md](running.md).
 - **2026-12-24: `tools/workspace.py merge` commits what its checks read:** it stages every change made in staging
   (and refuses a new file outside `src/`, `tools/`, `docs/` until it is added or removed). *Why:* a ratchet fix
   made in staging's `port/` passed `--continue` and was left out of the commit. *Status:* in force.

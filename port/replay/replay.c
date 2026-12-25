@@ -375,6 +375,15 @@ void bh_replay_mappings(void *file) {
     say("%s", msg, 0);
 }
 
+/* PC_INPUT_RUNTIME::WriteConfiguration and its per-configuration files (replay5): the controller bindings the game
+ * writes (the controls screen's Accept) go to the null device while recording or replaying, as the saves do, so the
+ * user folder's Mappings.dat (or the Wine prefix's) stays as it was; the game's reads of it are left alone
+ * (bh_replay_mappings). Says so on stderr and in the replay log. */
+const char *bh_replay_write_path(const char *path) {
+    say("the game's write of %s goes to the null device (the user folder's file is left as it is)", path, 0);
+    return bh_replay_null_file;
+}
+
 void bh_replay_frame_end(void) {
     char state[LINE_MAX_LEN];
     char line[LINE_MAX_LEN];

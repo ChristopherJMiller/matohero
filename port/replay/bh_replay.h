@@ -25,6 +25,7 @@ void bh_replay_frame_time(float *seconds);    /* NuFrameEnd's measured frame tim
 void bh_replay_frame_end(void);               /* the end of NuFrameEnd: the state line */
 unsigned int bh_replay_ticks(void);           /* GetTickCount's stand-in: the frames so far at the fixed step, in ms */
 void bh_replay_mappings(void *file);          /* the user folder's Mappings.dat as the game opened it (a FILE *), or 0 */
+const char *bh_replay_write_path(const char *path); /* a controller bindings' file the game writes: the null device */
 
 /* Pads (pads.cpp; replay3). 0: no pads (a recording without them: none are enumerated, XInput finds none);
  * 1: recording what the game reads of them; 2: replaying that. Set once, before main. */
@@ -97,6 +98,11 @@ int bh_replay_device_change(void);
  * NULL: none). Recording notes it in the header (a warning if there is one); replaying warns when this machine's
  * differs from the recording's note (replay4). Reads it and puts the position back; changes nothing the game reads. */
 #define BH_REPLAY_MAPPINGS(file) do { if (bh_replay_mode) bh_replay_mappings((void *)(file)); } while (0)
+/* PC_INPUT_RUNTIME::WriteConfiguration, WriteConfigDat and WriteConfigText: the controller bindings' files
+ * (Mappings.dat, and each configuration's .dat and .txt where those are on) go to the null device (NUL, /dev/null)
+ * while recording or replaying, as the saves do (replay5): a session that presses Accept on the controls screen
+ * writes nothing into the user folder. An expression, the path to open; the reads (ReadConfiguration) stay. */
+#define BH_REPLAY_WRITE_PATH(path) (bh_replay_mode ? bh_replay_write_path(path) : (const char *)(path))
 #else
 #define BH_REPLAY_POLL_OK(result) ((void)0)
 #define BH_REPLAY_KEYBOARD(keys) ((void)0)
@@ -115,6 +121,7 @@ int bh_replay_device_change(void);
 #define BH_REPLAY_SAVE_PATH(path) ((void)0)
 #define BH_REPLAY_TICKS(expr) (expr)
 #define BH_REPLAY_MAPPINGS(file) ((void)0)
+#define BH_REPLAY_WRITE_PATH(path) (path)
 #endif
 
 #endif

@@ -428,7 +428,7 @@ void PC_INPUT_RUNTIME::WriteConfiguration(PC_INPUT_CONFIG *records, int count, c
     NuStrCpy(path, (char *)directory);
     // STRING: BIONICLE 0x5e25f0
     NuStrCat(path, "Mappings.dat");
-    f = PCBuildUserFilePath(path, "", 0, "wb");
+    f = PCBuildUserFilePath(BH_REPLAY_WRITE_PATH(path), "", 0, "wb");
     if (f != NULL) {
         i = 0x4d415056;
         fwrite(&i, 4, 1, f);
@@ -537,7 +537,7 @@ void PC_INPUT_RUNTIME::WriteConfigDat(const char *directory, PC_INPUT_CONFIG *co
     strcpy(path, directory);
     strcat(path, "\\");
     strcat(path, file);
-    fp = PCBuildUserFilePath(path, "", 0, "wb");
+    fp = PCBuildUserFilePath(BH_REPLAY_WRITE_PATH(path), "", 0, "wb");
     if (fp != NULL) {
         fwrite(config, sizeof(PC_INPUT_CONFIG), 1, fp);
         fclose(fp);
@@ -562,7 +562,7 @@ void PC_INPUT_RUNTIME::WriteConfigText(const char *directory, PC_INPUT_CONFIG *c
     strcpy(buf, directory);
     strcat(buf, "\\");
     strcat(buf, name);
-    fp = PCBuildUserFilePath(buf, "", 0,
+    fp = PCBuildUserFilePath(BH_REPLAY_WRITE_PATH(buf), "", 0,
                              // STRING: BIONICLE 0x5e2614
                              "w");
     if (fp != NULL) {

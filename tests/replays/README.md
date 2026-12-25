@@ -29,8 +29,9 @@ PLAYGAME_OWNER=me tools/replay.py play --exe build-clang/Bionicle.exe tests/repl
 
 `play` unpacks the recording into `build/scratch/replay/` (`--work DIR` moves it), runs it in a headless
 `tools/playgame` session, writes the replay's state lines there (`whub2.replay.log`; `--log` names another
-file) and prints the result. A replay runs as fast as the game renders in software: a few minutes for hub1,
-about 9 for whub2.
+file) and prints the result. With `--linux --run` it is one `playgame run --linux` instead of a session: no Linux
+lock, so it doesn't wait for another Linux session (`tools/verify_merge.py` replays them this way at every
+merge). A replay runs as fast as the game renders in software: a few minutes for hub1, about 9 for whub2.
 
 **The expected result is `IDENTICAL`** on every frame (exit status 0): the build reproduces the recorded
 session exactly. A difference prints the first frame whose state line differs and the fields that differ
@@ -46,7 +47,8 @@ Three notes:
   machine's user folder has a Mappings.dat ...`, also in the replay log): these recordings were made without
   one, and playgame's Linux sessions and runs and the Wine prefix have none, so a warning means a user folder of
   your own (`start --linux --saves DIR`, say). Since replay4 a new recording notes the file in its header
-  (docs/replay.md, "Pads").
+  (docs/replay.md, "Pads"), and since replay5 the game's writes of it go to the null device while recording or
+  replaying, so a recording that presses Accept on the controls screen leaves the user folder as it was.
 - **hub1's state lines were refreshed** (`tools/replay.py refresh`, below) on 2026-12-24, after two deliberate
   changes to the Linux build (MSVC's `rand()`, and the construction prompts' fix; docs/linux.md 1.19) had made
   the original lines differ from frame 7447 (the debris generator's seed); the inputs are the original

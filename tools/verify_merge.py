@@ -12,8 +12,9 @@
       smoke      tools/smoke_linux.py --wait on the new Linux build (about 10 minutes; the Linux game lock,
                  queued) unless --no-smoke
       replays    each reference replay, tests/replays/*.bhr.xz, on the new Linux build (tools/replay.py play
-                 --linux, queued on the Linux game lock; about 10 minutes for the two): each must be IDENTICAL
-                 (tests/replays/README.md), unless --no-replays
+                 --linux --run: one `playgame run --linux` each, on a private Xvfb, with no Linux lock, so the
+                 check doesn't queue behind a tester's Linux session; their files in --dir's replays/; 10 to 30
+                 minutes for the three): each must be IDENTICAL (tests/replays/README.md), unless --no-replays
 
   --dir DIR         the pre-merge exe and the logs (default build/scratch/verify)
   --msvc-changes    report the MSVC exe's differences without failing on them
@@ -56,7 +57,9 @@ def tail(log, n):
 
 
 def replays(out, failed, broken):
-    """The reference replays on the new Linux build: tools/replay.py play must say IDENTICAL for each."""
+    """The reference replays on the new Linux build: tools/replay.py play must say IDENTICAL for each. Each is one
+    `playgame run --linux` (replay.py's --run, replay5): no session and no Linux lock, so the merge check doesn't
+    wait behind a tester's session; the runs' files go in OUT/replays/run."""
     recs = sorted((ROOT / "tests" / "replays").glob("*.bhr.xz"))
     if not recs:
         print("replays   skipped: no tests/replays/*.bhr.xz")
@@ -71,7 +74,7 @@ def replays(out, failed, broken):
     for rec in recs:
         name = rec.name.removesuffix(".bhr.xz")
         log = out / f"replay-{name}.log"
-        rc = step(f"replay {name}", [sys.executable, "tools/replay.py", "play", "--linux", "--exe",
+        rc = step(f"replay {name}", [sys.executable, "tools/replay.py", "play", "--linux", "--run", "--exe",
                                      "build-linux/bionicle", "--work", str(work), str(rec)], log, env=env)
         text = log.read_text(errors="replace").splitlines()
         result = [line for line in text if line.startswith(("# RESULT", "IDENTICAL", "DIFFER", "debug lines", "no RESULT"))]

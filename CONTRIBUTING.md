@@ -67,7 +67,8 @@ reason.
 - **The original game is the reference in the hub and the menus.** At a level's entry it mostly loses its own
   level-change race under Wine, so comparisons there use our MSVC exe (the original's code), and a stuck
   verdict on the original is accepted ([decisions](docs/decisions.md#testing)).
-- **The reference replays stay `IDENTICAL`**: `tools/verify_merge.py` replays `tests/replays/` at every merge.
+- **The reference replays stay `IDENTICAL`**: `tools/verify_merge.py` replays `tests/replays/` at every merge
+  (each one `playgame run --linux`: no Linux lock, so the check doesn't wait for a tester's session).
 - **Never commit game data or saves.** No assets, no data from the original exe (the build extracts it from
   `orig/`), no screenshots beyond the handful in `docs/images/`, no save games. Tests never save into the
   shared Wine prefix: a test that must save uses a copy of the prefix (`playgame start --prefix`) or a

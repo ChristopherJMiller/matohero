@@ -50,6 +50,7 @@ any of these variables the game runs as without the harness: each seam is a load
 | Music streams settled | `SoundQueue::GetStatus` (nusound.cpp): `bh_queue_settle`, under `#if BH_REPLAY` with the per-stream counts in `SendCommand` and `Run` | each stereo stream's queue does its commands (open, seek, fill) on its own thread, and a cutscene with streamed audio waits for that seek: the frame it starts on followed the thread's speed (wine2, Results) |
 | Sample voices settled (replay4) | `SetVoice` and `UpdateVoices` (nusound.cpp): `bh_voice_status` after each `GetStatus`, `bh_voice_played` after `Play`, a reset in `AllocateVoice`, under `#if BH_REPLAY`; the loops' clock `BH_REPLAY_TICKS(timeGetTime())` | a safety margin: the status follows the mixer in real time, though the game's logic never reads it ("Real time and threads") |
 | Mappings.dat noted (replay4) | `PC_INPUT_RUNTIME::ReadConfiguration` (pcapi.cpp): `BH_REPLAY_MAPPINGS` on the file the game opened | custom bindings change what the recorded keys and pads do ("Pads") |
+| Controller bindings to the null device (replay5) | `PC_INPUT_RUNTIME::WriteConfiguration`, `WriteConfigDat`, `WriteConfigText` (pcapi.cpp): `BH_REPLAY_WRITE_PATH` on each file's path | a session that presses Accept on the controls screen writes no Mappings.dat into the user folder (under Wine the prefix's), where it would change every later session's bindings ("Pads") |
 | Read-only views of the generators' static state | `bh_replay_qrand_seed` (gamesys.cpp), `bh_replay_nurand` (nurand.c), `bh_replay_debris_seed` (debris.c), each at the end of its file under `#if BH_REPLAY` | for the state line and the seed |
 
 The input seams are at the device reads themselves, below everything that reads input: `NuPadUpdatePads` ->
@@ -132,8 +133,8 @@ exe under Wine, which has none. Not recorded: what the game doesn't look at (the
 `SetDataFormat`, `SetCooperativeLevel`, `SetProperty` and `Acquire`, `Unacquire` and `Release`: in a replay they
 succeed), the XInput packet number, force feedback (the game sets none). The pads' bindings are the game's own
 configurations (`PcStaticInputConfigs`, found by product ID: an XInput pad is the 360 pad's) unless the user
-folder has a Mappings.dat (the controls screen's Accept writes one); a replay must have the same, which in
-playgame's Linux sessions and runs and the Wine prefix is none.
+folder has a Mappings.dat (the controls screen's Accept writes one, except while recording or replaying: below); a
+replay must have the same, which in playgame's Linux sessions and runs and the Wine prefix is none.
 
 **Mappings.dat (replay4).** A recording notes the user folder's Mappings.dat in its header, where the game reads it
 (`ReadConfiguration`, at the input's setup, before the first input line): `mappings none`, or `mappings N bytes
@@ -149,6 +150,29 @@ no records: the game reads it and binds as without one): recorded with it, the h
 89564bcd` and both warnings came; replayed without it, with the same file and with another (version 5, which the
 game ignores), each 450 frames `IDENTICAL`, with the warning for none and for the other file and none for the same
 one; hub1 and a new `mappings none` recording replayed with the file warned ("no note of one", "made without one").
+
+**Its writes go nowhere (replay5).** While recording or replaying, the game's writes of the controller bindings
+go to the null device (NUL, /dev/null), as the saves do: `BH_REPLAY_WRITE_PATH` in `WriteConfiguration`
+(Mappings.dat, which the controls screen's Accept writes through `PcInput_SavePlayerConfig`) and in
+`WriteConfigDat` and `WriteConfigText` (each configuration as its own file, which the game never turns on:
+`PcInputWriteDatConfigs` and `PcInputWriteTextConfigs` stay 0). So a session that presses Accept leaves the user
+folder's Mappings.dat (or the Wine prefix's) as it was, and the game says so on stderr and in the replay log
+(`replay: the game's write of ...\Mappings.dat goes to the null device (the user folder's file is left as it
+is)`). The reads are left as they are, with the note and the warnings above; within the session the bindings the
+player accepted are in the game's memory, as without the harness. Accept also writes nuconfig.txt
+(`TheProfile.WriteNuConfig`: the mouse sensitivity and Invert Y, `NU_PCMOUSEINVERT`), which the harness leaves
+alone. Tested with a route that goes to Options > Configure Controls and presses Accept, on the Linux build
+(`playgame run`, each run's user folder emptied at its start) and on the clang-cl exe under Wine (a playgame
+session in a copy of the prefix, `start --prefix`):
+
+| Run | Build | Mappings.dat in the user folder after it |
+|---|---|---|
+| recording (1559 frames) | worker/replay5, Linux | none; the log line above |
+| the same route recorded | main e9617d99 (no seam), Linux | written, 3528 bytes (`VPAM`, version 4, the keyboard's configuration) |
+| replay of the first recording | worker/replay5, Linux | none; `IDENTICAL` on all 1559 frames |
+| replay of the first recording | main e9617d99, Linux | written, 3528 bytes; `IDENTICAL` too |
+| recording (2355 frames), screenshots before each key | worker/replay5, clang-cl exe under Wine | none in the prefix's save folder, which held nuconfig.txt alone (rewritten by Accept) |
+| its replay, in the same prefix | worker/replay5, clang-cl exe under Wine | none; `IDENTICAL` on all 2355 frames; the replay log's `# the game's write of C:\users\...\Mappings.dat goes to the null device` |
 
 Version 1 recordings (hub1, whub2) have no pad lines and replay as they were made, with no pads: none
 enumerated, XInput answering ERROR_DEVICE_NOT_CONNECTED, device changes left alone (as replay1's seams did).
