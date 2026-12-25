@@ -733,9 +733,10 @@ under its caption and hold the fire button: the level loads in about 20 s. Mouse
 ### Test aids (`BH_TEST_CHEATS`, cheat1, 2026-12-25)
 
 **For testing only.** To get a play-test past fights it can't win yet (the first level's crab swarms kill a Toa in
-8-10 s while Hewkii builds for 12-16 s), the port builds (the Linux build and build-clang's exe; not the original
-or the MSVC exe) turn on some of the original's own debug flags from the environment, as the maintainer decided
-(docs/decisions.md, "Testing"): the game's own code, HUD included, then does the rest.
+8-10 s while Hewkii builds for 12-16 s), or to a level's end and its save, the port builds (the Linux build and
+build-clang's exe; not the original or the MSVC exe) turn on some of the original's own debug flags from the
+environment, as the maintainer decided (docs/decisions.md, "Testing"): the game's own code, HUD included, then
+does the rest.
 
 ```sh
 BH_TEST_CHEATS=invincible,unlock tools/playgame start --linux --wait --saves build/scratch/me/saves
@@ -748,6 +749,7 @@ tools/playgame start --linux --wait --cheats invincible      # the same through 
 | `hero` | `PermGoldMode` (`GenFlags[0x44]`) | hero mode all the time, in the hub too: `ProcessGoldMode` keeps the invulnerability time up, so no hit takes health at all; the Toa is gold (gold hearts, the hero music), and the gold constructions can be built, which a normal game allows only in hero mode |
 | `unlock` | `UnlockLevels` (`GenFlags[0x78]`) | every level counts as unlocked (`Profile::GetLevelUnlocked`): the hub's zones open, their unlock cutscenes play when the Toa walks past, and the hub has all six Toa |
 | `alltoa` | `AllToa` (`GenFlags[5]`) | all six Toa from a level's start (`FPSPlayer::Process` gives each its mask), and the Piraka unlocked (from the code; not tried in a game yet) |
+| `finish` | `AutoComplete` (`GenFlags[0xa8]`) | every level finishes by itself 2 s into it, through the game's own end of a level: the ranking, the level-complete screen with its stats and unlocks, the autosave (below). Not in the hub |
 
 - **Read once, at start:** `NuMain` calls `bh_test_aids_start` (port/testaids/testaids.cpp) after `SetOverrides`,
   which sets each flag with `GameSystem::SetGenFlag`, as the original's command line does for an argument
@@ -768,6 +770,24 @@ tools/playgame start --linux --wait --cheats invincible      # the same through 
   the game write its saves as normal while the aids are on. The progress in them was made with the aids, so use it
   **only with a private save folder** (`start --linux --saves DIR`, a copy), never the one you play from. The log
   says which: `bh-test-cheats: saves: the game writes its saves as normal ...` or `saves go to the null device ...`.
+- **`finish`, the end of a level** (cheat2): the original's own debug flag `AutoComplete`. While it is on,
+  `GameSystem::Process` (0x450a80) sets the one-shot flag `LevelComplete` (`GenFlags[0x4b]`, the debug menu's
+  "LevelComplete") once the level has run 2 s (`Game.LevelTime`) and no front end is up (the hub has one, so
+  never there). `LevelManager::LevelComplete` (0x46fe40) then answers yes, as it does when the Toa walks into the
+  level's `LevelComplete` spline or the level's script sets its `LevelComplete` message, and
+  `FPSPlayer::ProcessCheckpoints` (0x4965e0) runs the finish a real one runs: the studs and kills to the profile,
+  the ranking (`CalcRanking` 0x4947d0), `Profile::SetLevelCompleted` (0x49c470, pending until the hub), the fade.
+  `GUI_QuitLevel` (0x455cc0) goes back to the hub; `LoadingScreenLoop_New` (0x484e60) shows the level-complete
+  screen, commits the completion (`ActionPendingBionicleLevel` 0x49c4d0) and asks for the autosave; the hub's
+  `FrontEnd::Process` (0x439510) flushes what is still pending (`FlushPending` 0x49c5e0), and the profile's
+  process (0x49e4b0) writes the save once the hub has run 1 s with no cutscene playing. Only what a level's script
+  plays at its real end (an end cutscene, a boss) is left out. A cinematic that is playing holds the finish back
+  (up to 4 s or 60 s, `LevelComplete`'s own safety timers): in Piraka Bluff the level ended after 11 s or more of
+  its opening cutscene, about 15 s after it loaded. There is no key: the original's other ways to finish a level are its debug menu (Game
+  Flags > Useful: `LevelComplete`, and `LevelPerfect`, which also counts each of the level's unlock pickups as
+  collected, `AddPickupsUnlocked` 0x48b200; Less Useful: `AutoComplete`; with GameDebug on), and the profile's
+  "Level Completion" sliders and the flag `Nearly Complete`, which set the profile's completion directly and skip
+  the level's end. No key or pad combination sets `LevelComplete`.
 - **The original's other ways** to set these flags, for the record: its debug menu (`EdGameFlagsCreate`'s "Game
   Flags", with GameDebug on: the command line's `DEBUG`), the GUI actions `ToggleGodMode` and `GiveAllToa` (no
   shipped GUI script uses them), the loading screen's pad combination (`ProcessBuildInfoStage`, which needs a save
@@ -790,6 +810,25 @@ left slot 1's files byte-identical and made no slot 2 folder; no session changed
 again on the same build, it still wrote nothing. A replay of
 tests/replays/hub1 with all four aids set was refused by the game and stayed `IDENTICAL`. build-clang's exe builds
 with the aids but was not run with them under Wine.
+
+Tested (cheat2, Linux build, copies of play9's hub save at 0% loaded with `--saves`, play8's hub route to Piraka
+Bluff's portal): with `finish,saves` the level loaded, played its opening cutscene and ended by itself about 15 s
+after the shot into the portal (game.log: `LoadLevel(slot 9 Water1)`, then `ChangeLevel("FrontEnd_Hub" ..., 2)`).
+The level-complete screen showed Silver Canisters 0/5, LEGO pieces 0, "Unlocked new character Guurahk", "Piraka
+Bluff Completed" and the level's token on the unlock grid, then "Press [fire] to continue" (the fire button, mouse1;
+Return does nothing there). Back in the hub two zone-unlock cutscenes played, then the shop hint ("Visit Balta ...")
+with the autosave icon, and savegame_0 was written (savegame.bin 4100 bytes, code.bin 4). The pause menu said "Game
+Progress : 1%". In a new session without aids, Load Game showed slot 1 at "Completed: 1%" (0% before), the hub's HUD
+had all six Toa masks (one before: `GetCheckpointInitialMasks` gives the hub all six once a level is completed),
+Shattered Wreck's portal was no longer "Locked", and Piraka Bluff's portal showed "Completion Grade: Standard". With
+`finish` alone the same finish wrote both files to /dev/null and the save folder stayed byte-identical. What the
+save gained (savegame.bin's chunks, `Profile::GameToMemState` 0x49bb10): `LevelsCompleted[5]` 0 -> 1 (Piraka Bluff's
+completion id, rank 1: no studs, no canisters), `PlayedZoneUnlockCutscene[1..3]` 0 -> 1, the shop hint's
+`ToolTips[51]`, `ToolTips[52]` 1000 -> 0 and `LvlsCompSinceShop` 0 -> 2 (help.cpp), the last 4 bytes (apisave.c's
+`ChecksumSaveData`), and code.bin 0 -> 17 (`SaveMemCardInt`: tenths of a percent, 1.7%). One more change is the
+original's own: `MemStateWritePreferences` (0x49b0b0) writes the invert-look setting as a float and
+`MemStateReadPreferences` (0x49b1e0) reads it back as an int (both match the original), so after a load the next
+save turns 1.0 into 1065353216.0; it stays nonzero.
 
 ### The port's log file (`BH_LOG_FILE`, winlog1, 2026-12-25)
 

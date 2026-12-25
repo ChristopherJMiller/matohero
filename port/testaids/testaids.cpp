@@ -13,7 +13,12 @@
  * in a save, but what they let a tester do (a level finished in god mode, the hub's unlock cutscenes marked as
  * played under UnlockLevels) would be. The word `saves`, not an aid itself, lets the saves be written as normal
  * with the aids on: for a test of the saves themselves (a level's end, then Load Game), in a private save folder
- * only (playgame --saves DIR). */
+ * only (playgame --saves DIR).
+ *
+ * finish (AutoComplete) is the way to test that save: the original's own debug flag that finishes each level 2 s
+ * into it through the same code as the level's end trigger (LevelManager::LevelComplete returns 1 for the flag
+ * LevelComplete, which GameSystem::Process sets while AutoComplete is on), so the level-complete screen, the stats
+ * and the autosave run as in a real finish; only the end cutscene a level's script may play is left out. */
 extern "C" {
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,6 +55,10 @@ static const TestAid aids[] = {
     {"unlock", "UnlockLevels",
      "every level counts as unlocked (Profile::GetLevelUnlocked): the hub's zones open, their unlock cutscenes play"},
     {"alltoa", "AllToa", "all six Toa from a level's start (FPSPlayer::Process), and the Piraka unlocked"},
+    {"finish", "AutoComplete",
+     "every level finishes by itself 2 s into it (GameSystem::Process sets the LevelComplete flag, as the debug "
+     "menu's does; after a cinematic that is playing): the game's own finish runs (FPSPlayer::ProcessCheckpoints: "
+     "the ranking, the level-complete screen and stats, the autosave); not in the hub"},
 };
 #define NUM_AIDS ((int)(sizeof(aids) / sizeof(aids[0])))
 

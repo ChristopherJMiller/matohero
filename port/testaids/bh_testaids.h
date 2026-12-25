@@ -1,10 +1,10 @@
 /* bh_testaids.h: the test aids' seams in the game (docs/running.md, "Test aids"). BH_TEST_CHEATS in the environment
- * turns on some of the original's own debug flags (GenFlagLists' NoPlayerDeath, PermGoldMode, UnlockLevels, AllToa),
- * for play-testing only: testaids.cpp, in the port builds only (the CMake option BH_TEST_AIDS, on by default, which
- * also defines BH_TEST_AIDS=1 for the game). The matching build (tools/build.py) compiles the files that hold seams
- * too: there BH_TEST_AIDS is undefined, every seam is an empty statement (or, for BH_TEST_AIDS_LIVE, the statement
- * itself) and the preprocessor removes it before cl sees anything, so the matching build's code doesn't change.
- * Fixed arity: MSVC 7.1 has no __VA_ARGS__.
+ * turns on some of the original's own debug flags (GenFlagLists' NoPlayerDeath, PermGoldMode, UnlockLevels, AllToa,
+ * AutoComplete), for play-testing only: testaids.cpp, in the port builds only (the CMake option BH_TEST_AIDS, on by
+ * default, which also defines BH_TEST_AIDS=1 for the game). The matching build (tools/build.py) compiles the files
+ * that hold seams too: there BH_TEST_AIDS is undefined, every seam is an empty statement (or, for BH_TEST_AIDS_LIVE,
+ * the statement itself) and the preprocessor removes it before cl sees anything, so the matching build's code doesn't
+ * change. Fixed arity: MSVC 7.1 has no __VA_ARGS__.
  *
  * Without BH_TEST_CHEATS, or while recording or replaying (BH_REPLAY_RECORD, BH_REPLAY_PLAY: refused), bh_test_cheats
  * and bh_test_saves_null are 0 and the game runs as without the aids. */

@@ -135,14 +135,23 @@ A decision changes only by a new decision: add the new one here with its date, a
 ## Testing
 
 - **2026-12-25: test aids come from the game itself.** Play-testers stalled in the first level (its crab swarms
-  kill a Toa in 8-10 s while Hewkii builds for 12-16 s), so the port builds have a switch for the original's
-  own debug flags rather than a new code path: an environment variable, `BH_TEST_CHEATS`, off in normal play,
-  read once at start, and never active in recordings or replays. Four aids (`invincible` = NoPlayerDeath, `hero` =
-  PermGoldMode, `unlock`, `alltoa`) and no more; an unknown word is left out with a line in the log. No saves are
-  written while an aid is on, unless the list has the word `saves`, for a test of the saves themselves (the save at
-  a level's end, then Load Game) in a private save folder. *Why:* the game's own logic and HUD then handle the aid,
-  so a test with it still tests the game; and progress made with the aids stays out of saves unless a test needs it.
-  *Status:* in force. [running.md](running.md) ("Test aids").
+  kill a Toa in 8-10 s while Hewkii builds for 12-16 s), so the port builds have a switch for the original's own
+  debug flags rather than a new code path: an environment variable, `BH_TEST_CHEATS`, off in normal play, read
+  once at start, and never active in recordings or replays. Four aids (`invincible` = NoPlayerDeath, `hero` =
+  PermGoldMode, `unlock`, `alltoa`), and a fifth since (below); an unknown word is left out with a line in the
+  log. No saves are written while an aid is on, unless the list has the word `saves`, for a test of the saves
+  themselves (the save at a level's end, then Load Game) in a private save folder. *Why:* the game's own logic and
+  HUD then handle the aid, so a test with it still tests the game; and progress made with the aids stays out of
+  saves unless a test needs it. *Status:* in force. [running.md](running.md) ("Test aids").
+- **2026-12-25: a level is finished by the original's own way.** Nobody had seen a level's end (navigation
+  stopped the testers), so the save a completed level writes and Load Game's view of it were never tested. The
+  maintainer asked for the original's own way to finish a level as one more aid word, preferring the game's own
+  end-of-level code over setting profile bits. The original has no key for it; its debug flag `AutoComplete` ends
+  each level 2 s into it through the same path as the level's end trigger (the level-complete screen, the stats,
+  the autosave), so the aid `finish` sets that flag, under the same rules as the other aids. The debug menu's
+  "Level Completion" sliders and `Nearly Complete`, which set the profile directly, were not used. *Why:* the
+  save and the reload then test the game's own completion. *Status:* in force. [running.md](running.md)
+  ("Test aids").
 - **2026-12-24: the original game is compared in the hub and the menus only.** Comparisons at a level's entry
   use our MSVC exe (`build/Bionicle.exe`, the original's code) instead, since the original loses the
   level-change race most of the time under Wine; a stuck verdict on the original (`BGProc` stuck,

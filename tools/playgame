@@ -95,12 +95,13 @@ exited during the last line's wait); 3 a line failed, or the game exited before 
 above.
 
 --cheats LIST (start, run): the test aids, for play-testing only (docs/running.md, "Test aids"): playgame sets
-BH_TEST_CHEATS=LIST for the game, LIST being words of invincible, hero, unlock, alltoa (comma-separated; each turns
-on one of the original's own debug flags). Only the port builds read it (the Linux build, build-clang's exe); the
-original and the MSVC exe ignore it. Refused with BH_REPLAY_RECORD or BH_REPLAY_PLAY set (the game refuses the aids
-in recordings and replays too). While the aids are on the game writes no save (its saves go to the null device),
-unless LIST has the word saves too (invincible,saves): then it writes them as normal, with progress made with the
-aids, so use saves only with a private save folder (--saves DIR).
+BH_TEST_CHEATS=LIST for the game, LIST being words of invincible, hero, unlock, alltoa, finish (comma-separated;
+each turns on one of the original's own debug flags; finish ends each level 2 s into it, the game's own finish).
+Only the port builds read it (the Linux build, build-clang's exe); the original and the MSVC exe ignore it. Refused
+with BH_REPLAY_RECORD or BH_REPLAY_PLAY set (the game refuses the aids in recordings and replays too). While the
+aids are on the game writes no save (its saves go to the null device), unless LIST has the word saves too
+(invincible,saves): then it writes them as normal, with progress made with the aids, so use saves only with a
+private save folder (--saves DIR).
 
 --wait (start): the supervisor queues for the lock only while its start command waits for it: a start killed or
 interrupted while queued (Ctrl-C, timeout, its shell gone) starts nothing later; it says so in supervisor.log and in
@@ -1869,8 +1870,8 @@ def parser():
                    "(BH_PLUGIN_DIR; a Z:\\ path under Wine)")
     p.add_argument("--timeout", type=float, default=120, help="minutes before the session ends itself")
     p.add_argument("--cheats", metavar="LIST", help="test aids for a port build: BH_TEST_CHEATS=LIST (invincible, "
-                   "hero, unlock, alltoa; docs/running.md \"Test aids\"); no saves are written while they are on, "
-                   "unless LIST has saves too (only with a private --saves DIR)")
+                   "hero, unlock, alltoa, finish; docs/running.md \"Test aids\"); no saves are written while they are "
+                   "on, unless LIST has saves too (only with a private --saves DIR)")
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("run")
     p.add_argument("--exe", help="default: this tree's build-linux/bionicle")
@@ -1886,7 +1887,7 @@ def parser():
                    "start --saves (kept between runs; a first run writes the runs' nuconfig.txt there); DIR a "
                    "scratch folder of your own")
     p.add_argument("--cheats", metavar="LIST", help="test aids: BH_TEST_CHEATS=LIST (invincible, hero, unlock, "
-                   "alltoa, and saves to write the saves; docs/running.md \"Test aids\"); refused with "
+                   "alltoa, finish, and saves to write the saves; docs/running.md \"Test aids\"); refused with "
                    "BH_REPLAY_RECORD or BH_REPLAY_PLAY")
     p.add_argument("--route", metavar="FILE", help="drive the run with FILE's playgame commands, one a line (key, "
                    "keys, hold, down, up, mouse, shot, wait, pad; # comments), as in a session; shots go to the run's "
