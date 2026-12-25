@@ -119,7 +119,7 @@ tools/playgame mouse rel 40 0 5        # mouse look: 5 relative moves; also move
                                        # click [BUTTON] [HOLD], down B, up B
 tools/playgame log                     # the game's log (Wine noise filtered) and any crash
 tools/playgame status                  # running or not, uptime, crash
-tools/playgame stop                    # always: kills only its own wineserver, frees the lock
+tools/playgame stop                    # always: kills only its own wineserver, frees the lock (and cancels your detached starts)
 ```
 
 - **One session at a time, under the game lock.** `start` exits 75 when another run holds it
@@ -151,15 +151,31 @@ tools/playgame stop                    # always: kills only its own wineserver, 
   caller to watch: it and its supervisor keep waiting after the calling shell has exited (as every queued start
   did before replay4) and start the session when its turn comes; it holds the folder's `.start.lock` meanwhile, so
   another start in the folder waits behind it as behind any start. `status` shows it while it waits (`queued: a
-  detached start (pid N, owner O) waits ...`); `kill N` cancels it (TERM, INT or HUP: its supervisor gives up, as
-  above). The session it starts is like any other: drive it and `stop` it. The default, without `--detach`, stays
-  the one above. Tested with a private lock folder and session folder: behind a held Linux lock, `start --linux
+  detached start (pid N, owner O) waits ...`); `stop` cancels it (its owner's: below), or `kill N` (TERM, INT or
+  HUP: its supervisor gives up, as above). The session it starts is like any other: drive it and `stop` it. The
+  default, without `--detach`, stays the one above. Tested with a private lock folder and session folder: behind a held Linux lock, `start --linux
   --detach` from a shell that then exited returned `queued` in about a second, the start and its supervisor waited
   on and the session started when the lock freed; killed while queued, nothing started; with the lock free it
   returned `started`; behind a session of the same folder it returned `queued: behind the Linux session ...` and
   started once that session was stopped; a missing exe gave the error and status 1; the default `start --wait`
   from an exiting shell still gave up. The Wine path the same in a stand-in tree (queued, then past the lock; or
   cancelled).
+- **`stop` cancels your own detached starts (replay6, 2026-12-25).** Before it stops the session, `stop` cancels
+  the caller's own detached starts that still wait in the session folder (the same owner: `PLAYGAME_OWNER`, as for
+  sessions; each one's note, `detached.PID.json`), so none of them starts a session after the stop. Each gets
+  SIGTERM, ends as an interrupted start, and `stop` says what it did: `cancelled: the detached start (pid N, owner
+  O, queued Ts for the Linux session): the supervisor (pid M) gave up before it had the lock: no session started`
+  (or `nothing was started`, when it waited behind the folder's session; or, when it had the lock already, that its
+  session goes on, which is then the session `stop` ends). Another owner's detached starts are never cancelled,
+  `--force` or not: `stop` names them (`not cancelling the detached start (pid N) of O: not yours ...`) and leaves
+  them waiting. Then the session as before; a `stop` that cancelled one of yours leaves another owner's session
+  alone without an error (exit 0). Tested with a private lock folder and session folder: behind a held Linux lock,
+  `stop` by the owner cancelled the queued start (its supervisor gave up; nothing started when the lock freed);
+  `stop` by another owner refused (exit 0), the start still queued and its session started when the lock freed,
+  and the owner's `stop` then stopped that running session as before; with the owner's session running and a
+  detached start behind it, `stop` cancelled the start and then stopped the session (no second session); with
+  another owner's session running, `stop` cancelled the start and left that session alone. The Wine path the same
+  in a stand-in tree (cancelled; refused, then past the lock).
 - **Sessions have owners (2026-12-23).** `start` records `$PLAYGAME_OWNER`, else the caller's working
   directory, and `status` shows it. `stop` refuses a live session someone else started unless `--force`
   (only for an abandoned one), and `start` exits 75 while another session runs, or with `--wait`
@@ -605,8 +621,11 @@ starts a playgame session that records the keyboard, the mouse and the pads at a
 `playgame stop`), `tools/replay.py play [--linux] [--exe EXE] OUT` replays it and reports the first frame whose
 state line differs, and `tools/replay.py compare A B` compares two recordings or replay logs. `record --linux --run
 --route FILE OUT` records in one `playgame run --linux --route` (replay4): no session and no lock. A recording or a
-replay skips the movies (the title comes about 50 s after the start), loads in the foreground, and saves nothing;
-without `BH_REPLAY_RECORD`/`BH_REPLAY_PLAY` the game is as before.
+replay skips the movies (the title comes about 50 s after the start), loads in the foreground, and saves nothing:
+no save game, no Mappings.dat (replay5), no nuconfig.txt (replay6) is written into the user folder (or the Wine
+prefix). The recording's header notes the user folder's Mappings.dat and nuconfig.txt's settings that change play
+(the mouse's sensitivity and Invert Y, widescreen), and a replay warns where this machine's differ
+(docs/replay.md, "nuconfig.txt"). Without `BH_REPLAY_RECORD`/`BH_REPLAY_PLAY` the game is as before.
 
 Since replay2: `BH_REPLAY_DEBUG=A-B` (or `1`, every frame) adds a `# dbg` line per frame with the C library's
 `rand()` state, the camera matrix, the target list and the ability target, the construction prompt's state

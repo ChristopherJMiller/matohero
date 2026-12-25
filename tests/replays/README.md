@@ -39,7 +39,7 @@ session exactly. A difference prints the first frame whose state line differs an
 stops 30 frames later (`--after -1` goes on to the end). `tools/replay.py compare A B` compares two logs, for
 example the same recording replayed on two builds.
 
-Three notes:
+Four notes:
 
 - **Custom controller bindings (Mappings.dat).** The game binds keys and pads through the user folder's
   Mappings.dat when there is one (the controls screen's Accept writes it). A replay warns, without stopping,
@@ -49,6 +49,12 @@ Three notes:
   your own (`start --linux --saves DIR`, say). Since replay4 a new recording notes the file in its header
   (docs/replay.md, "Pads"), and since replay5 the game's writes of it go to the null device while recording or
   replaying, so a recording that presses Accept on the controls screen leaves the user folder as it was.
+- **nuconfig.txt's settings.** The mouse's sensitivity and Invert Y and widescreen change play.
+  These recordings predate the header's note of them (replay6: `nuconfig NU_PCMOUSESENSE=5 ...`), so a replay
+  says once, not as a warning, that the recording has no note, with this machine's values. They were made with
+  playgame's settings, which its Linux sessions and runs and the Wine prefix still have: `NU_PCMOUSESENSE` 5,
+  no `NU_PCMOUSEINVERT` line (-1), `NU_PCWIDESCREEN` 0. Since replay6 the game's writes of
+  nuconfig.txt go to the null device while recording or replaying (docs/replay.md, "nuconfig.txt").
 - **hub1's state lines were refreshed** (`tools/replay.py refresh`, below) on 2026-12-24, after two deliberate
   changes to the Linux build (MSVC's `rand()`, and the construction prompts' fix; docs/linux.md 1.19) had made
   the original lines differ from frame 7447 (the debris generator's seed); the inputs are the original
@@ -77,4 +83,5 @@ on both builds before committing it: it must be `IDENTICAL` on each.
 `tools/replay.py record` (docs/replay.md), then `xz -9` the file (`record --linux --run --route FILE` records
 without a session: no Linux lock). Keep a recording to what it needs to cover; note here what it covers and which
 build made it. Record without a Mappings.dat in the user folder (playgame's sessions and runs have none): its header
-should say `mappings none`, and `record` warns when it doesn't.
+should say `mappings none`, and `record` warns when it doesn't. With playgame's nuconfig.txt the header's
+`nuconfig` line (which `record` prints) says `NU_PCMOUSESENSE=5 NU_PCMOUSEINVERT=-1 NU_PCWIDESCREEN=0`.

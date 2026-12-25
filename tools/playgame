@@ -22,7 +22,8 @@
   tools/playgame log [LINES] [--all]     the game's log (Wine noise filtered) and any crash
   tools/playgame status                  running or not, uptime, crash
   tools/playgame stop                    end the session: kills only its own wineserver,
-                                         releases the game lock
+                                         releases the game lock; first cancels your own
+                                         detached starts still queued in the folder
 
 The session runs the game (default the original, run/game/Bionicle.exe; --exe for a build) from
 the main tree's run/game with the shared prefix run/prefix (--prefix DIR: another prefix, a copy of
@@ -95,8 +96,15 @@ to the session folder's start.log), and this command returns as soon as it has s
 (the lock was free), or `queued: ...` (behind the folder's session or another start, or its supervisor waiting for
 the lock), exit 0; if it fails first, its error and status. It and its supervisor then keep waiting after the
 calling shell has exited (as every queued start did before replay4) and start the session when the lock frees;
-`status` shows a detached start that waits, and `kill PID` (its pid, printed) cancels it: its supervisor gives up
-as an interrupted start's does. `stop` the session once it has started, as any other.
+`status` shows a detached start that waits, and `stop` cancels it (replay6; or `kill PID`, its pid, printed): its
+supervisor gives up as an interrupted start's does. `stop` the session once it has started, as any other.
+
+stop and detached starts (replay6): `stop` first cancels the caller's own detached starts that still wait in the
+session folder (the same owner, PLAYGAME_OWNER as above; each one's note, detached.PID.json), so none of them starts a
+session later, and says what each did (its supervisor gave up, or had the lock already: then that session is the one
+`stop` ends next); then it stops the session as before. Another owner's detached starts are never cancelled (nor with
+--force): `stop` names them and leaves them waiting. A `stop` that cancelled one of yours leaves another owner's
+session alone without an error.
 """
 import argparse
 import fcntl
@@ -932,7 +940,8 @@ def detach(args, what):
         except Interrupted as e:
             name = signal.Signals(e.args[0]).name if e.args[0] else "its caller has ended"
             print(f"playgame: start --detach interrupted ({name}): the background start (pid {pid}) goes on; "
-                  f"`kill {pid}` cancels it", file=sys.stderr, flush=True)
+                  f"`tools/playgame{' --linux' if args.linux else ''} stop` or `kill {pid}` cancels it", file=sys.stderr,
+                  flush=True)
             sys.exit(128 + (e.args[0] or signal.SIGHUP))
         line = data.decode(errors="replace").split("\n")[0]
         if line:
@@ -941,7 +950,7 @@ def detach(args, what):
                 lx = " --linux" if args.linux else ""
                 print(f"playgame: detached: the start (pid {pid}) waits by itself, after this command and its shell "
                       f"too, and starts the session when its turn comes; its output in {log}; `tools/playgame{lx} "
-                      f"status` shows it, `kill {pid}` cancels it")
+                      f"status` shows it, `tools/playgame{lx} stop` (or `kill {pid}`) cancels it")
             sys.exit(0)
         _, status = os.waitpid(pid, 0)
         try:
@@ -1662,19 +1671,84 @@ def describe(s):
     return out
 
 
-def cmd_status(args):
-    print(describe(load_session()))
-    for note in sorted(PLAY.glob("detached.*.json")):  # start --detach: the background starts still waiting
+def detached_starts():
+    """start --detach: the background starts still waiting in this session folder, from their notes (detached.PID.json;
+    each dict with the note's path as "note"). A note whose start has ended (no process, or its pid now another
+    program's) is removed."""
+    out = []
+    for note in sorted(PLAY.glob("detached.*.json")):
         try:
             d = json.loads(note.read_text())
         except (OSError, ValueError):
             continue
-        if not alive(d.get("pid")):
+        if not alive(d.get("pid")) or not is_start(d["pid"]):
             note.unlink(missing_ok=True)
             continue
+        d["note"] = note
+        out.append(d)
+    return out
+
+
+def is_start(pid):
+    """Whether process PID is a `playgame start` (a detached start's pid, not yet reused by another program)."""
+    try:
+        argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    except OSError:
+        return True  # no /proc: trust the note
+    return any(a.endswith(b"playgame") for a in argv) and b"start" in argv
+
+
+def cancel_detached(mine):
+    """stop (replay6): cancel the caller's own detached starts (owner in MINE) that still wait in this session folder.
+    Each gets SIGTERM, which ends it as an interrupted start (start_interrupted: its supervisor gives up if it is still
+    queued for the lock, or goes on if it had it); this waits for it to end (20 s at most) and says what it said.
+    Another owner's are left alone, and named. Returns how many of the caller's were cancelled."""
+    n = 0
+    for d in detached_starts():
+        pid = d["pid"]
+        waited = f"{time.time() - d.get('since', time.time()):.0f}s"
+        if d.get("owner") not in mine:
+            print(f"not cancelling the detached start (pid {pid}) of {d.get('owner')}: not yours (you are "
+                  f"{caller_owner()}); it still waits for the {d.get('what')} session")
+            continue
+        log = Path(d.get("log") or PLAY / "start.log")
+        try:
+            at = log.stat().st_size
+        except OSError:
+            at = 0
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            continue
+        end = time.time() + 20
+        while alive(pid) and time.time() < end:
+            time.sleep(0.2)
+        said = ""
+        try:
+            with open(log, "rb") as f:
+                f.seek(at)
+                for line in f.read().decode(errors="replace").splitlines():
+                    if line.startswith("playgame: start interrupted"):
+                        said = line.split("): ", 1)[-1]
+        except OSError:
+            pass
+        if alive(pid):
+            print(f"the detached start (pid {pid}) has not ended 20 s after SIGTERM; `kill -KILL {pid}` ends it")
+            continue
+        d["note"].unlink(missing_ok=True)
+        print(f"cancelled: the detached start (pid {pid}, owner {d.get('owner')}, queued {waited} for the "
+              f"{d.get('what')} session): {said or 'it has ended'}")
+        n += 1
+    return n
+
+
+def cmd_status(args):
+    print(describe(load_session()))
+    lx = " --linux" if args.linux else ""
+    for d in detached_starts():  # start --detach: the background starts still waiting
         print(f"queued: a detached start (pid {d['pid']}, owner {d.get('owner')}) waits for the {d.get('what')} "
               f"session, for {time.time() - d.get('since', time.time()):.0f}s; its output in {d.get('log')}; "
-              f"`kill {d['pid']}` cancels it")
+              f"`tools/playgame{lx} stop` (its owner) or `kill {d['pid']}` cancels it")
 
 
 def cmd_wait(args):
@@ -1689,14 +1763,19 @@ def cmd_wait(args):
 
 
 def cmd_stop(args):
+    # Without PLAYGAME_OWNER, the working directory also owns what it started before the per-workspace defaults.
+    mine = {caller_owner()} | (set() if os.environ.get("PLAYGAME_OWNER") else {os.getcwd()})
+    # First your own detached starts still queued here (replay6), so that none starts a session after this stop.
+    cancelled = cancel_detached(mine)
     s = load_session()
     if not s:
         print("no session")
         return
-    # Without PLAYGAME_OWNER, the working directory also owns what it started before the per-workspace defaults.
-    mine = {caller_owner()} | (set() if os.environ.get("PLAYGAME_OWNER") else {os.getcwd()})
     if s.get("state") in ("starting", "running", "stopping") and alive(s.get("supervisor")) \
             and s.get("owner") not in mine and not args.force:
+        if cancelled:
+            print(f"the session belongs to {s.get('owner')}: left alone. {describe(s)}")
+            return
         die(f"the session belongs to {s.get('owner')}, not {caller_owner()}: not stopping it. "
             "Set PLAYGAME_OWNER to the value you started it with, or --force only for an abandoned session.")
     pid = s.get("supervisor")
@@ -1738,7 +1817,7 @@ def parser():
                    "instead of exiting 75, for as long as this command waits: killed while queued, it starts nothing")
     p.add_argument("--detach", action="store_true", help="--wait in the background: return once the start is "
                    "queued or started; it keeps waiting after this command and its shell have ended (start.log; "
-                   "`status` shows it, `kill PID` cancels it)")
+                   "`status` shows it, `stop` or `kill PID` cancels it)")
     p.add_argument("--sound", action="store_true")
     p.add_argument("--saves", metavar="DIR", help="--linux: saves allowed, the user folder in DIR's XDG folders "
                    "(kept between sessions; docs/running.md)")
@@ -1802,8 +1881,11 @@ def parser():
     p.add_argument("--all", action="store_true")
     p.add_argument("--crash-lines", type=int, default=150)
     sub.add_parser("status")
-    p = sub.add_parser("stop")
-    p.add_argument("--force", action="store_true", help="stop a session another owner started (abandoned only)")
+    p = sub.add_parser("stop", description="End your session (the one in this session folder; --linux: the Linux "
+                       "one). First it cancels your own detached starts (start --detach) still queued in the folder, "
+                       "and says what each did; another owner's are left alone.")
+    p.add_argument("--force", action="store_true", help="stop a session another owner started (abandoned only; "
+                   "never cancels another owner's detached start)")
     return ap
 
 

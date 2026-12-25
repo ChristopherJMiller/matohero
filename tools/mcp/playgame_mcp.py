@@ -89,7 +89,8 @@ TOOLS = [
     ("playgame_status", "Whether the session runs: uptime, owner, crash.", schema({})),
     ("playgame_log", "The game's log (Wine noise filtered) and any crash.",
      schema({"lines": {"type": "integer"}, "all": {"type": "boolean"}})),
-    ("playgame_stop", "End your own session (never another owner's).", schema({})),
+    ("playgame_stop", "End your own session (never another owner's); first cancels your own detached starts still "
+     "queued in the session folder.", schema({})),
 ]
 
 

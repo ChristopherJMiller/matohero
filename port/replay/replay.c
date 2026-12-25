@@ -22,7 +22,8 @@
  * keyboard, M mouse; the pads: E enumerated devices, C and X XInput's capabilities and state, J a DirectInput
  * joystick's calls, R a device change) and the frame's F line (the state, state.cpp). Version 1 recordings (no
  * pads) replay as they were made: without pads. Since replay4 the header also notes the user folder's Mappings.dat
- * ("mappings none" or its size and hash; bh_replay_mappings), and a replay warns on another one. */
+ * ("mappings none" or its size and hash; bh_replay_mappings), and a replay warns on another one; since replay6 the
+ * nuconfig.txt settings that change play ("nuconfig NU_PCMOUSESENSE=5 ..."; bh_replay_nuconfig), the same way. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,9 +57,11 @@ const char bh_replay_null_file[] = "/dev/null";
 #define VERSION 2
 #define LINE_MAX_LEN 4096
 
-/* The game's globals the harness sets (C linkage: bgproc_pc.c, pcapi_stubs.c). */
+/* The game's globals the harness sets (C linkage: bgproc_pc.c, pcapi_stubs.c), and the config table it reads
+ * (src/stubs: nuconfig.txt's settings, PCLoadNuConfig). */
 extern int multithreaded;
 extern int pc_app_active;
+extern int pc_config_table[24];
 
 /* state.cpp */
 void bh_replay_state(char *out, int cap);
@@ -88,6 +91,10 @@ static int start_pending; /* recording: the header is open, "start" not written 
  * fnv1a H"); replaying, the recording's note ("" when it has none: made before replay4). */
 static char mappings_note[128];
 static int mappings_done;
+/* nuconfig.txt's settings that change play (replay6): recording, written in the header ("nuconfig NAME=V ...");
+ * replaying, the recording's note ("" when it has none: made before replay6). */
+static char nuconfig_note[256];
+static int nuconfig_done;
 
 /* Replay: one line of lookahead, the last mouse state (kept when the recording has none), the findings. */
 static char pending[LINE_MAX_LEN];
@@ -375,13 +382,107 @@ void bh_replay_mappings(void *file) {
     say("%s", msg, 0);
 }
 
-/* PC_INPUT_RUNTIME::WriteConfiguration and its per-configuration files (replay5): the controller bindings the game
- * writes (the controls screen's Accept) go to the null device while recording or replaying, as the saves do, so the
- * user folder's Mappings.dat (or the Wine prefix's) stays as it was; the game's reads of it are left alone
- * (bh_replay_mappings). Says so on stderr and in the replay log. */
+/* PC_INPUT_RUNTIME::WriteConfiguration and its per-configuration files (replay5), and NuConfigWrite (replay6): the
+ * controller bindings and the settings the game writes (the controls screen's Accept, the options screens) go to the
+ * null device while recording or replaying, as the saves do, so the user folder's Mappings.dat and nuconfig.txt (or
+ * the Wine prefix's) stay as they were; the game's reads of them are left alone (bh_replay_mappings,
+ * bh_replay_nuconfig). Says so on stderr and in the replay log. */
 const char *bh_replay_write_path(const char *path) {
     say("the game's write of %s goes to the null device (the user folder's file is left as it is)", path, 0);
     return bh_replay_null_file;
+}
+
+/* The settings of nuconfig.txt that change play, by their place in the config table (the names are the file's,
+ * NuConfigSettingNames). Each is read by the game's logic, not only by the renderer, the sound or the menus:
+ *   NU_PCMOUSESENSE   the mouse's turn speed: Preferences.Field20 at boot (biomain.cpp, Profile's reset), which scales
+ *                     GamePad->MouseX/Y (gamesys.cpp)
+ *   NU_PCMOUSEINVERT  Invert Y: the options' slider starts at it, and its change (GUI_ChangeInvertY, the controls
+ *                     screen's Accept) sets Preferences.Field1c, the look's sign (player.cpp)
+ *   NU_PCWIDESCREEN   Preferences.WideScreenMode at boot: the camera's aspect and FOV (Camera::WidescreenCode), the
+ *                     targets' screen x (target.cpp), the HUD's letterbox window (player.cpp)
+ * Left out (docs/replay.md, "nuconfig.txt"): NU_PCTEXQUALITY (which weapon models a level loads: hub1 replayed
+ * IDENTICAL with it changed, so the maintainer dropped it from the note, 2026-12-25), the window, the renderer's effects and quality, the volumes (no frame
+ * depends on them), NU_PCVIBRATION and NU_PCMUSICONOFF (read by nothing), NU_PCMOUSEMODE and the bindings (only the
+ * engine's own controls menu reads them; the pads go through PC_INPUT_RUNTIME, Mappings.dat). */
+static const struct {
+    int index;
+    const char *name;
+} nuconfig_settings[] = {
+    {9, "NU_PCMOUSESENSE"},
+    {8, "NU_PCMOUSEINVERT"},
+    {0x15, "NU_PCWIDESCREEN"},
+};
+#define NUCONFIG_COUNT (sizeof(nuconfig_settings) / sizeof(nuconfig_settings[0]))
+
+/* This machine's values: "NAME=V NAME=V ...", -1 where neither nuconfig.txt (the user folder's, the game folder's)
+ * has the line. */
+static void nuconfig_describe(char *out, size_t cap) {
+    size_t i, pos = 0;
+
+    out[0] = '\0';
+    for (i = 0; i < NUCONFIG_COUNT && pos < cap; i++) {
+        pos += (size_t)snprintf(out + pos, cap - pos, "%s%s=%d", i ? " " : "", nuconfig_settings[i].name,
+                                pc_config_table[nuconfig_settings[i].index]);
+    }
+}
+
+/* The recording's value of setting NAME (the note's "NAME=V"); 0 if the note has none. */
+static int nuconfig_noted(const char *name, int *value) {
+    size_t n = strlen(name);
+    const char *p = nuconfig_note;
+
+    while ((p = strstr(p, name)) != NULL) {
+        if ((p == nuconfig_note || p[-1] == ' ') && p[n] == '=') {
+            return sscanf(p + n + 1, "%d", value) == 1;
+        }
+        p += n;
+    }
+    return 0;
+}
+
+/* PCLoadNuConfig has read nuconfig.txt into the config table. A recording notes the settings that change play in its
+ * header; a replay warns when this machine's differ from the note (each setting the note has), and says once that a
+ * recording from before replay6 has no note. Neither refuses: the replay goes on, and its first difference shows
+ * what the settings changed. Reads the table only. */
+void bh_replay_nuconfig(void) {
+    char here[256];
+    char diff[LINE_MAX_LEN];
+    char msg[LINE_MAX_LEN];
+    size_t i, pos = 0;
+    int v, mine;
+
+    if (nuconfig_done) {
+        return; /* read once, at the start */
+    }
+    nuconfig_done = 1;
+    nuconfig_describe(here, sizeof(here));
+    if (bh_replay_mode == 1) {
+        if (start_pending) {
+            fprintf(rec, "nuconfig %s\n", here);
+        } else {
+            fprintf(rec, "# nuconfig %s (read after the session began)\n", here); /* not the header's: a comment */
+        }
+        return;
+    }
+    if (nuconfig_note[0] == '\0') {
+        say("the recording has no note of nuconfig.txt's settings (made before replay6): not compared; this "
+            "machine's: %s", here, 0);
+        return;
+    }
+    diff[0] = '\0';
+    for (i = 0; i < NUCONFIG_COUNT && pos < sizeof(diff); i++) {
+        mine = pc_config_table[nuconfig_settings[i].index];
+        if (nuconfig_noted(nuconfig_settings[i].name, &v) && v != mine) {
+            pos += (size_t)snprintf(diff + pos, sizeof(diff) - pos, "%s%s %d (recorded %d)", pos ? ", " : "",
+                                    nuconfig_settings[i].name, mine, v);
+        }
+    }
+    if (diff[0] == '\0') {
+        return;
+    }
+    snprintf(msg, sizeof(msg), "warning: this machine's nuconfig.txt is not the recording's in settings that change "
+             "play: %s; the replay may differ from the recording (docs/replay.md, \"nuconfig.txt\")", diff);
+    say("%s", msg, 0);
 }
 
 void bh_replay_frame_end(void) {
@@ -479,6 +580,9 @@ static int read_header(const char *path) {
         if (strncmp(line, "mappings ", 9) == 0) {
             snprintf(mappings_note, sizeof(mappings_note), "%s", line + 9);
         }
+        if (strncmp(line, "nuconfig ", 9) == 0) {
+            snprintf(nuconfig_note, sizeof(nuconfig_note), "%s", line + 9);
+        }
         if (logf_ != NULL) {
             fprintf(logf_, "# recording: %s\n", line);
         }
@@ -534,7 +638,7 @@ static void boot(void) {
         version = VERSION;
         bh_replay_pads = env_uint("BH_REPLAY_PADS", 1) != 0 ? 1 : 0;
         write_header(rec);
-        start_pending = 1; /* "start" goes in before the first input line (begin): the header can take the mappings */
+        start_pending = 1; /* "start" goes in before the first input line (begin): the header can take the notes */
         fflush(rec);
         if (logf_ != NULL) {
             fprintf(logf_, "BHREPLAY-LOG %d\nrecord %s\n", VERSION, record);

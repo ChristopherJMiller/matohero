@@ -167,12 +167,20 @@ A decision changes only by a new decision: add the new one here with its date, a
   replay4's note and warnings. *Why:* a recording that presses Accept on the controls screen wrote the file into
   the user folder (or the Wine prefix), where it changes every later session's bindings. *Status:* in force.
   [replay.md](replay.md) ("Pads").
+- **2026-12-25: nuconfig.txt is treated as Mappings.dat is:** while recording or replaying the game's writes of it
+  go to the null device (the controls screen's Accept rewrote it), and a recording's header notes its settings
+  that change play (the mouse's sensitivity and Invert Y; replay6 added widescreen, which the game's logic reads too; texture
+  quality is left out, as hub1 replays identical with it changed), and a replay only warns when the replaying machine's differ; no refusal. Recordings
+  without the note replay as before, with one line saying so. *Status:* in force. [replay.md](replay.md)
+  ("nuconfig.txt").
 - **2026-12-24: a queued `playgame start --wait` lives as long as its command:** killed or interrupted while
   queued for the lock, it starts nothing later. *Why:* plugv2's killed start took the Linux lock later on its own
   and held it 80 minutes at the title. *Status:* in force. [running.md](running.md).
 - **2026-12-24: `playgame start --detach` is the queued start that outlives its caller,** for scripts that queue a
   session and return: it goes on in the background and starts the session when its turn comes, and `kill PID`
   cancels it; the default stays the one above. *Status:* in force. [running.md](running.md).
+- **2026-12-25: `playgame stop` also cancels your own queued `start --detach`** in that session folder (the same
+  owner), never anyone else's, and says what it cancelled. *Status:* in force. [running.md](running.md).
 - **2026-12-24: `tools/workspace.py merge` commits what its checks read:** it stages every change made in staging
   (and refuses a new file outside `src/`, `tools/`, `docs/` until it is added or removed). *Why:* a ratchet fix
   made in staging's `port/` passed `--continue` and was left out of the commit. *Status:* in force.

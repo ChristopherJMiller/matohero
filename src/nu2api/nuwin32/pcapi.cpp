@@ -3532,6 +3532,7 @@ extern "C" void PCLoadNuConfig(void) {
         ConfigRestoreDefaults();
     }
     NuFileSetCurrentDirectory(olddir);
+    BH_REPLAY_NUCONFIG();
     if (pc_config_table[10] == -1) {
         pc_config_table[10] = 0;
     }

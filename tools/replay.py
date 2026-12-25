@@ -41,6 +41,11 @@ Without --linux the session is the Wine one (the clang-cl exe: --exe build-clang
 lock (always --wait); paths go to the game as Z:\\... names. With --linux, set BH_PLAY_DIR to a folder of your own.
 Exit status of play and compare: 0 identical, 3 a difference, 2 an error.
 
+A recording's header notes what of the user folder changes play: its Mappings.dat (replay4) and nuconfig.txt's
+mouse, widescreen and texture settings (replay6). record prints the notes (a warning for a Mappings.dat); a replay
+warns in its # lines, which play prints, where this machine's differ, and goes on. While recording or replaying, the
+game's writes of both files go to the null device (docs/replay.md, "Pads" and "nuconfig.txt").
+
 A recording (REC, A, B) may be xz-compressed (NAME.bhr.xz, as tests/replays/ keeps them): play, refresh and
 test-plugins unpack it into --work (default build/scratch/replay/ of this tree) for the game, and put their
 logs there too unless --log or --out says otherwise; compare reads it directly. OUT ending in .xz is written
@@ -210,24 +215,31 @@ def compare(a, b, quiet=False):
     return rc_debug
 
 
-def header_mappings(rec):
-    """The recording's note of the user folder's Mappings.dat (replay4): "none", "N bytes fnv1a H", or None (no note:
-    made before replay4)."""
+def header_note(rec, key):
+    """A note in the recording's header: "mappings" (replay4: the user folder's Mappings.dat, "none" or "N bytes fnv1a
+    H"), "nuconfig" (replay6: nuconfig.txt's settings that change play, "NAME=V ..."); None if it has none (made before
+    the note)."""
     with open_text(rec) as f:
         for line in f:
             line = line.rstrip("\r\n")
             if line == "start":
                 break
-            if line.startswith("mappings "):
-                return line[9:]
+            if line.startswith(key + " "):
+                return line[len(key) + 1:]
     return None
 
 
-def warn_mappings(rec):
-    note = header_mappings(rec) if Path(rec).exists() else None
+def say_notes(rec):
+    """After a recording: its header's notes, and a warning for a Mappings.dat (custom bindings)."""
+    if not Path(rec).exists():
+        return
+    note = header_note(rec, "mappings")
     if note and note != "none":
         print(f"warning: {rec} was recorded with a Mappings.dat in the user folder ({note}): custom controller "
               "bindings; a replay needs the same file (docs/replay.md, \"Pads\")")
+    note = header_note(rec, "nuconfig")
+    if note:
+        print(f"noted: nuconfig.txt's settings that change play, {note} (a replay warns where its machine's differ)")
 
 
 def cmd_record(args):
@@ -254,7 +266,7 @@ def cmd_record(args):
         rc = pg(args, *cmd, env=env)
         frames, _ = read_lines(out) if out.exists() else ({}, [])
         print(f"recorded {len(frames)} frames into {out} (playgame run: status {rc})")
-        warn_mappings(out)
+        say_notes(out)
         return 0 if rc == 0 and frames else 2
     start(args, env)
     print(f"recording into {out}")
@@ -268,7 +280,7 @@ def cmd_record(args):
     if not args.route:
         frames, _ = read_lines(out)
         print(f"recorded {len(frames)} frames into {out}")
-        warn_mappings(out)
+        say_notes(out)
         return 0
     for raw in Path(args.route).read_text().splitlines():
         line = raw.strip()
@@ -284,7 +296,7 @@ def cmd_record(args):
     pg(args, "stop")
     frames, _ = read_lines(out)
     print(f"recorded {len(frames)} frames into {out}")
-    warn_mappings(out)
+    say_notes(out)
     return 0
 
 

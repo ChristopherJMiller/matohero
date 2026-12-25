@@ -51,6 +51,8 @@ any of these variables the game runs as without the harness: each seam is a load
 | Sample voices settled (replay4) | `SetVoice` and `UpdateVoices` (nusound.cpp): `bh_voice_status` after each `GetStatus`, `bh_voice_played` after `Play`, a reset in `AllocateVoice`, under `#if BH_REPLAY`; the loops' clock `BH_REPLAY_TICKS(timeGetTime())` | a safety margin: the status follows the mixer in real time, though the game's logic never reads it ("Real time and threads") |
 | Mappings.dat noted (replay4) | `PC_INPUT_RUNTIME::ReadConfiguration` (pcapi.cpp): `BH_REPLAY_MAPPINGS` on the file the game opened | custom bindings change what the recorded keys and pads do ("Pads") |
 | Controller bindings to the null device (replay5) | `PC_INPUT_RUNTIME::WriteConfiguration`, `WriteConfigDat`, `WriteConfigText` (pcapi.cpp): `BH_REPLAY_WRITE_PATH` on each file's path | a session that presses Accept on the controls screen writes no Mappings.dat into the user folder (under Wine the prefix's), where it would change every later session's bindings ("Pads") |
+| nuconfig.txt to the null device (replay6) | `NuConfigWrite` (nuconfig.c): `BH_REPLAY_WRITE_PATH` on its path and `BH_REPLAY_WRITE_FLAGS` on `PCBuildUserFilePath`'s flags (the user folder's name becomes the null device's full path) | the options screens and the controls screen's Accept rewrite nuconfig.txt (`TheProfile.WriteNuConfig`); a session leaves the user folder's (the prefix's) as it was ("nuconfig.txt", below) |
+| nuconfig.txt noted (replay6) | `PCLoadNuConfig` (pcapi.cpp), after the reads: `BH_REPLAY_NUCONFIG` | the mouse's sensitivity and Invert Y and widescreen change play ("nuconfig.txt", below) |
 | Read-only views of the generators' static state | `bh_replay_qrand_seed` (gamesys.cpp), `bh_replay_nurand` (nurand.c), `bh_replay_debris_seed` (debris.c), each at the end of its file under `#if BH_REPLAY` | for the state line and the seed |
 
 The input seams are at the device reads themselves, below everything that reads input: `NuPadUpdatePads` ->
@@ -87,6 +89,7 @@ build clang i686-linux-gnu, clang 21.1.8
 step 30
 seed 0
 settings nobgload movies=off pads=on saves=null
+nuconfig NU_PCMOUSESENSE=5 NU_PCMOUSEINVERT=-1 NU_PCWIDESCREEN=0                   nuconfig.txt's settings that change play (since replay6)
 mappings none                   the user folder's Mappings.dat: none, or "N bytes fnv1a H" (since replay4)
 start
 E end                           the joystick enumeration at start (none here; "Pads", below)
@@ -160,8 +163,9 @@ folder's Mappings.dat (or the Wine prefix's) as it was, and the game says so on 
 (`replay: the game's write of ...\Mappings.dat goes to the null device (the user folder's file is left as it
 is)`). The reads are left as they are, with the note and the warnings above; within the session the bindings the
 player accepted are in the game's memory, as without the harness. Accept also writes nuconfig.txt
-(`TheProfile.WriteNuConfig`: the mouse sensitivity and Invert Y, `NU_PCMOUSEINVERT`), which the harness leaves
-alone. Tested with a route that goes to Options > Configure Controls and presses Accept, on the Linux build
+(`TheProfile.WriteNuConfig`: the mouse sensitivity and Invert Y, `NU_PCMOUSEINVERT`), which since replay6 goes to
+the null device too ("nuconfig.txt", below). Tested with a route that goes to Options > Configure Controls and
+presses Accept, on the Linux build
 (`playgame run`, each run's user folder emptied at its start) and on the clang-cl exe under Wine (a playgame
 session in a copy of the prefix, `start --prefix`):
 
@@ -179,6 +183,72 @@ enumerated, XInput answering ERROR_DEVICE_NOT_CONNECTED, device changes left alo
 `BH_REPLAY_PADS=0` records that way too (`pads=off` in the settings line). `BH_REPLAY_DEBUG`'s line ends with
 `pads=` (the rescans left, the rescan timer's bits, the XInput pads the last scan found, ports 0-9's device
 kinds, `d` where a DirectInput device is set, and game pad 0's port).
+
+## nuconfig.txt (replay6)
+
+nuconfig.txt holds the PC's settings (24 values: the window, the renderer's effects, the volumes, the mouse) and
+an old set of key bindings. `PCLoadNuConfig` (pcapi.cpp) reads the user folder's copy, else the game folder's,
+into the config table at start; the options screens and the controls screen's Accept rewrite the user folder's
+(`TheProfile.WriteNuConfig` -> `NuConfigWrite`, nuconfig.c: replay5's route added `NU_PCMOUSEINVERT -1`, which the
+disc's file lacks), and so does `PCInitGraphicsCaps` when the shader version is -1 (the best, written back).
+
+**Its writes go nowhere.** While recording or replaying, `NuConfigWrite` writes to the null device, as the saves
+and Mappings.dat do (`BH_REPLAY_WRITE_PATH` on its path, `BH_REPLAY_WRITE_FLAGS` on `PCBuildUserFilePath`'s flags:
+the path is a name in the user folder, the null device's a full one), and says so on stderr and in the replay log
+(`replay: the game's write of nuconfig.txt goes to the null device ...`; Accept writes it twice). Within the session
+the settings are in the game's memory, as without the harness.
+
+**The note.** A recording's header notes the settings that change play, as `PCLoadNuConfig` read them (-1 where
+neither file has the line): `nuconfig NU_PCMOUSESENSE=5 NU_PCMOUSEINVERT=-1 NU_PCWIDESCREEN=0`
+(playgame's file). A replay compares this machine's values with each one the note has and warns once when any
+differs (stderr and the replay log's `#` lines, which `tools/replay.py play` prints): `warning: this machine's
+nuconfig.txt is not the recording's in settings that change play: NU_PCMOUSESENSE 8 (recorded 5), ...; the replay
+may differ`. The values are compared as read, so -1 and a value warn even where the game takes them alike (a
+missing `NU_PCMOUSESENSE` plays as 4). Nothing is refused: the replay goes on, and its first difference shows what
+the settings changed. A recording from before replay6 (hub1, pad1, whub2, the recordings in tests/replays) has no note and replays as
+before, with one line, not a warning: `the recording has no note of nuconfig.txt's settings (made before replay6):
+not compared; this machine's: ...`. `tools/replay.py record` prints the note.
+
+Which settings, and why (each read where the game's logic reads it, src/):
+
+| Setting | Noted | What reads it |
+|---|---|---|
+| `NU_PCMOUSESENSE` | yes | `Preferences.Field20` at boot (biomain.cpp; `Profile`'s reset, profile.cpp: -1 or above 9 is 4), the scale of `GamePad->MouseX`/`MouseY` (gamesys.cpp): how far a mouse move turns the camera. The options' sensitivity slider starts at it |
+| `NU_PCMOUSEINVERT` | yes | the options' Invert Y slider starts at it (`GUI_GetCurMouseInvert`), and its change (`GUI_ChangeInvertY`, which the controls screen's Accept runs) sets `Preferences.Field1c`, the sign of the look up and down (player.cpp). A recording that passes the controls screen depends on it |
+| `NU_PCWIDESCREEN` | yes | `Preferences.WideScreenMode` at boot: the camera's aspect and FOV (`Camera::WidescreenCode`), the targets' screen x (target.cpp), the HUD's letterbox window (player.cpp), the save slots' and icons' places (GuiGame.cpp, profile.cpp) |
+| `NU_PCTEXQUALITY` | no | `Preferences.Field18` at boot: whether a level loads the weapons' `hr_` character definitions (`WeaponResidentManager::BgProc`, download.cpp): other models in the level's buffer. Not noted: hub1 replays `IDENTICAL` with it changed (below), so a mismatch would only warn needlessly (the maintainer's choice, 2026-12-25) |
+| `NU_PCRESW`, `NU_PCRESH`, `NU_PCREFRESH`, `NU_PCPIXDEPTH` | no | the window and the display mode; the game's logic works in its 640x480 frame, and the camera's aspect is the widescreen setting's, not the window's |
+| `NU_PCANTIALIAS`, `NU_PCEFFECT_*`, `NU_PCSHADERVER`, `NU_PCBRIGHTNESS`, `NU_PCGAMMA` | no | the renderer (`PCSetHwFeatureIfValid`, `PCInitGraphicsCaps`, `PCSetGamma`); `NU_PCMOUSESENSE` also goes to `PCSetQualityLevel`, whose two values nothing reads (docs/linux.md 1.22) |
+| `NU_PCVOLUME`, `NU_PCMUSICVOLUME`, `NU_PCSOUNDVOLUME` | no | the sound's volumes, which no frame depends on ("Real time and threads", below) |
+| `NU_PCVIBRATION`, `NU_PCMUSICONOFF` | no | read by nothing: the vibration the game uses is the profile's (`Preferences.Vibration`, the options screen and the save), not nuconfig.txt's, and the game sets no force feedback anyway |
+| `NU_PCMOUSEMODE` and the bindings (`NUPAD1` ... `NUMOUSE2`, `PcInputMap`) | no | only the engine's own controls menu (apiinput.cpp: menus 0x3fe and 0x3ff, `MenuEnterControls`; in the original exe `NU_PCMOUSEMODE`'s global, 0x6cb228, is read only by that menu's draw and update functions, 0x5273c0 and 0x527de0, not decompiled yet) and the button names in texts; the keys and pads the game plays with go through `PC_INPUT_RUNTIME`'s configurations (its own, or Mappings.dat: "Pads", above) |
+
+Measured on hub1 (tests/replays: the hub with mouse turns, the Piraka Bluff fight), replayed on the Linux build with
+one setting changed from playgame's file each time:
+
+| Changed | Result |
+|---|---|
+| `NU_PCMOUSESENSE` 8 (5) | first difference at frame 5179: the player's position, after a mouse turn |
+| `NU_PCWIDESCREEN` 1 (0) | first difference at frame 3907: `gui` (the HUD's letterbox window) |
+| `NU_PCTEXQUALITY` 0 (1) | `IDENTICAL` on all 9142 frames: not noted (the game's logic reads it, which models a level loads, but this route shows no difference) |
+| `NU_PCRESW`/`NU_PCRESH` 800x600 (1024x768) | `IDENTICAL` on all 9142 frames |
+
+Tested with replay5's route (title, Options > Configure Controls, Accept) on the Linux build, each run a `playgame run
+--linux` whose user folder starts with a known nuconfig.txt (`BH_NUCONFIG`: playgame's own, or one with the
+sensitivity 8 and Invert Y 1), and compared with it after the run; and on the clang-cl exe under Wine. A playgame
+Wine start puts the prefix's nuconfig.txt back to its own settings (tools/gamesettings.py), so there the changed
+values came from the recording's side: a copy of the recording whose note says 8 and 1.
+
+| Run | Build | nuconfig.txt after it | Result |
+|---|---|---|---|
+| recording (2747 frames) | worker/replay6 | the same bytes; the log's two `... nuconfig.txt goes to the null device` | header `nuconfig NU_PCMOUSESENSE=5 NU_PCMOUSEINVERT=-1 NU_PCWIDESCREEN=0 NU_PCTEXQUALITY=1` (texture quality was dropped from the note after these runs) |
+| the same route recorded | main f5b43024 (without this seam) | rewritten: `NU_PCMOUSEINVERT -1` added, 3844 -> 3866 bytes | - |
+| replay of the recording | worker/replay6 | the same bytes | `IDENTICAL` on all 2747 frames, no warning |
+| replay, sensitivity 8 and Invert Y 1 | worker/replay6 | the same bytes (the changed file) | the warning (`NU_PCMOUSESENSE 8 (recorded 5), NU_PCMOUSEINVERT 1 (recorded -1)`); `IDENTICAL` on all 2747 frames (the route looks nowhere after Accept) |
+| replay of replay5's recording (no note) | worker/replay6 | the same bytes | the "no note" line; `IDENTICAL` on all 1559 frames |
+| recording (2749 frames), a screenshot before each key | worker/replay6, clang-cl exe under Wine, a copy of the prefix (`start --prefix`) | the same bytes; no Mappings.dat in the copy | the same header note |
+| its replay, in the same copy | the same | the same bytes | `RESULT ... diffs=0 desyncs=0` on all 2749 frames, no warning; the log's `# the game's write of nuconfig.txt goes to the null device` |
+| a replay of a copy whose note says `NU_PCMOUSESENSE=8 NU_PCMOUSEINVERT=1`, in the same copy | the same | the same bytes | the warning (`NU_PCMOUSESENSE 5 (recorded 8), NU_PCMOUSEINVERT -1 (recorded 1)`); `diffs=0 desyncs=0` on all 2749 frames |
 
 ## Real time and threads (replay3)
 

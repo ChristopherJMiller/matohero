@@ -7,6 +7,8 @@
 #include "nufile.h"
 #include "numem.h"
 #include "folded.h"
+/* The replay harness's seams (docs/replay.md): empty unless the port build has BH_REPLAY. */
+#include "../../../../port/replay/bh_replay.h"
 
 /* nuconfig.txt's reader and writer (names ours). */
 FILE *PCBuildUserFilePath(const char *name, const char *directory, int flags, const char *mode);
@@ -275,7 +277,7 @@ int NuConfigWrite(char *file, int *table) {
     int j;
     char num[12];
     char *s;
-    fp = PCBuildUserFilePath(file, "", 1, "wb");
+    fp = PCBuildUserFilePath(BH_REPLAY_WRITE_PATH(file), "", BH_REPLAY_WRITE_FLAGS(1), "wb");
     for (dev = 0; dev < 6; dev++) {
         fwrite(NuConfigNewline, 2, 1, fp);
         fwrite(NuConfigNewline, 2, 1, fp);
