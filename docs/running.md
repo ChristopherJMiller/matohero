@@ -476,6 +476,12 @@ tools/playgame stop --linux
   `name+offset`, port/shim/log.c); when the game dies of a signal the supervisor writes crash.txt with
   the exe's addresses resolved by `llvm-symbolizer` against the copy (it has its debug
   information), and `log`/`status` show it. No core files (the limit is 0).
+- **Level changes (lvlog1):** game.log gets `bh-port: level:` lines when a vortex jump starts, when
+  ChangeLevel accepts or refuses a level (and which of its checks refused it), when a jump ends, when a shot
+  at a portal does nothing (not in its select spline facing the door) and when LoadLevel loads a level: a few
+  lines per level change, none per frame (docs/linux.md 1.24). The clang-cl exe writes the same lines to its
+  stderr, but a Wine session's game.log doesn't get them: playgame starts the game through `explorer /desktop`,
+  which passes it no standard handles.
 - **Frame rate:** game.log gets the event pump's rate every 30 s (`BH_FPS_LOG=30`: `frames:
   N/s`); the hub runs at 17-37 frames a second on lavapipe on a 12-core test machine (the menus' and
   movies' lines count their own loops).
@@ -575,6 +581,14 @@ own (the session's files). OUT gets the screenshots, steps.log, music.log, resul
 not reached per checkpoint, and the phase line) and cmp/NAME.png (Linux left, reference right). About
 10 minutes. The port's mouse turns differ from Wine's for the same moves (the half turn before the shop
 lands tens of degrees apart), so `FACE` matters more here.
+
+**Missing references are refused at once (lvlog1, 2026-12-25).** Without the references (each checkpoint's
+screenshot and the boot's `boot-*.png`, the 22 files `smoke.py --update-ref` writes) the boot can't tell its
+screens apart, and its recovery once opened New Game's save screen, so every checkpoint failed after 10
+minutes (portal1, s64d: a fresh workspace had no build/smoke-ref). Now smoke_linux.py checks them first and,
+if any is missing, starts nothing and exits 2 with what is missing and how to get it: `--ref DIR`, the main
+tree's build/smoke-ref (named in the message), which `tools/workspace.py create` links into each new workspace
+and `tools/workspace.py link-ref` into an older one (docs/parallel.md).
 
 ### Key table and package (L5)
 

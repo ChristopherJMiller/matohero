@@ -23,6 +23,11 @@
 #include "scenemgr_raycast.h"
 #include "numtx.h"
 #include "target.h"
+/* The port's level-change lines (docs/linux.md 1.24). Not even included by cl: the include alone changed cl's
+ * registers in a function of frontend.cpp. */
+#ifdef __clang__
+#include "../../port/diag/bh_levlog.h"
+#endif
 
 /* game/player.cpp (PS2: Bionicle.ps2/player.cpp): the player, FPSPlayer. PC 0x48e950-0x499150. */
 
@@ -1044,6 +1049,15 @@ void FPSPlayer::VortexJump(VuVec *JumpTo) {
     VortexJumpStage2 = end;
     DAT_00652cc8 = 0.56666666f;
     VortexJumpTarget = start;
+#if BH_LEVLOG
+    {
+        int slot = DAT_0064dc44 != 0 ? ((FrontEnd *)DAT_0064dc44)->MapRoom.vortexChosen : -1;
+        VuVec d = start - DAT_00652cbc->GetPos();
+
+        bh_levlog("vortex jump %s: level slot %d %s (MapRoom.vortexChosen), the door %.1f away", VortexJumping != 0 ? "restarted" : "started",
+                  slot, bh_levlog_name(slot), sqrt((double)d.x * d.x + (double)d.z * d.z));
+    }
+#endif
     VortexJumping = 1;
     TheDownloadManager->Toy.toyAnmBeginVortexJump();
 }
@@ -2592,6 +2606,11 @@ void FPSPlayer::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
 
 // FUNCTION: BIONICLE 0x498890
 FPSPlayer::~FPSPlayer() {
+#if BH_LEVLOG
+    if (VortexJumping != 0) {
+        bh_levlog("vortex jump ended (VortexJumping %d) with the level: its player freed", VortexJumping);
+    }
+#endif
     FreeWeaponsAndFace();
     if (DAT_00652cbc == this) {
         DAT_00652cbc = 0;
@@ -2986,6 +3005,13 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
     KillCount = 0;
     TargetLookAngX = 0;
     PendingLevelSelect = 0;
+#if BH_LEVLOG
+    /* 0: a new player, whose fields hold nothing yet */
+    if (SoftReset != 0 && VortexJumping != 0) {
+        bh_levlog("vortex jump cleared (VortexJumping %d) by FPSPlayer::Initialise(%d): %s", VortexJumping, SoftReset,
+                  SoftReset == 1 ? "FPSPlayer::Reset" : "FPSPlayer::ResetToMtx (a respawn, a checkpoint, the debug menu)");
+    }
+#endif
     VortexJumping = 0;
     CurrentTargetId = 0;
     LastTargetId = 0;

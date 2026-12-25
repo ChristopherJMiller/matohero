@@ -8,15 +8,19 @@
   tools/workspace.py merge --abort            drop it
   tools/workspace.py remove NAME [NAME ...]   delete workspaces (branches stay unless
                                               --delete-branch)
+  tools/workspace.py link-ref [NAME ...]      link build/smoke-ref to the main tree's in existing
+                                              workspaces (default: the one you are in)
 
 Workspaces live next to the main tree in <tree>-worktrees/ (BH_WORKTREES). Each has
 symlinks to the main tree's read-only data (orig, .venv, toolchain/msvc71 and the
 compiler's Wine prefix), its own copy of the Ghidra project (headless Ghidra locks a
 project even read-only), reccmp yml files with relative paths, and a copy of the seed's
 build/ (.seed/ is a clean worktree of main, built and compared), so the first build is
-incremental, with build/report.base.json to compare against. BH_WINEPREFIX shares another
-compiler prefix than the main tree's; BH_MAIN_BRANCH integrates into another branch than
-main.
+incremental, with build/report.base.json to compare against, and build/smoke-ref, the smoke
+routes' reference screenshots, as a symlink to the main tree's (read only), so tools/smoke.py and
+tools/smoke_linux.py find them (link-ref links it into a workspace made before). BH_WINEPREFIX
+shares another compiler prefix than the main tree's; BH_MAIN_BRANCH integrates into another
+branch than main.
 
 merge works in the staging workspace (branch staging): it squash-merges worker/NAME, then
 runs tools/dupcheck.py, tools/build.py, reccmp and tools/regress.py against the report
@@ -47,6 +51,9 @@ STAGING = "staging"
 MAIN = os.environ.get("BH_MAIN_BRANCH") or "main"
 # Read-only data shared with the main tree.
 LINKS = ["orig", ".venv", "toolchain/msvc71"]
+# The smoke routes' references (tools/smoke.py --original --update-ref: the original under Wine), read only:
+# linked by create and link-ref, not by provision (the seed's build/ is copied into each workspace).
+SMOKE_REF = "build/smoke-ref"
 
 
 def git(*args, cwd=ROOT, check=True):
@@ -140,9 +147,23 @@ def provision(tree, main, own_prefix):
         "project: .\ntargets:\n  BIONICLE:\n    path: build/Bionicle.exe\n    pdb: build/Bionicle.pdb\n")
 
 
+def link_smoke_ref(tree, main):
+    """build/smoke-ref in tree as a symlink to the main tree's; a message when it isn't made, else None."""
+    link, target = tree / SMOKE_REF, main / SMOKE_REF
+    if not target.is_dir():
+        return f"no {SMOKE_REF} link: the main tree has none ({target})"
+    if link.is_symlink() and link.resolve() == target.resolve():
+        return f"{link} already links to {target}"
+    if link.exists() or link.is_symlink():
+        return f"{link} exists: left as it is (move it aside to link the main tree's)"
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(target)
+    return None
+
+
 def unprovision(tree):
     """Remove the symlinks into the main tree before anything deletes the worktree."""
-    for rel in LINKS + ["toolchain/wineprefix"]:
+    for rel in LINKS + ["toolchain/wineprefix", SMOKE_REF]:
         if (tree / rel).is_symlink():
             (tree / rel).unlink()
 
@@ -220,6 +241,30 @@ def create(args):
     for name in args.names:
         path = new_workspace(main, wt, name, f"worker/{name}", base, "worker", args.own_prefix)
         print(f"{path}  branch worker/{name} at {base[:7]}")
+        note = link_smoke_ref(path, main)
+        if note:
+            print(f"  {note}")
+
+
+def link_ref(args):
+    """build/smoke-ref linked to the main tree's in existing workspaces (create does it for new ones)."""
+    main = main_tree()
+    wt = worktrees_dir(main)
+    if args.names:
+        trees = []
+        for name in args.names:
+            record = info(wt / name) if (wt / name).is_dir() else None
+            if not record or record["role"] not in ("worker", STAGING):
+                sys.exit(f"{wt / name}: not a workspace")
+            trees.append(wt / name)
+    else:
+        here = current()
+        if not here:
+            sys.exit("not in a workspace: name one (tools/workspace.py link-ref NAME)")
+        trees = [here[1]]
+    for tree in trees:
+        note = link_smoke_ref(tree, main)
+        print(note or f"{tree / SMOKE_REF} -> {main / SMOKE_REF}")
 
 
 def worktree_list():
@@ -574,6 +619,9 @@ def main():
     p.add_argument("--force", action="store_true", help="even with uncommitted changes or processes in it")
     p.add_argument("--delete-branch", action="store_true", help="also delete the branch if it was merged")
     p.set_defaults(func=remove)
+    p = sub.add_parser("link-ref", help="link build/smoke-ref to the main tree's in existing workspaces")
+    p.add_argument("names", nargs="*", help="workspaces (default: the one you are in)")
+    p.set_defaults(func=link_ref)
     args = ap.parse_args()
     return args.func(args)
 

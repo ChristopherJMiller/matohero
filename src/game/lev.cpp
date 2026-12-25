@@ -16,6 +16,11 @@ extern "C" {
 #include "nufpar.h"
 #include "nuvec.h"
 }
+/* The port's level-change lines (docs/linux.md 1.24). Not even included by cl: the include alone changed cl's
+ * registers in a function of frontend.cpp. */
+#ifdef __clang__
+#include "../../port/diag/bh_levlog.h"
+#endif
 
 /* game/lev.cpp (PC 0x467ad0-0x46dfb0). */
 
@@ -183,8 +188,80 @@ leveldata_s *AssesAllAvailableLevels(VARIPTR *Ptr, VARIPTR End) {
     return (leveldata_s *)LevelsAvail;
 }
 
+#if BH_LEVLOG
+const char *bh_levlog_name(int slot) {
+    if (LevelsAvail == 0 || slot < 0 || slot >= LevelsAvail->NumLevelsAvail || slot >= 50 || LevelsAvail->LevelName[slot] == 0) {
+        return "?";
+    }
+    return LevelsAvail->LevelName[slot];
+}
+
+/* The name ChangeLevel(char *, int) was given, for its line. */
+static const char *bh_levlog_by_name;
+/* The last refusal logged (its slot and check) and how many like it followed, not logged: the callers retry
+ * every frame until the level changes. */
+static int bh_levlog_last_slot = -2, bh_levlog_last_why = -1, bh_levlog_repeats;
+
+/* " (the last refusal repeated N times)" when some were not logged, and a new count. */
+static const char *bh_levlog_repeated(char *out, size_t size) {
+    out[0] = 0;
+    if (bh_levlog_repeats != 0) {
+        bh_levlog_format(out, size, " (ChangeLevel's last refusal repeated %d times)", bh_levlog_repeats);
+    }
+    bh_levlog_last_slot = -2;
+    bh_levlog_last_why = -1;
+    bh_levlog_repeats = 0;
+    return out;
+}
+
+/* ChangeLevel's line: accepted, or refused and by which of its checks. */
+static void bh_levlog_change(int NextSlot, int FEndStart) {
+    char what[128];
+    char after[64];
+    int why;
+
+    why = NextSlot == -1 ? 1 : Game.QuitLevelTimer != 0 ? 2 : Game.QuitLevelNow != 0 ? 3 : LevelsAvail->LevelName[NextSlot] == 0 ? 4 : 0;
+    if (why != 0 && why == bh_levlog_last_why && NextSlot == bh_levlog_last_slot) {
+        bh_levlog_repeats++;
+        return;
+    }
+    if (bh_levlog_by_name != 0) {
+        bh_levlog_format(what, sizeof what, "ChangeLevel(\"%s\" = slot %d %s, %d)", bh_levlog_by_name, NextSlot,
+                         bh_levlog_name(NextSlot), FEndStart);
+    } else {
+        bh_levlog_format(what, sizeof what, "ChangeLevel(slot %d %s, %d)", NextSlot, bh_levlog_name(NextSlot), FEndStart);
+    }
+    bh_levlog_repeated(after, sizeof after);
+    switch (why) {
+    case 0:
+        bh_levlog("%s accepted: Game.LevelSlotToLoad %d, QuitLevelTimer 10, the fade out begins%s", what, NextSlot, after);
+        break;
+    case 1:
+        bh_levlog("%s refused: no such level%s", what, after);
+        break;
+    case 2:
+        bh_levlog("%s refused: a level change is under way (Game.QuitLevelTimer %d, slot %d %s to load)%s", what,
+                  Game.QuitLevelTimer, Game.LevelSlotToLoad, bh_levlog_name(Game.LevelSlotToLoad), after);
+        break;
+    case 3:
+        bh_levlog("%s refused: the level is being quit (Game.QuitLevelNow %d)%s", what, Game.QuitLevelNow, after);
+        break;
+    default:
+        bh_levlog("%s refused: the slot has no level (LevelsAvail->LevelName[%d] is NULL)%s", what, NextSlot, after);
+        break;
+    }
+    if (why != 0) {
+        bh_levlog_last_slot = NextSlot;
+        bh_levlog_last_why = why;
+    }
+}
+#endif
+
 // FUNCTION: BIONICLE 0x46d5c0
 int ChangeLevel(int NextSlot, int FEndStart) {
+#if BH_LEVLOG
+    bh_levlog_change(NextSlot, FEndStart);
+#endif
     Game.FrontEndEnterLocation = FEndStart;
     if (NextSlot != -1 && Game.QuitLevelTimer == 0 && Game.QuitLevelNow == 0 && LevelsAvail->LevelName[NextSlot] != 0) {
         Game.LevelSlotToLoad = NextSlot;
@@ -215,7 +292,13 @@ int FindLevelByName(char *name) {
 /* PS2: ChangeLevel(char *Name, int FEndStart). */
 // FUNCTION: BIONICLE 0x46da50
 void ChangeLevel(char *Name, int FEndStart) {
+#if BH_LEVLOG
+    bh_levlog_by_name = Name;
+#endif
     ChangeLevel(FindLevelByName(Name), FEndStart);
+#if BH_LEVLOG
+    bh_levlog_by_name = 0;
+#endif
 }
 
 // FUNCTION: BIONICLE 0x46da70
@@ -3419,6 +3502,13 @@ leveldata_s *LoadLevel(int LevSlot, VARIPTR *Ptr, VARIPTR End) {
     char GuiFile[256];
     char Path[256];
 
+#if BH_LEVLOG
+    {
+        char after[64];
+
+        bh_levlog("LoadLevel(slot %d %s)%s", LevSlot, bh_levlog_name(LevSlot), bh_levlog_repeated(after, sizeof after));
+    }
+#endif
     Level = NULL;
     LoadLevelProgress = 10.0f;
     LoadLevelProgress = 20.0f;

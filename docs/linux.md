@@ -979,12 +979,63 @@ reports only the first group's six places (lev.cpp, frontend.cpp, radar.cpp, num
   keeps the heading), and nothing but a jump moves the Toa toward the door without input. (2) A jump started,
   carried the Toa toward the door and out of the spline, and was undone before `ChangeLevel`. Against it:
   nothing found can undo one there. No port-only cause was found and nothing was changed in the game.
-- **If it comes back:** keep the session running and read the state before stopping it: `VortexJumping`
+- **If it comes back:** read game.log's `bh-port: level:` lines first (1.24, since lvlog1): whether the shot
+  started a jump, and if not why, and what became of the jump. Then keep the session running and read the state
+  before stopping it: `VortexJumping`
   (`FPSPlayer` 0x17d0, the player at 0x652cbc in the original), `Game.QuitLevelTimer` and `QuitLevelNow` (0x3cc,
   0x3d0), the level manager's `FadeOutLevelNow` (0x21e0), `MapRoom.vortexChosen` and `ChosenLevelIndx` (front end
   0x3d0 + 0x39c and 0x398) and `TheDownloadManager->BGProc` (0x40c0). A process may read the game's memory only
   if it is the game's ancestor (Yama), so start the session or run from the reading tool, as tools/portal.py
   does.
+
+### 1.24 The level-change lines (lvlog1)
+
+After 1.23 (a hang that left nothing to read), both port builds log the level-change chain: `bh-port: level:`
+lines, the Linux build's through `bh_port_log` (port/shim/log.c) into game.log. The clang-cl exe writes the same
+lines to its stderr, which a playgame Wine session doesn't capture: the game is started by `explorer /desktop`,
+which gives it no standard handles, so that game.log stays empty (hub1 replayed so, lvlog1; the replay harness's
+own stderr lines are lost the same way). The seams are `#if BH_LEVLOG` blocks (port/diag/bh_levlog.h: 1 under `__clang__`, `-DBH_LEVLOG=0`
+turns them off) in player.cpp, lev.cpp and frontend.cpp; each include of the header is under `#ifdef __clang__`
+(docs/clang.md: the include alone changed cl's code). They only read the game's state: the reference replays stay
+`IDENTICAL`. A few lines per level change, none per frame:
+
+| Line | Where | What it says |
+|---|---|---|
+| `vortex jump started` (or `restarted`, a second shot during one) | `FPSPlayer::VortexJump` | the target, `MapRoom.vortexChosen` (slot and name), and the door's distance |
+| `ChangeLevel(...) accepted` / `refused: ...` | `ChangeLevel(int, int)` (and the name `ChangeLevel(char *, int)` was given) | which check refused it: no such level (slot -1), a level change under way (`Game.QuitLevelTimer`, and the slot it will load), the level being quit (`Game.QuitLevelNow`), a slot without a level. A refusal like the last one (the same slot and check: `FPSPlayer::Terrain` and `MapRoomStuff::Process` retry every frame until the level goes) is counted, and the count is given with the next line |
+| `vortex jump ended ... with the level: its player freed` | `FPSPlayer::~FPSPlayer` with `VortexJumping` set | the level change (`RemoveTemporaryThings` deletes the hub's player) |
+| `vortex jump cleared ... by FPSPlayer::Initialise(N)` | `FPSPlayer::Initialise` with `VortexJumping` set | 1: `FPSPlayer::Reset`; 2: `FPSPlayer::ResetToMtx` (a respawn, a checkpoint, the debug menu). The only other place that clears it; a new player (0) is not read |
+| `portal shot ignored: ...` | `MapRoomStuff::Process`, on the frame of the shot (`MenuActivate`) | in a level's select spline but not facing its door (the dot and the 0.85 it needs; whether the shoot icon was still on screen); in the select spline of a level not open (locked, its puzzle not done); in no select spline while the caption (`NewLevelInfo`) or the shoot icon (`NewLevelPressX`) was still on screen. An ordinary shot elsewhere in the hub logs nothing |
+| `level slot N ... selected without a vortex jump` | `MapRoomStuff::Process` | no door, or a Piraka: the `Fadeout_Vortex` window, then `ChangeLevel` |
+| `LoadLevel(slot N name)` | `LoadLevel` | the level that loads (the hub too) |
+
+A driven entry of Piraka Bluff (`playgame run --linux --route`, portal1's route and approach, the Linux build):
+
+```
+bh-port: level: LoadLevel(slot 3 frontend_hub)
+bh-port: level: vortex jump started: level slot 9 Water1 (MapRoom.vortexChosen), the door 9.8 away
+bh-port: level: ChangeLevel(slot 9 Water1, 0) accepted: Game.LevelSlotToLoad 9, QuitLevelTimer 10, the fade out begins
+bh-port: level: ChangeLevel(slot 9 Water1, 0) refused: a level change is under way (Game.QuitLevelTimer 9, slot 9 Water1 to load)
+bh-port: level: ChangeLevel(slot 9 Water1, 0) refused: the level is being quit (Game.QuitLevelNow 1) (ChangeLevel's last refusal repeated 8 times)
+bh-port: level: vortex jump ended (VortexJumping 2) with the level: its player freed
+bh-port: level: LoadLevel(slot 9 Water1)
+```
+
+Piraka Bluff is slot 9, `Water1` in LevelsAvail. The same route timed, without the approach (portal1's
+`ngc-0.route`), stopped in the select spline a hair short of facing the door, and the shot did nothing:
+
+```
+bh-port: level: LoadLevel(slot 3 frontend_hub)
+bh-port: level: portal shot ignored: in level slot 9 Water1's select spline, not facing its door (0.84, needs above 0.85)
+```
+
+The three reference replays (tests/replays, the Linux build) stay `IDENTICAL` and show the same chain in their
+game.log: pad1's as above (the door 6.3 away), hub1's and whub2's each after a first shot in the select spline
+not facing the door (0.59 and 0.81), then the jump.
+
+With these lines, play7's hang (1.23) would have told its two
+readings apart: no `vortex jump started` after the shot, or a `portal shot ignored` line saying why (reading 1);
+or a jump started and no `ChangeLevel` after it, or one refused, and how the jump ended (reading 2).
 
 ## 2. Options per subsystem
 
@@ -1336,6 +1387,9 @@ L1 adds `shim/` sync.c (threads, events, waits, critical sections), file.c, dinp
 C bridge to `pc_display` and `nu_keyboard_owner` for the SDL files, compiled with the game's flags); `sdl/`
 main.c, window.c, events.c and port.h; `bhdx9/` math.c and core.c; `bink/bink.c` (moved from shim/); and
 `deps/` build.sh and run.sh (4.2, 7).
+
+lvlog1 adds `diag/bh_levlog.h`, the level-change lines (1.24): a header only, which both port builds' game files
+include (under `__clang__`, so not the matching build).
 
 ### 3.3 Builds
 

@@ -21,6 +21,11 @@ extern "C" {
 #include <string.h>
 #include <math.h>
 }
+/* The port's level-change lines (docs/linux.md 1.24). Not even included by cl: the include alone changed cl's
+ * registers in a function of frontend.cpp. */
+#ifdef __clang__
+#include "../../port/diag/bh_levlog.h"
+#endif
 
 /* game/frontend.cpp (PS2: Bionicle.ps2/frontend.cpp), part 1: PC 0x42f8d0 on. The front
  * end's rooms: the map room, the boss room, the unlock room's button walls, the shop. */
@@ -740,8 +745,20 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                             }
                         }
                         DAT_00652cbc->BlockFireTimer = DAT_00605970;
+#if BH_LEVLOG
+                        if (GamePad->MenuActivate && Facing == 0) {
+                            bh_levlog("portal shot ignored: in level slot %d %s's select spline, not facing its door (%.2f, needs above 0.85)%s",
+                                      ChosenLevelIndx, bh_levlog_name(ChosenLevelIndx),
+                                      Dir.x * DAT_00652cbc->TerrMtx().m[2][0] + (Dir.y * DAT_00652cbc->TerrMtx().m[2][1] + Dir.z * DAT_00652cbc->TerrMtx().m[2][2]),
+                                      NewLevelSelectWindowB != NULL && NewLevelSelectWindowB->active ? ", the shoot icon still on screen" : "");
+                        }
+#endif
                         if (GamePad->MenuActivate && Facing != 0) {
                             if (NewDoors == NULL || NuSpecialExistsFn(&NewDoors[ChosenZone][j]) == 0 || DAT_00652cbc->CurrentCharacterSlot >= 6) {
+#if BH_LEVLOG
+                                bh_levlog("level slot %d %s selected without a vortex jump (%s): the Fadeout_Vortex window, then ChangeLevel",
+                                          ChosenLevelIndx, bh_levlog_name(ChosenLevelIndx), Facing < 0 ? "no door" : "a Piraka (CurrentCharacterSlot 6 or more)");
+#endif
                                 // STRING: BIONICLE 0x5caaa8
                                 Win = theGuiMaker->FindWindow("Fadeout_Vortex", 1);
                                 vortexChosen = ChosenLevelIndx;
@@ -770,10 +787,24 @@ void MapRoomStuff::Process(gamepad_s *GamePad) {
                             }
                         }
                     }
+#if BH_LEVLOG
+                    else if (GamePad->MenuActivate) {
+                        bh_levlog("portal shot ignored: in level slot %d %s's select spline, the level not open (locked, or its puzzle not done)",
+                                  ChosenLevelIndx, bh_levlog_name(ChosenLevelIndx));
+                    }
+#endif
                     break;
                 }
             }
         }
+#if BH_LEVLOG
+        /* the caption and the shoot icon outlast the spline and the facing for a moment (the icon's window: Timeout 0.4) */
+        if (GamePad->MenuActivate && ChosenLevelIndx == -1 &&
+            ((NewLevelSelectWindowA != NULL && NewLevelSelectWindowA->active) || (NewLevelSelectWindowB != NULL && NewLevelSelectWindowB->active))) {
+            bh_levlog("portal shot ignored: in no level's select spline, the level's caption (NewLevelInfo %d) or shoot icon (NewLevelPressX %d) still on screen",
+                      NewLevelSelectWindowA != NULL ? (int)NewLevelSelectWindowA->active : 0, NewLevelSelectWindowB != NULL ? (int)NewLevelSelectWindowB->active : 0);
+        }
+#endif
     }
     if (ChosenZone != -1 && (ChosenZone < 6 || ChosenLevelIndx != -1) && TitleWindow != NULL && TitleWindow->active) {
         TitleWindow->Activate(0);

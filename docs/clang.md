@@ -134,6 +134,11 @@ behaviour under clang too, even where it is undefined, and say so in a comment.
   `#ifdef __clang__` lost `GUI_GetGodModeText` from the report and dropped six callers).
 - New lines move `__LINE__`: in a file that calls `NuMemAlloc`/`NuMemFree` (they pass
   `__LINE__`), don't add lines above a call, or the pushed line number changes cl's code.
+- A new `#include` can change cl's code even when the header is empty for cl: including
+  port/diag/bh_levlog.h in frontend.cpp (for cl only its include guard and two `#if`s) swapped two
+  registers in `MapRoomStuff::Initialise`, four bytes of .text, while two blank lines in its place
+  changed nothing (lvlog1, 2026-12-25). Put a port-only header's include under `#ifdef __clang__` too, and
+  check with `tools/gate.py --same-exe`.
 - Layout checks: `typedef char chk[(int)&((T *)0)->m == N ? 1 : -1]` folds in clang too, except
   through a base class that isn't at offset 0 (clang converts the null pointer to the base first,
   which stays null, so the base's offset is lost). Those use `static_assert(__builtin_offsetof(...))`

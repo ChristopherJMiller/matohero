@@ -14,7 +14,11 @@ saves anyway: BH_NO_SAVES).
 
 Each checkpoint is compared with the references (default this tree's build/smoke-ref, as smoke.py's: the
 original under Wine) by smoke.check(); OUT gets the screenshots, steps.log, results.txt and
-cmp/NAME.png (Linux left, reference right).  Exit status 0 = all pass.
+cmp/NAME.png (Linux left, reference right).  Exit status 0 = all pass, 1 = a failure, 2 = refused before
+starting anything: the references are missing (each checkpoint's and the boot's screens: boot-*.png), so the
+boot could not find its screens and every checkpoint would fail.  They are the main tree's build/smoke-ref
+(`tools/smoke.py --original --update-ref`); a workspace links it (`tools/workspace.py create`, or
+`tools/workspace.py link-ref` for an older one), or give --ref DIR.
 """
 import argparse
 import json
@@ -110,15 +114,44 @@ def compare_images(out, names):
             smoke.im(a, b, "-resize", "512x384!", "+append", os.path.join(out, "cmp", name + ".png"))
 
 
+def missing_refs(refdir):
+    """The references smoke.py's route needs (the screenshots `smoke.py --update-ref` writes) not in refdir."""
+    names = list(smoke.CHECKPOINTS) + ["boot-" + k for k in smoke.BOOT_DARK]
+    return [n + ".png" for n in names if not os.path.isfile(os.path.join(refdir, n + ".png"))]
+
+
+def refs_hint(refdir):
+    """How to get the references: the main tree's build/smoke-ref when it has them (linked into a workspace by
+    tools/workspace.py), else how they are made."""
+    r = subprocess.run(["git", "-C", HERE, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                       capture_output=True, text=True)
+    main = os.path.dirname(r.stdout.strip()) if r.returncode == 0 else None
+    path = os.path.join(main, "build", "smoke-ref") if main else None
+    if path and os.path.realpath(path) != os.path.realpath(refdir) and os.path.isdir(path) and not missing_refs(path):
+        hint = "give --ref %s (the main tree's)" % path
+        if os.path.realpath(main) != os.path.realpath(smoke.BASE):  # a worktree
+            hint += ", or link it into this workspace: tools/workspace.py link-ref"
+        return hint
+    return ("give --ref DIR with the original's screenshots (the main tree's build/smoke-ref, made under Wine by "
+            "tools/smoke.py --original --update-ref)")
+
+
 def main():
     global REFDIR
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--exe", help="default: this tree's build-linux/bionicle")
     ap.add_argument("--out", default=os.path.join(smoke.BASE, "build/smoke-linux"))
-    ap.add_argument("--ref", default=smoke.REFDIR, help="default: this tree's build/smoke-ref (smoke.py's)")
+    ap.add_argument("--ref", default=smoke.REFDIR, help="default: this tree's build/smoke-ref (smoke.py's; in a "
+                    "workspace a link to the main tree's). Missing references: refused at once (exit 2)")
     ap.add_argument("--wait", action="store_true", help="queue for the Linux session lock")
     a = ap.parse_args()
     REFDIR = smoke.REFDIR = os.path.abspath(a.ref)
+    missing = missing_refs(REFDIR)
+    if missing:  # refuse at once: without them the boot can't tell its screens apart and every checkpoint fails
+        print("smoke_linux.py: refused: %d of the route's %d references missing in %s (%s): %s" % (
+            len(missing), len(smoke.CHECKPOINTS) + len(smoke.BOOT_DARK), REFDIR,
+            ", ".join(missing[:4]) + (", ..." if len(missing) > 4 else ""), refs_hint(REFDIR)), file=sys.stderr)
+        return 2
     out = os.path.abspath(a.out)
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
