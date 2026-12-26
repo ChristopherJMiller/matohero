@@ -166,6 +166,15 @@ typedef struct nuanimtime_s {
 void buildBitCountTable(void);
 void NuAnimInit(int max_joints, VARIPTR *buff, VARIPTR buffend);
 NUANIMDATA2 *NuAnimData2FixPtrs(NUANIMDATA2 *animdata, int address_offset, int RelocateFlag);
+#ifdef __clang__
+/* The port builds' version 2 animations are converted (nuanim.c, docs/64bit.md 5): where NuAnimData2FixPtrs puts
+ * them until NuAnimData2ConvertEnd (buff NULL: the heap), and the file they are checked in (BH_DAT_CHECK). */
+void NuAnimData2ConvertBegin(VARIPTR *buff, VARIPTR *end, const void *file, int fsize, const char *name);
+void NuAnimData2ConvertEnd(void);
+/* NuAnimData2FixPtrs (RelocateFlag 0) for animdata already moved to where it is, its version 2 pointers delta from
+ * the exporter's (a delta that need not fit an int: port/loaders/cutscene.c). */
+NUANIMDATA2 *NuAnimData2FixPtrsDelta(void *animdata, bh_intptr_t delta, const char *name);
+#endif
 void NuAnimDataCalcTime(NUANIMDATA *animdata, float time, NUANIMTIME *atime);
 void NuAnimData2CalcTime(NUANIMDATA2 *animdata, float time, NUANIMTIME *atime);
 float NuAnimCurveCalcVal2(NUANIMCURVE *animcurve, NUANIMTIME *atime);

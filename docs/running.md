@@ -493,10 +493,13 @@ tools/playgame stop --linux
   N/s`); the hub runs at 17-37 frames a second on lavapipe on a 12-core test machine (the menus' and
   movies' lines count their own loops).
 - **The loaders' check:** with `BH_DAT_CHECK=FILE` (passed through like the rest of the
-  environment) the port builds check each `.dat` index they open, each font, each native texture and
-  each 'ANI4' animation against the original's in-place load and append a dump of it to FILE, each
+  environment) the port builds check each `.dat` index they open, each font, each native texture,
+  each 'ANI4' animation (`A`) and version 2 animation (`B`), each scene's pointer blocks (`K`, `D`, `P`),
+  each light set (`R`) and each cutscene (`U`) against the original's in-place load and append a dump of it to FILE, each
   ending `OK` or `FAIL`, and list every file the game opens or loads whole (`O`, `L`; docs/64bit.md
-  5, step 5).
+  5, step 5). With `BH_DAT_CHECK_LOAD=KINDS` too (`bsa`, `rtl`, `cu2`, separated by commas) the game
+  loads every file of those kinds in bionicle.dat through its loaders once the dat is open (`cu2`: the
+  `.cu2` files and every cutscene_cu2.pak's items), checking each, and exits: a test mode (`tools/playgame run --linux` passes it through).
 - **Timeline (idle machine):** the long Eidos/TT logo (57 s; Return skips it only in a window
   counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s; in `Movies/` since route1, as under Wine; the port also
   looks in `Movies/files_EFIGSD`, where older extractions left it), the legal screen, then the title

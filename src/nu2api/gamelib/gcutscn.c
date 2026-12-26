@@ -9,6 +9,9 @@
 #include "nuthread.h"
 #include "nuvec.h"
 #include "nustring.h"
+#ifdef __clang__
+#include "../../../port/loaders/bh_loaders.h"
+#endif
 #include "nutexanim.h"
 #include "nutrig.h"
 #include "nuvu0.h"
@@ -2710,6 +2713,23 @@ static void instNuGCutRigidSysRender(instNUGCUTSCENE *icutscene, float current_f
     }
 }
 
+#ifdef __clang__
+/* NuGCutSceneFixPtrs with the cutscene's version 2 animations (its characters' face animations; the others are
+ * 'ANI4') converted into buff, after skip bytes from it (the file, when it was loaded there), and checked against
+ * the file (nuanim.c's NuAnimData2Convert, docs/64bit.md 5); returns the bytes they took. A streamed cutscene keeps
+ * its stream buffers there, so its go to the heap (no shipped cutscene streams). */
+static int GCutSceneFixPtrsIn(NUGCUTSCENE *cutscene, int anim_address_offset, VARIPTR *buff, VARIPTR *endbuff, int skip,
+                              char *fname, int streams) {
+    VARIPTR conv;
+
+    conv.intaddr = buff->intaddr + skip;
+    NuAnimData2ConvertBegin(streams ? NULL : &conv, endbuff, cutscene, cutscene->FileSize, fname);
+    NuGCutSceneFixPtrs(cutscene, anim_address_offset, 0);
+    NuAnimData2ConvertEnd();
+    return streams ? 0 : (int)(conv.intaddr - (buff->intaddr + skip));
+}
+#endif
+
 /* Loads a cutscene file into buff and fixes it up. A streamed one keeps only its header
  * here and gets its stream buffers and filename after it. */
 // FUNCTION: BIONICLE 0x561750
@@ -2717,6 +2737,9 @@ NUGCUTSCENE *NuGCutSceneLoad(char *fname, VARIPTR *buff, VARIPTR *endbuff, int s
     char filename[1024];
     NUGCUTSCENE *cutscene;
     int fsize;
+#ifdef __clang__
+    int extra;
+#endif
     int anim_address_offset;
     char *copyfilename;
     VARIPTR vp;
@@ -2730,12 +2753,25 @@ NUGCUTSCENE *NuGCutSceneLoad(char *fname, VARIPTR *buff, VARIPTR *endbuff, int s
         return NULL;
     }
     cutscene = buff->voidptr;
+#ifdef __clang__
+    /* the port builds' converting loader (port/loaders/cutscene.c, docs/64bit.md 5): the structs after the file,
+     * the file not written; a cutscene that streams (none shipped) keeps the in-place load */
+    if (cutscene->version >= 10 && !(bh_cutscene_streams(cutscene) && !streamed_load) && !bh_cutscene_inplace) {
+        buff->intaddr += fsize;
+        return bh_cutscene_load(fname, cutscene, fsize, buff, endbuff);
+    }
+#endif
     if (cutscene->version >= 10) {
         cutscene->address_offset = (int)cutscene - cutscene->address_offset;
         cutscene->FileSize = fsize;
         anim_address_offset = cutscene->anim_address_offset = (int)cutscene - cutscene->anim_address_offset;
         if (!cutscene->preload) {
+#ifdef __clang__
+            extra = GCutSceneFixPtrsIn(cutscene, anim_address_offset, buff, endbuff, fsize, fname,
+                                       cutscene->is_streaming && !streamed_load);
+#else
             NuGCutSceneFixPtrs(cutscene, anim_address_offset, 0);
+#endif
             if (cutscene->is_streaming && !streamed_load) {
                 vp.intaddr = buff->intaddr + cutscene->header_size;
                 cutscene->streambuff[0] = (unsigned char *)((vp.intaddr + 0xf) & ~0xf);
@@ -2752,6 +2788,9 @@ NUGCUTSCENE *NuGCutSceneLoad(char *fname, VARIPTR *buff, VARIPTR *endbuff, int s
                 cutscene->filename = copyfilename;
             } else {
                 buff->intaddr += fsize;
+#ifdef __clang__
+                buff->intaddr += extra;
+#endif
             }
         } else {
             NuGCutSceneFixPtrs(cutscene, 0, 0);
@@ -2810,6 +2849,13 @@ NUGCUTSCENE *NuGCutSceneLoadAddr(char *fname, void *data, int fsize, VARIPTR *bu
     int anim_address_offset;
 
     cutscene = data;
+#ifdef __clang__
+    /* the port builds' converting loader (port/loaders/cutscene.c, docs/64bit.md 5); the in-place load below for
+     * its check's copy */
+    if (cutscene->version >= 10 && !bh_cutscene_inplace) {
+        return bh_cutscene_load(fname, data, fsize, buff, endbuff);
+    }
+#endif
     if (cutscene->version >= 10) {
         cutscene->FileSize = fsize;
         cutscene->address_offset = (int)cutscene - cutscene->address_offset;
@@ -2817,7 +2863,11 @@ NUGCUTSCENE *NuGCutSceneLoadAddr(char *fname, void *data, int fsize, VARIPTR *bu
         if (cutscene->preload) {
             NuGCutSceneFixPtrs(cutscene, 0, 0);
         } else {
+#ifdef __clang__
+            buff->intaddr += GCutSceneFixPtrsIn(cutscene, anim_address_offset, buff, endbuff, 0, fname, 0);
+#else
             NuGCutSceneFixPtrs(cutscene, anim_address_offset, 0);
+#endif
         }
         NuGCutSceneRemapFocusIdToLocaterNum(cutscene, buff);
         cutscene->address_offset = 0;

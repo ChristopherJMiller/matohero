@@ -48,7 +48,7 @@ src/gameapi/rtl/rtl.c	6	5
 src/gameapi/vfx/vfx_ed.c	3	3
 src/gameapi/vfx/vfx_sys.c	7	4
 src/nu2api/gamelib/gcutscn.c	53	37
-src/nu2api/nu3d/nuanim.c	20	12
+src/nu2api/nu3d/nuanim.c	19	11
 src/nu2api/nu3d/nuanimv3.c	3	2
 src/nu2api/nu3d/nudlist.c	2	2
 src/nu2api/nu3d/nugscn_gen.c	1	1

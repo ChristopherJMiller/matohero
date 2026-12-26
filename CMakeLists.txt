@@ -223,6 +223,16 @@ if(BH_TEST_AIDS)
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_testaids>")
 endif()
 
+# The converting loaders that need the game's C++ headers (port/loaders, docs/64bit.md 5): the game's flags and
+# include path.
+add_library(bh_loaders OBJECT port/loaders/sceneblocks.cpp port/loaders/checkload.c
+            port/loaders/cutscene.c)
+add_dependencies(bh_loaders bh_gen)
+target_include_directories(bh_loaders PRIVATE ${bh_game_INCLUDES})
+target_compile_options(bh_loaders PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"
+                       ${BH_CLANG_FLAGS})
+list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_loaders>")
+
 # The port's diagnostic lines on stderr and in BH_LOG_FILE (port/diag/diag.c, the C library only): the level-change
 # lines, the replay harness's, the test aids' and the plugin host's call it.
 add_library(bh_diag OBJECT port/diag/diag.c)

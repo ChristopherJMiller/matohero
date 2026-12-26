@@ -159,14 +159,14 @@ load before any x86_64 build exists.
 |---|---|---|---|---|
 | bionicle.dat index | `NuDatOpenEx` nufile.c:1186 | `NUDFNODE` nufile.h:79 (8: `txt` @4); `NUDATFINFO` (16, ints only) | offset into the leaf names, `+= hdr.s8` at :1242 | (b): 1 field, 2 uses (`NuDatFileFindTree`) |
 | every `.pak` (ai, cutscenes, GUI, characters) | `NuFilePakLoadKey` nufilepak.c:51, `GetItems` :120 | `NUFILEPAKITEM` nufilepak.h:37 (0x1c: `PreMove` @0x14, `PostMove` @0x18, function pointers never used) | (unused) | (b): declare them `uint32_t`; headers are all `u32` |
-| pointer blocks | `NuPtrBlockRead` nuptrblock.c:11 (no NULLs), `NuPtrBlockFix` :31 | the scene's TREE, BOXT, OCLU, ABSP, NKDT, DYNO, DNO2 blocks (nugscn.c:1518-1536), ANI5, `.fnt` | self-relative slots, `*slot += (u32)slot` | (b): self-relative `int32_t` with accessors; the blocks' own types (octree, kd-trees, dyno) not read |
-| animations (ANI3/4/5, version 2; `.bsa`) | `NuAnimData2LoadBuffEx` nuanim.c:767, `NuAnimData2Fixup` :737, `NuAnimData2FixPtrs` :60 (`NUANIM_RELOC`), `ANI_FixUpAddrs` nuanimv3.c:536 | `ANI3_ANIMHEADER` nuanimv3.h:16 (0x3c: 7, among data), `NUANIMDATAHDR` nuanim.h:149 (0xc: 1), `NUANIMDATA2` nuanim.h:137 (0x18: 3), `NUANIMCURVE2` (4: a float/pointer union in an array), `NUANIMCURVEDATA` (0xc: 3) | header-relative (ANI4), slot-relative (ANI5), absolute + delta (ANI3, v2; nuanim.c:758 writes `(int)ptr` back) | (b): 5 structs, about 15 fields; the curve array can't widen in place |
+| pointer blocks | `NuPtrBlockRead` nuptrblock.c:11 (no NULLs), `NuPtrBlockFix` :31 | the scene's TREE, BOXT, OCLU, ABSP, NKDT, DYNO, DNO2 blocks (nugscn.c:1518-1536), ANI5, `.fnt` | self-relative slots, `*slot += (u32)slot` | (a) for NKDT and DNO2, the two the game reads (s64e, section 5); the other five kept as the file has them, unfixed; `.fnt` converted (s64d); no ANI5 in the data |
+| animations (ANI3/4/5, version 2; `.bsa`) | `NuAnimData2LoadBuffEx` nuanim.c:767, `NuAnimData2Fixup` :737, `NuAnimData2FixPtrs` :60 (`NUANIM_RELOC`), `ANI_FixUpAddrs` nuanimv3.c:536 | `ANI3_ANIMHEADER` nuanimv3.h:16 (0x3c: 7, among data), `NUANIMDATAHDR` nuanim.h:149 (0xc: 1), `NUANIMDATA2` nuanim.h:137 (0x18: 3), `NUANIMCURVE2` (4: a float/pointer union in an array), `NUANIMCURVEDATA` (0xc: 3) | header-relative (ANI4), slot-relative (ANI5), absolute + delta (ANI3, v2; nuanim.c:758 writes `(int)ptr` back) | 'ANI4' (b) (s64d); version 2 (a) (s64e): the curve array can't widen in place |
 | objects `.ghg`/`.ghp` (also every character pak's model) | `NuGHGLoad` nuhgobj.c:657, `NuGHGFixup` :448, `NuGHGFixupGobj` :290; header read as `int f[]` | `NUMTL` numtl.h:100 (0x214: 9, and `shader` an `int` holding a pointer, numtl.c:953), `NUJOINTDATA` (0x60), `NUPOINTOFINTEREST` (0x50), `NULAYERDATA` (0x14: 5, plus `gobjs[]` slot arrays), `NUGOBJ` (0x70), `NUGEOM` (0x98: 5, `int vbufs[]` get D3D pointers :380), `NUGEOMPRIM` (0x50), `NUBLENDGEOMPC` (0x14), `NUFACEONGEOM` (0x1c), collision headers, `NUTEXANIM` (0x20), `NUSHADOWDATA`, `NUSHADOWMESH`; texture and buffer tables reused as `void *[]` | offsets from the file start; blend geometry self-relative; materials by index | (a): about 13 structs, 45 pointer fields |
 | scenes `.gsc`/`.nup` | `NuGScnLoad` nugscn.c:455, `NuGScnLoadFix` :1415 dispatching blocks; `FIXUP` :110; `FixDisplayScene` :870; the `Read*Set` index fix-ups | display scene: `NUDISPLAYSCENE` (0x90: 25), `NUDISPLAYLISTITEM` (0x10, walked `tag++`), `NUGEOMCALLPC`, `NUGEOMDLSET`, `NUCLIPOBJECT`, `NUSPECIALOBJECT` (0xd0), `NUSORTPRI`, `NUDISPLAYLIST`, `NURNDRSTATE`, `NUGLOBALRNDRSTATE` (run-time caches); objects: `NUGEOM` (0x98, a hard-coded seek :627), `NUGEOMPRIM`, `NUFACEONGEOM`, `NUGEOMVBSET` (`u32 vb[]` get D3D pointers :1387-1400), `NUMTL`, `NUINSTANCE` (0x50), `NUSPECIAL` (written over `NUFSPECIAL`, 0x4c over 0x50: 0x58 on x86_64 overruns, :1283), `NUTEXANIM`, `NUROOM`/`NUPORTAL` (indices), the ALIB tree (4 structs), ALA3 and BINH slot arrays | self-relative (`FIXUP`), indices, positions in the file (`NuMemFileAddr`) | (a) for all but rooms and portals ((b), 4 fields, ~21 uses): about 26 types, 100 fields |
 | fonts `.fnt`, `.qfn`, the built-in `sysfont` (nuqfnt.c:38) | `NuQFntRead` nuqfnt.c:474, `NuQFntReadBuffer` :457 (a `void *header[2]`), `NuQFntLoadPtr` :654, `RemapAddr` :648 | `VUFNT` nuqfnt.h:59 (0x4c: 9) | pointer block; offsets from the file start (`.qfn`) | (a): 2 structs; the block's top table as `int32` |
 | textures in paks (GUI `.pnt`, fonts) | `NuTexCreateNative` nutex.c:193 via GuiMaker.cpp:441-454 | `NUTEX` nutex.h:37 laid over the 0x80-byte header: the DDS size is read through `int *pal` @0x14 | size in a pointer slot | (b): read the `int32` at 0x14 |
-| cutscenes `.cu2` (loose or in cutscene_cu2.pak) | `NuGCutSceneLoad` gcutscn.c:2716, `NuGCutSceneLoadAddr` :2808; `NuGCutSceneFixPtrs` :2270 (camera, locator, rigid, character, trigger walkers, `StateAnimFixPtrs` :1817); later `NuGCutSceneFixUp` :1836 with `NuGCutLocatorSysFixUp` :912, `NuGCutRigidSysFixUp` :1079, `NuGCutTriggerSysFixUp` :1748 | 12 types in gcutscn.h, 42 pointer fields: `NUGCUTSCENE` (0x70), `NUSTATEANIM`, `NUGCUTCAMSYS`, `NUGCUTLOCATORSYS`, `NUGCUTLOCATOR` (0x64), `NUGCUTLOCATORTYPE`, `NUGCUTRIGIDSYS`, `NUGCUTRIGID` (0x5c), `NUGCUTCHARSYS`, `NUGCUTCHAR` (0x64), `NUGCUTTRIGGERSYS`, `NUGCUTTRIGGER`, plus embedded `NUANIMDATA2` | exporter addresses + `address_offset` (an `int` holding `(int)cutscene - stored`, :2734); names as name-table indices; locators as indices | (a): the game writes real pointers into them afterwards (`NUGCUTCHAR.name`, `.face_anim`, cutscn.cpp:2303-2347; specials, characters, gscene), `copyAnims` (:367) moves pointers between buffers with different bases, and the delta doesn't fit an `int`; the stream buffers' layout has to be redone |
-| light sets `.rtl` | `rtlLoadSet` rtl.c:681 (versions 2 and 3 upgraded in place) | `RTL` rtl.h:84 (0x8c: `owner_array` @0x7c, overwritten at :728), in `RTLSET` (20356 bytes) | a stale editor pointer | (b): 1 field, ~5 uses; the editor's raw save keeps working |
+| cutscenes `.cu2` (loose or in cutscene_cu2.pak) | `NuGCutSceneLoad` gcutscn.c:2716, `NuGCutSceneLoadAddr` :2808; `NuGCutSceneFixPtrs` :2270 (camera, locator, rigid, character, trigger walkers, `StateAnimFixPtrs` :1817); later `NuGCutSceneFixUp` :1836 with `NuGCutLocatorSysFixUp` :912, `NuGCutRigidSysFixUp` :1079, `NuGCutTriggerSysFixUp` :1748 | 12 types in gcutscn.h, 42 pointer fields: `NUGCUTSCENE` (0x70), `NUSTATEANIM`, `NUGCUTCAMSYS`, `NUGCUTLOCATORSYS`, `NUGCUTLOCATOR` (0x64), `NUGCUTLOCATORTYPE`, `NUGCUTRIGIDSYS`, `NUGCUTRIGID` (0x5c), `NUGCUTCHARSYS`, `NUGCUTCHAR` (0x64), `NUGCUTTRIGGERSYS`, `NUGCUTTRIGGER`, plus embedded `NUANIMDATA2` | exporter addresses + `address_offset` (an `int` holding `(int)cutscene - stored`, :2734); names as name-table indices; locators as indices | (a): the game writes real pointers into them afterwards (`NUGCUTCHAR.name`, `.face_anim`, cutscn.cpp:2303-2347; specials, characters, gscene), `copyAnims` (:367) moves pointers between buffers with different bases, and the delta doesn't fit an `int`; the stream buffers' layout has to be redone. s64e: (a) for every cutscene that doesn't stream (port/loaders/cutscene.c; none shipped streams), section 5 |
+| light sets `.rtl` | `rtlLoadSet` rtl.c:681 (versions 2 and 3 upgraded in place) | `RTL` rtl.h:84 (0x8c: `owner_array` @0x7c, overwritten at :728), in `RTLSET` (20356 bytes) | a stale editor pointer | (a) (s64e): the file loaded after the set and copied in light by light, as the editor copies `RTL` by value |
 | editor splines `.led` | `SplineEditor::ReadSplines` edspline.cpp:366 (`ReadBuffer` edbase.cpp:74 points at the file when not editing) | `EdBSpline` edspline.h:23 (60: `knots` @0x20, overwritten :388) | a stale editor pointer | (a): 1 struct; the `.job` path already allocates |
 
 Portable already: AI data (`AISysLoadPakFile` aisys.c:3135, `AIPathSysLoad` :262: field by field,
@@ -175,8 +175,8 @@ sound headers (`DWORD`s: correct once `DWORD` is 4 bytes, 3.4), the pad recordin
 pointers), `Mappings.dat` (`PC_INPUT_CONFIG`, no pointers), and every text format (creature data,
 `.cha`, the config, scripts, string banks, texture-animation configs, nuconfig.txt).
 
-Not checked: the types inside the scene's pointer blocks (octree, box tree, occlusion, the two
-kd-trees, dyno), the NUTRIGGERSYS and cutscene stream-chunk loaders (not in src/ yet), and which of
+Not checked: the types inside the scene's pointer blocks nothing reads (octree, box tree, occlusion,
+the BSP kd-tree, the old dyno block; s64e found none of the first four in bionicle.dat), the NUTRIGGERSYS and cutscene stream-chunk loaders (not in src/ yet), and which of
 `.led` and `.job` the shipped data still uses. (The animations were checked in s64d: every `.an3` is
 'ANI4', 'ANI4' headers also sit in the paks, scenes and cutscenes, the `.bsa` files are version 2, and
 neither 'ANI3' nor 'ANI5' occurs in bionicle.dat; section 5.)
@@ -774,6 +774,9 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 4j, `Creature::TerrCharMem` the `TerrainCharacter` itself in the port builds (scan64 rawoff-port: 15 to 14; rawaddr-port: 97 to 87) | s64d | 583 | 408 | 72 | 6 + 36 | 0 |
 | 5b, the fonts (sysfont, `.qfn`) by converting loaders; the native textures' size by name; the check's file list | s64d | 582 | 407 | 72 | 6 + 36 | 0 |
 | 5c, the 'ANI4' animations' arrays as offsets from the header (`ANI3_PTR`) | s64d | 570 | 401 | 72 | 6 + 36 | 0 |
+| 5d, the scenes' pointer blocks the game reads (NKDT, DNO2) and the light sets (`.rtl`) by converting loaders | s64e | 570 | 401 | 72 | 6 + 36 | 0 |
+| 5e, the version 2 animations (`.bsa`, the cutscenes' face animations) by a converting loader; `BH_DAT_CHECK_LOAD` | s64e | 569 | 400 | 72 | 6 + 36 | 0 |
+| 5f, the cutscenes (versions 0x204, 0x205) by a converting loader | s64e | 569 | 400 | 72 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -880,11 +883,141 @@ scene and objects with their anims), the one piece of it that is (b).
 - Checked on i686 (s64d): in the three reference replays (`IDENTICAL`) 1,059 to 1,061 headers are fixed
   up, all `OK` and all against their own address, each one of the headers an independent parse of
   bionicle.dat finds; no cutscene header was rebased in these runs, so that branch is checked by
-  reading only.
+  reading only (s64e: it is unreachable from src/, step 5e).
 - The three steps together: the Linux build passes the smoke route with `BH_DAT_CHECK` set (18 of 18
   checkpoints; its fonts, texture and 539 anims `OK`), the clang-cl exe the Wine smoke (`tools/smoke.py
   --exe`, 18 of 18), and the reference replays stay `IDENTICAL` after the fonts and after the anims
   (s64d; `TerrCharMem` leaves every Linux object byte-identical).
+
+**Step 5 continued: the front end's scenes and light sets** (s64e, 2026-12-26), section 5's next group (the
+front end: frontend_hub.nup, MapRoom.nup and misc/things.nup, with their light sets; the editor's `.job`
+streams are read field by field and portable already, 2.2). The new loaders that need the game's C++ headers
+live in port/loaders/ (an object library of the two port builds, `bh_loaders`; bh_loaders.h declares them).
+
+- What the data holds (bionicle.dat read): the scenes' pointer blocks are DNO2 in 76 `.nup` files (68 at
+  version 9, 8 at version 8), NKDT in 40 (38 at version 3, 2 at version 2) and DYNO in 36; no scene holds a
+  TREE, BOXT, OCLU or ABSP block. For every version 9 DNO2 and every NKDT the block's table lists exactly the
+  struct's pointer fields and its arrays' entries'. The front end's three scenes hold a DNO2 each,
+  frontend_hub.nup also an NKDT. The light sets: 33 `.rtl` files at version 5 (20356 bytes), 6 at version 4,
+  2 at version 3.
+- Who reads the blocks: NKDT is the terrain's kd-tree (`DynoScene::LoadTerrainFromGscene`: the `KdTerrain`
+  constructor copies its fields), DNO2 the physics set (`LoadFromDynoBlock2`, `LoadPlatforms`, `CreateShape`
+  and the `Platform` and `ConvexMesh` constructors, which keep pointers into its arrays). Nothing reads the
+  other five.
+- The scenes' blocks (port/loaders/sceneblocks.cpp, called from `NuGScnLoadFix`'s `GSCN_BLOCK_*` seams in
+  nugscn.c; (a)): NKDT gives a `KdTerrainDescriptor` of the port builds' own, its four arrays (vertices,
+  quads, nodes, buckets) where the file has them; DNO2 a `DynoSetData` with new arrays of bodies (a name
+  each), platforms (vertices, indices) and convex meshes (vertices, polygons, indices), the constraints,
+  geoms and transforms where the file has them. Both come from the scene's buffer
+  (`NuGScnBufferAllocAligned`), so the scene's later allocations sit higher by their size. Each pointer is
+  the one the original's `NuPtrBlockRead` gives: a slot the table lists is its own address plus the offset
+  it holds (a 0 too, as in place: the original has no NULL check), one it doesn't list keeps its value. The
+  five blocks nothing reads are kept as the file has them, unfixed (a `P` line under the check).
+- A version 8 DNO2 (the 8 in levels\testarea\cutscene_assets, which no route loads) has an older header:
+  its table also lists four slots past the version 9 fields, its counts are all 0, `LoadPlatforms` reads
+  only `NumPlatforms` there and `LoadFromDynoBlock2` needs version 9; those four stay unconverted and the
+  check says so (`an older layout: the others unread`) without failing.
+- The light sets (rtl.c's `RtlLoadFile`, (a)): `RTL.owner_array`, a stale editor pointer `rtlLoadSet`
+  overwrites, is the one pointer in a light (at 0x7c of the file's 0x8c). The port builds load the file
+  after the set (16-aligned), upgrade versions 2 and 3 on the file's bytes as the original does in the set
+  (version 2's fog defaults, the fogs moved after light 127, lights 64 to 127 cleared), then copy it in
+  light by light (the 0x7c bytes before `owner_array`) and the fogs after. The editor copies `RTL` by value
+  (clipboard, undo), so a self-relative field was not an option. The file goes after the set in the caller's
+  buffer when that has room for a whole one (20356 bytes; the original needs only the set), else into a
+  heap block freed after the copy, with a line on stderr; on i686 the set is the original's byte for byte.
+- The check, `BH_DAT_CHECK`: `K` and `D` lines give each block's numbers and pointers (offsets from the
+  block, `raw` for a slot the table doesn't list) and its arrays' entries; on i686 each is compared with the
+  original's `NuPtrBlockRead` of a copy of the block, and the slots converted must be the table's. `R` lines
+  give each set's lights and fogs in use, compared with the original's load of a copy of the file.
+- Checked on i686 (s64e): the three reference replays stay `IDENTICAL` with the check on, 0 `FAIL`; they
+  load 6 DNO2 blocks (frontend_hub, MapRoom, things, the two toy material scenes, and water1 in hub1 and
+  pad1) and 2 NKDT blocks (frontend_hub, water1), all `OK` and each the same as an independent parse of the
+  scene in bionicle.dat, and 2 light sets (frontend_hub.rtl, 65 lights; water1.rtl, 35), `OK` and the same
+  as an independent parse of the file.
+
+**Step 5 continued: the version 2 animations** (s64e, 2026-12-26), the `.bsa` files and the cutscenes'.
+
+- What the data holds: all 160 `.bsa` files are version 2 (an `NUANIMDATAHDR`, its `animdata` at file
+  offset 0x10), loaded by charbase.cpp (a character's `anims[n].bsa`) and cutscn.cpp (a cutscene
+  character's face animation, `name.bsa` beside the cutscene). Version 2 data also sits in the cutscenes:
+  97 of their characters' face animations (the cutscenes' other 22,631 animations are 'ANI4'), fixed up by
+  `NuAnimData2FixPtrs`.
+- The converter (nuanim.c's `NuAnimData2Convert`, (a): the curve array mixes floats and pointers and can't
+  widen in place): a `NUANIMDATA2` of the port builds' own, its curve array (a float or a pointer each) and
+  each flagged curve's `NUANIMCURVEDATA`, with the pointers the original's relocation gives (NULL kept);
+  the flags and each curve's mask, key index and key arrays stay where the file has them, and the file is
+  not written. `NuAnimData2Fixup` converts the header's `animdata` (`NuAnimData2FixFile`; the header's
+  first 12 bytes keep their offsets on every target, the 4 before the data unused), and
+  `NuAnimData2FixPtrs`' version 2 branch converts (its 'ANI4' branch is s64d's). The memory comes from the
+  loader's buffer after the file: `NuAnimData2LoadBuffEx`'s, or the cutscene's (gcutscn.c's
+  `GCutSceneFixPtrsIn` around `NuGCutSceneFixPtrs` in `NuGCutSceneLoad` and `NuGCutSceneLoadAddr`, which
+  then move the buffer past it); elsewhere (a streamed cutscene, none shipped; versions before 10, none
+  shipped) from the heap, with a message on stderr if a buffer is full.
+- The check, `BH_DAT_CHECK`: a `B` line for each animation's numbers, flags and curves flagged, one per
+  curve (`mask`, `ixs`, `keys` as offsets in the file, or the constant), and its size; on i686 each is
+  compared with the original's relocation of a copy of the file.
+- `BH_DAT_CHECK_LOAD=KINDS` (port/loaders/checkload.c; docs/running.md): with `BH_DAT_CHECK` set too, the
+  port builds load every file of the kinds named (`bsa`, `rtl`, `cu2`) from bionicle.dat, once the dat is
+  set (`NuDatSet`), each through the game's loader into a buffer of their own with the check on, then
+  exit; a test mode for the kinds that hardly any route reaches (the reference replays load no `.bsa`, and
+  of the 2,351 cutscenes only the front end's, water1's and misc\goldtemp.cu2).
+- `ANI_FixUpAddrs`' rebased branch (s64d's `A rebased`): every caller of `NuGCutSceneFixPtrs` in src/
+  passes `RelocateFlag` 0, so a cutscene's 'ANI4' headers are fixed against their own address
+  (`NuAnimData2FixPtrs` moves the pointer, then fixes the header against itself); the rebased branch
+  would take `RelocateFlag` 1, which nothing in src/ passes (the stream-chunk loader, not in src/, may;
+  no shipped cutscene streams).
+- Checked on i686 (s64e): `BH_DAT_CHECK_LOAD=bsa,rtl,cu2` loads all 160 `.bsa` files, each `OK` and the
+  same as an independent parse; all 41 light sets (`R`), each `OK` and the same as an independent parse of
+  the file (versions 3, 4 and 5); and all 2,351 cutscenes (1,342 `.cu2` files and 1,009 items of the 32
+  cutscene_cu2.pak files) through `NuGCutSceneLoad` and `NuGCutSceneLoadAddr`: their 97 version 2
+  animations `OK` and the same as the parse, from the cutscene's buffer (none from the heap), and their
+  22,631 'ANI4' headers `OK`, all `A file`, the same multiset as the parse's. The reference replays stay
+  `IDENTICAL` (with step 5f's build).
+
+**Step 5 continued: the cutscenes** (s64e, 2026-12-26), versions 0x204 and 0x205 (version 10 on: the first
+branch of `NuGCutSceneLoad` and all of `NuGCutSceneLoadAddr`).
+
+- What the data holds (bionicle.dat read): 2,351 cutscenes, 1,342 `.cu2` files and 1,009 items of the 32
+  cutscene_cu2.pak files (cutscn.cpp loads a level's from its pak with `NuGCutSceneLoadAddr`); 732 at
+  version 0x204 and 1,619 at 0x205; 4 preloaded, none streamed (`is_streaming`), so the stream buffers,
+  `copyAnims` and the chunk loader (not in src/) are never used by the shipped data. Their animations:
+  22,631 'ANI4' headers and 97 version 2 (step 5e). In a version 0x204 file the camera system ends before
+  `camanim2` (read from version 5 on), so the bytes there are the next struct's.
+- The converter (port/loaders/cutscene.c, `bh_cutscene_convert`, (a); `bh_cutscene_load` adds
+  `NuGCutSceneRemapFocusIdToLocaterNum` and the check, and is the port builds' `NuGCutSceneLoadAddr` and
+  `NuGCutSceneLoad` for a cutscene that doesn't stream): reading the file's fields at cl's
+  i686 offsets, it fills the structs that hold pointers (`NUGCUTSCENE`, the camera, locator, rigid,
+  character and trigger systems, their locators, locator types, rigids, characters and triggers, and
+  every `NUSTATEANIM`) from the buffer after the file, with the pointers `NuGCutSceneFixPtrs` gives: the
+  systems by `address_offset`, names as 1-based indices into the name table, the animations through
+  `NuAnimData2FixPtrsDelta` (nuanim.c: `NuAnimData2FixPtrs` for a pointer already moved, with a delta
+  that need not fit an `int`), the triggers' state animations by `address_offset` and the others by
+  `anim_address_offset`, a preloaded cutscene's animations left as the file has them. The arrays without
+  pointers (cameras, the characters' extras, the box, the names, the state animations' frames and states,
+  the animations' data) stay in the file, which is not written; fields the fix-up leaves alone (the
+  specials, characters, rigids' and characters' locators, stream buffers) keep the file's value.
+- The converted structs take room in the caller's buffer (the level's cutscene memory) that the
+  original doesn't need: a median 644 bytes a cutscene, at most 8,024; 2.56 MB over all 2,351, at most
+  about 88 KB for one level's. A cutscene that streams (`is_streaming`, none shipped) keeps the in-place
+  load, whose stream buffers, `copyAnims` and chunk loader (not in src/) use the file's layout; so does
+  the check's copy (`bh_cutscene_inplace`). Step 5e's `GCutSceneFixPtrsIn` now serves only these two.
+- The check, `BH_DAT_CHECK`: each cutscene loaded is compared on i686 with the original's in-place load of
+  a copy of the file (`NuGCutSceneLoadAddr` with `bh_cutscene_inplace` set, its own check lines off): every
+  pointer at the same place in the file or the same value, every other field byte for byte, the version
+  2 animations by their numbers and flags, the look-at table entry by entry. A `U` line gives each
+  cutscene's numbers (version, frames, cameras, locators, locator types, rigids, characters, triggers,
+  where the names, the box and the extras lie, look-ats) and the bytes converted, ending `OK` or `FAIL`.
+- Checked on i686 (s64e): all 2,351 cutscenes `OK`, each `U` line the same as an independent parse of the
+  file; their 22,631 'ANI4' headers `OK` (the same multiset as the parse's) and 97 version 2 animations
+  `OK` and the same as the parse (`BH_DAT_CHECK_LOAD=cu2`). Two bugs put into the converter for a test (a
+  rigid's `first_locator`, a trigger's name) gave 1,680 `FAIL`. The reference replays stay `IDENTICAL`
+  with the check on, 0 `FAIL`: pad1 and hub1 load 97 cutscenes through the converter (the front end's
+  and water1's cutscene_cu2.pak, misc\goldtemp.cu2; 81,820 bytes converted), each `OK` and the same as the
+  parse, and convert 2 version 2 animations (one in water1's level_outro.cu2, one in a pak), `OK`.
+- The three steps together (s64e): the Linux build passes the smoke route with the check on (18 of 18
+  checkpoints, 0 `FAIL`; its 54 cutscenes `OK`), the clang-cl exe the Wine smoke (`tools/smoke.py --exe`,
+  18 of 18), and `tools/gate.py --same-exe --syntax64` passes after each step (exact 6,282, the MSVC exe's
+  code and data unchanged).
 
 ## 6. Risks
 

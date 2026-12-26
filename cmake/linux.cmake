@@ -195,6 +195,15 @@ if(BH_TEST_AIDS)
   list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_testaids>")
 endif()
 
+# The converting loaders that need the game's C++ headers (port/loaders, docs/64bit.md 5): the game's flags.
+add_library(bh_loaders OBJECT "${BH_PORT}/loaders/sceneblocks.cpp" "${BH_PORT}/loaders/checkload.c"
+            "${BH_PORT}/loaders/cutscene.c")
+add_dependencies(bh_loaders bh_gen)
+target_include_directories(bh_loaders PRIVATE ${bh_game_INCLUDES} "${BH_PORT}/include")
+target_compile_options(bh_loaders PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"
+                       ${BH_LINUX_LANG_FLAGS} ${BH_GAME_FLAGS})
+list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_loaders>")
+
 add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS:bh_dx9> $<TARGET_OBJECTS:bh_port_game>)
 set_target_properties(bionicle PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 # /alternatename on ELF (port/alternatename.cmake): symbols the linker defines as others.

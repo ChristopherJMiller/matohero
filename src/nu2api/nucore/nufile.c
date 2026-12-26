@@ -1,4 +1,7 @@
 #include "nufile.h"
+#ifdef __clang__
+#include "../../../port/loaders/bh_loaders.h"
+#endif
 #include "numem.h"
 #include "nuthread.h"
 
@@ -427,6 +430,9 @@ NUDATHDR *NuDatSet(NUDATHDR *dh) {
     NUDATHDR *old = curr_dat;
 
     curr_dat = dh;
+#ifdef __clang__
+    bh_check_loaders(dh); /* BH_DAT_CHECK_LOAD's test mode (port/loaders/checkload.c) */
+#endif
     return old;
 }
 

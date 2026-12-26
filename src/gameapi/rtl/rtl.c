@@ -675,24 +675,223 @@ void IndexLights(RTLSET *set, VARIPTR *ptr, VARIPTR end) {
     NuDebugMsg("RTL index size %d bytes");
 }
 
+#ifdef __clang__
+/* The light sets' converting loader (docs/64bit.md 5, step 5). A light in a .rtl file is cl's i686 RTL, 0x8c bytes:
+ * its owner_array, a stale editor pointer the loader overwrites, is a 32-bit slot at 0x7c, and the fields before it
+ * hold no pointer (so they lie at the same offsets on every target). The port builds load the file after the set
+ * and copy it in, light by light; the original loads it into the set and upgrades versions 2 and 3 there, in their
+ * own layout (64 lights, the fogs after them), which RtlLoadFile does on the file's bytes first. On i686 the set is
+ * the original's byte for byte; with BH_DAT_CHECK=FILE, RtlCheckSet compares it with the original's in-place load
+ * of a copy of the file and appends the set's lights and fogs to FILE. */
+#include <stdlib.h>
+
+#define RTL_FILE_LIGHT 0x8c
+#define RTL_FILE_OWNER 0x7c
+#define RTL_FILE_LIGHTS 4
+#define RTL_FILE_FOGS3 (RTL_FILE_LIGHTS + 64 * RTL_FILE_LIGHT)
+#define RTL_FILE_FOGS (RTL_FILE_LIGHTS + 128 * RTL_FILE_LIGHT)
+#define RTL_FILE_SIZE (RTL_FILE_FOGS + 32 * (int)sizeof(FOGSET))
+
+typedef char rtl_chk_owner[__builtin_offsetof(RTL, owner_array) >= RTL_FILE_OWNER ? 1 : -1];
+typedef char rtl_chk_fogset[sizeof(FOGSET) == 0x4c ? 1 : -1];
+typedef char rtl_chk_i686[sizeof(void *) != 4 || (sizeof(RTL) == RTL_FILE_LIGHT && sizeof(RTLSET) == RTL_FILE_SIZE &&
+                                                  __builtin_offsetof(RTL, owner_array) == RTL_FILE_OWNER &&
+                                                  __builtin_offsetof(RTLSET_3, fogs) == RTL_FILE_FOGS3)
+                              ? 1
+                              : -1];
+
+/* the file as read, for the check */
+static unsigned char *rtl_check_raw;
+static int rtl_check_size;
+
+static void RtlLoadFile(char *fname, RTLSET *set, VARIPTR end) {
+    unsigned char *file = (unsigned char *)(((bh_uintptr_t)(set + 1) + 15) & ~(bh_uintptr_t)15);
+    unsigned char *heap = NULL;
+    unsigned char *src;
+    FOGSET *fogs;
+    unsigned int version;
+    int limit;
+    int size;
+    int n;
+
+    /* The original needs only the set in the caller's buffer: where the rest is short of a whole file, the file
+     * goes into a heap block, freed once it is copied in. */
+    if (end.intaddr < (bh_uintptr_t)file || end.intaddr - (bh_uintptr_t)file < (bh_uintptr_t)RTL_FILE_SIZE) {
+        fprintf(stderr, "bh: light set %s: the buffer is short of the file after the set; %d bytes from the heap\n",
+                fname, (int)RTL_FILE_SIZE);
+        if ((heap = (unsigned char *)malloc(RTL_FILE_SIZE)) == NULL) {
+            fprintf(stderr, "bh: light set %s: no memory; not loaded\n", fname);
+            return;
+        }
+        file = heap;
+        limit = RTL_FILE_SIZE;
+    } else {
+        limit = (int)(end.intaddr - (bh_uintptr_t)file);
+    }
+    /* as in the original's set, the bytes past the file's end are 0 */
+    memset(file, 0, RTL_FILE_SIZE);
+    size = NuFileLoadBuffer(fname, file, limit);
+    free(rtl_check_raw);
+    rtl_check_raw = NULL;
+    if (getenv("BH_DAT_CHECK") != NULL && size > 0 && (rtl_check_raw = (unsigned char *)malloc(size)) != NULL) {
+        memcpy(rtl_check_raw, file, size);
+        rtl_check_size = size;
+    }
+    version = *(unsigned int *)file;
+    if (version == 2) {
+        fogs = (FOGSET *)(file + RTL_FILE_FOGS3);
+        fogs[0].r = 10.0f;
+        fogs[0].pos.x = fogs[0].pos.y = fogs[0].pos.z = 0.0f;
+        fogs[0].type = 1;
+        for (n = 1; n < 32; n++) {
+            fogs[n].type = 0;
+        }
+    }
+    if (version == 2 || version == 3) {
+        n = 32;
+        while (n--) {
+            memcpy(file + RTL_FILE_FOGS + n * sizeof(FOGSET), file + RTL_FILE_FOGS3 + n * sizeof(FOGSET), sizeof(FOGSET));
+        }
+        for (n = 64; n < 128; n++) {
+            file[RTL_FILE_LIGHTS + n * RTL_FILE_LIGHT + __builtin_offsetof(RTL, type)] = 0;
+        }
+    }
+    set->version = version;
+    for (n = 0; n < 128; n++) {
+        src = file + RTL_FILE_LIGHTS + n * RTL_FILE_LIGHT;
+        memcpy(&set->rtls[n], src, RTL_FILE_OWNER);
+        set->rtls[n].owner_array = (RTL *)(bh_uintptr_t) * (unsigned int *)(src + RTL_FILE_OWNER);
+        memcpy(set->rtls[n].rffe, src + RTL_FILE_OWNER + 4, sizeof(set->rtls[n].rffe));
+    }
+    memcpy(set->fogs, file + RTL_FILE_FOGS, sizeof(set->fogs));
+    free(heap);
+}
+
+/* The check: the original's load (cl's rtlLoadSet: the file into a zeroed set, the upgrades in place) of a copy
+ * of the file, on i686, with the converted set's uids; then the set's lights and fogs in use, appended to
+ * BH_DAT_CHECK's file. */
+static void RtlCheckSet(char *fname, RTLSET *set) {
+    const char *out = getenv("BH_DAT_CHECK");
+    RTLSET *ip = NULL;
+    RTLSET_3 *old;
+    unsigned int version;
+    FILE *f;
+    int lights = 0;
+    int nfogs = 0;
+    int bad = 0;
+    int n;
+
+    if (out == NULL || *out == '\0' || rtl_check_raw == NULL || (f = fopen(out, "a")) == NULL) {
+        return;
+    }
+    version = *(unsigned int *)rtl_check_raw;
+    if (sizeof(void *) == 4 && (ip = (RTLSET *)malloc(sizeof(RTLSET))) != NULL) {
+        memset(ip, 0, sizeof(RTLSET));
+        memcpy(ip, rtl_check_raw, rtl_check_size < (int)sizeof(RTLSET) ? rtl_check_size : (int)sizeof(RTLSET));
+        switch (ip->version) {
+        case 1:
+            break;
+        case 2:
+            old = (RTLSET_3 *)ip;
+            old->fogs[0].r = 10.0f;
+            old->fogs[0].pos.x = old->fogs[0].pos.y = old->fogs[0].pos.z = 0.0f;
+            old->fogs[0].type = 1;
+            for (n = 1; n < 32; n++) {
+                old->fogs[n].type = 0;
+            }
+        case 3:
+            old = (RTLSET_3 *)ip;
+            n = 32;
+            while (n--) {
+                ip->fogs[n] = old->fogs[n];
+            }
+            for (n = 64; n < 128; n++) {
+                ip->rtls[n].type = 0;
+            }
+        case 4:
+            for (n = 0; n < 128; n++) {
+                ip->rtls[n].next_id = -1;
+                ip->rtls[n].prev_id = -1;
+                ip->rtls[n].modifier_id = 0;
+            }
+        default:
+            for (n = 0; n < 128; n++) {
+                ip->rtls[n].uid = set->rtls[n].uid;
+                if (ip->rtls[n].multiplier < 1.0f) {
+                    ip->rtls[n].multiplier = 1.0f;
+                }
+                ip->rtls[n].owner_array = ip->rtls;
+            }
+        }
+        ip->version = curr_version;
+    }
+    for (n = 0; n < 128; n++) {
+        RTL *r = &set->rtls[n];
+        int lbad = version != 1 && r->owner_array != set->rtls;
+
+        if (ip != NULL) {
+            RTL *q = &ip->rtls[n];
+
+            lbad |= memcmp(r, q, __builtin_offsetof(RTL, owner_array)) != 0;
+            lbad |= memcmp(r->rffe, q->rffe, sizeof(r->rffe)) != 0;
+            lbad |= version == 1 && r->owner_array != q->owner_array;
+        }
+        bad |= lbad;
+        if (r->type != 0 || lbad) {
+            lights++;
+            fprintf(f, "R light %d: type %d group %d next %d prev %d modifier %d multiplier %g r %g pos %g %g %g col %g %g %g%s\n",
+                    n, r->type, r->group_id, r->next_id, r->prev_id, r->modifier_id, r->multiplier, r->r, r->pos.x, r->pos.y,
+                    r->pos.z, r->col.r, r->col.g, r->col.b, ip == NULL ? "" : lbad ? "; FAIL" : "; OK");
+        }
+    }
+    for (n = 0; n < 32; n++) {
+        int fbad = ip != NULL && memcmp(&set->fogs[n], &ip->fogs[n], sizeof(FOGSET)) != 0;
+
+        bad |= fbad;
+        if (set->fogs[n].type != 0 || fbad) {
+            nfogs++;
+            fprintf(f, "R fog %d: type %d start %g end %g colour %#x r %g pos %g %g %g%s\n", n, set->fogs[n].type,
+                    set->fogs[n].start, set->fogs[n].end, set->fogs[n].colour, set->fogs[n].r, set->fogs[n].pos.x,
+                    set->fogs[n].pos.y, set->fogs[n].pos.z, ip == NULL ? "" : fbad ? "; FAIL" : "; OK");
+        }
+    }
+    fprintf(f, "R %s: version %u, %d bytes, %d lights and %d fogs in use; %s\n", fname, version, rtl_check_size, lights,
+            nfogs, ip == NULL ? "no in-place load to compare with on this target" : bad ? "FAIL" : "OK");
+    fclose(f);
+    free(ip);
+    free(rtl_check_raw);
+    rtl_check_raw = NULL;
+}
+#endif
+
 /* Loads a light set file into the buffer, upgrading older file versions to the current
  * layout and giving every light a fresh uid; returns the set. */
 // FUNCTION: BIONICLE 0x4ec3c0
 void *rtlLoadSet(char *fname, VARIPTR *ptr, VARIPTR end) {
     RTLSET *set;
+#ifndef __clang__
     RTLSET_3 *old;
+#endif
     int n;
+#ifndef __clang__
     NUVEC *v;
+#endif
 
     ptr->intaddr = (ptr->intaddr + 3) & ~3;
     set = (RTLSET *)ptr->voidptr;
     memset(set, 0, sizeof(RTLSET));
+#ifdef __clang__
+    /* the file's lights into the set, versions 2 and 3 moved to version 4's layout (docs/64bit.md 5) */
+    RtlLoadFile(fname, set, end);
+#else
     NuFileLoadBuffer(fname, ptr->voidptr, (int)(end.intaddr - ptr->intaddr));
+#endif
     switch (set->version) {
     case 1:
         NuError("rtlLoadSet - version 1 sets are not supported");
         break;
     case 2:
+#ifndef __clang__
         old = (RTLSET_3 *)set;
         old->fogs[0].r = 10.0f;
         v = &old->fogs[0].pos;
@@ -701,7 +900,9 @@ void *rtlLoadSet(char *fname, VARIPTR *ptr, VARIPTR end) {
         for (n = 1; n < 32; n++) {
             old->fogs[n].type = 0;
         }
+#endif
     case 3:
+#ifndef __clang__
         old = (RTLSET_3 *)set;
         n = 32;
         while (n--) {
@@ -710,6 +911,7 @@ void *rtlLoadSet(char *fname, VARIPTR *ptr, VARIPTR end) {
         for (n = 64; n < 128; n++) {
             set->rtls[n].type = 0;
         }
+#endif
     case 4:
         for (n = 0; n < 128; n++) {
             set->rtls[n].next_id = -1;
@@ -729,6 +931,9 @@ void *rtlLoadSet(char *fname, VARIPTR *ptr, VARIPTR end) {
         }
     }
     set->version = curr_version;
+#ifdef __clang__
+    RtlCheckSet(fname, set);
+#endif
     ptr->intaddr += sizeof(RTLSET);
     IndexLights(set, ptr, end);
     return set;

@@ -15,6 +15,9 @@
 #include "nutexanim.h"
 
 #include <string.h>
+#ifdef __clang__
+#include "../../../../port/loaders/bh_loaders.h"
+#endif
 
 /* PC scene loading and removal (PS2: nu3d/ps2/nugscn.c). The PC loads a ".nup" file
  * into the caller's buffer and fixes it up in place; the Direct3D buffers it creates are
@@ -1409,6 +1412,23 @@ static void FixGeomBuffers(void) {
     }
 }
 
+/* The scene's pointer blocks: the original fixes each up in place (NuPtrBlockRead); the port builds convert the
+ * two the game reads, the terrain's kd-tree and the physics set, into structs of their own and keep the others,
+ * which nothing reads, as the file has them (port/loaders/sceneblocks.cpp; docs/64bit.md 5, step 5). */
+#ifdef __clang__
+#define GSCN_BLOCK_KD(fh) bh_scene_kd_block(NuMemFileAddr(fh), gscfile)
+#define GSCN_BLOCK_DYNO(fh) bh_scene_dyno_block(NuMemFileAddr(fh), gscfile)
+#define GSCN_BLOCK_UNREAD(fh, kind) bh_scene_unread_block(NuMemFileAddr(fh), kind, gscfile)
+
+void *bh_scene_alloc(int size, int alignment) {
+    return NuGScnBufferAllocAligned(size, alignment);
+}
+#else
+#define GSCN_BLOCK_KD(fh) NuPtrBlockRead(fh)
+#define GSCN_BLOCK_DYNO(fh) NuPtrBlockRead(fh)
+#define GSCN_BLOCK_UNREAD(fh, kind) NuPtrBlockRead(fh)
+#endif
+
 /* Reads the scene's blocks from the loaded file (the PS2's NuGScnLoadFix2, with the PC
  * blocks). */
 // FUNCTION: BIONICLE 0x54ae90
@@ -1516,25 +1536,25 @@ NUGSCN *NuGScnLoadFix(void) {
                         ReadBinaryBlock(memfh);
                         break;
                     case 0x45455254: /* "TREE" */
-                        gscene->visibility.octree = NuPtrBlockRead(memfh);
+                        gscene->visibility.octree = GSCN_BLOCK_UNREAD(memfh, "TREE");
                         break;
                     case 0x54584f42: /* "BOXT" */
-                        gscene->visibility.boxtree = NuPtrBlockRead(memfh);
+                        gscene->visibility.boxtree = GSCN_BLOCK_UNREAD(memfh, "BOXT");
                         break;
                     case 0x554c434f: /* "OCLU" */
-                        gscene->visibility.occlusion = NuPtrBlockRead(memfh);
+                        gscene->visibility.occlusion = GSCN_BLOCK_UNREAD(memfh, "OCLU");
                         break;
                     case 0x50534241: /* "ABSP" */
-                        gscene->KdTerrainBlock = NuPtrBlockRead(memfh);
+                        gscene->KdTerrainBlock = GSCN_BLOCK_UNREAD(memfh, "ABSP");
                         break;
                     case 0x54444b4e: /* "NKDT" */
-                        gscene->TerrainKd = NuPtrBlockRead(memfh);
+                        gscene->TerrainKd = GSCN_BLOCK_KD(memfh);
                         break;
                     case 0x4f4e5944: /* "DYNO" */
-                        gscene->DynoBlock = NuPtrBlockRead(memfh);
+                        gscene->DynoBlock = GSCN_BLOCK_UNREAD(memfh, "DYNO");
                         break;
                     case 0x324f4e44: /* "DNO2" */
-                        gscene->DynoBlock2 = NuPtrBlockRead(memfh);
+                        gscene->DynoBlock2 = GSCN_BLOCK_DYNO(memfh);
                         break;
                     case 0x44584154: /* "TAXD" */
                         NuFileReadInt(memfh);

@@ -30,6 +30,12 @@ unsigned char BitCountTable[256];
 
 /* A pointer saved relative to a file, moved by offset (NULL stays NULL). */
 #define NUANIM_RELOC(p, offset) ((p) != NULL ? (void *)((int)(p) + (offset)) : NULL)
+#ifdef __clang__
+static NUANIMDATA2 *NuAnimData2Convert(void *file, bh_intptr_t delta, const char *name);
+static NUANIMDATA2 *NuAnimData2FixFile(NUANIMDATAHDR *hdr, int fsize);
+static NUANIMDATA2 *NuAnimData2FixupIn(int fsize, NUANIMDATAHDR **animhdr, VARIPTR *buff, VARIPTR *endbuff, char *file);
+static const char *anim2_name;
+#endif
 
 // FUNCTION: BIONICLE 0x546ee0
 void buildBitCountTable(void) {
@@ -58,9 +64,11 @@ void NuAnimInit(int max_joints, VARIPTR *buff, VARIPTR buffend) {
  * relocating or else its own address. */
 // FUNCTION: BIONICLE 0x546f70
 NUANIMDATA2 *NuAnimData2FixPtrs(NUANIMDATA2 *animdata, int address_offset, int RelocateFlag) {
+#ifndef __clang__
     int i;
     int totncurves;
     NUANIMCURVE2 *curve;
+#endif
 
     if (!isBitCountTable) {
         buildBitCountTable();
@@ -75,6 +83,10 @@ NUANIMDATA2 *NuAnimData2FixPtrs(NUANIMDATA2 *animdata, int address_offset, int R
             ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, (int)animdata);
             return animdata;
         }
+#ifdef __clang__
+        /* version 2: a NUANIMDATA2 of the port builds' own (NuAnimData2Convert, docs/64bit.md 5) */
+        return NuAnimData2Convert(animdata, address_offset, anim2_name != NULL ? anim2_name : "(in a cutscene)");
+#else
         animdata->curves = NUANIM_RELOC(animdata->curves, address_offset);
         animdata->curveflags = NUANIM_RELOC(animdata->curveflags, address_offset);
         animdata->curvesetflags = NUANIM_RELOC(animdata->curvesetflags, address_offset);
@@ -90,6 +102,7 @@ NUANIMDATA2 *NuAnimData2FixPtrs(NUANIMDATA2 *animdata, int address_offset, int R
                     NUANIM_RELOC(curve->data.curvedata->key_array, address_offset);
             }
         }
+#endif
     }
     return animdata;
 }
@@ -737,7 +750,9 @@ int NuIsPaused(void) {
 NUANIMDATA2 *NuAnimData2Fixup(int fsize, NUANIMDATAHDR **animhdr) {
     NUANIMDATAHDR *hdr;
     int Version;
+#ifndef __clang__
     int offset;
+#endif
 
     hdr = *animhdr;
     Version = hdr->version;
@@ -752,8 +767,13 @@ NUANIMDATA2 *NuAnimData2Fixup(int fsize, NUANIMDATAHDR **animhdr) {
         NuError("NuAnimDataLoadBuff: Is in old format, expecting new format.");
     }
     hdr->version = fsize;
+#ifdef __clang__
+    /* the header's animdata, the exporter's 32-bit address, converted (NuAnimData2FixFile, docs/64bit.md 5) */
+    (*animhdr)->animdata = NuAnimData2FixFile(*animhdr, fsize);
+#else
     offset = (int)*animhdr - (*animhdr)->address_offset;
     (*animhdr)->animdata = NuAnimData2FixPtrs((*animhdr)->animdata, offset, 0);
+#endif
     (*animhdr)->address_offset = (int)*animhdr;
     return (*animhdr)->animdata;
 }
@@ -780,7 +800,11 @@ NUANIMDATA2 *NuAnimData2LoadBuffEx(char *file, VARIPTR *buff, VARIPTR *endbuff, 
     if (use_autoptr_load) {
         return (NUANIMDATA2 *)*animhdr;
     }
+#ifdef __clang__
+    return NuAnimData2FixupIn(fsize, animhdr, buff, endbuff, file);
+#else
     return NuAnimData2Fixup(fsize, animhdr);
+#endif
 }
 
 // FUNCTION: BIONICLE 0x548330
@@ -789,3 +813,267 @@ NUANIMDATA2 *NuAnimData2LoadBuff(char *file, VARIPTR *buff, VARIPTR *endbuff) {
 
     return NuAnimData2LoadBuffEx(file, buff, endbuff, &animhdr);
 }
+
+#ifdef __clang__
+/* Version 2 animations (the .bsa files) by a converting loader (docs/64bit.md 5, step 5). The file holds a
+ * NUANIMDATA2 and its curves (NUANIMCURVE2, each a float or a pointer) and curve data (NUANIMCURVEDATA) in cl's i686
+ * layout, each pointer the exporter's address, which the original moves by address_offset in place. The port builds
+ * fill a NUANIMDATA2, its curve array and each flagged curve's NUANIMCURVEDATA of their own, with the pointers the
+ * original's relocation gives; the flags and each curve's mask, key index and key arrays stay in the file. The
+ * memory comes from the loader's buffer after the file (NuAnimData2LoadBuffEx), else from the heap. With
+ * BH_DAT_CHECK=FILE each one is compared with the original's relocation of a copy (on i686) and dumped to FILE. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct nuanimdata2_file_s {
+    float _endframe;
+    short _nnodes;
+    short ncurves;
+    short nchunks;
+    short pad;
+    unsigned int curves;
+    unsigned int curveflags;
+    unsigned int curvesetflags;
+} NUANIMDATA2_FILE;
+
+typedef struct nuanimcurvedata_file_s {
+    unsigned int mask;
+    unsigned int key_ixs;
+    unsigned int key_array;
+} NUANIMCURVEDATA_FILE;
+
+typedef char nuanim_chk_file[sizeof(NUANIMDATA2_FILE) == 0x18 && sizeof(NUANIMCURVEDATA_FILE) == 0xc ? 1 : -1];
+typedef char nuanim_chk_i686[sizeof(void *) != 4 || (sizeof(NUANIMDATA2) == 0x18 && sizeof(NUANIMCURVEDATA) == 0xc &&
+                                                     sizeof(NUANIMCURVE2) == 4)
+                                 ? 1
+                                 : -1];
+
+/* where the converter allocates (NuAnimData2LoadBuffEx: its buffer, after the file); NULL: the heap */
+static VARIPTR *anim2_buff;
+static VARIPTR *anim2_end;
+
+static void *anim2_alloc(int size) {
+    void *p;
+
+    if (anim2_buff != NULL) {
+        p = (void *)((anim2_buff->intaddr + 15) & ~(bh_uintptr_t)15);
+        if ((bh_uintptr_t)p + size <= anim2_end->intaddr) {
+            anim2_buff->intaddr = (bh_uintptr_t)p + size;
+            return p;
+        }
+        fprintf(stderr, "bh: version 2 animation: the buffer is full; %d bytes from the heap\n", size);
+    }
+    return calloc(1, size);
+}
+
+/* an exporter's address moved by delta, as NUANIM_RELOC: NULL stays NULL */
+static void *anim2_reloc(unsigned int p, bh_intptr_t delta) {
+    return p != 0 ? (void *)((bh_uintptr_t)p + delta) : NULL;
+}
+
+static void anim2_check(NUANIMDATA2 *ad, NUANIMDATA2_FILE *fa, bh_intptr_t delta, const char *name);
+
+/* The version 2 data fa (relocated), its pointers delta from where the exporter saved them. */
+static NUANIMDATA2 *NuAnimData2Convert(void *file, bh_intptr_t delta, const char *name) {
+    NUANIMDATA2_FILE *fa = (NUANIMDATA2_FILE *)file;
+    NUANIMDATA2 *ad;
+    unsigned int *fc;
+    NUANIMCURVEDATA_FILE *fd;
+    NUANIMCURVEDATA *cd;
+    int n;
+    int i;
+
+    if (fa == NULL) {
+        return NULL;
+    }
+    ad = (NUANIMDATA2 *)anim2_alloc(sizeof(NUANIMDATA2));
+    ad->_endframe = fa->_endframe;
+    ad->_nnodes = fa->_nnodes;
+    ad->ncurves = fa->ncurves;
+    ad->nchunks = fa->nchunks;
+    ad->pad = fa->pad;
+    ad->curveflags = (char *)anim2_reloc(fa->curveflags, delta);
+    ad->curvesetflags = (char *)anim2_reloc(fa->curvesetflags, delta);
+    fc = (unsigned int *)anim2_reloc(fa->curves, delta);
+    ad->curves = (NUANIMCURVE2 *)fc;
+    n = fa->_nnodes * fa->ncurves;
+    if (fc != NULL && n > 0) {
+        ad->curves = (NUANIMCURVE2 *)anim2_alloc(n * (int)sizeof(NUANIMCURVE2));
+        for (i = 0; i < n; i++) {
+            if (ad->curveflags != NULL && ad->curveflags[i]) {
+                fd = (NUANIMCURVEDATA_FILE *)anim2_reloc(fc[i], delta);
+                cd = NULL;
+                if (fd != NULL) {
+                    cd = (NUANIMCURVEDATA *)anim2_alloc(sizeof(NUANIMCURVEDATA));
+                    cd->mask = (unsigned int *)anim2_reloc(fd->mask, delta);
+                    cd->key_ixs = (unsigned short *)anim2_reloc(fd->key_ixs, delta);
+                    cd->key_array = anim2_reloc(fd->key_array, delta);
+                }
+                ad->curves[i].data.curvedata = cd;
+            } else {
+                memcpy(&ad->curves[i].data.constant, &fc[i], 4);
+            }
+        }
+    }
+    anim2_check(ad, fa, delta, name);
+    return ad;
+}
+
+/* The check: the original's relocation (NuAnimData2FixPtrs' version 2 branch) of a copy of the data, on i686. */
+static const char *anim2_check_file; /* the file's start, for the dump's offsets */
+static int anim2_check_size;
+
+static int anim2_same(FILE *f, const char *what, const void *conv, const void *ip, const char *copy) {
+    const char *base = anim2_check_file;
+    int bad = copy != NULL && !(conv == ip || (conv != NULL && ip != NULL &&
+                                               (const char *)conv - base == (const char *)ip - copy));
+
+    if (conv == NULL) {
+        fprintf(f, " %s 0", what);
+    } else if (base != NULL && (const char *)conv >= base && (const char *)conv < base + anim2_check_size) {
+        fprintf(f, " %s +%#x", what, (unsigned int)((const char *)conv - base));
+    } else {
+        fprintf(f, " %s raw %#x", what, (unsigned int)(bh_uintptr_t)conv);
+    }
+    if (bad) {
+        fprintf(f, " (in place %#x)", (unsigned int)((const char *)ip - copy));
+    }
+    return bad;
+}
+
+static void anim2_check(NUANIMDATA2 *ad, NUANIMDATA2_FILE *fa, bh_intptr_t delta, const char *name) {
+    const char *out = getenv("BH_DAT_CHECK");
+    NUANIMDATA2 *ip = NULL;
+    char *copy = NULL;
+    FILE *f;
+    int bad = 0;
+    int flagged = 0;
+    int n;
+    int i;
+
+    if (out == NULL || *out == '\0' || anim2_check_file == NULL || (f = fopen(out, "a")) == NULL) {
+        return;
+    }
+    if (sizeof(void *) == 4 && (copy = (char *)malloc(anim2_check_size)) != NULL) {
+        int offset;
+
+        memcpy(copy, anim2_check_file, anim2_check_size);
+        /* the copy's own delta: its address against the exporter's */
+        offset = (int)(delta + (bh_intptr_t)(copy - anim2_check_file));
+        ip = (NUANIMDATA2 *)(copy + ((const char *)fa - anim2_check_file));
+        ip->curves = NUANIM_RELOC(ip->curves, offset);
+        ip->curveflags = NUANIM_RELOC(ip->curveflags, offset);
+        ip->curvesetflags = NUANIM_RELOC(ip->curvesetflags, offset);
+        for (i = 0; i < ip->_nnodes * ip->ncurves; i++) {
+            if (ip->curveflags[i]) {
+                NUANIMCURVE2 *curve = &ip->curves[i];
+
+                curve->data.curvedata = NUANIM_RELOC(curve->data.curvedata, offset);
+                curve->data.curvedata->mask = NUANIM_RELOC(curve->data.curvedata->mask, offset);
+                curve->data.curvedata->key_ixs = NUANIM_RELOC(curve->data.curvedata->key_ixs, offset);
+                curve->data.curvedata->key_array = NUANIM_RELOC(curve->data.curvedata->key_array, offset);
+            }
+        }
+    }
+    n = ad->_nnodes * ad->ncurves;
+    for (i = 0; i < n && ad->curveflags != NULL; i++) {
+        flagged += ad->curveflags[i] != 0;
+    }
+    fprintf(f, "B %s: endframe %g nodes %d curves %d chunks %d pad %d", name, ad->_endframe, ad->_nnodes, ad->ncurves,
+            ad->nchunks, ad->pad);
+    if (ip != NULL) {
+        bad |= memcmp(ad, ip, 12) != 0;
+    }
+    bad |= anim2_same(f, "flags", ad->curveflags, ip != NULL ? ip->curveflags : NULL, copy);
+    bad |= anim2_same(f, "setflags", ad->curvesetflags, ip != NULL ? ip->curvesetflags : NULL, copy);
+    fprintf(f, ", %d of %d curves flagged%s\n", flagged, n, ip == NULL ? "" : bad ? "; FAIL" : "; OK");
+    for (i = 0; i < n && ad->curves != NULL; i++) {
+        int cbad = 0;
+
+        if (ad->curveflags != NULL && ad->curveflags[i]) {
+            NUANIMCURVEDATA *cd = ad->curves[i].data.curvedata;
+            NUANIMCURVEDATA *q = ip != NULL ? ip->curves[i].data.curvedata : NULL;
+
+            fprintf(f, "B curve %d:", i);
+            cbad |= anim2_same(f, "mask", cd->mask, q != NULL ? q->mask : NULL, copy);
+            cbad |= anim2_same(f, "ixs", cd->key_ixs, q != NULL ? q->key_ixs : NULL, copy);
+            cbad |= anim2_same(f, "keys", cd->key_array, q != NULL ? q->key_array : NULL, copy);
+        } else {
+            fprintf(f, "B curve %d: constant %g", i, ad->curves[i].data.constant);
+            cbad |= ip != NULL && memcmp(&ad->curves[i].data.constant, &ip->curves[i].data.constant, 4) != 0;
+        }
+        fprintf(f, "%s\n", ip == NULL ? "" : cbad ? "; FAIL" : "; OK");
+        bad |= cbad;
+    }
+    fprintf(f, "B %s: %d bytes; %s\n", name, anim2_check_size,
+            ip == NULL ? "no in-place load to compare with on this target" : bad ? "FAIL" : "OK");
+    fclose(f);
+    free(copy);
+}
+#endif
+
+#ifdef __clang__
+void NuAnimData2ConvertBegin(VARIPTR *buff, VARIPTR *end, const void *file, int fsize, const char *name) {
+    anim2_buff = buff;
+    anim2_end = end;
+    anim2_check_file = (const char *)file;
+    anim2_check_size = fsize;
+    anim2_name = name;
+}
+
+NUANIMDATA2 *NuAnimData2FixPtrsDelta(void *animdata, bh_intptr_t delta, const char *name) {
+    NUANIMDATA2 *ad = (NUANIMDATA2 *)animdata;
+
+    if (!isBitCountTable) {
+        buildBitCountTable();
+    }
+    if (ad == NULL) {
+        return NULL;
+    }
+    if (*(int *)&ad->_endframe >= 'ANI4' && *(int *)&ad->_endframe <= 'ANI5') {
+        ANI_FixUpAddrs((ANI3_ANIMHEADER *)ad, (int)(bh_intptr_t)ad);
+        return ad;
+    }
+    return NuAnimData2Convert(ad, delta, name != NULL ? name : "(in a cutscene)");
+}
+
+void NuAnimData2ConvertEnd(void) {
+    anim2_buff = NULL;
+    anim2_end = NULL;
+    anim2_check_file = NULL;
+    anim2_name = NULL;
+}
+
+/* A .bsa's header: its animdata, the exporter's 32-bit address, converted against the header's own (address_offset
+ * the exporter's address of the header). */
+
+static NUANIMDATA2 *NuAnimData2FixFile(NUANIMDATAHDR *hdr, int fsize) {
+    bh_intptr_t delta = (bh_intptr_t)((bh_uintptr_t)hdr - (bh_uintptr_t)(unsigned int)hdr->address_offset);
+    NUANIMDATA2 *ad;
+
+    if (!isBitCountTable) {
+        buildBitCountTable();
+    }
+    anim2_check_file = (const char *)hdr;
+    anim2_check_size = fsize;
+    ad = NuAnimData2Convert(anim2_reloc(*(unsigned int *)&hdr->animdata, delta), delta,
+                            anim2_name != NULL ? anim2_name : "(a pak's)");
+    anim2_check_file = NULL;
+    return ad;
+}
+
+/* NuAnimData2Fixup with the loader's buffer for the converted data. */
+static NUANIMDATA2 *NuAnimData2FixupIn(int fsize, NUANIMDATAHDR **animhdr, VARIPTR *buff, VARIPTR *endbuff, char *file) {
+    NUANIMDATA2 *ad;
+
+    anim2_buff = buff;
+    anim2_end = endbuff;
+    anim2_name = file;
+    ad = NuAnimData2Fixup(fsize, animhdr);
+    anim2_buff = NULL;
+    anim2_end = NULL;
+    anim2_name = NULL;
+    return ad;
+}
+#endif
