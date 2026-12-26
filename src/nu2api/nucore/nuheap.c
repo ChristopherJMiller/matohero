@@ -111,7 +111,9 @@ void NuHeapFree(NUHEAP heap, void *mem) {
     NUHEAPBLOCK *list = (NUHEAPBLOCK *)((char *)((_NUHEAP *)heap)->buffer + sizeof(_NUHEAP));
     NUHEAPBLOCK *block;
     NUHEAPBLOCK *next;
-    NUHEAPBLOCK *prev;
+    /* Dead initialiser (Chris's decision, 2026-12-26): the original adds block's size before prev's in the
+     * second merge (0x56d2c6-0x56d2dd), which MSVC does when prev is first defined before block. */
+    NUHEAPBLOCK *prev = NULL;
 
     if (mem == NULL) {
         return;
