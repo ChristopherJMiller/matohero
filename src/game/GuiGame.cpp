@@ -1164,12 +1164,14 @@ void GUI_MemActiveSlot(GUIWindow *caller, void *destination, int param) {
                 MemFlash = FRAMETIME + MemFlash;
             }
         }
-        if (info->active != 0) {
+        if (info->active == 0) {
+            *(GUIIcon **)destination = NULL;
+        } else {
             *(GUIIcon **)destination = MaskSaveIcon[slot];
-            return;
         }
+    } else {
+        *(GUIIcon **)destination = NULL;
     }
-    *(GUIIcon **)destination = NULL;
 }
 
 extern NAMEID BossCDataNameList[];
@@ -1656,29 +1658,31 @@ void GUI_ToggleVibration(GUIWindow *caller, GUINamed *param) {
 
 // FUNCTION: BIONICLE 0x45b010
 void GUI_ToggleWidescreen(GUIWindow *caller, GUINamed *param) {
-    GUIButton *button;
+    GUIButton *slider;
 
     if (theGuiMaker != NULL && caller != NULL && !(caller->animdir < 0.0f)) {
-        int value;
-
-        button = caller->bolt_on_button;
-        value = (short)(button->slider_value == 0);
-        button->slider_value = (short)value;
-        TheProfile.SetPrefWideScreen(value);
+        slider = caller->bolt_on_button;
+        if (slider->slider_value == 0) {
+            slider->slider_value = 1;
+        } else {
+            slider->slider_value = 0;
+        }
+        TheProfile.SetPrefWideScreen(slider->slider_value);
     }
 }
 
 // FUNCTION: BIONICLE 0x45b060
 void GUI_ToggleInvert(GUIWindow *caller, GUINamed *param) {
-    GUIButton *button;
+    GUIButton *slider;
 
     if (theGuiMaker != NULL && caller != NULL && !(caller->animdir < 0.0f)) {
-        int value;
-
-        button = caller->bolt_on_button;
-        value = (short)(button->slider_value == 0);
-        button->slider_value = (short)value;
-        TheProfile.Preferences.Field1c = value;
+        slider = caller->bolt_on_button;
+        if (slider->slider_value == 0) {
+            slider->slider_value = 1;
+        } else {
+            slider->slider_value = 0;
+        }
+        TheProfile.Preferences.Field1c = slider->slider_value;
     }
 }
 
@@ -2664,6 +2668,7 @@ void GUI_ChangeControlDevice(GUIWindow *caller, GUINamed *param) {
                 DeviceScanFrames++;
                 return;
             }
+            DeviceScanFrames = 0;
         } else {
             if (port < 0) {
                 return;
@@ -2674,8 +2679,8 @@ void GUI_ChangeControlDevice(GUIWindow *caller, GUINamed *param) {
             runtime->BindPreferredConfig(7, port);
             PcInput_CopyBindings(PcInput_GetPadPort(0), 1);
             theGuiMaker->Backout(caller, 0);
+            DeviceScanFrames = 0;
         }
-        DeviceScanFrames = 0;
     }
 }
 

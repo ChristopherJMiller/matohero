@@ -724,14 +724,16 @@ GAMEACT(PlaySfx) {
             // STRING: BIONICLE 0x5cbe8c
             c = NuStrIStr(params[i], "name=");
             if (c != NULL) {
-                SfxId = GetSfxId(c + NuStrLen("name") + 1);
+                c += NuStrLen("name") + 1;
+                SfxId = GetSfxId(c);
                 processor->action_data4 = (float)SfxId;
             } else {
                 // STRING: BIONICLE 0x5cbf50
                 c = NuStrIStr(params[i], "duration=");
                 if (c != NULL) {
                     // STRING: BIONICLE 0x5cbf44
-                    processor->action_data5 = AIParamToFloatEx(ai, &ai->processor, c + NuStrLen("duration") + 1);
+                    c += NuStrLen("duration") + 1;
+                    processor->action_data5 = AIParamToFloatEx(ai, &ai->processor, c);
                 }
             }
         }

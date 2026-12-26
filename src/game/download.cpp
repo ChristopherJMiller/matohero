@@ -1513,17 +1513,18 @@ void ToyRootFn(NUMTX *m, void *rootdata, NUVEC *t1, NUVEC *t2, NUVEC *loc_off, f
 // FUNCTION: BIONICLE 0x424e00
 int ToyResidentManager::SetBodyAnim(int Anim, int Flags) {
     int Body;
-    TOYATTRIB *Attrib;
 
     if (DAT_00652cbc == NULL || DAT_00652cbc->CurrentCharacterSlot < 6) {
         Body = 0;
     } else {
         Body = 1;
     }
-    Attrib = BodyCurrentAttrib[Body];
-    if (Attrib != NULL && BodyCharInst[Body] != NULL && Attrib->Anim[Anim] != -1) {
-        charbaseSetAnim(BodyCharInst[Body], Attrib->Anim[Anim], Flags);
-        return 1;
+    if (BodyCurrentAttrib[Body] != NULL && BodyCharInst[Body] != NULL) {
+        Anim = BodyCurrentAttrib[Body]->Anim[Anim];
+        if (Anim != -1) {
+            charbaseSetAnim(BodyCharInst[Body], Anim, Flags);
+            return 1;
+        }
     }
     return 0;
 }

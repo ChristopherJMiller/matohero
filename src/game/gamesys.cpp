@@ -640,13 +640,8 @@ void GameSystem::MemWatchStart(char *Name) {
 // FUNCTION: BIONICLE 0x44cc40
 void GameSystem::MemWatchStop() {
     DAT_0064e074 = DAT_0064e074 - 1;
-    if (MemoryWatchCurrent != NULL) {
-        do {
-            if (MemoryWatchCurrent->MemUsed == -1) {
-                break;
-            }
-            MemoryWatchCurrent = MemoryWatchCurrent->Parent;
-        } while (MemoryWatchCurrent != NULL);
+    while (MemoryWatchCurrent != NULL && MemoryWatchCurrent->MemUsed != -1) {
+        MemoryWatchCurrent = MemoryWatchCurrent->Parent;
     }
     MemoryWatchCurrent->Stop = DAT_0064ecd0->intaddr;
     MemoryWatchCurrent->MemUsed = (int)(MemoryWatchCurrent->Stop - MemoryWatchCurrent->Start);

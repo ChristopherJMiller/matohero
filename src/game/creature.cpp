@@ -3568,7 +3568,10 @@ void Creature::UpdateAnimState() {
 
     if (AttachedTo != NULL) {
         CHARINST *inst = AttachedTo->CharInst;
-        int state = charbaseFindAnimStateByDef(CharInst->cd, inst->cd->text_base + inst->cur_state.group->name);
+        /* A value local for the argument (not in the PS2's list): the original has the whole name
+         * (0x40e82d-0x40e83c) before it loads CharInst->cd at 0x40e83f and pushes at 0x40e845. */
+        char *name = inst->cd->text_base + inst->cur_state.group->name;
+        int state = charbaseFindAnimStateByDef(CharInst->cd, name);
 
         if (CharInst->cur_state.state != state) {
             charbaseSetAnim(CharInst, state, 0);

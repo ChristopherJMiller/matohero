@@ -896,6 +896,7 @@ void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear) {
     VuVec V3;
     VuVec Temp;
     float T2;
+    float s;
 
     if (Linear) {
         V3.x = P[2].x - P[1].x;
@@ -912,9 +913,14 @@ void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear) {
         V3.x = P[2].x - P[0].x;
         V3.y = P[2].y - P[0].y;
         V3.z = P[2].z - P[0].z;
-        V3.x *= TLocal;
-        V3.y *= TLocal;
-        V3.z *= TLocal;
+        /* The scale goes through `s` (the PS2 lists a float s): the original stores TLocal * TLocal,
+         * pops it and multiplies V2 from the slot (0x4a3935-0x4a394d), which MSVC does for a
+         * variable the function has used before, here for V3. The last scale keeps its factor
+         * on the x87 stack for V1.x (0x4a39c9-0x4a39cd), as the inline's fresh parameter does. */
+        s = TLocal;
+        V3.x *= s;
+        V3.y *= s;
+        V3.z *= s;
         V2.x = P[0].x + P[0].x;
         V2.y = P[0].y + P[0].y;
         V2.z = P[0].z + P[0].z;
@@ -934,7 +940,10 @@ void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear) {
         V2.y -= P[3].y;
         V2.z -= P[3].z;
         T2 = TLocal * TLocal;
-        VecScaleInl(&V2, TLocal * TLocal);
+        s = TLocal * TLocal;
+        V2.x *= s;
+        V2.y *= s;
+        V2.z *= s;
         V1.x = P[1].x - P[2].x;
         V1.y = P[1].y - P[2].y;
         V1.z = P[1].z - P[2].z;

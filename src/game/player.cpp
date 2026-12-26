@@ -968,27 +968,6 @@ void FPSPlayer::ResetToMtx(numtx_s *Mtx) {
     LookFloorAngX = AngX;
 }
 
-// FUNCTION: BIONICLE 0x4990a0
-void FPSPlayer::ResetToCheckpoint(char *Name, int KeepMasks) {
-    int i;
-    int Indx;
-
-    for (i = 0; i < DAT_006517c0->NumCheckpoints; i++) {
-        if (NuStrICmp(Name, *(char **)((char *)DAT_006517c0->CheckpointData[i].Bounds + 0x28)) == 0) {
-            Indx = i;
-            if (Indx == -1) {
-                Indx = DAT_006517c0->GetBestCheckpointId();
-            }
-            if (KeepMasks == 0) {
-                SetupMasksFromCheckpoint(Indx);
-            }
-            ResetToMtx((numtx_s *)DAT_006517c0->GetCheckpointMtx(Indx));
-            DAT_006517c0->SetCheckpointMessage(Indx);
-            DAT_006517c0->ResetPuzzlesForCheckpoint(Indx);
-        }
-    }
-}
-
 // FUNCTION: BIONICLE 0x499020
 void FPSPlayer::SetPlayerToFinalPosition() {
     if (DAT_006517c0->FinalBossPositionsActive != 0) {
@@ -997,7 +976,7 @@ void FPSPlayer::SetPlayerToFinalPosition() {
 }
 
 // FUNCTION: BIONICLE 0x499040
-void FPSPlayer::ResetToCheckpoint(int Indx, int KeepMasks) {
+inline void FPSPlayer::ResetToCheckpoint(int Indx, int KeepMasks) {
     if (Indx == -1) {
         Indx = DAT_006517c0->GetBestCheckpointId();
     }
@@ -1007,6 +986,17 @@ void FPSPlayer::ResetToCheckpoint(int Indx, int KeepMasks) {
     ResetToMtx((numtx_s *)DAT_006517c0->GetCheckpointMtx(Indx));
     DAT_006517c0->SetCheckpointMessage(Indx);
     DAT_006517c0->ResetPuzzlesForCheckpoint(Indx);
+}
+
+// FUNCTION: BIONICLE 0x4990a0
+void FPSPlayer::ResetToCheckpoint(char *Name, int KeepMasks) {
+    int i;
+
+    for (i = 0; i < DAT_006517c0->NumCheckpoints; i++) {
+        if (NuStrICmp(Name, *(char **)((char *)DAT_006517c0->CheckpointData[i].Bounds + 0x28)) == 0) {
+            ResetToCheckpoint(i, KeepMasks);
+        }
+    }
 }
 
 // STRING: BIONICLE 0x5d51c8
