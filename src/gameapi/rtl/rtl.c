@@ -4118,8 +4118,10 @@ static void edrtlDrawBurnouts(void) {
 // FUNCTION: BIONICLE 0x4f33b0
 static void edrtlDrawFogInfo(void) {
     char *type_names[3];
+    /* The PS2 sets y first (0x2d829c, before NuQFntHeight) and steps it before each line; with
+     * y the older of the two MSVC adds it into h for the last line (0x4f3535, 0x4f35f7). */
+    int y = 0x200;
     int h;
-    int y;
 
     // STRING: BIONICLE 0x5db464
     type_names[0] = "INVALID";
@@ -4132,11 +4134,11 @@ static void edrtlDrawFogInfo(void) {
     NuQFntSetColour(system_qfont, 0x80ffffff);
     h = (int)NuQFntHeight(system_qfont);
     if (curr_fog != NULL) {
-        NuRndrRect2di(0x80, 0x200 - h, 0x12c0, 0x5a0, 0x20000080, mtls[2]);
+        NuRndrRect2di(0x80, y - h, 0x12c0, 0x5a0, 0x20000080, mtls[2]);
         NuQFntSet(system_qfont);
         // STRING: BIONICLE 0x5db494
-        NuQFntPrintEx(system_qfont, 0x280, 0x200, 0, "Fog Editor");
-        y = h + 0x200;
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "Fog Editor");
+        y += h;
         if (fogmode == 0) {
             // STRING: BIONICLE 0x5db480
             NuQFntPrintEx(system_qfont, 0x280, y, 0, "FOGMODE: SELECTION");
@@ -4150,20 +4152,22 @@ static void edrtlDrawFogInfo(void) {
         y += h;
         // STRING: BIONICLE 0x5db338
         NuQFntPrintEx(system_qfont, 0x280, y, 0, "TYPE: %s", type_names[curr_fog->type]);
+        y += h;
         // STRING: BIONICLE 0x5db328
-        NuQFntPrintEx(system_qfont, 0x280, h + y, 0, "RADIUS: %.03f", curr_fog->r);
+        NuQFntPrintEx(system_qfont, 0x280, y, 0, "RADIUS: %.03f", curr_fog->r);
         return;
     }
-    NuRndrRect2di(0x80, 0x200 - h, 0x12c0, (h * 5) / 2, 0x20000080, mtls[2]);
+    NuRndrRect2di(0x80, y - h, 0x12c0, (h * 5) / 2, 0x20000080, mtls[2]);
     NuQFntSet(system_qfont);
-    NuQFntPrintEx(system_qfont, 0x280, 0x200, 0, "Fog Editor");
-    y = h + 0x200;
+    NuQFntPrintEx(system_qfont, 0x280, y, 0, "Fog Editor");
+    y += h;
     if (fogmode == 0) {
         NuQFntPrintEx(system_qfont, 0x280, y, 0, "FOGMODE: SELECTION");
     } else {
         NuQFntPrintEx(system_qfont, 0x280, y, 0, "FOGMODE: CAMERA POS");
     }
-    NuQFntPrintEx(system_qfont, 0x280, y + h, 0, "POS: %.03f %.03f %.03f", pcpos.x, pcpos.y, pcpos.z);
+    y += h;
+    NuQFntPrintEx(system_qfont, 0x280, y, 0, "POS: %.03f %.03f %.03f", pcpos.x, pcpos.y, pcpos.z);
 }
 
 /* Prints the burnout editor's counts and current values. */

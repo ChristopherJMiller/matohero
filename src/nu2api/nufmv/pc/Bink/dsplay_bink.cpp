@@ -840,16 +840,18 @@ static void BinkTexturesSetStates(BINKTEXTURES *tex, float alpha) {
         tex->device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
         tex->device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
         tex->device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-        tex->device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-        return;
+    } else {
+        tex->device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+        tex->device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+        tex->device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+        tex->device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+        tex->device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        tex->device->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+        tex->device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
     }
-    tex->device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-    tex->device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-    tex->device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    tex->device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-    tex->device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-    tex->device->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-    tex->device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    /* Written once: the original's copy of this call in the opaque arm (0x55cced-0x55ccfe) takes
+     * the vtable in edx as the blended arm's does (0x55cd71-0x55cd82), against that arm's own
+     * ecx, edx alternation: one statement, which MSVC copied in front of each ret. */
     tex->device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
 }
 

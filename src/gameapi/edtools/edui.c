@@ -1495,6 +1495,15 @@ static unsigned int eduicbProcessSlider(EDUIMENU *m, EDUIITEM *item, float frame
                 accel = 1.6276043e-07f;
                 s->val = MAX(0.0f, s->val - (float)pad->l2_alg * frametime / slider_acceleration * 1.6276043e-05f);
             }
+            /* The PS2 has this tail once per trigger (0x263fe4-0x26401c and 0x2640f0-0x264128);
+             * MSVC merges the two (0x4fa48f), and with it written once the R2 arms take the
+             * original's registers the other way round (movzx at 0x4fa3ef and 0x4fa441). */
+            s->timer = 60;
+            s->actval = s->val * s->rng + s->start;
+            if (s->OnChange) {
+                s->OnChange(m, item, pad->paddata);
+            }
+            return 0;
         } else if (pad->r2_alg) {
             if (pad->paddata & 0x20) {
                 accel = 1.05 * accel;
