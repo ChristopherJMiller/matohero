@@ -160,6 +160,19 @@ struct numtl_s {
                         * copies whole ones) */
 };
 
+/* cl's byte offset into a NUMTL (the shader object and the renderer read the shader description and the fields
+ * before it by offset) as one into this layout: the same where pointers are 4 bytes; where they are 8, the fields
+ * from power (0x60) move with it, those from alpha (0x74, after anim_textures) with alpha, and those from desc_1c0
+ * (0x1c0, after shader) with desc_1c0 (docs/64bit.md 5, step 9). The offsets read are 0x60 and up. */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define NUMTL_AT(off)                                                                                                  \
+    ((off) >= 0x1c0  ? __builtin_offsetof(struct numtl_s, desc_1c0) + ((off) - 0x1c0)                                  \
+     : (off) >= 0x74 ? __builtin_offsetof(struct numtl_s, alpha) + ((off) - 0x74)                                      \
+                     : __builtin_offsetof(struct numtl_s, power) + ((off) - 0x60))
+#else
+#define NUMTL_AT(off) (off)
+#endif
+
 /* The PC's shader description (0x158 bytes; differs from saga's). Only the fields the
  * font code sets are placed, by offset. */
 /* A shader layer's UV animation, as the PS2's per-material fields (PC; mode 1 holds the

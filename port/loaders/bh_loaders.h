@@ -83,6 +83,15 @@ short *bh_gscn_tids(const void *file, struct nutexanim_s *a, int n);
 struct nuroom_s *bh_gscn_rooms(const void *file, int n);
 struct nuportal_s *bh_gscn_portals(const void *file, int n);
 struct nuanimdata_s **bh_gscn_ala3(const void *file, int n);
+/* A display scene (a DISP block; an object's of a later version): no file in bionicle.dat has one (docs/64bit.md 5,
+ * step 9), so none is converted. bh_gscn_disp is nugscn.c's DISP case: the block, counted for the S line, fixed up in
+ * place by the caller as the original does, where pointers are 4 bytes (the file's layout is the structs'); where
+ * they are 8 the in-place structs can't be read, and it stops with a line on stderr. bh_display_scene_in_place is
+ * the same for an object's (ghg.c) and bh_gscn_disp_seen bh_gscn_check_load's count. */
+struct nudisplayscene_s;
+struct nudisplayscene_s *bh_gscn_disp(void *block, const char *name);
+void bh_gscn_disp_seen(void);
+void bh_display_scene_in_place(const char *what, const char *name);
 /* nugscn.c: the scene NAME through the seven readers only (MS00, OBJ0, INST, SPEC, TAS0, PORT, ALA3, with NTBL), into a
  * buffer of BUFSIZE bytes, with the check (BH_DAT_CHECK_LOAD=nup); 0 if it isn't a NU20 scene */
 int bh_gscn_check_load(char *name, void *buffer, int bufsize);

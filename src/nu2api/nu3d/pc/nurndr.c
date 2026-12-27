@@ -175,7 +175,7 @@ char nurndr_vtxbuf[0x2000];
 #ifdef __clang__
 /* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
  * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
-char nurndr_dwa_pool[BH_POOL_BYTES_nurndr_dwa_pool];
+char nurndr_dwa_pool[BH_POOL(nurndr_dwa_pool, char)];
 #else
 #pragma bss_seg(".bhp$05a")
 // GLOBAL: BIONICLE 0xd61f18
@@ -757,8 +757,8 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     for (geom = gobj->geom; geom != NULL; geom = geom->next) {
         mtl = geom->mtl;
         if (!(mtl->unknown_b4 == 0 ||
-              (1 == shader_model ? (((char *)mtl)[0xfc] == -1 || ((unsigned char *)mtl)[0xfe] + ((unsigned char *)mtl)[0xfd] + (unsigned char)((char *)mtl)[0xfc] == 0)
-                                 : (((char *)mtl)[0xfc] != -1)))) {
+              (1 == shader_model ? (((char *)mtl)[NUMTL_AT(0xfc)] == -1 || ((unsigned char *)mtl)[NUMTL_AT(0xfe)] + ((unsigned char *)mtl)[NUMTL_AT(0xfd)] + (unsigned char)((char *)mtl)[NUMTL_AT(0xfc)] == 0)
+                                 : (((char *)mtl)[NUMTL_AT(0xfc)] != -1)))) {
             continue;
         }
         if (geom->vbset != NULL) {
@@ -890,7 +890,7 @@ done:
 #ifdef __clang__
 /* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
  * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
-float nurndr_alpha_pool[BH_POOL_BYTES_nurndr_alpha_pool / sizeof(float)];
+float nurndr_alpha_pool[BH_POOL(nurndr_alpha_pool, float)];
 #else
 #pragma bss_seg(".bhp$04a")
 // GLOBAL: BIONICLE 0xd51ed8
@@ -1022,7 +1022,7 @@ int pc_shadstore_id;
 #ifdef __clang__
 /* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
  * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
-NUMTX nurndr_mtx_pool[BH_POOL_BYTES_nurndr_mtx_pool / sizeof(NUMTX)];
+NUMTX nurndr_mtx_pool[BH_POOL(nurndr_mtx_pool, NUMTX)];
 #else
 #pragma bss_seg(".bhp$03a")
 // GLOBAL: BIONICLE 0x980e50
@@ -1720,7 +1720,7 @@ int NuCameraClipTestExtents(NUVEC *min, NUVEC *max, NUMTX *wm, float farclip, in
 #ifdef __clang__
 /* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
  * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
-NURNDRITEM nurndr_items[BH_POOL_BYTES_nurndr_items / sizeof(NURNDRITEM)];
+NURNDRITEM nurndr_items[BH_POOL(nurndr_items, NURNDRITEM)];
 #else
 #pragma bss_seg(".bhp$01a")
 // GLOBAL: BIONICLE 0x2bd9f18
@@ -1732,7 +1732,7 @@ NURNDRITEM nurndr_items[1];
 #ifdef __clang__
 /* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
  * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
-NURNDRITEMGEOM nurndr_itemdata[BH_POOL_BYTES_nurndr_itemdata / sizeof(NURNDRITEMGEOM)];
+NURNDRITEMGEOM nurndr_itemdata[BH_POOL(nurndr_itemdata, NURNDRITEMGEOM)];
 #else
 #pragma bss_seg(".bhp$02a")
 // GLOBAL: BIONICLE 0x2cb9fe0

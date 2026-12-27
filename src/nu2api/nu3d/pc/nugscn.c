@@ -35,6 +35,7 @@
 #define GSCN_SIZE(T, size) (size)
 #define GSCN_BEGIN(name) bh_gscn_begin(name)
 #define GSCN_CHECK(file, size) bh_gscn_check(file, size)
+#define GSCN_DISP(fh) bh_gscn_disp(NuMemFileAddr(fh), gscfile) /* none shipped: in place, or a stop (scene.c) */
 #else
 #define GSCN_MTL(f) (f)
 #define GSCN_GEOM(f) (f)
@@ -52,6 +53,7 @@
 #define GSCN_SIZE(T, size) sizeof(T)
 #define GSCN_BEGIN(name)
 #define GSCN_CHECK(file, size)
+#define GSCN_DISP(fh) NuMemFileAddr(fh)
 #endif
 
 /* PC scene loading and removal (PS2: nu3d/ps2/nugscn.c). The PC loads a ".nup" file
@@ -1522,7 +1524,7 @@ NUGSCN *NuGScnLoadFix(void) {
                         break;
                     case 0x50534944: /* "DISP" */
                         is_display_scene = 1;
-                        gscene->display_list = NuMemFileAddr(memfh);
+                        gscene->display_list = GSCN_DISP(memfh);
                         FixDisplayScene(gscene->display_list, gscene->mtls, &gscene->bounds, gscene);
                         break;
                     case 0x54534e49: /* "INST" */
@@ -1820,6 +1822,9 @@ int bh_gscn_check_load(char *name, void *buf, int bufsize) {
             break;
         case 0x54524f50: /* "PORT" */
             ReadPortalSet(memfh);
+            break;
+        case 0x50534944: /* "DISP": counted (its fix-up needs the renderer) */
+            bh_gscn_disp_seen();
             break;
         }
         NuFileEndBlkRead(memfh);

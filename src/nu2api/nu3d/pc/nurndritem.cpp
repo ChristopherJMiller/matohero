@@ -646,7 +646,7 @@ typedef struct pcfaceonvert_s {
 #ifdef __clang__
 /* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
  * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
-PCFACEONVERT pc_faceon_verts[BH_POOL_BYTES_pc_faceon_verts / sizeof(PCFACEONVERT)];
+PCFACEONVERT pc_faceon_verts[BH_POOL(pc_faceon_verts, PCFACEONVERT)];
 #else
 #pragma bss_seg(".bhp$08a")
 // GLOBAL: BIONICLE 0x3493730

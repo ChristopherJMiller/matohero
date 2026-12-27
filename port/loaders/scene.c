@@ -21,7 +21,12 @@
  * file, without what they do besides: the materials' list, the texture animations' environments); a pointer matches
  * when it points to the same place (the copy's record to our converted one, the copy's data to the file's). An S line
  * per scene is appended to FILE. BH_DAT_CHECK_LOAD=nup (checkload.c) loads every scene in bionicle.dat through
- * nugscn.c's bh_gscn_check_load (the seven readers only) with the check on. */
+ * nugscn.c's bh_gscn_check_load (the seven readers only) with the check on.
+ *
+ * The display scene (a DISP block, FixDisplayScene) is not converted: no file in bionicle.dat has one (docs/64bit.md 5,
+ * step 9). bh_gscn_disp counts it for the S line (`disp N in-place`), leaves it to the original's in-place fix-up
+ * where pointers are 4 bytes, and stops with a line on stderr where they are 8; bh_gscn_check_load counts the blocks
+ * too, so BH_DAT_CHECK_LOAD=nup names every scene that has one. */
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,6 +91,7 @@ static struct {
     const char *mtl_file;
     int mtl_n;
     int mtl_overlap; /* materials past their block's end */
+    int ndisp;       /* display scenes (DISP blocks): none shipped, fixed up in place where pointers are 4 bytes */
     size_t bytes, bytes64; /* the converted structs' memory (16-aligned), here and on x86_64 */
 } G;
 
@@ -361,7 +367,31 @@ void bh_gscn_begin(const char *name) {
     G.tids_file = NULL;
     G.tids_copy = NULL;
     G.ntids = 0;
+    G.ndisp = 0;
     G.on = out != NULL && *out != '\0' && CHECK_I686;
+}
+
+/* ---- the display scene (none shipped: docs/64bit.md 5, step 9) ---- */
+
+void bh_display_scene_in_place(const char *what, const char *name) {
+    if (sizeof(void *) != 4) {
+        fprintf(stderr, "bh: %s %s: a display scene, which is read in place and has no converter (no file in "
+                        "bionicle.dat has one): cl's 4-byte layout can't be read where pointers are 8 bytes; stopping\n",
+                what, name != NULL ? name : "?");
+        abort();
+    }
+    fprintf(stderr, "bh: %s %s: its display scene is fixed up in place (not converted)\n", what,
+            name != NULL ? name : "?");
+}
+
+void bh_gscn_disp_seen(void) {
+    G.ndisp++;
+}
+
+NUDISPLAYSCENE *bh_gscn_disp(void *block, const char *name) {
+    G.ndisp++;
+    bh_display_scene_in_place("scene", name);
+    return (NUDISPLAYSCENE *)block;
 }
 
 /* What the seven readers write into the file, done to the copy c of the file (size bytes), in the blocks' order;
@@ -805,6 +835,9 @@ void bh_gscn_check(const void *file, int size) {
     }
     if (G.mtl_overlap != 0) {
         fprintf(fp, " mtl-overlap %d", G.mtl_overlap);
+    }
+    if (G.ndisp != 0) {
+        fprintf(fp, " disp %d in-place", G.ndisp); /* the original's fix-up itself (i686), nothing to compare */
     }
     if (G.heap != 0) {
         fprintf(fp, " heap %d", G.heap);

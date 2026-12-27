@@ -162,7 +162,7 @@ load before any x86_64 build exists.
 | pointer blocks | `NuPtrBlockRead` nuptrblock.c:11 (no NULLs), `NuPtrBlockFix` :31 | the scene's TREE, BOXT, OCLU, ABSP, NKDT, DYNO, DNO2 blocks (nugscn.c:1518-1536), ANI5, `.fnt` | self-relative slots, `*slot += (u32)slot` | (a) for NKDT and DNO2, the two the game reads (s64e, section 5); the other five kept as the file has them, unfixed; `.fnt` converted (s64d); no ANI5 in the data |
 | animations (ANI3/4/5, version 2; `.bsa`) | `NuAnimData2LoadBuffEx` nuanim.c:767, `NuAnimData2Fixup` :737, `NuAnimData2FixPtrs` :60 (`NUANIM_RELOC`), `ANI_FixUpAddrs` nuanimv3.c:536 | `ANI3_ANIMHEADER` nuanimv3.h:16 (0x3c: 7, among data), `NUANIMDATAHDR` nuanim.h:149 (0xc: 1), `NUANIMDATA2` nuanim.h:137 (0x18: 3), `NUANIMCURVE2` (4: a float/pointer union in an array), `NUANIMCURVEDATA` (0xc: 3) | header-relative (ANI4), slot-relative (ANI5), absolute + delta (ANI3, v2; nuanim.c:758 writes `(int)ptr` back) | 'ANI4' (b) (s64d); version 2 (a) (s64e): the curve array can't widen in place |
 | objects `.hgp` (NuGHGRead's extension; also every character pak's model) | `NuGHGLoad` nuhgobj.c:657, `NuGHGFixup` :448, `NuGHGFixupGobj` :290; header read as `int f[]` | `NUMTL` numtl.h:100 (0x214: 9, and `shader` an `int` holding a pointer, numtl.c:953), `NUJOINTDATA` (0x60), `NUPOINTOFINTEREST` (0x50), `NULAYERDATA` (0x14: 5, plus `gobjs[]` slot arrays), `NUGOBJ` (0x70), `NUGEOM` (0x98: 5, `int vbufs[]` get D3D pointers :380), `NUGEOMPRIM` (0x50), `NUBLENDGEOMPC` (0x14), `NUFACEONGEOM` (0x1c), collision headers, `NUTEXANIM` (0x20), `NUSHADOWDATA`, `NUSHADOWMESH`; texture and buffer tables reused as `void *[]` | offsets from the file start; blend geometry self-relative; materials by index | (a): about 13 structs, 45 pointer fields. s64f: (a) for all of them (port/loaders/ghg.c), section 5 |
-| scenes `.gsc`/`.nup` | `NuGScnLoad` nugscn.c:455, `NuGScnLoadFix` :1415 dispatching blocks; `FIXUP` :110; `FixDisplayScene` :870; the `Read*Set` index fix-ups | display scene: `NUDISPLAYSCENE` (0x90: 25), `NUDISPLAYLISTITEM` (0x10, walked `tag++`), `NUGEOMCALLPC`, `NUGEOMDLSET`, `NUCLIPOBJECT`, `NUSPECIALOBJECT` (0xd0), `NUSORTPRI`, `NUDISPLAYLIST`, `NURNDRSTATE`, `NUGLOBALRNDRSTATE` (run-time caches); objects: `NUGEOM` (0x98, a hard-coded seek :627), `NUGEOMPRIM`, `NUFACEONGEOM`, `NUGEOMVBSET` (`u32 vb[]` get D3D pointers :1387-1400), `NUMTL`, `NUINSTANCE` (0x50), `NUSPECIAL` (written over `NUFSPECIAL`, 0x4c over 0x50: 0x58 on x86_64 overruns, :1283), `NUTEXANIM`, `NUROOM`/`NUPORTAL` (indices), the ALIB tree (4 structs), ALA3 and BINH slot arrays | self-relative (`FIXUP`), indices, positions in the file (`NuMemFileAddr`) | (a) for all but rooms and portals ((b), 4 fields, ~21 uses): about 26 types, 100 fields. **Done** for the seven kinds the readers use (s64h, step 7c: materials, objects, instances, specials, texture animations, rooms and portals, ALA3); the display scene and the pointer blocks are still read in place |
+| scenes `.gsc`/`.nup` | `NuGScnLoad` nugscn.c:455, `NuGScnLoadFix` :1415 dispatching blocks; `FIXUP` :110; `FixDisplayScene` :870; the `Read*Set` index fix-ups | display scene: `NUDISPLAYSCENE` (0x90: 25), `NUDISPLAYLISTITEM` (0x10, walked `tag++`), `NUGEOMCALLPC`, `NUGEOMDLSET`, `NUCLIPOBJECT`, `NUSPECIALOBJECT` (0xd0), `NUSORTPRI`, `NUDISPLAYLIST`, `NURNDRSTATE`, `NUGLOBALRNDRSTATE` (run-time caches); objects: `NUGEOM` (0x98, a hard-coded seek :627), `NUGEOMPRIM`, `NUFACEONGEOM`, `NUGEOMVBSET` (`u32 vb[]` get D3D pointers :1387-1400), `NUMTL`, `NUINSTANCE` (0x50), `NUSPECIAL` (written over `NUFSPECIAL`, 0x4c over 0x50: 0x58 on x86_64 overruns, :1283), `NUTEXANIM`, `NUROOM`/`NUPORTAL` (indices), the ALIB tree (4 structs), ALA3 and BINH slot arrays | self-relative (`FIXUP`), indices, positions in the file (`NuMemFileAddr`) | (a) for all but rooms and portals ((b), 4 fields, ~21 uses): about 26 types, 100 fields. **Done** for the seven kinds the readers use (s64h, step 7c: materials, objects, instances, specials, texture animations, rooms and portals, ALA3); the display scene (in no shipped file: in place where pointers are 4 bytes, a stop where they are 8, step 9) and the pointer blocks are still read in place |
 | fonts `.fnt`, `.qfn`, the built-in `sysfont` (nuqfnt.c:38) | `NuQFntRead` nuqfnt.c:474, `NuQFntReadBuffer` :457 (a `void *header[2]`), `NuQFntLoadPtr` :654, `RemapAddr` :648 | `VUFNT` nuqfnt.h:59 (0x4c: 9) | pointer block; offsets from the file start (`.qfn`) | (a): 2 structs; the block's top table as `int32` |
 | textures in paks (GUI `.pnt`, fonts) | `NuTexCreateNative` nutex.c:193 via GuiMaker.cpp:441-454 | `NUTEX` nutex.h:37 laid over the 0x80-byte header: the DDS size is read through `int *pal` @0x14 | size in a pointer slot | (b): read the `int32` at 0x14 |
 | cutscenes `.cu2` (loose or in cutscene_cu2.pak) | `NuGCutSceneLoad` gcutscn.c:2716, `NuGCutSceneLoadAddr` :2808; `NuGCutSceneFixPtrs` :2270 (camera, locator, rigid, character, trigger walkers, `StateAnimFixPtrs` :1817); later `NuGCutSceneFixUp` :1836 with `NuGCutLocatorSysFixUp` :912, `NuGCutRigidSysFixUp` :1079, `NuGCutTriggerSysFixUp` :1748 | 12 types in gcutscn.h, 42 pointer fields: `NUGCUTSCENE` (0x70), `NUSTATEANIM`, `NUGCUTCAMSYS`, `NUGCUTLOCATORSYS`, `NUGCUTLOCATOR` (0x64), `NUGCUTLOCATORTYPE`, `NUGCUTRIGIDSYS`, `NUGCUTRIGID` (0x5c), `NUGCUTCHARSYS`, `NUGCUTCHAR` (0x64), `NUGCUTTRIGGERSYS`, `NUGCUTTRIGGER`, plus embedded `NUANIMDATA2` | exporter addresses + `address_offset` (an `int` holding `(int)cutscene - stored`, :2734); names as name-table indices; locators as indices | (a): the game writes real pointers into them afterwards (`NUGCUTCHAR.name`, `.face_anim`, cutscn.cpp:2303-2347; specials, characters, gscene), `copyAnims` (:367) moves pointers between buffers with different bases, and the delta doesn't fit an `int`; the stream buffers' layout has to be redone. s64e: (a) for every cutscene that doesn't stream (port/loaders/cutscene.c; none shipped streams), section 5 |
@@ -576,7 +576,9 @@ LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
   (`NURNDRITEM nurndr_items[BH_POOL_BYTES_nurndr_items / sizeof(NURNDRITEM)]`, pools.h): elements
   with pointers grow on x86_64, so the same bytes give fewer elements than the code indexes (0x4000
   render items). They have to be sized by element count. `nurndr_dwa_pool` (31 MB of `char`) is a
-  bump arena of pointer-holding records: it needs a 64-bit budget. **Small.**
+  bump arena of pointer-holding records: it needs a 64-bit budget. **Small.** **Done** (s64j, step 9b): `BH_POOL(name,
+  type)` (tools/pools.py's header) declares the original's element count where pointers are 8 bytes; `nurndr_dwa_pool`
+  is indexed in bytes, and its records are written at cl's size (0x208), so its extent stands.
 - Budgets in the data: the config files give byte sizes for character, weapon, Piraka and idle-anim
   memory (`Game.CharPermMemSize[]`, `WeapPermMemSize[]`, `PirakaMemSlotSize` lev.cpp:1746,
   `IdleAnimMemSize`, the level's `CharacterMemSize` lev.h:653; used at download.cpp:1105-1601), sized
@@ -733,7 +735,10 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    gated, the x86_64 libraries built, the exe linked, the scenes' records converted; the exe boots
    and plays the movies, and stops loading the front end's GUI script (step 7d). **Continued** (s64i, step 8 below): the
    pointer casts as a class; the boot runs the front end's level manager and stops at the display scene, which is
-   still read in place (step 8b); the shader compiler's arenas sized by measurement (step 8c).
+   still read in place (step 8b); the shader compiler's arenas sized by measurement (step 8c). **Continued** (s64j,
+   step 9 below): no file has a display scene (the stop was a raw offset); the debris arrays, the pools and the
+   material's fields read by offset made right for 8-byte pointers; the exe runs the front end (the title's music, the
+   attract loop's movies) without a crash, but the title draws black (step 9b).
 7. **New game to the hub**, then the smoke route on x86_64 against the same references (the
    checkpoints already tolerate the differences between our builds).
 8. **The rest**: a check that x86_64 saves are byte-identical (3.6), the plugin ABI's x86_64
@@ -812,6 +817,8 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 8b, the x86_64 boot through the level manager: the field offsets and carves on its path (scan64 rawaddr-port: 87 to 78) | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
 | 8c, the shader compiler's arenas sized by measurement | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
 | 8d, typed member access in place of the offset maps; `Creature`'s `APIOBJECT` and `AIPACKET` (scan64 rawaddr-port: 78 to 10) | typed1 | 39 | 39 | 21 | 6 + 36 | 0 |
+| 9a, the display scene counted (none in the data): in place where pointers are 4 bytes, a stop where they are 8 | s64j | 39 | 39 | 21 | 6 + 36 | 0 |
+| 9b, the x86_64 boot: the debris arrays by their elements' size; the pools by element count (`BH_POOL`); the material's fields by `NUMTL_AT` (scan64 rawaddr-port: 78 to 74) | s64j | 39 | 39 | 21 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -1591,7 +1598,8 @@ puzzles, shootables, context cameras, checkpoints, progress, context movement, t
 `ButtonWall::Init` (frontend.cpp), building the unlock room: the special it centres on came from
 `FindSpecialObj` (nuspecial.c), which walks the scene's display list. The display scene is the part of the scene
 file the loader still reads in place (step 7c), so its 0xd0-byte `NUSPECIALOBJECT` records are walked at x86_64's
-size and the special's pointer is the file's bytes (0x584c4269584c425a). That is where this attempt stops.
+size and the special's pointer is the file's bytes (0x584c4269584c425a). That is where this attempt stops. (Step 9a
+found otherwise: no scene has a display scene; the special was overwritten through a raw offset.)
 
 - Next for x86_64: the display scene by a converting loader (step 6c's table: `NUDISPLAYSCENE` and the eight record
   kinds under it, with the `NUSPECIALOBJECT`s the front end needs first), then the rest of the front end's path.
@@ -1670,6 +1678,90 @@ unrolled), download.cpp and gamesys.cpp (register and stack-slot choice). hub1, 
   rawaddr-port's 10 lines are nu2api's: debris_pc.c's `uv1deb` after its header, nuhgobj.c's `NUPRIMPC` carves,
   nurndritem.cpp's and d3dCalls.cpp's `unknown_1c`/`unknown_34` runs and nushaderobject_pc.cpp's material
   parameters (`mtl + 0x198` to `+ 0x1b0`), in the renderer and the loaders.
+**Step 9a, the display scene: none in the data** (s64j, 2026-12-27). The maintainer's decision of that day gave the
+display scene (`NUDISPLAYSCENE` and the record kinds under it, 6c's table) a converting loader on every port target,
+on step 8b's reading of the x86_64 stop in `ButtonWall::Init`. What the data and the game say:
+
+- No file in bionicle.dat has a display scene. A search of the whole dat (831 MB, 5,618 files, none packed) finds no
+  `DISP` tag anywhere; 6c's survey of the 251 scenes lists none; the objects' display scene (a version after NU20) is
+  in none of the 190 objects (5g).
+- Under gdb the x86_64 front end's four scenes each have `display_list` NULL after `NuGScnLoadFix`, and no
+  `NuSpecialFind` call meets a scene with a display list, so `FindSpecialObj` never runs.
+- `ButtonWall::Init`'s special came from `FrontEnd::AllObj`, which lev.cpp's unlock commands overwrite: `xUnlockBonus`,
+  `xUnlockMask` and `xUnlockAchieve` (the configuration's unlock block, `cfgtab_UnlockBonus`) store their names and
+  strings at cl's offsets into the front end, `*(char **)((char *)DAT_0064dc44 + index * 20 + 0x3ac0)` for the
+  achievements' table (`UnlockableAchieveData`, 0x3abc on i686), which on x86_64 lies over `AllObj`. A watchpoint on
+  `AllObj[2].special_obj` caught `xUnlockAchieve`'s store; the "special" 0x584c4599584c458a is two halves of string
+  addresses (step 8b saw 0x584c4269584c425a). A raw offset, the class unit typed1 converts (3.2); scan64 doesn't list
+  these lines (its patterns don't match `+ index * 20 + 0x..`), nor gamesys.cpp's `CHARWALL` (`+ 0x1e08`).
+
+So no display scene is converted: there is nothing to convert or to check against. The port builds make the case
+explicit instead (port/loaders/scene.c):
+
+- nugscn.c's DISP case takes the block through `GSCN_DISP` (cl: `NuMemFileAddr`, unchanged): `bh_gscn_disp` counts it,
+  and where pointers are 4 bytes leaves it to the original's `FixDisplayScene` in place (there the file's layout is
+  the structs'), with a line on stderr; where they are 8 it stops with a line on stderr, since cl's layout can't be
+  read in place there. An object's display scene (ghg.c) goes the same way (`bh_display_scene_in_place`).
+- The check: the S line says `disp N in-place` for a scene with display scenes, and `bh_gscn_check_load` counts DISP
+  blocks too, so `BH_DAT_CHECK_LOAD=nup` names every scene that has one. Over bionicle.dat: 251 scenes `OK`, none
+  with `disp`.
+- Whether to write the converter anyway, for data the game doesn't ship (it could be checked only against made-up
+  blocks), is the maintainer's (docs/decisions.md, open).
+
+**Step 9b, the x86_64 boot from `ButtonWall::Init`** (s64j, 2026-12-27). Run by run under gdb on a private Xvfb (step
+8's recipe) and, for the heap corruption, an AddressSanitizer build. The raw offsets are the class unit typed1
+converts (3.2): they were worked around in a scratch build only, to see further, and are left in the source, but for
+the material's, which the integrator gave this unit once typed1 had merged:
+
+1. `ButtonWall::Init` (step 8b's stop): lev.cpp's `xUnlockBonus`, `xUnlockMask` and `xUnlockAchieve` store into the
+   front end's unlock tables at cl's offsets (`(char *)DAT_0064dc44 + index * 20 + 0x3ac0`; `UnlockableCharData` at
+   0x301c, `UnlockableMaskData` at 0x32ec, `UnlockableAchieveData` at 0x3abc on i686), which on x86_64 lie over
+   `AllObj` (step 9a). **Left** (a raw offset); the scratch build reads them by member.
+2. `DebFreeAllChunksInstantly` (debris.c), from `PlayLevel`'s reset once the front end has loaded: `debtab` entries
+   made of a chunk's floats (0x40c0000040a00000). `DebrisSetup2` carved its arrays with cl's sizes (0x58 for two
+   `DEBRIS_CHUNK_CONTROL`s a chunk, 8 for two pointers, 100 for a `particlechunkrendertype`, 0x2f0 for a
+   `debkeydatatype`, 0x420 for a `debinftype`) and `DebrisTrashableSetup` cleared them so, so each array ran into the
+   next. **Fixed:** the element's size (the same constants under cl); the null effect type, cl's 0x420 bytes read as
+   a `debinftype`, is copied field by field around `DmaDebTypePointer` where pointers are 8 bytes (debris.h's
+   `DEBRIS_NULLEFFECTTYPE`, with a check of the x86_64 offsets).
+3. `PCShaderSetMaterialParameters` (nushaderobject_pc.cpp), at the first picture-in-picture render: `MTL_TEX(0x104)`.
+   The PC material's shader fields are read at cl's offsets through macros, `MTL_F`, `MTL_I` and `MTL_U` (47 lines),
+   creaturemgr.cpp's `MTL_I`, effectsmgr.cpp's `MTL_INT` and `MTL_FLOAT`, and nurndr.c:760's `[0xfc]`: on x86_64
+   `NUMTL`'s fields from `power` (0x60) are 40 bytes further on, 44 from `alpha` (0x74, after `anim_textures`) and 48
+   from `desc_1c0` (0x1c0, after `shader`). scan64 lists only nurndr.c's two lines and the four `mtl + 0x198`-style
+   ones: its patterns don't see a macro's uses. **Fixed** in nu2api: numtl.h's `NUMTL_AT(off)`, cl's offset (the
+   identity where pointers are 4 bytes) or the same field's offset in this layout (`offsetof` of `power`, `alpha` or
+   `desc_1c0` plus the distance from it), in the three macros, nushaderobject_pc.cpp's five direct reads and nurndr.c's
+   (scan64 rawaddr-port 78 to 74, rawoff-port 13 to 11). **Left:** creaturemgr.cpp's `MTL_I` and effectsmgr.cpp's
+   `MTL_INT` and `MTL_FLOAT` (src/game; they can take `NUMTL_AT`); the scratch build shifts them.
+4. `munmap_chunk(): invalid pointer` in DXVK's command thread, or a crash in `malloc`, in three of four runs (in the
+   front end or at its exit): a heap overrun. The ASan build (`-fsanitize=address -fsanitize-recover=address`) found
+   the writer: `NuRndrGScnObjClipFlag` writing render items past `nurndr_items`' end, and `PCSelectEffect` reading
+   them. The eight pools are declared under `__clang__` with the original's extents in bytes (3.5's pool bullet):
+   0x4000 render items of 56 bytes, 11,468 of x86_64's 80, and the code takes 0x4000 from the top. **Fixed:**
+   tools/pools.py's header gives each pool's element count in the original too (`BH_POOL_COUNT_<name>`, the extent
+   over cl's element size) and `BH_POOL(name, type)`, the declared length: the extent over the element's size where
+   pointers are 4 bytes, as before, the count where they are 8. `nurndr_items` (0x4000), `nurndr_itemdata` (0x4001)
+   and `debris_batches` (0x200) are the ones whose element grows; `nurndr_dwa_pool` is indexed in bytes and its
+   records are cl-sized (0x208 each), so its extent stands.
+   ASan's other reports in that run are reads, in code the i686 build shares (not checked there):
+   `PCBuildResolutionList` reads `modes[-1]` when no 640x480 mode is listed, `AddASTDefinition` reads
+   `shader_type_order` (11 entries) at a node's type of 14, `CreatureSounds::AttachSounds` copies `NumSounds * 4`
+   bytes of an array of shorts (the original's code: it reads past `CreatureSFX`), and Wine's d3dx box filter
+   (port/bhdx9/wine) reads past a decompressed block.
+
+After these the scratch build (1 and 3's src/game lines worked around) runs the front end without a crash for as long
+as it was run (205 and 215 s; 480 s under gdb before the pools were fixed): the logo, the intro,
+`LoadLevel(frontend_hub)`, the title with its music, then the attract loop's intro again. The title draws black,
+though the movies show, so tools/smoke_linux.py's boot never sees it and the route to the hub wasn't run. DXVK's HUD
+(`DXVK_HUD=drawcalls,submissions`, drawn into the screenshots) counts 319 draw calls a frame in 7 render passes at the
+title: the game draws, and nothing it draws shows. One run of two still ended with `munmap_chunk(): invalid pointer`
+at its shutdown, after the quit.
+
+- Next for x86_64: member access for the unlock tables (1) and `NUMTL_AT` in creaturemgr.cpp and effectsmgr.cpp (3),
+  neither in scan64's lists; then why the title's 319 draws show nothing (its scene and its GUI both: the shader
+  constants, the vertex data or other reads at cl's offsets on the render path); the heap error at shutdown; then
+  New Game to the hub (section 5, item 7).
 
 
 ## 6. Risks
@@ -1734,6 +1826,13 @@ BH_DAT_CHECK=FILE BH_DAT_CHECK_LOAD=nup tools/playgame run --linux --timeout 600
 # and a `watch -l *(long *)ADDR`, set from a breakpoint's commands once the memory exists, finds the writer of a
 # corrupted word):
 BH_EXE=WRAPPER BH_DEPS=build/deps64 BH_NO_SAVES=1 SDL_AUDIO_DRIVER=dummy port/deps/run.sh OUT 400
+# Step 9: an AddressSanitizer build of the x86_64 exe (BH_EXE=build-linux64-asan/bionicle as above, with
+# ASAN_OPTIONS=halt_on_error=0:detect_leaks=0:log_path=FILE; if the compiler's resource directory lacks the x86_64
+# compiler-rt archives, point -resource-dir at a directory that has them):
+CFLAGS="-fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer" CXXFLAGS="$CFLAGS" \
+  LDFLAGS=-fsanitize=address cmake -S . -B build-linux64-asan -G Ninja --toolchain cmake/clang-linux-x86_64.cmake \
+  -DBH_TRY_X86_64=ON
+ninja -C build-linux64-asan -j2
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

@@ -796,11 +796,11 @@ void DebrisTrashableSetup(VARIPTR *trashbuffer, VARIPTR end, int numchunks) {
     bh_intptr_t addr;
 
     debrischunks = numchunks;
-    memset(debris_chunk_controls, 0, (debrischunksglass + debrischunks) * 0x58);
-    memset(freechunkcontrols, 0, (debrischunksglass + debrischunks) * 8);
+    memset(debris_chunk_controls, 0, (debrischunksglass + debrischunks) * (int)(2 * sizeof(DEBRIS_CHUNK_CONTROL)));
+    memset(freechunkcontrols, 0, (debrischunksglass + debrischunks) * (int)(2 * sizeof(DEBRIS_CHUNK_CONTROL *)));
     memset(freedebchunks, 0, debrischunks * (int)sizeof(uv1debdata *));
     memset(freedebchunksglass, 0, debrischunksglass * (int)sizeof(uv1debdatag *));
-    memset(ParticleChunkToRender, 0, (debrischunksglass + debrischunks) * 100);
+    memset(ParticleChunkToRender, 0, (debrischunksglass + debrischunks) * (int)sizeof(particlechunkrendertype));
     trashbuffer->intaddr = (trashbuffer->intaddr + 15) & ~15;
     addr = trashbuffer->intaddr;
     left = debrischunks * 0x430;
@@ -2436,21 +2436,21 @@ void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VAR
     }
     buffer->intaddr = (buffer->intaddr + 15) & ~15;
     debris_chunk_controls = buffer->voidptr;
-    buffer->intaddr += (debrischunksglass + debrischunks) * 0x58;
+    buffer->intaddr += (debrischunksglass + debrischunks) * (int)(2 * sizeof(DEBRIS_CHUNK_CONTROL));
     freechunkcontrols = buffer->voidptr;
-    buffer->intaddr += (debrischunksglass + debrischunks) * 8;
+    buffer->intaddr += (debrischunksglass + debrischunks) * (int)(2 * sizeof(DEBRIS_CHUNK_CONTROL *));
     freedebchunks = buffer->voidptr;
     buffer->intaddr += debrischunks * (int)sizeof(uv1debdata *);
     freedebchunksglass = buffer->voidptr;
     buffer->intaddr += debrischunksglass * (int)sizeof(uv1debdatag *);
     ParticleChunkToRender = buffer->voidptr;
-    buffer->intaddr = (buffer->intaddr + (debrischunksglass + debrischunks) * 100 + 15) & ~15;
+    buffer->intaddr = (buffer->intaddr + (debrischunksglass + debrischunks) * (int)sizeof(particlechunkrendertype) + 15) & ~15;
     debkeydata = buffer->voidptr;
-    buffer->intaddr += maxdebkeys * 0x2f0;
+    buffer->intaddr += maxdebkeys * (int)sizeof(debkeydatatype);
     freedebkeys = buffer->voidptr;
     buffer->intaddr += maxdebkeys * 2;
     effecttypes = buffer->voidptr;
-    buffer->intaddr += EDPP_MAX_TYPES * 0x420;
+    buffer->intaddr += EDPP_MAX_TYPES * (int)sizeof(debinftype);
     debtab = buffer->voidptr;
     buffer->intaddr += EDPP_MAX_TYPES * (int)sizeof(debinftype *);
     DmaDebTypes = buffer->voidptr;
@@ -2460,8 +2460,8 @@ void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VAR
     toruscolldata = buffer->voidptr;
     buffer->intaddr += maxdebkeys * 8;
     memset(freedebkeys, 0, maxdebkeys * 2);
-    memset(debkeydata, 0, maxdebkeys * 0x2f0);
-    memset(effecttypes, 0, EDPP_MAX_TYPES * 0x420);
+    memset(debkeydata, 0, maxdebkeys * (int)sizeof(debkeydatatype));
+    memset(effecttypes, 0, EDPP_MAX_TYPES * (int)sizeof(debinftype));
     memset(debtab, 0, EDPP_MAX_TYPES * (int)sizeof(debinftype *));
     for (i = 0; i < maxdebkeys; i++) {
         spherecolldata[i].key = i;
@@ -2469,7 +2469,7 @@ void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VAR
         toruscolldata[i].key = i;
         toruscolldata[i].flags = 3;
     }
-    *effecttypes = *(debinftype *)nulleffecttype;
+    DEBRIS_NULLEFFECTTYPE(effecttypes, nulleffecttype);
     debtab[0] = effecttypes;
     numspherecolldata = maxdebkeys;
     numtoruscolldata = maxdebkeys;

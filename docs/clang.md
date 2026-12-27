@@ -113,7 +113,9 @@ exe"); the CMake build runs the same ones into `build-clang/gen`:
   never places next to an uninitialised one (output sections are keyed by name and
   characteristics). So under `__clang__` each pool is declared whole, sized from tools/pools.py's
   table: `tools/pools.py --header` writes `build-clang/gen/pools.h` (`BH_POOL_BYTES_<name>`, the
-  original's extent), which the build force-includes; the externs in debris.h and nurndr.c have
+  original's extent, and `BH_POOL(name, type)`, the length a declaration takes: that extent over
+  the element's size, or the original's element count where pointers are 8 bytes, docs/64bit.md
+  5, step 9), which the build force-includes; the externs in debris.h and nurndr.c have
   no bound there. The feature block is cleared global by global (above). The clang build links
   no object from tools/pools.py.
 - **Link.** `/MERGE:.bhp=.bss /MERGE:.bhf=.bss` from `LINK_FLAGS` (cmakegen passes them on), and

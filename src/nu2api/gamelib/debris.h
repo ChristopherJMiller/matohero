@@ -155,6 +155,23 @@ typedef struct {
     float starratio;
 } debinftype;
 
+/* The effect type everything starts as: debris.c's nulleffecttype, cl's 0x420 bytes of a debinftype, copied into t. Where
+ * pointers are 8 bytes DmaDebTypePointer (cl's 0x2a8) is 8 bytes and the fields after it 4 further on, so the words
+ * go field by field around it (docs/64bit.md 5, step 9). */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+typedef char check_debinftype_x64[__builtin_offsetof(debinftype, DmaDebTypePointer) == 0x2a8 &&
+                                          __builtin_offsetof(debinftype, timeused) == 0x2b0 &&
+                                          sizeof(debinftype) >= 0x2b0 + (0x420 - 0x2ac) ? 1 : -1];
+static __inline void bh_debris_nulleffecttype(debinftype *t, const unsigned int *w) {
+    __builtin_memcpy(t, w, __builtin_offsetof(debinftype, DmaDebTypePointer));
+    t->DmaDebTypePointer = (void *)(bh_uintptr_t)w[0x2a8 / 4];
+    __builtin_memcpy(&t->timeused, w + 0x2ac / 4, 0x420 - 0x2ac);
+}
+#define DEBRIS_NULLEFFECTTYPE(t, w) bh_debris_nulleffecttype(t, w)
+#else
+#define DEBRIS_NULLEFFECTTYPE(t, w) (*(t) = *(debinftype *)(w))
+#endif
+
 /* One quad of a DMA particle type: three corners and a colour. The PC's layout (0x28
  * bytes); the PS2's PartList is 0x20. */
 typedef struct {

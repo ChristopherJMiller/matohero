@@ -745,8 +745,7 @@ static void ghg_finish(GhgConv *cv, NUHGOBJ *hgo) {
     NuGHGBindLayers(hgo);
     if (FI(f, 4) >= nughg_version + 1 && FI(f, 0x90) != 0) {
         /* a display scene (none in the shipped data): the scene loader's fix-up, in place as the original's */
-        fprintf(stderr, "bh: object %s: its display scene is fixed up in place (not converted)\n",
-                cv->name != NULL ? cv->name : "(in a pak)");
+        bh_display_scene_in_place("object", cv->name != NULL ? cv->name : "(in a pak)");
         hgo->display_scene_pc = ghg_at(cv, F32(f, 0x90));
         FixDisplayScene((NUDISPLAYSCENE *)hgo->display_scene_pc, hgo->mtls, NULL, NULL);
     }

@@ -425,7 +425,7 @@ void NuPartSetRepeatBox(NUVEC *box) {
 #ifdef __clang__
 /* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
  * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
-DEBRISVTX debris_verts[BH_POOL_BYTES_debris_verts / sizeof(DEBRISVTX)];
+DEBRISVTX debris_verts[BH_POOL(debris_verts, DEBRISVTX)];
 #else
 #pragma bss_seg(".bhp$06a")
 // GLOBAL: BIONICLE 0x6cb9b0
@@ -437,7 +437,7 @@ DEBRISVTX debris_verts[1];
 #ifdef __clang__
 /* Whole, the original's extent (tools/pools.py --header, force-included by the clang builds):
  * clang can't put a rest after a head (tools/pools.py, docs/clang.md). */
-DEBRISBATCH debris_batches[BH_POOL_BYTES_debris_batches / sizeof(DEBRISBATCH)];
+DEBRISBATCH debris_batches[BH_POOL(debris_batches, DEBRISBATCH)];
 #else
 #pragma bss_seg(".bhp$07a")
 // GLOBAL: BIONICLE 0x9239f0

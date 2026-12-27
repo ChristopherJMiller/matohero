@@ -86,6 +86,14 @@ A decision changes only by a new decision: add the new one here with its date, a
   `(char *)creature + 0x28` / `+ 0xa8`; `GameAI`'s eight script processors and packets are the types themselves
   there too. *Why:* the two blocks grow on x86_64 (0x80 to 0xa0, 0x1f8 to 0x2a8), and the AI system writes them
   through its own types. *Status:* built (typed1). [64bit.md](64bit.md) 5, step 8d.
+- **2026-12-27: the display scene gets a converting loader on every port target,** i686 included (`NUDISPLAYSCENE` and
+  its record kinds, step 6c's table), checked there by `BH_DAT_CHECK` against the original's in-place fix-up of a copy,
+  as the other scene loaders are; the port never writes the loaded file, and the original's order of steps is kept.
+  *Why:* step 8b read the x86_64 boot's stop in `ButtonWall::Init` as a display scene read in place. *Status:* not
+  built: no file in bionicle.dat has a display scene (no DISP block in any scene, no object of the version that has
+  one), and that stop was a raw offset (s64j). The port builds count a DISP block (the S line, `BH_DAT_CHECK_LOAD=nup`),
+  leave it to the original's in-place fix-up where pointers are 4 bytes and stop with a line on stderr where they are
+  8; whether to write the converter anyway, for data the game doesn't ship, is open. [64bit.md](64bit.md) 5, step 9.
 - **2026-12-27: gdb is in the dev shell** (flake.nix, from the pinned nixpkgs): watchpoints and a heap walk at a
   crash found the x86_64 boot's overflows. *Status:* built (s64i). [64bit.md](64bit.md) 5, step 8.
 - **2026-12-27: the pointer-to-int casts are changed as a class.** The 240 lines the compiler pass listed take
@@ -332,3 +340,5 @@ A decision changes only by a new decision: add the new one here with its date, a
   into the exe, which notices to ship, and how the sources are offered. [release.md](release.md) section 6.
 - **The plugin SDK's licence,** and the template's and the examples' (above).
 - **When the MSVC gate relaxes** (above): asked when a change needs it.
+- **The display scene's converter** (above): written for data the game doesn't ship (checked only against made-up
+  blocks), or the 64-bit stop kept. [64bit.md](64bit.md) 5, step 9.

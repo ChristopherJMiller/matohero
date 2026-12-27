@@ -516,14 +516,17 @@ tools/playgame stop --linux
   environment) the port builds check each `.dat` index they open, each font, each native texture,
   each 'ANI4' animation (`A`) and version 2 animation (`B`), each scene's pointer blocks (`K`, `D`, `P`),
   each light set (`R`), each cutscene (`U`), each hierarchical object (`G`, the `.hgp` models) and each scene's
-  converted records (`S`, with the scene buffer's room left after them) against the
+  converted records (`S`, with the scene buffer's room left after them; `disp N in-place` for a scene with display
+  scenes, which no shipped file has: they are left to the original's in-place fix-up where pointers are 4 bytes, and
+  stop the game where they are 8, docs/64bit.md 5, step 9) against the
   original's in-place load and append a dump of it to FILE, each
   ending `OK` or `FAIL`, and list every file the game opens or loads whole (`O`, `L`; docs/64bit.md
   5, step 5). With `BH_DAT_CHECK_LOAD=KINDS` too (`bsa`, `rtl`, `cu2`, `hgp`, `nup`, separated by commas) the game
   loads every file of those kinds in bionicle.dat through its loaders once the dat is open (`cu2`: the
   `.cu2` files and every cutscene_cu2.pak's items; `hgp`: the `.hgp` files and every pak's `.hgp` item, through
   the converter only, without the materials, textures and buffers, which need the renderer; `nup`: every scene's
-  name table and the seven kinds of record the readers convert, without textures and buffers), checking each, and
+  name table and the seven kinds of record the readers convert, without textures and buffers, and a count of its
+  display scenes, `DISP` blocks), checking each, and
   exits: a test mode (`tools/playgame run --linux` passes it through).
 - **Timeline (idle machine):** the long Eidos/TT logo (57 s; Return skips it only in a window
   counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s; in `Movies/` since route1, as under Wine; the port also

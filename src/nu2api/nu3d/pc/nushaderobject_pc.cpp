@@ -364,9 +364,9 @@ float pc_shader_param_61 = 50.0f;
  * addressed by byte offset (its shader description starts at 0xb8, see NUMTL). */
 // FUNCTION: BIONICLE 0x58c490
 void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
-#define MTL_F(off) (*(float *)((char *)mtl + (off)))
-#define MTL_I(off) (*(int *)((char *)mtl + (off)))
-#define MTL_U(off) (*(unsigned int *)((char *)mtl + (off)))
+#define MTL_F(off) (*(float *)((char *)mtl + NUMTL_AT(off)))
+#define MTL_I(off) (*(int *)((char *)mtl + NUMTL_AT(off)))
+#define MTL_U(off) (*(unsigned int *)((char *)mtl + NUMTL_AT(off)))
 #define MTL_TEX(off) (((void **)mtl->anim_textures)[MTL_I(off) - 1])
     float vec48[4];
     float colour42[4];
@@ -410,7 +410,7 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
                 break;
             case 9:
                 v = -1.0f;
-                if (*((char *)mtl + 0xff) == 0) {
+                if (*((char *)mtl + NUMTL_AT(0xff)) == 0) {
                     v = 1.0f;
                 }
                 entry->param.SetVector(v);
@@ -578,16 +578,16 @@ void PCShaderSetMaterialParameters(PCSHADEROBJECT *obj, NUMTL *mtl) {
                 d3dSetSamplerState(entry->param.reg, 2, 3);
                 break;
             case 0x50:
-                entry->param.SetScalarArray((float *)((char *)mtl + 0x198));
+                entry->param.SetScalarArray((float *)((char *)mtl + NUMTL_AT(0x198)));
                 break;
             case 0x51:
-                entry->param.SetScalarArray((float *)((char *)mtl + 0x1a0));
+                entry->param.SetScalarArray((float *)((char *)mtl + NUMTL_AT(0x1a0)));
                 break;
             case 0x52:
-                entry->param.SetScalarArray((float *)((char *)mtl + 0x1a8));
+                entry->param.SetScalarArray((float *)((char *)mtl + NUMTL_AT(0x1a8)));
                 break;
             case 0x53:
-                entry->param.SetScalarArray((float *)((char *)mtl + 0x1b0));
+                entry->param.SetScalarArray((float *)((char *)mtl + NUMTL_AT(0x1b0)));
                 break;
             case 0x58:
                 vec58[0] = 0.05f;
