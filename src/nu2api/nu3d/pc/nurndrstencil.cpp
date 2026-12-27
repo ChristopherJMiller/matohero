@@ -565,7 +565,7 @@ extern "C" void PCStencilPols(NUMTX *mtx, NUVEC4 *norms, NUVEC4 *verts, NUVEC *e
     int nfaces, nv;
     NUVEC4 *vp;
 
-    p = (_VUVEC *)(((int)buf + 15) & ~15);
+    p = (_VUVEC *)(((INT_PTR)buf + 15) & ~15);
     m = (_VUMTX *)p;
     p += 4;
     NuCameraGetVPCSMtx();
@@ -677,7 +677,7 @@ extern "C" void PCStencilSetup(NUVEC *dir) {
         PCStencilRotate(r, ang[0], ang[1]);
         r++;
         i += 0x10000;
-    } while ((int)r < (int)&pc_stencil_ring[8]);
+    } while ((INT_PTR)r < (INT_PTR)&pc_stencil_ring[8]);
 }
 
 /* Builds the volumes of the queued casters whose flags under the mask equal the state, and

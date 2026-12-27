@@ -1039,6 +1039,23 @@ With these lines, play7's hang (1.23) would have told its two
 readings apart: no `vortex jump started` after the shot, or a `portal shot ignored` line saying why (reading 1);
 or a jump started and no `ChangeLevel` after it, or one refused, and how the jump ended (reading 2).
 
+### 1.25 Met in the 64-bit types (s64g)
+
+Two places where the original relies on 32-bit addresses in a way the port builds can't keep (docs/64bit.md 5,
+step 6a). Both are `#ifdef __clang__` seams; cl's code is the same.
+
+- `NuRndrInitPC` (nurndr.c) clears the `first` of each of `nurndr_unk_3606ce0`'s 32 records in a loop that runs
+  while the record's address is below `&nurndr_unk_36071e0`, the global the original's linker put after the
+  array. A compiler and linker needn't place two globals so (comparing their addresses is undefined): the i686
+  Linux build has `nurndr_unk_36071e0` below the array, so the loop cleared one record and stopped; placed
+  higher with other data between, it would write over that data. The port builds end the loop at the array's
+  end (`NURNDR_RECS_END`). The records are zero before the first call, so the game behaves the same.
+- `NuGHGLoad` (nuhgobj.c) passes the buffer's end address as the most `NuFileLoadBuffer` may read, where every
+  other caller passes the room (end minus start). As an `int` that is the address's low half on x86_64, and a
+  negative number for a buffer above 2 GB, which makes every load fail. The port builds pass the room
+  (`GHG_LOAD_SIZE`); a file that fits loads as before. (Only loose `.hgp` files go this way: in bionicle.dat 34,
+  the test area's explosion and cutscene assets; the characters' models come from their paks.)
+
 ## 2. Options per subsystem
 
 ### 2.1 Rendering
@@ -1739,6 +1756,8 @@ Not designed here; what the choices above do to it:
   Saves are not one: they are a field stream (1.6); `Mappings.dat` is a raw struct of chars and ints.
 - **Hurts slightly:** decision 9 (b) ties the i686 layout to cl's rules; on x86-64, SysV already aligns 8-byte
   types to 8, so the flags go away and the pointer-size problem replaces them.
+- **The 64-bit attempt** (s64g): cmake/clang-linux-x86_64.cmake with `-DBH_TRY_X86_64=ON` configures and
+  compiles the same tree for x86_64; where it stops is in docs/64bit.md (5, step 6d).
 - **macOS:** the shims, the mixer, bhdx9's loaders and SDL3 carry over; rendering needs (b) as a second
   backend (2.1); ARM64 also needs the `__asm` blocks in C and 64-bit.
 

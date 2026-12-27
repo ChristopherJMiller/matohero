@@ -61,7 +61,7 @@ found:
 }
 
 // FUNCTION: BIONICLE 0x58b980
-extern "C" void NuPCShaderRelease(int shader) {
+extern "C" void NuPCShaderRelease(bh_intptr_t shader) {
     ((PCSHADEROBJECT *)shader)->header.refcount--;
 }
 
@@ -82,7 +82,7 @@ void NuShaderManagerSetCurrent(PCSHADEROBJECT *shader) {
 }
 
 // FUNCTION: BIONICLE 0x58b9d0
-PCSHADEROBJECT *PC_SHADER_MANAGER_VIEW::FindOrCreateShader(int a, int b, int c) {
+PCSHADEROBJECT *PC_SHADER_MANAGER_VIEW::FindOrCreateShader(NUSHADER_INTPTR a, NUSHADER_INTPTR b, int c) {
     unsigned int key;
     PCSHADEROBJECT *slot;
     int i;
@@ -109,6 +109,6 @@ PCSHADEROBJECT *PC_SHADER_MANAGER_VIEW::FindOrCreateShader(int a, int b, int c) 
 }
 
 // FUNCTION: BIONICLE 0x58ba70
-extern "C" int NuPCShaderCreate(NUSHADERMTLDESC *desc, NUMTL *mtl) {
-    return (int)pc_shader_manager->FindOrCreateShader((int)desc, (int)mtl, 0);
+extern "C" bh_intptr_t NuPCShaderCreate(NUSHADERMTLDESC *desc, NUMTL *mtl) {
+    return (bh_intptr_t)pc_shader_manager->FindOrCreateShader((bh_intptr_t)desc, (bh_intptr_t)mtl, 0);
 }

@@ -120,6 +120,15 @@ NURNDR_REC nurndr_unk_3606ce0[32];
 // GLOBAL: BIONICLE 0x36071e0
 NUMTX nurndr_unk_36071e0;
 
+/* The end of nurndr_unk_3606ce0 for NuRndrInitPC's loop: the original runs it to the next global's address, which
+ * the port builds' linkers needn't place there (the i686 Linux build puts it below the array: one pass), so they
+ * end it at the array's end (docs/linux.md 1.25). */
+#ifdef __clang__
+#define NURNDR_RECS_END (&nurndr_unk_3606ce0[32])
+#else
+#define NURNDR_RECS_END (&nurndr_unk_36071e0)
+#endif
+
 // GLOBAL: BIONICLE 0x3607220
 NUMTX nurndr_unk_3607220;
 
@@ -233,11 +242,20 @@ void NuRndrInitDefaults(void) {
     NuRndrInitDefaultsBody();
 }
 
+/* The stream records' pool: 3000 records, 0x144 bytes each on i686, which hold pointers (the port builds size them
+ * by the record, defined below; docs/64bit.md 5, step 6). */
+#ifdef __clang__
+static int NuRndrStreamsBytes(void);
+#define NURNDR_STREAMS_BYTES NuRndrStreamsBytes()
+#else
+#define NURNDR_STREAMS_BYTES 0xed4e0
+#endif
+
 /* Allocates the render streams (name ours). */
 // FUNCTION: BIONICLE 0x53ab10
 void NuRndrInitBuffers(void) {
     // STRING: BIONICLE 0x5e00dc
-    nurndr_streams = NuMemAllocFn(0xed4e0, ".\\pc\\nurndr.c", 672);
+    nurndr_streams = NuMemAllocFn(NURNDR_STREAMS_BYTES, ".\\pc\\nurndr.c", 672);
     nurndr_nstreams = 0;
 }
 
@@ -257,15 +275,26 @@ typedef struct nurndr_streamrec_s {
     NUMTX *mtx[10];
 } NURNDR_STREAMREC;
 
+#ifdef __clang__
+typedef char nurndr_chk_streamrec[sizeof(void *) != 4 || sizeof(NURNDR_STREAMREC) == 0x144 ? 1 : -1];
+#define NURNDR_STREAMREC_SIZE sizeof(NURNDR_STREAMREC)
+static int NuRndrStreamsBytes(void) {
+    return 0xed4e0 / 0x144 * (int)sizeof(NURNDR_STREAMREC);
+}
+#else
+#define NURNDR_STREAMREC_SIZE 0x144
+#endif
+
+/* Which draw each slot's record belongs to: the geometry's address (a pointer-sized int in the port builds). */
 // GLOBAL: BIONICLE 0x337a324
-int nurndr_slot_tags[8];
+bh_intptr_t nurndr_slot_tags[8];
 
 // GLOBAL: BIONICLE 0x337a344
 NURNDR_STREAMREC *nurndr_slot_recs[8];
 
 // FUNCTION: BIONICLE 0x53ab40
 NURNDR_STREAMREC *NuRndrStreamSlotNew(int slot) {
-    NURNDR_STREAMREC *rec = (NURNDR_STREAMREC *)((char *)nurndr_streams + nurndr_nstreams * 0x144);
+    NURNDR_STREAMREC *rec = (NURNDR_STREAMREC *)((char *)nurndr_streams + nurndr_nstreams * NURNDR_STREAMREC_SIZE);
 
     nurndr_nstreams++;
     if (slot < 8) {
@@ -277,7 +306,7 @@ NURNDR_STREAMREC *NuRndrStreamSlotNew(int slot) {
 }
 
 // FUNCTION: BIONICLE 0x53ab80
-NURNDR_STREAMREC *NuRndrStreamSlotFind(int tag, int slot, int value) {
+NURNDR_STREAMREC *NuRndrStreamSlotFind(bh_intptr_t tag, int slot, int value) {
     NURNDR_STREAMREC *rec;
     int n;
 
@@ -580,7 +609,7 @@ void NuRndrInitPC(void) {
     do {
         rec->first = 0;
         rec++;
-    } while ((int)rec < (int)&nurndr_unk_36071e0);
+    } while ((bh_intptr_t)rec < (bh_intptr_t)NURNDR_RECS_END);
     nurndr_alpha = -1.0f;
 }
 
@@ -734,7 +763,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
         }
         if (geom->vbset != NULL) {
             if (nurndr_unk_616a34 != 0) {
-                rec = NuRndrStreamSlotFind((int)geom, nurndr_blend_slot, nurndr_blend_value);
+                rec = NuRndrStreamSlotFind((bh_intptr_t)geom, nurndr_blend_slot, nurndr_blend_value);
                 if (rec != NULL) {
                     n = rec->count;
                     rec->unknown_04[n] = nurndr_blend_unk;
@@ -765,7 +794,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                     rec = NuRndrStreamSlotNew(slot);
                     item->unknown_28 = rec;
                     if (slot < 8) {
-                        nurndr_slot_tags[slot] = (int)geom;
+                        nurndr_slot_tags[slot] = (bh_intptr_t)geom;
                     }
                     rec->count = 1;
                     ((NURNDR_STREAMREC *)item->unknown_28)->unknown_04[0] = nurndr_blend_unk;
@@ -802,7 +831,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
                 item->unknown_24 = NULL;
                 item->unknown_1c = mtx;
                 item->unknown_20 = geom;
-                item->unknown_28 = (void *)outcode;
+                item->unknown_28 = (void *)(bh_intptr_t)outcode;
                 item->effect = PCSelectEffect(item);
                 NuRndrItemFillState(item, nurndr_unk_616a34, &geom->mtl);
                 mtl = nurndr_override_mtl;
@@ -843,7 +872,7 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     item->unknown_0c = nurndr_unk_337a288;
     item->unknown_10 = nurndr_unk_2cb9f18;
     item->unknown_1c = mtx;
-    item->unknown_28 = (void *)outcode;
+    item->unknown_28 = (void *)(bh_intptr_t)outcode;
     item->effect = PCSelectEffect(item);
     NuRndrItemFillState(item, nurndr_unk_616a34, &fgeom->mtl);
     if (nurndr_override_mtl != NULL) {

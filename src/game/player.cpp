@@ -1964,7 +1964,7 @@ void FPSPlayer::ProcessHitZone() {
     }
 }
 
-int IfEqThenZero(int &A, int B);
+int IfEqThenZero(bh_intptr_t &A, bh_intptr_t B);
 
 // FUNCTION: BIONICLE 0x493e60
 void FPSPlayer::RemoveTargetIdRef(bh_intptr_t Id) {
@@ -4599,7 +4599,7 @@ void FPSPlayer::ProcessTarget(gamepad_s *GPad) {
             SniperTargetId = 0;
         }
         if (ZoomState == 2) {
-            TheTargetManager->GenerateTargetMtx(&WeaponTargetMtx, 0, &PreZoomCameraMtx);
+            TheTargetManager->GenerateTargetMtx(&WeaponTargetMtx, (bh_intptr_t)0, &PreZoomCameraMtx);
         } else {
             NuMtxCopy((NUMTX *)&WeaponTargetMtx, (NUMTX *)&UseCamMtx);
             *(Vec4Copy *)&WeaponTargetMtx.m[3][0] = *(Vec4Copy *)&TargetMtx.m[3][0];

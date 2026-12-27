@@ -4,8 +4,8 @@
  * port layer (port/shim, port/sdl) is compiled without it. */
 #pragma once
 
-#if !defined(__i386__) || !defined(__linux__)
-#error "bh-linux.h: the Linux build is i686 only (docs/linux.md 6)"
+#if !(defined(__i386__) || (defined(__x86_64__) && defined(BH_TRY_X86_64))) || !defined(__linux__)
+#error "bh-linux.h: the Linux build is i686 only (docs/linux.md 6; BH_TRY_X86_64: the 64-bit attempt)"
 #endif
 
 /* The calling conventions are cdecl on Linux: DXVK native's COM methods are cdecl, and the

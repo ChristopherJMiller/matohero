@@ -57,7 +57,7 @@ bool PC_SHADER_MATERIAL_FILTER_VIEW::HasVertexSkinAlt(void) {
  * description's passes use the extra blend) and the diffuse parameter, and works out what
  * the shader needs from them. */
 // FUNCTION: BIONICLE 0x58dc50
-void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, int material, unsigned int f, int param) {
+void PC_SHADER_MATERIAL_FILTER_VIEW::Initialize(struct nushadermtldesc_s *d, NUSHADER_INTPTR material, unsigned int f, int param) {
     unsigned int extra;
 
     unknown_04 = material;

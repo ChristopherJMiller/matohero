@@ -9,6 +9,11 @@
 
 enable_language(ASM)
 set(BH_PORT "${CMAKE_SOURCE_DIR}/port")
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+  set(BH_MARCH -march=pentium4)
+else()
+  set(BH_MARCH -march=x86-64)
+endif()
 
 # Both the decompiled source and the port layer.
 set(BH_LINUX_LANG_FLAGS
@@ -20,7 +25,8 @@ set(BH_LINUX_LANG_FLAGS
   -fwrapv -fno-delete-null-pointer-checks -fno-strict-aliasing -fno-threadsafe-statics
   # SSE2 scalar float, as the clang-cl build (both clang builds round alike; plain x87 keeps
   # 80-bit intermediates, unlike either Windows build).
-  -march=pentium4 -mfpmath=sse
+  # (x86-64 on the 64-bit build attempt, BH_TRY_X86_64: pentium4 is a 32-bit CPU.)
+  ${BH_MARCH} -mfpmath=sse
   # Position-independent, clang's default on Linux (-fPIE, and -pie at the link): the -fno-pic and
   # -no-pie that were here served the __asm blocks, which addressed globals absolutely; they are C
   # in this build since step 3 of docs/64bit.md (dropped in s64c, 64bit.md 3.1).
@@ -129,7 +135,7 @@ file(GLOB BH_DX9_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/bhdx9/wine/*.c" "${BH_POR
 add_library(bh_dx9 OBJECT ${BH_DX9_SOURCES})
 target_include_directories(bh_dx9 PRIVATE "${BH_PORT}/bhdx9/include" "${BH_PORT}/bhdx9/wine"
                            "${BH_DXVK_PREFIX}/include/dxvk" "${BH_VKD3D_PREFIX}/include")
-target_compile_options(bh_dx9 PRIVATE -O2 -g -std=gnu11 -march=pentium4 -mfpmath=sse -fwrapv
+target_compile_options(bh_dx9 PRIVATE -O2 -g -std=gnu11 ${BH_MARCH} -mfpmath=sse -fwrapv
                        -fno-strict-aliasing "SHELL:-include \"${BH_PORT}/bhdx9/include/bhdx9_wine.h\""
                        -Wall -Wno-unused-parameter -Wno-missing-declarations -Wno-pragma-pack
                        -Wno-unused-but-set-variable -Wno-unused-variable)

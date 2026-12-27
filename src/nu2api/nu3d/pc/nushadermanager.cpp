@@ -60,7 +60,7 @@ PCSHADEROBJECT::~PCSHADEROBJECT(void) {
 
 /* Clears the description's flags the shader model can't do. */
 // FUNCTION: BIONICLE 0x58d770
-void ShaderManagerHLSLPc::AdaptDescriptor(int desc) {
+void ShaderManagerHLSLPc::AdaptDescriptor(NUSHADER_INTPTR desc) {
     NUSHADERDESCFLAGS *d = &((NUSHADERMTLDESC *)desc)->fb;
 
     d->b4 = 0;
@@ -121,7 +121,7 @@ int pc_shader_create_count = -1;
 /* Builds the shader for a description into a slot: the key and the HLSL source (compiled
  * by the builder), then the Direct3D shaders. */
 // FUNCTION: BIONICLE 0x58d850
-bool ShaderManagerHLSLPc::CreateShader(int a, int b, int c, PCSHADEROBJECT *slot) {
+bool ShaderManagerHLSLPc::CreateShader(NUSHADER_INTPTR a, NUSHADER_INTPTR b, int c, PCSHADEROBJECT *slot) {
     PC_SHADER_MATERIAL_FILTER_VIEW filter;
     unsigned int key;
     int length;
@@ -177,7 +177,7 @@ __inline PC_SHADER_MANAGER_VIEW::~PC_SHADER_MANAGER_VIEW(void) {
 }
 
 // FUNCTION: BIONICLE 0x58da00
-bool PC_SHADER_MANAGER_VIEW::CreateShader(int a, int b, int c, PCSHADEROBJECT *slot) {
+bool PC_SHADER_MANAGER_VIEW::CreateShader(NUSHADER_INTPTR a, NUSHADER_INTPTR b, int c, PCSHADEROBJECT *slot) {
     return false;
 }
 
@@ -185,7 +185,7 @@ bool PC_SHADER_MANAGER_VIEW::CreateShader(int a, int b, int c, PCSHADEROBJECT *s
 // PC_SHADER_MANAGER_VIEW::`scalar deleting destructor'
 
 /* The empty default is the linker's shared `ret 4` (0x5292e0), so it has no address of its own. */
-void PC_SHADER_MANAGER_VIEW::AdaptDescriptor(int desc) {
+void PC_SHADER_MANAGER_VIEW::AdaptDescriptor(NUSHADER_INTPTR desc) {
 }
 
 // SYNTHETIC: BIONICLE 0x58da30

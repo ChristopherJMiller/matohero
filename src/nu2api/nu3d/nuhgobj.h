@@ -12,7 +12,11 @@ typedef struct nupointofinterest_s {
 } NUPOINTOFINTEREST;
 
 /* A geometry object's parts as the PC's .ghp files hold them (layouts ours, only the
- * fields the fixups touch are placed). Their pointers are file offsets until fixed up. */
+ * fields the fixups touch are placed). Their pointers are file offsets until fixed up.
+ * They are the renderer's NUGOBJ, NUGEOM, NUGEOMPRIM, NUGEOMVBSET and NUFACEONGEOM seen
+ * by the object loader, so in the port builds each field is as wide as the renderer's
+ * (bh_intptr_t where an int holds a pointer: int under cl; port/loaders/ghg.c checks
+ * the offsets on every port target). */
 typedef struct nuprimpc_s {
     struct nuprimpc_s *next;
     int unknown_04[2];
@@ -22,24 +26,37 @@ typedef struct nuprimpc_s {
 
 typedef struct nublendgeompc_s {
     int count;
-    int *offsets; /* count self-relative offsets */
+    bh_intptr_t *offsets; /* count self-relative offsets, then each shape's address (0 for none) */
     int *unknown_08;
     int *unknown_0c;
-    int vbuf; /* index of its vertex buffer, -1 for none */
+    bh_intptr_t vbuf; /* index of its vertex buffer, -1 for none; then the buffer */
 } NUBLENDGEOMPC;
 
 typedef struct nugeompc_s {
     struct nugeompc_s *next;
     struct numtl_s *mtl;
     int mtl_id;
+#ifdef __clang__
+    int unknown_0c[(0x20 - 0xc) / 4];
+    bh_intptr_t unknown_20; /* NUGEOM's: an allocation NuPCGeomRelease frees */
+    int unknown_24[(0x2c - 0x24) / 4];
+#else
     int unknown_0c[(0x2c - 0xc) / 4];
+#endif
     NUPRIMPC *prim;
     int unknown_30[2];
     NUBLENDGEOMPC *blend;
     void *index_buffer;
     int unknown_40;
     unsigned int num_vbufs;
+#ifdef __clang__
+    bh_intptr_t vbufs[8]; /* indices of vertex buffers, then the buffers (NUGEOM's vb) */
+    int vbtype[8];        /* NUGEOM's vbtype, stride and the rest of its 0x98 bytes */
+    int stride;
+    int unknown_8c[3];
+#else
     int vbufs[(0x98 - 0x48) / 4]; /* indices of vertex buffers, then the buffers */
+#endif
 } NUGEOMPC;
 
 typedef struct nufaceongeompc_s {
@@ -47,11 +64,16 @@ typedef struct nufaceongeompc_s {
     struct numtl_s *mtl;
     int mtl_id;
     int unknown_0c;
-    int data; /* an offset until fixed up */
+    bh_intptr_t data; /* an offset until fixed up */
 } NUFACEONGEOMPC;
 
 typedef struct nugobjpc_s {
+#ifdef __clang__
+    bh_intptr_t unknown_00[2]; /* NUGOBJ's sysnext, syslast */
+    int unknown_08;
+#else
     int unknown_00[3];
+#endif
     NUGEOMPC *geoms;
     NUFACEONGEOMPC *faceongeoms;
     int unknown_14[(0x4c - 0x14) / 4];

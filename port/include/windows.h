@@ -17,7 +17,9 @@
 extern "C" {
 #endif
 
+#ifndef BH_TRY_X86_64 /* the 64-bit attempt (docs/64bit.md 5, step 6d) */
 typedef char bh_windows_h_ilp32[sizeof(long) == 4 && sizeof(void *) == 4 ? 1 : -1];
+#endif
 
 #ifndef WINAPI
 #define WINAPI

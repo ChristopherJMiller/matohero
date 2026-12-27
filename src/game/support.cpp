@@ -857,7 +857,7 @@ int NuRandIntRange(int min, int max) {
 }
 
 // FUNCTION: BIONICLE 0x4a3bc0
-int IfEqThenZero(int &A, int B) {
+int IfEqThenZero(bh_intptr_t &A, bh_intptr_t B) {
     if (A == B) {
         A = 0;
         return 1;

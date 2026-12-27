@@ -158,4 +158,5 @@ BHDX9_SLOT(ID3DXEffect, OnResetDevice, 70);
 BHDX9_SLOT(ID3DXConstantTable, GetConstantDesc, 6);
 BHDX9_SLOT(ID3DXConstantTable, GetConstantByName, 9);
 BHDX9_SLOT(ID3DXEffectCompiler, CompileEffect, 59);
-_Static_assert(sizeof(D3DXCONSTANT_DESC) == 48, "D3DXCONSTANT_DESC");
+/* (two pointers in it: 48 bytes with 4-byte ones) */
+_Static_assert(sizeof(void *) != 4 || sizeof(D3DXCONSTANT_DESC) == 48, "D3DXCONSTANT_DESC");

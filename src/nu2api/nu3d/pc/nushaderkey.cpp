@@ -122,7 +122,7 @@ void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIE
 
 /* The key for a description as the shader cache asks for it. */
 // FUNCTION: BIONICLE 0x58d510
-void NuShaderObjectKeyGenerate4(unsigned int *key, NUSHADERMTLDESC *desc, int material, unsigned int flags, int parameter) {
+void NuShaderObjectKeyGenerate4(unsigned int *key, NUSHADERMTLDESC *desc, NUSHADER_INTPTR material, unsigned int flags, int parameter) {
     PC_SHADER_MATERIAL_FILTER_VIEW filter;
 
     filter.Initialize(desc, material, flags, parameter);

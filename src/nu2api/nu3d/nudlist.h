@@ -89,8 +89,8 @@ void *DisplayListCreateSkinTransformPS(VARIPTR *buff, NUMTX *mtx, DEFORMERWEIGHT
 /* PC has nothing to upload or set for these; the identical bodies were folded into
  * NuDisplayListAddClut. */
 #define NuDisplayListAddTexture NuDisplayListAddClut
-#define NuDisplayListAddMicrocode(item, mtl) NuDisplayListAddClut((item), (int)(mtl))
-#define NuDisplayListAddLightState(item, mtl) NuDisplayListAddClut((item), (int)(mtl))
+#define NuDisplayListAddMicrocode(item, mtl) NuDisplayListAddClut((item), (int)(bh_intptr_t)(mtl))
+#define NuDisplayListAddLightState(item, mtl) NuDisplayListAddClut((item), (int)(bh_intptr_t)(mtl))
 
 /* PS2: nu3d/ps2/nurndrstat.c, not decompiled yet. */
 void DisplayListUpdateRenderState(NUDISPLAYLIST *dlist, NUGLOBALRNDRSTATE *local_state);

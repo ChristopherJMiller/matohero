@@ -154,7 +154,7 @@ struct numtl_s {
     int desc[(0x1b8 - 0xb8) / 4];
     unsigned int shader_flags; /* the description's unknown_100; a forced material stands
                                 * in directly only if these agree */
-    int shader; /* the description's unknown_104: the shader built from it */
+    bh_intptr_t shader; /* the description's unknown_104: the shader built from it (a PCSHADEROBJECT) */
     int desc_1c0[(0x210 - 0x1c0) / 4];
     void *unknown_210; /* looked up from shader_flags (0x214 bytes in all: NuQFntCreate
                         * copies whole ones) */
@@ -312,8 +312,8 @@ void NuMtlShaderUpdate(NUMTL *mtl);
 
 /* Not decompiled yet (nu3d_stubs.c; names ours unless PS2). */
 void NuShaderMtlDescInit(NUSHADERMTLDESC *desc);
-void NuPCShaderRelease(int shader);
-int NuPCShaderCreate(NUSHADERMTLDESC *desc, NUMTL *mtl);
+void NuPCShaderRelease(bh_intptr_t shader);
+bh_intptr_t NuPCShaderCreate(NUSHADERMTLDESC *desc, NUMTL *mtl);
 void NuTexSetMtl(NUMTL *mtl);
 void NuPCGeomRelease(void *geom);
 void *NuPCShaderLookup(unsigned int flags);

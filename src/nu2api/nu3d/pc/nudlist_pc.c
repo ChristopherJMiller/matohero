@@ -226,12 +226,12 @@ void RenderBufferSwap(void) {
  * from the heap), clears them and selects the first (name ours). */
 // FUNCTION: BIONICLE 0x556190
 void NuRndrStreamInit(int streambuffersize, VARIPTR *buff) {
-    unsigned int b;
+    bh_uintptr_t b;
 
     if (buff == NULL) {
         // STRING: BIONICLE 0x5e0624
-        render_buffer_a = (unsigned int)NuMemAllocFn(streambuffersize, ".\\pc\\nustream.c", 0x6a);
-        b = (unsigned int)NuMemAllocFn(streambuffersize, ".\\pc\\nustream.c", 0x6b);
+        render_buffer_a = (bh_uintptr_t)NuMemAllocFn(streambuffersize, ".\\pc\\nustream.c", 0x6a);
+        b = (bh_uintptr_t)NuMemAllocFn(streambuffersize, ".\\pc\\nustream.c", 0x6b);
     } else {
         render_buffer_a = (buff->intaddr + 0x1f) & ~0x1f;
         b = (render_buffer_a + streambuffersize + 0x1f) & ~0x1f;

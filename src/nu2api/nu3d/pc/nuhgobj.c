@@ -298,7 +298,7 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
     NUBLENDGEOMPC *blend;
     NUFACEONGEOMPC *fg;
     int i;
-    int *offp;
+    bh_intptr_t *offp;
 
     g = gobj;
     if (g == NULL) {
@@ -325,15 +325,15 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
                         }
                     }
                     if (geom->blend != NULL) {
-                        blend = (NUBLENDGEOMPC *)((char *)geom->blend + (int)geom + 0x38);
+                        blend = (NUBLENDGEOMPC *)((char *)geom->blend + (bh_intptr_t)geom + 0x38);
                         geom->blend = blend;
-                        blend->unknown_08 = blend->unknown_08 != NULL ? (int *)((char *)blend->unknown_08 + (int)blend + 8) : NULL;
-                        geom->blend->unknown_0c = geom->blend->unknown_0c != NULL ? (int *)((char *)geom->blend->unknown_0c + (int)geom->blend + 0xc) : NULL;
-                        geom->blend->offsets = geom->blend->offsets != NULL ? (int *)((char *)geom->blend->offsets + (int)geom->blend + 4) : NULL;
+                        blend->unknown_08 = blend->unknown_08 != NULL ? (int *)((char *)blend->unknown_08 + (bh_intptr_t)blend + 8) : NULL;
+                        geom->blend->unknown_0c = geom->blend->unknown_0c != NULL ? (int *)((char *)geom->blend->unknown_0c + (bh_intptr_t)geom->blend + 0xc) : NULL;
+                        geom->blend->offsets = geom->blend->offsets != NULL ? (bh_intptr_t *)((char *)geom->blend->offsets + (bh_intptr_t)geom->blend + 4) : NULL;
                         for (i = 0; i < geom->blend->count; i++) {
                             offp = &geom->blend->offsets[i];
                             if (*offp != 0) {
-                                *offp = geom->blend->offsets[i] + (int)geom->blend->offsets + i * 4;
+                                *offp = geom->blend->offsets[i] + (bh_intptr_t)geom->blend->offsets + i * 4;
                             }
                         }
                     }
@@ -380,7 +380,7 @@ void NuGHGBindGobj(NUHGOBJ *hgobj, NUGOBJPC *gobj) {
         for (geom = gobj->geoms; geom != NULL; geom = geom->next) {
             for (i = 0; i < geom->num_vbufs; i++) {
                 if (geom->vbufs[i] != -1) {
-                    geom->vbufs[i] = (int)hgobj->vertex_buffers[geom->vbufs[i]];
+                    geom->vbufs[i] = (bh_intptr_t)hgobj->vertex_buffers[geom->vbufs[i]];
                 }
             }
             geom->index_buffer = hgobj->index_buffer;
@@ -390,7 +390,7 @@ void NuGHGBindGobj(NUHGOBJ *hgobj, NUGOBJPC *gobj) {
                 if (geom->blend->vbuf == -1) {
                     geom->blend->vbuf = 0;
                 } else {
-                    geom->blend->vbuf = (int)hgobj->vertex_buffers[geom->blend->vbuf];
+                    geom->blend->vbuf = (bh_intptr_t)hgobj->vertex_buffers[geom->blend->vbuf];
                 }
             }
         }
@@ -669,6 +669,14 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
 #define GHG_FIXUP(start, ptr, end, name) NuGHGFixup(start, ptr, end)
 #endif
 
+/* The most NuGHGLoad reads: the original passes the buffer's end address as the size (an address in an int: on
+ * x86_64 its low half, negative for a buffer above 2 GB), the port builds the room to it (docs/linux.md 1.25). */
+#ifdef __clang__
+#define GHG_LOAD_SIZE(buf, end) ((int)((end).intaddr - (buf).intaddr))
+#else
+#define GHG_LOAD_SIZE(buf, end) ((end).intaddr)
+#endif
+
 /* Loads a .ghp into the buffer at *opbuff, fixes it up and makes its materials. Name
  * ours. */
 // FUNCTION: BIONICLE 0x545fe0
@@ -680,7 +688,7 @@ NUHGOBJ *NuGHGLoad(char *fname, VARIPTR *opbuff, VARIPTR end) {
 
     buf.intaddr = (opbuff->intaddr + 3) & ~3;
     hgo = NULL;
-    if (NuFileLoadBuffer(fname, buf.voidptr, end.intaddr) > 0) {
+    if (NuFileLoadBuffer(fname, buf.voidptr, GHG_LOAD_SIZE(buf, end)) > 0) {
         start = buf;
         buf.intaddr += *start.s32;
         hgo = GHG_FIXUP(start, &buf, end, fname);

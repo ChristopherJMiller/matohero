@@ -838,11 +838,11 @@ void FixGeomCallBuffers(NUGEOMCALLPC *call) {
     if (geom != NULL) {
         for (i = 0; i < geom->nvb; i++) {
             if (geom->vb[i] < 0x4000 && geom->vb[i] != -1) {
-                geom->vb[i] = (unsigned int)gscene->vbs[geom->vb[i]];
+                geom->vb[i] = (bh_uintptr_t)gscene->vbs[geom->vb[i]];
             }
         }
         if (geom->ib < 0x4000) {
-            geom->ib = (unsigned int)gscene->ibs[geom->ib];
+            geom->ib = (bh_uintptr_t)gscene->ibs[geom->ib];
         }
     }
 }
@@ -1387,21 +1387,21 @@ static void FixGeomBuffers(void) {
             do {
                 for (j = 0; j < geom->nvb; j++) {
                     if (geom->vb[j] != -1) {
-                        geom->vb[j] = (unsigned int)gscene->vbs[geom->vb[j]];
+                        geom->vb[j] = (bh_uintptr_t)gscene->vbs[geom->vb[j]];
                     }
                 }
-                geom->ib = (unsigned int)gscene->ibs[geom->ib];
+                geom->ib = (bh_uintptr_t)gscene->ibs[geom->ib];
                 if (geom->vbset != NULL) {
                     if (geom->vbset->vb_24 != -1) {
-                        geom->vbset->vb_24 = (unsigned int)gscene->vbs[geom->vbset->vb_24];
+                        geom->vbset->vb_24 = (bh_uintptr_t)gscene->vbs[geom->vbset->vb_24];
                     }
                     for (k = 0; k < geom->vbset->n; k++) {
                         if (geom->vbset->vb[k] != -1) {
-                            geom->vbset->vb[k] = (unsigned int)gscene->vbs[geom->vbset->vb[k]];
+                            geom->vbset->vb[k] = (bh_uintptr_t)gscene->vbs[geom->vbset->vb[k]];
                         }
                     }
                     if (geom->vbset->vb_28 != -1) {
-                        geom->vbset->vb_28 = (unsigned int)gscene->vbs[geom->vbset->vb_28];
+                        geom->vbset->vb_28 = (bh_uintptr_t)gscene->vbs[geom->vbset->vb_28];
                     }
                 }
                 for (prim = geom->prim; prim != NULL; prim = prim->next) {

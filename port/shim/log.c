@@ -89,6 +89,15 @@ static int format_code_address(char *out, size_t size, const char *prefix, uintp
 /* A crash: the signal, the faulting address, the instruction pointer and the return addresses on
  * stderr (llvm-symbolizer --obj=build-linux/bionicle turns the exe's into lines: tools/playgame's
  * crash.txt), then the default action (a core dump). On its own stack, so an overflow reports too. */
+/* The program counter's and the stack pointer's slots in the signal's context (x86_64: the 64-bit attempt). */
+#ifdef __x86_64__
+#define BH_REG_PC REG_RIP
+#define BH_REG_SP REG_RSP
+#else
+#define BH_REG_PC REG_EIP
+#define BH_REG_SP REG_ESP
+#endif
+
 static void crash_report(int sig, siginfo_t *info, void *context) {
     ucontext_t *uc = context;
     void *frames[48];
@@ -96,11 +105,11 @@ static void crash_report(int sig, siginfo_t *info, void *context) {
     char line[224], eip[96];
     int len;
 
-    format_code_address(eip, sizeof(eip), "", (uintptr_t)uc->uc_mcontext.gregs[REG_EIP]);
+    format_code_address(eip, sizeof(eip), "", (uintptr_t)uc->uc_mcontext.gregs[BH_REG_PC]);
     len = snprintf(line, sizeof(line),
                    "bh-port: signal %d at address %p, eip %s esp %#lx\nbh-port: the exe at %#lx (its code addresses "
                    "relative to it)\nbh-port: backtrace:",
-                   sig, info->si_addr, eip, (unsigned long)uc->uc_mcontext.gregs[REG_ESP], (unsigned long)exe_base);
+                   sig, info->si_addr, eip, (unsigned long)uc->uc_mcontext.gregs[BH_REG_SP], (unsigned long)exe_base);
     write(2, line, len < (int)sizeof(line) ? (size_t)len : sizeof(line) - 1);
     for (i = 0; i < n; i++) {
         len = format_code_address(line, sizeof(line), " ", (uintptr_t)frames[i]);

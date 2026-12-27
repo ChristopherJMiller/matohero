@@ -27,8 +27,15 @@ int NuRndrBeginScene(int hRT);
 void NuRndrEndScene(void);
 }
 
-/* The vertex type of a geometry (a field of the PC's NUGEOM past its buffers). */
+/* The vertex type and the vertex size of a geometry (fields of the PC's NUGEOM past its buffers; named in the port
+ * builds, nugscn.h). */
+#ifdef __clang__
+#define GEOM_VTXTYPE(g) ((g)->vbtype[0])
+#define GEOM_STRIDE(g) ((g)->stride)
+#else
 #define GEOM_VTXTYPE(g) (((int *)(g))[0x1a])
+#define GEOM_STRIDE(g) (((int *)(g))[0x22])
+#endif
 
 /* The morph item's data as the skin handler sees it (names ours): two words, then the weight of
  * each blend shape. */
@@ -81,7 +88,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     unsigned int flags;
 
     if (item->unknown_20->vb[0] != 0) {
-        d3dSetStreamSource(0, (void *)item->unknown_20->vb[0], 0, ((int *)item->unknown_20)[0x22]);
+        d3dSetStreamSource(0, (void *)item->unknown_20->vb[0], 0, GEOM_STRIDE(item->unknown_20));
     }
     mtl = item->unknown_20->mtl;
     g = item->unknown_34;
@@ -115,7 +122,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
                     sum.x = 0.0f;
                     n = dlset->n;
                     for (t = 0; t < n; t++) {
-                        BLEND_ADD(sum, (int *)dlset->items, (int *)dlset->unknown_08, t, (NURNDRBLEND *)item->unknown_28, off)
+                        BLEND_ADD(sum, (bh_intptr_t *)dlset->items, (int *)dlset->unknown_08, t, (NURNDRBLEND *)item->unknown_28, off)
                     }
                     *(NUVEC *)data = sum;
                     data = (NUVEC *)data + 1;
@@ -616,7 +623,7 @@ extern "C" void PCRndrDrawItemMorph(NURNDRITEM *item) {
                 d3dDrawPrimitive(4, 0, item->unknown_20->nverts / 3);
             } else if (prim->primtype == 4 || prim->primtype == 5) {
                 d3dDrawIndexedPrimitive(prim->primtype, 0, prim->minindex, prim->numverts, prim->startindex,
-                                        *(int *)((char *)item->unknown_20->vbset + 0x2c + n * 4) - 2);
+                                        NUGEOMVBSET_COUNT(item->unknown_20->vbset, n) - 2);
             }
             effect->EndPass();
         }

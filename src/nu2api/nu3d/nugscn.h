@@ -141,13 +141,25 @@ typedef struct nuclipobject_s {
     int *items;
 } NUCLIPOBJECT;
 
-/* PC vertex buffer ids of a geometry's extra streams (layout and names ours). */
+/* PC vertex buffer ids of a geometry's extra streams (layout and names ours). The loader replaces the ids with
+ * Direct3D buffers, so the slots are pointer-sized in the port builds (bh_uintptr_t: unsigned int under cl). An
+ * object's blend shape is the same slot of its geometry seen another way (NUBLENDGEOMPC, NUGEOMDLSET). */
 typedef struct nugeomvbset_s {
     int n;
-    unsigned int vb[8];
-    unsigned int vb_24;
-    unsigned int vb_28;
+    bh_uintptr_t vb[8];
+    bh_uintptr_t vb_24;
+    bh_uintptr_t vb_28;
+#ifdef __clang__
+    int counts[1]; /* 0x2c on i686: an int per pose after the set (the morph's draw reads one) */
+#endif
 } NUGEOMVBSET;
+
+/* The int the morph's draw reads past the set (cl: at 0x2c + 4n, as the original reads it). */
+#ifdef __clang__
+#define NUGEOMVBSET_COUNT(vbset, n) ((vbset)->counts[n])
+#else
+#define NUGEOMVBSET_COUNT(vbset, n) (*(int *)((char *)(vbset) + 0x2c + (n) * 4))
+#endif
 
 /* Geometry of a graphics object (PC layout past mtl, names ours). The loader replaces
  * the buffer ids with the scene's Direct3D buffers. */
@@ -158,16 +170,26 @@ typedef struct nugeom_s {
     int unknown_0c;
     int nverts; /* of the vertex buffer (the count of a draw without an index buffer) */
     int unknown_14[3];
-    int unknown_20; /* an allocation NuPCGeomRelease frees */
+    bh_intptr_t unknown_20; /* an allocation NuPCGeomRelease frees */
     int unknown_24[(0x2c - 0x24) / 4];
     struct nugeomprim_s *prim;
     int unknown_30[2];
     NUGEOMVBSET *vbset; /* a display list's geometry holds a NUGEOMDLSET here */
-    unsigned int ib;
+    bh_uintptr_t ib; /* the index buffer's id, then the buffer */
     unsigned int pcflags; /* bit 0: fixed up by FixDisplayGeomCall */
     unsigned int nvb;
+#ifdef __clang__
+    /* the rest of the PC's 0x98 bytes, named in the port builds (docs/64bit.md 5, step 6) */
+    bh_uintptr_t vb[8]; /* 0x48: nvb buffer ids (-1 for none), then the buffers; the data has at most 2 */
+    int vbtype[8];      /* 0x68: each buffer's vertex type (GEOM_VTXTYPE reads the first) */
+    int stride;         /* 0x88: the first buffer's vertex size */
+    int unknown_8c[3];
+#else
     unsigned int vb[1]; /* nvb of them */
+#endif
 } NUGEOM;
+
+#define NUGEOM_VB_MAX 8 /* the buffers a PC NUGEOM has room for */
 
 /* A geometry's primitive list entry (PC; 0x50 bytes, names ours). */
 typedef struct nugeomprim_s {

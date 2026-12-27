@@ -3,14 +3,12 @@
 # clang 21.1.8
 # file	diagnostics	lines
 port/bhdx9/compile.c	1	1
-port/bhdx9/debug.c	1	1
 port/bhdx9/fx2.c	2	2
 port/bhdx9/wine/d3dx_helpers.c	1	1
 port/bhdx9/wine/effect.c	10	10
 port/bhdx9/wine/preshader.c	2	2
 port/bhdx9/wine/shader.c	2	2
 port/include/bh-linux.h	1	1
-port/shim/log.c	2	2
 src/game/GenWeapon.cpp	1	1
 src/game/GuiGame.cpp	3	3
 src/game/creature.cpp	2	2
@@ -26,7 +24,7 @@ src/game/jiggy.cpp	3	3
 src/game/levelmgr.cpp	3	3
 src/game/main.cpp	3	3
 src/game/pickup.cpp	2	1
-src/game/player.cpp	14	14
+src/game/player.cpp	3	3
 src/game/radar.cpp	2	2
 src/game/readcfg.cpp	2	2
 src/game/scenemgr.cpp	1	1
@@ -50,22 +48,10 @@ src/gameapi/vfx/vfx_sys.c	7	4
 src/nu2api/gamelib/gcutscn.c	53	37
 src/nu2api/nu3d/nuanim.c	19	11
 src/nu2api/nu3d/nuanimv3.c	3	2
-src/nu2api/nu3d/nudlist.c	2	2
 src/nu2api/nu3d/nugscn_gen.c	1	1
 src/nu2api/nu3d/nuqfnt.c	2	1
-src/nu2api/nu3d/pc/nudlist_pc.c	3	3
-src/nu2api/nu3d/pc/nugobj.c	2	2
-src/nu2api/nu3d/pc/nugscn.c	183	75
-src/nu2api/nu3d/pc/nuhgobj.c	9	9
-src/nu2api/nu3d/pc/nurndr.c	6	5
-src/nu2api/nu3d/pc/nurndritem.cpp	14	14
-src/nu2api/nu3d/pc/nurndrq.c	2	2
-src/nu2api/nu3d/pc/nurndrstencil.cpp	4	2
-src/nu2api/nu3d/pc/nushadermanager.cpp	2	2
-src/nu2api/nu3d/pc/nushadermanager_gen.cpp	5	3
+src/nu2api/nu3d/pc/nugscn.c	176	68
 src/nu2api/nu3d/pc/nutex.c	2	2
-src/nu2api/nu3d/pc/shader_compiler.cpp	3	3
-src/nu2api/nu3d/pc/shader_hlsl.cpp	1	1
 src/nu2api/nucore/nufile.c	3	3
 src/nu2api/nucore/nuheap.c	1	1
 src/nu2api/nucore/numem.c	1	1

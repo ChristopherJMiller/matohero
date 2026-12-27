@@ -314,7 +314,7 @@ struct ShaderCompilerBase {
     char save_dir[0x100]; /* 0x05 */
     char include_dirs[0x103];
     int unknown_208;
-    int unknown_20c;
+    NUSHADER_INTPTR unknown_20c; /* the parsed nodes (a ShaderNode *) */
     ShaderCompilerDictionary dict; /* 0x210 */
     ShaderCompilerBufferAllocator out;  /* 0x9ec */
     VirtualStackAllocator stack;        /* 0x9fc */
@@ -333,7 +333,7 @@ struct ShaderCompilerBase {
     const char *CompileEffect(PC_SHADER_MATERIAL_FILTER_VIEW *filter, int *length);
     bool LoadFile(const char *data, int length);
     ShaderNode *ParseFile(const char *data, int length, ShaderCompilerBufferAllocator *buffer, int offset, VirtualStackAllocator *arena);
-    int CompileToBuffer(const char *source, int length, int a, int b);
+    int CompileToBuffer(const char *source, int length, NUSHADER_INTPTR a, int b); /* a: the buffer */
     /* Writes the default value of one of a description's shader parameters (by number) as HLSL. */
     void ShaderParameterDefault(struct nushadermtldesc_s *desc, int id, char *out, int unused);
 };
@@ -344,7 +344,7 @@ struct ShaderCompilerHLSLPc : ShaderCompilerBase {
     ShaderCompilerHLSLPc(VirtualStackAllocator &arena, bool owns, int mode) : ShaderCompilerBase(arena, owns, mode) {
     }
     virtual void Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, ShaderCompilerDictionary *definitions);
-    virtual void Build(PC_SHADER_MATERIAL_FILTER_VIEW *filter, int a, int *result, int c, int d);
+    virtual void Build(PC_SHADER_MATERIAL_FILTER_VIEW *filter, NUSHADER_INTPTR a, int *result, int c, int d);
 };
 
 /* The shader cache with the shader builder behind it (vtable 0x5ef800). */
@@ -354,8 +354,8 @@ struct ShaderManagerHLSLPc : PC_SHADER_MANAGER_VIEW {
 
     ShaderManagerHLSLPc(VirtualStackAllocator *arena);
     virtual ~ShaderManagerHLSLPc(void);
-    virtual bool CreateShader(int a, int b, int c, PCSHADEROBJECT *slot);
-    virtual void AdaptDescriptor(int desc);
+    virtual bool CreateShader(NUSHADER_INTPTR a, NUSHADER_INTPTR b, int c, PCSHADEROBJECT *slot);
+    virtual void AdaptDescriptor(NUSHADER_INTPTR desc);
     void SetUniformValues(int semantic, const float *values);
 };
 

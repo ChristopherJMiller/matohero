@@ -64,7 +64,7 @@ enum {
     SHADOW_SIZE = 0x10,
     SMESH_SIZE = 8,
     CHDR_SIZE = 8,
-    GEOM_VBUFS = (GEOM_SIZE - 0x48) / 4,
+    GEOM_VBUFS = NUGEOM_VB_MAX, /* the buffers a geometry has room for (at 0x48; then the vertex types at 0x68) */
     TEX_SIZE = 0x14, /* a texture table's entry */
     BUF_SIZE = 0xc   /* a buffer table's entry */
 };
@@ -111,8 +111,41 @@ GHG_CHK(geom, GHG_I686(sizeof(NUGEOMPC) == GEOM_SIZE && offsetof(NUGEOMPC, mtl_i
                        offsetof(NUGEOMPC, prim) == 0x2c && offsetof(NUGEOMPC, unknown_30) == 0x30 &&
                        offsetof(NUGEOMPC, blend) == 0x38 && offsetof(NUGEOMPC, unknown_40) == 0x40 &&
                        offsetof(NUGEOMPC, vbufs) == 0x48));
+GHG_CHK(geomtail, GHG_I686(offsetof(NUGEOMPC, vbtype) == 0x68 && offsetof(NUGEOMPC, stride) == 0x88 &&
+                           offsetof(NUGEOMPC, unknown_20) == 0x20 && sizeof(NUGEOM) == GEOM_SIZE &&
+                           offsetof(NUGEOM, vb) == 0x48 && offsetof(NUGEOM, vbtype) == 0x68 &&
+                           offsetof(NUGEOM, stride) == 0x88 && offsetof(NUGEOMVBSET, counts) == 0x2c));
 GHG_CHK(prim, GHG_I686(sizeof(NUPRIMPC) == PRIM_SIZE && offsetof(NUPRIMPC, flag) == 0xc));
 GHG_CHK(blend, GHG_I686(sizeof(NUBLENDGEOMPC) == BLEND_SIZE && offsetof(NUBLENDGEOMPC, vbuf) == 0x10));
+/* On every port target the converted structs are the renderer's, which reads them by its own names (nurndr.c,
+ * nurndritem.cpp): the PC views' fields where the renderer's are, as wide (docs/64bit.md 5, step 6). */
+#define GHG_SAME(T, f, U, g) (offsetof(T, f) == offsetof(U, g) && sizeof(((T *)0)->f) == sizeof(((U *)0)->g))
+GHG_CHK(gobj_view, sizeof(NUGOBJPC) <= sizeof(NUGOBJ) && GHG_SAME(NUGOBJPC, geoms, NUGOBJ, geom) &&
+                       GHG_SAME(NUGOBJPC, faceongeoms, NUGOBJ, faceon_geom) && GHG_SAME(NUGOBJPC, next, NUGOBJ, next_gobj) &&
+                       GHG_SAME(NUGOBJPC, unknown_08, NUGOBJ, type) && offsetof(NUGOBJPC, unknown_14) == offsetof(NUGOBJ, r));
+GHG_CHK(geom_view, sizeof(NUGEOMPC) == sizeof(NUGEOM) && GHG_SAME(NUGEOMPC, next, NUGEOM, next) &&
+                       GHG_SAME(NUGEOMPC, mtl, NUGEOM, mtl) && GHG_SAME(NUGEOMPC, mtl_id, NUGEOM, mtl_id) &&
+                       GHG_SAME(NUGEOMPC, unknown_20, NUGEOM, unknown_20) && GHG_SAME(NUGEOMPC, prim, NUGEOM, prim) &&
+                       GHG_SAME(NUGEOMPC, blend, NUGEOM, vbset) && GHG_SAME(NUGEOMPC, index_buffer, NUGEOM, ib) &&
+                       GHG_SAME(NUGEOMPC, unknown_40, NUGEOM, pcflags) && GHG_SAME(NUGEOMPC, num_vbufs, NUGEOM, nvb) &&
+                       GHG_SAME(NUGEOMPC, vbufs, NUGEOM, vb) && GHG_SAME(NUGEOMPC, vbtype, NUGEOM, vbtype) &&
+                       GHG_SAME(NUGEOMPC, stride, NUGEOM, stride) && GHG_SAME(NUGEOMPC, unknown_8c, NUGEOM, unknown_8c) &&
+                       offsetof(NUGEOMPC, unknown_0c) == offsetof(NUGEOM, unknown_0c) &&
+                       offsetof(NUGEOMPC, unknown_24) == offsetof(NUGEOM, unknown_24) &&
+                       offsetof(NUGEOMPC, unknown_30) == offsetof(NUGEOM, unknown_30));
+GHG_CHK(prim_view, sizeof(NUPRIMPC) == sizeof(NUGEOMPRIM) && GHG_SAME(NUPRIMPC, next, NUGEOMPRIM, next) &&
+                       offsetof(NUPRIMPC, unknown_04) == offsetof(NUGEOMPRIM, type) &&
+                       GHG_SAME(NUPRIMPC, flag, NUGEOMPRIM, unknown_0c));
+/* a blend shape: the geometry's NUGEOMVBSET slot, which the skin draw reads as a NUGEOMDLSET (nurndritem.cpp) and
+ * NuPCGeomRelease releases the buffer of as vb[3] (nugobj.c) */
+GHG_CHK(blend_view, GHG_SAME(NUBLENDGEOMPC, count, NUGEOMDLSET, n) && GHG_SAME(NUBLENDGEOMPC, offsets, NUGEOMDLSET, items) &&
+                        GHG_SAME(NUBLENDGEOMPC, unknown_08, NUGEOMDLSET, unknown_08) &&
+                        GHG_SAME(NUBLENDGEOMPC, unknown_0c, NUGEOMDLSET, unknown_0c) &&
+                        GHG_SAME(NUBLENDGEOMPC, count, NUGEOMVBSET, n) && GHG_SAME(NUBLENDGEOMPC, vbuf, NUGEOMVBSET, vb[3]) &&
+                        offsetof(NUBLENDGEOMPC, offsets) == offsetof(NUGEOMVBSET, vb[0]));
+GHG_CHK(faceon_view, GHG_SAME(NUFACEONGEOMPC, next, NUFACEONGEOM, next) && GHG_SAME(NUFACEONGEOMPC, mtl, NUFACEONGEOM, mtl) &&
+                         GHG_SAME(NUFACEONGEOMPC, unknown_0c, NUFACEONGEOM, faceon_type) &&
+                         GHG_SAME(NUFACEONGEOMPC, data, NUFACEONGEOM, faceons));
 GHG_CHK(faceon, GHG_I686(sizeof(NUFACEONGEOM) == FACEON_SIZE && offsetof(NUFACEONGEOM, faceons) == 0x10 &&
                          offsetof(NUFACEONGEOM, nfaceons) == 0x14));
 GHG_CHK(texanim, GHG_I686(sizeof(NUTEXANIM) == TEXANIM_SIZE && offsetof(NUTEXANIM, numtids) == 0xc &&
@@ -205,7 +238,7 @@ static NUMTL *ghg_mtl(GhgConv *cv, const char *f) {
 static NUBLENDGEOMPC *ghg_blend(GhgConv *cv, const char *f) {
     NUBLENDGEOMPC *b = (NUBLENDGEOMPC *)ghg_alloc(cv, sizeof(NUBLENDGEOMPC));
     const char *of;
-    int *offs;
+    bh_intptr_t *offs;
     int i;
 
     b->count = FI(f, 0);
@@ -213,16 +246,16 @@ static NUBLENDGEOMPC *ghg_blend(GhgConv *cv, const char *f) {
     b->unknown_0c = F32(f, 0xc) != 0 ? (int *)((bh_uintptr_t)f + 0xc + F32(f, 0xc)) : NULL;
     of = F32(f, 4) != 0 ? (const char *)((bh_uintptr_t)f + 4 + F32(f, 4)) : NULL;
     if (of != NULL && b->count > 0) {
-        offs = (int *)ghg_alloc(cv, b->count * sizeof(int));
+        offs = (bh_intptr_t *)ghg_alloc(cv, b->count * sizeof(bh_intptr_t));
         for (i = 0; i < b->count; i++) {
-            /* an int slot that holds an address (the type's, as the original's) */
-            offs[i] = F32(of, 4 * i) != 0 ? (int)((bh_uintptr_t)of + 4 * i + F32(of, 4 * i)) : 0;
+            /* a pointer-sized int that holds an address (the type's, as the original's int) */
+            offs[i] = F32(of, 4 * i) != 0 ? (bh_intptr_t)((bh_uintptr_t)of + 4 * i + F32(of, 4 * i)) : 0;
         }
         b->offsets = offs;
     } else {
-        b->offsets = (int *)of;
+        b->offsets = (bh_intptr_t *)of;
     }
-    b->vbuf = FI(f, 0x10);
+    b->vbuf = FI(f, 0x10); /* an index (-1 for none, sign-extended) until bound */
     return b;
 }
 
@@ -234,13 +267,14 @@ static NUGEOMPC *ghg_geoms(GhgConv *cv, unsigned int off) {
     while (off != 0) {
         const char *f = (const char *)ghg_at(cv, off);
         int nvb = (int)F32(f, 0x44);
-        int nslots = nvb > GEOM_VBUFS ? nvb : GEOM_VBUFS;
-        NUGEOMPC *g = (NUGEOMPC *)ghg_alloc(cv, offsetof(NUGEOMPC, vbufs) + nslots * sizeof(g->vbufs[0]));
+        NUGEOMPC *g = (NUGEOMPC *)ghg_alloc(cv, sizeof(NUGEOMPC));
         int i;
 
         g->mtl_id = FI(f, 8);
         g->mtl = ghg_mtl_ix(cv, g->mtl_id);
-        RUN(g, NUGEOMPC, unknown_0c, f, 0xc, 0x2c - 0xc);
+        RUN(g, NUGEOMPC, unknown_0c, f, 0xc, 0x20 - 0xc);
+        g->unknown_20 = FI(f, 0x20);
+        RUN(g, NUGEOMPC, unknown_24, f, 0x24, 0x2c - 0x24);
         if (F32(f, 0x2c) != 0) {
             const char *pf = f + GEOM_SIZE;
             NUPRIMPC **pl = &g->prim;
@@ -264,10 +298,17 @@ static NUGEOMPC *ghg_geoms(GhgConv *cv, unsigned int off) {
         }
         g->index_buffer = ghg_raw(F32(f, 0x3c));
         g->unknown_40 = FI(f, 0x40);
-        g->num_vbufs = (unsigned int)nvb;
-        for (i = 0; i < nslots; i++) {
-            g->vbufs[i] = FI(f, 0x48 + 4 * i); /* indices until bound */
+        if (nvb < 0 || nvb > GEOM_VBUFS) {
+            /* the original's binding would write the buffers over the vertex types (none in the data) */
+            fprintf(stderr, "bh: object %s: a geometry with %d vertex buffers; the first %d kept\n",
+                    cv->name != NULL ? cv->name : "(in a pak)", nvb, GEOM_VBUFS);
+            nvb = nvb < 0 ? 0 : GEOM_VBUFS;
         }
+        g->num_vbufs = (unsigned int)nvb;
+        for (i = 0; i < GEOM_VBUFS; i++) {
+            g->vbufs[i] = FI(f, 0x48 + 4 * i); /* indices (-1 for none, sign-extended) until bound */
+        }
+        RUN(g, NUGEOMPC, vbtype, f, 0x68, GEOM_SIZE - 0x68);
         *link = g;
         link = &g->next;
         off = F32(f, 0);
@@ -1023,7 +1064,7 @@ static void cmp_geoms(GhgCmp *k, const NUGEOMPC *c, const NUGEOMPC *r) {
         if (c->blend != NULL || r->blend != NULL) {
             cmp_blend(k, c->blend, r->blend);
         }
-        /* the vertex buffer slots past the struct's (more than 20) aren't compared: none in the data */
+        /* a geometry with more vertex buffers than the struct's (8) is a FAIL: none in the data */
         CMP_REST(k, NUGEOMPC, c, r, sizeof(NUGEOMPC),
                  (a->next = b->next = NULL, a->mtl = b->mtl = NULL, a->prim = b->prim = NULL,
                   a->blend = b->blend = NULL));

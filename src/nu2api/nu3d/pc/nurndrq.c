@@ -93,10 +93,10 @@ VARIPTR *nurndrq_cmd_buff;
 bh_uintptr_t nurndrq_cmd_mem;
 
 // GLOBAL: BIONICLE 0x348f854
-unsigned int nurndrq_cmd_first;
+bh_uintptr_t nurndrq_cmd_first;
 
 // GLOBAL: BIONICLE 0x348f7e0
-unsigned int nurndrq_cmd_end;
+bh_uintptr_t nurndrq_cmd_end;
 
 /* Which of each pair of Direct3D vertex buffers this frame uses. */
 // GLOBAL: BIONICLE 0x348f864

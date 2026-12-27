@@ -147,7 +147,7 @@ float VuVecDotXZNormFirst(VuVec *NormA, VuVec *NormB);
 void VuVecWorldSpaceExtents(VuVec *wmin, VuVec *wmax, VuMtx *wm, VuVec *Range);
 float NuRandFloatRange(float min, float max);
 int NuRandIntRange(int min, int max);
-int IfEqThenZero(int &A, int B);
+int IfEqThenZero(bh_intptr_t &A, bh_intptr_t B); /* target ids (bh_intptr_t: int under cl) */
 int CompareNuSpecialObj(NUHSPECIAL *ObjA, NUHSPECIAL *ObjB);
 void VuVecSplinePoint(VuVec *Dest, VuVec *P, float TLocal, int Linear);
 int RandomInt(int a, int b);

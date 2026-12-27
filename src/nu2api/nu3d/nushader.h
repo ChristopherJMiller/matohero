@@ -141,6 +141,15 @@ enum {
 
 #include <windows.h>
 
+/* An int that holds a pointer (a shader description, a material): nutypes.h's bh_intptr_t in the port builds
+ * (docs/64bit.md 5, step 6), int under cl, whose files get no new declarations from here. */
+#ifdef __clang__
+#include "nutypes.h"
+#define NUSHADER_INTPTR bh_intptr_t
+#else
+#define NUSHADER_INTPTR int
+#endif
+
 struct PCSHADEROBJECT {
     PC_SHADER_HEADER header;
     IUnknown *vertex_shader;
@@ -176,10 +185,10 @@ struct PC_SHADER_MANAGER_VIEW {
     }
     virtual ~PC_SHADER_MANAGER_VIEW(void);
     /* Builds the shader for a description into a slot; false if it can't. */
-    virtual bool CreateShader(int a, int b, int c, PCSHADEROBJECT *slot);
+    virtual bool CreateShader(NUSHADER_INTPTR a, NUSHADER_INTPTR b, int c, PCSHADEROBJECT *slot);
     /* Clears the description's flags the shader model can't do (the original's name is not
      * known; it is called with the description before the cache is searched). */
-    virtual void AdaptDescriptor(int desc);
+    virtual void AdaptDescriptor(NUSHADER_INTPTR desc);
 
     PCSHADEROBJECT slots[400];
     int last_alloc;
@@ -187,7 +196,7 @@ struct PC_SHADER_MANAGER_VIEW {
 
     void DestroyShaders(void) throw();
     PCSHADEROBJECT *AllocateSlot(void);
-    PCSHADEROBJECT *FindOrCreateShader(int a, int b, int c);
+    PCSHADEROBJECT *FindOrCreateShader(NUSHADER_INTPTR a, NUSHADER_INTPTR b, int c);
 };
 
 /* What a shader is built for: a view of a material's shader description (saga-pc's names;
@@ -197,7 +206,7 @@ struct PC_SHADER_MANAGER_VIEW {
 struct nushadermtldesc_s;
 struct PC_SHADER_MATERIAL_FILTER_VIEW {
     struct nushadermtldesc_s *desc;
-    int unknown_04; /* the material */
+    NUSHADER_INTPTR unknown_04; /* the material */
     int flags; /* as passed to Initialize: bits 0-1 stage, 4 and 5 */
     int stage;          /* flags & 3 */
     int unknown_10;
@@ -207,7 +216,7 @@ struct PC_SHADER_MATERIAL_FILTER_VIEW {
 
     bool HasNoVariantAndFlag(void);
     bool HasVertexSkinAlt(void);
-    void Initialize(struct nushadermtldesc_s *d, int material, unsigned int f, int param);
+    void Initialize(struct nushadermtldesc_s *d, NUSHADER_INTPTR material, unsigned int f, int param);
     bool HasLayer(int which);
     bool HasDiffuse(int which);
     int GetVertexFlags(void);
@@ -218,7 +227,7 @@ extern PCSHADERSEMANTIC pc_shader_semantics[98];
 /* nushaderkey.cpp: the 32 bit key a shader is cached under (the CRC-16 of its description's
  * relevant fields, backwards and forwards). */
 void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIEW *filter);
-void NuShaderObjectKeyGenerate4(unsigned int *key, struct nushadermtldesc_s *desc, int material, unsigned int flags,
+void NuShaderObjectKeyGenerate4(unsigned int *key, struct nushadermtldesc_s *desc, NUSHADER_INTPTR material, unsigned int flags,
                                 int parameter);
 unsigned short Crc16(const unsigned char *data, int length);
 short Crc16Reverse(const unsigned char *data, int length);

@@ -47,7 +47,7 @@ ShaderNode *ShaderCompilerBase::ParseFile(const char *data, int length, ShaderCo
 bool ShaderCompilerBase::LoadFile(const char *data, int length) {
     ShaderNode *nodes = ParseFile(data, length, &out, 0x5000, &stack);
 
-    unknown_20c = (int)nodes;
+    unknown_20c = (NUSHADER_INTPTR)nodes;
     return nodes != NULL;
 }
 
