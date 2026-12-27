@@ -3,11 +3,11 @@
 
   tools/playgame start [--exe PATH] [--prefix DIR] [--plugins DIR] [--wait [--detach]] [--sound]
                        [--timeout MIN] [--level NAME] [-- GAME ARGS]
-  tools/playgame start --linux [--exe build-linux/bionicle] [--deps DIR] [--cheats LIST] [...]
+  tools/playgame start --linux [--exe build-linux/bionicle] [--deps DIR] [--cheats LIST] [--cold-cache] [...]
                                          the native Linux build (below); then --linux on
                                          every command
   tools/playgame run --linux [--exe EXE] [--timeout SECS] [--out DIR] [--plugins DIR] [--route FILE]
-                       [--saves DIR] [--cheats LIST] [--level NAME] [-- GAME ARGS]
+                       [--saves DIR] [--cheats LIST] [--level NAME] [--cold-cache] [-- GAME ARGS]
                                          one run of the Linux build, no session (below)
   tools/playgame key KEY [HOLD]          press one key, held HOLD seconds (default 0.3)
   tools/playgame keys "K1 K2:HOLD wait:SECS K3 ..." [--gap SECS]
@@ -56,12 +56,19 @@ command means the Wine session, so both kinds can run side by side. Linux sessio
 lock (the `linux` file beside the game lock: one Linux session at a time on a machine, queued
 with --wait) and leave the game lock to the Wine runs: they share no prefix and no wineserver. Files
 in run/play-linux/ (BH_PLAY_DIR sets another folder): the exe's copy in exe/, user/ (BH_USER_DIR:
-saves and nuconfig.txt), cwd/ (the current directory, where the game's other writes go), DXVK's log
-and shader cache; the game folder is run/game, read only (BH_GAME_DIR). user/ and cwd/ start empty
+saves and nuconfig.txt), cwd/ (the current directory, where the game's other writes go), DXVK's log;
+the game folder is run/game, read only (BH_GAME_DIR). user/ and cwd/ start empty
 each session, with the video settings of the Wine runs (1024x768, shader model 3.0, High textures:
 nuconfig.txt in user/; BH_NUCONFIG gives another file) and their GPU (DXVK reports a GeForce
 7800 GT). Saves are discarded (BH_NO_SAVES). Never aloud: SDL's dummy audio, or with --sound its disk driver recording audio.raw. A crash
 is the port's own report (signal, backtrace) in game.log, symbolized into crash.txt.
+
+Shader caches (start --linux, run --linux): DXVK's and Mesa's are shared by every Linux session and run, of
+every worktree, in the main tree's run/shader-cache/, and kept: a level's first frame then finds its pipelines
+compiled (from nothing, on lavapipe, it can take seconds, enough to change a timed cutscene: docs/linux.md 1.26).
+Mesa's is safe to share; DXVK's is used by one game at a time (dxvk.lock), and a game started while another has
+it gets a copy of it in its folder's dxvk-cache/. --cold-cache (or BH_COLD_CACHE=1): empty caches of the game's own, in its
+folder's cold-cache/ (emptied at each start), to test the cold case.
 
 Per-workspace defaults: with the working directory inside a tools/workspace.py worktree
 (<tree>-worktrees/NAME, branch worker/NAME, or staging), PLAYGAME_OWNER defaults to NAME and, with --linux,
@@ -77,7 +84,7 @@ One run, `run --linux`: the Linux build once, with a Linux session's environment
 and dxvk.conf GPU, dummy audio, no saves, lavapipe) on a private Xvfb of its own, until the game exits or
 --timeout SECS (default 600) pass; then it prints the log's tail (--lines N) and the exit status, and leaves
 nothing running. Its files go to --out DIR (default: the Linux session folder's run/): game.log, crash.txt,
-run.log, DXVK's log and caches, user/ and cwd/ (emptied each run), a copy of the exe. It shares nothing with
+run.log, DXVK's log, user/ and cwd/ (emptied each run), a copy of the exe (the shader caches: above). It shares nothing with
 a session (its own folder, display and exe copy; run/game is only read), so it takes no lock and may run
 alongside a Linux or Wine session; a second run in the same folder is refused (75). The environment
 passes through to the game (BH_REPLAY_PLAY, BH_NUCONFIG, ...). Exit status: the game's own; 124 the
@@ -198,6 +205,10 @@ LINUX_EXE = HERE / "build-linux" / "bionicle"
 LINUX_SETTINGS = {"NU_PCRESW": 1024, "NU_PCRESH": 768, "NU_PCSHADERVER": 4, "NU_PCTEXQUALITY": 1,
                   "NU_PCANTIALIAS": 0, "NU_PCWIDESCREEN": 0}
 LINUX_GPU = (0x10de, 0x0092)  # GeForce 7800 GT: a card pc_gpu_table knows (shadow maps, depth textures)
+# The Linux games' shader caches, DXVK's and Mesa's: one folder for every Linux session and run of every worktree,
+# kept between them, so that a level's first frame finds its pipelines compiled (from nothing, on lavapipe, that
+# frame can take seconds: docs/linux.md 1.26). --cold-cache or BH_COLD_CACHE=1: empty ones of the game's own.
+SHADER_CACHE = RUN / "shader-cache"
 
 
 def use_linux():
@@ -666,10 +677,50 @@ def write_dxvk_conf(folder):
     return conf
 
 
-def linux_game_env(deps, display, user, conf, sound):
+def shader_caches(cold, log):
+    """The Linux game's shader cache folders (DXVK_SHADER_CACHE_PATH, MESA_SHADER_CACHE_DIR) and the lock that
+    keeps the shared DXVK cache this game's (None if it has none), which the caller holds while the game runs.
+    DXVK's cache is the one that shortens the first frames (docs/linux.md 1.26). Mesa's is safe to share (a file
+    for each entry, written whole); DXVK appends to its two files without a lock, so one game at a time uses the
+    shared one (SHADER_CACHE/dxvk.lock), and a game started while another has it gets a copy of it in its folder's
+    dxvk-cache/ (replaced at each start, never copied back). Cold (--cold-cache, BH_COLD_CACHE=1): both in the
+    folder's cold-cache/, emptied first: the first frames compile everything, as on a first start."""
+    if cold or os.environ.get("BH_COLD_CACHE", "") not in ("", "0"):
+        d = PLAY / "cold-cache"
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+        log(f"shader caches: cold, in {d} (emptied)")
+        return {"DXVK_SHADER_CACHE_PATH": str(d), "MESA_SHADER_CACHE_DIR": str(d / "mesa")}, None
+    shared = SHADER_CACHE / "dxvk"
+    shared.mkdir(parents=True, exist_ok=True)
+    env = {"MESA_SHADER_CACHE_DIR": str(SHADER_CACHE / "mesa")}
+    lock = open(SHADER_CACHE / "dxvk.lock", "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        # The look-up table's entries point into the .bin, so the table goes first (a .bin longer than its table
+        # is fine); a table torn at its end, mid-append, makes DXVK start this copy anew (cold, as before).
+        own = PLAY / "dxvk-cache"
+        shutil.rmtree(own, ignore_errors=True)
+        own.mkdir(parents=True)
+        for lut in sorted(shared.glob("*.dxvk.lut")):
+            shutil.copy2(lut, own / lut.name)
+            if lut.with_suffix(".bin").exists():
+                shutil.copy2(lut.with_suffix(".bin"), own / lut.with_suffix(".bin").name)
+        env["DXVK_SHADER_CACHE_PATH"] = str(own)
+        log(f"shader caches: Mesa's shared, in {SHADER_CACHE}; DXVK's a copy of the shared one in {own} "
+            "(another game has the shared one)")
+        return env, None
+    env["DXVK_SHADER_CACHE_PATH"] = str(shared)
+    log(f"shader caches: shared, in {SHADER_CACHE}")
+    return env, lock
+
+
+def linux_game_env(deps, display, user, conf, sound, caches):
     """The Linux build's environment, a session's or a run's (PLAY is its folder): the private display, the
-    game folder read only, the user folder USER without saves, the libraries of DEPS, lavapipe, DXVK's log,
-    cache and config CONF in PLAY, and never aloud."""
+    game folder read only, the user folder USER without saves, the libraries of DEPS, lavapipe, DXVK's log and
+    config CONF in PLAY, the shader caches CACHES (shader_caches), and never aloud."""
     env = dict(os.environ)
     for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"):
         env.pop(k, None)
@@ -679,8 +730,7 @@ def linux_game_env(deps, display, user, conf, sound):
                BH_KEEP_ACTIVE="1", BH_NO_SAVES="1", BH_FPS_LOG="30",
                VK_DRIVER_FILES=str(icd), VK_ICD_FILENAMES=str(icd),
                LD_LIBRARY_PATH=libs + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
-               DXVK_WSI_DRIVER="SDL3", DXVK_LOG_PATH=str(PLAY), DXVK_SHADER_CACHE_PATH=str(PLAY),
-               DXVK_CONFIG_FILE=str(conf), MESA_SHADER_CACHE_DIR=str(PLAY / "mesa-cache"))
+               DXVK_WSI_DRIVER="SDL3", DXVK_LOG_PATH=str(PLAY), DXVK_CONFIG_FILE=str(conf), **caches)
     # never aloud: SDL's dummy driver, or with --sound its disk driver into the folder (audio.raw:
     # stereo 32-bit floats at 44.1 kHz in real time, about 350 KB/s; as port/deps/run.sh)
     env.pop("SDL_AUDIO_DISK_OUTPUT_FILE", None)
@@ -764,7 +814,8 @@ def supervise_linux(args):
         xvfb, display = start_xvfb(screen, logf)
         log(f"Xvfb {display} pid {xvfb.pid} ({screen})")
 
-        env = linux_game_env(deps, display, user, conf, args.sound)
+        caches, cache_lock = shader_caches(args.cold_cache, log)  # noqa: F841 (held while the game runs)
+        env = linux_game_env(deps, display, user, conf, args.sound, caches)
         env["BH_PAD_FIFO"] = str(pads)
         if args.saves:
             for k in ("BH_USER_DIR", "BH_NO_SAVES"):
@@ -1207,7 +1258,7 @@ def cmd_start_linux(args):
            "--deps", str(deps), "--owner", caller_owner(), "--timeout", str(args.timeout)] + \
           (["--wait", "--client", str(os.getpid())] if args.wait else []) + \
           (["--sound"] if args.sound else []) + (["--saves", str(Path(args.saves).resolve())] if args.saves else []) + \
-          ["--", *args.game_args]
+          (["--cold-cache"] if args.cold_cache else []) + ["--", *args.game_args]
     env = dict(os.environ)
     if os.environ.get("BH_PLAY_DIR"):
         env["BH_PLAY_DIR"] = str(PLAY_LINUX)
@@ -1240,6 +1291,8 @@ def cmd_start(args):
     apply_cheats(args)
     if args.linux:
         return cmd_start_linux(args)
+    if args.cold_cache:
+        die("--cold-cache is for the Linux build (start --linux, run --linux)")
     PLAY.mkdir(parents=True, exist_ok=True)
     if not GAME.is_dir():
         die(f"{GAME} missing: run tools/rungame setup in the main tree first")
@@ -1471,7 +1524,8 @@ def cmd_run(args):
         conf = write_dxvk_conf(out)
         xvfb, display = start_xvfb(screen, logf)
         log(f"Xvfb {display} pid {xvfb.pid} ({screen})")
-        env = linux_game_env(deps, display, user, conf, args.sound)
+        caches, cache_lock = shader_caches(args.cold_cache, log)  # noqa: F841 (held while the game runs)
+        env = linux_game_env(deps, display, user, conf, args.sound, caches)
         if args.saves:
             for k in ("BH_USER_DIR", "BH_NO_SAVES"):
                 env.pop(k, None)
@@ -1951,6 +2005,8 @@ def parser():
     p.add_argument("--sound", action="store_true")
     p.add_argument("--saves", metavar="DIR", help="--linux: saves allowed, the user folder in DIR's XDG folders "
                    "(kept between sessions; docs/running.md)")
+    p.add_argument("--cold-cache", action="store_true", help="--linux: empty shader caches of the session's own "
+                   "(cold-cache/ in its folder), not the shared run/shader-cache (also BH_COLD_CACHE=1)")
     p.add_argument("--plugins", metavar="DIR", help="a BH_PLUGINS=ON exe loads the plugin folders in DIR "
                    "(BH_PLUGIN_DIR; a Z:\\ path under Wine)")
     p.add_argument("--timeout", type=float, default=120, help="minutes before the session ends itself")
@@ -1972,6 +2028,8 @@ def parser():
     p.add_argument("--saves", metavar="DIR", help="saves allowed, the user folder in DIR's XDG folders as for "
                    "start --saves (kept between runs; a first run writes the runs' nuconfig.txt there); DIR a "
                    "scratch folder of your own")
+    p.add_argument("--cold-cache", action="store_true", help="empty shader caches of the run's own (cold-cache/ "
+                   "in its folder), not the shared run/shader-cache (also BH_COLD_CACHE=1)")
     p.add_argument("--cheats", metavar="LIST", help="test aids: BH_TEST_CHEATS=LIST (invincible, hero, unlock, "
                    "alltoa, finish, and saves to write the saves; docs/running.md \"Test aids\"); refused with "
                    "BH_REPLAY_RECORD or BH_REPLAY_PLAY")
@@ -1990,6 +2048,7 @@ def parser():
     p.add_argument("--wait", action="store_true")
     p.add_argument("--sound", action="store_true")
     p.add_argument("--saves")
+    p.add_argument("--cold-cache", action="store_true")
     p.add_argument("--timeout", type=float, default=120)
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("pad")

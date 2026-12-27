@@ -70,6 +70,10 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-27: the port builds cap the cutscenes' step at 0.5 s** (`__clang__` only, cutscn.cpp), where the
+  original steps them by the raw frame time: one frame of more than about 2.2 s at Stronghold2's start drops the
+  player out of the level. *Cost:* a frame longer than 0.5 s leaves the cutscenes behind their sound by the rest.
+  *Status:* built (sh2fix). [linux.md](linux.md) 1.26.
 - **2026-12-24: `Creature::TerrCharMem` is the `TerrainCharacter` itself in the port builds** (`__clang__` only);
   the MSVC build keeps the 0x210-byte char array, and the checks of cl's layout hold on i686. *Status:* built
   (s64d). [64bit.md](64bit.md) 3.2.
@@ -145,6 +149,10 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## Testing
 
+- **2026-12-27: the Linux test runs share one persistent DXVK and Mesa shader cache** (`run/shader-cache/`),
+  in place of an empty one per run; `--cold-cache` gives a run empty ones for the cold case. *Why:* on lavapipe
+  a level's first frame on a cold cache takes seconds, which changes what timed cutscenes do. *Status:* built
+  (sh2fix). [running.md](running.md) ("Shader caches").
 - **2026-12-25: test aids come from the game itself.** Play-testers stalled in the first level (its crab swarms
   kill a Toa in 8-10 s while Hewkii builds for 12-16 s), so the port builds have a switch for the original's own
   debug flags rather than a new code path: an environment variable, `BH_TEST_CHEATS`, off in normal play, read

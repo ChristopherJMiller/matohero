@@ -445,10 +445,21 @@ tools/playgame stop --linux
   at the game's resolution. The game folder is the main tree's `run/game`, read only
   (`BH_GAME_DIR`); every write goes to the session folder: `user/` (`BH_USER_DIR`: nuconfig.txt,
   Mappings.dat, the save folder) and `cwd/` (the current directory), both emptied at each start,
-  and DXVK's log and shader cache and Mesa's shader cache (`DXVK_SHADER_CACHE_PATH`,
-  `MESA_SHADER_CACHE_DIR`: never `~/.cache`), kept between sessions. `BH_PLAY_DIR` moves the
-  session folder (workers: their scratch folder; set it for every command, or in a workspace let the
-  default, `build/scratch/NAME/play-linux`, apply).
+  and DXVK's log. `BH_PLAY_DIR` moves the session folder (workers: their scratch folder; set it for
+  every command, or in a workspace let the default, `build/scratch/NAME/play-linux`, apply).
+- **Shader caches (2026-12-27):** DXVK's and Mesa's (`DXVK_SHADER_CACHE_PATH`, `MESA_SHADER_CACHE_DIR`:
+  never `~/.cache`) are shared by every Linux session and run, of every worktree, in the main tree's
+  `run/shader-cache/` (`dxvk/`, `mesa/`), and kept. A level's first frame then finds its pipelines
+  compiled: from nothing, on lavapipe, it takes seconds (3.7 s at Stronghold2's start), long enough to
+  change what a timed cutscene does (docs/linux.md 1.26), and every run used to start from nothing in its
+  own folder. DXVK's cache is the one that shortens those frames (Mesa's alone doesn't). Mesa's is safe
+  to share (a file for each entry, written whole); DXVK appends to its two files without a lock, so one
+  game at a time uses the shared DXVK cache (`run/shader-cache/dxvk.lock`), and a game started while
+  another has it gets a copy of it in its folder's `dxvk-cache/`, replaced at each start and never copied
+  back (run.log or supervisor.log says which). `--cold-cache` (`start --linux`, `run --linux`) or `BH_COLD_CACHE=1`: empty caches of the
+  game's own, in its folder's `cold-cache/`, emptied at each start, for a test of the cold case (a
+  first start on a new machine). Caches from before, in the session and run folders (`*.dxvk.bin`,
+  `mesa-cache/`), are no longer read; delete them when you like.
 - **Settings as the Wine runs:** user/'s nuconfig.txt is run/game's with tools/gamesettings.py's
   values (1024x768, shader version 3.0, High textures; `BH_NUCONFIG=FILE` gives another file), and
   DXVK reports the Wine runs' GPU, a GeForce 7800 GT (`d3d9.customVendorId`/`customDeviceId` in the
@@ -532,8 +543,9 @@ then has the symbolized backtrace, as for a session), 2 when it could not start.
 environment passes through to the game (`BH_REPLAY_*`, `BH_NUCONFIG`, `BH_FPS_LOG` ...).
 
 Its folder is `--out DIR`, default `run/` inside the Linux session folder (`$BH_PLAY_DIR/run/`, in a workspace
-`build/scratch/NAME/play-linux/run/`): game.log, crash.txt, run.log (what the run did), dxvk.conf, DXVK's log
-and caches, Mesa's shader cache, a copy of the exe in `exe/`, and `user/` and `cwd/`, emptied at each run. A run
+`build/scratch/NAME/play-linux/run/`): game.log, crash.txt, run.log (what the run did), dxvk.conf, DXVK's log,
+a copy of the exe in `exe/`, and `user/` and `cwd/`, emptied at each run (the shader caches are the shared
+ones of "Shader caches" above, or with `--cold-cache` its own). A run
 shares nothing with a session: its own folder, display and exe copy, and run/game only read. So it takes no
 lock, Linux or game, and may run while a Linux or Wine session runs (yours or another agent's); count it as
 one of your games all the same. Two runs in one folder are refused (exit 75): give the second its own `--out`.

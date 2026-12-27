@@ -1056,6 +1056,48 @@ step 6a). Both are `#ifdef __clang__` seams; cl's code is the same.
   (`GHG_LOAD_SIZE`); a file that fits loads as before. (Only loose `.hgp` files go this way: in bionicle.dat 34,
   the test area's explosion and cutscene assets; the characters' models come from their paks.)
 
+### 1.26 The cutscenes' uncapped step and the first frame on a cold shader cache (sh2fix)
+
+In the all-levels play test (lvplay1) the Linux build drew Stronghold2's world black from the first moment of
+play: only the Toa, the HUD and the radar, on black. It was not the renderer. The player and the camera had
+fallen out of the level, so the camera was in none of the portal rooms (`NuPortalWhichRoom` -1) and
+`NuPortalVisibility` hid every instance; the Toa fell with the camera, so it still drew.
+
+- **The original's step.** `CutSceneManager::ProcessEvenWhenPaused` (cutscn.cpp) steps every cutscene
+  through `NuGCutSceneSysUpdate` by `DEBUG_FRAMETIME`, the measured frame time with no cap (FRAMETIME is
+  capped by `CalcFrameTimes`: 0.1 s in a level's first second, 0.5 s after). It is the only call that steps
+  them, and both it and `instNuGCutSceneUpdate` match the original exactly. One long frame therefore takes a
+  short cutscene past its end in one update. Stronghold2 starts the lift's cutscene `01_liftArrives` (66
+  frames, about 2.2 s) with `Level_Intro`; a frame of more than about 2.2 s there ends the lift's cutscene at
+  once, and the player drops through the floor (camera y 2.75, then -2.8 at the first frame of play, then
+  thousands of units down). The original does the same on any frame that long at that moment.
+- **Why it showed on Linux.** The level's first frame took 3.7 s: DXVK compiling the level's shaders from
+  nothing on lavapipe (DXVK's shader cache is what saves it: with DXVK's cache warm there was no frame over a
+  second, with only Mesa's warm the frames stayed long). Every `playgame run --linux` had its caches in its own
+  new folder, so every level of the play test started cold. Under Wine the MSVC exe's first frame stays short,
+  even with Mesa's cache off, so it drew the level. Turning off the bloom hid it (its pipelines were 1.5 s of
+  the 3.7) and the replays never show it (their fixed 1/30 s step).
+- **Why the first frame is long.** DXVK (3.2.1, with VK_EXT_graphics_pipeline_library on lavapipe) registers
+  each shader when the game creates it and compiles its pipeline library on worker threads: 8 on a 32-bit
+  host (its cap), 7 of them for these normal-priority jobs, at the lowest thread priority. Stronghold2 creates
+  its shaders at the end of the load, so the first frame of the level waits for the libraries not yet built
+  (a busy machine makes it longer). dxvk.conf has no setting that compiles them before use. With DXVK's own
+  cache warm (it keeps the shaders it has compiled) no frame reaches a second, even with Mesa's cold.
+- **Proofs** (build/scratch/sh2fix of the unit): a 1/30 s step during cutscenes only, or the step capped at
+  0.1 s, or capped for `01_liftArrives` alone, kept the player on the lift with a cold cache; capping every
+  other cutscene did not; with warm caches a 3.7 s sleep injected inside `01_liftArrives` dropped him.
+- **The port's cap.** The port builds (`#ifdef __clang__`, cutscn.cpp) cap the step at 0.5 s, the cap
+  `CalcFrameTimes` puts on FRAMETIME in play; the lift's cutscene tolerates single steps of 2 s, so 0.5 s
+  leaves room. What it costs: a frame longer than 0.5 s leaves the cutscenes behind their sound by the rest
+  (a cutscene waits for its sound stream only before its first frame), where the original would jump ahead
+  with the sound. Frames that long are the cold-cache first frames on lavapipe, a load's hitch or a debugger's
+  stop. The replays (1/30 s) are unchanged. `BH_NO_CUTSCENE_STEP_CAP` (a scratch build's -D) keeps the
+  original's step, to reproduce it.
+- **The test cache.** playgame's Linux sessions and runs now share one DXVK and Mesa shader cache, kept in the
+  main tree's `run/shader-cache/` (docs/running.md, "Shader caches"); `--cold-cache` or `BH_COLD_CACHE=1`
+  gives a run empty caches of its own, for the cold case. With `BH_FPS_LOG` set (playgame sets 30), game.log
+  gets `long frame: MS ms at S s` for each frame (or load) of a second or more.
+
 ## 2. Options per subsystem
 
 ### 2.1 Rendering

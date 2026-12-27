@@ -316,7 +316,17 @@ void CutSceneManager::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
         m_CutSfxList.FreeAll();
     }
     if (draw != 0) {
+#if defined(__clang__) && !defined(BH_NO_CUTSCENE_STEP_CAP)
+        /* Port builds (docs/linux.md 1.26): the original steps every cutscene by the raw frame time, uncapped (this
+         * is the only call that steps them), so one long frame takes a short cutscene past its end in one update.
+         * At Stronghold2's start a frame of more than about 2.2 s ends 01_liftArrives (66 frames) at once and drops
+         * the player out of the level, whose world is then not drawn. The step is capped at 0.5 s, the cap that
+         * CalcFrameTimes puts on FRAMETIME in play: a frame longer than that leaves the cutscenes behind their sound
+         * by the rest. BH_NO_CUTSCENE_STEP_CAP (a scratch build's -D) keeps the original's step. */
+        NuGCutSceneSysUpdate(Game.Field3c0, 0, DEBUG_FRAMETIME > 0.5f ? 0.5f : DEBUG_FRAMETIME);
+#else
         NuGCutSceneSysUpdate(Game.Field3c0, 0, DEBUG_FRAMETIME);
+#endif
     }
 }
 
