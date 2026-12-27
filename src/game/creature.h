@@ -265,11 +265,11 @@ struct RadarManager : Thing {
     void AddBlip(DynLegoBlock *mask); /* 0x49f5a0 */
     RadarBlip *AddBlipInternal(VuVec *vec, int critical);
 };
-typedef char RadarManagerCheck_prog[(int)&((RadarManager *)0)->prog == 0x14 ? 1 : -1];
-typedef char RadarBlipCheck_pos[(int)&((RadarBlip *)0)->pos == 0x10 ? 1 : -1];
-typedef char RadarBlipCheck_type[(int)&((RadarBlip *)0)->type == 0x24 ? 1 : -1];
-typedef char RadarManagerCheck_mask[(int)&((RadarManager *)0)->mask_required == 0x1a ? 1 : -1];
-typedef char RadarManagerCheck_map[(int)&((RadarManager *)0)->radarMap == 0x20 ? 1 : -1];
+typedef char RadarManagerCheck_prog[BH_LAYOUT32((int)&((RadarManager *)0)->prog == 0x14) ? 1 : -1];
+typedef char RadarBlipCheck_pos[BH_LAYOUT32((int)&((RadarBlip *)0)->pos == 0x10) ? 1 : -1];
+typedef char RadarBlipCheck_type[BH_LAYOUT32((int)&((RadarBlip *)0)->type == 0x24) ? 1 : -1];
+typedef char RadarManagerCheck_mask[BH_LAYOUT32((int)&((RadarManager *)0)->mask_required == 0x1a) ? 1 : -1];
+typedef char RadarManagerCheck_map[BH_LAYOUT32((int)&((RadarManager *)0)->radarMap == 0x20) ? 1 : -1];
 extern RadarManager *theRadar;
 
 struct CreatureList;
@@ -745,36 +745,36 @@ struct Creature {
 #define CREATURE_TERRPOS(cr) ((VuVec *)((cr)->TerrCharMem + 0xf0))
 #endif
 
-typedef char CreatureCheck_EvalMtxArray[(int)&((Creature *)0)->EvalMtxArray == 0x440 ? 1 : -1];
-typedef char CreatureCheck_EvalLayerMask[(int)&((Creature *)0)->EvalLayerMask == 0x444 ? 1 : -1];
-typedef char CreatureCheck_SpecialMoveTimer[(int)&((Creature *)0)->SpecialMoveTimer == 0xea0 ? 1 : -1];
-typedef char CreatureCheck_SpecialMoveDist[(int)&((Creature *)0)->SpecialMoveDist == 0xeac ? 1 : -1];
-typedef char CreatureCheck_InvulnerableMtx[(int)&((Creature *)0)->InvulnerableMtx == 0xe50 ? 1 : -1];
-typedef char CreatureCheck_ShieldVfxHandle[(int)&((Creature *)0)->ShieldVfxHandle == 0xe90 ? 1 : -1];
-typedef char CreatureCheck_AngVelY[(int)&((Creature *)0)->AngVelY == 0x830 ? 1 : -1];
-typedef char CreatureCheck_RotY[(int)&((Creature *)0)->RotY == 0x836 ? 1 : -1];
-typedef char CreatureCheck_LookAng[(int)&((Creature *)0)->LookAng == 0x83a ? 1 : -1];
-typedef char CreatureCheck_AnimTurn[(int)&((Creature *)0)->AnimTurn == 0x86c ? 1 : -1];
-typedef char CreatureCheck_TargetMtx[(int)&((Creature *)0)->TargetMtx == 0x8e0 ? 1 : -1];
-typedef char CreatureCheck_HitTargets[(int)&((Creature *)0)->HitTargets == 0x920 ? 1 : -1];
-typedef char CreatureCheck_pathpos[(int)&((Creature *)0)->ai_pathpos == 0x204 ? 1 : -1];
+typedef char CreatureCheck_EvalMtxArray[BH_LAYOUT32((int)&((Creature *)0)->EvalMtxArray == 0x440) ? 1 : -1];
+typedef char CreatureCheck_EvalLayerMask[BH_LAYOUT32((int)&((Creature *)0)->EvalLayerMask == 0x444) ? 1 : -1];
+typedef char CreatureCheck_SpecialMoveTimer[BH_LAYOUT32((int)&((Creature *)0)->SpecialMoveTimer == 0xea0) ? 1 : -1];
+typedef char CreatureCheck_SpecialMoveDist[BH_LAYOUT32((int)&((Creature *)0)->SpecialMoveDist == 0xeac) ? 1 : -1];
+typedef char CreatureCheck_InvulnerableMtx[BH_LAYOUT32((int)&((Creature *)0)->InvulnerableMtx == 0xe50) ? 1 : -1];
+typedef char CreatureCheck_ShieldVfxHandle[BH_LAYOUT32((int)&((Creature *)0)->ShieldVfxHandle == 0xe90) ? 1 : -1];
+typedef char CreatureCheck_AngVelY[BH_LAYOUT32((int)&((Creature *)0)->AngVelY == 0x830) ? 1 : -1];
+typedef char CreatureCheck_RotY[BH_LAYOUT32((int)&((Creature *)0)->RotY == 0x836) ? 1 : -1];
+typedef char CreatureCheck_LookAng[BH_LAYOUT32((int)&((Creature *)0)->LookAng == 0x83a) ? 1 : -1];
+typedef char CreatureCheck_AnimTurn[BH_LAYOUT32((int)&((Creature *)0)->AnimTurn == 0x86c) ? 1 : -1];
+typedef char CreatureCheck_TargetMtx[BH_LAYOUT32((int)&((Creature *)0)->TargetMtx == 0x8e0) ? 1 : -1];
+typedef char CreatureCheck_HitTargets[BH_LAYOUT32((int)&((Creature *)0)->HitTargets == 0x920) ? 1 : -1];
+typedef char CreatureCheck_pathpos[BH_LAYOUT32((int)&((Creature *)0)->ai_pathpos == 0x204) ? 1 : -1];
 #ifdef __clang__
 /* Checks of fields named for the 64-bit port (docs/64bit.md 3.2), for the clang builds only: under cl 7.1 a
  * new typedef here changed MapRoomStuff::Initialise (frontend.cpp: two loads in the other order). */
-typedef char CreatureCheck_action_pos[(int)&((Creature *)0)->ai_action_pos == 0x120 ? 1 : -1];
+typedef char CreatureCheck_action_pos[BH_LAYOUT32((int)&((Creature *)0)->ai_action_pos == 0x120) ? 1 : -1];
 /* The TerrainCharacter and the player's view of it (cl's offsets; they hold on i686). */
-typedef char CreatureCheck_TerrCharMem[(int)&((Creature *)0)->TerrCharMem == 0x5e0 ? 1 : -1];
-typedef char CreatureCheck_TerrCharMtx[(int)&((Creature *)0)->TerrCharMem.Mtx == 0x6a0 ? 1 : -1];
-typedef char CreatureCheck_TerrEdgeFlag[(int)&((Creature *)0)->TerrEdgeFlag == 0x5e0 + 0x80 ? 1 : -1];
-typedef char CreatureCheck_TerrainType[(int)&((Creature *)0)->TerrainType == 0x5e0 + 0x94 ? 1 : -1];
-typedef char CreatureCheck_TerrRadiusVecY[(int)&((Creature *)0)->TerrRadiusVecY == 0x5e0 + 0x144 ? 1 : -1];
-typedef char CreatureCheck_TerrRadiusOffsetY[(int)&((Creature *)0)->TerrRadiusOffsetY == 0x5e0 + 0x154 ? 1 : -1];
+typedef char CreatureCheck_TerrCharMem[BH_LAYOUT32((int)&((Creature *)0)->TerrCharMem == 0x5e0) ? 1 : -1];
+typedef char CreatureCheck_TerrCharMtx[BH_LAYOUT32((int)&((Creature *)0)->TerrCharMem.Mtx == 0x6a0) ? 1 : -1];
+typedef char CreatureCheck_TerrEdgeFlag[BH_LAYOUT32((int)&((Creature *)0)->TerrEdgeFlag == 0x5e0 + 0x80) ? 1 : -1];
+typedef char CreatureCheck_TerrainType[BH_LAYOUT32((int)&((Creature *)0)->TerrainType == 0x5e0 + 0x94) ? 1 : -1];
+typedef char CreatureCheck_TerrRadiusVecY[BH_LAYOUT32((int)&((Creature *)0)->TerrRadiusVecY == 0x5e0 + 0x144) ? 1 : -1];
+typedef char CreatureCheck_TerrRadiusOffsetY[BH_LAYOUT32((int)&((Creature *)0)->TerrRadiusOffsetY == 0x5e0 + 0x154) ? 1 : -1];
 #endif
-typedef char CreatureCheck_TargetFlyingHeight[(int)&((Creature *)0)->TargetFlyingHeight == 0xd94 ? 1 : -1];
-typedef char CreatureCheck_AttackPos[(int)&((Creature *)0)->AttackPos == 0xd60 ? 1 : -1];
-typedef char CreatureCheck_JumpRatio[(int)&((Creature *)0)->JumpRatio == 0xd7c ? 1 : -1];
-typedef char CreatureCheck_JumpData[(int)&((Creature *)0)->JumpData == 0xd84 ? 1 : -1];
-typedef char CreatureCheck_ContextStage[(int)&((Creature *)0)->ContextStage == 0xda0 ? 1 : -1];
+typedef char CreatureCheck_TargetFlyingHeight[BH_LAYOUT32((int)&((Creature *)0)->TargetFlyingHeight == 0xd94) ? 1 : -1];
+typedef char CreatureCheck_AttackPos[BH_LAYOUT32((int)&((Creature *)0)->AttackPos == 0xd60) ? 1 : -1];
+typedef char CreatureCheck_JumpRatio[BH_LAYOUT32((int)&((Creature *)0)->JumpRatio == 0xd7c) ? 1 : -1];
+typedef char CreatureCheck_JumpData[BH_LAYOUT32((int)&((Creature *)0)->JumpData == 0xd84) ? 1 : -1];
+typedef char CreatureCheck_ContextStage[BH_LAYOUT32((int)&((Creature *)0)->ContextStage == 0xda0) ? 1 : -1];
 
 /* The boss creature the Process members above are running (set on their first call; Reset clears it). */
 extern Creature *CurrentBoss;

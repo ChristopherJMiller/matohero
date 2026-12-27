@@ -1894,7 +1894,7 @@ int charbaseInitCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end, char *prefix) {
     VARIPTR objhdr;
 
     if (cd->refcnt == 0) {
-        ptr->intaddr = (ptr->intaddr + 0x3f) & 0xffffffc0;
+        ptr->intaddr = (ptr->intaddr + 0x3f) & ~(bh_uintptr_t)0x3f;
         cd->start = *ptr;
         if (charbase_usepakfile) {
             if (cd->data_path >= 0) {
@@ -3767,21 +3767,21 @@ void charbaseInit(VARIPTR *ptr, VARIPTR end, ...) {
         }
     } while (tokid != 0);
     chardefs_free = (CHARDEF *)ALIGN4(ptr->intaddr);
-    char_anims = (CHARANIM *)ALIGN4((unsigned int)chardefs_free + maxchardefs * sizeof(CHARDEF));
-    char_anim_nexts = (CHARANIMNEXT *)ALIGN4((unsigned int)char_anims + maxcharanims * sizeof(CHARANIM));
-    char_anim_sems = (CHARANIMSEM *)ALIGN4((unsigned int)char_anim_nexts + maxcharanimnexts * sizeof(CHARANIMNEXT));
-    char_anim_flags = (CHARANIMFLAG *)ALIGN4((unsigned int)char_anim_sems + maxcharanimsems * sizeof(CHARANIMSEM));
-    char_anim_entrys = (CHARANIMENTRY *)ALIGN4((unsigned int)char_anim_flags + maxcharanimflags * sizeof(CHARANIMFLAG));
-    char_anim_groups = (CHARANIMGROUP *)ALIGN4((unsigned int)char_anim_entrys + maxcharanimentrys * sizeof(CHARANIMENTRY));
-    char_poi_defs = (CHARPOIDEF *)ALIGN4((unsigned int)char_anim_groups + maxcharanimgroups * sizeof(CHARANIMGROUP));
-    poireqs = (CHARPOIREQ *)ALIGN4((unsigned int)char_poi_defs + maxcharpoidefs * sizeof(CHARPOIDEF));
-    char_joint_defs = (CHARJOINTDEF *)ALIGN4((unsigned int)poireqs + maxpoireqs * sizeof(CHARPOIREQ));
-    jointreqs = (CHARJOINTREQ *)ALIGN4((unsigned int)char_joint_defs + maxcharjointdefs * sizeof(CHARJOINTDEF));
-    char_anim_pois = (CHARANIMPOIINFO *)ALIGN4((unsigned int)jointreqs + maxjointreqs * sizeof(CHARJOINTREQ));
-    char_anim_sfxs = (CHARANIMSFX *)ALIGN4((unsigned int)char_anim_pois + maxanimpois * sizeof(CHARANIMPOIINFO));
-    char_anim_layers = (CHARANIMLAYERINFO *)ALIGN4((unsigned int)char_anim_sfxs + maxcharanimsfxs * sizeof(CHARANIMSFX));
-    char_anim_poidatahandlers = (CHARANIMPOIDATAHANDLER *)ALIGN4((unsigned int)char_anim_layers + maxcharanimlayers * sizeof(CHARANIMLAYERINFO));
-    char_anim_semhandlers = (CHARANIMSEMHANDLER *)ALIGN4((unsigned int)char_anim_poidatahandlers + maxcharanimpoidatahandlers * sizeof(CHARANIMPOIDATAHANDLER));
+    char_anims = (CHARANIM *)ALIGN4((bh_uintptr_t)chardefs_free + maxchardefs * sizeof(CHARDEF));
+    char_anim_nexts = (CHARANIMNEXT *)ALIGN4((bh_uintptr_t)char_anims + maxcharanims * sizeof(CHARANIM));
+    char_anim_sems = (CHARANIMSEM *)ALIGN4((bh_uintptr_t)char_anim_nexts + maxcharanimnexts * sizeof(CHARANIMNEXT));
+    char_anim_flags = (CHARANIMFLAG *)ALIGN4((bh_uintptr_t)char_anim_sems + maxcharanimsems * sizeof(CHARANIMSEM));
+    char_anim_entrys = (CHARANIMENTRY *)ALIGN4((bh_uintptr_t)char_anim_flags + maxcharanimflags * sizeof(CHARANIMFLAG));
+    char_anim_groups = (CHARANIMGROUP *)ALIGN4((bh_uintptr_t)char_anim_entrys + maxcharanimentrys * sizeof(CHARANIMENTRY));
+    char_poi_defs = (CHARPOIDEF *)ALIGN4((bh_uintptr_t)char_anim_groups + maxcharanimgroups * sizeof(CHARANIMGROUP));
+    poireqs = (CHARPOIREQ *)ALIGN4((bh_uintptr_t)char_poi_defs + maxcharpoidefs * sizeof(CHARPOIDEF));
+    char_joint_defs = (CHARJOINTDEF *)ALIGN4((bh_uintptr_t)poireqs + maxpoireqs * sizeof(CHARPOIREQ));
+    jointreqs = (CHARJOINTREQ *)ALIGN4((bh_uintptr_t)char_joint_defs + maxcharjointdefs * sizeof(CHARJOINTDEF));
+    char_anim_pois = (CHARANIMPOIINFO *)ALIGN4((bh_uintptr_t)jointreqs + maxjointreqs * sizeof(CHARJOINTREQ));
+    char_anim_sfxs = (CHARANIMSFX *)ALIGN4((bh_uintptr_t)char_anim_pois + maxanimpois * sizeof(CHARANIMPOIINFO));
+    char_anim_layers = (CHARANIMLAYERINFO *)ALIGN4((bh_uintptr_t)char_anim_sfxs + maxcharanimsfxs * sizeof(CHARANIMSFX));
+    char_anim_poidatahandlers = (CHARANIMPOIDATAHANDLER *)ALIGN4((bh_uintptr_t)char_anim_layers + maxcharanimlayers * sizeof(CHARANIMLAYERINFO));
+    char_anim_semhandlers = (CHARANIMSEMHANDLER *)ALIGN4((bh_uintptr_t)char_anim_poidatahandlers + maxcharanimpoidatahandlers * sizeof(CHARANIMPOIDATAHANDLER));
     ptr->intaddr = (bh_uintptr_t)char_anim_semhandlers + maxcharanimsemhandlers * sizeof(CHARANIMSEMHANDLER);
     chardefs_used = NULL;
     n = 0;

@@ -73,10 +73,10 @@ struct Help : Thing {
     void GenAbility(VuVec *TargetPos, int Colour, int CorrectType, int InRange);
 };
 
-typedef char check_help_hints[(int)&((Help *)0)->Hints == 0x8 ? 1 : -1];
-typedef char check_help_cur[(int)&((Help *)0)->CurrentHintText == 0x1a0 ? 1 : -1];
-typedef char check_help_gpl[(int)&((Help *)0)->GenPromptLocation == 0x1b0 ? 1 : -1];
-typedef char check_help_cpl[(int)&((Help *)0)->ConstractPromptLocation == 0x210 ? 1 : -1];
+typedef char check_help_hints[BH_LAYOUT32((int)&((Help *)0)->Hints == 0x8) ? 1 : -1];
+typedef char check_help_cur[BH_LAYOUT32((int)&((Help *)0)->CurrentHintText == 0x1a0) ? 1 : -1];
+typedef char check_help_gpl[BH_LAYOUT32((int)&((Help *)0)->GenPromptLocation == 0x1b0) ? 1 : -1];
+typedef char check_help_cpl[BH_LAYOUT32((int)&((Help *)0)->ConstractPromptLocation == 0x210) ? 1 : -1];
 
 extern Help *TheHelp;
 

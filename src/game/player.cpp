@@ -1025,12 +1025,12 @@ void FPSPlayer::ProcessBossKill() {
 }
 
 #include <stddef.h>
-char (*chk_a)[(int)offsetof(FPSPlayer, OnDeathFlag) == 0x1ed8 ? 1 : -1];
-char (*chk_b)[(int)offsetof(FPSPlayer, TheMasks) == 0x1eec ? 1 : -1];
-char (*chk_c)[(int)offsetof(FPSPlayer, Weapon) == 0x17f0 ? 1 : -1];
-char (*chk_d)[(int)offsetof(FPSPlayer, PredictionStep) == 0x1e10 ? 1 : -1];
-char (*chk_e)[(int)offsetof(FPSPlayer, AngX) == 0x1e48 ? 1 : -1];
-char (*chk_f)[(int)offsetof(FPSPlayer, ClrAnmMasks) == 0x1f08 ? 1 : -1];
+char (*chk_a)[BH_LAYOUT32((int)offsetof(FPSPlayer, OnDeathFlag) == 0x1ed8) ? 1 : -1];
+char (*chk_b)[BH_LAYOUT32((int)offsetof(FPSPlayer, TheMasks) == 0x1eec) ? 1 : -1];
+char (*chk_c)[BH_LAYOUT32((int)offsetof(FPSPlayer, Weapon) == 0x17f0) ? 1 : -1];
+char (*chk_d)[BH_LAYOUT32((int)offsetof(FPSPlayer, PredictionStep) == 0x1e10) ? 1 : -1];
+char (*chk_e)[BH_LAYOUT32((int)offsetof(FPSPlayer, AngX) == 0x1e48) ? 1 : -1];
+char (*chk_f)[BH_LAYOUT32((int)offsetof(FPSPlayer, ClrAnmMasks) == 0x1f08) ? 1 : -1];
 
 // FUNCTION: BIONICLE 0x48ef20
 void FPSPlayer::VortexJump(VuVec *JumpTo) {

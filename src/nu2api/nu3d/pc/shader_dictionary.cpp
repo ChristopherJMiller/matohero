@@ -15,7 +15,7 @@ extern "C" unsigned char shader_lexical_table[128];
  * written from our own assembly). */
 
 // FUNCTION: BIONICLE 0x58f750
-ShaderCompilerDictionary::ShaderCompilerDictionary(VirtualStackAllocator &parent, int mode) : arena_a(parent, 0x3000), arena_b(parent, 0x2800), buffer(parent, 0x50), output(0) {
+ShaderCompilerDictionary::ShaderCompilerDictionary(VirtualStackAllocator &parent, int mode) : arena_a(parent, BH_ARENA(0x3000)), arena_b(parent, BH_ARENA(0x2800)), buffer(parent, 0x50), output(0) {
     program_count = 0;
     definition_count = 0;
     unknown_7a8 = 1;

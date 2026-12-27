@@ -43,8 +43,8 @@ struct AiLocatorGroupSys {
     void ReleaseLocator(Creature *cr);
 };
 
-typedef char AiLocatorGroupCheck[sizeof(AiLocatorGroup) == 0x378 ? 1 : -1];
-typedef char AiLocatorGroupSysCheck[sizeof(AiLocatorGroupSys) == 0x3784 ? 1 : -1];
+typedef char AiLocatorGroupCheck[BH_LAYOUT32(sizeof(AiLocatorGroup) == 0x378) ? 1 : -1];
+typedef char AiLocatorGroupSysCheck[BH_LAYOUT32(sizeof(AiLocatorGroupSys) == 0x3784) ? 1 : -1];
 
 // VTABLE: BIONICLE 0x5cb220
 struct GameAI : Thing {
@@ -81,8 +81,8 @@ struct GameAI : Thing {
     int GetAllSplinePaths(char *name, BIOSPLINE **ppSplines, int maxsplines);
 };
 
-typedef char GameAISizeCheck[sizeof(GameAI) == 0x1570 ? 1 : -1];
-typedef char GameAICheck[(int)&((GameAI *)0)->aipathcnxcontrolsys == 0x1560 ? 1 : -1];
+typedef char GameAISizeCheck[BH_LAYOUT32(sizeof(GameAI) == 0x1570) ? 1 : -1];
+typedef char GameAICheck[BH_LAYOUT32((int)&((GameAI *)0)->aipathcnxcontrolsys == 0x1560) ? 1 : -1];
 
 /* game/gameai.cpp: the path connection controllers (0x43aeb0, 0x43b170). */
 struct AIPATHCNXCONTROLLER_s;

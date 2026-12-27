@@ -8,7 +8,7 @@
  * our own assembly). */
 
 // FUNCTION: BIONICLE 0x58e260
-ShaderCompilerBase::ShaderCompilerBase(VirtualStackAllocator &arena, bool owns, int mode) : unknown_04(owns), unknown_208(0), unknown_20c(0), dict(arena, mode), out(arena, 0x25000), stack(arena, owns ? 0x25800 : 0x14000), text(arena, owns ? 0x20000 : 0x5000) {
+ShaderCompilerBase::ShaderCompilerBase(VirtualStackAllocator &arena, bool owns, int mode) : unknown_04(owns), unknown_208(0), unknown_20c(0), dict(arena, mode), out(arena, 0x25000), stack(arena, BH_ARENA(owns ? 0x25800 : 0x14000)), text(arena, owns ? 0x20000 : 0x5000) {
     save_dir[0] = 0;
 }
 

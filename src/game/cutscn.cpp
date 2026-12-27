@@ -954,8 +954,8 @@ void CutSceneManager::xfnCutscene(NUFPAR *fp) {
 // FUNCTION: BIONICLE 0x41edb0
 void CutSceneManager::xfnCutsceneList(NUFPAR *fp) {
     if (CutsceneArrayData == NULL) {
-        CutsceneArrayData = (preLoadCSInfo *)((ParseBufferPtr->intaddr + 0xf) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & 0xfffffff0;
+        CutsceneArrayData = (preLoadCSInfo *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += 0x1400;
         memset(CutsceneArrayData, 0, 0x1400);
         nTotalCutscenes = 0;
@@ -1979,7 +1979,7 @@ CutSceneManager::CutSceneManager(VARIPTR *Buffer, VARIPTR *BufferEnd) : CutCamer
     theCutSceneManager = this;
     Type = (thingtype)5;
     size = NuMemBlkSize(0x20, 0x14, 0xf);
-    Buffer->intaddr = (Buffer->intaddr + 0xf) & 0xfffffff0;
+    Buffer->intaddr = (Buffer->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
     CutSfx::memblk = NuMemBlkCreateEx(0x20, 0x14, 0xf, Buffer->voidptr);
     Buffer->intaddr += size;
     Initialise();

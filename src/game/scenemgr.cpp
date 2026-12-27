@@ -150,8 +150,8 @@ void SceneManager::Render(int Param) {
 // FUNCTION: BIONICLE 0x49fde0
 void SceneManager::xMaxShockWaves(NUFPAR *Fp) {
     m_MaxShockWaveDescs = NuFParGetInt(Fp);
-    m_ShockWaveDescs = (ShockWaveDesc **)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    m_ShockWaveDescs = (ShockWaveDesc **)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += m_MaxShockWaveDescs * 4;
 }
 
@@ -515,8 +515,8 @@ void SceneManager::AttachRigidBodyData() {
     NumBodies = Scene->GetAllBodies(500, BodyList);
     for (i = 0; i < NumBodies; i++) {
         Body = BodyList[i];
-        BodyData = (RigidBodyData *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        BodyData = (RigidBodyData *)((DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         DAT_0064ecd0->intaddr += sizeof(RigidBodyData);
         BodyData->Type = 0;
         BodyData->Owner = NULL;

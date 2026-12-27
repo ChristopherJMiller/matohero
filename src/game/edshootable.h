@@ -40,7 +40,7 @@ public:
     virtual void Render(void *Object, int Selected);
 };
 
-typedef char SizeCheck_EdShootableHelper[sizeof(EdShootableHelper) == 0x10 ? 1 : -1];
+typedef char SizeCheck_EdShootableHelper[BH_LAYOUT32(sizeof(EdShootableHelper) == 0x10) ? 1 : -1];
 
 extern EdShootableHelper edShootableHelper;
 

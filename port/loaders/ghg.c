@@ -214,6 +214,12 @@ static NUMTL *ghg_mtl_ix(GhgConv *cv, int ix) {
 static NUMTL *ghg_mtl(GhgConv *cv, const char *f) {
     NUMTL *m = (NUMTL *)ghg_alloc(cv, sizeof(NUMTL));
 
+    bh_mtl_from_file(m, f);
+    return m;
+}
+
+/* a material's 0x214 bytes in the file (cl's i686 layout) into m: the pointer fields as the file has them */
+void bh_mtl_from_file(NUMTL *m, const char *f) {
     memcpy(m, f, 4); /* the flags and unknown_02 */
     m->rs = (NURNDRITEM *)ghg_raw(F32(f, 4));
     m->unknown_08 = (NUMTLGEOMREF *)ghg_raw(F32(f, 8));
@@ -231,7 +237,6 @@ static NUMTL *ghg_mtl(GhgConv *cv, const char *f) {
     m->shader = FI(f, 0x1bc);
     RUN(m, NUMTL, desc_1c0, f, 0x1c0, 0x210 - 0x1c0);
     m->unknown_210 = ghg_raw(F32(f, 0x210));
-    return m;
 }
 
 /* NuGHGFixupGobj's blend shape: self-relative offsets (from each field), its offsets made addresses */

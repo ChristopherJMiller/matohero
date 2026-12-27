@@ -231,7 +231,7 @@ endif()
 # The converting loaders that need the game's C++ headers (port/loaders, docs/64bit.md 5): the game's flags and
 # include path.
 add_library(bh_loaders OBJECT port/loaders/sceneblocks.cpp port/loaders/checkload.c
-            port/loaders/cutscene.c port/loaders/ghg.c)
+            port/loaders/cutscene.c port/loaders/ghg.c port/loaders/scene.c)
 add_dependencies(bh_loaders bh_gen)
 target_include_directories(bh_loaders PRIVATE ${bh_game_INCLUDES})
 target_compile_options(bh_loaders PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUAGE:CXX>:${BH_CXX_FLAGS}>"

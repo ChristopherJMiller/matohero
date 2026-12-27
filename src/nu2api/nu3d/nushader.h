@@ -237,6 +237,15 @@ void PCShaderBind(PCSHADEROBJECT *obj);
 
 /* The shader builder's memory (shader_buffer_allocator.cpp). A bump allocator over a block
  * it owns or was given, and a growing text buffer over either. */
+/* A child arena's size (VirtualStackAllocator(parent, size)): cl's where pointers are 4 bytes, twice it where they are
+ * 8, where what the arenas hold (the parsed source's nodes, the dictionary's variables: ints, pointers, strings) takes
+ * up to twice the bytes and cl's sizes overflow into the next arena (docs/64bit.md, step 7d) */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define BH_ARENA(size) ((size) * 2)
+#else
+#define BH_ARENA(size) (size)
+#endif
+
 struct VirtualStackAllocator {
     bool owned;
     char *top; /* the next free byte */

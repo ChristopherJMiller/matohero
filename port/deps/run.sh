@@ -48,7 +48,9 @@ if [ -n "$BH_NUCONFIG" ]; then
     mkdir -p "$out/user/EIDOS/BIONICLE Heroes"
     cp "$BH_NUCONFIG" "$out/user/EIDOS/BIONICLE Heroes/nuconfig.txt"
 fi
+# lavapipe only: the i686 driver, or in an x86_64 deps folder (BH_ARCH=x86_64 port/deps/build.sh) the x86_64 one
 export VK_DRIVER_FILES=$D/nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json
+[ -e "$VK_DRIVER_FILES" ] || VK_DRIVER_FILES=$D/nix/mesa/share/vulkan/icd.d/lvp_icd.x86_64.json
 export VK_ICD_FILENAMES=$VK_DRIVER_FILES
 export LD_LIBRARY_PATH=$D/nix/vulkan-loader/lib:$D/nix/x11/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export DXVK_WSI_DRIVER=SDL3 DXVK_LOG_PATH=$out DXVK_SHADER_CACHE_PATH=${DXVK_SHADER_CACHE_PATH:-$out}

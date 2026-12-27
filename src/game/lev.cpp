@@ -24,13 +24,13 @@ extern "C" {
 
 /* game/lev.cpp (PC 0x467ad0-0x46dfb0). */
 
-typedef char SizeCheck_leveldata[sizeof(leveldata_s) == 0xcf0 ? 1 : -1];
-typedef char SizeCheck_AmbArea[sizeof(AMB_AREA) == 0x50 ? 1 : -1];
-typedef char SizeCheck_pseg[sizeof(PUZZLESEGMENT) == 0x1f0 ? 1 : -1];
-typedef char SizeCheck_puzzle[sizeof(PUZZLE) == 0xa0 ? 1 : -1];
-typedef char SizeCheck_shoot[sizeof(SHOOTABLEINIT) == 0x190 ? 1 : -1];
-typedef char SizeCheck_ff[sizeof(FORCEFIELDINIT) == 0x28 ? 1 : -1];
-typedef char SizeCheck_TintSpline[sizeof(TINTSPLINE) == 0x50 ? 1 : -1];
+typedef char SizeCheck_leveldata[BH_LAYOUT32(sizeof(leveldata_s) == 0xcf0) ? 1 : -1];
+typedef char SizeCheck_AmbArea[BH_LAYOUT32(sizeof(AMB_AREA) == 0x50) ? 1 : -1];
+typedef char SizeCheck_pseg[BH_LAYOUT32(sizeof(PUZZLESEGMENT) == 0x1f0) ? 1 : -1];
+typedef char SizeCheck_puzzle[BH_LAYOUT32(sizeof(PUZZLE) == 0xa0) ? 1 : -1];
+typedef char SizeCheck_shoot[BH_LAYOUT32(sizeof(SHOOTABLEINIT) == 0x190) ? 1 : -1];
+typedef char SizeCheck_ff[BH_LAYOUT32(sizeof(FORCEFIELDINIT) == 0x28) ? 1 : -1];
+typedef char SizeCheck_TintSpline[BH_LAYOUT32(sizeof(TINTSPLINE) == 0x50) ? 1 : -1];
 
 /* Placeholder globals of other game files. */
 extern char *DAT_006509e8;
@@ -697,8 +697,8 @@ void xContextMoveTargetWidth(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x4697b0
 void xContextMove(NUFPAR *Fp) {
     NuFParGetWord(Fp);
-    ContextMoveInit = (CONTEXTMOVEINIT *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    ContextMoveInit = (CONTEXTMOVEINIT *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(CONTEXTMOVEINIT);
     memset(ContextMoveInit, 0, sizeof(CONTEXTMOVEINIT));
     ContextMoveInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
@@ -756,8 +756,8 @@ void xContextCameraClosed(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x469940
 void xContextCamera(NUFPAR *Fp) {
     NuFParGetWord(Fp);
-    ContextCameraInit = (CONTEXTCAMERAINIT *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    ContextCameraInit = (CONTEXTCAMERAINIT *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(CONTEXTCAMERAINIT);
     memset(ContextCameraInit, 0, sizeof(CONTEXTCAMERAINIT));
     ContextCameraInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
@@ -785,8 +785,8 @@ void xShootableExtraRespawnGoldPuzzle(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x469a50
 void xShootableExtra(NUFPAR *Fp) {
     NuFParGetWord(Fp);
-    ShootableExtra = (SHOOTABLEEXTRA *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ShootableExtra = (SHOOTABLEEXTRA *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     ParseBufferPtr->intaddr += sizeof(SHOOTABLEEXTRA);
     memset(ShootableExtra, 0, sizeof(SHOOTABLEEXTRA));
     ShootableExtra->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
@@ -1354,8 +1354,8 @@ void xShootableCritProgress(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x46a770
 void xShootable(NUFPAR *Fp) {
     NuFParGetWord(Fp);
-    ShootableInit = (SHOOTABLEINIT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ShootableInit = (SHOOTABLEINIT *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     ParseBufferPtr->intaddr += sizeof(SHOOTABLEINIT);
     InitShootableInit(ShootableInit, 0, readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd));
     ShootableInit->Next = Control->ShootableInit;
@@ -1371,8 +1371,8 @@ void xShootableAmend(NUFPAR *Fp) {
     SHOOTABLEINIT *MatchInit;
 
     NuFParGetWord(Fp);
-    ShootableInit = (SHOOTABLEINIT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ShootableInit = (SHOOTABLEINIT *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     ParseBufferPtr->intaddr += sizeof(SHOOTABLEINIT);
     MatchInit = 0;
     for (BaseInit = Control->ShootableInit; BaseInit != 0 && MatchInit == 0; BaseInit = BaseInit->Next) {
@@ -1399,8 +1399,8 @@ void xEndForceField(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x46aa30
 void xForceField(NUFPAR *Fp) {
     NuFParGetWord(Fp);
-    ForceFieldInit = (FORCEFIELDINIT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ForceFieldInit = (FORCEFIELDINIT *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     ParseBufferPtr->intaddr += sizeof(FORCEFIELDINIT);
     memset(ForceFieldInit, 0, sizeof(FORCEFIELDINIT));
     ForceFieldInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);
@@ -1419,8 +1419,8 @@ void xEndPuzzle(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x46aaf0
 void xPuzzleReference(NUFPAR *Fp) {
     PuzzleInit->Ref = 1;
-    PuzzleInit->Child = (PUZZLESFROMREF *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    PuzzleInit->Child = (PUZZLESFROMREF *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     ParseBufferPtr->intaddr += 0xc8;
     memset(PuzzleInit->Child, 0, 0xc8);
 }
@@ -1662,17 +1662,17 @@ void xPuzzleCutsceneBegin(NUFPAR *Fp) {
 
     oldParSeg = 0;
     if (PuzzleInit->PuzzleSegment == 0) {
-        seg = (PUZZLESEGMENT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
+        seg = (PUZZLESEGMENT *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
         PuzzleInit->PuzzleSegment = seg;
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += sizeof(PUZZLESEGMENT);
     } else {
         last = PuzzleInit->PuzzleSegment;
         while (last->Next != 0) {
             last = last->Next;
         }
-        last->Next = (PUZZLESEGMENT *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+        last->Next = (PUZZLESEGMENT *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += sizeof(PUZZLESEGMENT);
         seg = last->Next;
         oldParSeg = last;
@@ -1740,7 +1740,7 @@ void DefineLevel(NUFPAR *Fp) {
     Lev->NumMaskCheckpoints = 1;
     Lev->LevelMusicCount = 0;
     memset(Lev->LevelMusic, 0, sizeof(Lev->LevelMusic));
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     ParseGameCriticalProgress = 0;
     for (i = 0; i < 15; i++) {
         Lev->TintColours[i].Name = NULL;
@@ -2081,8 +2081,8 @@ void DefineLevelsAvail(NUFPAR *Fp) {
     CurrentLevelsAvailMatched = NuStrICmp(Game.LevelAvailName, Fp->wbuff) == 0;
     if (CurrentLevelsAvailMatched != 0) {
         if (LevelsAvail == 0) {
-            LevelsAvail = (LevelsAvailData *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-            ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+            LevelsAvail = (LevelsAvailData *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+            ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
             ParseBufferPtr->intaddr += sizeof(LevelsAvailData);
             memset(LevelsAvail, 0, sizeof(LevelsAvailData));
             LevelsAvail->Name = readcfgStringAlloc(Fp->wbuff);
@@ -2140,8 +2140,8 @@ void xStartMask(NUFPAR *Fp) {
 void xAbilityJump(NUFPAR *Fp) {
     ABILITYINIT *AbilityInit;
 
-    AbilityInit = (ABILITYINIT *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    AbilityInit = (ABILITYINIT *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(ABILITYINIT) + 8;
     memset(AbilityInit, 0, sizeof(ABILITYINIT) + 8);
     AbilityInit->Data = (ABILITYINITDATA *)(AbilityInit + 1);
@@ -2170,8 +2170,8 @@ void xAbilityJump(NUFPAR *Fp) {
 void xAbilityGeneric(NUFPAR *Fp) {
     ABILITYINIT *AbilityInit;
 
-    AbilityInit = (ABILITYINIT *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    AbilityInit = (ABILITYINIT *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(ABILITYINIT);
     memset(AbilityInit, 0, sizeof(ABILITYINIT));
     AbilityInit->Data = 0;
@@ -2821,8 +2821,8 @@ void xRigidExplosion(NUFPAR *Fp) {
             pointer = pointer->next;
         }
     }
-    pointer = (RIGIDEXPLOSION *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    pointer = (RIGIDEXPLOSION *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     ParseBufferPtr->intaddr += sizeof(RIGIDEXPLOSION);
     if (prev != 0) {
         prev->next = pointer;
@@ -2853,8 +2853,8 @@ static void xLights(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x46d960
 void xPuzzle(NUFPAR *Fp) {
     NuFParGetWord(Fp);
-    PuzzleInit = (PUZZLE *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+    PuzzleInit = (PUZZLE *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     ParseBufferPtr->intaddr += sizeof(PUZZLE);
     memset(PuzzleInit, 0, sizeof(PUZZLE));
     PuzzleInit->Name = readcfgStringAllocBuff(Fp->wbuff, ParseBufferPtr, ParseBufferEnd);

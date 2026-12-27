@@ -64,6 +64,10 @@ void NuMemSetExternal(VARIPTR *ptr, VARIPTR *end) {
     }
 }
 
+/* A block's debug bytes: the head, the tail's mark and the file name's terminator (0x2d under cl; on x86_64 the head
+ * is 8 bytes longer, and a fixed 0x2d let the tail's file name run past the block) */
+#define MEMBLK_EXTRA (sizeof(MEMBLK_HEAD) + sizeof(MEMBLK_TAIL) + 1)
+
 // FUNCTION: BIONICLE 0x5659a0
 void *NuMemAllocFn(int size, char *file, int line) {
     MEMPTR rv;
@@ -93,16 +97,16 @@ void *NuMemAllocFn(int size, char *file, int line) {
     }
 
     if (NuMem_Heap != NULL) {
-        rv.vptr = NuHeapAllocAligned(NuMem_Heap, size + strlen(file) + 0x2d, 4);
+        rv.vptr = NuHeapAllocAligned(NuMem_Heap, size + strlen(file) + MEMBLK_EXTRA, 4);
     } else {
-        rv.vptr = malloc(size + strlen(file) + 0x2d);
+        rv.vptr = malloc(size + strlen(file) + MEMBLK_EXTRA);
         if (rv.vptr != NULL) {
-            memset(rv.vptr, 0, size + strlen(file) + 0x2d);
+            memset(rv.vptr, 0, size + strlen(file) + MEMBLK_EXTRA);
         }
     }
 
     if (rv.vptr != NULL) {
-        memset(rv.vptr, 0, size + strlen(file) + 0x2d);
+        memset(rv.vptr, 0, size + strlen(file) + MEMBLK_EXTRA);
         totalloc += size;
         rv.head->size = size;
         tail = (MEMBLK_TAIL *)(rv.s8 + sizeof(MEMBLK_HEAD) + size);

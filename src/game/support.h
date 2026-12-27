@@ -118,8 +118,8 @@ struct COLLSPLINE {
     unsigned int Damage : 1;
     /* 0x4c */ splinetype SourceType;
 };
-typedef char check_COLLSPLINE_SourceType[(int)&((COLLSPLINE *)0)->SourceType == 0x4c ? 1 : -1];
-typedef char check_COLLSPLINE_EndFlags[(int)&((COLLSPLINE *)0)->EndFlags == 0x44 ? 1 : -1];
+typedef char check_COLLSPLINE_SourceType[BH_LAYOUT32((int)&((COLLSPLINE *)0)->SourceType == 0x4c) ? 1 : -1];
+typedef char check_COLLSPLINE_EndFlags[BH_LAYOUT32((int)&((COLLSPLINE *)0)->EndFlags == 0x44) ? 1 : -1];
 void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags);
 int MaxNameIdList(NAMEID *List);
 int ConvertNameToId(NAMEID *List, char *Name);

@@ -1,8 +1,12 @@
 # What the Linux build's third-party libraries are built from and run on (docs/linux.md 4.2; port/deps/build.sh
 # builds it with `nix build --impure --expr`, from flake.lock's nixpkgs). Not part of the dev shell: the shell
 # stays as it was, and these (about 1.1 GB, mostly Mesa's i686 closure) come only when port/deps/build.sh asks.
+# `arch` is "i686" (the game's build) or "x86_64" (the 64-bit build attempt, docs/64bit.md 5 step 7: BH_ARCH=x86_64
+# port/deps/build.sh, into build/deps64): the run-time libraries for that machine, the build-time ones the same
+# (x86_64 programs, headers and sources). The x86_64 run-time closure was 60 MiB to fetch (Mesa and four small
+# libraries; the rest was in the store).
 #
-# - Run time, i686: Mesa (lavapipe, the Vulkan driver of the headless runs), the Vulkan loader, libX11/libxcb/
+# - Run time, i686 (x86_64): Mesa (lavapipe, the Vulkan driver of the headless runs), the Vulkan loader, libX11/libxcb/
 #   libXext (SDL3's X11 video, which loads them with dlopen), and libXi with libXfixes (L5: XInput2, for SDL's
 #   relative mouse mode; also loaded with dlopen).
 # - Build time: meson and glslang (DXVK), pkg-config, the X11 headers (the x86_64 ones: the same files) and the
@@ -13,15 +17,17 @@
 # - vkd3d-shader (bhdx9's HLSL compiler, L2): its source is git's too (the tag nixpkgs' vkd3d 2.1 builds),
 #   built by port/deps/build.sh without autotools; it needs bison and flex (the HLSL and preprocessor
 #   parsers) and perl with JSON (the SPIR-V grammar table). widl (its IDL headers) is Wine's, in the dev shell.
-{ pkgs }:
+{ pkgs, arch ? "i686" }:
 let
-  i686 = pkgs.pkgsi686Linux;
+  host = if arch == "i686" then pkgs.pkgsi686Linux
+         else if arch == "x86_64" then pkgs
+         else throw "nix/linux-deps.nix: arch is i686 or x86_64, not ${arch}";
   headers = [ pkgs.libx11.dev pkgs.libxext.dev pkgs.libxcb.dev pkgs.libxau.dev pkgs.libxi.dev pkgs.libxfixes.dev
               pkgs.xorgproto ];
-  libs = [ i686.libx11 i686.libxext i686.libxcb i686.libxi i686.libxfixes ];
-  # The X11 headers and the i686 libraries in one prefix, for SDL3's configure (where libX11 and xorgproto both
+  libs = [ host.libx11 host.libxext host.libxcb host.libxi host.libxfixes ];
+  # The X11 headers and the host's libraries in one prefix, for SDL3's configure (where libX11 and xorgproto both
   # have a header, libX11's: the first one copied).
-  x11 = pkgs.runCommand "bh-i686-x11" { } ''
+  x11 = pkgs.runCommand "bh-${arch}-x11" { } ''
     mkdir -p $out/include $out/lib
     ${pkgs.lib.concatMapStrings (p: "cp -rs --no-preserve=mode --update=none ${p}/include/. $out/include/\n") headers}
     ${pkgs.lib.concatMapStrings (p: "ln -s ${p}/lib/*.so* $out/lib/\n") libs}
@@ -34,9 +40,9 @@ let
     ${pkgs.lib.concatMapStrings (p: "ln -s ${p}/lib/pkgconfig/*.pc $out/lib/pkgconfig/\n") audioHeaders}
   '';
 in
-pkgs.linkFarm "bh-linux-deps" {
-  mesa = i686.mesa;
-  vulkan-loader = i686.vulkan-loader;
+pkgs.linkFarm (if arch == "i686" then "bh-linux-deps" else "bh-linux-deps-${arch}") {
+  mesa = host.mesa;
+  vulkan-loader = host.vulkan-loader;
   inherit x11 audio;
   meson = pkgs.meson;
   glslang = pkgs.glslang.bin;

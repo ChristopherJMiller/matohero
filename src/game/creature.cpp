@@ -2661,8 +2661,8 @@ VuMtx Creature::EvalMtxBuffer[512];
 
 extern int DAT_0063fd10; /* Creature::EvalMtxCount */
 
-typedef char CharInstCheck_terr_r[(int)&((CHARINST *)0)->terr_r == 0x150 ? 1 : -1];
-typedef char CharInstCheck_terr_sy[(int)&((CHARINST *)0)->terr_sy == 0x154 ? 1 : -1];
+typedef char CharInstCheck_terr_r[BH_LAYOUT32((int)&((CHARINST *)0)->terr_r == 0x150) ? 1 : -1];
+typedef char CharInstCheck_terr_sy[BH_LAYOUT32((int)&((CHARINST *)0)->terr_sy == 0x154) ? 1 : -1];
 
 /* PS2: statics of creature.cpp (DRAWJOINTS and the JointBase pair are in .bss on the PC). */
 // GLOBAL: BIONICLE 0x5f9a84

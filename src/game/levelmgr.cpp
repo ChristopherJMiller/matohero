@@ -3871,7 +3871,7 @@ LevelManager::LevelManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     Type = TT_LEVELMANAGER;
     DAT_006517c0 = this;
     memsize = NuMemBlkSize(0x10, 0x40, 0xf);
-    Buffer->intaddr = (Buffer->intaddr + 0xf) & 0xfffffff0;
+    Buffer->intaddr = (Buffer->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
     DAT_006517cc = NuMemBlkCreateEx(0x10, 0x40, 0xf, (void *)Buffer->intaddr);
     Buffer->intaddr += memsize;
     pickup_scale.z = 4.0f;
@@ -5507,7 +5507,7 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
     }
 }
 
-typedef char chk_rate[(int)&((instNUGCUTSCENE_s *)0)->rate == 0x98 ? 1 : -1];
+typedef char chk_rate[BH_LAYOUT32((int)&((instNUGCUTSCENE_s *)0)->rate == 0x98) ? 1 : -1];
 
 // FUNCTION: BIONICLE 0x478640
 void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {

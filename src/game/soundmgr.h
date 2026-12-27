@@ -51,10 +51,10 @@ struct SoundManager : Thing {
     void PlayGoldMusic();
 };
 
-typedef char check_SoundManager_size[sizeof(SoundManager) == 0x1d0 ? 1 : -1];
-typedef char check_SoundManager_Buf[(int)&((SoundManager *)0)->g_iLevelSoundBuffer == 0x90 ? 1 : -1];
-typedef char check_SoundManager_GoldMusic[(int)&((SoundManager *)0)->m_GoldMusic == 0x1ac ? 1 : -1];
-typedef char check_SoundManager_Suppress[(int)&((SoundManager *)0)->m_SuppressMusicChange == 0x1b0 ? 1 : -1];
+typedef char check_SoundManager_size[BH_LAYOUT32(sizeof(SoundManager) == 0x1d0) ? 1 : -1];
+typedef char check_SoundManager_Buf[BH_LAYOUT32((int)&((SoundManager *)0)->g_iLevelSoundBuffer == 0x90) ? 1 : -1];
+typedef char check_SoundManager_GoldMusic[BH_LAYOUT32((int)&((SoundManager *)0)->m_GoldMusic == 0x1ac) ? 1 : -1];
+typedef char check_SoundManager_Suppress[BH_LAYOUT32((int)&((SoundManager *)0)->m_SuppressMusicChange == 0x1b0) ? 1 : -1];
 
 extern SoundManager *theSoundManager;
 

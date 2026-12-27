@@ -74,6 +74,21 @@ A decision changes only by a new decision: add the new one here with its date, a
   original steps them by the raw frame time: one frame of more than about 2.2 s at Stronghold2's start drops the
   player out of the level. *Cost:* a frame longer than 0.5 s leaves the cutscenes behind their sound by the rest.
   *Status:* built (sh2fix). [linux.md](linux.md) 1.26.
+- **2026-12-27: the x86_64 libraries are built from the pinned nixpkgs.** For the 64-bit build attempt,
+  `BH_ARCH=x86_64 port/deps/build.sh` builds SDL3, DXVK native's d3d9, FFmpeg's Bink decoder and vkd3d-shader from the
+  same sources as the i686 ones into a deps folder of their own (build/deps64; build/deps is never touched), against
+  x86_64 Mesa (lavapipe only), the Vulkan loader and the X11 libraries of flake.lock's nixpkgs (60 MiB fetched).
+  *Status:* built (s64h). [64bit.md](64bit.md) 5, step 7.
+- **2026-12-27: `BH_TRY_X86_64` stays,** opt-in (off by default): it configures the x86_64 build attempt
+  (cmake/clang-linux-x86_64.cmake) while the game doesn't run there yet. *Status:* in force. [64bit.md](64bit.md) 5,
+  steps 6d and 7.
+- **2026-12-27: s64f's objects accepted as built.** The `.hgp` models by a converting loader (port/loaders/ghg.c); the
+  old 0xc0-byte material records get the file's own 0x214 bytes, without the original's overlap into the next
+  record; NU21 display scenes (none shipped) are fixed up in place, with a line on stderr. *Status:* accepted.
+  [64bit.md](64bit.md) 5, step 5.
+- **2026-12-27: s64e accepted as built.** The converting loaders run on every port target, i686 included; the port
+  never writes the loaded file; `ANI_FixUpAddrs`' rebased branch is kept; port/loaders/ and `BH_DAT_CHECK_LOAD` stay.
+  *Status:* accepted. [64bit.md](64bit.md) 5, step 5.
 - **2026-12-24: `Creature::TerrCharMem` is the `TerrainCharacter` itself in the port builds** (`__clang__` only);
   the MSVC build keeps the 0x210-byte char array, and the checks of cl's layout hold on i686. *Status:* built
   (s64d). [64bit.md](64bit.md) 3.2.

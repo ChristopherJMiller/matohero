@@ -532,27 +532,27 @@ struct LevelManager : Thing {
 };
 
 /* PC offsets (checked against the exe). */
-typedef char levelmgr_check_skyObj[(int)&((LevelManager *)0)->skyObj == 0x19c ? 1 : -1];
-typedef char levelmgr_check_numSkyObj[(int)&((LevelManager *)0)->numSkyObj == 0x304 ? 1 : -1];
-typedef char levelmgr_check_numSkyEd[(int)&((LevelManager *)0)->numSkyEd == 0x308 ? 1 : -1];
-typedef char levelmgr_check_numSkyScale[(int)&((LevelManager *)0)->numSkyScale == 0x30c ? 1 : -1];
-typedef char levelmgr_check_DayNight[(int)&((LevelManager *)0)->DayNight == 0x310 ? 1 : -1];
-typedef char levelmgr_check_AmbSfx[(int)&((LevelManager *)0)->AmbSfx == 0x3c8 ? 1 : -1];
-typedef char levelmgr_check_pickup_rotation[(int)&((LevelManager *)0)->pickup_rotation == 0x414 ? 1 : -1];
-typedef char levelmgr_check_pickup_bob[(int)&((LevelManager *)0)->pickup_bob == 0x424 ? 1 : -1];
-typedef char levelmgr_check_m_NewHaloAlpha[(int)&((LevelManager *)0)->m_NewHaloAlpha == 0x480 ? 1 : -1];
-typedef char levelmgr_check_m_NewHaloMtx[(int)&((LevelManager *)0)->m_NewHaloMtx == 0x610 ? 1 : -1];
-typedef char levelmgr_check_NumAbilityTriggers[(int)&((LevelManager *)0)->NumAbilityTriggers == 0x8ec ? 1 : -1];
-typedef char levelmgr_check_AbilityTrigger[(int)&((LevelManager *)0)->AbilityTrigger == 0x8f0 ? 1 : -1];
-typedef char levelmgr_check_NumContextMove[(int)&((LevelManager *)0)->NumContextMove == 0x92c ? 1 : -1];
-typedef char levelmgr_check_ContextMoveData[(int)&((LevelManager *)0)->ContextMoveData == 0x930 ? 1 : -1];
-typedef char levelmgr_check_DebugEdgeCollisionSplineTimer[(int)&((LevelManager *)0)->DebugEdgeCollisionSplineTimer == 0x964 ? 1 : -1];
-typedef char levelmgr_check_ShootableData[(int)&((LevelManager *)0)->ShootableData == 0xb04 ? 1 : -1];
-typedef char levelmgr_check_NumShootable[(int)&((LevelManager *)0)->NumShootable == 0xb08 ? 1 : -1];
-typedef char levelmgr_check_ConstractionCollisionActive[(int)&((LevelManager *)0)->ConstractionCollisionActive == 0xcc0 ? 1 : -1];
-typedef char levelmgr_check_GoldPuzzleActive[(int)&((LevelManager *)0)->GoldPuzzleActive == 0x21d4 ? 1 : -1];
-typedef char levelmgr_check_FadeOutLevelNow[(int)&((LevelManager *)0)->FadeOutLevelNow == 0x21e0 ? 1 : -1];
-typedef char levelmgr_check_WaitIntroCutscene[(int)&((LevelManager *)0)->WaitIntroCutscene == 0x21f8 ? 1 : -1];
+typedef char levelmgr_check_skyObj[BH_LAYOUT32((int)&((LevelManager *)0)->skyObj == 0x19c) ? 1 : -1];
+typedef char levelmgr_check_numSkyObj[BH_LAYOUT32((int)&((LevelManager *)0)->numSkyObj == 0x304) ? 1 : -1];
+typedef char levelmgr_check_numSkyEd[BH_LAYOUT32((int)&((LevelManager *)0)->numSkyEd == 0x308) ? 1 : -1];
+typedef char levelmgr_check_numSkyScale[BH_LAYOUT32((int)&((LevelManager *)0)->numSkyScale == 0x30c) ? 1 : -1];
+typedef char levelmgr_check_DayNight[BH_LAYOUT32((int)&((LevelManager *)0)->DayNight == 0x310) ? 1 : -1];
+typedef char levelmgr_check_AmbSfx[BH_LAYOUT32((int)&((LevelManager *)0)->AmbSfx == 0x3c8) ? 1 : -1];
+typedef char levelmgr_check_pickup_rotation[BH_LAYOUT32((int)&((LevelManager *)0)->pickup_rotation == 0x414) ? 1 : -1];
+typedef char levelmgr_check_pickup_bob[BH_LAYOUT32((int)&((LevelManager *)0)->pickup_bob == 0x424) ? 1 : -1];
+typedef char levelmgr_check_m_NewHaloAlpha[BH_LAYOUT32((int)&((LevelManager *)0)->m_NewHaloAlpha == 0x480) ? 1 : -1];
+typedef char levelmgr_check_m_NewHaloMtx[BH_LAYOUT32((int)&((LevelManager *)0)->m_NewHaloMtx == 0x610) ? 1 : -1];
+typedef char levelmgr_check_NumAbilityTriggers[BH_LAYOUT32((int)&((LevelManager *)0)->NumAbilityTriggers == 0x8ec) ? 1 : -1];
+typedef char levelmgr_check_AbilityTrigger[BH_LAYOUT32((int)&((LevelManager *)0)->AbilityTrigger == 0x8f0) ? 1 : -1];
+typedef char levelmgr_check_NumContextMove[BH_LAYOUT32((int)&((LevelManager *)0)->NumContextMove == 0x92c) ? 1 : -1];
+typedef char levelmgr_check_ContextMoveData[BH_LAYOUT32((int)&((LevelManager *)0)->ContextMoveData == 0x930) ? 1 : -1];
+typedef char levelmgr_check_DebugEdgeCollisionSplineTimer[BH_LAYOUT32((int)&((LevelManager *)0)->DebugEdgeCollisionSplineTimer == 0x964) ? 1 : -1];
+typedef char levelmgr_check_ShootableData[BH_LAYOUT32((int)&((LevelManager *)0)->ShootableData == 0xb04) ? 1 : -1];
+typedef char levelmgr_check_NumShootable[BH_LAYOUT32((int)&((LevelManager *)0)->NumShootable == 0xb08) ? 1 : -1];
+typedef char levelmgr_check_ConstractionCollisionActive[BH_LAYOUT32((int)&((LevelManager *)0)->ConstractionCollisionActive == 0xcc0) ? 1 : -1];
+typedef char levelmgr_check_GoldPuzzleActive[BH_LAYOUT32((int)&((LevelManager *)0)->GoldPuzzleActive == 0x21d4) ? 1 : -1];
+typedef char levelmgr_check_FadeOutLevelNow[BH_LAYOUT32((int)&((LevelManager *)0)->FadeOutLevelNow == 0x21e0) ? 1 : -1];
+typedef char levelmgr_check_WaitIntroCutscene[BH_LAYOUT32((int)&((LevelManager *)0)->WaitIntroCutscene == 0x21f8) ? 1 : -1];
 
 int GetCheckpointDefaultMask(int Indx);
 int GetCheckpointInitialMasks(int Indx);

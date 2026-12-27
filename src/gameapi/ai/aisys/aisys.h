@@ -30,7 +30,7 @@ typedef struct AIEDITOR_s {
     int active : 1; /* the editor is open: the creatures draw their debug sets */
     int dont_move_cursor : 1;
 } AIEDITOR;
-typedef char check_AIEDITOR_flags[sizeof(AIEDITOR) == 0x24c78 ? 1 : -1];
+typedef char check_AIEDITOR_flags[BH_LAYOUT32(sizeof(AIEDITOR) == 0x24c78) ? 1 : -1];
 
 /* aisys.c: the AI editor while it's open. */
 extern AIEDITOR *aieditor;
@@ -576,7 +576,7 @@ typedef struct AIPATHCNXCONTROLLER_s {
     /* 0xb0:3 */ unsigned int on_open : 1;
     /* 0xb0:4 */ unsigned int off_open : 1;
 } AIPATHCNXCONTROLLER;
-typedef char OffsetCheckCnxCtl[sizeof(AIPATHCNXCONTROLLER) == 0xb4 ? 1 : -1];
+typedef char OffsetCheckCnxCtl[BH_LAYOUT32(sizeof(AIPATHCNXCONTROLLER) == 0xb4) ? 1 : -1];
 
 typedef struct AIPATHCNXCONTROLSYS_s {
     int ncontrollers;

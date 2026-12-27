@@ -894,8 +894,8 @@ static DWORD WINAPI PCSoundSampleWorker(void *unused) {
 extern "C" int NuSoundInitPS(NUSOUNDINITINFO *info) {
     VARIPTR zero;
 
-    SoundVoiceManager.samples = (SoundSamplePC *)(((unsigned int)info->buff->voidptr + 3) & ~3u);
-    info->buff->intaddr = (info->buff->intaddr + 3) & ~3u;
+    SoundVoiceManager.samples = (SoundSamplePC *)(((bh_uintptr_t)info->buff->voidptr + 3) & ~(bh_uintptr_t)3);
+    info->buff->intaddr = (info->buff->intaddr + 3) & ~(bh_uintptr_t)3;
     info->buff->intaddr += info->maxsamples * sizeof(SoundSamplePC);
     memset(SoundVoiceManager.samples, 0, info->maxsamples * sizeof(SoundSamplePC));
     PCSoundSampleLimit = info->maxsamples;

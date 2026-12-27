@@ -23,6 +23,6 @@ struct GameManager : Thing {
 /* GameMgr.cpp: the manager Thing (PS2: TheGameManager). */
 extern GameManager *TheGameManager;
 
-typedef char check_GameManager_size[sizeof(GameManager) == 0x8 ? 1 : -1];
+typedef char check_GameManager_size[BH_LAYOUT32(sizeof(GameManager) == 0x8) ? 1 : -1];
 
 #endif

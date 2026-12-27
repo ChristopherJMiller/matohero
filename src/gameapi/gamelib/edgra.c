@@ -1639,7 +1639,7 @@ int edgraLoadPage(char *file, NUGSCN *base_scene, void *terrain, VARIPTR *ptr, V
     } else {
         mtxbuffer = ptr->voidptr;
     }
-    mtxbuffer = (void *)(((unsigned int)mtxbuffer + 15) & ~15);
+    mtxbuffer = (void *)(((bh_uintptr_t)mtxbuffer + 15) & ~15);
     edgra_page_matrix_stack[pageid] = mtxbuffer;
     EdFileSetMedia(1);
     if (EdFileOpen(file, NUFILE_READ) != 0) {

@@ -441,7 +441,7 @@ tools/playgame stop --linux
   `stop --linux` refuses another owner's live session unless `--force`.
 - **What it runs:** a copy of the exe (default: this tree's `build-linux/bionicle`) in
   `run/play-linux/exe/`, with the libraries of the exe's tree (`build/deps` beside its
-  `build-linux`, or `--deps`): lavapipe for Vulkan, DXVK's SDL3 window system, on a private Xvfb
+  `build-linux`, build/deps64 beside the x86_64 build attempt's `build-linux64`, or `--deps`): lavapipe for Vulkan, DXVK's SDL3 window system, on a private Xvfb
   at the game's resolution. The game folder is the main tree's `run/game`, read only
   (`BH_GAME_DIR`); every write goes to the session folder: `user/` (`BH_USER_DIR`: nuconfig.txt,
   Mappings.dat, the save folder) and `cwd/` (the current directory), both emptied at each start,
@@ -511,13 +511,15 @@ tools/playgame stop --linux
 - **The loaders' check:** with `BH_DAT_CHECK=FILE` (passed through like the rest of the
   environment) the port builds check each `.dat` index they open, each font, each native texture,
   each 'ANI4' animation (`A`) and version 2 animation (`B`), each scene's pointer blocks (`K`, `D`, `P`),
-  each light set (`R`), each cutscene (`U`) and each hierarchical object (`G`, the `.hgp` models) against the
+  each light set (`R`), each cutscene (`U`), each hierarchical object (`G`, the `.hgp` models) and each scene's
+  converted records (`S`, with the scene buffer's room left after them) against the
   original's in-place load and append a dump of it to FILE, each
   ending `OK` or `FAIL`, and list every file the game opens or loads whole (`O`, `L`; docs/64bit.md
-  5, step 5). With `BH_DAT_CHECK_LOAD=KINDS` too (`bsa`, `rtl`, `cu2`, `hgp`, separated by commas) the game
+  5, step 5). With `BH_DAT_CHECK_LOAD=KINDS` too (`bsa`, `rtl`, `cu2`, `hgp`, `nup`, separated by commas) the game
   loads every file of those kinds in bionicle.dat through its loaders once the dat is open (`cu2`: the
   `.cu2` files and every cutscene_cu2.pak's items; `hgp`: the `.hgp` files and every pak's `.hgp` item, through
-  the converter only, without the materials, textures and buffers, which need the renderer), checking each, and
+  the converter only, without the materials, textures and buffers, which need the renderer; `nup`: every scene's
+  name table and the seven kinds of record the readers convert, without textures and buffers), checking each, and
   exits: a test mode (`tools/playgame run --linux` passes it through).
 - **Timeline (idle machine):** the long Eidos/TT logo (57 s; Return skips it only in a window
   counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s; in `Movies/` since route1, as under Wine; the port also

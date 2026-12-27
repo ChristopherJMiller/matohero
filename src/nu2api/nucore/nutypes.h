@@ -26,6 +26,15 @@ typedef int bh_long32_t;
 typedef unsigned int bh_ulong32_t;
 #endif
 
+/* The layout checks of cl's 32-bit layout (typedef char x[BH_LAYOUT32(offset == 0x..) ? 1 : -1]; docs/64bit.md
+ * 3.3): the condition where pointers are 4 bytes (cl, clang-cl, the i686 Linux build), 1 where they are 8 (the
+ * x86_64 build attempt, BH_TRY_X86_64), where cl's offsets and sizes can't hold. */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define BH_LAYOUT32(cond) 1
+#else
+#define BH_LAYOUT32(cond) (cond)
+#endif
+
 /* Pointer into a buffer being carved up (PS2 names; the PS2 union also has members for
  * engine types and PS2 hardware registers). */
 typedef union variptr_u {

@@ -46,6 +46,46 @@ extern int bh_ghg_check_only;
 
 /* nugscn.c: size bytes from the scene's buffer (NuGScnBufferAllocAligned), alignment a power of 2. */
 void *bh_scene_alloc(int size, int alignment);
+/* nugscn.c: the scene buffer's room left (below its temporary workspace) */
+int bh_scene_room(void);
+
+/* ghg.c: a material's 0x214 bytes in the file (cl's i686 layout) into m, the pointer fields as the file has them
+ * (the objects' and the scenes' materials). */
+struct numtl_s;
+void bh_mtl_from_file(struct numtl_s *m, const char *f);
+
+/* scene.c: the scene blocks' records nugscn.c's readers used in place, converted into structs of our own from the
+ * scene's buffer (the file not written; docs/64bit.md 5, step 7): the pointer fields as the file has them until the
+ * reader replaces them. bh_gscn_begin before a scene's blocks, bh_gscn_check after them (BH_DAT_CHECK, i686: the
+ * records against the original's in-place fix-up of a copy of the file; an S line). */
+struct nugeom_s;
+struct nugeomprim_s;
+struct nufaceongeom_s;
+struct nugeomvbset_s;
+struct nuinstance_s;
+struct nuspecial_s;
+struct nutexanim_s;
+struct nuroom_s;
+struct nuportal_s;
+struct nuanimdata_s;
+void bh_gscn_begin(const char *name);
+void bh_gscn_set_check_only(int on); /* bh_gscn_check_load's: the check without TST0's textures */
+void bh_gscn_check(const void *file, int size);
+struct numtl_s *bh_gscn_mtl(const void *f);
+struct nugeom_s *bh_gscn_geom(const void *f);
+struct nugeomprim_s *bh_gscn_prim(const void *f);
+struct nufaceongeom_s *bh_gscn_faceon(const void *f);
+struct nugeomvbset_s *bh_gscn_vbset(struct nugeom_s *geom, const void *data, int size);
+struct nuinstance_s *bh_gscn_instances(const void *file, int n);
+struct nuspecial_s *bh_gscn_specials(const void *file, int n);
+struct nutexanim_s *bh_gscn_texanims(const void *file, int n);
+short *bh_gscn_tids(const void *file, struct nutexanim_s *a, int n);
+struct nuroom_s *bh_gscn_rooms(const void *file, int n);
+struct nuportal_s *bh_gscn_portals(const void *file, int n);
+struct nuanimdata_s **bh_gscn_ala3(const void *file, int n);
+/* nugscn.c: the scene NAME through the seven readers only (MS00, OBJ0, INST, SPEC, TAS0, PORT, ALA3, with NTBL), into a
+ * buffer of BUFSIZE bytes, with the check (BH_DAT_CHECK_LOAD=nup); 0 if it isn't a NU20 scene */
+int bh_gscn_check_load(char *name, void *buffer, int bufsize);
 
 #ifdef __cplusplus
 }

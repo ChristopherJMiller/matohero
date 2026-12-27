@@ -86,33 +86,33 @@ struct INVULNERABLEDATA {
     int PoiChannel;
 };
 
-typedef char SizeCheck_creaturedata[sizeof(creaturedata_s) == 0x7a0 ? 1 : -1];
-typedef char SizeCheck_attackdata[sizeof(CREATUREATTACKDATA) == 0x38 ? 1 : -1];
-typedef char SizeCheck_lookjoint[sizeof(LOOKJOINTDATA) == 0x28 ? 1 : -1];
-typedef char SizeCheck_subtarget[sizeof(SUBTARGET) == 0x48 ? 1 : -1];
-typedef char SizeCheck_collider[sizeof(COLLIDERDATA) == 0x20 ? 1 : -1];
+typedef char SizeCheck_creaturedata[BH_LAYOUT32(sizeof(creaturedata_s) == 0x7a0) ? 1 : -1];
+typedef char SizeCheck_attackdata[BH_LAYOUT32(sizeof(CREATUREATTACKDATA) == 0x38) ? 1 : -1];
+typedef char SizeCheck_lookjoint[BH_LAYOUT32(sizeof(LOOKJOINTDATA) == 0x28) ? 1 : -1];
+typedef char SizeCheck_subtarget[BH_LAYOUT32(sizeof(SUBTARGET) == 0x48) ? 1 : -1];
+typedef char SizeCheck_collider[BH_LAYOUT32(sizeof(COLLIDERDATA) == 0x20) ? 1 : -1];
 #ifdef _MSC_VER
 typedef char SizeCheck_funcnametofunc[sizeof(ATTACKFUNCNAMETOFUNC) == 0x18 ? 1 : -1];
 #else
 /* The Itanium C++ ABI (Linux) has 8-byte pointers to member (cl's, for a class not yet
  * defined, make the entry 0x18). The tables are code, not file data or saves (docs/linux.md
  * 1.11). */
-typedef char SizeCheck_funcnametofunc[sizeof(ATTACKFUNCNAMETOFUNC) == 0xc ? 1 : -1];
+typedef char SizeCheck_funcnametofunc[BH_LAYOUT32(sizeof(ATTACKFUNCNAMETOFUNC) == 0xc) ? 1 : -1];
 #endif
-typedef char SizeCheck_creaturedatatab[sizeof(CreatureData) == 0x190 ? 1 : -1];
-typedef char check_Walk[(int)&((creaturedata_s *)0)->WALKSPEED == 0x18 ? 1 : -1];
-typedef char check_Flags[(int)&((creaturedata_s *)0)->IsBoss == 0x2a8 ? 1 : -1];
-typedef char check_Friendly[(int)&((creaturedata_s *)0)->IsFriendly == 0x2b0 ? 1 : -1];
-typedef char check_Rigid[(int)&((creaturedata_s *)0)->RigidExplosionName == 0x2b8 ? 1 : -1];
-typedef char check_Shield[(int)&((creaturedata_s *)0)->ShieldVFX == 0x2d0 ? 1 : -1];
-typedef char check_Anims[(int)&((creaturedata_s *)0)->Anims == 0x30c ? 1 : -1];
-typedef char check_Jumps[(int)&((creaturedata_s *)0)->Jumps == 0x474 ? 1 : -1];
-typedef char check_Attacks[(int)&((creaturedata_s *)0)->Attacks == 0x570 ? 1 : -1];
-typedef char check_Charge[(int)&((creaturedata_s *)0)->ChargeAttack == 0x730 ? 1 : -1];
-typedef char check_Glass[(int)&((creaturedata_s *)0)->GlassFadeTime == 0x750 ? 1 : -1];
-typedef char check_MoveFn[(int)&((creaturedata_s *)0)->MoveFn == 0x760 ? 1 : -1];
-typedef char check_Remap[(int)&((creaturedata_s *)0)->DiffRemapIndxA == 0x788 ? 1 : -1];
-typedef char check_BossContact[(int)&((creaturedata_s *)0)->BossContactDamage == 0x798 ? 1 : -1];
+typedef char SizeCheck_creaturedatatab[BH_LAYOUT32(sizeof(CreatureData) == 0x190) ? 1 : -1];
+typedef char check_Walk[BH_LAYOUT32((int)&((creaturedata_s *)0)->WALKSPEED == 0x18) ? 1 : -1];
+typedef char check_Flags[BH_LAYOUT32((int)&((creaturedata_s *)0)->IsBoss == 0x2a8) ? 1 : -1];
+typedef char check_Friendly[BH_LAYOUT32((int)&((creaturedata_s *)0)->IsFriendly == 0x2b0) ? 1 : -1];
+typedef char check_Rigid[BH_LAYOUT32((int)&((creaturedata_s *)0)->RigidExplosionName == 0x2b8) ? 1 : -1];
+typedef char check_Shield[BH_LAYOUT32((int)&((creaturedata_s *)0)->ShieldVFX == 0x2d0) ? 1 : -1];
+typedef char check_Anims[BH_LAYOUT32((int)&((creaturedata_s *)0)->Anims == 0x30c) ? 1 : -1];
+typedef char check_Jumps[BH_LAYOUT32((int)&((creaturedata_s *)0)->Jumps == 0x474) ? 1 : -1];
+typedef char check_Attacks[BH_LAYOUT32((int)&((creaturedata_s *)0)->Attacks == 0x570) ? 1 : -1];
+typedef char check_Charge[BH_LAYOUT32((int)&((creaturedata_s *)0)->ChargeAttack == 0x730) ? 1 : -1];
+typedef char check_Glass[BH_LAYOUT32((int)&((creaturedata_s *)0)->GlassFadeTime == 0x750) ? 1 : -1];
+typedef char check_MoveFn[BH_LAYOUT32((int)&((creaturedata_s *)0)->MoveFn == 0x760) ? 1 : -1];
+typedef char check_Remap[BH_LAYOUT32((int)&((creaturedata_s *)0)->DiffRemapIndxA == 0x788) ? 1 : -1];
+typedef char check_BossContact[BH_LAYOUT32((int)&((creaturedata_s *)0)->BossContactDamage == 0x798) ? 1 : -1];
 
 // GLOBAL: BIONICLE 0x5f9d08
 int CreatureConsoleId = -1;
@@ -1087,8 +1087,8 @@ static void xSubTargetDeathAnim(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x417060
 static void xSubTarget(NUFPAR *Fp) {
     if (parCData->SubTargets == NULL) {
-        parCData->SubTargets = (SUBTARGET *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+        parCData->SubTargets = (SUBTARGET *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
         ParseBufferPtr->intaddr += 10 * sizeof(SUBTARGET);
         memset(parCData->SubTargets, 0, 10 * sizeof(SUBTARGET));
     }
@@ -1138,8 +1138,8 @@ static void xColliderContactDamage(NUFPAR *Fp) {
 // FUNCTION: BIONICLE 0x417230
 static void xCollider(NUFPAR *Fp) {
     if (parCData->ColliderData == NULL) {
-        parCData->ColliderData = (COLLIDERDATA *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+        parCData->ColliderData = (COLLIDERDATA *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
         ParseBufferPtr->intaddr += 8 * sizeof(COLLIDERDATA);
         memset(parCData->ColliderData, 0, 8 * sizeof(COLLIDERDATA));
     }
@@ -1464,8 +1464,8 @@ static void xEndCreature(NUFPAR *Fp) {
 static void xPoiObject(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo) {
     POIOBJECT *poiobject;
 
-    poiobject = (POIOBJECT *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    poiobject = (POIOBJECT *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(POIOBJECT);
     poiinfo->data = poiobject;
     NuFParGetWord(Fp);
@@ -1478,8 +1478,8 @@ static void xPoiObject(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo) {
 static void xPoiIncMessage(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo) {
     POIINCMESSAGE *msg;
 
-    msg = (POIINCMESSAGE *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    msg = (POIINCMESSAGE *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(POIINCMESSAGE);
     poiinfo->data = msg;
     NuFParGetWord(Fp);
@@ -1527,8 +1527,8 @@ static void xFootstepSFX(NUFPAR *Fp) {
 static void xPoiTarget(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo) {
     POITARGET *poitarget;
 
-    poitarget = (POITARGET *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    poitarget = (POITARGET *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(POITARGET);
     poiinfo->data = poitarget;
     NuFParGetWord(Fp);
@@ -1544,12 +1544,12 @@ static void xPoiTurn(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo) {
 void CreatureData::ReadPoiAttackList(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo, int slot) {
     POIATTACK *attack;
 
-    attack = (POIATTACK *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    attack = (POIATTACK *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(POIATTACK);
     poiinfo->data = attack;
     attack->slot = slot;
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     attack->list = (float *)ParseBufferPtr->intaddr;
     *(float *)ParseBufferPtr->intaddr = NuFParGetFloat(Fp);
     while (Fp->wbuff[0] != '\0') {
@@ -1581,8 +1581,8 @@ static void xPoiAttackSlot(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo) {
 static void xPoiDoDamage(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo) {
     POIDODAMAGEDATA *dmg;
 
-    dmg = (POIDODAMAGEDATA *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    dmg = (POIDODAMAGEDATA *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(POIDODAMAGEDATA);
     poiinfo->data = dmg;
     if (dmg != NULL) {
@@ -1599,8 +1599,8 @@ static void xPoiDoDamage(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo) {
 static void xFuncInvulnerable(NUFPAR *Fp, CHARANIMPOIINFO *poiinfo) {
     INVULNERABLEDATA *inv;
 
-    inv = (INVULNERABLEDATA *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    inv = (INVULNERABLEDATA *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(INVULNERABLEDATA);
     poiinfo->data = inv;
     inv->MaxAlpha = NuFParGetFloat(Fp);
@@ -1770,8 +1770,8 @@ static void xJumpAnim(NUFPAR *Fp) {
     JUMPDATA *jump;
     int ix;
 
-    parCData->Jumps[parCData->NumJumps] = (JUMPDATA *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    parCData->Jumps[parCData->NumJumps] = (JUMPDATA *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(JUMPDATA);
     jump = parCData->Jumps[parCData->NumJumps];
     memset(jump, 0, sizeof(JUMPDATA));
@@ -2015,8 +2015,8 @@ static void xNoShadow(NUFPAR *Fp) {
 static void xBossContactDamage(NUFPAR *Fp) {
     POIDODAMAGEDATA *dmg;
 
-    dmg = (POIDODAMAGEDATA *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+    dmg = (POIDODAMAGEDATA *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+    ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
     ParseBufferPtr->intaddr += sizeof(POIDODAMAGEDATA);
     parCData->BossContactDamage = dmg;
     if (dmg != NULL) {
@@ -2086,17 +2086,17 @@ static void xNumCutscene(NUFPAR *Fp) {
 
     NumCut = NuFParGetInt(Fp);
     if (NumCut != 0) {
-        parCData->CutScene = (charptrArray *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+        parCData->CutScene = (charptrArray *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += NumCut * 4;
-        parCData->Character = (charptrArray *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+        parCData->Character = (charptrArray *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += NumCut * 4;
-        parCData->Scene = (charptrArray *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+        parCData->Scene = (charptrArray *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += NumCut * 4;
-        parCData->RefCutName = (charptrArray *)((ParseBufferPtr->intaddr + 15) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & 0xfffffff0;
+        parCData->RefCutName = (charptrArray *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += NumCut * 4;
         memset(parCData->RefCutName, 0, NumCut * 4);
         memset(parCData->Scene, 0, NumCut * 4);
@@ -2302,8 +2302,8 @@ void *CreatureData::AppDataAlloc() {
 
     appdata = NULL;
     if (parCData != NULL) {
-        appdata = (CREATUREAPPDATA *)((ParseBufferPtr->intaddr + 3) & 0xfffffffc);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & 0xfffffffc;
+        appdata = (CREATUREAPPDATA *)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
         ParseBufferPtr->intaddr += sizeof(CREATUREAPPDATA);
         memset(appdata, 0, sizeof(CREATUREAPPDATA));
     }

@@ -328,7 +328,7 @@ void GameSystem::LoadLoadingScreen(char **FileName, NUMTL **p_Mtl, int *TexIds, 
     if (LoadingScreenBufferStart.voidptr == NULL) {
         addr = Pntr->intaddr;
         LoadingScreenBufferEnd.intaddr = addr;
-        addr = (addr - Size - 1) & 0xfffffff0;
+        addr = (addr - Size - 1) & ~(bh_uintptr_t)0xf;
         LoadingScreenBufferStart.intaddr = addr;
         Pntr->intaddr = addr;
         LoadingScreenBufferPntr.intaddr = LoadingScreenBufferStart.intaddr;
@@ -584,8 +584,8 @@ MEMWATCH *GameSystem::NextFreeMemWatch(char *Name) {
         Length = 0x18;
     }
     MemSize = Length + 0x21;
-    Temp = (MEMWATCH *)((DAT_0064ecd0->intaddr + 3) & 0xfffffffc);
-    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 3) & 0xfffffffc;
+    Temp = (MEMWATCH *)((DAT_0064ecd0->intaddr + 3) & ~(bh_uintptr_t)3);
+    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 3) & ~(bh_uintptr_t)3;
     DAT_0064ecd0->intaddr += MemSize;
     if (Temp == NULL) {
         return NULL;

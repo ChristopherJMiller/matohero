@@ -70,8 +70,8 @@ struct NAMEIDLIST {
 extern NAMEIDLIST GenFlagLists[];
 #define TheLevelManager DAT_006517c0
 
-typedef char LevelManagerCheck_CollCannisters[(int)&((LevelManager *)0)->CollCannisters == 0x21e8 ? 1 : -1];
-typedef char LevelManagerCheck_NumCheckpoints[(int)&((LevelManager *)0)->NumCheckpoints == 0xaa4 ? 1 : -1];
+typedef char LevelManagerCheck_CollCannisters[BH_LAYOUT32((int)&((LevelManager *)0)->CollCannisters == 0x21e8) ? 1 : -1];
+typedef char LevelManagerCheck_NumCheckpoints[BH_LAYOUT32((int)&((LevelManager *)0)->NumCheckpoints == 0xaa4) ? 1 : -1];
 
 extern "C" char *PcInput_GetCtrlInputString(int port, int index, int shared);
 extern "C" void PcInput_CopyBindings(int port, int to_shared);

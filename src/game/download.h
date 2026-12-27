@@ -232,7 +232,7 @@ struct WEAPONJOINTSTUFF {
     /* 0x40 */ VuMtx DirMtx;
     /* 0x80 */ VuMtx InvDirMtx;
 };
-typedef char check_wjs[sizeof(WEAPONJOINTSTUFF) == 0xc0 ? 1 : -1];
+typedef char check_wjs[BH_LAYOUT32(sizeof(WEAPONJOINTSTUFF) == 0xc0) ? 1 : -1];
 
 struct ToyResidentManager {
     /* 0x0000 */ DownloadManager *Parent;

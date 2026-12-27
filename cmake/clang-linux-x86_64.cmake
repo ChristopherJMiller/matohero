@@ -1,13 +1,17 @@
-# Toolchain for a 64-bit Linux build attempt (docs/64bit.md 5, step 6d): clang 21 and lld for
-# x86_64-unknown-linux-gnu with the dev shell's own (x86_64) glibc and libstdc++. Not a working build
-# yet: CMakeLists.txt stops on 8-byte pointers unless BH_TRY_X86_64 is on, and the game doesn't
-# compile for x86_64 yet (docs/64bit.md says where it stops).
+# Toolchain for a 64-bit Linux build attempt (docs/64bit.md 5, steps 6d and 7): clang 21 and lld for
+# x86_64-unknown-linux-gnu with the dev shell's own (x86_64) glibc and libstdc++, and the x86_64 libraries
+# in build/deps64 (BH_ARCH=x86_64 port/deps/build.sh). Not a working game yet: CMakeLists.txt stops on
+# 8-byte pointers unless BH_TRY_X86_64 is on (docs/64bit.md says how far it gets).
 #
+#   BH_ARCH=x86_64 port/deps/build.sh
 #   cmake -S . -B build-linux64 -G Ninja --toolchain cmake/clang-linux-x86_64.cmake -DBH_TRY_X86_64=ON
-#   ninja -C build-linux64 -k 0 -j2
+#   ninja -C build-linux64 -j2
 #
 # The dev shell's clang is unwrapped (the i686 build goes through nix/linux32.nix's wrappers); the
 # header and library folders come from the shell's native compiler (cc, c++), asked here.
+
+get_filename_component(_bh_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+set(BH_DEPS_DIR "${_bh_root}/build/deps64" CACHE PATH "The x86_64 libraries (BH_ARCH=x86_64 port/deps/build.sh)")
 
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)

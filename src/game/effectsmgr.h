@@ -176,10 +176,10 @@ struct EffectsManager : Thing {
     static void *operator new(size_t size, int clear) {
         void *mem;
 
-        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         DAT_0064ecd0->intaddr += size;
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         if (clear != 0) {
             memset(mem, 0, size);
         }
@@ -219,19 +219,19 @@ struct EffectsManager : Thing {
     static void AddtoWeaponVFXLoadList(char *name, char type, char slot, VARIPTR *ptr, VARIPTR *end);
 };
 
-typedef char check_EffectsManager_AchievementObj[(int)&((EffectsManager *)0)->AchievementObj == 0x8 ? 1 : -1];
-typedef char check_EffectsManager_LegoObj[(int)&((EffectsManager *)0)->LegoObj == 0x44 ? 1 : -1];
-typedef char check_EffectsManager_ShieldObj[(int)&((EffectsManager *)0)->ShieldObj == 0x1e8 ? 1 : -1];
-typedef char check_EffectsManager_EffectMtl[(int)&((EffectsManager *)0)->EffectMtl == 0x1f4 ? 1 : -1];
-typedef char check_EffectsManager_GeneralScene[(int)&((EffectsManager *)0)->GeneralScene == 0x21c ? 1 : -1];
-typedef char check_EffectsManager_PartId[(int)&((EffectsManager *)0)->PartId == 0x228 ? 1 : -1];
-typedef char check_EffectsManager_LaserEyeObj[(int)&((EffectsManager *)0)->LaserEyeObj == 0x238 ? 1 : -1];
-typedef char check_EffectsManager_PlasMgr[(int)&((EffectsManager *)0)->PlasMgr == 0x244 ? 1 : -1];
-typedef char check_EffectsManager_SquigMgr[(int)&((EffectsManager *)0)->SquigMgr == 0x1960 ? 1 : -1];
-typedef char check_EffectsManager_ParticlePage[(int)&((EffectsManager *)0)->ParticlePage == 0x1ce0 ? 1 : -1];
+typedef char check_EffectsManager_AchievementObj[BH_LAYOUT32((int)&((EffectsManager *)0)->AchievementObj == 0x8) ? 1 : -1];
+typedef char check_EffectsManager_LegoObj[BH_LAYOUT32((int)&((EffectsManager *)0)->LegoObj == 0x44) ? 1 : -1];
+typedef char check_EffectsManager_ShieldObj[BH_LAYOUT32((int)&((EffectsManager *)0)->ShieldObj == 0x1e8) ? 1 : -1];
+typedef char check_EffectsManager_EffectMtl[BH_LAYOUT32((int)&((EffectsManager *)0)->EffectMtl == 0x1f4) ? 1 : -1];
+typedef char check_EffectsManager_GeneralScene[BH_LAYOUT32((int)&((EffectsManager *)0)->GeneralScene == 0x21c) ? 1 : -1];
+typedef char check_EffectsManager_PartId[BH_LAYOUT32((int)&((EffectsManager *)0)->PartId == 0x228) ? 1 : -1];
+typedef char check_EffectsManager_LaserEyeObj[BH_LAYOUT32((int)&((EffectsManager *)0)->LaserEyeObj == 0x238) ? 1 : -1];
+typedef char check_EffectsManager_PlasMgr[BH_LAYOUT32((int)&((EffectsManager *)0)->PlasMgr == 0x244) ? 1 : -1];
+typedef char check_EffectsManager_SquigMgr[BH_LAYOUT32((int)&((EffectsManager *)0)->SquigMgr == 0x1960) ? 1 : -1];
+typedef char check_EffectsManager_ParticlePage[BH_LAYOUT32((int)&((EffectsManager *)0)->ParticlePage == 0x1ce0) ? 1 : -1];
 typedef char check_PlasmaMgr_Plasma[(int)&((PlasmaMgr *)0)->Plasma_instances == 0x40 ? 1 : -1];
-typedef char check_PlasmaMgr_Ripple[(int)&((PlasmaMgr *)0)->m_Ripple == 0x16e8 ? 1 : -1];
-typedef char check_Plasma_size[sizeof(Plasma) == 0x2d4 ? 1 : -1];
+typedef char check_PlasmaMgr_Ripple[BH_LAYOUT32((int)&((PlasmaMgr *)0)->m_Ripple == 0x16e8) ? 1 : -1];
+typedef char check_Plasma_size[BH_LAYOUT32(sizeof(Plasma) == 0x2d4) ? 1 : -1];
 typedef char check_Squiggle_size[sizeof(Squiggle) == 0x70 ? 1 : -1];
 
 extern EffectsManager *TheEffectsManager;

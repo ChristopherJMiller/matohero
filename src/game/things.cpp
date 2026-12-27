@@ -50,22 +50,22 @@ int tbThings;
 int tbThingIx;
 
 /* The sizes AddOnceOnlyThings, AddLevelExtraThing and AddLevelOnlyThings allocate. */
-typedef char check_size_SoundManager[sizeof(SoundManager) == 0x1d0 ? 1 : -1];
-typedef char check_size_DownloadManager[sizeof(DownloadManager) == 0x4100 ? 1 : -1];
-typedef char check_size_CutSceneManager[sizeof(CutSceneManager) == 0x10c0 ? 1 : -1];
-typedef char check_size_EffectsManager[sizeof(EffectsManager) == 0x1cf0 ? 1 : -1];
-typedef char check_size_SceneManager[sizeof(SceneManager) == 0x28 ? 1 : -1];
-typedef char check_size_CreatureManager[sizeof(CreatureManager) == 0x23a8 ? 1 : -1];
-typedef char check_size_TargetManager[sizeof(TargetManager) == 0x6a0 ? 1 : -1];
-typedef char check_size_WeaponManager[sizeof(WeaponManager) == 0x93b0 ? 1 : -1];
-typedef char check_size_FPSPlayer[sizeof(FPSPlayer) == 0x1fc0 ? 1 : -1];
-typedef char check_size_LevelManager[sizeof(LevelManager) == 0x2200 ? 1 : -1];
-typedef char check_size_PickupManager[sizeof(PickupManager) == 0x1e80 ? 1 : -1];
-typedef char check_size_Help[sizeof(Help) == 0x220 ? 1 : -1];
-typedef char check_size_RadarManager[sizeof(RadarManager) == 0x1c4 ? 1 : -1];
-typedef char check_size_Camera[sizeof(Camera) == 0x1f0 ? 1 : -1];
-typedef char check_size_FrontEnd[sizeof(FrontEnd) == 0x4060 ? 1 : -1];
-typedef char check_size_DbugCamera2[sizeof(DbugCamera2) == 0xa4 ? 1 : -1];
+typedef char check_size_SoundManager[BH_LAYOUT32(sizeof(SoundManager) == 0x1d0) ? 1 : -1];
+typedef char check_size_DownloadManager[BH_LAYOUT32(sizeof(DownloadManager) == 0x4100) ? 1 : -1];
+typedef char check_size_CutSceneManager[BH_LAYOUT32(sizeof(CutSceneManager) == 0x10c0) ? 1 : -1];
+typedef char check_size_EffectsManager[BH_LAYOUT32(sizeof(EffectsManager) == 0x1cf0) ? 1 : -1];
+typedef char check_size_SceneManager[BH_LAYOUT32(sizeof(SceneManager) == 0x28) ? 1 : -1];
+typedef char check_size_CreatureManager[BH_LAYOUT32(sizeof(CreatureManager) == 0x23a8) ? 1 : -1];
+typedef char check_size_TargetManager[BH_LAYOUT32(sizeof(TargetManager) == 0x6a0) ? 1 : -1];
+typedef char check_size_WeaponManager[BH_LAYOUT32(sizeof(WeaponManager) == 0x93b0) ? 1 : -1];
+typedef char check_size_FPSPlayer[BH_LAYOUT32(sizeof(FPSPlayer) == 0x1fc0) ? 1 : -1];
+typedef char check_size_LevelManager[BH_LAYOUT32(sizeof(LevelManager) == 0x2200) ? 1 : -1];
+typedef char check_size_PickupManager[BH_LAYOUT32(sizeof(PickupManager) == 0x1e80) ? 1 : -1];
+typedef char check_size_Help[BH_LAYOUT32(sizeof(Help) == 0x220) ? 1 : -1];
+typedef char check_size_RadarManager[BH_LAYOUT32(sizeof(RadarManager) == 0x1c4) ? 1 : -1];
+typedef char check_size_Camera[BH_LAYOUT32(sizeof(Camera) == 0x1f0) ? 1 : -1];
+typedef char check_size_FrontEnd[BH_LAYOUT32(sizeof(FrontEnd) == 0x4060) ? 1 : -1];
+typedef char check_size_DbugCamera2[BH_LAYOUT32(sizeof(DbugCamera2) == 0xa4) ? 1 : -1];
 
 extern char *DAT_006509e8; /* the level's data (leveldata_s) */
 int NuStrICmp(char *a, char *b);

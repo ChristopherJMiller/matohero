@@ -68,7 +68,7 @@ struct JiggyManager : Thing {
     void FreeBitList(JIGGYBIT **Pntr);
 };
 
-typedef char check_jiggy_size[sizeof(JiggyManager) == 0x38 ? 1 : -1];
+typedef char check_jiggy_size[BH_LAYOUT32(sizeof(JiggyManager) == 0x38) ? 1 : -1];
 
 extern JiggyManager *TheJiggyManager;
 

@@ -42,11 +42,11 @@ int charbaseInitCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end, char *prefix);
 int charbaseUpdateInst(CHARINST *i, float time_inc);
 int charbaseRenderInst(CHARINST *i, NUMTX *altmtx, NUMTX *mtx_array, unsigned short *layer_mask, int simple_eval);
 
-typedef char SizeCheck_MapRoom[sizeof(MapRoomStuff) == 0x16d0 ? 1 : -1];
-typedef char SizeCheck_BossRoom[sizeof(BossRoomStuff) == 0x8c0 ? 1 : -1];
-typedef char SizeCheck_ButtonWall[sizeof(ButtonWall) == 0x360 ? 1 : -1];
-typedef char SizeCheck_UnlockRoom[sizeof(UnlockRoomStuff) == 0xa50 ? 1 : -1];
-typedef char SizeCheck_Shop[sizeof(CShopRoom) == 0x3c0 ? 1 : -1];
+typedef char SizeCheck_MapRoom[BH_LAYOUT32(sizeof(MapRoomStuff) == 0x16d0) ? 1 : -1];
+typedef char SizeCheck_BossRoom[BH_LAYOUT32(sizeof(BossRoomStuff) == 0x8c0) ? 1 : -1];
+typedef char SizeCheck_ButtonWall[BH_LAYOUT32(sizeof(ButtonWall) == 0x360) ? 1 : -1];
+typedef char SizeCheck_UnlockRoom[BH_LAYOUT32(sizeof(UnlockRoomStuff) == 0xa50) ? 1 : -1];
+typedef char SizeCheck_Shop[BH_LAYOUT32(sizeof(CShopRoom) == 0x3c0) ? 1 : -1];
 
 /* Placeholder globals of other game files. */
 extern char *DAT_006509e8;
@@ -363,7 +363,7 @@ void MapRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
     int i;
     int j;
 
-    Slot->BufferPntr.intaddr = (Slot->BufferStart.intaddr + 63) & 0xffffffc0;
+    Slot->BufferPntr.intaddr = (Slot->BufferStart.intaddr + 63) & ~(bh_uintptr_t)0x3f;
     // STRING: BIONICLE 0x5ca930
     sprintf(Path, "%s\\MapRoom.gsc", *(char **)(DAT_006509e8 + 4));
     DonorScene = NuGScnRead(&Slot->BufferPntr, Slot->BufferEnd, Path);
@@ -1234,7 +1234,7 @@ int BossRoomStuff::RemoveStuff() {
 void BossRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
     char Path[128];
 
-    Slot->BufferPntr.intaddr = (Slot->BufferPntr.intaddr + 63) & 0xffffffc0;
+    Slot->BufferPntr.intaddr = (Slot->BufferPntr.intaddr + 63) & ~(bh_uintptr_t)0x3f;
     // STRING: BIONICLE 0x5cab70
     sprintf(Path, "%s\\viewAI.gsc", *(char **)(DAT_006509e8 + 4));
     DonorScene = NuGScnRead(&Slot->BufferPntr, Slot->BufferEnd, Path);
@@ -1497,7 +1497,7 @@ void ButtonWall::Load(FENDMEMSLOT *Slot, char *Base, char *FileName) {
     int i;
     int j;
 
-    Slot->BufferPntr.intaddr = (Slot->BufferPntr.intaddr + 63) & 0xffffffc0;
+    Slot->BufferPntr.intaddr = (Slot->BufferPntr.intaddr + 63) & ~(bh_uintptr_t)0x3f;
     // STRING: BIONICLE 0x5cab94
     sprintf(Name, "%s\\%s.gsc", *(char **)(DAT_006509e8 + 4), FileName);
     DonorScene = NuGScnRead(&Slot->BufferPntr, Slot->BufferEnd, Name);
@@ -1607,7 +1607,7 @@ void UnlockRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
         "Achievement",
         // STRING: BIONICLE 0x5cabac
         "UnlockAchivement");
-    CurrentScreenStart.intaddr = (Slot->BufferPntr.intaddr + 15) & 0xfffffff0;
+    CurrentScreenStart.intaddr = (Slot->BufferPntr.intaddr + 15) & ~(bh_uintptr_t)0xf;
     Slot->BufferPntr = Slot->BufferEnd;
     CurrentScreenEnd = Slot->BufferEnd;
     CurrentScreenPntr = CurrentScreenStart;
@@ -2784,11 +2784,11 @@ void ButtonWall::Init(char *MainWindowName, char *SubWindowName, int _Width, int
     CurrentScreenMtl = NULL;
     MainInfoWindow = theGuiMaker->FindWindow(MainWindowName, 1);
     SubInfoWindow = theGuiMaker->FindWindow(SubWindowName, 1);
-    ButtonScale = (float *)((Buffer->intaddr + 3) & 0xfffffffc);
-    Buffer->intaddr = (Buffer->intaddr + 3) & 0xfffffffc;
+    ButtonScale = (float *)((Buffer->intaddr + 3) & ~(bh_uintptr_t)3);
+    Buffer->intaddr = (Buffer->intaddr + 3) & ~(bh_uintptr_t)3;
     Buffer->intaddr += Height * Width * 4;
-    Button = (NUHSPECIAL *)((Buffer->intaddr + 3) & 0xfffffffc);
-    Buffer->intaddr = (Buffer->intaddr + 3) & 0xfffffffc;
+    Button = (NUHSPECIAL *)((Buffer->intaddr + 3) & ~(bh_uintptr_t)3);
+    Buffer->intaddr = (Buffer->intaddr + 3) & ~(bh_uintptr_t)3;
     Buffer->intaddr += Height * Width * 0xc;
     for (j = 0, k = 0; j < Height; j++) {
         for (i = 0; i < Width; i++, k++) {
@@ -3368,16 +3368,16 @@ __forceinline void FrontEnd::InitSlot(FENDMEMSLOT *Slot, float SizeK, VARIPTR *B
 
     Size = (int)(SizeK * 1024.0f);
     Slot->CurrentOwner = SLOTOWNER_NULL;
-    Slot->BufferStart.intaddr = (Buffer->intaddr + 15) & 0xfffffff0;
-    Buffer->intaddr = Size + ((Buffer->intaddr + 15) & 0xfffffff0);
-    Slot->BufferEnd.intaddr = (Buffer->intaddr + 15) & 0xfffffff0;
+    Slot->BufferStart.intaddr = (Buffer->intaddr + 15) & ~(bh_uintptr_t)0xf;
+    Buffer->intaddr = Size + ((Buffer->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    Slot->BufferEnd.intaddr = (Buffer->intaddr + 15) & ~(bh_uintptr_t)0xf;
     Slot->BufferPntr = Slot->BufferStart;
 }
 
 // FUNCTION: BIONICLE 0x432f50
 void FrontEnd::InitSlots(VARIPTR *Buffer, VARIPTR *BufferEnd) {
-    MemSlots = (FENDMEMSLOT *)((Buffer->intaddr + 15) & 0xfffffff0);
-    Buffer->intaddr = ((Buffer->intaddr + 15) & 0xfffffff0) + 0x3c;
+    MemSlots = (FENDMEMSLOT *)((Buffer->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    Buffer->intaddr = ((Buffer->intaddr + 15) & ~(bh_uintptr_t)0xf) + 0x3c;
     NumMemSlots = 3;
     if (MainHub != 0) {
         InitSlot(&MemSlots[0], HubSlotSizesK[0], Buffer, BufferEnd);

@@ -44,11 +44,11 @@ void Credits::Reset() {
 void Credits::BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
     NUFPAR *fp;
 
-    m_CreditStyle = (int *)((Pntr->intaddr + 0xf) & 0xfffffff0);
-    Pntr->intaddr = (Pntr->intaddr + 0xf) & 0xfffffff0;
+    m_CreditStyle = (int *)((Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+    Pntr->intaddr = (Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
     Pntr->intaddr += MAX_CREDITS * 4;
-    m_CreditText = (NUWCHAR **)((Pntr->intaddr + 0xf) & 0xfffffff0);
-    Pntr->intaddr = (Pntr->intaddr + 0xf) & 0xfffffff0;
+    m_CreditText = (NUWCHAR **)((Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+    Pntr->intaddr = (Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
     Pntr->intaddr += MAX_CREDITS * 4;
     m_CreditCount = 0;
     // STRING: BIONICLE 0x5c9310
@@ -57,8 +57,8 @@ void Credits::BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
         while (NuFParGetLine(fp) != 0) {
             m_CreditStyle[m_CreditCount] = NuFParGetInt(fp);
             NuFParGetWord(fp);
-            m_CreditText[m_CreditCount] = (NUWCHAR *)((Pntr->intaddr + 0xf) & 0xfffffff0);
-            Pntr->intaddr = (Pntr->intaddr + 0xf) & 0xfffffff0;
+            m_CreditText[m_CreditCount] = (NUWCHAR *)((Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+            Pntr->intaddr = (Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
             Pntr->intaddr += NuStrLen(fp->wbuff) * 2 + 2;
             NuUTF8ToUnicode((NUWCHAR16 *)m_CreditText[m_CreditCount], (NUWCHAR8 *)fp->wbuff);
             m_CreditCount++;

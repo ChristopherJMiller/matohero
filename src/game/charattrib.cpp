@@ -185,17 +185,17 @@ void fnCharAttribNumCutscenes(NUFPAR *fp) {
     numCut = NuFParGetInt(fp);
     CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].NumCutscenes = numCut;
     if (numCut != 0) {
-        CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CharacterName = (void *)((ParseBufferPtr->intaddr + 0xf) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & 0xfffffff0;
+        CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CharacterName = (void *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += numCut * 4;
-        CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].SceneName = (void *)((ParseBufferPtr->intaddr + 0xf) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & 0xfffffff0;
+        CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].SceneName = (void *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += numCut * 4;
-        CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutsceneName = (void *)((ParseBufferPtr->intaddr + 0xf) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & 0xfffffff0;
+        CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutsceneName = (void *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += numCut * 4;
-        CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutRefName = (void *)((ParseBufferPtr->intaddr + 0xf) & 0xfffffff0);
-        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & 0xfffffff0;
+        CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutRefName = (void *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+        ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         ParseBufferPtr->intaddr += numCut * 4;
         memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CharacterName, 0, numCut * 4);
         memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].SceneName, 0, numCut * 4);

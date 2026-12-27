@@ -64,10 +64,10 @@ struct FaceInfo {
     void stateDead(FACEATTRIB *FaceAttrib, int Slot, charinst_s *CharInst);
 };
 typedef char chk_FaceInfo_Cam[(int)&((FaceInfo *)0)->Cam == 0x40 ? 1 : -1];
-typedef char chk_FaceInfo_Mtx[(int)&((FaceInfo *)0)->LocalMtx == 0x70 ? 1 : -1];
-typedef char chk_FaceInfo_Rtl[(int)&((FaceInfo *)0)->RtlLights == 0xc8 ? 1 : -1];
-typedef char chk_FaceInfo_Parent[(int)&((FaceInfo *)0)->Parent == 0x20c ? 1 : -1];
-typedef char chk_FaceInfo_State[(int)&((FaceInfo *)0)->FaceState == 0x224 ? 1 : -1];
+typedef char chk_FaceInfo_Mtx[BH_LAYOUT32((int)&((FaceInfo *)0)->LocalMtx == 0x70) ? 1 : -1];
+typedef char chk_FaceInfo_Rtl[BH_LAYOUT32((int)&((FaceInfo *)0)->RtlLights == 0xc8) ? 1 : -1];
+typedef char chk_FaceInfo_Parent[BH_LAYOUT32((int)&((FaceInfo *)0)->Parent == 0x20c) ? 1 : -1];
+typedef char chk_FaceInfo_State[BH_LAYOUT32((int)&((FaceInfo *)0)->FaceState == 0x224) ? 1 : -1];
 struct ABILITYTRIGGER;
 struct GenWeapon;
 struct weapattrib_s;
@@ -102,11 +102,11 @@ struct characterattrib_s {
     /* 0x688 */ char *HeadExplosionPartName;
     /* 0x68c */ char *HeadExplosionParticleName;
 };
-typedef char chk_CharAttrib_Weap[(int)&((characterattrib_s *)0)->NewWeaponAttrib == 0x2b0 ? 1 : -1];
-typedef char chk_CharAttrib_Radius[(int)&((characterattrib_s *)0)->RadiusXZ == 0x640 ? 1 : -1];
-typedef char chk_CharAttrib_Fov[(int)&((characterattrib_s *)0)->FOV == 0x674 ? 1 : -1];
-typedef char chk_CharAttrib_Hud[(int)&((characterattrib_s *)0)->HudBorderName == 0x684 ? 1 : -1];
-typedef char chk_CharAttrib_Size[sizeof(characterattrib_s) == 0x690 ? 1 : -1];
+typedef char chk_CharAttrib_Weap[BH_LAYOUT32((int)&((characterattrib_s *)0)->NewWeaponAttrib == 0x2b0) ? 1 : -1];
+typedef char chk_CharAttrib_Radius[BH_LAYOUT32((int)&((characterattrib_s *)0)->RadiusXZ == 0x640) ? 1 : -1];
+typedef char chk_CharAttrib_Fov[BH_LAYOUT32((int)&((characterattrib_s *)0)->FOV == 0x674) ? 1 : -1];
+typedef char chk_CharAttrib_Hud[BH_LAYOUT32((int)&((characterattrib_s *)0)->HudBorderName == 0x684) ? 1 : -1];
+typedef char chk_CharAttrib_Size[BH_LAYOUT32(sizeof(characterattrib_s) == 0x690) ? 1 : -1];
 typedef characterattrib_s CHARACTERATTRIB;
 
 struct MASKDATA {
@@ -479,11 +479,11 @@ struct FPSPlayer : Thing, Creature {
 #pragma clang diagnostic ignored "-Winvalid-offsetof" /* FPSPlayer isn't standard-layout; cl's layout is meant */
 /* clang folds &((FPSPlayer *)0)->Target with the null pointer converted to Creature * first,
  * which stays null: the Creature subobject's offset (0x10) is lost. offsetof keeps it. */
-typedef char chk_FPSPlayer_Target[__builtin_offsetof(FPSPlayer, Target) == 0x890 ? 1 : -1];
-typedef char chk_FPSPlayer_Hurt[__builtin_offsetof(FPSPlayer, MaxHealth) == 0xb10 ? 1 : -1];
+typedef char chk_FPSPlayer_Target[BH_LAYOUT32(__builtin_offsetof(FPSPlayer, Target) == 0x890) ? 1 : -1];
+typedef char chk_FPSPlayer_Hurt[BH_LAYOUT32(__builtin_offsetof(FPSPlayer, MaxHealth) == 0xb10) ? 1 : -1];
 /* The terrain character, where TerrChar() and TerrMtx() found it by offset (cl's; they hold on i686). */
-typedef char chk_FPSPlayer_TerrChar[__builtin_offsetof(FPSPlayer, TerrCharMem) == 0x5f0 ? 1 : -1];
-typedef char chk_FPSPlayer_TerrMtx[__builtin_offsetof(FPSPlayer, TerrCharMem.Mtx) == 0x6b0 ? 1 : -1];
+typedef char chk_FPSPlayer_TerrChar[BH_LAYOUT32(__builtin_offsetof(FPSPlayer, TerrCharMem) == 0x5f0) ? 1 : -1];
+typedef char chk_FPSPlayer_TerrMtx[BH_LAYOUT32(__builtin_offsetof(FPSPlayer, TerrCharMem.Mtx) == 0x6b0) ? 1 : -1];
 #pragma clang diagnostic pop
 #else
 typedef char chk_FPSPlayer_Target[(int)&((FPSPlayer *)0)->Target == 0x890 ? 1 : -1];

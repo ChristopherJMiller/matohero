@@ -33,7 +33,7 @@ struct ShockWaveDesc {
     /* 0x20 */ float Damage;
     /* 0x24 */ unsigned int DamageFlags;
 };
-typedef char check_ShockWaveDesc[sizeof(ShockWaveDesc) == 0x28 ? 1 : -1];
+typedef char check_ShockWaveDesc[BH_LAYOUT32(sizeof(ShockWaveDesc) == 0x28) ? 1 : -1];
 
 /* One shock wave in flight (PS2: ShockWave, a CSListLink first: next/prev). */
 struct ShockWave {
@@ -52,8 +52,8 @@ struct ShockWave {
 
     static NUMEMBLK *memblk; /* the waves' memory block (0x69a828) */
 };
-typedef char check_ShockWave_size[sizeof(ShockWave) == 0x40 ? 1 : -1];
-typedef char check_ShockWave_Owner[(int)&((ShockWave *)0)->Owner == 0x2c ? 1 : -1];
+typedef char check_ShockWave_size[BH_LAYOUT32(sizeof(ShockWave) == 0x40) ? 1 : -1];
+typedef char check_ShockWave_Owner[BH_LAYOUT32((int)&((ShockWave *)0)->Owner == 0x2c) ? 1 : -1];
 
 /* PS2: ShockWaveList (a CSListHeader<ShockWave>). */
 struct ShockWaveList {
@@ -121,7 +121,7 @@ struct SceneManager : Thing {
     Geom *RayCast(VuVec &Origin, VuVec &Dir, float &Tofi, int Flags, RayResult *Result);
 };
 
-typedef char check_SceneManager_size[sizeof(SceneManager) == 0x28 ? 1 : -1];
+typedef char check_SceneManager_size[BH_LAYOUT32(sizeof(SceneManager) == 0x28) ? 1 : -1];
 
 extern SceneManager *SceneMgr;
 

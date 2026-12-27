@@ -173,10 +173,10 @@ struct GenWeapon {
     static void *operator new(size_t size, int clear) {
         void *mem;
 
-        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         DAT_0064ecd0->intaddr += size;
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         if (clear != 0) {
             memset(mem, 0, size);
         }
@@ -219,8 +219,8 @@ struct GenWeapon {
 
 void InitCharBaseWeapons();
 
-typedef char check_genweapon_size[sizeof(GenWeapon) == 0x8e0 ? 1 : -1];
-#define GW_OFFSET(m, off) typedef char check_gw_##m[(int)&((GenWeapon *)0)->m == (off) ? 1 : -1]
+typedef char check_genweapon_size[BH_LAYOUT32(sizeof(GenWeapon) == 0x8e0) ? 1 : -1];
+#define GW_OFFSET(m, off) typedef char check_gw_##m[BH_LAYOUT32((int)&((GenWeapon *)0)->m == (off)) ? 1 : -1]
 GW_OFFSET(MuzzlePOI, 0x54);
 GW_OFFSET(poiTrackingFx, 0xf4);
 GW_OFFSET(poiMtx, 0x200);

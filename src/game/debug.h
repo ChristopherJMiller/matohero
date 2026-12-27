@@ -87,9 +87,9 @@ struct DbugCamera2 : BaseCamera {
     virtual void Set(int editor_active);
 };
 
-typedef char chk_DbugCamera_CamPos[(int)&((DbugCamera *)0)->CamPos == 0x90 ? 1 : -1];
-typedef char chk_DbugCamera2_edCamPos[(int)&((DbugCamera2 *)0)->edCamPos == 0x90 ? 1 : -1];
-typedef char chk_DbugCamera2_edCamAy[(int)&((DbugCamera2 *)0)->edCamAy == 0xa0 ? 1 : -1];
+typedef char chk_DbugCamera_CamPos[BH_LAYOUT32((int)&((DbugCamera *)0)->CamPos == 0x90) ? 1 : -1];
+typedef char chk_DbugCamera2_edCamPos[BH_LAYOUT32((int)&((DbugCamera2 *)0)->edCamPos == 0x90) ? 1 : -1];
+typedef char chk_DbugCamera2_edCamAy[BH_LAYOUT32((int)&((DbugCamera2 *)0)->edCamAy == 0xa0) ? 1 : -1];
 
 /* debug.cpp's globals. */
 extern DebugSupport GameDebug;

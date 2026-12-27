@@ -255,18 +255,18 @@ struct PickupManager : Thing {
     LEGOSTATIC *GetNextUnlockPickup(int Init);
 };
 
-typedef char chk_DynamicList[(int)&((PickupManager *)0)->DynamicList == 0xe60 ? 1 : -1];
-typedef char chk_LegoPick2d[(int)&((PickupManager *)0)->LegoPick2d == 0xe70 ? 1 : -1];
-typedef char chk_DynamicParticleId[(int)&((PickupManager *)0)->DynamicParticleId == 0x1e70 ? 1 : -1];
-typedef char chk_StaticRoomCounts[(int)&((PickupManager *)0)->StaticRoomCounts == 0x750 ? 1 : -1];
-typedef char chk_SpinningAngY[(int)&((PickupManager *)0)->SpinningAngY == 0x604 ? 1 : -1];
-typedef char chk_MaskScreenQuat[(int)&((PickupManager *)0)->MaskScreenQuat == 0x5e0 ? 1 : -1];
-typedef char chk_ZamorScale[(int)&((PickupManager *)0)->ZamorScale == 0x610 ? 1 : -1];
-typedef char chk_BossMaskSpecial[(int)&((PickupManager *)0)->BossMaskSpecial == 0x734 ? 1 : -1];
-typedef char chk_PickupBossMask[(int)&((PickupManager *)0)->PickupBossMask == 0x740 ? 1 : -1];
-typedef char chk_ZamorOffset[(int)&((PickupManager *)0)->ZamorOffset == 0x690 ? 1 : -1];
-typedef char chk_MaskStaticPickups[(int)&((PickupManager *)0)->MaskStaticPickups == 0x748 ? 1 : -1];
-typedef char chk_MaskCharInst[(int)&((PickupManager *)0)->MaskCharInst == 0x718 ? 1 : -1];
+typedef char chk_DynamicList[BH_LAYOUT32((int)&((PickupManager *)0)->DynamicList == 0xe60) ? 1 : -1];
+typedef char chk_LegoPick2d[BH_LAYOUT32((int)&((PickupManager *)0)->LegoPick2d == 0xe70) ? 1 : -1];
+typedef char chk_DynamicParticleId[BH_LAYOUT32((int)&((PickupManager *)0)->DynamicParticleId == 0x1e70) ? 1 : -1];
+typedef char chk_StaticRoomCounts[BH_LAYOUT32((int)&((PickupManager *)0)->StaticRoomCounts == 0x750) ? 1 : -1];
+typedef char chk_SpinningAngY[BH_LAYOUT32((int)&((PickupManager *)0)->SpinningAngY == 0x604) ? 1 : -1];
+typedef char chk_MaskScreenQuat[BH_LAYOUT32((int)&((PickupManager *)0)->MaskScreenQuat == 0x5e0) ? 1 : -1];
+typedef char chk_ZamorScale[BH_LAYOUT32((int)&((PickupManager *)0)->ZamorScale == 0x610) ? 1 : -1];
+typedef char chk_BossMaskSpecial[BH_LAYOUT32((int)&((PickupManager *)0)->BossMaskSpecial == 0x734) ? 1 : -1];
+typedef char chk_PickupBossMask[BH_LAYOUT32((int)&((PickupManager *)0)->PickupBossMask == 0x740) ? 1 : -1];
+typedef char chk_ZamorOffset[BH_LAYOUT32((int)&((PickupManager *)0)->ZamorOffset == 0x690) ? 1 : -1];
+typedef char chk_MaskStaticPickups[BH_LAYOUT32((int)&((PickupManager *)0)->MaskStaticPickups == 0x748) ? 1 : -1];
+typedef char chk_MaskCharInst[BH_LAYOUT32((int)&((PickupManager *)0)->MaskCharInst == 0x718) ? 1 : -1];
 
 void GetCounterTypeIndx(int Type, int &CounterType, int &Indx);
 

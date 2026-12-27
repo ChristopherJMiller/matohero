@@ -44,11 +44,11 @@ struct Credits : Thing {
     virtual void Reset();
 };
 
-typedef char chk_Credits_Fading[(int)&((Credits *)0)->m_FadingOut == 0x20 ? 1 : -1];
-typedef char chk_Credits_Cursor[(int)&((Credits *)0)->CursorPosition == 0x30 ? 1 : -1];
-typedef char chk_Credits_Mtx[(int)&((Credits *)0)->CameraMtx == 0x40 ? 1 : -1];
-typedef char chk_Credits_Rot[(int)&((Credits *)0)->CamRotate == 0x80 ? 1 : -1];
-typedef char chk_Credits_Count[(int)&((Credits *)0)->m_CreditCount == 0x8c ? 1 : -1];
-typedef char chk_Credits_Size[sizeof(Credits) == 0x90 ? 1 : -1];
+typedef char chk_Credits_Fading[BH_LAYOUT32((int)&((Credits *)0)->m_FadingOut == 0x20) ? 1 : -1];
+typedef char chk_Credits_Cursor[BH_LAYOUT32((int)&((Credits *)0)->CursorPosition == 0x30) ? 1 : -1];
+typedef char chk_Credits_Mtx[BH_LAYOUT32((int)&((Credits *)0)->CameraMtx == 0x40) ? 1 : -1];
+typedef char chk_Credits_Rot[BH_LAYOUT32((int)&((Credits *)0)->CamRotate == 0x80) ? 1 : -1];
+typedef char chk_Credits_Count[BH_LAYOUT32((int)&((Credits *)0)->m_CreditCount == 0x8c) ? 1 : -1];
+typedef char chk_Credits_Size[BH_LAYOUT32(sizeof(Credits) == 0x90) ? 1 : -1];
 
 #endif

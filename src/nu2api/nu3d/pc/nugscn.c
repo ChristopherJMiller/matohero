@@ -17,6 +17,41 @@
 #include <string.h>
 #ifdef __clang__
 #include "../../../../port/loaders/bh_loaders.h"
+/* The records the readers below used in place, converted into structs of the port's own (port/loaders/scene.c;
+ * docs/64bit.md 5, step 7), and each record's size in the file (cl's i686 layout) for the reader's seek. */
+#define GSCN_MTL(f) bh_gscn_mtl(f)
+#define GSCN_GEOM(f) bh_gscn_geom(f)
+#define GSCN_PRIM(f) bh_gscn_prim(f)
+#define GSCN_FACEON(f) bh_gscn_faceon(f)
+#define GSCN_VBSET(geom, fh, size) bh_gscn_vbset(geom, NuMemFileAddr(fh), size)
+#define GSCN_INSTANCES(f, n) bh_gscn_instances(f, n)
+#define GSCN_SPECIALS(f, n) bh_gscn_specials(f, n)
+#define GSCN_TEXANIMS(f, n) bh_gscn_texanims(f, n)
+#define GSCN_TIDS(f, tex, n) bh_gscn_tids(f, tex, n)
+#define GSCN_ROOMS(f, n) bh_gscn_rooms(f, n)
+#define GSCN_PORTALS(f, n) bh_gscn_portals(f, n)
+#define GSCN_ALA3(f, n) bh_gscn_ala3(f, n)
+#define GSCN_ALA3_SLOT(orig, conv) (conv) /* converted already */
+#define GSCN_SIZE(T, size) (size)
+#define GSCN_BEGIN(name) bh_gscn_begin(name)
+#define GSCN_CHECK(file, size) bh_gscn_check(file, size)
+#else
+#define GSCN_MTL(f) (f)
+#define GSCN_GEOM(f) (f)
+#define GSCN_PRIM(f) (f)
+#define GSCN_FACEON(f) (f)
+#define GSCN_VBSET(geom, fh, size) FIXUP((geom)->vbset)
+#define GSCN_INSTANCES(f, n) (f)
+#define GSCN_SPECIALS(f, n) (f)
+#define GSCN_TEXANIMS(f, n) (f)
+#define GSCN_TIDS(f, tex, n) (f)
+#define GSCN_ROOMS(f, n) (f)
+#define GSCN_PORTALS(f, n) (f)
+#define GSCN_ALA3(f, n) (f)
+#define GSCN_ALA3_SLOT(orig, conv) (orig)
+#define GSCN_SIZE(T, size) sizeof(T)
+#define GSCN_BEGIN(name)
+#define GSCN_CHECK(file, size)
 #endif
 
 /* PC scene loading and removal (PS2: nu3d/ps2/nugscn.c). The PC loads a ".nup" file
@@ -603,8 +638,8 @@ static void ReadObjSet(NUFILE fh) {
             }
             prev_fgeom = NULL;
             for (j = 0; j < ngeom; j++) {
-                fgeom = NuMemFileAddr(fh);
-                NuMemFileSeek(fh, sizeof(NUFACEONGEOM), 1);
+                fgeom = GSCN_FACEON(NuMemFileAddr(fh));
+                NuMemFileSeek(fh, GSCN_SIZE(NUFACEONGEOM, 0x1c), 1);
                 if (j == 0) {
                     gobj->faceon_geom = fgeom;
                 }
@@ -626,7 +661,7 @@ static void ReadObjSet(NUFILE fh) {
             NuFileReadInt(fh);
             prev_geom = NULL;
             for (j = 0; j < ngeom; j++) {
-                geom = NuMemFileAddr(fh);
+                geom = GSCN_GEOM(NuMemFileAddr(fh));
                 NuMemFileSeek(fh, 0x98, 1); /* the PC NUGEOM */
                 if (j == 0) {
                     gobj->geom = geom;
@@ -637,20 +672,20 @@ static void ReadObjSet(NUFILE fh) {
                 geom->next = NULL;
                 geom->mtl = gscene->mtls[geom->mtl_id];
                 if (geom->prim != NULL) {
-                    geom->prim = NuMemFileAddr(fh);
-                    NuMemFileSeek(fh, sizeof(NUGEOMPRIM), 1);
+                    geom->prim = GSCN_PRIM(NuMemFileAddr(fh));
+                    NuMemFileSeek(fh, GSCN_SIZE(NUGEOMPRIM, 0x50), 1);
                     prim = geom->prim;
                     prim->unknown_0c = 1;
                     while (prim->next != NULL) {
-                        prim->next = NuMemFileAddr(fh);
+                        prim->next = GSCN_PRIM(NuMemFileAddr(fh));
                         prim->next->unknown_0c = 1;
-                        NuMemFileSeek(fh, sizeof(NUGEOMPRIM), 1);
+                        NuMemFileSeek(fh, GSCN_SIZE(NUGEOMPRIM, 0x50), 1);
                         prim = prim->next;
                     }
                 }
                 if (geom->vbset != NULL) {
                     size = NuFileReadInt(fh);
-                    geom->vbset = FIXUP(geom->vbset);
+                    geom->vbset = GSCN_VBSET(geom, fh, size);
                     NuMemFileSeek(fh, size - 4, 1);
                 }
                 prev_geom = geom;
@@ -959,8 +994,8 @@ static void ReadMaterialSet(NUFILE fh) {
     gscene->mtls = NuGScnBufferAllocAligned(cnt * sizeof(NUMTL *), 4);
     gscene->nummtl = cnt;
     for (i = 0; i < cnt; i++) {
-        gscene->mtls[i] = NuMemFileAddr(fh);
-        NuMemFileSeek(fh, sizeof(NUMTL), 1);
+        gscene->mtls[i] = GSCN_MTL(NuMemFileAddr(fh));
+        NuMemFileSeek(fh, GSCN_SIZE(NUMTL, 0x214), 1);
         if (gscene->mtls[i]->unknown_b4 != 0) {
             gscene->mtls[i]->shader = 0;
         }
@@ -1012,8 +1047,8 @@ static void ReadInstanceSet(NUFILE fh) {
 
     gscene->numinstance = NuFileReadInt(fh);
     NuFileReadInt(fh);
-    gscene->instances = NuMemFileAddr(fh);
-    NuMemFileSeek(fh, gscene->numinstance * sizeof(NUINSTANCE), 1);
+    gscene->instances = GSCN_INSTANCES(NuMemFileAddr(fh), gscene->numinstance);
+    NuMemFileSeek(fh, gscene->numinstance * GSCN_SIZE(NUINSTANCE, 0x50), 1);
     for (i = 0; i < gscene->numinstance; i++) {
         gscene->instances[i].flags.visitest = 1;
     }
@@ -1034,10 +1069,10 @@ static void ReadTexAnimSet(NUFILE fh) {
         already_got_texanimset = 1;
         gscene->numtexanims = NuFileReadInt(fh);
         NuFileReadInt(fh);
-        gscene->texanims = NuMemFileAddr(fh);
-        NuMemFileSeek(fh, gscene->numtexanims * sizeof(NUTEXANIM), 1);
+        gscene->texanims = GSCN_TEXANIMS(NuMemFileAddr(fh), gscene->numtexanims);
+        NuMemFileSeek(fh, gscene->numtexanims * GSCN_SIZE(NUTEXANIM, 0x20), 1);
         NuFileReadInt(fh);
-        base = NuMemFileAddr(fh);
+        base = GSCN_TIDS(NuMemFileAddr(fh), gscene->texanims, gscene->numtexanims);
         for (i = 0; i < gscene->numtexanims; i++) {
             tex = &gscene->texanims[i];
             tex->tids = base + (int)gscene->texanims[i].tids;
@@ -1120,11 +1155,11 @@ static void ReadAnimationLibraryANI3(NUFILE fh) {
 
     gscene->ninstanimdata = NuFileReadInt(fh);
     NuFileReadInt(fh);
-    gscene->instanimdata = NuMemFileAddr(fh);
+    gscene->instanimdata = GSCN_ALA3(NuMemFileAddr(fh), gscene->ninstanimdata);
     for (i = 0; i < gscene->ninstanimdata; i++) {
-        gscene->instanimdata[i] = gscene->instanimdata[i] != NULL
+        gscene->instanimdata[i] = GSCN_ALA3_SLOT(gscene->instanimdata[i] != NULL
             ? (NUANIMDATA *)((int)gscene->instanimdata[i] + (int)gscene->instanimdata + i * 4)
-            : NULL;
+            : NULL, gscene->instanimdata[i]);
         animdata = gscene->instanimdata[i];
         if (animdata != NULL) {
             ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, (int)animdata);
@@ -1199,10 +1234,10 @@ static void ReadPortalSet(NUFILE fh) {
     NuMemFileSeek(fh, p->nportal_index * sizeof(short), 1);
     p->points = NuMemFileAddr(fh);
     NuMemFileSeek(fh, p->npoints * sizeof(NUVEC), 1);
-    p->rooms = NuMemFileAddr(fh);
-    NuMemFileSeek(fh, p->nrooms * sizeof(NUROOM), 1);
-    p->portals = NuMemFileAddr(fh);
-    NuMemFileSeek(fh, p->nportals * sizeof(NUROOM), 1); /* sic: a NUPORTAL is 0x20 bytes */
+    p->rooms = GSCN_ROOMS(NuMemFileAddr(fh), p->nrooms);
+    NuMemFileSeek(fh, p->nrooms * GSCN_SIZE(NUROOM, 0x18), 1);
+    p->portals = GSCN_PORTALS(NuMemFileAddr(fh), p->nportals);
+    NuMemFileSeek(fh, p->nportals * GSCN_SIZE(NUROOM, 0x18), 1); /* sic: a NUPORTAL is 0x20 bytes */
     for (i = 0; i < p->nportals; i++) {
         p->portals[i].points = &p->points[(int)p->portals[i].points];
     }
@@ -1289,7 +1324,7 @@ static void ReadSpecialSet(NUFILE fh) {
 
     gscene->numspecial = NuFileReadInt(fh);
     NuFileReadInt(fh);
-    gscene->specials = NuMemFileAddr(fh);
+    gscene->specials = GSCN_SPECIALS(NuMemFileAddr(fh), gscene->numspecial);
     fsp = NuMemFileAddr(fh);
     NuMemFileSeek(fh, gscene->numspecial * sizeof(NUFSPECIAL), 1);
     sp = gscene->specials;
@@ -1423,6 +1458,11 @@ static void FixGeomBuffers(void) {
 void *bh_scene_alloc(int size, int alignment) {
     return NuGScnBufferAllocAligned(size, alignment);
 }
+
+/* the scene buffer's room left (below its temporary workspace) */
+int bh_scene_room(void) {
+    return (int)(bh_intptr_t)(buffer_tmpptr.intaddr - buffer_freeptr->intaddr);
+}
 #else
 #define GSCN_BLOCK_KD(fh) NuPtrBlockRead(fh)
 #define GSCN_BLOCK_DYNO(fh) NuPtrBlockRead(fh)
@@ -1450,6 +1490,7 @@ NUGSCN *NuGScnLoadFix(void) {
     memsize = gsc_load_context.memsize;
     buffer = gsc_load_context.buffer;
     gscfile = gsc_load_context.gscfile;
+    GSCN_BEGIN(gscfile);
     if (memsize > 0) {
         memfile.voidptr = NuGScnBufferAllocAligned(memsize, 0x10);
         gscene = NuGScnBufferAllocAligned(sizeof(NUGSCN), 4);
@@ -1569,6 +1610,7 @@ NUGSCN *NuGScnLoadFix(void) {
                 }
                 NuFileEndBlkRead(memfh);
                 NuMemFileClose(memfh);
+                GSCN_CHECK(memfile.voidptr, memsize);
             }
             buffer->intaddr = (buffer->intaddr + 0xf) & ~0xf;
         }
@@ -1711,3 +1753,88 @@ void NuGScnRndr3(NUGSCN *scn) {
         NuCameraSet(&global_camera);
     }
 }
+
+#ifdef __clang__
+/* BH_DAT_CHECK_LOAD=nup (port/loaders/checkload.c): the scene NAME loaded as NuGScnRead loads it, into buf, and its
+ * blocks through the seven readers whose records scene.c converts (with NTBL, which they use), the check on; nothing
+ * else of the scene (no textures, buffers, splines or animations; the materials are taken out of the game's list again
+ * and the texture animations out of its own). */
+int bh_gscn_check_load(char *name, void *buf, int bufsize) {
+    VARIPTR b;
+    VARIPTR e;
+    VARIPTR memfile;
+    VARIPTR tmpstart;
+    NUFILE memfh;
+    NUGSCN scn;
+    int memsize;
+    int blk;
+    int i;
+
+    b.voidptr = buf;
+    e.intaddr = b.intaddr + (bh_uintptr_t)bufsize;
+    tmpstart = buffer_tmpstart;
+    buffer_tmpstart.voidptr = NULL;
+    memsize = NuGScnLoad(&b, e, name);
+    buffer_tmpstart = tmpstart;
+    if (memsize <= 0) {
+        return 0;
+    }
+    memfile.voidptr = NuGScnBufferAllocAligned(memsize, 0x10);
+    gscene = &scn;
+    memset(gscene, 0, sizeof(NUGSCN));
+    already_got_texanimset = 0;
+    bh_gscn_set_check_only(1);
+    GSCN_BEGIN(name);
+    memfh = NuMemFileOpen(memfile.voidptr, memsize, NUFILE_READ);
+    if (memfh == 0) {
+        gscene = NULL;
+        return 0;
+    }
+    NuFileBeginBlkRead(memfh, 0x3032554e); /* "NU20" */
+    NuFileReadInt(memfh);
+    NuFileReadInt(memfh);
+    while ((blk = NuFileBeginBlkRead(memfh, 0)) != 0) {
+        switch (blk) {
+        case 0x3030534d: /* "MS00" */
+            ReadMaterialSet(memfh);
+            break;
+        case 0x304a424f: /* "OBJ0" */
+            ReadObjSet(memfh);
+            break;
+        case 0x54534e49: /* "INST" */
+            ReadInstanceSet(memfh);
+            break;
+        case 0x4c42544e: /* "NTBL" */
+            i = NuFileReadInt(memfh);
+            gscene->nametable = NuMemFileAddr(memfh);
+            NuMemFileSeek(memfh, i, 1);
+            break;
+        case 0x43455053: /* "SPEC" */
+            ReadSpecialSet(memfh);
+            break;
+        case 0x33414c41: /* "ALA3" */
+            ReadAnimationLibraryANI3(memfh);
+            break;
+        case 0x30534154: /* "TAS0" */
+            ReadTexAnimSet(memfh);
+            break;
+        case 0x54524f50: /* "PORT" */
+            ReadPortalSet(memfh);
+            break;
+        }
+        NuFileEndBlkRead(memfh);
+    }
+    NuFileEndBlkRead(memfh);
+    NuMemFileClose(memfh);
+    GSCN_CHECK(memfile.voidptr, memsize);
+    bh_gscn_set_check_only(0);
+    for (i = 0; i < gscene->nummtl; i++) {
+        NuMtlRemove(gscene->mtls[i]);
+    }
+    if (gscene->texanims != NULL) {
+        NuTexAnimRemoveList(gscene->texanims);
+    }
+    gscene = NULL;
+    return 1;
+}
+#endif

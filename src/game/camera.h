@@ -36,10 +36,10 @@ struct BaseCamera : Thing {
     static void *operator new(size_t size, int clear) {
         void *mem;
 
-        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        mem = (void *)((DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         DAT_0064ecd0->intaddr += size;
-        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+        DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
         if (clear != 0) {
             memset(mem, 0, size);
         }
@@ -89,17 +89,17 @@ struct Camera : BaseCamera {
     void WidescreenCode();
 };
 
-typedef char chk_BaseCamera_NuCam[(int)&((BaseCamera *)0)->NuCam == 0x08 ? 1 : -1];
-typedef char chk_BaseCamera_NuVp[(int)&((BaseCamera *)0)->NuVp == 0x0c ? 1 : -1];
-typedef char chk_BaseCamera_Changed[(int)&((BaseCamera *)0)->ChangedLastFrame == 0x4c ? 1 : -1];
-typedef char chk_BaseCamera_Mtx[(int)&((BaseCamera *)0)->MtxLastFrame == 0x50 ? 1 : -1];
-typedef char chk_BaseCamera_Size[sizeof(BaseCamera) == 0x90 ? 1 : -1];
-typedef char chk_Camera_Interest[(int)&((Camera *)0)->InterestMtx == 0x90 ? 1 : -1];
-typedef char chk_Camera_Draw[(int)&((Camera *)0)->CamDrawMtx == 0x110 ? 1 : -1];
-typedef char chk_Camera_Pan[(int)&((Camera *)0)->PanMtx == 0x190 ? 1 : -1];
-typedef char chk_Camera_Enabled[(int)&((Camera *)0)->Enabled == 0x1d0 ? 1 : -1];
-typedef char chk_Camera_BaseFov[(int)&((Camera *)0)->BaseFov == 0x1e0 ? 1 : -1];
-typedef char chk_Camera_IsColliding[(int)&((Camera *)0)->IsColliding == 0x1e8 ? 1 : -1];
-typedef char chk_Camera_Size[sizeof(Camera) == 0x1f0 ? 1 : -1];
+typedef char chk_BaseCamera_NuCam[BH_LAYOUT32((int)&((BaseCamera *)0)->NuCam == 0x08) ? 1 : -1];
+typedef char chk_BaseCamera_NuVp[BH_LAYOUT32((int)&((BaseCamera *)0)->NuVp == 0x0c) ? 1 : -1];
+typedef char chk_BaseCamera_Changed[BH_LAYOUT32((int)&((BaseCamera *)0)->ChangedLastFrame == 0x4c) ? 1 : -1];
+typedef char chk_BaseCamera_Mtx[BH_LAYOUT32((int)&((BaseCamera *)0)->MtxLastFrame == 0x50) ? 1 : -1];
+typedef char chk_BaseCamera_Size[BH_LAYOUT32(sizeof(BaseCamera) == 0x90) ? 1 : -1];
+typedef char chk_Camera_Interest[BH_LAYOUT32((int)&((Camera *)0)->InterestMtx == 0x90) ? 1 : -1];
+typedef char chk_Camera_Draw[BH_LAYOUT32((int)&((Camera *)0)->CamDrawMtx == 0x110) ? 1 : -1];
+typedef char chk_Camera_Pan[BH_LAYOUT32((int)&((Camera *)0)->PanMtx == 0x190) ? 1 : -1];
+typedef char chk_Camera_Enabled[BH_LAYOUT32((int)&((Camera *)0)->Enabled == 0x1d0) ? 1 : -1];
+typedef char chk_Camera_BaseFov[BH_LAYOUT32((int)&((Camera *)0)->BaseFov == 0x1e0) ? 1 : -1];
+typedef char chk_Camera_IsColliding[BH_LAYOUT32((int)&((Camera *)0)->IsColliding == 0x1e8) ? 1 : -1];
+typedef char chk_Camera_Size[BH_LAYOUT32(sizeof(Camera) == 0x1f0) ? 1 : -1];
 
 #endif

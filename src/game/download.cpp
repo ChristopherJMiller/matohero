@@ -92,7 +92,7 @@ int charbaseSetAnim(CHARINST *i, int state, int flags);
 void TidyMtx(VuMtx *Mtx);
 
 /* Layout checks against the PC's code. */
-#define OFFCHK(name, off, expr) extern char name[((int)(expr) == (off)) ? 1 : -1]
+#define OFFCHK(name, off, expr) extern char name[BH_LAYOUT32((int)(expr) == (off)) ? 1 : -1]
 OFFCHK(chk_player_cdata, 0x30, (int)offsetof(FPSPlayer, cdata));
 OFFCHK(chk_player_terrtype, 0x684, (int)offsetof(FPSPlayer, TerrainType));
 OFFCHK(chk_player_radoff, 0x744, (int)offsetof(FPSPlayer, TerrRadiusOffsetY));

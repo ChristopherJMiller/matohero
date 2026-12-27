@@ -67,12 +67,12 @@ extern int *DAT_0064dc44; /* the front end, typed int * by its placeholder */
 #define GAMEAI_AISYS(g) (*(AISYS **)((g) + 0x10))
 #define GAMEAI_MSGSYS(g) (*(AIMESSAGESYS **)((g) + 0x1564))
 
-typedef char OffsetCheck1[offsetof(LevelManager, NumContextMove) == 0x92c ? 1 : -1];
-typedef char OffsetCheck2[offsetof(LevelManager, CurrentContextMoveArea) == 0x934 ? 1 : -1];
-typedef char OffsetCheck3[offsetof(FPSPlayer, UseTargetId) == 0x1414 ? 1 : -1];
-typedef char OffsetCheck5[offsetof(AISYS, nlocators) == 0x20 ? 1 : -1];
-typedef char OffsetCheck6[offsetof(Creature, ai_locator) == 0x1dc ? 1 : -1];
-typedef char OffsetCheck4[offsetof(AIPACKET, apiobj) == 0xb0 ? 1 : -1];
+typedef char OffsetCheck1[BH_LAYOUT32(offsetof(LevelManager, NumContextMove) == 0x92c) ? 1 : -1];
+typedef char OffsetCheck2[BH_LAYOUT32(offsetof(LevelManager, CurrentContextMoveArea) == 0x934) ? 1 : -1];
+typedef char OffsetCheck3[BH_LAYOUT32(offsetof(FPSPlayer, UseTargetId) == 0x1414) ? 1 : -1];
+typedef char OffsetCheck5[BH_LAYOUT32(offsetof(AISYS, nlocators) == 0x20) ? 1 : -1];
+typedef char OffsetCheck6[BH_LAYOUT32(offsetof(Creature, ai_locator) == 0x1dc) ? 1 : -1];
+typedef char OffsetCheck4[BH_LAYOUT32(offsetof(AIPACKET, apiobj) == 0xb0) ? 1 : -1];
 
 /* VuVec::Magnitude, inlined (SSE inline assembly on PC). */
 __inline float VuVecLength(VuVec *v) {
@@ -127,11 +127,11 @@ extern float AIFloat_6009e8;
 #define TC_ROW(tc, n) (*(VuVec *)(tc)->Mtx.m[n])
 /* The API object inside a creature (PS2: Creature::apiobj). */
 #define CREATURE_APIOBJ(cr) ((APIOBJECT *)((char *)(cr) + 0x28))
-typedef char OffsetCheck9[offsetof(APIOBJECT, dead) == 0x6a ? 1 : -1];
+typedef char OffsetCheck9[BH_LAYOUT32(offsetof(APIOBJECT, dead) == 0x6a) ? 1 : -1];
 /* The AI packet inside a creature (PS2: Creature::ai). */
 #define CREATURE_AI(cr) ((AIPACKET *)((char *)(cr) + 0xa8))
-typedef char OffsetCheck7[offsetof(AIPACKET, pathinfo) == 0x144 ? 1 : -1];
-typedef char OffsetCheck8[offsetof(AIPACKET, pathpos) == 0x15c ? 1 : -1];
+typedef char OffsetCheck7[BH_LAYOUT32(offsetof(AIPACKET, pathinfo) == 0x144) ? 1 : -1];
+typedef char OffsetCheck8[BH_LAYOUT32(offsetof(AIPACKET, pathpos) == 0x15c) ? 1 : -1];
 
 /* The creature behind an AI packet. */
 #define AI_CREATURE(ai) ((Creature *)(ai)->apiobj->objptr)
@@ -6190,7 +6190,7 @@ VuVec ScaleVec(int n, VuVec *v) {
     return r;
 }
 
-typedef char OffsetCheck10[offsetof(AIPACKET, movep) == 0xf0 ? 1 : -1];
+typedef char OffsetCheck10[BH_LAYOUT32(offsetof(AIPACKET, movep) == 0xf0) ? 1 : -1];
 
 #define SPLINE ((BIOSPLINE *)processor->action_data3)
 

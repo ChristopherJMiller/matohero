@@ -89,12 +89,12 @@ struct TerrainCharacter {
 
 #ifdef __clang__
 /* cl's layout, which the char array of the MSVC build stands for (they hold on i686). */
-typedef char TerrainCharacterCheck_Body[__builtin_offsetof(TerrainCharacter, Body) == 0x24 ? 1 : -1];
-typedef char TerrainCharacterCheck_OnGround[__builtin_offsetof(TerrainCharacter, OnGround) == 0x80 ? 1 : -1];
-typedef char TerrainCharacterCheck_Mtx[__builtin_offsetof(TerrainCharacter, Mtx) == 0xc0 ? 1 : -1];
-typedef char TerrainCharacterCheck_RadiusVec[__builtin_offsetof(TerrainCharacter, RadiusVec) == 0x140 ? 1 : -1];
-typedef char TerrainCharacterCheck_ParentCreature[__builtin_offsetof(TerrainCharacter, ParentCreature) == 0x20c ? 1 : -1];
-typedef char TerrainCharacterCheck_Size[sizeof(TerrainCharacter) == 0x210 ? 1 : -1];
+typedef char TerrainCharacterCheck_Body[BH_LAYOUT32(__builtin_offsetof(TerrainCharacter, Body) == 0x24) ? 1 : -1];
+typedef char TerrainCharacterCheck_OnGround[BH_LAYOUT32(__builtin_offsetof(TerrainCharacter, OnGround) == 0x80) ? 1 : -1];
+typedef char TerrainCharacterCheck_Mtx[BH_LAYOUT32(__builtin_offsetof(TerrainCharacter, Mtx) == 0xc0) ? 1 : -1];
+typedef char TerrainCharacterCheck_RadiusVec[BH_LAYOUT32(__builtin_offsetof(TerrainCharacter, RadiusVec) == 0x140) ? 1 : -1];
+typedef char TerrainCharacterCheck_ParentCreature[BH_LAYOUT32(__builtin_offsetof(TerrainCharacter, ParentCreature) == 0x20c) ? 1 : -1];
+typedef char TerrainCharacterCheck_Size[BH_LAYOUT32(sizeof(TerrainCharacter) == 0x210) ? 1 : -1];
 #endif
 
 #endif

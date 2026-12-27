@@ -192,11 +192,11 @@ int Func_49f990(VARIPTR *Buffer, VARIPTR End, char *File) {
     char name[256];
     NUFILE fh;
     NUFPAR *Fp;
-    unsigned int mem;
+    bh_uintptr_t mem; /* an address */
     int size;
 
     sprintf(name, "%sc", File);
-    mem = (End.intaddr - 0xaeff1) & 0xfffffff0;
+    mem = (End.intaddr - 0xaeff1) & ~(bh_uintptr_t)0xf;
     size = NuFileLoadBuffer(name, (void *)mem, 0xaf000);
     fh = NuMemFileOpen((void *)mem, size, (NUFILEMODE)0);
     Fp = NuFParOpen(fh);

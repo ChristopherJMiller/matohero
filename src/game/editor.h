@@ -48,20 +48,20 @@ public:
 #endif
 };
 
-typedef char SizeCheck_EdShootable[sizeof(EdShootable) == 0x630 ? 1 : -1];
+typedef char SizeCheck_EdShootable[BH_LAYOUT32(sizeof(EdShootable) == 0x630) ? 1 : -1];
 #if defined(__clang__) && !defined(_MSC_VER)
 /* The Itanium C++ ABI (Linux) puts the CSListLink base in SHOOTABLEINIT's 4 bytes of tail
  * padding (cl: after it). EdShootable is the editor's, made at run time: neither file data nor
  * saved (docs/linux.md 1.11). Size and the other members' offsets are the same. */
-typedef char OffsetCheck_EdShootable_next[__builtin_offsetof(EdShootable, next) == 0x18c ? 1 : -1];
+typedef char OffsetCheck_EdShootable_next[BH_LAYOUT32(__builtin_offsetof(EdShootable, next) == 0x18c) ? 1 : -1];
 #elif defined(__clang__)
 /* next is in the CSListLink base: see FPSPlayer's checks (player.h). */
 typedef char OffsetCheck_EdShootable_next[__builtin_offsetof(EdShootable, next) == 0x190 ? 1 : -1];
 #else
 typedef char OffsetCheck_EdShootable_next[(int)&((EdShootable *)0)->next == 0x190 ? 1 : -1];
 #endif
-typedef char OffsetCheck_EdShootable_pos[(int)&((EdShootable *)0)->EditorPos == 0x1a0 ? 1 : -1];
-typedef char OffsetCheck_EdShootable_special[(int)&((EdShootable *)0)->EdSpecInst == 0x1b0 ? 1 : -1];
+typedef char OffsetCheck_EdShootable_pos[BH_LAYOUT32((int)&((EdShootable *)0)->EditorPos == 0x1a0) ? 1 : -1];
+typedef char OffsetCheck_EdShootable_special[BH_LAYOUT32((int)&((EdShootable *)0)->EdSpecInst == 0x1b0) ? 1 : -1];
 
 __inline void EdShootableList::Append(EdShootable *link) {
     link->next = 0;

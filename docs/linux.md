@@ -1561,6 +1561,13 @@ of nix/linux-deps.nix, for SDL3's XInput2 (relative mouse, 1.16), which dlopens 
 Store: 1.6 MiB (df's used bytes, 39193686016 before and 39195340800 after; 1.24 GiB in all for the Linux
 stages). Nothing else joined the store: the package step uses the dev shell's patchelf and xz.
 
+The x86_64 build attempt (s64h, docs/64bit.md 5, step 7): `BH_ARCH=x86_64 port/deps/build.sh` builds the same
+four libraries from the same sources into build/deps64, with nix/linux-deps.nix's `arch = "x86_64"` (nixpkgs'
+x86_64 Mesa with lavapipe, the Vulkan loader and the X11 libraries; the build-time tools and sources are the i686
+build's). Store: 60.1 MiB fetched (275.5 MiB unpacked: Mesa 26.2.3 and four small libraries; the rest was in the
+store). build/deps64 is 213 MiB, 94 of them the DXVK and vkd3d clones in src/. The i686 expression's store path is
+unchanged.
+
 L0 added only nix/linux32.nix to the default shell: two wrapper scripts and the generated stubs header (a few
 KB of store paths; the i686 glibc, libgcc and libstdc++ were already in the store for sdk1's
 `i686-linux-gnu-cc`, which now shares its crt stand-ins).

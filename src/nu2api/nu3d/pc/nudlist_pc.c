@@ -195,7 +195,7 @@ static void RenderBufferSelect(void) {
         break;
     }
     if ((render_buffer.intaddr & 0xf) != 0) {
-        render_buffer.intaddr = (render_buffer.intaddr + 0xf) & 0xfffffff0;
+        render_buffer.intaddr = (render_buffer.intaddr + 0xf) & ~(bh_uintptr_t)0xf;
     }
 }
 

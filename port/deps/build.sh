@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Linux build's third-party libraries (docs/linux.md 4.2), i686, into build/deps (not the store):
+# The Linux build's third-party libraries (docs/linux.md 4.2), i686, into build/deps (not the store; x86_64 below):
 #
 #   nix/       nix/linux-deps.nix from flake.lock's nixpkgs: Mesa (lavapipe), the Vulkan loader, X11 libraries,
 #              meson, glslang, pkg-config, the audio headers, the SDL3 and FFmpeg sources (an out-link, so a GC root)
@@ -31,9 +31,24 @@
 # /lib/ld-linux.so.2 as the loader. SDL3 takes the sysroot's X11 headers and libraries; the audio headers stay the
 # store's (SDL3 wants PipeWire 0.3.44 or later; Debian 11 has 0.3.19).
 #   BH_DEPS=build/deps-rel BH_SYSROOT=build/sysroot/debian11-i386 port/deps/build.sh
+#
+# The 64-bit build attempt (docs/64bit.md 5, step 7): BH_ARCH=x86_64 (default i686) builds the same libraries from
+# the same sources for x86_64 into build/deps64 (BH_DEPS sets another folder; not with BH_SYSROOT), with nixpkgs'
+# x86_64 Mesa, Vulkan loader and X11 libraries (nix/linux-deps.nix's arch). Its compilers, D/bin/x86_64-linux-gnu-clang
+# and -clang++, are written here: the clang and lld the dev shell's i686-linux-gnu-clang runs, with the headers, C
+# runtime, libgcc and libstdc++ of the shell's native compiler (cc, c++), as cmake/clang-linux-x86_64.cmake has them.
+#   BH_ARCH=x86_64 port/deps/build.sh
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
-D=${BH_DEPS:-$root/build/deps}
+A=${BH_ARCH:-i686}
+case $A in
+i686) D=${BH_DEPS:-$root/build/deps} ;;
+x86_64)
+    D=${BH_DEPS:-$root/build/deps64}
+    [ -z "$BH_SYSROOT" ] || { echo "port/deps/build.sh: BH_SYSROOT is for i686 only" >&2; exit 1; } ;;
+*) echo "port/deps/build.sh: BH_ARCH is i686 or x86_64, not $A" >&2; exit 1 ;;
+esac
+bhcc=$A-linux-gnu-clang
 J=${BH_JOBS:-2}
 mkdir -p "$D"
 D=$(cd "$D" && pwd)
@@ -53,7 +68,7 @@ step_nix() {
         pkgs = import (builtins.fetchTarball {
           url = \"https://github.com/NixOS/nixpkgs/archive/\${n.rev}.tar.gz\"; sha256 = n.narHash;
         }) { system = \"x86_64-linux\"; };
-      in import $root/nix/linux-deps.nix { inherit pkgs; }"
+      in import $root/nix/linux-deps.nix { inherit pkgs; arch = \"$A\"; }"
 }
 
 # The release compilers (BH_SYSROOT): the dev shell's clang and lld, taken from its i686-linux-gnu-clang, against
@@ -77,19 +92,50 @@ release_compilers() {
     PATH=$D/bin:$PATH
 }
 
-# The dev shell's i686 compilers for cmake and meson (with BH_SYSROOT, the release ones).
+# The x86_64 compilers (BH_ARCH=x86_64): the clang and lld of the dev shell's i686-linux-gnu-clang, for
+# x86_64-unknown-linux-gnu, with the include folders the native cc and c++ search (but gcc's own, lib/gcc/...: clang
+# has those headers in its resource folder), the native C runtime's folder, gcc's install folder (crtbegin.o,
+# libgcc) and libstdc++'s.
+native64_compilers() {
+    case $(command -v x86_64-linux-gnu-clang) in "$D/bin/"*) return ;; esac
+    dev=$(command -v i686-linux-gnu-clang)
+    clang=$(sed -n 's/^exec \([^ ]*\/clang\) .*/\1/p' "$dev")
+    lld=$(sed -n 's/.*--ld-path=\([^ ]*\).*/\1/p' "$dev")
+    [ -x "$clang" ] && [ -x "$lld" ] || { echo "port/deps/build.sh: no clang or lld ($dev)" >&2; exit 1; }
+    includes() { # LANG COMPILER
+        "$2" -x "$1" -E -v /dev/null 2>&1 >/dev/null |
+            sed -n '/^#include <...> search starts here:/,/^End of search list/p' | sed '1d;$d' |
+            grep -v '/lib/gcc/' | sed 's/^ *\(.*\)$/ -isystem \1/' | tr -d '\n'
+    }
+    libc=$(dirname "$(cc -print-file-name=crt1.o)")
+    gcc=$(dirname "$(cc -print-libgcc-file-name)")
+    libstdcxx=$(dirname "$(c++ -print-file-name=libstdc++.so)")
+    flags="--target=x86_64-unknown-linux-gnu --ld-path=$lld -nostdlibinc -Qunused-arguments --gcc-install-dir=$gcc \
+  -B$libc -L$libc -L$libstdcxx -Wl,--dynamic-linker=$libc/ld-linux-x86-64.so.2 -Wl,-rpath,$libc:$libstdcxx"
+    mkdir -p "$D/bin"
+    printf '#!/bin/sh\nexec %s %s%s "$@"\n' "$clang" "$flags" "$(includes c cc)" > "$D/bin/x86_64-linux-gnu-clang"
+    printf '#!/bin/sh\nexec %s++ %s%s "$@"\n' "$clang" "$flags" "$(includes c++ c++)" > "$D/bin/x86_64-linux-gnu-clang++"
+    chmod +x "$D/bin/x86_64-linux-gnu-clang" "$D/bin/x86_64-linux-gnu-clang++"
+    PATH=$D/bin:$PATH
+}
+
+# The dev shell's i686 compilers for cmake and meson (with BH_SYSROOT, the release ones; with BH_ARCH=x86_64, the
+# x86_64 ones).
 toolchains() {
     [ -n "$S" ] && release_compilers
-    cat > "$D/i686-toolchain.cmake" <<EOF
+    [ "$A" = x86_64 ] && native64_compilers
+    cpu_family=x86
+    [ "$A" = x86_64 ] && cpu_family=x86_64
+    cat > "$D/$A-toolchain.cmake" <<EOF
 set(CMAKE_SYSTEM_NAME Linux)
-set(CMAKE_SYSTEM_PROCESSOR i686)
-find_program(CMAKE_C_COMPILER NAMES i686-linux-gnu-clang REQUIRED)
-find_program(CMAKE_CXX_COMPILER NAMES i686-linux-gnu-clang++ REQUIRED)
+set(CMAKE_SYSTEM_PROCESSOR $A)
+find_program(CMAKE_C_COMPILER NAMES $bhcc REQUIRED)
+find_program(CMAKE_CXX_COMPILER NAMES $bhcc++ REQUIRED)
 EOF
-    cat > "$D/i686-cross.txt" <<EOF
+    cat > "$D/$A-cross.txt" <<EOF
 [binaries]
-c = 'i686-linux-gnu-clang'
-cpp = 'i686-linux-gnu-clang++'
+c = '$bhcc'
+cpp = '$bhcc++'
 ar = 'llvm-ar'
 strip = 'llvm-strip'
 pkg-config = '$D/nix/pkg-config/bin/pkg-config'
@@ -99,8 +145,8 @@ pkg_config_libdir = ['$D/sdl3/lib/pkgconfig']
 
 [host_machine]
 system = 'linux'
-cpu_family = 'x86'
-cpu = 'i686'
+cpu_family = '$cpu_family'
+cpu = '$A'
 endian = 'little'
 EOF
 }
@@ -121,7 +167,7 @@ step_sdl3() {
     mkdir -p "$D/sonames"
     for f in libasound.so.2 libpulse.so.0 libpipewire-0.3.so.0; do : > "$D/sonames/$f"; done
     PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$audio/lib/pkgconfig" \
-    cmake -S "$D/nix/sdl3-src" -B "$D/sdl3-build" -G Ninja --toolchain "$D/i686-toolchain.cmake" \
+    cmake -S "$D/nix/sdl3-src" -B "$D/sdl3-build" -G Ninja --toolchain "$D/$A-toolchain.cmake" \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$D/sdl3" -DCMAKE_PREFIX_PATH="$x11" \
         -DPKG_CONFIG_EXECUTABLE="$D/nix/pkg-config/bin/pkg-config" \
         -DX11_INCLUDE_DIR="$x11inc" -DX11_X11_INCLUDE_PATH="$x11inc" -DX11_X11_LIB="$x11lib/libX11.so" \
@@ -165,7 +211,7 @@ step_dxvk() {
     (
         export PATH="$D/nix/meson/bin:$D/nix/glslang/bin:$PATH"
         cd "$D/src/dxvk"
-        meson setup "$D/dxvk-build" --cross-file "$D/i686-cross.txt" --buildtype release --prefix "$D/dxvk" \
+        meson setup "$D/dxvk-build" --cross-file "$D/$A-cross.txt" --buildtype release --prefix "$D/dxvk" \
             --libdir lib -Denable_d3d8=false -Denable_d3d10=false -Denable_d3d11=false -Denable_dxgi=false \
             -Dnative_sdl3=enabled -Dnative_sdl2=disabled -Dnative_glfw=disabled -Dnative_xcb=disabled \
             -Dnative_wayland=disabled
@@ -183,8 +229,10 @@ step_ffmpeg() {
         # which then names no folder of the machine that built it.
         prefix=$D/ffmpeg
         [ -n "$S" ] && prefix=/ffmpeg
-        "$D/nix/ffmpeg-src/configure" --prefix="$prefix" --enable-cross-compile --arch=x86 --cpu=pentium4 \
-            --target-os=linux --cc=i686-linux-gnu-clang --cxx=i686-linux-gnu-clang++ --ar=llvm-ar --nm=llvm-nm \
+        cpu="--arch=x86 --cpu=pentium4"
+        [ "$A" = x86_64 ] && cpu=--arch=x86_64
+        "$D/nix/ffmpeg-src/configure" --prefix="$prefix" --enable-cross-compile $cpu \
+            --target-os=linux --cc=$bhcc --cxx=$bhcc++ --ar=llvm-ar --nm=llvm-nm \
             --ranlib=llvm-ranlib --strip=llvm-strip --enable-shared --disable-static --enable-pic --disable-x86asm \
             --disable-autodetect --disable-programs --disable-doc --disable-network --disable-everything \
             --disable-avdevice --disable-avfilter --disable-swscale --disable-swresample \
@@ -226,11 +274,11 @@ step_vkd3d() {
     done
     # One object per source, $J at a time.
     ls "$S"/libs/vkd3d-common/*.c "$S"/libs/vkd3d-shader/*.c "$B"/*.tab.c "$B"/*.yy.c |
-        xargs -P "$J" -I{} sh -c 'i686-linux-gnu-clang -c -O2 -g -fPIC -pipe -w -D_GNU_SOURCE -D_WIN32_WINNT=0x0600 \
+        xargs -P "$J" -I{} sh -c '"$4" -c -O2 -g -fPIC -pipe -w -D_GNU_SOURCE -D_WIN32_WINNT=0x0600 \
             -DLIBVKD3D_SHADER_SOURCE -DVKD3D_DEBUG_ENV=VKD3D_SHADER_DEBUG \
             -I"$1/include" -I"$1/include/private" -I"$2/include" -I"$2/include/private" -I"$1/libs/vkd3d-shader" \
-            -I"$2" -I"$3/src/dxvk/include/spirv/include" -I"$3/src/dxvk/include/vulkan/include" -o "$2/obj/$(basename "$0" .c).o" "$0"' {} "$S" "$B" "$D"
-    i686-linux-gnu-clang -shared -o "$D/vkd3d/lib/libvkd3d-shader.so.1" -Wl,-soname,libvkd3d-shader.so.1 \
+            -I"$2" -I"$3/src/dxvk/include/spirv/include" -I"$3/src/dxvk/include/vulkan/include" -o "$2/obj/$(basename "$0" .c).o" "$0"' {} "$S" "$B" "$D" "$bhcc"
+    $bhcc -shared -o "$D/vkd3d/lib/libvkd3d-shader.so.1" -Wl,-soname,libvkd3d-shader.so.1 \
         -Wl,--version-script="$S/libs/vkd3d-shader/vkd3d_shader.map" "$B"/obj/*.o -lm -lpthread -ldl
     ln -sf libvkd3d-shader.so.1 "$D/vkd3d/lib/libvkd3d-shader.so"
     cp "$S/include/vkd3d_shader.h" "$S/include/vkd3d_types.h" "$D/vkd3d/include/"

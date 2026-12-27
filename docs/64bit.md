@@ -162,7 +162,7 @@ load before any x86_64 build exists.
 | pointer blocks | `NuPtrBlockRead` nuptrblock.c:11 (no NULLs), `NuPtrBlockFix` :31 | the scene's TREE, BOXT, OCLU, ABSP, NKDT, DYNO, DNO2 blocks (nugscn.c:1518-1536), ANI5, `.fnt` | self-relative slots, `*slot += (u32)slot` | (a) for NKDT and DNO2, the two the game reads (s64e, section 5); the other five kept as the file has them, unfixed; `.fnt` converted (s64d); no ANI5 in the data |
 | animations (ANI3/4/5, version 2; `.bsa`) | `NuAnimData2LoadBuffEx` nuanim.c:767, `NuAnimData2Fixup` :737, `NuAnimData2FixPtrs` :60 (`NUANIM_RELOC`), `ANI_FixUpAddrs` nuanimv3.c:536 | `ANI3_ANIMHEADER` nuanimv3.h:16 (0x3c: 7, among data), `NUANIMDATAHDR` nuanim.h:149 (0xc: 1), `NUANIMDATA2` nuanim.h:137 (0x18: 3), `NUANIMCURVE2` (4: a float/pointer union in an array), `NUANIMCURVEDATA` (0xc: 3) | header-relative (ANI4), slot-relative (ANI5), absolute + delta (ANI3, v2; nuanim.c:758 writes `(int)ptr` back) | 'ANI4' (b) (s64d); version 2 (a) (s64e): the curve array can't widen in place |
 | objects `.hgp` (NuGHGRead's extension; also every character pak's model) | `NuGHGLoad` nuhgobj.c:657, `NuGHGFixup` :448, `NuGHGFixupGobj` :290; header read as `int f[]` | `NUMTL` numtl.h:100 (0x214: 9, and `shader` an `int` holding a pointer, numtl.c:953), `NUJOINTDATA` (0x60), `NUPOINTOFINTEREST` (0x50), `NULAYERDATA` (0x14: 5, plus `gobjs[]` slot arrays), `NUGOBJ` (0x70), `NUGEOM` (0x98: 5, `int vbufs[]` get D3D pointers :380), `NUGEOMPRIM` (0x50), `NUBLENDGEOMPC` (0x14), `NUFACEONGEOM` (0x1c), collision headers, `NUTEXANIM` (0x20), `NUSHADOWDATA`, `NUSHADOWMESH`; texture and buffer tables reused as `void *[]` | offsets from the file start; blend geometry self-relative; materials by index | (a): about 13 structs, 45 pointer fields. s64f: (a) for all of them (port/loaders/ghg.c), section 5 |
-| scenes `.gsc`/`.nup` | `NuGScnLoad` nugscn.c:455, `NuGScnLoadFix` :1415 dispatching blocks; `FIXUP` :110; `FixDisplayScene` :870; the `Read*Set` index fix-ups | display scene: `NUDISPLAYSCENE` (0x90: 25), `NUDISPLAYLISTITEM` (0x10, walked `tag++`), `NUGEOMCALLPC`, `NUGEOMDLSET`, `NUCLIPOBJECT`, `NUSPECIALOBJECT` (0xd0), `NUSORTPRI`, `NUDISPLAYLIST`, `NURNDRSTATE`, `NUGLOBALRNDRSTATE` (run-time caches); objects: `NUGEOM` (0x98, a hard-coded seek :627), `NUGEOMPRIM`, `NUFACEONGEOM`, `NUGEOMVBSET` (`u32 vb[]` get D3D pointers :1387-1400), `NUMTL`, `NUINSTANCE` (0x50), `NUSPECIAL` (written over `NUFSPECIAL`, 0x4c over 0x50: 0x58 on x86_64 overruns, :1283), `NUTEXANIM`, `NUROOM`/`NUPORTAL` (indices), the ALIB tree (4 structs), ALA3 and BINH slot arrays | self-relative (`FIXUP`), indices, positions in the file (`NuMemFileAddr`) | (a) for all but rooms and portals ((b), 4 fields, ~21 uses): about 26 types, 100 fields |
+| scenes `.gsc`/`.nup` | `NuGScnLoad` nugscn.c:455, `NuGScnLoadFix` :1415 dispatching blocks; `FIXUP` :110; `FixDisplayScene` :870; the `Read*Set` index fix-ups | display scene: `NUDISPLAYSCENE` (0x90: 25), `NUDISPLAYLISTITEM` (0x10, walked `tag++`), `NUGEOMCALLPC`, `NUGEOMDLSET`, `NUCLIPOBJECT`, `NUSPECIALOBJECT` (0xd0), `NUSORTPRI`, `NUDISPLAYLIST`, `NURNDRSTATE`, `NUGLOBALRNDRSTATE` (run-time caches); objects: `NUGEOM` (0x98, a hard-coded seek :627), `NUGEOMPRIM`, `NUFACEONGEOM`, `NUGEOMVBSET` (`u32 vb[]` get D3D pointers :1387-1400), `NUMTL`, `NUINSTANCE` (0x50), `NUSPECIAL` (written over `NUFSPECIAL`, 0x4c over 0x50: 0x58 on x86_64 overruns, :1283), `NUTEXANIM`, `NUROOM`/`NUPORTAL` (indices), the ALIB tree (4 structs), ALA3 and BINH slot arrays | self-relative (`FIXUP`), indices, positions in the file (`NuMemFileAddr`) | (a) for all but rooms and portals ((b), 4 fields, ~21 uses): about 26 types, 100 fields. **Done** for the seven kinds the readers use (s64h, step 7c: materials, objects, instances, specials, texture animations, rooms and portals, ALA3); the display scene and the pointer blocks are still read in place |
 | fonts `.fnt`, `.qfn`, the built-in `sysfont` (nuqfnt.c:38) | `NuQFntRead` nuqfnt.c:474, `NuQFntReadBuffer` :457 (a `void *header[2]`), `NuQFntLoadPtr` :654, `RemapAddr` :648 | `VUFNT` nuqfnt.h:59 (0x4c: 9) | pointer block; offsets from the file start (`.qfn`) | (a): 2 structs; the block's top table as `int32` |
 | textures in paks (GUI `.pnt`, fonts) | `NuTexCreateNative` nutex.c:193 via GuiMaker.cpp:441-454 | `NUTEX` nutex.h:37 laid over the 0x80-byte header: the DDS size is read through `int *pal` @0x14 | size in a pointer slot | (b): read the `int32` at 0x14 |
 | cutscenes `.cu2` (loose or in cutscene_cu2.pak) | `NuGCutSceneLoad` gcutscn.c:2716, `NuGCutSceneLoadAddr` :2808; `NuGCutSceneFixPtrs` :2270 (camera, locator, rigid, character, trigger walkers, `StateAnimFixPtrs` :1817); later `NuGCutSceneFixUp` :1836 with `NuGCutLocatorSysFixUp` :912, `NuGCutRigidSysFixUp` :1079, `NuGCutTriggerSysFixUp` :1748 | 12 types in gcutscn.h, 42 pointer fields: `NUGCUTSCENE` (0x70), `NUSTATEANIM`, `NUGCUTCAMSYS`, `NUGCUTLOCATORSYS`, `NUGCUTLOCATOR` (0x64), `NUGCUTLOCATORTYPE`, `NUGCUTRIGIDSYS`, `NUGCUTRIGID` (0x5c), `NUGCUTCHARSYS`, `NUGCUTCHAR` (0x64), `NUGCUTTRIGGERSYS`, `NUGCUTTRIGGER`, plus embedded `NUANIMDATA2` | exporter addresses + `address_offset` (an `int` holding `(int)cutscene - stored`, :2734); names as name-table indices; locators as indices | (a): the game writes real pointers into them afterwards (`NUGCUTCHAR.name`, `.face_anim`, cutscn.cpp:2303-2347; specials, characters, gscene), `copyAnims` (:367) moves pointers between buffers with different bases, and the delta doesn't fit an `int`; the stream buffers' layout has to be redone. s64e: (a) for every cutscene that doesn't stream (port/loaders/cutscene.c; none shipped streams), section 5 |
@@ -513,6 +513,14 @@ hold. Plan: keep them for 32-bit builds (`#if` on the pointer size, one macro), 
 checks only for the structs whose layout still matters there: the on-disk structs of section 2 and
 the save. **Small**, once the raw offsets are gone (until then the checks are what protects them).
 
+**Done** (s64h, step 7a). nutypes.h's `BH_LAYOUT32(cond)` is the condition where pointers are 4 bytes (cl, clang-cl,
+the i686 Linux build) and 1 where they are 8; the 478 lines that failed on x86_64 take it in place (219 `typedef char`
+and `char (*)[...]` lines, and `GS_OFFSET`, `GW_OFFSET` and `OFFCHK` at their definitions), so cl's and the i686
+checks are what they were and x86_64 skips them. None is checked against the 64-bit layout: they state the game's
+structs, whose layout matters on x86_64 only where the data is the file's, and there the converters check it (ghg.c's
+views against the renderer's structs on every target, scene.c's x86_64 sizes). What they protected on i686 is
+unprotected on x86_64: the raw offsets left (scan64's rawoff-port 13, rawaddr-port 87 lines) read cl's offsets there.
+
 ### 3.4 `long` and the Win32 types
 
 LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
@@ -558,6 +566,10 @@ LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
   bytes a pointer. `DAT_0064eccc` is declared `unsigned int` and read as a VARIPTR (56 uses), and
   soundmgr.cpp:948 copies `0x198c` bytes of `NUSOUND_FILENAME_INFO`s (which hold a `char *`):
   `sizeof` instead.
+  **Done** for the masks (s64h, step 7d): the 130 on addresses (`0xfffffff0`, `0xfffffffc`, `0xffffffc0`, `~3u`)
+  are `~(bh_uintptr_t)0xf` and the like, the same constants under cl; scan64's one mask32 line left masks an index
+  (debris_pc.c:585). Not done: the carves, `DAT_0064eccc`, soundmgr.cpp's copy. Found by running, beside them:
+  `NuMemAllocFn`'s debug bytes and the shader compiler's arenas (step 7d).
 - The eight pools are declared under `__clang__` with tools/pools.py's extents **in bytes**
   (`NURNDRITEM nurndr_items[BH_POOL_BYTES_nurndr_items / sizeof(NURNDRITEM)]`, pools.h): elements
   with pointers grow on x86_64, so the same bytes give fewer elements than the code indexes (0x4000
@@ -715,7 +727,9 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    A test mode that maps the game's heaps above 4 GB catches truncations the pass missed at the
    first use rather than at random. **Begun** (s64g): the renderer's types, the characters'
    memory measured, the scenes' in-place structs counted, a toolchain and an opt-in configure: the compile
-   stops at the layout checks alone (section 5, step 6).
+   stops at the layout checks alone (section 5, step 6). **Continued** (s64h, step 7 below): the checks
+   gated, the x86_64 libraries built, the exe linked, the scenes' records converted; the exe boots
+   and plays the movies, and stops loading the front end's GUI script (step 7d).
 7. **New game to the hub**, then the smoke route on x86_64 against the same references (the
    checkpoints already tolerate the differences between our builds).
 8. **The rest**: a check that x86_64 saves are byte-identical (3.6), the plugin ABI's x86_64
@@ -785,6 +799,11 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 6b, the characters' memory at 64-bit sizes (no code change) | s64g | 460 | 312 | 60 | 6 + 36 | 0 |
 | 6c, what the scene loader still reads in place (no code change) | s64g | 460 | 312 | 60 | 6 + 36 | 0 |
 | 6d, a first x86_64 build (cmake/clang-linux-x86_64.cmake, `BH_TRY_X86_64`); 14 compile errors fixed | s64g | 446 | 298 | 58 | 6 + 36 | 0 |
+| 7a, the layout checks gated on 4-byte pointers (`BH_LAYOUT32`) | s64h | 446 | 298 | 58 | 6 + 36 | 0 |
+| 7b, the x86_64 libraries (build/deps64) and the link (no game code changed) | s64h | 446 | 298 | 58 | 6 + 36 | 0 |
+| 7c, the scenes' in-place records converted (port/loaders/scene.c) | s64h | 440 | 296 | 58 | 6 + 38 | 0 |
+| 7d, the addresses' 32-bit alignment masks (123 lines) and readcfg.cpp's address local | s64h | 438 | 294 | 57 | 6 + 36 | 0 |
+| 7d, the boot: `NuMemAllocFn`'s debug bytes, the other masks and casts on its path, the shader arenas | s64h | 419 | 277 | 57 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -965,7 +984,7 @@ live in port/loaders/ (an object library of the two port builds, `bh_loaders`; b
   curve (`mask`, `ixs`, `keys` as offsets in the file, or the constant), and its size; on i686 each is
   compared with the original's relocation of a copy of the file.
 - `BH_DAT_CHECK_LOAD=KINDS` (port/loaders/checkload.c; docs/running.md): with `BH_DAT_CHECK` set too, the
-  port builds load every file of the kinds named (`bsa`, `rtl`, `cu2`) from bionicle.dat, once the dat is
+  port builds load every file of the kinds named (`bsa`, `rtl`, `cu2`; later `hgp`, 5g, and `nup`, 7c) from bionicle.dat, once the dat is
   set (`NuDatSet`), each through the game's loader into a buffer of their own with the check on, then
   exit; a test mode for the kinds that hardly any route reaches (the reference replays load no `.bsa`, and
   of the 2,351 cutscenes only the front end's, water1's and misc\goldtemp.cu2).
@@ -1295,7 +1314,7 @@ file by the struct's size (which grows) or writes 8-byte pointers into 4-byte sl
   Piraka Bluff (5g).
 - What it takes: a converting loader like the objects' (port/loaders/ghg.c, 1,339 lines), the scene's readers'
   port branch filling the structs from the file and `NuGScnLoadFix`'s fix-ups left to cl, checked on i686 against
-  the original's in-place load as ghg.c is (`BH_DAT_CHECK`). Not done here.
+  the original's in-place load as ghg.c is (`BH_DAT_CHECK`). Not done here; done in step 7c.
 
 **Step 6d, a first x86_64 build** (s64g, 2026-12-27). The same CMake files with a 64-bit toolchain, into
 build-linux64:
@@ -1331,7 +1350,183 @@ ninja -C build-linux64 -k 0 -j2
   3. **Booting**: after the link, the data still read in place on x86_64 (the scenes, 6c; section 2's other
      kinds not yet converted), the pools by count and the heaps above 4 GB (section 4, step 6).
 - Next: the layout checks gated on 4-byte pointers (`sizeof(void *) != 4 || ...`, as the converters' are)
-  or given their x86_64 values where a port check needs them; the x86_64 libraries; then the link.
+  or given their x86_64 values where a port check needs them; the x86_64 libraries; then the link. Done in step 7.
+
+**Step 7a, the layout checks gated** (s64h, 2026-12-27). nutypes.h's `BH_LAYOUT32(cond)`: the condition where
+pointers are 4 bytes, 1 where they are 8 (3.3). The 478 failing lines take it in place, so cl's output, the clang-cl
+exe and the i686 objects are the same (`tools/gate.py --same-exe`: exact 6,293; the 588 Linux objects the same), and
+every x86_64 translation unit compiles.
+
+**Step 7b, the x86_64 libraries and the link** (s64h, 2026-12-27; the maintainer's decision of that day: the x86_64
+libraries from the pinned nixpkgs, in a deps folder of their own).
+
+```sh
+BH_ARCH=x86_64 port/deps/build.sh          # build/deps64 (about 10 min at -j2)
+cmake -S . -B build-linux64 -G Ninja --toolchain cmake/clang-linux-x86_64.cmake -DBH_TRY_X86_64=ON
+ninja -C build-linux64 -j2
+tools/playgame run --linux --exe build-linux64/bionicle --timeout 60    # build/deps64 by default
+```
+
+- port/deps/build.sh's `BH_ARCH=x86_64` (default i686, whose path writes the same toolchain and cross files):
+  the same steps from the same sources (SDL 3.4.16, DXVK 3.2.1's d3d9, FFmpeg 9.0.1's Bink decoder, vkd3d-shader
+  2.1) into build/deps64, compiled by D/bin/x86_64-linux-gnu-clang and -clang++, which the script writes: the clang
+  and lld of the dev shell's i686-linux-gnu-clang for x86_64-unknown-linux-gnu, with the native compiler's headers,
+  C runtime, libgcc and libstdc++, as cmake/clang-linux-x86_64.cmake takes them. FFmpeg is configured
+  `--arch=x86_64` (still `--disable-x86asm`); meson's cross file says `x86_64`.
+- nix/linux-deps.nix takes `arch` (i686 the default; its store path is unchanged): the run-time libraries are
+  `pkgs` for x86_64 (Mesa 26.2.3 with lavapipe, the Vulkan loader 1.4.357, libX11, libXext, libxcb, libXi,
+  libXfixes), the build-time ones the same. Fetched: 60.1 MiB (275.5 MiB unpacked; Mesa, libdisplay-info,
+  libxcb-keysyms, libxshmfence, lm-sensors). build/deps64: 213 MiB, 94 of them the DXVK and vkd3d clones.
+- Vulkan is lavapipe only: port/deps/run.sh and tools/playgame take `lvp_icd.i686.json`, else, in an x86_64 deps
+  folder, `lvp_icd.x86_64.json` (no other driver file is named). playgame's default deps for an exe in
+  `build-linux64` is build/deps64 (`--deps` as before; other exes unchanged).
+- cmake/clang-linux-x86_64.cmake sets `BH_DEPS_DIR` to build/deps64. **The link had no error**: with the checks
+  gated and the x86_64 libraries, build-linux64/bionicle links (a PIE, 64-bit), and every library it needs resolves.
+
+**Step 7c, the scenes' records converted** (s64h, 2026-12-27). The seven kinds of record of 6c's table, which
+`NuGScnLoadFix`'s readers used where the file has them, go through converters on every port target
+(port/loaders/scene.c, 6c's "what it takes"); the other blocks are as 6c left them.
+
+- How: nugscn.c's readers take each record through a `GSCN_` macro where the original took its address in the file
+  (the identity under cl, so the MSVC build is the same), and seek by the record's size in the file
+  (`GSCN_SIZE(T, 0x214)`: `sizeof(T)` under cl). A converter returns a struct of the port's own from the scene's
+  buffer (`bh_scene_alloc`, 16-aligned; the heap with a line on stderr if the buffer is full) with the file's fields
+  widened: a pointer field holds the file's 4-byte value (an offset, an index, a flag) until the reader replaces
+  it, as the original's in-place record does, and the ids the buffer fix-up compares with -1 are sign-extended. Then
+  the reader's own code runs on the struct, in the original's order (the material list, the texture animations'
+  environments, the buffers bound at the end), and the file is not written. By kind:
+  - MS00 `NUMTL`: ghg.c's material conversion (`bh_mtl_from_file`, now shared).
+  - OBJ0 `NUGEOM`, `NUGEOMPRIM`, `NUFACEONGEOM` one by one as the reader meets them; the `NUGEOMVBSET`
+    (`FIXUP`, an offset from the geometry's field in the file) from the last geometry's place in the file, with
+    its ints after 0x2c (one per pose) up to the end of the size the reader reads.
+  - INST `NUINSTANCE`, TAS0 `NUTEXANIM`, PORT `NUROOM` and `NUPORTAL` as arrays; TAS0's texture ids, which the
+    reader ORs 0x8000 into, copied as far as the animations' runs reach (the reader's `base` is the copy).
+  - SPEC: the original writes its 0x4c-byte specials over the file's 0x50-byte records from the block's start; the
+    port's are an array of their own, each special's `flags` (which the reader doesn't write) the file's bytes where
+    the original's special lies (0x4c n + 0x48 from the block's start), so the value is the original's.
+  - ALA3: the slots made addresses (each offset from its slot) into an array of pointers; the reader's loop keeps
+    them (`GSCN_ALA3_SLOT`).
+  - The arrays without pointers stay in the file: the face-ons, the portals' points and planes, the rooms' index
+    arrays, the name table.
+- The check (`BH_DAT_CHECK=FILE`, on i686, where the file's layout is the structs'): each converted record is
+  compared byte for byte with the file's when it is made (the conversion), and after the blocks each record as the
+  readers left it with the original's in-place fix-up of a copy of the file (scene.c's `gscn_reloc`: what the seven
+  readers write into the file, and TST0's texture array into the materials, without what they call besides), word
+  by word: a pointer matches when it points to the same place (into the copy's record: our converted one; into the
+  copy's texture ids: our copy; elsewhere in the copy: the file). Left out: a material's `snext` and `slast`
+  (`NuMtlInsert`'s list), a texture animation's `env`, an instance's `anim` once IABL set it, and what the game
+  moves meanwhile when a level loads in the background (the hub's in the smoke route): a listed material's layer
+  offsets (`NuMtlAnimate`) and an animated tid (bit 15) with the description's copy of it (`NuTexAnimProcess`). An `S` line per
+  scene: the records per kind, `FAIL n` per kind, the converted bytes here and on x86_64, the scene buffer's room
+  left after the blocks, `OK` or `FAIL`.
+- `BH_DAT_CHECK_LOAD=nup` (checkload.c): every scene in bionicle.dat through nugscn.c's `bh_gscn_check_load`, which
+  loads it as `NuGScnRead` does and reads its NTBL and the seven kinds' blocks through the same readers (no
+  textures, buffers, splines or animations; the materials are taken out of the game's list again and the texture
+  animations out of theirs), with the check: **251 scenes OK**, 15,665 materials, 66,353 geometries and as many
+  primitives, 1,164 face-on geometries, 1 vertex buffer set, 46,890 instances, 14,884 specials, 1,082 texture
+  animations, 795 rooms and 795 portals, 21 animation slots (6c's counts). All five kinds together
+  (`bsa,rtl,cu2,hgp,nup`): every line `OK`, 0 `FAIL`.
+- The overlap (61 scenes, 373 materials): where MS00's materials run past the block's end (6c), the original's
+  material fix-ups write into the next block's bytes and that block's fix-ups into the materials. The port writes
+  neither (each record is converted from the file's own bytes), as the objects' old materials are (s64f, accepted);
+  the check compares each record with the original's fix-up of its own bytes (the materials fixed up in copies) and
+  the S line counts them (`mtl-overlap`). The 61 are test scenes: 58 under levels\testarea (51 of them in
+  cutscene_assets; whether a cutscene loads them was not checked), mountaintest, mountain3_all and a weapon's
+  broken_export; no scene the reference replays load has it.
+- The memory: the converted records take 29.5 MB over the 251 scenes on i686 and 35.1 MB at x86_64's sizes (6c
+  estimated 34.4 MB before alignment). They come from the scene's buffer, beside the file, which stays there. A
+  level's scene takes at most 1.47 MB (jungle1; 1.75 MB at x86_64's sizes). The table below covers each level entered
+  with `tools/playgame run --linux --level L` with `BH_DAT_CHECK` on. "Room left" is the scene buffer's room after
+  the blocks, the least over the level's scenes. The x86_64 figure subtracts the extra bytes of every scene converted
+  so far, so it is a lower bound.
+
+| Level | the level's scene: converted (i686) | at x86_64's sizes | the buffer's room left, least | on x86_64, at least | check |
+|---|---:|---:|---:|---:|---|
+| Hub | 56,512 | 66,624 | 28,344,716 | 28,295,404 | OK* |
+| pirakabeach | 527,696 | 625,776 | 23,124,892 | 22,987,612 | OK |
+| Volcano1 | 1,198,928 | 1,403,424 | 11,523,468 | 11,279,772 | OK* |
+| Volcano2 | 608,320 | 735,104 | 18,163,308 | 17,997,324 | OK* |
+| Volcano3 | 871,136 | 1,049,248 | 17,576,924 | 17,359,612 | OK* |
+| Volcano4 | 370,208 | 439,456 | 22,923,324 | 22,814,876 | OK* |
+| Water1 | 1,121,296 | 1,326,400 | 15,935,980 | 15,691,676 | OK* |
+| Water2 | 1,154,016 | 1,401,472 | 17,204,236 | 16,917,580 | OK* |
+| Water3 | 490,144 | 587,216 | 19,332,668 | 19,196,396 | OK* |
+| Water4 | 244,624 | 290,320 | 24,467,116 | 24,382,220 | OK* |
+| Stronghold1 | 877,280 | 1,036,176 | 17,530,876 | 17,332,780 | OK* |
+| Stronghold2 | 886,144 | 1,051,792 | 18,124,060 | 17,919,212 | OK* |
+| Stronghold3 | 992,208 | 1,175,072 | 15,434,172 | 15,212,108 | OK* |
+| Stronghold4 | 332,768 | 392,512 | 22,655,084 | 22,556,140 | OK* |
+| Mountain1 | 969,824 | 1,141,424 | 15,191,436 | 14,980,636 | OK* |
+| Mountain2 | 810,448 | 975,744 | 18,754,716 | 18,550,220 | OK* |
+| Mountain3 | 906,064 | 1,080,768 | 18,587,420 | 18,373,516 | OK* |
+| Mountain4 | 297,968 | 351,248 | 24,488,636 | 24,396,156 | OK* |
+| Jungle1 | 1,468,640 | 1,752,928 | 14,943,404 | 14,619,916 | OK* |
+| Jungle2 | 1,243,968 | 1,480,896 | 15,350,060 | 15,073,932 | OK* |
+| Jungle3 | 1,015,200 | 1,206,368 | 15,794,444 | 15,564,076 | OK* |
+| Jungle4 | 249,136 | 294,768 | 22,093,692 | 22,008,860 | OK* |
+| Desert1 | 819,936 | 960,944 | 17,631,836 | 17,451,628 | OK |
+| Desert2 | 1,094,896 | 1,286,048 | 15,273,164 | 15,042,812 | OK* |
+| Desert3 | 861,824 | 1,021,968 | 16,712,716 | 16,513,372 | OK* |
+| Desert4 | 1,105,792 | 1,327,392 | 19,475,292 | 19,214,492 | OK* |
+| BigBad | 335,440 | 401,984 | 25,525,900 | 25,420,156 | OK* |
+| Bonus1 | 363,888 | 438,160 | 19,144,028 | 19,030,556 | OK* |
+| Bonus2 | 271,344 | 327,472 | 23,984,380 | 23,889,052 | OK* |
+| Bonus3 | 411,216 | 498,768 | 23,090,348 | 22,963,596 | OK* |
+
+`OK*`: the check's only differences were in misc/things.nup, an animated material's tid (the first three of each
+scene printed, each one), which NuTexAnimProcess moves while the level loads and which the check leaves out since
+then (947bd7e9); run again with it, Hub and Volcano1 are `OK`. Hub through `--level` loads Levels/TestArea/FrontEnd
+and stops 5 s in, in `FindColSplineMessages` (levelmgr.cpp:625), the same with the exe from before this step: not
+the converter's. The hub's own scene (frontend_hub, 0.90 MB converted) had 21.6 MB left in the hub1 replay. Over the
+30 levels' scenes: 21,956,864 bytes converted, 26,127,472 at x86_64's sizes; the least room, 11.5 MB at Volcano1,
+leaves the scenes' x86_64 growth (0.2 MB there) far inside the buffer.
+
+**Step 7d, a first x86_64 boot** (s64h, 2026-12-27). `tools/playgame run --linux --exe build-linux64/bionicle`
+(build/deps64, lavapipe), run to its first crash each time and fixed where the fix was small and clearly right. cl's
+output stays the same (the gate) and so do the i686 objects:
+
+1. Signal 11 at 0xf278a038 in `GameSystem::NextFreeMemWatch` (gamesys.cpp), before the first frame:
+   `(intaddr + 3) & 0xfffffffc` cleared the address's upper half, because an unsigned int constant widens with
+   zeros. The compiler pass doesn't flag it. The 123 masks on addresses with `0xfffffff0` and `0xfffffffc` (122 on
+   `VARIPTR.intaddr` in 19 files, plus gamesys.cpp's `addr`) became `& ~(bh_uintptr_t)0xf` and
+   `& ~(bh_uintptr_t)3`, which are the same unsigned int constant under cl. readcfg.cpp's `Func_49f990` now keeps
+   its address in a `bh_uintptr_t`. The same form came up later: five `& 0xffffffc0` (effectsmgr.cpp,
+   frontend.cpp three times, charbase.cpp) and nusound.cpp's two `& ~3u`.
+2. `malloc(): corrupted top size` at the first fopen after `NuDatOpenEx`. `NuMemAllocFn` (numem.c) adds 0x2d bytes
+   for its debug head, the tail's mark and the file name's terminator, which are cl's sizes. On x86_64 the head is
+   40 bytes, not 32, so the tail's file name ran 8 bytes past the block. Walking glibc's heap under gdb found it:
+   `MEMBLKTAIL01nufile.c` lay over the next chunk's size. The fix is `MEMBLK_EXTRA`, the structs' sizes (0x2d under cl).
+3. `NuSoundInitPS` (nusound.cpp): `(unsigned int)info->buff->voidptr` and `& ~3u` truncated the address. Both are
+   now `bh_uintptr_t`.
+4. `charbaseInit` (charbase.cpp) lays out 15 arrays one after another with
+   `ALIGN4((unsigned int)prev + n * sizeof(T))`. These casts, and edgra.c's alignment of `mtxbuffer` (the same form),
+   are now `bh_uintptr_t`.
+5. The shader compiler, in `AddASTDefinition` (shader_dictionary.cpp), while compiling the first material's shader in
+   `CreatureManager::Initialise`: a variable had a garbage type. The dictionary keeps its variables
+   (`ShaderSourceNode`, 32 bytes on i686 and 48 on x86_64) in a 0x2800-byte arena, which ran 2,493 bytes past its
+   end into the next arena (176 variables). nushader.h's `BH_ARENA(size)` doubles the child arenas' sizes where
+   pointers are 8 bytes: the dictionary's two arenas and the compiler's stack. Their bytes come from the front of
+   the game's buffer. Nothing of this kind stores more than twice its cl size.
+
+After these fixes the x86_64 exe **boots**. It creates the D3D9 device on DXVK and lavapipe, starts the sound and
+its loader thread, sets up the characters' memory and the shaders, then plays the publisher movie to its end
+(58 s, 1,708 frames) and starts the intro movie. At 120 s, the run's timeout, it was still running with no crash.
+
+With tools/smoke_linux.py (`--exe build-linux64/bionicle`) it plays both movies to their end (the intro 88 s) and
+crashes in `StartGame`, loading the front end's GUI script (`GUIMaker::LoadDataSet`, `ParseFile`, the script's
+language line `fnGUILanguage`, GuiParser.cpp:1522). There `NuStringTableGetByName("VK_LETTERS")` (nustring.c:1128)
+compares a string id that points to 0x7fff00007fff (signal 11 in `NuStrICmp`, nustring.c:279), so a string bank's
+`NUSTRING` array holds garbage. That is where this attempt stops. The string loader is not converted data (it parses
+a text file into its arrays at run time). Under gdb, at the crash, both banks the front end loads were filled: bank 2
+from gui\strings_TCR_all.csv (134 strings) and bank 0 from gui/strings_bio.csv (429 strings, the first one
+`LOADING`), with 58 MB of the big buffer left. So the buffer isn't short, and which entry was overwritten, and by
+what, is still to find: an x86_64-only overflow like 2 and 5, or a carve sized for 4-byte pointers (3.5's "stride4").
+
+- Next for x86_64: that crash, under gdb with a watchpoint on the bank's array (gdb from the pinned nixpkgs, 17.8 MiB,
+  is what found 2 and 5). Then the rest of the boot's path through the same classes: the pointer-to-int casts the pass
+  lists (240 lines in code), the carves of `n * 4` bytes (28), the pools by count and the budgets (3.5), and the
+  raw offsets left (13 and 87 lines, now unchecked on x86_64, 3.3).
+
 
 ## 6. Risks
 
@@ -1350,8 +1545,11 @@ ninja -C build-linux64 -k 0 -j2
   i686 Linux build, so x86_64 doesn't change rounding.
 - **Saves**: none found; the stream format is width-independent (3.6). The risk is only a future
   change that writes a struct raw.
-- **Store**: the x86_64 deps' closure (Mesa, the Vulkan loader, X11 for x86_64) was not checked; the
-  compiler pass needed nothing new.
+- **Store**: the x86_64 deps' closure (Mesa, the Vulkan loader, X11 for x86_64) was 60.1 MiB to fetch
+  (275.5 MiB unpacked; step 7b); the compiler pass needed nothing new.
+- **Masks and casts the pass doesn't flag**: `(addr + 0xf) & 0xfffffff0` compiles without a diagnostic and
+  clears an x86_64 address's upper half (step 7d fixed the 123 on `intaddr`); other 32-bit constants applied to
+  addresses would show only by running.
 
 ## 7. Reproducing
 
@@ -1380,6 +1578,12 @@ python3 tools/scan64.py --list rawaddr-port # raw-offset addresses, (T *)((char 
 python3 tools/scan64.py --list asm-port    # asm the clang builds compile (0 since step 3)
 # Step 3's check, the asm against its C on i686 (a few seconds; tools/asmeq/ has the programs):
 python3 tools/asmeq.py
+# Step 7: the x86_64 libraries, build and run (7b), the scenes' check on i686 (7c; an S line per scene in FILE):
+BH_ARCH=x86_64 port/deps/build.sh
+cmake -S . -B build-linux64 -G Ninja --toolchain cmake/clang-linux-x86_64.cmake -DBH_TRY_X86_64=ON
+ninja -C build-linux64 -j2
+tools/playgame run --linux --exe build-linux64/bionicle --timeout 60
+BH_DAT_CHECK=FILE BH_DAT_CHECK_LOAD=nup tools/playgame run --linux --timeout 600
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

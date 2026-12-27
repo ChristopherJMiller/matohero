@@ -769,9 +769,9 @@ void GenWeapon::PoiPlayerFire(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
 static void xPoiSnapBeam(NUFPAR *Fp, CHARANIMPOIINFO *PoiInfo) {
     GENERICPOI *pPoiData;
 
-    pPoiData = (GENERICPOI *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
+    pPoiData = (GENERICPOI *)((DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
     PoiInfo->data = pPoiData;
-    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
     DAT_0064ecd0->intaddr += sizeof(GENERICPOI);
     pPoiData->iSlot = NuFParGetInt(Fp);
 }
@@ -796,8 +796,8 @@ void GenWeapon::PoiSnapBeam(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
 static void xPoiDoEffect(NUFPAR *Fp, CHARANIMPOIINFO *PoiInfo) {
     WEAPONFX *fx;
 
-    fx = (WEAPONFX *)((DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0);
-    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & 0xfffffff0;
+    fx = (WEAPONFX *)((DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
     DAT_0064ecd0->intaddr += sizeof(WEAPONFX);
     PoiInfo->data = fx;
     NuFParGetWord(Fp);

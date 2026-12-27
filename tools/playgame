@@ -677,6 +677,16 @@ def write_dxvk_conf(folder):
     return conf
 
 
+def lavapipe_icd(deps):
+    """DEPS's lavapipe driver file: the i686 one (build/deps), else the x86_64 one (build/deps64, the 64-bit build
+    attempt: BH_ARCH=x86_64 port/deps/build.sh), else None. Never another driver."""
+    for arch in ("i686", "x86_64"):
+        icd = deps / f"nix/mesa/share/vulkan/icd.d/lvp_icd.{arch}.json"
+        if icd.exists():
+            return icd
+    return None
+
+
 def shader_caches(cold, log):
     """The Linux game's shader cache folders (DXVK_SHADER_CACHE_PATH, MESA_SHADER_CACHE_DIR) and the lock that
     keeps the shared DXVK cache this game's (None if it has none), which the caller holds while the game runs.
@@ -724,7 +734,7 @@ def linux_game_env(deps, display, user, conf, sound, caches):
     env = dict(os.environ)
     for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"):
         env.pop(k, None)
-    icd = deps / "nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json"
+    icd = lavapipe_icd(deps)
     libs = f"{deps}/nix/vulkan-loader/lib:{deps}/nix/x11/lib"
     env.update(DISPLAY=display, BH_GAME_DIR=str(GAME), BH_USER_DIR=str(user), BH_WINDOWED="1",
                BH_KEEP_ACTIVE="1", BH_NO_SAVES="1", BH_FPS_LOG="30",
@@ -1244,9 +1254,11 @@ def cmd_start_linux(args):
         die(f"{exe}: no such exe (build it: docs/linux.md 4.1)")
     if args.plugins:
         plugin_dir(args, exe, wine=False)
-    # The libraries of the exe's tree (port/deps/build.sh): build-linux/bionicle -> build/deps.
-    deps = Path(args.deps).resolve() if args.deps else exe.parent.parent / "build" / "deps"
-    if not (deps / "nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json").exists():
+    # The libraries of the exe's tree (port/deps/build.sh): build-linux/bionicle -> build/deps (the x86_64
+    # build attempt's build-linux64/bionicle -> build/deps64).
+    deps = Path(args.deps).resolve() if args.deps else \
+        exe.parent.parent / "build" / ("deps64" if exe.parent.name == "build-linux64" else "deps")
+    if lavapipe_icd(deps) is None:
         die(f"{deps}: no port/deps/build.sh libraries there (--deps DIR)")
     # A copy, as for the Windows builds: a rebuild during the session can't change the running exe.
     copy = PLAY / "exe" / exe.name
@@ -1454,8 +1466,9 @@ def cmd_run(args):
     exe = Path(args.exe).resolve() if args.exe else LINUX_EXE
     if not exe.is_file():
         die(f"{exe}: no such exe (build it: docs/linux.md 4.1)", 2)
-    deps = Path(args.deps).resolve() if args.deps else exe.parent.parent / "build" / "deps"
-    if not (deps / "nix/mesa/share/vulkan/icd.d/lvp_icd.i686.json").exists():
+    deps = Path(args.deps).resolve() if args.deps else \
+        exe.parent.parent / "build" / ("deps64" if exe.parent.name == "build-linux64" else "deps")
+    if lavapipe_icd(deps) is None:
         die(f"{deps}: no port/deps/build.sh libraries there (--deps DIR)", 2)
     route = read_route(args.route) if args.route else None
     out = Path(args.out).resolve() if args.out else PLAY_LINUX / "run"
@@ -1996,7 +2009,8 @@ def parser():
     p.add_argument("--exe")
     p.add_argument("--prefix", metavar="DIR", help="Wine: run with this prefix (a copy of run/prefix) "
                    "instead of run/prefix (docs/running.md)")
-    p.add_argument("--deps", help="--linux: the port's libraries (default: build/deps beside the exe's build-linux)")
+    p.add_argument("--deps", help="--linux: the port's libraries (default: build/deps beside the exe's build-linux; "
+                                  "build/deps64 for build-linux64's)")
     p.add_argument("--wait", action="store_true", help="queue on the game lock (the Linux lock with --linux) "
                    "instead of exiting 75, for as long as this command waits: killed while queued, it starts nothing")
     p.add_argument("--detach", action="store_true", help="--wait in the background: return once the start is "
@@ -2017,7 +2031,8 @@ def parser():
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("run")
     p.add_argument("--exe", help="default: this tree's build-linux/bionicle")
-    p.add_argument("--deps", help="the port's libraries (default: build/deps beside the exe's build-linux)")
+    p.add_argument("--deps", help="the port's libraries (default: build/deps beside the exe's build-linux; "
+                                  "build/deps64 for build-linux64's)")
     p.add_argument("--out", metavar="DIR", help="the run's folder (default: the Linux session folder's run/)")
     p.add_argument("--plugins", metavar="DIR", help="a BH_PLUGINS=ON exe loads the plugin folders in DIR")
     p.add_argument("--timeout", type=float, default=600, help="seconds before the game is stopped (default 600; "

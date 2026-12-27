@@ -3,11 +3,12 @@
  *
  * The game itself reads only the files a route reaches, and some kinds (the version 2 animations, most cutscenes,
  * most light sets) hardly any route does. With BH_DAT_CHECK=FILE and BH_DAT_CHECK_LOAD=KINDS (extensions, separated
- * by commas: bsa, rtl, cu2, hgp), the port builds load every file of those kinds in bionicle.dat, once the dat is set
+ * by commas: bsa, rtl, cu2, hgp, nup), the port builds load every file of those kinds in bionicle.dat, once the dat is set
  * (NuDatSet), into a buffer of their own through the game's loader (NuAnimData2LoadBuffEx, rtlLoadSet,
  * NuGCutSceneLoad; cu2 also each item of every cutscene_cu2.pak, NuGCutSceneLoadAddr, as cutscn.cpp loads them:
  * in the port builds both go to cutscene.c's converter; hgp: every .hgp and every .hgp item of every pak through
- * ghg.c's converter, as NuGHGLoad and charbase.cpp place them, the conversion only) with its check on, so each loaded structure is compared
+ * ghg.c's converter, as NuGHGLoad and charbase.cpp place them, the conversion only; nup: every scene through scene.c's
+ * converters, nugscn.c's bh_gscn_check_load: the seven readers whose records it converts) with its check on, so each loaded structure is compared
  * with the original's in-place load and dumped to FILE; then the game exits. A test mode: nothing of the game runs after it. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,7 +25,7 @@
 #define CHECKLOAD_BUFFER (64 * 1024 * 1024)
 
 static char *checkload_buffer;
-static int checkload_counts[6];
+static int checkload_counts[7];
 
 /* is want among the kinds (extensions, separated by commas)? */
 static int checkload_listed(const char *kinds, const char *want) {
@@ -50,7 +51,7 @@ static int checkload_is_cutscene_pak(const char *path) {
     return NuStrICmp((char *)(slash != NULL ? slash + 1 : path), "cutscene_cu2.pak") == 0;
 }
 
-/* 0 .bsa, 1 .rtl, 2 .cu2, 3 a pak to walk (cutscene_cu2.pak for cu2, every pak for hgp), 4 .hgp; -1 none */
+/* 0 .bsa, 1 .rtl, 2 .cu2, 3 a pak to walk (cutscene_cu2.pak for cu2, every pak for hgp), 4 .hgp, 6 .nup; -1 none */
 static int checkload_kind(const char *kinds, const char *path) {
     static const char *exts[] = {"bsa", "rtl", "cu2"};
     const char *dot = strrchr(path, '.');
@@ -70,6 +71,9 @@ static int checkload_kind(const char *kinds, const char *path) {
     }
     if (NuStrICmp((char *)dot + 1, "hgp") == 0 && checkload_listed(kinds, "hgp")) {
         return 4;
+    }
+    if (NuStrICmp((char *)dot + 1, "nup") == 0 && checkload_listed(kinds, "nup")) {
+        return 6;
     }
     return -1;
 }
@@ -172,6 +176,9 @@ static void checkload_one(const char *kinds, int kind, char *path) {
         }
         break;
     }
+    case 6:
+        checkload_counts[6] += bh_gscn_check_load(path, checkload_buffer, CHECKLOAD_BUFFER);
+        break;
     }
     if (kind < 3) {
         checkload_counts[kind]++; /* a pak's items count as cutscenes (3) or objects (5) */
@@ -214,8 +221,8 @@ void bh_check_loaders(NUDATHDR *ndh) {
     checkload_walk(ndh, ndh->filetree[0].childix, path, 0, kinds);
     fprintf(stderr,
             "bh: BH_DAT_CHECK_LOAD=%s: %d .bsa, %d .rtl, %d .cu2 and %d cutscenes in paks loaded, %d .hgp and %d objects "
-            "in paks converted; exiting\n",
+            "in paks converted, %d scenes; exiting\n",
             kinds, checkload_counts[0], checkload_counts[1], checkload_counts[2], checkload_counts[3],
-            checkload_counts[4], checkload_counts[5]);
+            checkload_counts[4], checkload_counts[5], checkload_counts[6]);
     exit(0);
 }

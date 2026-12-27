@@ -95,8 +95,8 @@ void DebugSupport::Reset() {
 
 // FUNCTION: BIONICLE 0x421a30
 void DebugSupport::Initialise(VARIPTR *Pntr, VARIPTR End) {
-    DebDrawData = (char *)((Pntr->intaddr + 0xf) & 0xfffffff0);
-    Pntr->intaddr = ((Pntr->intaddr + 0xf) & 0xfffffff0) + 4;
+    DebDrawData = (char *)((Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
+    Pntr->intaddr = ((Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf) + 4;
 }
 
 // FUNCTION: BIONICLE 0x421a60

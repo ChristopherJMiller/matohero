@@ -350,8 +350,8 @@ void EffectsManager::AddtoWeaponVFXLoadList(bulletdef_s *buldef, char slot, VARI
             return;
         }
     }
-    cur = (VFXCUTLIST *)((BigBuffer.MemPtr->intaddr + 15) & 0xfffffff0);
-    BigBuffer.MemPtr->intaddr = (BigBuffer.MemPtr->intaddr + 15) & 0xfffffff0;
+    cur = (VFXCUTLIST *)((BigBuffer.MemPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    BigBuffer.MemPtr->intaddr = (BigBuffer.MemPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     BigBuffer.MemPtr->intaddr += sizeof(VFXCUTLIST);
     if (cur != NULL) {
         memset(cur, 0, sizeof(VFXCUTLIST));
@@ -374,8 +374,8 @@ void EffectsManager::AddtoWeaponVFXLoadList(char *name, char type, char slot, VA
             return;
         }
     }
-    cur = (VFXCUTLIST *)((BigBuffer.MemPtr->intaddr + 15) & 0xfffffff0);
-    BigBuffer.MemPtr->intaddr = (BigBuffer.MemPtr->intaddr + 15) & 0xfffffff0;
+    cur = (VFXCUTLIST *)((BigBuffer.MemPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
+    BigBuffer.MemPtr->intaddr = (BigBuffer.MemPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
     BigBuffer.MemPtr->intaddr += sizeof(VFXCUTLIST);
     if (cur != NULL) {
         memset(cur, 0, sizeof(VFXCUTLIST));
@@ -927,7 +927,7 @@ EffectsManager::EffectsManager() {
     Game.MemWatchStop();
     // STRING: BIONICLE 0x5ca14c
     Game.MemWatchStart("Scene");
-    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0x3f) & 0xffffffc0;
+    DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 0x3f) & ~(bh_uintptr_t)0x3f;
     // STRING: BIONICLE 0x5ca13c
     GeneralScene = theCutSceneManager->FindScene("misc/things.gsc");
     edbitsRegisterThingsScene(GeneralScene);

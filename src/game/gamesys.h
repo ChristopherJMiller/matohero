@@ -72,11 +72,11 @@ struct LEVELSAVAIL {
     int InitUnlocked[50]; /* the Unlocked table a new game starts from (GameManager::ResetGame) */
 };
 
-typedef char check_LEVELSAVAIL_Unlocked[(int)&((LEVELSAVAIL *)0)->Unlocked == 0xda8 ? 1 : -1];
-typedef char check_LEVELSAVAIL_Status[(int)&((LEVELSAVAIL *)0)->Status == 0xe70 ? 1 : -1];
-typedef char check_LEVELSAVAIL_OriginalGoldCanisterMask[(int)&((LEVELSAVAIL *)0)->OriginalGoldCanisterMask == 0x330 ? 1 : -1];
-typedef char check_LEVELSAVAIL_CompletionId[(int)&((LEVELSAVAIL *)0)->CompletionId == 0x830 ? 1 : -1];
-typedef char check_LEVELSAVAIL_InitUnlocked[(int)&((LEVELSAVAIL *)0)->InitUnlocked == 0x1190 ? 1 : -1];
+typedef char check_LEVELSAVAIL_Unlocked[BH_LAYOUT32((int)&((LEVELSAVAIL *)0)->Unlocked == 0xda8) ? 1 : -1];
+typedef char check_LEVELSAVAIL_Status[BH_LAYOUT32((int)&((LEVELSAVAIL *)0)->Status == 0xe70) ? 1 : -1];
+typedef char check_LEVELSAVAIL_OriginalGoldCanisterMask[BH_LAYOUT32((int)&((LEVELSAVAIL *)0)->OriginalGoldCanisterMask == 0x330) ? 1 : -1];
+typedef char check_LEVELSAVAIL_CompletionId[BH_LAYOUT32((int)&((LEVELSAVAIL *)0)->CompletionId == 0x830) ? 1 : -1];
+typedef char check_LEVELSAVAIL_InitUnlocked[BH_LAYOUT32((int)&((LEVELSAVAIL *)0)->InitUnlocked == 0x1190) ? 1 : -1];
 
 /* The game pad's state for one frame (PS2: gamepad_s, 0x40 bytes; the PC's is the same). */
 struct gamepad_s {
@@ -433,7 +433,7 @@ struct GameSystem {
 };
 
 /* Offset checks (a wrong field offset is a compile error). */
-#define GS_OFFSET(f, o) typedef char gs_check_##f[(int)&((GameSystem *)0)->f == (o) ? 1 : -1]
+#define GS_OFFSET(f, o) typedef char gs_check_##f[BH_LAYOUT32((int)&((GameSystem *)0)->f == (o)) ? 1 : -1]
 GS_OFFSET(vptr, 0x0);
 GS_OFFSET(IsPaused, 0x4);
 GS_OFFSET(PausePending, 0x8);
@@ -643,7 +643,7 @@ GS_OFFSET(difficulty, 0xaec);
 GS_OFFSET(IgnoreDiffRemap, 0xaf0);
 GS_OFFSET(CurrentLevelFMV, 0xaf4);
 GS_OFFSET(ProductCode, 0xbcc);
-typedef char gs_check_size[sizeof(GameSystem) == 0xbd0 ? 1 : -1];
+typedef char gs_check_size[BH_LAYOUT32(sizeof(GameSystem) == 0xbd0) ? 1 : -1];
 
 /* gamesys.cpp's globals and other game files' (placeholder names are DAT_<address>). */
 
