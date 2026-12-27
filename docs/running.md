@@ -797,7 +797,7 @@ tools/playgame start --linux --wait --cheats invincible      # the same through 
   whose preferences carry the cheat bits; the PC game never writes them), and the command line. That last one is
   open to the port builds as it was to the original (`tools/playgame start --linux -- ...`), but any argument
   replaces the original's whole default command line (biomain.cpp's `DefaultArgv`: `DFS bionicle.dat`, `mouse`,
-  `fmv`, ...), so `BH_TEST_CHEATS` is the way to use them. The shop's goodies have no invincibility: its string
+  `fmv`, ...; `--level` below passes that line), so `BH_TEST_CHEATS` is the way to use them. The shop's goodies have no invincibility: its string
   ("Invincibility", `SHOP_CHEAT_TITLE7`) is in the game, but shop.cfg comments the entry out and no code reads it.
   The main menu's Extras hold only the credits and a trailer: the PC game has no code entry.
 
@@ -832,6 +832,93 @@ completion id, rank 1: no studs, no canisters), `PlayedZoneUnlockCutscene[1..3]`
 original's own: `MemStateWritePreferences` (0x49b0b0) writes the invert-look setting as a float and
 `MemStateReadPreferences` (0x49b1e0) reads it back as an int (both match the original), so after a load the next
 save turns 1.0 into 1065353216.0; it stays nonzero.
+
+**Straight into a level: the original's `Level NAME` switch** (lvarg1, 2026-12-26). The aids still leave a tester
+walking through the hub to each portal. The original has a developer switch that skips that, and every build keeps
+it as it is: `SetOverrides` (main.cpp) reads `Level NAME` and sets `Game.LevelName` (the level the game starts in,
+otherwise `FrontEnd_Hub`), the flags `AllowSkip` (`GenFlags[0x4e]`) and `QuickStart` (`GenFlags[0x71]`),
+`Game.SkipLanguageSelect`, and `GameDebug.FinalMenus = 0` (nothing reads it). playgame's `--level NAME` (`start`
+and `run`, under Wine and on Linux, with any exe, the original too) passes it with what it needs:
+
+```sh
+tools/playgame run --linux --level Water1 --saves build/scratch/me/saves --route route.txt
+tools/playgame start --linux --wait --level Desert1 --cheats invincible --saves build/scratch/me/saves
+tools/playgame start --wait --exe build/Bionicle.exe --prefix build/scratch/me/prefix --level Water1   # Wine
+```
+
+- **What `--level` passes.** The game gets
+  `_noconsole newstatus path .\ Hints DFS bionicle.dat mouse music cfgc noambsfx stream_ext .wgt Level NAME`,
+  then the caller's own `-- ARGS` if any. The game reads its arguments in order, so the caller's win where they set
+  the same thing (`--level Water1 -- DISPLAYFPS`). A `Level` among them is refused (one level a start). NAME must
+  be one of the game's level names (below): playgame reads bionicle.cfg's list from run/game's bionicle.dat
+  (`tools/datfile.py`'s reader), ignores case, passes the list's spelling, and refuses any other name, on which the
+  game would crash. Where the list can't be read it says so and doesn't check. A level a data mod adds isn't in that
+  list: pass the line above by hand after `--` (quote `.\` for the shell; in zsh don't keep the line in one
+  variable, which zsh passes as one argument).
+- **Why the default line.** `main` (biomain.cpp) uses its `DefaultArgv` only when there are no arguments at all;
+  any argument replaces all of it. The line above is `DefaultArgv` without `fmv attractfmv`, which only add the
+  intro movies before the level; playgame keeps a copy of it, with a comment saying where it comes from.
+  `Level Water1` alone has no `path .\` and no `DFS bionicle.dat`, so `InitHardware` points the
+  file system at the developers' server (`DefaultServerPath`, `\\dev4\drive\projects\bionicle\working\data`)
+  with no archive. Nothing loads: the GUI script `GUI\game_global.gui` and its fonts are missing, and `StartGame`
+  dies on `theGuiMaker->FindFont("default")->qfnt` (the font is NULL, so it reads address 0x44). The original
+  does the same under Wine (a page fault reading 0x44 at 0x48979c, StartGame+0x31c), and so do the MSVC exe
+  (StartGame+0x31c), build-clang's exe (main.cpp:2268) and the Linux build (SIGSEGV at main.cpp:2268, 1 s in).
+  So this is the original's behaviour, and the port doesn't change it.
+- **What it does.** The game goes straight into the level. There is no language screen, no title, no main menu
+  and no save slot: `QuickStart` leaves `Game.QuitFlag3c8` at 0, and that flag is what puts the main menu over the
+  hub. Then come the level's loading, its opening cutscene and play. Under Wine the logo and the Splash art show
+  while the level loads. Escape (the pad's Start) skips a cutscene: with `AllowSkip` set, main.cpp's pad code
+  calls `CutSceneManager::Skip`, which a normal game never does. In play Escape opens the pause menu as always.
+  The level plays normally: the Toa walks, turns, locks on and shoots, Num 0 changes Toa, the HUD (hearts, Toa
+  masks, radar) and the level's hints show, and the pause menu has Resume, Options, Quit and Quit to Windows.
+  Pause > Quit > Quit goes to the hub (`ChangeLevel("FrontEnd_Hub", 2)`, as after any level): the portal room,
+  as a Matoran, with no menu over it.
+- **It loads no save.** The game reads only the slots' code.bin files (their percentages, for a save screen),
+  never a savegame.bin, so it plays with a new profile whatever the save folder holds.
+- **Saves.** Quitting a level writes nothing, and neither does the hub after it. But no slot was chosen at the
+  start, so the first autosave, back in the hub after a completed level, asks for one: the Save Game screen, SLOT 1
+  to 3 and Cancel. **Press Escape there, then Up and Return** ("Do you want to cancel the Save?", Yes): the game
+  goes on in the hub and saves nothing (the pause menu then says "Game Progress : 1%", which is only in memory).
+  Return on a slot asks again first: "Confirm Save?" on an empty slot, "Do you wish to overwrite previous Save?" on
+  a used one (where a second Return answered No and nothing was written). A Yes there writes the run's new profile,
+  with only what this run did, into that slot ("Game Saved", "Autosave will now use Game 1"), over the save that
+  was there. With the aids on, the save goes to the null device, unless the list has `saves`. With your own save
+  folder, don't answer Yes; better, use a copy (`--saves DIR`).
+- **The aids work with it** (`--cheats`, as above). With `finish` the level ends by itself after its opening
+  cutscene: the level-complete screen ("Piraka Bluff Completed", "Unlocked new character Guurahk"; in BigBad
+  "Vezon Unlocked"), then fire goes to the hub, where the zone-unlock cutscenes play and the save screen above
+  comes up.
+
+Tested (lvarg1): under Wine, with a copy of the prefix, `Level Water1` alone crashed the original, the MSVC exe and
+build-clang's exe as described. With the line above (and once with `fmv attractfmv` too, on the original), all three
+went into Water1 (Piraka Bluff) and played, and the original also went into Desert1 (Desert Outpost). There was no
+level-change race: the level is the first one the game loads. The prefix's save folder was unchanged. `--level`
+itself: build-clang's exe under Wine (`start --level Water1`, a copy of the prefix) went into Water1 and played; on
+Linux `run --level Water1` loaded and played Water1, and a session `start --level Desert1 --cheats invincible --
+DISPLAYFPS` gave the game the default line, `Level Desert1` and `DISPLAYFPS` in that order (the FPS box showed, the
+Toa went down to one heart and didn't die); `--level Water5`, `--level water5` and `--level Water1 -- Level Desert1`
+were refused with exit 2 before anything started, and a plain `run --linux` still gave the game no arguments. The
+other tests, on the Linux build with the line above and a private save folder (`--saves`) holding no save or a copy
+of a hub save:
+
+| `Level` | LoadLevel's line | Area name | Toa at the start | Tested |
+|---|---|---|---|---|
+| `Water1` | `slot 9 Water1` | Piraka Bluff | green | play, Num 0, pause, Quit to the hub; Escape skipped the cutscene; `finish` (alone, with the save screen cancelled; `finish,saves` saved into an empty slot, and was refused over a hub save's slot); also under Wine (above) |
+| `water2` | `slot 10 Water2` | Smugglers Cove | white | play, Quit to the hub (the name in lower case) |
+| `Water3` | `slot 11 Water3` | Shattered Wreck | white | play, Quit to the hub (locked in a new game's hub) |
+| `Jungle2` | `slot 22 Jungle2` | Ancient Forest | green | play after a long opening cutscene (about 55 s; Escape skipped what was left); locked in a new game's hub |
+| `Jungle3` | `slot 23 Jungle3` | Forgotten Shrine | green | play, Quit to the hub |
+| `Desert1` | `slot 25 Desert1` | Desert Outpost | gold | play, Quit to the hub; `invincible`; also the original under Wine |
+| `BigBad` | `slot 29 BigBad` | Vezon's Awakening | green, with the other five Toa's masks on the HUD | play (no opening cutscene), Quit to the hub; `finish` ("Vezon Unlocked", then the hub and the save screen, not the outro) |
+
+The names are the `LEVEL` entries of bionicle.cfg's `LEVELSAVAIL Default`, case ignored (`FindLevelSlotByName`),
+in slot order: Intro, Hub, DemoHub, frontend_hub, pirakabeach, Volcano1-4, Water1-4, Stronghold1-4, Mountain1-4,
+Jungle1-4, Desert1-4, BigBad, Bonus1-3, Outro and Credits (slots 0 to 34). Only the ones in the table were tried.
+A name that isn't in the list (`--level` refuses it) crashes the game a few seconds in, the original as well:
+`FindLevelSlotByName` gives -1, game.log says `LoadLevel(slot -1 ?)`, and the background loader reads a NULL
+level's `CharacterMemSize` in `CharacterResidentManager::LoadLevelData` (download.cpp). On Linux that is a SIGSEGV
+at 0x14c, 7 s in; under Wine the original page-faults on the same instruction (0x42998b).
 
 ### The port's log file (`BH_LOG_FILE`, winlog1, 2026-12-25)
 

@@ -2,12 +2,12 @@
 """Interactive headless game session: the game keeps running on its own Xvfb between commands.
 
   tools/playgame start [--exe PATH] [--prefix DIR] [--plugins DIR] [--wait [--detach]] [--sound]
-                       [--timeout MIN] [-- GAME ARGS]
+                       [--timeout MIN] [--level NAME] [-- GAME ARGS]
   tools/playgame start --linux [--exe build-linux/bionicle] [--deps DIR] [--cheats LIST] [...]
                                          the native Linux build (below); then --linux on
                                          every command
   tools/playgame run --linux [--exe EXE] [--timeout SECS] [--out DIR] [--plugins DIR] [--route FILE]
-                       [--saves DIR] [--cheats LIST] [-- GAME ARGS]
+                       [--saves DIR] [--cheats LIST] [--level NAME] [-- GAME ARGS]
                                          one run of the Linux build, no session (below)
   tools/playgame key KEY [HOLD]          press one key, held HOLD seconds (default 0.3)
   tools/playgame keys "K1 K2:HOLD wait:SECS K3 ..." [--gap SECS]
@@ -102,6 +102,23 @@ with BH_REPLAY_RECORD or BH_REPLAY_PLAY set (the game refuses the aids in record
 aids are on the game writes no save (its saves go to the null device), unless LIST has the word saves too
 (invincible,saves): then it writes them as normal, with progress made with the aids, so use saves only with a
 private save folder (--saves DIR).
+
+-- GAME ARGS (start, run): the game's own command line. Any argument replaces the original's whole default one
+(biomain.cpp's DefaultArgv), so a game started with arguments lacks its `path .\\` and `DFS bionicle.dat`, looks for
+its files on the developers' server and dies at start (the original as well), unless the arguments include that line.
+
+--level NAME (start, run; Wine and Linux, every exe, the original too): start the game in a level, past the language
+screen, the title, the menus and the save slots, through the original's developer switch `Level NAME` (main.cpp's
+SetOverrides; docs/running.md, "Test aids"). playgame gives the game the default line (DefaultArgv without its
+`fmv attractfmv`, the intro movies), then `Level NAME`, then the caller's own -- GAME ARGS, which the game reads last,
+so they win where they set the same thing (`--level Water1 -- DISPLAYFPS`); a `Level` among them is refused. NAME
+must be one of bionicle.cfg's list (LEVELSAVAIL Default in run/game's bionicle.dat, as game.log's `LoadLevel(slot N
+NAME)` prints it, case ignored: Water1, Desert1, Jungle3, BigBad, ...): playgame checks it before the start and refuses
+another name, on which the game would crash. A level that a data mod adds needs the line by hand:
+  -- _noconsole newstatus path '.\\' Hints DFS bionicle.dat mouse music cfgc noambsfx stream_ext .wgt Level NAME
+The game then loads no save. Escape skips a cutscene, Pause > Quit goes to the hub, and the first autosave, in the hub
+after a completed level, asks for a slot: Escape, Up, Return cancels it (Yes on a slot would write this run's new
+profile there: use --saves DIR on Linux, a copy of the prefix under Wine).
 
 --wait (start): the supervisor queues for the lock only while its start command waits for it: a start killed or
 interrupted while queued (Ctrl-C, timeout, its shell gone) starts nothing later; it says so in supervisor.log and in
@@ -1085,6 +1102,69 @@ def start_interrupted(sig):
     sys.exit(128 + (sig or signal.SIGHUP))
 
 
+# --level NAME: the game's default command line, as src/game/biomain.cpp's DefaultArgv has it (main uses that only
+# when the game gets no arguments at all; any argument replaces all of it), without the program's name and without
+# "fmv" and "attractfmv" (the intro movies before the level). Without its "path .\" and "DFS bionicle.dat" the game
+# looks for its files on the developers' server and dies at start, the original too (docs/running.md, "Test aids").
+LEVEL_DEFAULT_ARGS = ["_noconsole", "newstatus", "path", ".\\", "Hints", "DFS", "bionicle.dat", "mouse", "music",
+                      "cfgc", "noambsfx", "stream_ext", ".wgt"]
+
+
+def level_names():
+    """The names --level accepts: the LEVEL lines of `LEVELSAVAIL Default` in the game's bionicle.cfg (inside run/game's
+    bionicle.dat, read with tools/datfile.py), the list the game's FindLevelSlotByName looks a name up in, case
+    ignored. None when it can't be read (no check then)."""
+    try:
+        from datfile import read_dat
+        dat = GAME / "bionicle.dat"
+        _, files = read_dat(dat)
+        f = next((f for f in files if f[0].lower() == "bionicle.cfg"), None)
+        if f is None or f[4]:  # missing, or packed (datfile can't unpack)
+            return None
+        with open(dat, "rb") as fh:
+            fh.seek(f[1])
+            text = fh.read(f[2]).decode("latin-1")
+    except Exception:  # noqa: BLE001 (any trouble reading the dat: go on without the check)
+        return None
+    names, inside = [], False
+    for line in text.splitlines():
+        w = line.split(";", 1)[0].split()  # ; starts a comment
+        if not w:
+            continue
+        key = w[0].upper()
+        if key == "LEVELSAVAIL":
+            inside = len(w) > 1 and w[1].lower() == "default"
+        elif key == "ENDLEVELSAVAIL":
+            inside = False
+        elif inside and key == "LEVEL" and len(w) > 1:
+            names.append(w[1])
+    return names or None
+
+
+def apply_level(args):
+    """--level NAME (start, run; lvarg1): the game's arguments become the default command line, the original's
+    developer switch `Level NAME` (main.cpp's SetOverrides: the game starts in that level, past the menus) and then the
+    caller's own (-- ARGS), which the game reads last, so they win where they set the same thing. A second `Level`
+    among the caller's is refused, and so is a name that isn't in bionicle.cfg's list (the game would crash on it)."""
+    name = getattr(args, "level", None)
+    if name is None:
+        return
+    if any(a.lower() == "level" for a in args.game_args):
+        die("--level NAME and a `Level` among the game's arguments (-- ...): give the level once, with --level", 2)
+    names = level_names()
+    if names is None:
+        print(f"--level {name}: bionicle.cfg's level list could not be read from {GAME / 'bionicle.dat'}; "
+              "the name is not checked (a name not in it crashes the game)", file=sys.stderr)
+    else:
+        known = {n.lower(): n for n in names}
+        if name.lower() not in known:
+            die(f"--level {name}: not a level of bionicle.cfg's list (the game would crash on it); the names: "
+                f"{' '.join(names)}", 2)
+        name = known[name.lower()]
+    args.game_args = LEVEL_DEFAULT_ARGS + ["Level", name] + list(args.game_args)
+    print(f"level: the game's arguments are {shlex.join(args.game_args)}")
+
+
 def apply_cheats(args):
     """--cheats LIST: BH_TEST_CHEATS for the game (docs/running.md, "Test aids"); every game environment playgame
     makes starts from os.environ."""
@@ -1843,6 +1923,11 @@ def cmd_stop(args):
     print(describe(load_session()))
 
 
+LEVEL_HELP = ("start in this level, past the menus: the game's default command line and the original's switch "
+              "`Level NAME` before any -- ARGS; NAME one of bionicle.cfg's list, as LoadLevel prints it (Water1, "
+              "Desert1, BigBad, ...; checked before the start)")
+
+
 def parser():
     ap = argparse.ArgumentParser(prog="tools/playgame", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1872,6 +1957,7 @@ def parser():
     p.add_argument("--cheats", metavar="LIST", help="test aids for a port build: BH_TEST_CHEATS=LIST (invincible, "
                    "hero, unlock, alltoa, finish; docs/running.md \"Test aids\"); no saves are written while they are "
                    "on, unless LIST has saves too (only with a private --saves DIR)")
+    p.add_argument("--level", metavar="NAME", help=LEVEL_HELP)
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("run")
     p.add_argument("--exe", help="default: this tree's build-linux/bionicle")
@@ -1892,6 +1978,7 @@ def parser():
     p.add_argument("--route", metavar="FILE", help="drive the run with FILE's playgame commands, one a line (key, "
                    "keys, hold, down, up, mouse, shot, wait, pad; # comments), as in a session; shots go to the run's "
                    "folder; the game is stopped after the last line")
+    p.add_argument("--level", metavar="NAME", help=LEVEL_HELP)
     p.add_argument("game_args", nargs="*")
     p = sub.add_parser("_supervise")
     p.add_argument("--exe", required=True)
@@ -1954,6 +2041,8 @@ def main():
         use_prefix(args.prefix)
     if args.cmd == "_supervise":
         sys.exit(supervise_linux(args) if args.linux else supervise(args))
+    if args.cmd in ("start", "run"):
+        apply_level(args)
     if args.cmd == "start":
         args.wait = args.wait or args.detach
         start_signals()
