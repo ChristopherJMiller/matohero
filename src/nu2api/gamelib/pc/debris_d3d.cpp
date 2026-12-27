@@ -85,9 +85,19 @@ extern "C" void NuRndrFlushPrims(void) {
         debris_nbatches = 0;
         return;
     }
+#ifdef __clang__
+    /* The original copies through `data` whatever the lock returns: where it fails, `data` is the uninitialised
+     * local's garbage. The port builds copy only after a lock that succeeded (and unlock only then); the draw below
+     * is the same either way (docs/linux.md 1.30) */
+    if (SUCCEEDED(debris_vb->Lock(0, debris_nverts * sizeof(DEBRISVTX), &data, 0x2000))) {
+        memcpy(data, debris_verts, debris_nverts * sizeof(DEBRISVTX));
+        debris_vb->Unlock();
+    }
+#else
     debris_vb->Lock(0, debris_nverts * sizeof(DEBRISVTX), &data, 0x2000);
     memcpy(data, debris_verts, debris_nverts * sizeof(DEBRISVTX));
     debris_vb->Unlock();
+#endif
     d3dSetStreamSource(0, debris_vb, 0, sizeof(DEBRISVTX));
     PCSetVertexDeclaration(0x14);
     if (debris_glass_used) {

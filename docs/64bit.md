@@ -833,6 +833,7 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 9d, the display scene converted (`bh_disp_convert`; tools/dispscene.py) | s64k | 39 | 39 | 21 | 6 + 36 | 0 |
 | 9e, the out-of-bounds reads ASan found, fixed in the port builds (linux.md 1.29) | s64k | 39 | 39 | 21 | 6 + 36 | 0 |
 | 9f, the raw-offset ratchet (`tools/scan64.py --check`); the AI system's types in the game files; the shader compiler's and the shader key's description reads, the game pad's word, the cutscene menus by member (rawoff-port 29 to 14, rawview-port 14 to 1, rawoff-macro-port 7 to 0) | typed4 | 39 | 39 | 20 | 6 + 36 | 0 |
+| 9g, the ASan build's drift (a double square root's libm call) and the debris lock checked | drift1 | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -1990,9 +1991,9 @@ undefined-behaviour fix; then an AddressSanitizer build of the i686 Linux build 
 replays (section 7's recipe; the pinned nixpkgs' i386 compiler-rt, its shared runtime). Before the fixes its boot
 reports the first two (on i686 too the display lists no mode, and the hook type reads past the table); with them, over
 the three replays played to their ends and the smoke route, one place more, the original's unchecked vertex-buffer
-lock in `NuRndrFlushPrims`, seen once off the recording (listed in linux.md 1.29, not fixed). The ASan build leaves
-each recording in the player's position (an uninitialised read its layout decides, not looked into); the Linux build
-replays them identically.
+lock in `NuRndrFlushPrims`, seen once off the recording (listed in linux.md 1.29; checked since step 9g). The ASan
+build leaves each recording in the player's position (taken then for an uninitialised read its layout decides; a
+square root, step 9g); the Linux build replays them identically.
 
 **Step 9f, the AI's types in the game files, the description's head by member, and the raw-offset ratchet**
 (typed4, 2026-12-27; the maintainer's decisions of that day: typed member access everywhere, the shader compiler's
@@ -2081,6 +2082,14 @@ What is left in the port builds, none of it a known type's field:
 - rawview-port 1: nulight.h's `NULIGHTSLOT`, whose first 0x94 bytes are the slot's own light data (not a view of
   another type, and pointer-free).
 
+**Step 9g, the ASan build's drift and the debris lock** (drift1, 2026-12-27; [linux.md](linux.md) 1.30). The drift
+was no read: `RayCastCapsule`'s square root of a double, which clang inlines as `sqrtsd` at -O2 but not with
+`-fsanitize=address` (nor at -O0), where it is glibc's x87 `sqrt` at the 24-bit precision D3D9 sets. The port builds
+take it with the instruction, so the ASan build gets the Linux build's values; `NuRndrFlushPrims` copies only after a
+lock that succeeded. With them the ASan build replays pad1 and whub2 identically to their ends, and hub1 to frame
+7841, where its 32-bit address space runs out below a vertex-buffer lock that reports success (linux.md 1.30); with
+ASan's quarantine and fake stack off (section 7) it replays all three identically to their ends, with no report.
+
 ## 6. Risks
 
 - **What the compiler can't see.** Pointers kept in `int` without a cast (memcpy, VARIPTR,
@@ -2165,8 +2174,9 @@ CFLAGS="$F" CXXFLAGS="$F" LDFLAGS="-fsanitize=address -shared-libsan -Wl,-rpath,
   cmake -S . -B build-linux-asan -G Ninja --toolchain cmake/clang-linux-i686.cmake
 ninja -C build-linux-asan -j2
 # then the replays and the smoke route on it, with ASAN_OPTIONS=detect_leaks=0:alloc_dealloc_mismatch=0:
-# halt_on_error=0:log_path=FILE (and ASAN_SYMBOLIZER_PATH, the dev shell's llvm-symbolizer); --after -1 plays a
-# replay to its end past its first difference, which the ASan build has:
+# halt_on_error=0:log_path=FILE (and ASAN_SYMBOLIZER_PATH, the dev shell's llvm-symbolizer); for a replay to its end
+# add quarantine_size_mb=0:detect_stack_use_after_return=0, or the 32-bit address space runs out in hub1 (step 9g;
+# no use-after-free found past the free, then); --after -1 plays a replay on past a first difference:
 tools/replay.py play --linux --run --after -1 --exe build-linux-asan/bionicle tests/replays/hub1.bhr.xz
 tools/smoke_linux.py --exe build-linux-asan/bionicle --wait
 # Step 9d: the display scene's converter on made-up scenes, without game data (i686, and x86_64 if build-linux64 is

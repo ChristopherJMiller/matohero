@@ -51,7 +51,15 @@ float RayCastCapsule(VuVec &Origin, VuVec &Norm, VuVec &C0, VuVec &C1, float Rad
     if ((float)Disc < 0.0f) {
         return -FLT_MAX;
     }
+#ifdef __clang__
+    /* The square root is the instruction (sqrtsd) in every port build. sqrt() with errno is sqrtsd only where
+     * clang inlines it (the Linux build at -O2, for a root of a non-negative number); elsewhere (an ASan build,
+     * -O0) it is glibc's i386 sqrt, the x87's fsqrt under the control word D3D9 sets, 24-bit precision, and the
+     * capsule's times differ in their last bits (docs/linux.md 1.30) */
+    Disc = __builtin_elementwise_sqrt(Disc);
+#else
     Disc = sqrt(Disc);
+#endif
     double f;
     f = 1.0f / a;
     float t1 = (float)((Disc - b) * f);

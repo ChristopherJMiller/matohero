@@ -1336,12 +1336,74 @@ smoke route, ASan reports one place more, and nothing else:
   ASan, at frame 6783, `data` was near 0xffffffff (ASan: `negative-size-param` on the `memcpy`, and its own check then
   ended the process), in the picture-in-picture render (`DebrisRenderToTarget` from `RenderPipWindow`). Seen once,
   in the ASan build only (whose 32-bit address space is the tightest: the shadow alone takes 512 MB), after the
-  replay had left its recording (next item); not fixed: listed, a candidate for a check of the lock's result.
+  replay had left its recording (next item); listed here, checked in the port builds since drift1 (1.30).
 - Not ASan's, but seen with it: the ASan build doesn't replay identically. hub1 leaves its recording at frame 3455,
-  pad1 at 4764, whub2 at 15771, each first in the player's position (`p`, the last bits of x). Its floating point
-  is the same SSE code (`-mfpmath=sse`), so it reads a value its layout decides (ASan fills new heap blocks with
-  0xbe and lays out stack frames otherwise): an uninitialised read somewhere in the player's movement, not looked
-  into. The Linux build replays all three identically.
+  pad1 at 4764, whub2 at 15771, each first in the player's position (`p`, the last bits of x). Taken here for an
+  uninitialised read its layout decides; it is a square root that build compiles otherwise (1.30). The Linux build
+  replays all three identically.
+
+### 1.30 The ASan build's replay drift, and the debris lock (drift1)
+
+The two places 1.29's ASan run left. The maintainer's decisions (2026-12-27, docs/decisions.md): find the drift's
+cause and fix it in the port builds; check the lock's result in the port builds. Both in the original's code, so
+behind `__clang__` seams (the MSVC build unchanged: `tools/gate.py --same-exe`).
+
+- **The drift is a square root, not an uninitialised read.** `RayCastCapsule` (DynoSDK/Toolkit/GeometryFuncs.cpp),
+  the sphere cast against a triangle's edge that `DynoTri::SphereCast` calls, computes its discriminant as a double,
+  and `sqrt(Disc)` is the only square root of a double the game computes with (the others take floats, `sqrtf` or
+  `sqrtss`; `VortexJump`'s level-change log line only prints one). With errno semantics, clang's default on Linux,
+  clang -O2 compiles it to `sqrtsd` and calls glibc's `sqrt` only for a negative argument (to set errno); with
+  `-fsanitize=address` it doesn't (a two-line `sqrt(x) * 3.0` shows it, and `-O0` doesn't either), and every root
+  is glibc's i386 `sqrt`: the x87's `fsqrt`, which rounds to the precision
+  the x87 control word sets, and DXVK's D3D9 device sets that to 24 bits on the game's thread (0x007f during play,
+  as Windows D3D9 does without `D3DCREATE_FPU_PRESERVE`; 1.9). A root with 24 bits where the normal build has 53,
+  so the capsule's time of impact differs in its last bits: in hub1's frame 3455 the nearest triangle's time is
+  0x3df966a6 in the Linux build and 0x3df966a9 in the ASan build, so the slide's remainder, and x. The port builds
+  now take the root with the instruction (`__builtin_elementwise_sqrt`, as `VuVec::Magnitude`'s C does, 64bit.md
+  3.1). The Linux build's values are the same as before (`sqrtsd` for a non-negative argument; a negative one, which
+  gets past the check before it only when it rounds to a float zero, gives the same default NaN from either), so its
+  replays don't change; an ASan or `-O0` build gets the same roots. The clang-cl build compiled it as the Linux build
+  does (`sqrtsd`, the CRT's `_sqrt` for a negative argument). Not undefined behaviour: a result that depends on how a
+  build compiles a library call, of the kind docs/clang.md lists for clang-cl (7.1's `sqrtf`, a CRT call that rounds
+  by the x87 control word). The original takes this root with an inline `fsqrt` under the same 24-bit control word,
+  as it does all its maths; the port builds do theirs in SSE (clang.md), and now this root in every one of them.
+- **How it was found, and what it isn't** (hub1, frame 3455): every local initialised (all files at
+  `-ftrivial-auto-var-init=pattern`, then `=zero`) replays identically, so no stack local the result depends on; an
+  exe linked with the ASan runtime (its allocator, interceptors and shadow) but with no file instrumented replays past
+  3455 identically, and the full ASan build without its fake stack (`detect_stack_use_after_return=0`) still
+  differs, so the instrumented code; instrumenting src/game and src/gameapi, then src/gameapi, then DynoSDK alone
+  still differs (a compiler launcher that adds the ASan flags to the files on a list); `BH_REPLAY_DEBUG` with the
+  player's terrain character added shows everything equal at frame 3454 and only the position apart at 3455; a trace
+  of the player's casts (`TerrainCharacter::Move`, `SimpleTerrCast`, `DynoScene::BionicleCast`,
+  `KdTerrain::EllipseCast`) in both builds has the same rays and triangles, and times of impact an ulp or three apart
+  from frame 3453 on, in the edge (capsule) cases; the two builds' code for `RayCastCapsule` differs in the call.
+  `-fno-math-errno` on the ASan build also replays hub1 identically, but it changes more than the root (`sin` and
+  `cos` of one angle become one `sincos`), so the seam rather than the flag.
+- **An uninitialised read seen on the way** (not fixed: listed). `SimpleTerrCast` (terrchar.cpp) casts into a local
+  `RayResult`, whose `HitNormal` nothing writes when nothing is hit; `DynoScene::BionicleCast` normalises it anyway,
+  and `SimpleTerrCast` stores it in the terrain character's `HitNormal` after each cast (the trace shows the garbage,
+  different in each build). The player doesn't read it. Two AI actions (gameaiscript.cpp, the pincer attack's landing
+  at 5017 and the bounce at 5073) read it when `HitFlags` is set, which a `Move` sets from any of its casts while
+  `HitNormal` is the last one's: a creature on the ground whose move hits something and whose step down then finds no
+  floor would read stack garbage there. `EPoint` is the same, but it is read only after `MinDist` has been set with
+  it. With every local initialised (`-ftrivial-auto-var-init=pattern`) the Linux build replays all three
+  recordings identically, so they don't depend on it.
+- **`NuRndrFlushPrims`** (debris_d3d.cpp, 1.29): under `__clang__` the vertices are copied, and the buffer unlocked,
+  only after a lock that succeeded; the draw after it is unchanged. A failed lock leaves the buffer as it was. But
+  the ASan build's failure is not a failed lock: with the drift fixed, hub1 under ASan replays identically to frame
+  7841 and then stops in the same `memcpy`, inside the check, with `data` 0xffffffff; a run that logged these locks
+  saw none fail (all `D3D_OK`), and stopped at frame 8185 on a fault at 0xa7 in `NuRndrQueueDrawList`'s copy
+  (nurndrq.c, the same unchecked lock and copy). 0xffffffff is `(void *)-1`, `MAP_FAILED`, and 0xa7 that pointer
+  wrapped past the top of the address space: most likely a mapping that failed below D3D9's `Lock` (DXVK 3.2.1 or
+  lavapipe) and was handed on as a pointer, once the ASan process's 32-bit address space runs out (its shadow alone
+  takes 512 MB; 2.1's note on 32-bit D3D9 games). The Linux build has that much more room and never got there in
+  the tests; no HRESULT check can see it. With ASan's quarantine and fake stack off (64bit.md section 7:
+  `quarantine_size_mb=0:detect_stack_use_after_return=0`) the ASan build has the room: it replays all three
+  recordings identically to their ends, and reports nothing.
+
+Checked: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and .data the same, 39 of 39);
+the Linux build replays hub1, pad1 and whub2 identically (9142, 5859 and 21870 frames); `tools/smoke_linux.py` and
+the clang-cl exe's smoke pass; the x86_64 build compiles and links.
 
 ## 2. Options per subsystem
 

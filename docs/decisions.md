@@ -126,6 +126,13 @@ A decision changes only by a new decision: add the new one here with its date, a
   bytes past the end are other data (or unmapped), so the port's behaviour would depend on its layout. *Status:*
   built (s64k): the resolution list, the shader types' order, the creature sounds' copy, and Wine's d3dx box filter
   (bhdx9). [linux.md](linux.md) 1.29, [64bit.md](64bit.md) 5, step 9e.
+- **2026-12-27: the ASan build's replay drift is traced to its cause and fixed there in the port builds, and
+  `NuRndrFlushPrims` checks its vertex-buffer lock in the port builds** (skipping the copy when the lock fails),
+  each behind a seam, documented in linux.md. *Why:* a drift that depends on the build could make real play
+  differ; the unchecked lock writes through an uninitialised pointer when it fails. *Status:* built (drift1): the
+  drift was no read but a square root the ASan build left to glibc's x87 code (`RayCastCapsule`), now the
+  instruction in every port build; the lock's result checked (the ASan build's failure there was its address space
+  running out below a lock that reports success). [linux.md](linux.md) 1.30, [64bit.md](64bit.md) step 9g.
 - **2026-12-27: gdb is in the dev shell** (flake.nix, from the pinned nixpkgs): watchpoints and a heap walk at a
   crash found the x86_64 boot's overflows. *Status:* built (s64i). [64bit.md](64bit.md) 5, step 8.
 - **2026-12-27: the pointer-to-int casts are changed as a class.** The 240 lines the compiler pass listed take
