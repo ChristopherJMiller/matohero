@@ -38,7 +38,7 @@ void Creature::RoodakaMove() {
     VuMtx NewMtx;
 
     DropLegoOnDamage = Invulnerable == 0;
-    ((TargetInfo *)Target)->ForceWeaponReflect = Invulnerable;
+    CREATURE_TARGET(this)->ForceWeaponReflect = Invulnerable;
     if (TERRCHAR(this).CanWalkOnWalls != 0) {
         if (ai_action_pos.x != 0.0f) {
             fJumpStart = ai_action_pos.x;

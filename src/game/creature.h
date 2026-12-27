@@ -19,10 +19,14 @@ extern "C" {
 
 struct TerrainCharacter;
 #ifdef __clang__
-/* The port builds hold the TerrainCharacter itself (TerrCharMem below), and the AI's APIOBJECT and
- * AIPACKET (apiobj, ai). */
+/* The port builds hold the TerrainCharacter itself (TerrCharMem below), the AI's APIOBJECT and AIPACKET
+ * (apiobj, ai), the AILOCATORs, the TargetInfo and the RTLDATA. */
 #include "terrchartype.h"
 #include "ai/aisys/aiobj.h"
+#include "shootable.h" /* TargetInfo (Target) */
+extern "C" {
+#include "rtl/rtl.h" /* RTLDATA (RtlDataMem) */
+}
 /* A member of Creature's placed on FIELD of TYPE, or at OFF, in the union it is in (each in a struct of its
  * own, after that many bytes). */
 #define BH_CREATURE_AT(TYPE, FIELD, DECL) BH_CREATURE_AT_OFF(__builtin_offsetof(TYPE, FIELD), DECL)
@@ -135,7 +139,11 @@ struct HITTARGET {
     /* 0x20 */ VuVec AABBMin;
     /* 0x30 */ VuVec AABBMax;
     /* 0x40 */ VuMtx Mtx;
+#ifdef __clang__
+    /* 0x80 */ TargetInfo Target; /* the type itself in the port builds (HITTARGET_TARGET) */
+#else
     /* 0x80 */ char Target[0x60]; /* TargetInfo */
+#endif
 };
 
 /* What a contact does to its victim (PS2: POIDODAMAGEDATA, 0x14 bytes). */
@@ -463,9 +471,19 @@ struct Creature {
     /* 0x28c */ int ai_n_times_spawned; /* ai.n_times_spawned */
     char pad_290[0x2a0 - 0x290];
 #endif
+#ifdef __clang__
+    /* 0x2a0 */ AILOCATOR AiLocatorMem; /* the type itself in the port builds (CREATURE_LOCATOR): 0x3c bytes on
+                                      * i686, 0x48 on x86_64 (PS2: ailocator) */
+#else
     /* 0x2a0 */ char AiLocatorMem[0x3c]; /* AILOCATOR (PS2: ailocator) */
+#endif
     /* 0x2dc */ void *aispline; /* BIOSPLINE * */
+#ifdef __clang__
+    /* 0x2e0 */ RTLDATA RtlDataMem; /* the type itself in the port builds (CREATURE_RTL): 0x144 bytes on i686,
+                                   * 0x178 on x86_64 (PS2: rtl) */
+#else
     /* 0x2e0 */ char RtlDataMem[0x144]; /* RTLDATA (PS2: rtl) */
+#endif
     /* 0x424 */ int field_424;
     /* 0x428 */ int room_id;
     /* 0x42c */ int on_screen;
@@ -548,7 +566,12 @@ struct Creature {
     /* 0x86c */ short AnimTurn;
     /* 0x86e */ short AnimTurnPrev;
     /* 0x870 */ PushVec PushVel;
+#ifdef __clang__
+    /* 0x880 */ TargetInfo Target; /* the type itself in the port builds (CREATURE_TARGET): 0x58 bytes on i686,
+                                    * 0x90 on x86_64, where cl's 0x60 fit i686 only */
+#else
     /* 0x880 */ char Target[0x60]; /* TargetInfo */
+#endif
     /* 0x8e0 */ VuMtx TargetMtx; /* its translation is at 0x910 */
     /* 0x920 */ HITTARGET *HitTargets;
     /* 0x924 */ COLLIDER *Colliders;
@@ -599,7 +622,11 @@ struct Creature {
     /* 0xdd0 */ VuVec TargVel;
     /* 0xde0 */ void *HiddenNode; /* AIPATHNODE * */
     /* 0xde4 */ Creature *Opponent;
+#ifdef __clang__
+    /* 0xde8 */ AILOCATOR OpponentLastSeenLocatorMem; /* the type itself in the port builds (CREATURE_LASTSEEN) */
+#else
     /* 0xde8 */ char OpponentLastSeenLocatorMem[0x3c]; /* AILOCATOR */
+#endif
     /* 0xe24 */ float OpponentLockTime;
     /* 0xe28 */ float OpponentLOSTime;
     /* 0xe2c */ float AimTime;
@@ -832,6 +859,34 @@ struct Creature {
 #define CREATURE_AI(cr) ((AIPACKET_s *)((char *)(cr) + 0xa8))
 #endif
 
+/* A creature's TargetInfo (a pointer; the player's too, a Creature) and a hit target's: the type itself in the
+ * port builds, cl's char array cast as the original does. */
+#ifdef __clang__
+#define CREATURE_TARGET(cr) (&(cr)->Target)
+#define HITTARGET_TARGET(h) (&(h)->Target)
+#else
+#define CREATURE_TARGET(cr) ((TargetInfo *)(cr)->Target)
+#define HITTARGET_TARGET(h) ((TargetInfo *)(h)->Target)
+#endif
+
+/* A creature's own AILOCATOR (where it spawns) and the one where it saw its opponent last (pointers): the type
+ * itself in the port builds, cl's char array cast as the original does (AILOCATOR is aicreat.h's or aisys.h's). */
+#ifdef __clang__
+#define CREATURE_LOCATOR(cr) (&(cr)->AiLocatorMem)
+#define CREATURE_LASTSEEN(cr) (&(cr)->OpponentLastSeenLocatorMem)
+#else
+#define CREATURE_LOCATOR(cr) ((AILOCATOR *)(cr)->AiLocatorMem)
+#define CREATURE_LASTSEEN(cr) ((AILOCATOR *)(cr)->OpponentLastSeenLocatorMem)
+#endif
+
+/* A creature's lights (RTLDATA, a pointer): the type itself in the port builds, cl's char array cast as the
+ * original does. */
+#ifdef __clang__
+#define CREATURE_RTL(cr) (&(cr)->RtlDataMem)
+#else
+#define CREATURE_RTL(cr) ((RTLDATA *)(cr)->RtlDataMem)
+#endif
+
 /* A creature's TerrainCharacter (a pointer), and its position as a VuVec pointer: the type itself in the
  * port builds, cl's char array cast as the original does. */
 #ifdef __clang__
@@ -927,6 +982,17 @@ typedef char CreatureCheck_ai_facepos[BH_LAYOUT32((int)&((Creature *)0)->ai_face
 typedef char CreatureCheck_ai_flags[BH_LAYOUT32((int)&((Creature *)0)->ai_flags == 0x278) ? 1 : -1];
 typedef char CreatureCheck_ai_abilities[BH_LAYOUT32((int)&((Creature *)0)->ai_abilities == 0x284) ? 1 : -1];
 typedef char CreatureCheck_ai_n_times_spawned[BH_LAYOUT32((int)&((Creature *)0)->ai_n_times_spawned == 0x28c) ? 1 : -1];
+/* The TargetInfo blocks (cl's offsets and sizes; they hold on i686). */
+typedef char CreatureCheck_Target[BH_LAYOUT32((int)&((Creature *)0)->Target == 0x880) ? 1 : -1];
+typedef char HITTARGETCheck_Target[BH_LAYOUT32((int)&((HITTARGET *)0)->Target == 0x80) ? 1 : -1];
+typedef char HITTARGETCheck_size[BH_LAYOUT32(sizeof(HITTARGET) == 0xe0) ? 1 : -1];
+/* The RTLDATA block (cl's offsets; they hold on i686). */
+typedef char CreatureCheck_RtlDataMem[BH_LAYOUT32((int)&((Creature *)0)->RtlDataMem == 0x2e0) ? 1 : -1];
+typedef char CreatureCheck_field_424[BH_LAYOUT32((int)&((Creature *)0)->field_424 == 0x424) ? 1 : -1];
+/* The AILOCATOR blocks (cl's offsets; they hold on i686). */
+typedef char CreatureCheck_aispline[BH_LAYOUT32((int)&((Creature *)0)->aispline == 0x2dc) ? 1 : -1];
+typedef char CreatureCheck_OpponentLastSeenLocatorMem[BH_LAYOUT32((int)&((Creature *)0)->OpponentLastSeenLocatorMem == 0xde8) ? 1 : -1];
+typedef char CreatureCheck_OpponentLockTime[BH_LAYOUT32((int)&((Creature *)0)->OpponentLockTime == 0xe24) ? 1 : -1];
 /* The TerrainCharacter and the player's view of it (cl's offsets; they hold on i686). */
 typedef char CreatureCheck_TerrCharMem[BH_LAYOUT32((int)&((Creature *)0)->TerrCharMem == 0x5e0) ? 1 : -1];
 typedef char CreatureCheck_TerrCharMtx[BH_LAYOUT32((int)&((Creature *)0)->TerrCharMem.Mtx == 0x6a0) ? 1 : -1];

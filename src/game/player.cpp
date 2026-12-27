@@ -1093,8 +1093,8 @@ void FPSPlayer::ProcessRadiusChange(gamepad_s *GPad) {
     }
     NewSeekHalfLife(&Width, DAT_00605974 * DestWidth, CALCPOW_0_5f);
     NewSeekHalfLife(&Height, DAT_00605974 * DestHeight, CALCPOW_0_5f);
-    ((TargetInfo *)Target)->RadiusYScale = Height / Width;
-    TerrChar()->SetRadius(Width, ((TargetInfo *)Target)->RadiusYScale, Radius2DNormal * DAT_00605974);
+    CREATURE_TARGET(this)->RadiusYScale = Height / Width;
+    TerrChar()->SetRadius(Width, CREATURE_TARGET(this)->RadiusYScale, Radius2DNormal * DAT_00605974);
     CamHeight = CamHeight - TerrRadiusOffsetY;
     DestCamOffset.x = CamHeight * TerrChar()->Upwards.x;
     DestCamOffset.y = CamHeight * TerrChar()->Upwards.y;
@@ -2225,8 +2225,8 @@ void FPSPlayer::DropLegoPickups(int Quantity, int ZamorQuantity) {
     memset(&Init, 0, sizeof(Init));
     Init.Mtx = (VuMtx *)&TerrMtx();
     Init.NumRandomLego = Quantity;
-    Init.Radius = ((TargetInfo *)Target)->Radius;
-    Init.RadiusYScale = ((TargetInfo *)Target)->RadiusYScale;
+    Init.Radius = CREATURE_TARGET(this)->Radius;
+    Init.RadiusYScale = CREATURE_TARGET(this)->RadiusYScale;
     Init.BaseTime = 0.8f * TimeTakesToDie;
     Init.InstantCollect = 0;
     Init.ImpScaleXZMin = 0.3f;
@@ -2548,7 +2548,7 @@ void FPSPlayer::Render(int Flags) {
     }
     if (Game.GenFlags[0x3b] != 0) {
         NUVEC P;
-        P = ((AILOCATOR *)AiLocatorMem)->pos;
+        P = CREATURE_LOCATOR(this)->pos;
         DrawDebugPoint((VuVec *)&P, 1.0f, NuRandInt(), 1, 2, 2500.0f);
     }
     DAT_006517c0->SetDefaultComplexShadows();
@@ -2786,7 +2786,7 @@ void FaceInfo::InitOnce() {
 __inline void FPSPlayer::InitRadius() {
     Width = WidthNormal;
     Height = HeightNormal;
-    ((TargetInfo *)Target)->RadiusYScale = HeightNormal / WidthNormal;
+    CREATURE_TARGET(this)->RadiusYScale = HeightNormal / WidthNormal;
     TerrChar()->SetRadius(WidthNormal, HeightNormal / WidthNormal, 0.0f);
 }
 
@@ -2919,8 +2919,8 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         Parent.Type = PARENT_PLAYER;
         ThePickupManager->RemoveMyDynDebris(&Parent);
     }
-    ((TargetInfo *)Target)->Parent.Pntr = this;
-    ((TargetInfo *)Target)->Parent.Type = PARENT_PLAYER;
+    CREATURE_TARGET(this)->Parent.Pntr = this;
+    CREATURE_TARGET(this)->Parent.Type = PARENT_PLAYER;
     ClimbWallModeEnterTimer = 0.0f;
     TerrChar()->Active = 1;
     GlowMode = 0;
@@ -3536,7 +3536,7 @@ void FPSPlayer::ProcessGoldMode(gamepad_s *GamePad) {
         // STRING: BIONICLE 0x5d52a0
         theGuiMaker->ActivateWindow("Hero_Mode", 1);
         // STRING: BIONICLE 0x5d5294
-        SceneMgr->AddShockWave("Goldmode", GetPos(), (TargetInfo *)Target, 0);
+        SceneMgr->AddShockWave("Goldmode", GetPos(), CREATURE_TARGET(this), 0);
         TheDownloadManager->Toy.toyAnmBeginHero();
     }
     if (CanGoGold != 0) {

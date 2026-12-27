@@ -623,7 +623,7 @@ void GenWeapon::ProcessFire() {
         } else {
             ToFi = BulletDef->Range;
             SceneMgr->RayCast(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 6, NULL);
-            TheTargetManager->HitTarget(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 0, (TargetInfo *)DAT_00652cbc->Target, NULL);
+            TheTargetManager->HitTarget(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 0, CREATURE_TARGET(DAT_00652cbc), NULL);
             VuVecAddScale(&HitPos, (VuVec *)&DAT_00652cbc->UseCamMtx.m[3], (VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi);
             Rel.x = HitPos.x - TargetMtx->m[3][0];
             Rel.y = HitPos.y - TargetMtx->m[3][1];
@@ -652,7 +652,7 @@ void GenWeapon::ProcessFire() {
                 if (Slot == 3 && DAT_00652cbc->ZoomState != 0) {
                     Damage = ZoomDamageScale * Damage;
                 }
-                ControlledBullet = TheWeaponManager->FireBullet(WeapAttrib->BulletType, *(VuVec *)&FirePositionMtx.m[3], BaseRayDir, (TargetInfo *)DAT_00652cbc->Target, Target, 0.0f, Damage, 0);
+                ControlledBullet = TheWeaponManager->FireBullet(WeapAttrib->BulletType, *(VuVec *)&FirePositionMtx.m[3], BaseRayDir, CREATURE_TARGET(DAT_00652cbc), Target, 0.0f, Damage, 0);
                 if (ControlledBullet != NULL) {
                     ControlledBulletTime = Game.GlobalTime + 0.5f;
                     ControlledBulletIndx = ControlledBullet->BulletIndx;

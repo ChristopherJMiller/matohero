@@ -5,6 +5,11 @@
  * creaturemgr.cpp): the full types clash with these names. */
 #include "nutypes.h"
 #include "nulist.h"
+#ifdef __clang__
+/* The port builds: the real AIPATHINFO, AILOCATOR, AIPACKET and APIOBJECT (aisys.h's), which creature.h's Creature
+ * holds and AICREATURE's pathinfo is. */
+#include "ai/aisys/aiobj.h"
+#endif
 
 /* The AI system's creature list entry (gameapi/ai/aisys's AICREATURE, 0xa4 bytes; that
  * header can't be included next to the game headers' forward declarations). The PC's has
@@ -14,7 +19,11 @@ struct AICREATURE {
     /* 0x10 */ char scriptname[16];
     /* 0x20 */ NUVEC pos;
     /* 0x2c */ int roty;
+#ifdef __clang__
+    /* 0x30 */ AIPATHINFO pathinfo; /* the type itself in the port builds: 0x18 bytes on i686, 0x20 on x86_64 */
+#else
     /* 0x30 */ char pathinfo[0x18]; /* AIPATHINFO */
+#endif
     /* 0x48 */ int flags;
     /* 0x4c */ unsigned char set;
     char pad_4d;
@@ -39,8 +48,16 @@ struct AICREATURE {
     /* 0x9c */ float maxviewheight;
     /* 0xa0 */ float minviewheight;
 };
+#ifdef __clang__
+/* cl's offsets and size, which hold on i686 (on x86_64 the fields follow AIPATHINFO, as aisys.h's do). */
+typedef char AICREATURECheck_flags[BH_LAYOUT32(__builtin_offsetof(AICREATURE, flags) == 0x48) ? 1 : -1];
+typedef char AICREATURECheck_activate_area[BH_LAYOUT32(__builtin_offsetof(AICREATURE, activate_area) == 0x74) ? 1 : -1];
+typedef char AICREATURECheck_size[BH_LAYOUT32(sizeof(AICREATURE) == 0xa4) ? 1 : -1];
+#endif
 
-/* An AI locator (AILOCATOR, 0x3c bytes): where a creature (re)spawns. */
+#ifndef __clang__
+/* An AI locator (AILOCATOR, 0x3c bytes): where a creature (re)spawns. The port builds have aisys.h's own
+ * (ai/aisys/aiobj.h, below). */
 struct AILOCATOR {
     /* 0x00 */ char name[16];
     /* 0x10 */ NUVEC pos;
@@ -48,6 +65,7 @@ struct AILOCATOR {
     /* 0x20 */ char pathinfo[0x18]; /* AIPATHINFO */
     /* 0x38 */ int pathroty;
 };
+#endif
 
 /* A node of an AI path (AIPATHNODE, 0x58 bytes): what the flying height code reads. */
 struct AIPATHNODE_s {
@@ -73,11 +91,8 @@ struct AIPATH_s {
     /* 0x7c */ AIPATHNODE_s *nodes;
 };
 
-#ifdef __clang__
-/* The port builds: the real AIPATHINFO, AIPACKET and APIOBJECT (aisys.h's), which creature.h's Creature holds. */
-#include "ai/aisys/aiobj.h"
-#else
-/* What a creature keeps of its place on a path (AIPATHINFO, 0x18 bytes). */
+#ifndef __clang__
+/* What a creature keeps of its place on a path (AIPATHINFO, 0x18 bytes; the port builds have aiobj.h's). */
 struct AIPATHINFO_s {
     /* 0x00 */ AIPATH_s *path;
     /* 0x04 */ AIPATHCNX_s *cnx;

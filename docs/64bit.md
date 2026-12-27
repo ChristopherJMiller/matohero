@@ -817,6 +817,7 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 8b, the x86_64 boot through the level manager: the field offsets and carves on its path (scan64 rawaddr-port: 87 to 78) | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
 | 8c, the shader compiler's arenas sized by measurement | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
 | 8d, typed member access in place of the offset maps; `Creature`'s `APIOBJECT` and `AIPACKET` (scan64 rawaddr-port: 78 to 10) | typed1 | 39 | 39 | 21 | 6 + 36 | 0 |
+| 8e, `Creature`'s `TargetInfo`, `AILOCATOR`s and `RTLDATA`, `HITTARGET`'s `TargetInfo` and `AICREATURE`'s `AIPATHINFO` as the types | typed2 | 39 | 39 | 20 | 6 + 36 | 0 |
 | 9a, the display scene counted (none in the data): in place where pointers are 4 bytes, a stop where they are 8 | s64j | 39 | 39 | 21 | 6 + 36 | 0 |
 | 9b, the x86_64 boot: the debris arrays by their elements' size; the pools by element count (`BH_POOL`); the material's fields by `NUMTL_AT` (scan64 rawaddr-port: 78 to 74) | s64j | 39 | 39 | 21 | 6 + 36 | 0 |
 
@@ -1674,8 +1675,8 @@ unrolled), download.cpp and gamesys.cpp (register and stack-slot choice). hub1, 
 
 - Next for x86_64, measured the same way: three more of `Creature`'s char blocks are smaller than their type there,
   `Target` (0x60; `TargetInfo` is 0x58 on i686, 0x90 on x86_64), `AiLocatorMem` (0x3c; `AILOCATOR` 0x48) and
-  `RtlDataMem` (0x144; `RTLDATA` 0x178), so each wants the type itself in the port builds, as `apiobj` and `ai`.
-  rawaddr-port's 10 lines are nu2api's: debris_pc.c's `uv1deb` after its header, nuhgobj.c's `NUPRIMPC` carves,
+  `RtlDataMem` (0x144; `RTLDATA` 0x178), so each wants the type itself in the port builds, as `apiobj` and `ai`
+  (step 8e). rawaddr-port's 10 lines are nu2api's: debris_pc.c's `uv1deb` after its header, nuhgobj.c's `NUPRIMPC` carves,
   nurndritem.cpp's and d3dCalls.cpp's `unknown_1c`/`unknown_34` runs and nushaderobject_pc.cpp's material
   parameters (`mtl + 0x198` to `+ 0x1b0`), in the renderer and the loaders.
 **Step 9a, the display scene: none in the data** (s64j, 2026-12-27). The maintainer's decision of that day gave the
@@ -1762,6 +1763,61 @@ at its shutdown, after the quit.
   neither in scan64's lists; then why the title's 319 draws show nothing (its scene and its GUI both: the shader
   constants, the vertex data or other reads at cl's offsets on the render path); the heap error at shutdown; then
   New Game to the hub (section 5, item 7).
+
+**Step 8e, the rest of `Creature`'s blocks as their types** (typed2, 2026-12-27; step 8d's decisions). In the
+port builds each char array below is the type it holds, as `apiobj` and `ai` are; cl keeps its arrays and its
+layout. On i686 each type is at cl's offset and as big as cl's block (`TargetInfo`'s 0x58 and the 8 bytes of
+alignment before what follows make cl's 0x60), which port-only checks hold. One macro per block gives its
+address: the member in the port builds, cl's cast of the array under cl.
+
+| block | at (cl) | cl's bytes | type | i686 | x86_64 | the address |
+|---|---:|---:|---|---:|---:|---|
+| `Creature::Target` (the player's at 0x890) | 0x880 | 0x60 | `TargetInfo` | 0x58 | 0x90 | `CREATURE_TARGET(cr)` |
+| `HITTARGET::Target` | 0x80 | 0x60 | `TargetInfo` | 0x58 | 0x90 | `HITTARGET_TARGET(h)` |
+| `Creature::AiLocatorMem` | 0x2a0 | 0x3c | `AILOCATOR` | 0x3c | 0x48 | `CREATURE_LOCATOR(cr)` |
+| `Creature::OpponentLastSeenLocatorMem` | 0xde8 | 0x3c | `AILOCATOR` | 0x3c | 0x48 | `CREATURE_LASTSEEN(cr)` |
+| `Creature::RtlDataMem` | 0x2e0 | 0x144 | `RTLDATA` | 0x144 | 0x178 | `CREATURE_RTL(cr)` |
+| aicreat.h's `AICREATURE::pathinfo` | 0x30 | 0x18 | `AIPATHINFO` | 0x18 | 0x20 | the member |
+
+With them `Creature` is 0xf40 bytes on i686 and 0x1170 on x86_64, `FPSPlayer` 0x1fc0 and 0x2300 (its `Target` at
+0x890 and 0xa30), `HITTARGET` 0xe0 and 0x120, and aicreat.h's partial `AICREATURE` 0xa4 and 0xc0, aisys.h's sizes
+on both (it was 0xb8 on x86_64, and creature.cpp and creaturemgr.cpp index `aisys->creatures` with it).
+
+- creature.h includes shootable.h (`TargetInfo`) and rtl/rtl.h in the port builds, as player.h does.
+  `AILOCATOR` moves from aisys.h to ai/aisys/aiobj.h in every build; aicreat.h's partial `AILOCATOR` (its
+  `pathinfo` a char array) is cl's only, and aicreat.h includes aiobj.h at its top in the port builds.
+- About 90 sites in ten files take the macros (creature.cpp, creaturemgr.cpp, creature_roodaka.cpp, cutscn.cpp,
+  gameaiscript.cpp, GenWeapon.cpp, levelmgr.cpp, player.cpp, WeaponArc.cpp, WeaponManager.cpp);
+  `CREATURE_LOCATOR` and `CREATURE_LASTSEEN` were gameaiscript.cpp's.
+- Reads that went around the blocks: `Creature::TargetDamage` compares its aggressor with
+  `CREATURE_TARGET(DAT_00652cbc)`, not `(char *)DAT_00652cbc + 0x890` (every build; cl's code the same), and
+  `FrontEnd::Process` reads the fire target's `Creature` bit and `DamageFnDataParent`, and that creature's `Set`,
+  position and `RadiusOffset.y`, by member in the port builds, where cl keeps `Target[0x24] & 8`, `+ 0x40`,
+  `+ 0x430` and `+ 0x6d0` to `+ 0x734` on a `char *` (scan64 counts none of these: a `char *` plus an offset,
+  no cast).
+- Where the member's form differs from cl's text, cl keeps its own behind `#ifdef __clang__`, by design (cl's
+  member is the char array): creaturemgr.cpp's `CREATURE_TARGET_FLAG` (`AbilityTarget`; cl's `& 0x200` of the
+  word at 0x24), `Creature::ChooseOpponent`'s copy of the opponent's path info (the `AIPATHINFO` member; cl's
+  `PATHINFO24` copy), `Creature::ResetAICreature`'s two path infos (`&respawn_locator->pathinfo`,
+  `&aicreat->pathinfo`; cl's casts) and `FrontEnd::Process`'s three. No seam was needed to keep cl's code:
+  the one typed form cl compiles (`TargetDamage`'s) gives it the same bytes.
+
+The MSVC exe's `.text` and `.data` stay byte-identical (exact 6293 at each of the four steps; syntax64 39). On
+i686 all 590 objects are the same as before, code and data (each type is where cl's block was, at its size,
+and clang compiles the bit-field tests as the byte and word tests they were), so the exe's `.text`, `.rodata`
+and `.data` are too; hub1, pad1 and whub2 stay `IDENTICAL` and smoke_linux passes. The x86_64 build compiles and
+links at each step, and the clang-cl exe (which takes the port's side of every seam) passes the Wine smoke.
+
+- Probed the same way (each block's size on i686 and x86_64 against its type's): no other char array of
+  `Creature`, `FPSPlayer`, `HITTARGET`, `TargetManager` or the weapons holds a known type; `FPSPlayer`'s
+  `pad_f50` (0x190 bytes after its `Creature`) and `pad_1120` (0x40) hold nothing named yet, and the rest are
+  alignment. aicreat.h's other partial AI types keep cl's layout and are wrong on x86_64: `AISYS_s`
+  (`aipathsys`, `ncreatures`, `creatures` behind a 0xc-byte pad, at 0x10, 0x18, 0x20 there where aisys.h's are
+  at 0x18, 0x20, 0x28; `done_reset` behind a 0x1362-byte pad), `AIPATHNODE_s` (`miny`, `maxy`, `appflags` at 0x18, 0x20, 0x29
+  behind a pad, 0x1c, 0x24, 0x2d there, and 0x58 bytes where aisys.h's is 0x70: creature.cpp indexes `nodes[]`
+  with it), and creaturemgr.cpp's `LOSPATHNODE` (`p` at 4 where aisys.h's `AIPATHNODE` has it at 8, the same
+  0x58). `AIPATHCNX_s` (0x2c; aisys.h's is 0x24 on i686 too) is only read through a pointer. They want aisys.h's
+  types in the game files, or more of them in aiobj.h: the next step for the AI on x86_64.
 
 
 ## 6. Risks

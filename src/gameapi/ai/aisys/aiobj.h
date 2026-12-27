@@ -2,9 +2,9 @@
 #define AIOBJ_H
 
 /* gameapi/ai/aisys (PS2: aisys.h): the AI's object (APIOBJECT), its per-creature packet (AIPACKET) with the
- * script processor (AISCRIPTPROCESS), and a place on a path (AIPATHINFO). aisys.h includes this; so do the
- * port builds' creature.h, gameai.h and aicreat.h, where Creature and GameAI hold these types themselves
- * (docs/64bit.md 5, step 8). The other AI types are pointed to by their tags, so a game file's partial
+ * script processor (AISCRIPTPROCESS), a place on a path (AIPATHINFO) and a locator (AILOCATOR). aisys.h
+ * includes this; so do the port builds' creature.h, gameai.h and aicreat.h, where Creature and GameAI hold
+ * these types themselves (docs/64bit.md 5, step 8). The other AI types are pointed to by their tags, so a game file's partial
  * versions of them (aicreat.h) can stand beside it. */
 
 #ifdef __cplusplus
@@ -47,6 +47,16 @@ typedef struct AIPATHINFO_s {
     float dist;
     float width;
 } AIPATHINFO;
+
+/* A named place on a path: where a creature spawns and respawns, or saw its opponent last (Creature holds two
+ * in the port builds). */
+typedef struct AILOCATOR_s {
+    char name[16];
+    NUVEC pos;
+    NUANG roty;
+    AIPATHINFO pathinfo;
+    NUANG pathroty;
+} AILOCATOR;
 
 typedef struct AISCRIPTPROCESSSTACK_s {
     float complexparams[4];

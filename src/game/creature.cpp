@@ -507,7 +507,7 @@ void Creature::Kamikazee() {
         LastTimeTargeted = Game.LevelTime;
     }
     if (!(KAMDAMTIME + LastTimeDamaged >= Game.LevelTime) && !(KAMTARTIME + LastTimeTargeted >= Game.LevelTime)) {
-        if ((Game.LevelTime <= KAMDAMTIME2 + LastTimeDamaged || Game.LevelTime <= KAMTARTIME2 + LastTimeTargeted) && TargetMightBeTargetable((TargetInfo *)Target) != 0) {
+        if ((Game.LevelTime <= KAMDAMTIME2 + LastTimeDamaged || Game.LevelTime <= KAMTARTIME2 + LastTimeTargeted) && TargetMightBeTargetable(CREATURE_TARGET(this)) != 0) {
             return;
         }
         DestroyImmediately = 1;
@@ -536,7 +536,7 @@ void Creature::ProcessHealthGraphic() {
 
     if (Boss == 0 && cdata->IsBoss == 0) {
         if (m_IsPlayer == 0 && ShowHealthTimer != 0.0f) {
-            TheTargetManager->RegisterTargetDamage((TargetInfo *)Target, HealthValue, HealthValue, 0);
+            TheTargetManager->RegisterTargetDamage(CREATURE_TARGET(this), HealthValue, HealthValue, 0);
         }
         if (ShowHealthTimer <= 0.0f) {
             ShowHealthTimer = 0.0f;
@@ -627,7 +627,7 @@ void Creature::UpdateShield() {
         }
         if (ShieldVfxHandle >= 0) {
             if (Opponent != NULL) {
-                float *om = (float *)((TargetInfo *)Opponent->Target)->Mtx;
+                float *om = (float *)CREATURE_TARGET(Opponent)->Mtx;
                 to_opponent = *(VuVec *)(om + 12);
                 to_opponent.x = to_opponent.x - MTXPOS(TargetMtx).x;
                 to_opponent.z = to_opponent.z - MTXPOS(TargetMtx).z;
@@ -677,7 +677,7 @@ void Creature::ProcessAi() {
                     OffPathTime = 0.0f;
                 }
                 TimeSinceLastOnHit = FRAMETIME + TimeSinceLastOnHit;
-                if (DAT_00652cbc->CurrentTargetId == (bh_intptr_t)Target) {
+                if (DAT_00652cbc->CurrentTargetId == (bh_intptr_t)CREATURE_TARGET(this)) {
                     TimeLastTargeted = Game.LevelTime;
                     if (DAT_00652cbc->Attack != 0) {
                         TimeLastShotAt = Game.LevelTime;
@@ -711,11 +711,11 @@ void Creature::ProcessMove() {
         }
     }
     if (Targetable != 0 && (GlassAlpha < 0.5f || DAT_0064dc44 != NULL)) {
-        ((TargetInfo *)Target)->Lockable = 1;
-        ((TargetInfo *)Target)->Targetable = 1;
+        CREATURE_TARGET(this)->Lockable = 1;
+        CREATURE_TARGET(this)->Targetable = 1;
     } else {
-        ((TargetInfo *)Target)->Lockable = 0;
-        ((TargetInfo *)Target)->Targetable = 0;
+        CREATURE_TARGET(this)->Lockable = 0;
+        CREATURE_TARGET(this)->Targetable = 0;
     }
     {
         int inv;
@@ -725,10 +725,10 @@ void Creature::ProcessMove() {
         } else {
             inv = 0;
         }
-        ((TargetInfo *)Target)->ForceWeaponReflect = inv;
+        CREATURE_TARGET(this)->ForceWeaponReflect = inv;
     }
     if (TheTargetManager != NULL && HitTargets == NULL) {
-        TheTargetManager->RegisterTarget((TargetInfo *)Target);
+        TheTargetManager->RegisterTarget(CREATURE_TARGET(this));
     }
     if (theRadar != NULL && NoRadarBlip == 0) {
         theRadar->AddBlip(this);
@@ -1238,7 +1238,7 @@ void Creature::DefaultAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Fla
             Dir.w = 1.0f;
         }
         if (DAT_00652cbc != NULL && DAT_00652cbc->InFrontEnd == 0) {
-            TheWeaponManager->FireBullet(Data->BulletType, FirePos, Dir, (TargetInfo *)Target, NULL, 0.0f, 0.0f, Flags);
+            TheWeaponManager->FireBullet(Data->BulletType, FirePos, Dir, CREATURE_TARGET(this), NULL, 0.0f, 0.0f, Flags);
         }
         FireCount++;
         Info->FireTime = Game.LevelTime + Data->Reload;
@@ -1323,7 +1323,7 @@ void Creature::SweepAttack(ATTACKINFO *Info, CREATUREATTACKDATA *Data, int Flags
         NuVecNorm((NUVEC *)&Dir, (NUVEC *)&Dir);
         Dir.w = 1.0f;
         if (DAT_00652cbc != NULL && DAT_00652cbc->InFrontEnd == 0) {
-            TheWeaponManager->FireBullet(Data->BulletType, FirePos, Dir, (TargetInfo *)Target, NULL, 0.0f, 0.0f, Flags);
+            TheWeaponManager->FireBullet(Data->BulletType, FirePos, Dir, CREATURE_TARGET(this), NULL, 0.0f, 0.0f, Flags);
         }
         FireCount++;
         Info->FireTime = Game.LevelTime + Data->Reload;
@@ -1430,7 +1430,7 @@ void Creature::ProcessPlayer() {
     AiLocatorPos = *(NUVEC *)&TERRCHAR(this).Mtx.m[3][0];
     UpdateApiObject();
     if (TheTargetManager != NULL) {
-        TheTargetManager->RegisterTarget((TargetInfo *)Target);
+        TheTargetManager->RegisterTarget(CREATURE_TARGET(this));
     }
 }
 
@@ -1853,14 +1853,14 @@ void Creature::UpdateHitTargets() {
     for (i = 0; i < cdata->NumSubTargets; i++) {
         if (HitTargets[i].Active != 0 && HitTargets[i].Enabled != 0) {
             HITTARGET *hit = &HitTargets[i];
-            ((TargetInfo *)hit->Target)->Radius = hit->Data->Radius;
-            ((TargetInfo *)hit->Target)->RadiusSqr = ((TargetInfo *)Target)->Radius * ((TargetInfo *)Target)->Radius;
-            ((TargetInfo *)hit->Target)->RadiusYScale = hit->Data->YScale;
+            HITTARGET_TARGET(hit)->Radius = hit->Data->Radius;
+            HITTARGET_TARGET(hit)->RadiusSqr = CREATURE_TARGET(this)->Radius * CREATURE_TARGET(this)->Radius;
+            HITTARGET_TARGET(hit)->RadiusYScale = hit->Data->YScale;
             VuMtxMul(&hit->Mtx, &hit->Mtx, &RenderMtx);
             hit->AABBMin = *(VuVec *)hit->Mtx.m[3] - TERRCHAR(this).RadiusVec;
             hit->AABBMax = TERRCHAR(this).RadiusVec + *(VuVec *)hit->Mtx.m[3];
             if (TheTargetManager != NULL) {
-                TheTargetManager->RegisterTarget((TargetInfo *)hit->Target);
+                TheTargetManager->RegisterTarget(HITTARGET_TARGET(hit));
                 if (0.0f < (float)hit->Data->InitialHealth) {
                     active_hit_count++;
                     active_hit = hit;
@@ -1933,10 +1933,10 @@ VuVec VuVecMtxTransform(VuVec &v, VuMtx &m) {
 void Creature::UpdateConstraction() {
     VuMtx FootMtx;
 
-    if (((TargetInfo *)Target)->AbilityTarget != 0 && cdata->AutoConstractOffPath != 0 && OffPathTime > cdata->AutoConstractTime) {
+    if (CREATURE_TARGET(this)->AbilityTarget != 0 && cdata->AutoConstractOffPath != 0 && OffPathTime > cdata->AutoConstractTime) {
         Constracting = 1;
     }
-    if (((TargetInfo *)Target)->AbilityTarget != 0 && DAT_00652cbc->AbilityTargetInfo == (TargetInfo *)Target) {
+    if (CREATURE_TARGET(this)->AbilityTarget != 0 && DAT_00652cbc->AbilityTargetInfo == CREATURE_TARGET(this)) {
         DAT_006517c0->m_NewHaloOn[0] = 1;
         DAT_006517c0->m_NewHaloScaleX[0] = CreatureHaloX;
         DAT_006517c0->m_NewHaloScaleY[0] = CreatureHaloY;
@@ -2196,12 +2196,20 @@ void Creature::ResetAICreature(AISYS_s *aisys) {
             roty = respawn_locator->roty + 0x8000;
             NuVecRotateY((NUVEC *)&dp, (NUVEC *)&dp, roty);
             NuVecAdd((NUVEC *)&pos, (NUVEC *)&dp, &respawn_locator->pos);
+#ifdef __clang__
+            pathinfo = &respawn_locator->pathinfo; /* the port builds' AILOCATOR is aisys.h's */
+#else
             pathinfo = (AIPATHINFO_s *)respawn_locator->pathinfo;
+#endif
         } else {
             roty = aicreat->roty + 0x8000;
             NuVecRotateY((NUVEC *)&dp, (NUVEC *)&dp, roty);
             NuVecAdd((NUVEC *)&pos, (NUVEC *)&dp, &aicreat->pos);
+#ifdef __clang__
+            pathinfo = &aicreat->pathinfo; /* an AIPATHINFO in the port builds (aicreat.h) */
+#else
             pathinfo = (AIPATHINFO_s *)aicreat->pathinfo;
+#endif
         }
         ResetDynamicCreature(pos, roty, aicreat->scriptname, pathinfo, ai_group, aicreat, 1, aicreat->set);
         if (aicreat->flags & 1) {
@@ -2830,7 +2838,7 @@ extern float DAT_0069a9e0;
 extern float CALCPOW_0_5f;
 extern float CALCPOW_0_2f;
 
-#define RTLD ((RTLDATA *)RtlDataMem)
+#define RTLD CREATURE_RTL(this)
 
 // FUNCTION: BIONICLE 0x40af80
 void Creature::SetShadow(RTLDATA *RtlLights, int always) {
@@ -2898,7 +2906,7 @@ void Creature::Render() {
     int i;
     int j;
 
-    ((TargetInfo *)Target)->NumSubTargets = 0;
+    CREATURE_TARGET(this)->NumSubTargets = 0;
     ContactDamage = NULL;
     if (CharInst != NULL && CutsceneControl == 0) {
         if (Game.LevelTime < DamageFlashTime) {
@@ -3011,7 +3019,7 @@ void Creature::Render() {
         if (ai_locator != NULL) {
             *(NUVEC *)&p = ((AILOCATOR *)ai_locator)->pos;
         } else {
-            *(NUVEC *)&p = ((AILOCATOR *)AiLocatorMem)->pos;
+            *(NUVEC *)&p = CREATURE_LOCATOR(this)->pos;
         }
         col = NuRandInt();
         DrawDebugSphere3(&p, 1.0f, col, 1, 3, 2500.0f);
@@ -3250,8 +3258,8 @@ void Creature::GenerateLegoParts() {
     InitPickups.ImpScaleYMax = 5.0f;
     InitPickups.NumRandomLego = RandomInt(cdata->MinLegoPickups, cdata->MaxLegoPickups);
     InitPickups.BaseTime = DAT_00604a74;
-    InitPickups.Radius = ((TargetInfo *)Target)->Radius;
-    InitPickups.RadiusYScale = ((TargetInfo *)Target)->RadiusYScale;
+    InitPickups.Radius = CREATURE_TARGET(this)->Radius;
+    InitPickups.RadiusYScale = CREATURE_TARGET(this)->RadiusYScale;
     InitPickups.InstantCollect = cdata->InstantCollect;
     if (PickupLocator != NULL) {
         NuMtxCopyInline((NUMTX *)&PickupMtx, &numtx_identity);
@@ -3623,10 +3631,10 @@ void Creature::UpdateAnimState() {
     }
     if (!(TERRCHAR(this).CanWalkOnWalls == 0 && TERRCHAR(this).ClimbWallMode == 0)) {
         TERRCHAR(this).SetRadius(CharInst->terr_r, 1.0f, 0.0f);
-        ((TargetInfo *)Target)->RadiusYScale = 1.0f;
+        CREATURE_TARGET(this)->RadiusYScale = 1.0f;
     } else {
         TERRCHAR(this).SetRadius(CharInst->terr_r, CharInst->terr_sy, 0.0f);
-        ((TargetInfo *)Target)->RadiusYScale = CharInst->terr_sy;
+        CREATURE_TARGET(this)->RadiusYScale = CharInst->terr_sy;
     }
     ApiRadius = CharInst->terr_r;
     ai_mover = default_mover_extra + CharInst->terr_r;
@@ -3896,8 +3904,12 @@ void Creature::ChooseOpponent() {
         } else {
             AimTime = 0.0f;
         }
-        ((AILOCATOR *)OpponentLastSeenLocatorMem)->pos = ((AIPACKET_s *)nearest->ApiAi)->pathpos;
-        *(PATHINFO24 *)((AILOCATOR *)OpponentLastSeenLocatorMem)->pathinfo = *(PATHINFO24 *)&((AIPACKET_s *)nearest->ApiAi)->pathinfo;
+        CREATURE_LASTSEEN(this)->pos = ((AIPACKET_s *)nearest->ApiAi)->pathpos;
+#ifdef __clang__
+        CREATURE_LASTSEEN(this)->pathinfo = ((AIPACKET_s *)nearest->ApiAi)->pathinfo;
+#else
+        *(PATHINFO24 *)CREATURE_LASTSEEN(this)->pathinfo = *(PATHINFO24 *)&((AIPACKET_s *)nearest->ApiAi)->pathinfo;
+#endif
         return;
     }
     theCreatureManager->SetAttackStatus(this, 0);
@@ -4038,11 +4050,11 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
             }
         }
         if (MaxHealth != 0 && m_IsPlayer == 0 && Boss == 0) {
-            TheTargetManager->RegisterTargetDamage((TargetInfo *)Target, (float)LastHealth / (float)MaxHealth, (float)Health / (float)MaxHealth, 0);
+            TheTargetManager->RegisterTargetDamage(CREATURE_TARGET(this), (float)LastHealth / (float)MaxHealth, (float)Health / (float)MaxHealth, 0);
         }
-        if (LastHitBy != NULL && LastHitBy->MaxHealth != 0 && m_IsPlayer != 0 && LastHitBy->Boss == 0 && NuCameraClipTestSphere((NUVEC *)((VuVec *)((TargetInfo *)LastHitBy->Target)->Mtx->m[3]), ((TargetInfo *)LastHitBy->Target)->Radius, &numtx_identity) == 0) {
+        if (LastHitBy != NULL && LastHitBy->MaxHealth != 0 && m_IsPlayer != 0 && LastHitBy->Boss == 0 && NuCameraClipTestSphere((NUVEC *)((VuVec *)CREATURE_TARGET(LastHitBy)->Mtx->m[3]), CREATURE_TARGET(LastHitBy)->Radius, &numtx_identity) == 0) {
             mul = (float)LastHitBy->Health / (float)LastHitBy->MaxHealth;
-            TheTargetManager->RegisterTargetDamage((TargetInfo *)LastHitBy->Target, mul, mul, 0);
+            TheTargetManager->RegisterTargetDamage(CREATURE_TARGET(LastHitBy), mul, mul, 0);
         }
         if (DeadThisFrame != 0) {
             /* The original loads this->cdata after the call (0x409659 call, 0x40965e mov ecx,[esi+0x20]);
@@ -4107,7 +4119,7 @@ void Creature::TargetDamage(int Damage, int DamageType, int HitLocation, TargetI
     DYNAMICPICKUPINIT InitPickups;
     int iDropAmt;
 
-    if (m_IsPlayer == 0 || (char *)Aggressor != (char *)DAT_00652cbc + 0x890) {
+    if (m_IsPlayer == 0 || Aggressor != CREATURE_TARGET(DAT_00652cbc)) {
         if (Game.GenFlags[0x92] != 0 && m_IsPlayer == 0) {
             Damage = Damage * 4;
         }
@@ -4125,8 +4137,8 @@ void Creature::TargetDamage(int Damage, int DamageType, int HitLocation, TargetI
             memset(&InitPickups, 0, sizeof(InitPickups));
             InitPickups.Mtx = (VuMtx *)&TERRCHAR(this).Mtx;
             InitPickups.NumRandomLego = iDropAmt;
-            InitPickups.Radius = ((TargetInfo *)Target)->Radius;
-            InitPickups.RadiusYScale = ((TargetInfo *)Target)->RadiusYScale;
+            InitPickups.Radius = CREATURE_TARGET(this)->Radius;
+            InitPickups.RadiusYScale = CREATURE_TARGET(this)->RadiusYScale;
             InitPickups.BaseTime = DAT_00604a74;
             InitPickups.ImpScaleXZMin = 2.0f;
             InitPickups.ImpScaleXZMax = 4.0f;
@@ -4148,7 +4160,7 @@ void Creature::HitTargetDamage(HITTARGET *Hit, int Damage, int DamageType, int H
     if (Hit->Enabled == 0) {
         return;
     }
-    if (m_IsPlayer != 0 && (char *)Aggressor == (char *)DAT_00652cbc + 0x890) {
+    if (m_IsPlayer != 0 && Aggressor == CREATURE_TARGET(DAT_00652cbc)) {
         return;
     }
     if (Damage > Hit->Data->MaxShotDamage) {
@@ -4269,7 +4281,7 @@ Creature::Creature(int id, int isplayer) {
         }
     }
     ai_abilities = cdata->ABILITIES;
-    rtlResetEx((RTLDATA *)RtlDataMem, 1);
+    rtlResetEx(CREATURE_RTL(this), 1);
     RootAnimState[0] = -1;
     RootAnimState[1] = -1;
     DeathFallMode = -1;
@@ -4295,30 +4307,30 @@ Creature::Creature(int id, int isplayer) {
     LookJoints[3].Owner = this;
     LookJoints[3].Data = &cdata->LookJoints[3];
     TargVel = *(VuVec *)&v000;
-    ((TargetInfo *)Target)->Velocity = &TargVel;
-    ((TargetInfo *)Target)->Radius = 1.0f;
-    ((TargetInfo *)Target)->RadiusSqr = 1.0f;
-    ((TargetInfo *)Target)->RadiusYScale = 1.0f;
-    ((TargetInfo *)Target)->Creature = (isplayer == 0);
+    CREATURE_TARGET(this)->Velocity = &TargVel;
+    CREATURE_TARGET(this)->Radius = 1.0f;
+    CREATURE_TARGET(this)->RadiusSqr = 1.0f;
+    CREATURE_TARGET(this)->RadiusYScale = 1.0f;
+    CREATURE_TARGET(this)->Creature = (isplayer == 0);
     if (cdata->TARGETHEIGHT == 0.0f) {
-        ((TargetInfo *)Target)->Mtx = (VuMtx *)&TERRCHAR(this).Mtx;
+        CREATURE_TARGET(this)->Mtx = (VuMtx *)&TERRCHAR(this).Mtx;
     } else {
-        ((TargetInfo *)Target)->Mtx = &TargetMtx;
+        CREATURE_TARGET(this)->Mtx = &TargetMtx;
     }
-    ((TargetInfo *)Target)->Min = (VuVec *)&AABBMin;
-    ((TargetInfo *)Target)->Max = (VuVec *)&AABBMax;
-    ((TargetInfo *)Target)->Lockable = 1;
-    ((TargetInfo *)Target)->Targetable = 1;
-    ((TargetInfo *)Target)->HighPriority = 1;
-    ((TargetInfo *)Target)->DamageFn = Creature::TargetDamageCallback;
-    ((TargetInfo *)Target)->DamageFnDataParent = this;
-    ((TargetInfo *)Target)->type = 1;
-    ((TargetInfo *)Target)->AbilityTarget = cdata->AbilityTarget;
+    CREATURE_TARGET(this)->Min = (VuVec *)&AABBMin;
+    CREATURE_TARGET(this)->Max = (VuVec *)&AABBMax;
+    CREATURE_TARGET(this)->Lockable = 1;
+    CREATURE_TARGET(this)->Targetable = 1;
+    CREATURE_TARGET(this)->HighPriority = 1;
+    CREATURE_TARGET(this)->DamageFn = Creature::TargetDamageCallback;
+    CREATURE_TARGET(this)->DamageFnDataParent = this;
+    CREATURE_TARGET(this)->type = 1;
+    CREATURE_TARGET(this)->AbilityTarget = cdata->AbilityTarget;
     if (0 != cdata->AbilityTarget) {
-        ((TargetInfo *)Target)->Lockable = 0;
-        ((TargetInfo *)Target)->LowPriority = 1;
-        ((TargetInfo *)Target)->Critter = 1;
-        ((TargetInfo *)Target)->MaxTargetRange = 20.0f;
+        CREATURE_TARGET(this)->Lockable = 0;
+        CREATURE_TARGET(this)->LowPriority = 1;
+        CREATURE_TARGET(this)->Critter = 1;
+        CREATURE_TARGET(this)->MaxTargetRange = 20.0f;
     }
     if (cdata->SubTargets != NULL) {
         HitTargets = HitTargetBuffer;
@@ -4329,19 +4341,19 @@ Creature::Creature(int id, int isplayer) {
             HitTargets[i].Health = cdata->SubTargets[i].InitialHealth;
             HitTargets[i].Enabled = 1;
             HitTargets[i].FlashTime = 0.0f;
-            ((TargetInfo *)HitTargets[i].Target)->Radius = cdata->SubTargets[i].Radius;
-            ((TargetInfo *)HitTargets[i].Target)->RadiusSqr = ((TargetInfo *)Target)->Radius * ((TargetInfo *)Target)->Radius;
-            ((TargetInfo *)HitTargets[i].Target)->RadiusYScale = cdata->SubTargets[0].YScale;
-            ((TargetInfo *)HitTargets[i].Target)->Creature = 1;
-            ((TargetInfo *)HitTargets[i].Target)->Mtx = &HitTargets[i].Mtx;
-            ((TargetInfo *)HitTargets[i].Target)->Min = &HitTargets[i].AABBMin;
-            ((TargetInfo *)HitTargets[i].Target)->Max = &HitTargets[i].AABBMax;
-            ((TargetInfo *)HitTargets[i].Target)->Lockable = 1;
-            ((TargetInfo *)HitTargets[i].Target)->Targetable = 1;
-            ((TargetInfo *)HitTargets[i].Target)->HighPriority = 1;
-            ((TargetInfo *)HitTargets[i].Target)->DamageFn = Creature::HitTargetDamageCallback;
-            ((TargetInfo *)HitTargets[i].Target)->DamageFnDataParent = &HitTargets[i];
-            ((TargetInfo *)HitTargets[i].Target)->type = 5;
+            HITTARGET_TARGET(&HitTargets[i])->Radius = cdata->SubTargets[i].Radius;
+            HITTARGET_TARGET(&HitTargets[i])->RadiusSqr = CREATURE_TARGET(this)->Radius * CREATURE_TARGET(this)->Radius;
+            HITTARGET_TARGET(&HitTargets[i])->RadiusYScale = cdata->SubTargets[0].YScale;
+            HITTARGET_TARGET(&HitTargets[i])->Creature = 1;
+            HITTARGET_TARGET(&HitTargets[i])->Mtx = &HitTargets[i].Mtx;
+            HITTARGET_TARGET(&HitTargets[i])->Min = &HitTargets[i].AABBMin;
+            HITTARGET_TARGET(&HitTargets[i])->Max = &HitTargets[i].AABBMax;
+            HITTARGET_TARGET(&HitTargets[i])->Lockable = 1;
+            HITTARGET_TARGET(&HitTargets[i])->Targetable = 1;
+            HITTARGET_TARGET(&HitTargets[i])->HighPriority = 1;
+            HITTARGET_TARGET(&HitTargets[i])->DamageFn = Creature::HitTargetDamageCallback;
+            HITTARGET_TARGET(&HitTargets[i])->DamageFnDataParent = &HitTargets[i];
+            HITTARGET_TARGET(&HitTargets[i])->type = 5;
         }
     }
     if (cdata->ColliderData != NULL) {
@@ -4355,8 +4367,8 @@ Creature::Creature(int id, int isplayer) {
         }
     }
     if (isplayer != 0) {
-        ((TargetInfo *)Target)->LowPriority = 1;
-        ((TargetInfo *)Target)->type = 2;
+        CREATURE_TARGET(this)->LowPriority = 1;
+        CREATURE_TARGET(this)->type = 2;
     }
     /* HEALTH read before the flag-word stores, and DropLegoOnDamage read before Magnetised is cleared, as the original
      * (0x40f460-0x40f4b0: Magnetised is cleared in the one store after that read). */

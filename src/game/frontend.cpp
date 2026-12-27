@@ -3226,9 +3226,17 @@ void UnlockRoomStuff::Process(gamepad_s *GamePad) {
 
 // FUNCTION: BIONICLE 0x439510
 void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
+#ifdef __clang__
+    /* The fire target and its creature by member in the port builds; cl reads them at its offsets (the
+     * TargetInfo's Creature bit and DamageFnDataParent, the creature's Set, position and RadiusOffset.y). */
+    Creature *Creat;
+    int i;
+    TargetInfo *Target;
+#else
     char *Creat;
     int i;
     char *Target;
+#endif
     float X;
     float Y;
     VuVec Loc;
@@ -3321,21 +3329,36 @@ void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
     } else if (MapRoom.Active == 0 && MapRoom.NewLevelSelectWindowA != NULL && MapRoom.NewLevelSelectWindowA->active) {
         MapRoom.NewLevelSelectWindowA->Activate(0);
     }
+#ifdef __clang__
+    Target = (TargetInfo *)DAT_00652cbc->FireTargetId;
+    if (Target != NULL) {
+        if (Target->Creature) {
+            Creat = (Creature *)Target->DamageFnDataParent;
+            SelCreatSet = Creat->Set;
+#else
     Target = (char *)DAT_00652cbc->FireTargetId;
     if (Target != NULL) {
         if ((Target[0x24] & 8) != 0) {
             Creat = *(char **)(Target + 0x40);
             SelCreatSet = *(int *)(Creat + 0x430);
+#endif
             // The original keeps the window in ebx across Func_405800 (0x43978d-0x4397b2), so it is read once.
             GUIWindow *win = CreatNameWin;
             if (win != NULL) {
                 if (!win->active && !TheFrontEnd->ShopRoom.bActive && theCutSceneManager != NULL && theCutSceneManager->Func_405800() == 0) {
                     win->Activate(1);
                 }
+#ifdef __clang__
+                Loc.y = CREATURE_TERRPOS(Creat)->y + Creat->TerrRadiusOffsetY;
+                Loc.x = CREATURE_TERRPOS(Creat)->x;
+                Loc.z = CREATURE_TERRPOS(Creat)->z;
+                Loc.w = CREATURE_TERRPOS(Creat)->w;
+#else
                 Loc.y = *(float *)(Creat + 0x6d4) + *(float *)(Creat + 0x734);
                 Loc.x = *(float *)(Creat + 0x6d0);
                 Loc.z = *(float *)(Creat + 0x6d8);
                 Loc.w = *(float *)(Creat + 0x6dc);
+#endif
                 TheTargetManager->GenerateTargetScreenCoordsFromLoc(&Loc, &DAT_00652cbc->UseCamMtx, &X, &Y);
                 CreatNameWin->SetCurrentPos(X, Y);
             }

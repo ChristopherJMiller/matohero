@@ -194,7 +194,7 @@ static float Condition_NumShotsFired(AISYS *aisys, AISCRIPTPROCESS *processor, A
 // FUNCTION: BIONICLE 0x43ccd0
 static float Condition_AutoTargetedByPlayer(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     if (ai != NULL && ai->apiobj != NULL && DAT_00652cbc != NULL) {
-        if (DAT_00652cbc->UseTargetId == (bh_intptr_t)AI_CREATURE(ai)->Target) {
+        if (DAT_00652cbc->UseTargetId == (bh_intptr_t)CREATURE_TARGET(AI_CREATURE(ai))) {
             return 1.0f;
         }
     }
@@ -204,7 +204,7 @@ static float Condition_AutoTargetedByPlayer(AISYS *aisys, AISCRIPTPROCESS *proce
 // FUNCTION: BIONICLE 0x43cd10
 static float Condition_TargetedByPlayer(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     if (ai != NULL && ai->apiobj != NULL && DAT_00652cbc != NULL) {
-        if (DAT_00652cbc->CurrentTargetId == (bh_intptr_t)AI_CREATURE(ai)->Target) {
+        if (DAT_00652cbc->CurrentTargetId == (bh_intptr_t)CREATURE_TARGET(AI_CREATURE(ai))) {
             return 1.0f;
         }
     }
@@ -214,7 +214,7 @@ static float Condition_TargetedByPlayer(AISYS *aisys, AISCRIPTPROCESS *processor
 // FUNCTION: BIONICLE 0x43cd50
 static float Condition_ShotAtByPlayer(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     if (ai != NULL && ai->apiobj != NULL && DAT_00652cbc != NULL) {
-        if (DAT_00652cbc->UseTargetId == (bh_intptr_t)AI_CREATURE(ai)->Target && DAT_00652cbc->Attack != 0) {
+        if (DAT_00652cbc->UseTargetId == (bh_intptr_t)CREATURE_TARGET(AI_CREATURE(ai)) && DAT_00652cbc->Attack != 0) {
             return 1.0f;
         }
     }
@@ -1116,9 +1116,9 @@ GAMEACT(SetLockable) {
         cr = AI_CREATURE(ai);
         if (cr != NULL && init && nparams > 0) {
             if (AIParamToFloatEx(ai, processor, params[0]) == 0.0f) {
-                ((TargetInfo *)cr->Target)->Lockable = 0;
+                CREATURE_TARGET(cr)->Lockable = 0;
             } else {
-                ((TargetInfo *)cr->Target)->Lockable = 1;
+                CREATURE_TARGET(cr)->Lockable = 1;
             }
         }
         return 1;
@@ -1824,7 +1824,7 @@ GAMEACT(SetHitTargetHealth) {
             hit->Health = health;
         }
         if (show_damage) {
-            TheTargetManager->RegisterTargetDamage((TargetInfo *)hit->Target, (float)previous_health / (float)hit->Data->InitialHealth,
+            TheTargetManager->RegisterTargetDamage(HITTARGET_TARGET(hit), (float)previous_health / (float)hit->Data->InitialHealth,
                                                    (float)health / (float)hit->Data->InitialHealth, 0);
         }
     }
@@ -3193,7 +3193,7 @@ GAMEACT(SetHealth) {
         pObj->MaxHealth = iVal;
     }
     if (!iNoDisplay && !pObj->Boss) {
-        TheTargetManager->RegisterTargetDamage((TargetInfo *)pObj->Target, (float)iPrevVal / (float)pObj->MaxHealth, (float)iVal / (float)pObj->MaxHealth, 0);
+        TheTargetManager->RegisterTargetDamage(CREATURE_TARGET(pObj), (float)iPrevVal / (float)pObj->MaxHealth, (float)iVal / (float)pObj->MaxHealth, 0);
     }
     if (pObj->Health == 0) {
         CREATURE_APIOBJ(pObj)->dead = 1;
@@ -4609,8 +4609,6 @@ GAMEACT(FollowSpline3d) {
 /* The locator at an opponent's position in view (PS2: static SetLocatorInFov). */
 int SetLocatorInFov(AISYS *aisys, NUVEC *origin, NUVEC *dir, float minrange, float maxrange, int fov, NUVEC *pathpos, AIPATHINFO *pathinfo);
 
-#define CREATURE_LOCATOR(cr) ((AILOCATOR *)(cr)->AiLocatorMem)
-#define CREATURE_LASTSEEN(cr) ((AILOCATOR *)(cr)->OpponentLastSeenLocatorMem)
 
 // FUNCTION: BIONICLE 0x443ff0
 GAMEACT(SetLocator) {
@@ -4783,7 +4781,7 @@ GAMEACT(JumpAttack) {
         }
     } else {
         if (cr->JumpFlag && cr->Opponent != NULL && cr->Opponent == cr->LastTouched) {
-            cr->LastTouched->GenericDamage(cr->cdata->ChargeAttack.Damage, 0, (TargetInfo *)cr->Target, NULL, 0);
+            cr->LastTouched->GenericDamage(cr->cdata->ChargeAttack.Damage, 0, CREATURE_TARGET(cr), NULL, 0);
             Game.CameraShake = Game.CameraShake + cr->cdata->ChargeAttack.Shake;
             finished = 1;
         }

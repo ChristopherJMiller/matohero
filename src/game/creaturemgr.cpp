@@ -768,7 +768,7 @@ void CreatureManager::RemoveCreature(Creature *cr) {
         m_LOSTable[i] &= mask;
     }
     m_LOSTable[cr->m_id] = 0;
-    Game.RemoveDependancies(1, (bh_intptr_t)cr->Target);
+    Game.RemoveDependancies(1, (bh_intptr_t)CREATURE_TARGET(cr));
     Game.RemoveDependancies(2, (bh_intptr_t)cr);
     for (other = m_Creatures.head; other != NULL; other = other->next) {
         if (other != cr) {
@@ -842,7 +842,12 @@ int NumCreatures;
 // GLOBAL: BIONICLE 0x648c24
 int NumTargetFlagCreatures;
 
+/* The creature's TargetInfo's AbilityTarget bit (0x200 of the word at 0x24): by member in the port builds. */
+#ifdef __clang__
+#define CREATURE_TARGET_FLAG(cr) (CREATURE_TARGET(cr)->AbilityTarget)
+#else
 #define CREATURE_TARGET_FLAG(cr) (*(unsigned int *)((cr)->Target + 0x24) & 0x200)
+#endif
 
 /* The creature set accessors ManageAICreatures has expanded in place (PS2: CreatureManager's
  * inline CreatureSet_*; out-of-range sets read as 0). */

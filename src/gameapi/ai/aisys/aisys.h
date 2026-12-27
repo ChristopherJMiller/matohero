@@ -158,14 +158,6 @@ typedef struct AIPATHSYS_s {
 } AIPATHSYS;
 
 
-typedef struct AILOCATOR_s {
-    char name[16];
-    NUVEC pos;
-    NUANG roty;
-    AIPATHINFO pathinfo;
-    NUANG pathroty;
-} AILOCATOR;
-
 typedef struct AIAREA_s {
     char name[16];
     NUVEC pos;

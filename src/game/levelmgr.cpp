@@ -7232,7 +7232,7 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
     }
 done:
     if (seg->ShockwaveName != NULL) {
-        SceneMgr->AddShockWave(seg->ShockwaveName, DAT_00652cbc->GetPos(), (TargetInfo *)DAT_00652cbc->Target, 0);
+        SceneMgr->AddShockWave(seg->ShockwaveName, DAT_00652cbc->GetPos(), CREATURE_TARGET(DAT_00652cbc), 0);
     }
     if (seg->ShockwaveVFX != NULL) {
         VFX_TriggerByName(seg->ShockwaveVFX, (NUMTX *)&seg->TriggerMtx);
@@ -7240,7 +7240,7 @@ done:
     if ((seg->SegColour == 7 || seg->SegColour == 15) && seg->NoGoldShockwave == 0 && seg->Automatic == 0) {
         if (seg->ShockwaveName == NULL) {
             // STRING: BIONICLE 0x5d3ce0
-            SceneMgr->AddShockWave("Goldwave", DAT_00652cbc->GetPos(), (TargetInfo *)DAT_00652cbc->Target, 0);
+            SceneMgr->AddShockWave("Goldwave", DAT_00652cbc->GetPos(), CREATURE_TARGET(DAT_00652cbc), 0);
         }
         if (seg->ShockwaveVFX == NULL) {
             // STRING: BIONICLE 0x5d3cd0

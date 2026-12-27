@@ -1823,8 +1823,8 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
                 p->c->ApiPos = *(NUVEC *)&wm.m[3][0];
                 NuMtxCopy((NUMTX *)&CREATURE_TERRCHAR(p->c)->Mtx, (NUMTX *)&wm);
                 p->c->CutsceneControl = 1;
-                rtlApplySetScale(DAT_006517c0->rtl, (RTLDATA *)p->c->RtlDataMem, (NUVEC *)&wm.m[3][0], NULL, -1, 1.0f);
-                rtlSetLights((RTLDATA *)p->c->RtlDataMem);
+                rtlApplySetScale(DAT_006517c0->rtl, CREATURE_RTL(p->c), (NUVEC *)&wm.m[3][0], NULL, -1, 1.0f);
+                rtlSetLights(CREATURE_RTL(p->c));
             } else {
                 if (p->warned_no_ai == 0) {
                     p->warned_no_ai = 1;

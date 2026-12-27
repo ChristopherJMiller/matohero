@@ -502,7 +502,7 @@ void WaterWeaponArc::Trigger(VuVec &rSource, VuVec &rDir, bulletdef_s *bullet, T
     if (bullet == NULL) {
         return;
     }
-    if (Owner == (TargetInfo *)DAT_00652cbc->Target) {
+    if (Owner == CREATURE_TARGET(DAT_00652cbc)) {
         ((void (*)(NUPAD *, int, int, float, int))NuEmptyFolded)(jpad[0], 0, (int)(DAT_00652cbc->RecoilScale * 96.0f), 0.05f, 0);
     }
     for (i = 0; i < 8; i++) {
@@ -534,7 +534,7 @@ void WaterWeaponArc::Trigger(VuVec &rSource, VuVec &rDir, bulletdef_s *bullet, T
         } else if (!bFound) {
             goto set;
         }
-        if (Owner == (TargetInfo *)DAT_00652cbc->Target) {
+        if (Owner == CREATURE_TARGET(DAT_00652cbc)) {
             ((void (*)(NUPAD *, float, int, int, int))NuEmptyFolded)(jpad[0], 0.1f, 0, 0, 0);
         }
         m_Arc[iArc].m_NewArc = 1;
