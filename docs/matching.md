@@ -4383,6 +4383,38 @@ exact; `tools/permute.py` automates some of them.
       constant-address stores that the original keeps (NuShaderObjectKeyGenerate3).
     - **Constant folding of a stored zero drops real adds** where the original keeps the zero in a copied temporary
       (RenderCapsule: a by-value inline setting x, y, z only restores them).
+  - **Round 84 (2026-12-26).** Two Fable workers on 24 functions that counted as effective in round 82 and stopped
+    when the counting check was made sound (2026-12-23; relocsafe's reason for each was the starting point): 13
+    count again (11 exact, 2 effective and proven), exact 6282 -> 6293. One behaviour fix (VuVecSplinePoint
+    multiplies V2 by TLocal * TLocal from its float slot, 0x4a3935-0x4a3939). Chris accepted one new form: a dead
+    initialiser whose only effect is a commutative operand order the original shows (NuHeapFree's `prev = NULL`).
+    Three check extensions they found (callee-saved registers at a direct call, a load hoisted over a branch,
+    relocsafe's call-graph decoding) went to a separate unit, with an audit before anything counts.
+    - **Commutative operand order follows first definition:** for an int add, `lea` or x87 add, MSVC puts the
+      variable first defined later in the function first, whatever the operand order or declaration order in the
+      source (edrtlDrawFogInfo, NuHeapFree, GUIText::Draw, NuLstCreateBuff). This explains round 70's "operand order
+      is canonicalised": the lever is the PS2's initialisation order (y = 0x200 before NuQFntHeight).
+    - **A float variable used earlier in the function is the memory operand of a product; a fresh one (an inline's
+      parameter, a new local) is loaded first and forwarded.** `fstp [s]; fmul [s]` then `fld v.y; fmul [s]` is a
+      function-level scale variable with an earlier use; `fst [s]; fmulp st(1)` then `fld [s]; fmul v.y` is the
+      inline's parameter. It is also a rounding point (VuVecSplinePoint).
+    - **A tail whose registers break its arm's pattern but equal the other arm's copy** is one statement after the
+      if/else, copied before each ret (BinkTexturesSetStates). **The inverse:** where the PS2 repeats a tail per
+      branch, write it per branch; MSVC merges the copies and the arms allocate as the original
+      (eduicbProcessSlider). A common statement after an if/else whose arms return early, written in each arm,
+      moves a callee-saved register (GUI_ChangeControlDevice).
+    - **`xor; cmp; sete; movsx; mov [m], cx; push` on a toggle** is the PS2's if/else storing 1 or 0 with a read
+      back, not a `== 0` expression (GUI_ToggleWidescreen, GUI_ToggleInvert). **`push Flags` after the compare,
+      the looked-up value in the parameter's register:** the parameter reassigned (`Anim = table[Anim]`,
+      SetBodyAnim). **A scratch swap in a void function's last statements** came from the loop form before them:
+      `while (a && b)`, not `if (a) do { if (!b) break; } while (a)` (MemWatchStop).
+    - **MSVC 7.1 inlines an `inline` member defined after its caller in the same file** (without the keyword,
+      nothing under /Ob1); but an `inline` member called from other files breaks the port builds' link (clang
+      emits no out-of-line copy), so it is not a lever for those.
+    - **Not steered:** which callee-saved register holds which local across calls (ResetToCheckpoint,
+      Action_VisorakAttackShort: 36 bodies and permute.py); NuSoundPlay3dPri's index register for valid_byte (the
+      same sign in NuSoundPlayPri and NuSoundPlay3dLoopSfx, one lever for three); ClipQuadToBoxFace's store of the
+      bumped count before the pointer load; NuHGobjEval's product started before the T copy.
   - **Round 83 and the wrap-up's first lists (2026-12-21).** Two Fable workers on the last 23 untouched functions at
     80%+ under 1.2 KB (15 counted: 10 exact, 5 effective); then the wrap-up (every uncounted function gets one more
     pass, each with a behaviour verdict first): 9 Sonnet lists so far (6 more counted, 2 behaviour fixes, 52 other
