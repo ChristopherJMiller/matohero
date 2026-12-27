@@ -437,10 +437,10 @@ int NuQFntReadPS(VUFNT *fv, int tid, int flags, int renderplane, VARIPTR *ptr, V
     fv->mtl->attrib.vtc = 1;
     memset(&desc, 0, sizeof(desc));
     desc.flags = 0x1000;
-    desc.unknown_004 = 1;
-    desc.unknown_014 = 0xffffffff;
-    desc.unknown_024 = 1.0f;
-    desc.unknown_034 = 1.0f;
+    desc.layer_tex[0] = 1;
+    desc.layer_diffuse[0] = 0xffffffff;
+    desc.layer_alpha[0] = 1.0f;
+    desc.layer_k_diffuse[0] = 1.0f;
     desc.unknown_100 = (desc.unknown_100 & ~0x3000) | 0x40901;
     NuMtlSetShaderDescPS(fv->mtl, &desc);
     NuMtlUpdate(fv->mtl);

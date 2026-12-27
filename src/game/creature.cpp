@@ -1787,10 +1787,10 @@ void Creature::UpdateGlass() {
                         GlassMtl[i]->diffuse.r = cdata->GlassColR;
                         GlassMtl[i]->diffuse.g = cdata->GlassColG;
                         GlassMtl[i]->diffuse.b = cdata->GlassColB;
-                        GlassMtl[i]->desc[(0xcc - 0xb8) / 4] = ((((int)(cdata->GlassColB * 255.0f) | 0xffffff00) << 8 | ((int)(cdata->GlassColG * 255.0f) & 0xff)) << 8) | ((int)(cdata->GlassColR * 255.0f) & 0xff);
+                        GlassMtl[i]->desc.layer_diffuse[0] = ((((int)(cdata->GlassColB * 255.0f) | 0xffffff00) << 8 | ((int)(cdata->GlassColG * 255.0f) & 0xff)) << 8) | ((int)(cdata->GlassColR * 255.0f) & 0xff);
                         flags = GlassMtl[i]->shader_flags | 0x20;
                         vm = NuMtlGetVariant(GlassMtl[i], flags);
-                        vm->desc[(0xcc - 0xb8) / 4] = GlassMtl[i]->desc[(0xcc - 0xb8) / 4];
+                        vm->desc.layer_diffuse[0] = GlassMtl[i]->desc.layer_diffuse[0];
                         NuMtlUpdate(GlassMtl[i]);
                     }
                     GlassAlpha = 0.0f;

@@ -94,87 +94,6 @@ typedef struct nurndritem_s {
     NURNDRITEMGEOM *unknown_34;
 } NURNDRITEM;
 
-/* PC layout, only the fields placed so far. The PS2 has a RNDRSTREAM rs at 0x124; on PC
- * the font code passes the address 4 bytes in where it passes rs, and the field there
- * holds the material's list of render items. */
-struct numtl_s {
-    short used : 1; /* the PS2 also has sbexists before renderplane */
-    short fromblock : 1;
-    short intalloc : 1;
-    short zupd : 1;
-    short renderplane : 8;
-    short pad : 4;
-    short unknown_02;
-    NURNDRITEM *rs; /* items drawn with the material (the font code passes this address
-                     * as a RNDRSTREAM *; PS2: rs at 0x124) */
-    NUMTLGEOMREF *unknown_08; /* PC geometry the material owns, released with it */
-    NUMTLGEOMREF *unknown_0c;
-    NUMTLGEOMREF *unknown_10; /* a list of them */
-    int unknown_14[(0x24 - 0x14) / 4];
-    unsigned char unknown_24; /* copied to render items (NuMtlAddRndrItemEx) */
-    unsigned char unknown_25;
-    short unknown_26;
-    struct numtl_s *snext; /* the list of materials (as on PS2) */
-    struct numtl_s *slast;
-    struct numtl_s *next; /* the next pass of a multi-pass material */
-    int unknown_34[2];
-    NUDISPLAYLIST *dlist_mtl; /* the material's list in a dynamic scene */
-    NUMTLATTRIB attrib;
-    unsigned char unknown_48[0x54 - 0x48];
-    NUCOLOUR3 diffuse;
-    float power; /* specular power (PS2: after the fx fields) */
-    int unknown_64;
-    float unknown_68; /* scaled for "misc/things.nup" (NuGScnLoadFix) */
-    float unknown_6c;
-    void **anim_textures; /* Direct3D textures for an animated tid (bit 15 set; name ours) */
-    float alpha;
-    short tid; /* int on PS2 */
-    short sort_pri;
-    short K; /* PS2 names */
-    unsigned char L;
-    unsigned char uanmmode; /* PS2 names; 4-bit fields there */
-    unsigned char vanmmode;
-    unsigned char unknown_81[3];
-    float du;
-    float dv;
-    float su;
-    float sv;
-    int unknown_94[(0x9c - 0x94) / 4];
-    char context;
-    unsigned char fxid; /* the shader effect: 0x81 and 0x85 are specular */
-    unsigned char special_id; /* index into nurndr_forced_mtl_table */
-    unsigned char unknown_9f;
-    unsigned int fb_mask; /* PS2 name: 0xff000000, or 0 for attrib.fill */
-    int unknown_a4[(0xac - 0xa4) / 4];
-    float uoffset; /* the animated UV offset (names ours) */
-    float voffset;
-    int unknown_b4; /* set when the material has a shader description */
-    /* 0xb8: the material's NUSHADERMTLDESC, kept as ints here because the struct's double
-     * would pad NUMTL past its 0x214 bytes */
-    int desc[(0x1b8 - 0xb8) / 4];
-    unsigned int shader_flags; /* the description's unknown_100; a forced material stands
-                                * in directly only if these agree */
-    bh_intptr_t shader; /* the description's unknown_104: the shader built from it (a PCSHADEROBJECT) */
-    int desc_1c0[(0x210 - 0x1c0) / 4];
-    void *unknown_210; /* looked up from shader_flags (0x214 bytes in all: NuQFntCreate
-                        * copies whole ones) */
-};
-
-/* cl's byte offset into a NUMTL (the shader object and the renderer read the shader description and the fields
- * before it by offset) as one into this layout: the same where pointers are 4 bytes; where they are 8, the fields
- * from power (0x60) move with it, those from alpha (0x74, after anim_textures) with alpha, and those from desc_1c0
- * (0x1c0, after shader) with desc_1c0 (docs/64bit.md 5, step 9). The offsets read are 0x60 and up. */
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
-#define NUMTL_AT(off)                                                                                                  \
-    ((off) >= 0x1c0  ? __builtin_offsetof(struct numtl_s, desc_1c0) + ((off) - 0x1c0)                                  \
-     : (off) >= 0x74 ? __builtin_offsetof(struct numtl_s, alpha) + ((off) - 0x74)                                      \
-                     : __builtin_offsetof(struct numtl_s, power) + ((off) - 0x60))
-#else
-#define NUMTL_AT(off) (off)
-#endif
-
-/* The PC's shader description (0x158 bytes; differs from saga's). Only the fields the
- * font code sets are placed, by offset. */
 /* A shader layer's UV animation, as the PS2's per-material fields (PC; mode 1 holds the
  * offset at du/dv, 2 scrolls it by su/sv per second, 3 and 4 swing it by sine and
  * cosine). */
@@ -235,35 +154,172 @@ typedef struct NUSHADERDESCBITS {
     unsigned int f25 : 7;
 } NUSHADERDESCBITS;
 
+/* The fields of the PC's shader description up to unknown_100 (0x100 bytes of ints, floats and bytes: the same on
+ * both pointer sizes). NUSHADERMTLDESC begins with them, and a material's copy of its description is them
+ * (NUMTL.desc, NUSHADERMTLDESCHEAD). Names ours, from the shader parameters each feeds (pc_shader_semantics, as
+ * PCShaderSetMaterialParameters uploads them) and the shader compiler's definitions. A texture field is an index + 1
+ * into the material's anim_textures; a colour is packed, red in the low byte. */
+#define NUSHADERMTLDESC_HEAD                                                                                           \
+    union {                                                                                                            \
+        unsigned int flags;                                                                                            \
+        NUSHADERDESCFLAGS fb;                                                                                          \
+    };                                                                                                                 \
+    int layer_tex[4];                 /* 0x04 LAYERn_SAMPLER */                                                        \
+    unsigned int layer_diffuse[4];    /* 0x14 LAYERn_DIFFUSE */                                                        \
+    float layer_alpha[4];             /* 0x24 LAYERn_K_DIFFUSE's w */                                                  \
+    float layer_k_diffuse[4];         /* 0x34 LAYERn_K_DIFFUSE's x, y and z */                                         \
+    unsigned char layer1_combine;     /* 0x44 COMBINE_OP_1 (0xff: none); bytes, not an array: /GS guards one */      \
+    unsigned char layer2_combine;     /* COMBINE_OP_2 */                                                               \
+    unsigned char layer3_combine;     /* COMBINE_OP_3 */                                                               \
+    unsigned char bitangent_flip;     /* 0x47 BITANGENT_FLIP: 0 for 1.0, else -1.0 */                                  \
+    int specular_tex;                 /* 0x48 SPECULAR_SAMPLER */                                                      \
+    int surface_tex;                  /* 0x4c SURFACE_SAMPLER */                                                       \
+    int envmap_tex;                   /* 0x50 ENVMAP_SAMPLER_CUBE (if the flags take no phong or cube map) */          \
+    int shinemap_tex;                 /* 0x54 PS2_SHINEMAP_SAMPLER */                                                  \
+    int vtf_tex;                      /* 0x58 VERTEX_FETCH_SAMPLER (the vertex shader's) */                            \
+    int vtf_normal_tex;               /* 0x5c VTF_NORMAL_SAMPLER */                                                    \
+    float vtf_k_height;               /* 0x60 VTF_K_HEIGHT */                                                          \
+    float vtf_k_normal;               /* 0x64 VTF_K_NORMAL */                                                          \
+    unsigned int ambient_colour;      /* 0x68 AMBIENT_COLOR */                                                         \
+    unsigned int incandescent_colour; /* 0x6c INCANDESCENT_COLOR */                                                    \
+    unsigned int refraction_colour;   /* 0x70 REFRACTION_COLOR (its alpha refraction_alpha) */                         \
+    unsigned int specular_colour;     /* 0x74 SPECULAR_SPECULAR */                                                     \
+    float specular_k_specular;        /* 0x78 SPECULAR_K_SPECULAR */                                                   \
+    float specular_k_cos_power;       /* 0x7c SPECULAR_K_COS_POWER */                                                  \
+    float surface_k_normal;           /* 0x80 SURFACE_K_NORMAL */                                                      \
+    float parallax_scale;             /* 0x84 SURFACE_PARALLAX_SCALE */                                                \
+    float envmap_factor;              /* 0x88 ENVMAP_FACTOR */                                                         \
+    float envmap_lighting;            /* 0x8c ENVMAP_LIGHTING */                                                       \
+    float fresnel_k_fresnel;          /* 0x90 FRESNEL_K_FRESNEL */                                                     \
+    float fresnel_k_power;            /* 0x94 FRESNEL_K_FRESNEL_POWER */                                               \
+    float parallax_bias;              /* 0x98 SURFACE_PARALLAX_BIAS */                                                 \
+    float refraction_k_index;         /* 0x9c REFRACTION_K_INDEX */                                                    \
+    int unknown_0a0;                                                                                                   \
+    float refraction_alpha;           /* 0xa4 */                                                                       \
+    unsigned char unknown_0a8;                                                                                         \
+    unsigned char unknown_0a9;                                                                                         \
+    short unknown_0aa;                                                                                                 \
+    int unknown_0ac[(0xd0 - 0xac) / 4];                                                                                \
+    int layer_tid[4];        /* -1 for an unused layer (names ours) */                                                 \
+    float layer_uv[4][2];    /* each layer's UV offset (UV_OFFSETn), animated by NuMtlAnimate */
+
+typedef struct nushadermtldeschead_s {
+    NUSHADERMTLDESC_HEAD
+} NUSHADERMTLDESCHEAD;
+
+/* The PC's shader description (0x158 bytes where pointers are 4; differs from saga's). */
 typedef struct nushadermtldesc_s {
-    union {
-        unsigned int flags;
-        NUSHADERDESCFLAGS fb;
-    };
-    int unknown_004;
-    int unknown_008[3];
-    unsigned int unknown_014;
-    int unknown_018[3];
-    float unknown_024;
-    int unknown_028[3];
-    float unknown_034;
-    int unknown_038[(0xa8 - 0x38) / 4]; /* not chars: /GS would guard the frame */
-    unsigned char unknown_0a8;
-    unsigned char unknown_0a9;
-    short unknown_0aa;
-    int unknown_0ac[(0xd0 - 0xac) / 4];
-    int layer_tid[4]; /* -1 for an unused layer (names ours) */
-    float layer_uv[4][2]; /* each layer's UV offset, animated by NuMtlAnimate */
+    NUSHADERMTLDESC_HEAD
     union {
         unsigned int unknown_100; /* bits */
         NUSHADERDESCBITS bits;
     };
-    int unknown_104;
+    bh_intptr_t unknown_104; /* the shader built from it in a material's copy (NUMTL.shader) */
     union {
         NUSHADERLAYERANIM layer[4];
         double align; /* something 8-byte aligned: users align their frames */
     } anim;
 } NUSHADERMTLDESC;
+
+/* NUMTL.desc's alignment: the description's, 8 where pointers are 8 bytes (its unknown_104 is the shader), none more
+ * than its fields' where they are 4. */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 8
+#define NUMTL_DESC_ALIGN __attribute__((aligned(8)))
+#else
+#define NUMTL_DESC_ALIGN
+#endif
+
+/* PC layout, only the fields placed so far. The PS2 has a RNDRSTREAM rs at 0x124; on PC
+ * the font code passes the address 4 bytes in where it passes rs, and the field there
+ * holds the material's list of render items. */
+struct numtl_s {
+    short used : 1; /* the PS2 also has sbexists before renderplane */
+    short fromblock : 1;
+    short intalloc : 1;
+    short zupd : 1;
+    short renderplane : 8;
+    short pad : 4;
+    short unknown_02;
+    NURNDRITEM *rs; /* items drawn with the material (the font code passes this address
+                     * as a RNDRSTREAM *; PS2: rs at 0x124) */
+    NUMTLGEOMREF *unknown_08; /* PC geometry the material owns, released with it */
+    NUMTLGEOMREF *unknown_0c;
+    NUMTLGEOMREF *unknown_10; /* a list of them */
+    int unknown_14[(0x24 - 0x14) / 4];
+    unsigned char unknown_24; /* copied to render items (NuMtlAddRndrItemEx) */
+    unsigned char unknown_25;
+    short unknown_26;
+    struct numtl_s *snext; /* the list of materials (as on PS2) */
+    struct numtl_s *slast;
+    struct numtl_s *next; /* the next pass of a multi-pass material */
+    int unknown_34[2];
+    NUDISPLAYLIST *dlist_mtl; /* the material's list in a dynamic scene */
+    NUMTLATTRIB attrib;
+    unsigned char unknown_48[0x54 - 0x48];
+    NUCOLOUR3 diffuse;
+    float power; /* specular power (PS2: after the fx fields; FX_ATTRIBUTES' x) */
+    float unknown_64; /* FX_ATTRIBUTES' y */
+    float unknown_68; /* scaled for "misc/things.nup" (NuGScnLoadFix) */
+    float unknown_6c;
+    void **anim_textures; /* Direct3D textures for an animated tid (bit 15 set; name ours) */
+    float alpha;
+    short tid; /* int on PS2 */
+    short sort_pri;
+    short K; /* PS2 names */
+    unsigned char L;
+    unsigned char uanmmode; /* PS2 names; 4-bit fields there */
+    unsigned char vanmmode;
+    unsigned char unknown_81[3];
+    float du;
+    float dv;
+    float su;
+    float sv;
+    int unknown_94[(0x9c - 0x94) / 4];
+    char context;
+    unsigned char fxid; /* the shader effect: 0x81 and 0x85 are specular */
+    unsigned char special_id; /* index into nurndr_forced_mtl_table */
+    unsigned char unknown_9f;
+    unsigned int fb_mask; /* PS2 name: 0xff000000, or 0 for attrib.fill */
+    int unknown_a4[(0xac - 0xa4) / 4];
+    float uoffset; /* the animated UV offset (names ours) */
+    float voffset;
+    int unknown_b4; /* set when the material has a shader description */
+    /* 0xb8: the material's shader description, a NUSHADERMTLDESC laid out as its four parts: its head (desc), then
+     * shader_flags, shader and anim (checked below), as NuMtlShaderDescInit, NuMtlSetShaderDescPS and the shader
+     * manager take it whole (MTLDESC). The head alone, since the description's double would pad NUMTL past its 0x214
+     * bytes; where pointers are 8 bytes it is 8-aligned, as the description is, so the shader lies where the
+     * description has it. */
+    NUMTL_DESC_ALIGN NUSHADERMTLDESCHEAD desc;
+    unsigned int shader_flags; /* the description's unknown_100; a forced material stands
+                                * in directly only if these agree */
+    bh_intptr_t shader; /* the description's unknown_104: the shader built from it (a PCSHADEROBJECT) */
+    NUSHADERLAYERANIM anim[4]; /* 0x1c0: the description's anim.layer, each layer's UV animation */
+    void *unknown_210; /* looked up from shader_flags (0x214 bytes in all: NuQFntCreate
+                        * copies whole ones) */
+};
+
+/* A material's shader description whole: the four parts as one NUSHADERMTLDESC (numtl.c, nutexanm.c, the effects'
+ * and creatures' materials). */
+#define MTLDESC(mtl) ((NUSHADERMTLDESC *)&(mtl)->desc)
+/* The parts' places against the description's, on both pointer sizes (cl has no offsetof here), and cl's. */
+#ifdef __clang__
+#define NUMTL_DESC_AT(f) (__builtin_offsetof(NUMTL, f) - __builtin_offsetof(NUMTL, desc))
+typedef char numtl_chk_desc[sizeof(NUSHADERMTLDESCHEAD) == __builtin_offsetof(NUSHADERMTLDESC, unknown_100) &&
+                                    NUMTL_DESC_AT(shader_flags) == __builtin_offsetof(NUSHADERMTLDESC, unknown_100) &&
+                                    NUMTL_DESC_AT(shader) == __builtin_offsetof(NUSHADERMTLDESC, unknown_104) &&
+                                    NUMTL_DESC_AT(anim) == __builtin_offsetof(NUSHADERMTLDESC, anim) &&
+                                    NUMTL_DESC_AT(unknown_210) == sizeof(NUSHADERMTLDESC)
+                                ? 1
+                                : -1];
+#undef NUMTL_DESC_AT
+#endif
+typedef char numtl_chk_desc_i686[BH_LAYOUT32((int)&((NUMTL *)0)->desc == 0xb8 && (int)&((NUMTL *)0)->shader_flags == 0x1b8 &&
+                                             (int)&((NUMTL *)0)->anim == 0x1c0 && sizeof(NUMTL) == 0x214 &&
+                                             sizeof(NUSHADERMTLDESCHEAD) == 0x100 && sizeof(NUSHADERMTLDESC) == 0x158)
+                                     ? 1
+                                     : -1];
+
+
 
 extern int numtl_renderplane;
 extern NUMTL *numtl_defaultmtl3d;

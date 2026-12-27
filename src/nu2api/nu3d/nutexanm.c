@@ -14,7 +14,6 @@
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
 /* The material's shader description (as in pc/numtl.c). */
-#define MTLDESC(mtl) ((NUSHADERMTLDESC *)(mtl)->desc)
 
 /* Texture animation scripts (PS2: nu3d/nutexanm.c): a .cfg of commands assembled into
  * code by the parser callbacks below, then run per animated texture. */
@@ -771,7 +770,7 @@ void NuTexAnimXRef(int lid, NUTEXANIMENV *ignore) {
     {                                                                                       \
         (mtl)->tid = (e)->tids[(e)->tex_ix];                                                \
         if ((mtl)->unknown_b4) {                                                            \
-            MTLDESC(mtl)->unknown_004 = ((unsigned short)(e)->tids[(e)->tex_ix] & 0x7fff) + 1; \
+            (mtl)->desc.layer_tex[0] = ((unsigned short)(e)->tids[(e)->tex_ix] & 0x7fff) + 1; \
         }                                                                                   \
     }
 
@@ -862,7 +861,7 @@ void NuTexAnimEnvProc(NUTEXANIMENV *e) {
                 e->tex_ix = MIN(p->code[newix + 4], MAX(p->code[newix + 3], e->tex_ix + r));
                 mtl_layer->tid = e->tids[e->tex_ix];
                 if (mtl_layer->unknown_b4) {
-                    MTLDESC(mtl_layer)->unknown_004 = (e->tids[e->tex_ix] & 0x7fff) + 1;
+                    mtl_layer->desc.layer_tex[0] = (e->tids[e->tex_ix] & 0x7fff) + 1;
                 }
                 e->pc = e->pc + 5;
                 e->pause_cnt = e->pause_cnt + e->pause;

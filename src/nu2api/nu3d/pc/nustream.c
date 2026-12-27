@@ -36,14 +36,14 @@ int NuRndrTriStrip3dClip(NUVTX_TC1 *vtx, int cnt, NUMTX *wm, NUMTL *mtl) {
 void NuShaderMtlDescInit(NUSHADERMTLDESC *desc) {
     if (desc != NULL) {
         memset(desc, 0, sizeof(NUSHADERMTLDESC));
-        desc->unknown_024 = 1.0f;
-        desc->unknown_034 = 1.0f;
+        desc->layer_alpha[0] = 1.0f;
+        desc->layer_k_diffuse[0] = 1.0f;
         desc->layer_tid[0] = -1;
         desc->layer_tid[1] = -1;
         desc->layer_tid[2] = -1;
         desc->layer_tid[3] = -1;
         desc->flags = 0x1000;
-        desc->unknown_014 = 0xff8080ff;
+        desc->layer_diffuse[0] = 0xff8080ff;
         desc->unknown_100 |= 0x101;
     }
 }

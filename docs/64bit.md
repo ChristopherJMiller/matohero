@@ -820,6 +820,7 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 8e, `Creature`'s `TargetInfo`, `AILOCATOR`s and `RTLDATA`, `HITTARGET`'s `TargetInfo` and `AICREATURE`'s `AIPATHINFO` as the types | typed2 | 39 | 39 | 20 | 6 + 36 | 0 |
 | 9a, the display scene counted (none in the data): in place where pointers are 4 bytes, a stop where they are 8 | s64j | 39 | 39 | 21 | 6 + 36 | 0 |
 | 9b, the x86_64 boot: the debris arrays by their elements' size; the pools by element count (`BH_POOL`); the material's fields by `NUMTL_AT` (scan64 rawaddr-port: 78 to 74) | s64j | 39 | 39 | 21 | 6 + 36 | 0 |
+| 9c, member access for what scan64 missed: the front end's unlock tables, src/game's `char *` arithmetic, the material (`NUMTL_AT` gone); scan64's new patterns (rawoff-port, new patterns: 82 to 29) | typed3 | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -1819,6 +1820,108 @@ links at each step, and the clang-cl exe (which takes the port's side of every s
   0x58). `AIPATHCNX_s` (0x2c; aisys.h's is 0x24 on i686 too) is only read through a pointer. They want aisys.h's
   types in the game files, or more of them in aiobj.h: the next step for the AI on x86_64.
 
+**Step 9c, member access for what scan64 missed, and the material by member** (typed3, 2026-12-27; the maintainer's
+decision of that day: typed member access in place of offset maps, `NUMTL_AT` included, so that a wrong field is a
+compile error and the layout follows the struct on both pointer sizes). Step 9b's items 1 and 3, and the like:
+
+1. lev.cpp's `xUnlockBonus`, `xUnlockMask` and `xUnlockAchieve` store through `((FrontEnd *)DAT_0064dc44)->`
+   `UnlockableCharData[index]` (`Ability[i]`, `Name`, `DescString`, `StatsString`, `ImagePath`),
+   `UnlockableMaskData[index]` and `UnlockableAchieveData[index]`. frontend.h checks cl's offsets (`AllObj` 0x2f04,
+   the three tables 0x301c, 0x32ec and 0x3abc, `UNLOCKBONUSDATA` 20 bytes with `Ability` at 0x10).
+2. The rest of src/game's `char *` arithmetic with constants, by member, each with a check of cl's offset where
+   pointers are 4 bytes. In gamesys.cpp, `CHARWALL` is the character wall's `CurrentCData`
+   (`FrontEnd::UnlockRoom.CharWall`, cl's `+ 0x1e08`) with the `creaturedata_s` fields it reads. The sort alphas are
+   `LevelManager::DayNight.Alpha`, `WINDOW_ACTIVE` is `GUIWindow::active`, and `DAT_0064dc44[2]` is
+   `FrontEnd::MainHub`. In levelmgr.cpp, the fade's front end is a `FrontEnd`, the cutscene camera goes through
+   `instNUGCUTSCENE`, and the context's targets are `TARGETHOLDER`s. `FindSplineGrowables` reads an `EdBSpline`:
+   `EdKnot`, `EdPnt` and `EdBSpline` move to edlevel/edsplinedata.h, apart from the editor, which levelmgr.cpp can't
+   include. Also by member: GuiGame.cpp's credits (`Credits`) and mask blips (`FPSPlayer::CharacterDeathTime`);
+   frontend.cpp's `CurrentContextMoveArea`; its `CONTEXTVIEW` and `PLAYERVIEW` by their types (`CONTEXTMOVEDATA`,
+   `FPSPlayer::InsideContext` and `ForcedVelocityScale`); WeaponManager.cpp's recoil (the creature's terrain
+   character); cutscn.cpp's `m_LevelCompleteMsg` and `CharDef->obj`; creature_brutaka.cpp's player creature; and
+   gameai.cpp's `ApiId`. download.cpp's `+ 0x2e4c` was typed1's (`PlayGround`). typed2 covers `FrontEnd::Process`'s
+   target and creature.
+3. The material. `NUMTL`'s copy of its shader description used to be ints. It is now the description's parts by
+   type:
+   - `desc`, an `NUSHADERMTLDESCHEAD`: the description's first 0x100 bytes, ints, floats and bytes only, so the same
+     on both pointer sizes. The fields cl reads by offset are named from the shader parameter each one feeds
+     (`layer_tex[4]`, `layer_diffuse[4]`, `layer_alpha[4]`, `layer_k_diffuse[4]`, the three layers' combine bytes,
+     `specular_tex` to `vtf_normal_tex`, the colours, the specular, surface, environment, Fresnel and refraction
+     factors, `layer_tid`, `layer_uv`; 0xa0 to 0xcf keep `unknown_` names);
+   - `shader_flags` and `shader`;
+   - `anim`, the layers' `NUSHADERLAYERANIM`s (before, `desc_1c0`).
+
+   `NUSHADERMTLDESC` begins with the same fields (numtl.h's `NUSHADERMTLDESC_HEAD`), and its `unknown_104` is a
+   `bh_intptr_t`, like `NUMTL.shader`. Where pointers are 8 bytes, `desc` is 8-aligned (`NUMTL_DESC_ALIGN`), so the
+   four parts lie where the description's fields do. `MTLDESC(mtl)`, the description whole, is then right on both
+   pointer sizes: it is what `NuShaderMtlDescInit`, `NuMtlSetShaderDescPS`'s copy and `NuPCShaderCreate` take.
+   numtl.h checks this in the clang builds, and cl's offsets. Before, on x86_64, the description in a `NUMTL` was
+   4 bytes off the description's own layout past its head. A whole copy wrote `shader` from the wrong bytes, and
+   `NuMtlAnimate` read the layers' animation 4 bytes off. `NUMTL` is now 592 bytes on x86_64 (584 before:
+   scene.c's `X64_MTL`), and ghg.c's `bh_mtl_from_file` copies the description's part on its own.
+   These users now go by member:
+   - nushaderobject_pc.cpp: `MTL_F`, `MTL_I`, `MTL_U` and the five direct reads, `mtl + 0x198` to `+ 0x1b0`,
+     are gone; `MTL_TEX` takes the field;
+   - nurndr.c's combine bytes and flags;
+   - creaturemgr.cpp's `MTL_I`, effectsmgr.cpp's `MTL_INT` and `MTL_FLOAT`, and creature.cpp's glass colour;
+   - the other `desc[0]` and `desc[0x1f]` readers (nugscn.c, nuhgobj.c, nurndritem.cpp, ghg.c), and nurndritem.cpp's
+     `special_id` (`+ 0x9e`, which moves on x86_64);
+   - shaderSemantics.cpp's combine bytes, and the description's old `unknown_` names in nuqfnt.c, nustream.c,
+     numtl.c, nutexanm.c, shaderSemantics.cpp, shader_compiler.cpp and nushaderkey.cpp.
+
+   `NUMTL_AT` is gone. The shader compiler's and the shader key's `DESC_*` macros still read the description by
+   offset. Every offset they read is in the head, below 0x100, so they are right on both pointer sizes as they are.
+4. tools/scan64.py now finds the forms it missed:
+   - an index term: `*(T *)((char *)p + i * 20 + 0x3ac0)`, `(char *)p + 0x113c + t * 4`;
+   - a `char *` variable plus a constant, read as another type: `*(int *)(fe + 8)`, `cp[0x24]`;
+   - an `int *` placeholder indexed by a constant: `DAT_0064dc44[2]`;
+   - `(char *)p + 0x890` on its own;
+   - the macros whose body is any of these, object-like or with more parameters (rawoff-macro-port, and
+     rawoff-macro-use-port for those the clang builds define);
+   - `rawview`: structs whose first member is a pad, views of another type at raw offsets.
+
+   tools/scan64_test.py holds its cases (42).
+
+The MSVC exe's `.text` and `.data` stay byte-identical at each of the three source commits (exact 6293, syntax64
+39). No `#ifdef __clang__` seam was needed: every member form gives cl its own bytes. On i686 (each commit's
+objects against the one before):
+- commit 1: no object differs;
+- commit 2: two differ, in equivalent code. In gamesys.o, `GameSystem::Process` tests `GUIWindow::active` by a
+  16-bit load. In levelmgr.o, `ProcessFaceOn3D` tests `cameras` once instead of twice and adds the duplicated
+  player-camera block's terms in the other order, and `FindSplineGrowables` folds an add out of three loads;
+- commit 3: two of the port's loaders differ (591 objects with typed2). ghg.o's `bh_mtl_from_file` copies the
+  0x148 bytes in two `memcpy`s of 0x44 and 0x104, which are contiguous there: the same bytes to the same place.
+  The line numbers `BAD` passes to `ghg_bad`'s message move 2 lines on. scene.o's `gscn_alloc` gets the x86_64 size
+  0x250 instead of 0x248, which its 16-byte rounding makes the same 0x250.
+
+hub1, pad1 and whub2 stay `IDENTICAL` with `BH_DAT_CHECK`, and smoke_linux passes. The x86_64 build compiles and
+links at each step; a 150-second run of it plays the opening movies without a crash (the title is later). The
+clang-cl exe passes the Wine smoke.
+
+scan64 with the new patterns (old patterns on main before this step, then new patterns on main, then after this
+step with typed2 merged):
+
+| kind | main, old | main, new | after |
+|---|---:|---:|---:|
+| rawoff-port | 11 | 82 | 29 |
+| rawaddr-port | 6 | 15 | 10 |
+| rawoff-macro-port | - | 17 | 7 |
+| rawoff-macro-use-port | - | 173 | 48 |
+| rawview-port | - | 16 | 14 |
+
+What is left in the port builds:
+- rawoff-port 29: nuanim.c's packed curves (9) and edspline.cpp's spline count (2), which are file data;
+  shader_compiler.cpp's bytes of the description's head (13; the UV sets at 0xaa to 0xae, the combine and bitangent
+  bytes); apiinput.cpp's mouse bytes (3); creature.cpp's `ai_group + 0xc + j * 4` and creaturemgr.cpp's
+  `PLAYER_IN_AREA` (`AIAREA + 0x30`).
+- rawoff-macro-port 7: download.cpp's `CD_LOADTYPE`, gamesys.cpp's `GAMEPAD_FLAGS` (a pointer-free prefix of
+  0x3c bytes), and the shader compiler's and the shader key's `DESC_*`.
+- rawview-port 14: aicreat.h's partial AI types, creature.cpp's and creaturemgr.cpp's views of the path system,
+  gameai.cpp's of the editor's locators and creatures, gamesys.cpp's of the cutscene lists, and nulight.h's.
+
+The AI's (creaturemgr.cpp's `AIEDITOR_ACTIVE` too, `aieditor + 0x24c74`) want aisys.h's types in the game files
+(step 8e's last bullet).
+
 
 ## 6. Risks
 
@@ -1868,6 +1971,7 @@ python3 tools/scan64.py --list rawoff      # every match of one kind
 python3 tools/scan64.py --list rawoff-port # those the clang builds compile (outside cl-only branches)
 python3 tools/scan64.py --list rawaddr-port # raw-offset addresses, (T *)((char *)p + 0x..), likewise
 python3 tools/scan64.py --list asm-port    # asm the clang builds compile (0 since step 3)
+python3 tools/scan64_test.py              # the raw-offset patterns' cases (step 9c)
 # Step 3's check, the asm against its C on i686 (a few seconds; tools/asmeq/ has the programs):
 python3 tools/asmeq.py
 # Step 7: the x86_64 libraries, build and run (7b), the scenes' check on i686 (7c; an S line per scene in FILE):

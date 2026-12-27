@@ -2351,12 +2351,12 @@ void xUnlockBonus(NUFPAR *Fp) {
     index = ConvertNameToId(BossCDataNameList, UBName);
     if (index >= 0) {
         for (i = 0; i < 4; i++) {
-            *((char *)DAT_0064dc44 + index * 20 + 0x302c + i) = NuFParGetInt(Fp);
+            ((FrontEnd *)DAT_0064dc44)->UnlockableCharData[index].Ability[i] = NuFParGetInt(Fp);
         }
-        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x301c) = UBName;
-        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3020) = UBString;
-        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3024) = UBString2;
-        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3028) = UBPath;
+        ((FrontEnd *)DAT_0064dc44)->UnlockableCharData[index].Name = UBName;
+        ((FrontEnd *)DAT_0064dc44)->UnlockableCharData[index].DescString = UBString;
+        ((FrontEnd *)DAT_0064dc44)->UnlockableCharData[index].StatsString = UBString2;
+        ((FrontEnd *)DAT_0064dc44)->UnlockableCharData[index].ImagePath = UBPath;
     }
 }
 
@@ -2375,9 +2375,9 @@ void xUnlockMask(NUFPAR *Fp) {
     NuFParGetWord(Fp);
     UBString = readcfgStringAlloc(Fp->wbuff);
     if (index >= 0) {
-        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x32ec) = UBName;
-        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x32f0) = UBString;
-        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x32f8) = UBPath;
+        ((FrontEnd *)DAT_0064dc44)->UnlockableMaskData[index].Name = UBName;
+        ((FrontEnd *)DAT_0064dc44)->UnlockableMaskData[index].DescString = UBString;
+        ((FrontEnd *)DAT_0064dc44)->UnlockableMaskData[index].ImagePath = UBPath;
     }
 }
 
@@ -2393,8 +2393,8 @@ void xUnlockAchieve(NUFPAR *Fp) {
     NuFParGetWord(Fp);
     UBString = readcfgStringAlloc(Fp->wbuff);
     if (index >= 0) {
-        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3abc) = UBName;
-        *(char **)((char *)DAT_0064dc44 + index * 20 + 0x3ac0) = UBString;
+        ((FrontEnd *)DAT_0064dc44)->UnlockableAchieveData[index].Name = UBName;
+        ((FrontEnd *)DAT_0064dc44)->UnlockableAchieveData[index].DescString = UBString;
     }
 }
 

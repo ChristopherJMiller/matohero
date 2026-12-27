@@ -26,6 +26,7 @@
 #include "Entities/SpecialObj.h"
 #include "edlevel/edobject.h"
 #include "edlevel/edspecialobj.h"
+#include "edlevel/edsplinedata.h"
 #include "Editor/DynoEditor.h"
 #include "Geoms/BoxGeom.h"
 #include "Geoms/SphereGeom.h"
@@ -384,7 +385,7 @@ void LevelManager::ProcessComplexShadows() {
 char *rtlGetEnvPath() {
     int len;
 
-    NuStrCpy(DAT_00651740, ((char **)DAT_006509e8)[1]);
+    NuStrCpy(DAT_00651740, LEV->Path);
     len = NuStrLen(DAT_00651740);
     if (DAT_00651740[len] != '/' && DAT_00651740[len] != '\\') {
         // STRING: BIONICLE 0x5d3834
@@ -1546,7 +1547,7 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
     float dot0;
     float dot1;
     float dot2;
-    char *cut;
+    instNUGCUTSCENE *cut;
 
     Mtx = *(VuMtx *)NuSpecialGetDrawMtx(&FaceOn->Gfx);
     if ((theCutSceneManager->Field0a0 != 0 || 0 != theCutSceneManager->Field0a4) && theCutSceneManager->Field0a4 != 0) {
@@ -1576,16 +1577,15 @@ void LevelManager::ProcessFaceOn3D(FACEON3D *FaceOn) {
         NuVecCross((NUVEC *)&Mtx.m[0][0], (NUVEC *)&Mtx.m[1][0], (NUVEC *)&Mtx.m[2][0]);
         break;
     case 1:
-        cut = (char *)theCutSceneManager->Field0ac;
+        cut = theCutSceneManager->Field0ac;
         if (CinematicInProgress(theCutSceneManager)) {
-            if (cut == NULL || *(int *)(*(char **)(cut + 0x58) + 0x10) == 0) {
+            if (cut == NULL || cut->cutscene->cameras == NULL) {
                 dot0 = (Rel.z * DAT_00652cbc->UseCamMtx.m[2][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[2][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[2][0];
                 dot1 = (Rel.z * DAT_00652cbc->UseCamMtx.m[0][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[0][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[0][0];
                 dot2 = (Rel.z * DAT_00652cbc->UseCamMtx.m[1][2] + Rel.y * DAT_00652cbc->UseCamMtx.m[1][1]) + Rel.x * DAT_00652cbc->UseCamMtx.m[1][0];
                 Temp = NuAtan2D(dot2 + dot1, dot0);
             } else {
-                cutcam = *(VuMtx *)(*(char **)(*(char **)(*(char **)(cut + 0x58) + 0x10) + 4) +
-                                        *(char *)(*(char **)(cut + 0x9c) + 9) * 0x50);
+                cutcam = *(VuMtx *)&cut->cutscene->cameras->cutcams[cut->icameras->current_camera].mtx;
                 dot0 = (cutcam.m[2][2] * Rel.z + cutcam.m[2][0] * Rel.x) + cutcam.m[2][1] * Rel.y;
                 dot1 = (cutcam.m[0][2] * Rel.z + cutcam.m[0][0] * Rel.x) + cutcam.m[0][1] * Rel.y;
                 dot2 = (cutcam.m[1][2] * Rel.z + cutcam.m[1][0] * Rel.x) + cutcam.m[1][1] * Rel.y;
@@ -2583,7 +2583,7 @@ float CustomFadeForce = -1.0f;
 // FUNCTION: BIONICLE 0x46f5a0
 void LevelManager::ProcessCustomFade() {
     int Paused;
-    char *FE;
+    FrontEnd *FE;
 
     if (Game.Field3c0 == 0 && Game.DemoPan == 0) {
         Paused = 0;
@@ -2607,7 +2607,7 @@ void LevelManager::ProcessCustomFade() {
     if (DAT_00651738 == NULL) {
         return;
     }
-    FE = (char *)DAT_0064dc44;
+    FE = (FrontEnd *)DAT_0064dc44;
     if (DAT_006517c0 != NULL) {
         if (FE == NULL) {
             if (DAT_006517c0->FadeOutLevelNow != 0) {
@@ -2628,13 +2628,13 @@ void LevelManager::ProcessCustomFade() {
         goto no_level;
     }
 frontend:
-    if ((Game.FrontEndEnterLocation == 3 || *(int *)(FE + 8) == 0) && Game.LevelTime < 1.5f) {
-        if (!(Game.LevelTime > 0.6f) && (*(int *)(FE + 8) == 0 || !(Game.LevelTime > 0.25f))) {
+    if ((Game.FrontEndEnterLocation == 3 || FE->MainHub == 0) && Game.LevelTime < 1.5f) {
+        if (!(Game.LevelTime > 0.6f) && (FE->MainHub == 0 || !(Game.LevelTime > 0.25f))) {
             DAT_0065173c = 1.0f;
             goto done;
         }
     } else {
-        if (FE == NULL || *(int *)(FE + 0x758) != 0 || DAT_006517c0->WaitIntroCutscene != 0 ||
+        if (FE == NULL || FE->MapRoom.AboutToPlayACutScene != 0 || DAT_006517c0->WaitIntroCutscene != 0 ||
             !(Game.LevelTime < 0.5f) || (!(Game.LevelTime > 0.1f) && Game.DemoPan == 0)) {
             goto after_in;
         }
@@ -2653,7 +2653,7 @@ no_level:
         if (FE == NULL) {
             goto done;
         }
-        if (*(int *)(FE + 8) != 0) {
+        if (FE->MainHub != 0) {
             goto full;
         }
     }
@@ -2663,7 +2663,7 @@ no_level:
     if (Game.DemoPan != 0 || Game.QuitFlag3c8 != 0) {
         goto fade_out;
     }
-    if (*(int *)(FE + 0x2f68) != 0) {
+    if (FE->ChangingLevel != 0) {
         DAT_0065173c += CustomFadeInSpeed * FRAMETIME;
         goto done;
     }
@@ -2689,7 +2689,7 @@ done:
     if (Game.GenFlags[0xa2] != 0) {
         DAT_0065173c = 0.0f;
     }
-    if (DAT_0064dc44 != NULL && DAT_0064dc44[2] != 0 && Game.AttractFadeOut != 0.0f) {
+    if (DAT_0064dc44 != NULL && ((FrontEnd *)DAT_0064dc44)->MainHub != 0 && Game.AttractFadeOut != 0.0f) {
         DAT_0065173c = 2.0f - Game.AttractFadeOut;
     }
     if (DAT_0065173c <= 0.0f) {
@@ -4198,7 +4198,7 @@ void LevelManager::BeginLevel(leveldata_s *Lev, VARIPTR *Buffer, VARIPTR *Buffer
     if (NuSpecialFind(LEV->Scene, &special_object_handle[0], name, 1) != 0) {
         special_object_count++;
     }
-    if (DAT_0064dc44 != NULL && DAT_0064dc44[2] != 0 && Game.FrontEndEnterLocation == 2 && Game.QuitFlag3c8 == 0) {
+    if (DAT_0064dc44 != NULL && ((FrontEnd *)DAT_0064dc44)->MainHub != 0 && Game.FrontEndEnterLocation == 2 && Game.QuitFlag3c8 == 0) {
         WaitIntroCutscene = 1;
     } else {
         WaitIntroCutscene = 0;
@@ -5339,7 +5339,7 @@ void LevelManager::ProcessContextMovement() {
     }
     if (Valid != 0 && CurrentContextMoveArea->TargetHolder != NULL && CurrentContextMoveArea->DisableTargets == 0) {
         for (i = 0; i < CurrentContextMoveArea->NumTargets; i++) {
-            TheTargetManager->RegisterTarget((TargetInfo *)((char *)CurrentContextMoveArea->TargetHolder + i * 0xc0));
+            TheTargetManager->RegisterTarget((TargetInfo *)&((TARGETHOLDER *)CurrentContextMoveArea->TargetHolder)[i]);
             DrawDebugSphere((VuVec *)&((TARGETHOLDER *)CurrentContextMoveArea->TargetHolder)[i].Mtx0.m[3][0], 1.0f, 0xffffff, 0, 2, 2500.0f);
         }
     }
@@ -7410,7 +7410,7 @@ ABILITYTRIGGER *LevelManager::CollideAbilityTrigger(VuVec *Pos, VuVec **HelpPoin
 // FUNCTION: BIONICLE 0x47e6c0
 SHOOTABLE *LevelManager::FindSplineGrowables(char *SplineName, SHOOTABLE *Data, SHOOTABLEINIT *init, VARIPTR *buff, VARIPTR *buffEnd) {
     SPLINEHOLDER GrowSpline;
-    char *CurSplineData; /* an EdBSpline: knots at 0x20, numKnots at 0x24; an EdKnot is 0x40 bytes, its first VuVec the position */
+    EdBSpline *CurSplineData; /* a knot's first control point is its position */
     int i;
     VuVec Pos;
     NUGCUTSCENE *cutscene;
@@ -7423,9 +7423,9 @@ SHOOTABLE *LevelManager::FindSplineGrowables(char *SplineName, SHOOTABLE *Data, 
     cutscene = theCutSceneManager->FindCutScene(init->RebuildCutsceneName);
     rebuildBank = NULL;
     GenSplineFind(LEV->Scene, SplineName, &GrowSpline);
-    CurSplineData = (char *)GrowSpline.Data;
+    CurSplineData = (EdBSpline *)GrowSpline.Data;
     if (CurSplineData != NULL && cutscene != NULL) {
-        for (i = 0; i < *(int *)(CurSplineData + 0x24); i++, Data++) {
+        for (i = 0; i < CurSplineData->numKnots; i++, Data++) {
             if (rebuildBank == NULL) {
                 rebuildBank = (SPLINEGROWABLE *)buff->voidptr;
                 buff->intaddr += sizeof(SPLINEGROWABLE);
@@ -7449,9 +7449,9 @@ SHOOTABLE *LevelManager::FindSplineGrowables(char *SplineName, SHOOTABLE *Data, 
                     }
                 }
             }
-            Pos = *(VuVec *)(*(char **)(CurSplineData + 0x20) + i * 0x40);
+            Pos = CurSplineData->knots[i].cp[0];
             if (init->NoRayCast == 0) {
-                start = *(VuVec *)(*(char **)(CurSplineData + 0x20) + i * 0x40);
+                start = CurSplineData->knots[i].cp[0];
                 down = VuVec(0.0f, -1.0f, 0.0f);
                 /* The PS2 lists SceneManager::RayCast's this, Ray and Result here as an inline's. */
                 dist = 10.0f;

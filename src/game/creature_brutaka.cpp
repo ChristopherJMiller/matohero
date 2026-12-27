@@ -334,7 +334,7 @@ int Creature::BrutakaProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet) {
         Unused734 = 0;
         theCreatureManager->SetBossCreature(CurrentBoss);
     }
-    CurrentBoss->Opponent = (Creature *)(DAT_00652cbc != NULL ? (char *)DAT_00652cbc + 0x10 : NULL);
+    CurrentBoss->Opponent = DAT_00652cbc != NULL ? FPSPLAYER_CREATURE(DAT_00652cbc) : NULL;
     CurrentBoss->CPad.strafe = 1;
     // STRING: BIONICLE 0x5c8810
     ConstractionDmg = (int)GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "ConstractionDmg", NULL);

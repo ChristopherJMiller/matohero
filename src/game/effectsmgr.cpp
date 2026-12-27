@@ -73,30 +73,27 @@ void EffectsManager::AddPartDebris(int Type, VuVec *Pos) {
     }
 }
 
-/* The shader description of a NUMTL, by offset (NUMTL::desc starts at 0xb8). */
-#define MTL_INT(mtl, off) (*(unsigned int *)((char *)(mtl) + (off)))
-#define MTL_FLOAT(mtl, off) (*(float *)((char *)(mtl) + (off)))
 
 // FUNCTION: BIONICLE 0x42db70
 void EffectsManager::InitEffectMtl(NUMTL *mtl) {
     int i;
 
     for (i = 3; i >= 0; i--) {
-        MTL_INT(mtl, 0xcc + i * 4) = 0xff000000;
+        mtl->desc.layer_diffuse[i] = 0xff000000;
     }
     for (i = 3; i >= 0; i--) {
-        MTL_INT(mtl, 0xbc + i * 4) = 0xffffffff;
+        mtl->desc.layer_tex[i] = -1;
     }
     for (i = 3; i >= 0; i--) {
-        MTL_FLOAT(mtl, 0xdc + i * 4) = 1.0f;
+        mtl->desc.layer_alpha[i] = 1.0f;
     }
     for (i = 3; i >= 0; i--) {
-        MTL_FLOAT(mtl, 0xec + i * 4) = 1.0f;
+        mtl->desc.layer_k_diffuse[i] = 1.0f;
     }
-    MTL_FLOAT(mtl, 0x130) = 1.0f;
+    mtl->desc.specular_k_specular = 1.0f;
     mtl->fxid = 0x9d;
-    MTL_INT(mtl, 0xb8) = 0;
-    MTL_FLOAT(mtl, 0x134) = 25.0f;
+    mtl->desc.flags = 0;
+    mtl->desc.specular_k_cos_power = 25.0f;
     mtl->shader_flags = mtl->shader_flags & 0xffffcfff | 0x909;
     mtl->unknown_b4 = 1;
 }
@@ -134,7 +131,7 @@ void EffectsManager::InitEffectMtls() {
     mtl->sort_pri = 0xcd;
     InitEffectMtl(mtl);
     mtl->attrib.alpha = 1;
-    MTL_INT(mtl, 0xcc) = 0xff0000ff;
+    mtl->desc.layer_diffuse[0] = 0xff0000ff;
     NuMtlUpdate(mtl);
     EffectMtl[0] = mtl;
 
@@ -146,7 +143,7 @@ void EffectsManager::InitEffectMtls() {
     mtl->sort_pri = 0xcd;
     InitEffectMtl(mtl);
     mtl->attrib.alpha = 1;
-    MTL_INT(mtl, 0xcc) = 0xff00ff00;
+    mtl->desc.layer_diffuse[0] = 0xff00ff00;
     NuMtlUpdate(mtl);
     EffectMtl[1] = mtl;
 
@@ -156,7 +153,7 @@ void EffectsManager::InitEffectMtls() {
     mtl->diffuse.g = 0.0f;
     mtl->diffuse.b = 2.0f;
     InitEffectMtl(mtl);
-    MTL_INT(mtl, 0xcc) = 0xffff0000;
+    mtl->desc.layer_diffuse[0] = 0xffff0000;
     NuMtlUpdate(mtl);
     EffectMtl[2] = mtl;
 
@@ -167,7 +164,7 @@ void EffectsManager::InitEffectMtls() {
         mtl->diffuse.b = 0.0f;
         mtl->attrib.colour = 0;
         InitEffectMtl(mtl);
-        MTL_INT(mtl, 0xcc) = 0xff0000ff;
+        mtl->desc.layer_diffuse[0] = 0xff0000ff;
         NuMtlUpdate(mtl);
         EffectMtl[3] = mtl;
     }
@@ -178,7 +175,7 @@ void EffectsManager::InitEffectMtls() {
         mtl->diffuse.b = 0.0f;
         mtl->attrib.colour = 0;
         InitEffectMtl(mtl);
-        MTL_INT(mtl, 0xcc) = 0xff00ff00;
+        mtl->desc.layer_diffuse[0] = 0xff00ff00;
         NuMtlUpdate(mtl);
         EffectMtl[4] = mtl;
     }
@@ -189,7 +186,7 @@ void EffectsManager::InitEffectMtls() {
         mtl->diffuse.b = 2.0f;
         mtl->attrib.colour = 0;
         InitEffectMtl(mtl);
-        MTL_INT(mtl, 0xcc) = 0xffff0000;
+        mtl->desc.layer_diffuse[0] = 0xffff0000;
         NuMtlUpdate(mtl);
         EffectMtl[5] = mtl;
     }
@@ -200,7 +197,7 @@ void EffectsManager::InitEffectMtls() {
     mtl->diffuse.g = 2.0f;
     mtl->diffuse.b = 2.0f;
     InitEffectMtl(mtl);
-    MTL_INT(mtl, 0xcc) = 0xffffffff;
+    mtl->desc.layer_diffuse[0] = 0xffffffff;
     NuMtlUpdate(mtl);
     EffectMtl[6] = mtl;
 
@@ -212,7 +209,7 @@ void EffectsManager::InitEffectMtls() {
     mtl->sort_pri = 0xcd;
     InitEffectMtl(mtl);
     mtl->attrib.alpha = 1;
-    MTL_INT(mtl, 0xcc) = 0xff008cff;
+    mtl->desc.layer_diffuse[0] = 0xff008cff;
     NuMtlUpdate(mtl);
     EffectMtl[7] = mtl;
 
@@ -226,13 +223,13 @@ void EffectsManager::InitEffectMtls() {
     mtl->attrib.colour = 0;
     mtl->attrib.alpha = 1;
     InitEffectMtl(mtl);
-    MTL_INT(mtl, 0xcc) = 0xff808080;
-    MTL_INT(mtl, 300) = 0xffffffff;
-    MTL_FLOAT(mtl, 0xdc) = 0.02f;
-    MTL_INT(mtl, 0xb8) |= 0x40428;
-    MTL_FLOAT(mtl, 0x140) = 0.25f;
-    MTL_FLOAT(mtl, 0x144) = 1.0f;
-    MTL_FLOAT(mtl, 0x130) = 1.0f;
+    mtl->desc.layer_diffuse[0] = 0xff808080;
+    mtl->desc.specular_colour = 0xffffffff;
+    mtl->desc.layer_alpha[0] = 0.02f;
+    mtl->desc.flags |= 0x40428;
+    mtl->desc.envmap_factor = 0.25f;
+    mtl->desc.envmap_lighting = 1.0f;
+    mtl->desc.specular_k_specular = 1.0f;
     NuMtlUpdate(mtl);
     EffectMtl[9] = mtl;
 

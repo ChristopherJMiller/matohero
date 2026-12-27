@@ -15,6 +15,7 @@
 #include "soundmgr.h"
 #include "gui/guimaker/guimaker.h"
 #include "gameai.h"
+#include "credits.h"
 extern "C" {
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,7 +58,7 @@ extern LevelManager *DAT_006517c0;
 extern char *DAT_006509e8;
 extern "C" int DAT_006c9578;
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
-#define CreditsData ((char *)DAT_00648c40)
+#define CreditsData ((Credits *)DAT_00648c40)
 
 extern "C" int PCGetConfigValue(int index);
 extern "C" void PCSetConfigValue(int index, int value);
@@ -5772,13 +5773,13 @@ void GUI_GetCustomFadeAlpha(GUIWindow *caller, void *destination, int param) {
  * place among its siblings is its line). */
 // FUNCTION: BIONICLE 0x460e50
 void GUI_GetCreditScroll(GUIWindow *caller, void *destination, int param) {
-    *(float *)destination = CreditsData != NULL ? *(float *)(CreditsData + 0x18) : 0.0f;
+    *(float *)destination = CreditsData != NULL ? CreditsData->m_ScrollOffset : 0.0f;
 }
 
 // FUNCTION: BIONICLE 0x460e70
 void GUI_GetCreditCount(GUIWindow *caller, void *destination, int param) {
     if (CreditsData != NULL) {
-        *(int *)destination = *(int *)(CreditsData + 0x8c);
+        *(int *)destination = CreditsData->m_CreditCount;
     } else {
         *(int *)destination = 0;
     }
@@ -5791,8 +5792,8 @@ void GUI_GetCreditLine(GUIWindow *caller, void *destination, int param) {
 
     line = caller->GetDepthFromParent();
     if (CreditsData != NULL) {
-        if (line < *(int *)(CreditsData + 8)) {
-            text = (*(char ***)(CreditsData + 0x88))[line];
+        if (line < CreditsData->MAX_CREDITS) {
+            text = (char *)CreditsData->m_CreditText[line];
         } else {
             text = NULL;
         }
@@ -6059,8 +6060,8 @@ void GUI_GetCreditStyle(GUIWindow *caller, void *destination, int param) {
             CreditStyles[4] = theGuiMaker->FindStyle("CREDITS_4");
         }
         line = caller->GetDepthFromParent();
-        if (line < *(int *)(CreditsData + 8)) {
-            style = (*(int **)(CreditsData + 0x84))[line];
+        if (line < CreditsData->MAX_CREDITS) {
+            style = CreditsData->m_CreditStyle[line];
         } else {
             style = 0;
         }
@@ -6395,8 +6396,8 @@ void RadarManager::AddBlip(LEGOSTATIC *mask) {
             return;
         }
     } else {
-        /* The player's per-type float at 0x113c (not in FPSPlayer yet). */
-        if (*(float *)((char *)DAT_00652cbc + 0x113c + mask->Type * 4) == 0.0f && show_all == 0) {
+        /* A character mask (types 100 on): its character's death time, as the original indexes it. */
+        if (DAT_00652cbc->CharacterDeathTime[mask->Type - 100] == 0.0f && show_all == 0) {
             return;
         }
         if (prog != NULL && prog->Type == 1 && ((ABILITYTRIGGER *)prog->Task)->Type == mask->Type) {
@@ -6428,7 +6429,7 @@ void RadarManager::AddBlip(DynLegoBlock *mask) {
     RadarBlip *blip;
     int Zone;
 
-    if (mask->Type - 100 < 6 && *(float *)((char *)DAT_00652cbc + 0x113c + mask->Type * 4) == 0.0f && show_all == 0) {
+    if (mask->Type - 100 < 6 && DAT_00652cbc->CharacterDeathTime[mask->Type - 100] == 0.0f && show_all == 0) {
         return;
     }
     blip = AddBlipInternal((VuVec *)&mask->Mtx.m[3][0], 0);

@@ -494,7 +494,7 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
             saved_next = hgo->mtls[i]->next;
             NuMtlAdd(hgo->mtls[i]);
             mtl = hgo->mtls[i];
-            if (mtl->unknown_b4 == 1 && mtl->fxid == 0x9d && (mtl->desc[0] & 0xff800000) == 0 && *(float *)&mtl->desc[0x1f] != 0.0f) {
+            if (mtl->unknown_b4 == 1 && mtl->fxid == 0x9d && (mtl->desc.flags & 0xff800000) == 0 && mtl->desc.specular_k_cos_power != 0.0f) {
                 PCFrameLock();
                 NuMtlUpdate(hgo->mtls[i]);
                 PCFrameUnlock();

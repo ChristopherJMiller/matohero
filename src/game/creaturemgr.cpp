@@ -1177,9 +1177,6 @@ removeNext:
     }
 }
 
-/* The PC's material fields that aren't placed in NUMTL yet, by offset (the shader description
- * at 0xb8 is initialised to 0xb8..0xfc, then touched by offset). */
-#define MTL_I(off) (*(unsigned int *)((char *)mtl + (off)))
 
 // FUNCTION: BIONICLE 0x4059e0
 int CreatureManager::GotLOS(Creature *a, Creature *b) {
@@ -1209,24 +1206,24 @@ void CreatureManager::Initialise(VARIPTR *Buffer, VARIPTR BufferEnd) {
     mtl->diffuse.g = 2.0f;
     mtl->diffuse.b = 2.0f;
     mtl->unknown_b4 = 1;
-    NuShaderMtlDescInit((NUSHADERMTLDESC *)mtl->desc);
-    MTL_I(0xb8) = 0;
-    MTL_I(0xcc) = 0xffffffff;
-    MTL_I(0xd8) = 0xff000000;
-    MTL_I(0xd4) = 0xff000000;
-    MTL_I(0xd0) = 0xff000000;
-    MTL_I(0xc8) = 0xffffffff;
-    MTL_I(0xc4) = 0xffffffff;
-    MTL_I(0xc0) = 0xffffffff;
-    MTL_I(0xbc) = 0xffffffff;
-    MTL_I(0xe8) = 0x3f800000;
-    MTL_I(0xe4) = 0x3f800000;
-    MTL_I(0xe0) = 0x3f800000;
-    MTL_I(0xdc) = 0x3f800000;
-    MTL_I(0xf8) = 0x3f800000;
-    MTL_I(0xf4) = 0x3f800000;
-    MTL_I(0xf0) = 0x3f800000;
-    MTL_I(0xec) = 0x3f800000;
+    NuShaderMtlDescInit(MTLDESC(mtl));
+    mtl->desc.flags = 0;
+    mtl->desc.layer_diffuse[0] = 0xffffffff;
+    mtl->desc.layer_diffuse[3] = 0xff000000;
+    mtl->desc.layer_diffuse[2] = 0xff000000;
+    mtl->desc.layer_diffuse[1] = 0xff000000;
+    mtl->desc.layer_tex[3] = -1;
+    mtl->desc.layer_tex[2] = -1;
+    mtl->desc.layer_tex[1] = -1;
+    mtl->desc.layer_tex[0] = -1;
+    mtl->desc.layer_alpha[3] = 1.0f;
+    mtl->desc.layer_alpha[2] = 1.0f;
+    mtl->desc.layer_alpha[1] = 1.0f;
+    mtl->desc.layer_alpha[0] = 1.0f;
+    mtl->desc.layer_k_diffuse[3] = 1.0f;
+    mtl->desc.layer_k_diffuse[2] = 1.0f;
+    mtl->desc.layer_k_diffuse[1] = 1.0f;
+    mtl->desc.layer_k_diffuse[0] = 1.0f;
     NuMtlUpdate(mtl);
     m_CreatureHitMtl = mtl;
     shaders[0] = mtl->shader_flags | 0x28000;
@@ -1243,34 +1240,34 @@ void CreatureManager::Initialise(VARIPTR *Buffer, VARIPTR BufferEnd) {
         mtl->diffuse.b = 1.0f;
         mtl->sort_pri = 10;
         mtl->unknown_b4 = 1;
-        NuShaderMtlDescInit((NUSHADERMTLDESC *)mtl->desc);
+        NuShaderMtlDescInit(MTLDESC(mtl));
         mtl->fxid = 0x9d;
-        MTL_I(0xb8) = 0x40428;
-        MTL_I(0xcc) = 0xffffffff;
-        MTL_I(0xdc) = 0x3ca3d70a;
-        MTL_I(0x12c) = 0xffffffff;
-        MTL_I(0xd8) = 0xff000000;
-        MTL_I(0xd4) = 0xff000000;
-        MTL_I(0xd0) = 0xff000000;
-        MTL_I(0xc8) = 0xffffffff;
-        MTL_I(0xc4) = 0xffffffff;
-        MTL_I(0xc0) = 0xffffffff;
-        MTL_I(0xbc) = 0xffffffff;
-        MTL_I(0x10c) = 0xffffffff;
-        MTL_I(0x104) = 0xffffffff;
-        MTL_I(0x108) = 0xffffffff;
-        MTL_I(0x100) = 0xffffffff;
-        MTL_I(0xe8) = 0x3f800000;
-        MTL_I(0xe4) = 0x3f800000;
-        MTL_I(0xe0) = 0x3f800000;
-        MTL_I(0xf8) = 0x3f800000;
-        MTL_I(0xf4) = 0x3f800000;
-        MTL_I(0xf0) = 0x3f800000;
-        MTL_I(0xec) = 0x3f800000;
-        MTL_I(0x130) = 0x3fc00000;
-        MTL_I(0x134) = 0x41c80000;
-        MTL_I(0x140) = 0x3f000000;
-        MTL_I(0x144) = 0x3f800000;
+        mtl->desc.flags = 0x40428;
+        mtl->desc.layer_diffuse[0] = 0xffffffff;
+        mtl->desc.layer_alpha[0] = 0.02f;
+        mtl->desc.specular_colour = 0xffffffff;
+        mtl->desc.layer_diffuse[3] = 0xff000000;
+        mtl->desc.layer_diffuse[2] = 0xff000000;
+        mtl->desc.layer_diffuse[1] = 0xff000000;
+        mtl->desc.layer_tex[3] = -1;
+        mtl->desc.layer_tex[2] = -1;
+        mtl->desc.layer_tex[1] = -1;
+        mtl->desc.layer_tex[0] = -1;
+        mtl->desc.shinemap_tex = -1;
+        mtl->desc.surface_tex = -1;
+        mtl->desc.envmap_tex = -1;
+        mtl->desc.specular_tex = -1;
+        mtl->desc.layer_alpha[3] = 1.0f;
+        mtl->desc.layer_alpha[2] = 1.0f;
+        mtl->desc.layer_alpha[1] = 1.0f;
+        mtl->desc.layer_k_diffuse[3] = 1.0f;
+        mtl->desc.layer_k_diffuse[2] = 1.0f;
+        mtl->desc.layer_k_diffuse[1] = 1.0f;
+        mtl->desc.layer_k_diffuse[0] = 1.0f;
+        mtl->desc.specular_k_specular = 1.5f;
+        mtl->desc.specular_k_cos_power = 25.0f;
+        mtl->desc.envmap_factor = 0.5f;
+        mtl->desc.envmap_lighting = 1.0f;
         mtl->shader_flags = mtl->shader_flags & 0xffffcfff | 0x28808;
         NuMtlUpdate(mtl);
         shaders[0] = mtl->shader_flags | 0x28000;

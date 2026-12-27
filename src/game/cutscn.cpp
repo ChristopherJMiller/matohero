@@ -88,8 +88,8 @@ extern "C" float GetAIMessage(AIMESSAGESYS_s *sys, char *name, AIMESSAGE *messag
 
 /* The game's AI system's message system (PS2: TheGameAI->MessageSys). */
 #define AIMESSAGES (((GameAI *)DAT_0064dc80)->aimessagesys)
-/* The level's "LevelComplete" message slot (a LevelManager field). */
-#define LEVELCOMPLETEMSG (*(AIMESSAGE **)((char *)DAT_006517c0 + 0x8e0))
+/* The level's "LevelComplete" message slot. */
+#define LEVELCOMPLETEMSG (DAT_006517c0->m_LevelCompleteMsg)
 
 /* The creature manager and creatures (other files' classes; only what cutscn.cpp calls). */
 
@@ -841,13 +841,13 @@ CutSceneInfo *CutSceneManager::FindNonPlayerCutScene(char *name, char creat) {
 /* PS2 member 0x402190 (inline on PC): the AI's creature's hgobj, or NULL. */
 static __inline NUHGOBJ *FindCharacterFromAIName(char *name) {
     NUHGOBJ *hgobj;
-    char *c;
+    creaturedata_s *c;
 
     hgobj = NULL;
     if (DAT_0064dc80 != NULL) {
-        c = (char *)((GameAI *)DAT_0064dc80)->FindAIByName(name);
+        c = ((GameAI *)DAT_0064dc80)->FindAIByName(name);
         if (c != NULL) {
-            hgobj = *(NUHGOBJ **)(*(char **)(c + 0x560) + 0x1c);
+            hgobj = c->CharDef->obj;
         }
     }
     return hgobj;

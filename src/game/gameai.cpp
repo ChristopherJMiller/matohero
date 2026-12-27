@@ -924,7 +924,7 @@ void GameAI::CheckAIArea(AIAREA_s *area, int justplayer) {
     if (justplayer == 0) {
         for (cr = theCreatureManager->m_Creatures.head; cr != NULL; cr = cr->next) {
             if (cr->ApiDead == 0 && CheckPosAIArea(area, &cr->ApiPos)) {
-                area->checks |= (u64)1 << *((unsigned char *)cr + 0x93);
+                area->checks |= (u64)1 << cr->ApiId;
                 area->flags &= 8;
                 if (area->flags != 0) {
                     cr->TargetDamage((int)((float)area->pad * FRAMETIME), 0, 0, NULL, 0, NULL);

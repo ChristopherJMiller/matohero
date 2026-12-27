@@ -278,7 +278,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
         }
     }
     if (shader->params[PCSEM_PS2_SHINE_MTX].param.reg >= 0) {
-        flags = mtl->desc[0];
+        flags = mtl->desc.flags;
         if (flags & 0x20) {
             if (flags & 0x20000) {
                 NuShaderManagerSetfv(PCSEM_PS2_SHINE_MTX, (float *)&nurndr_unk_36071e0);
@@ -459,7 +459,7 @@ extern "C" void PCRndrDrawItemSimple(NURNDRITEM *item) {
     NUGEOMPRIM *prim;
 
     if (PCEffectBegin(item, NULL, NULL) != 2) {
-        if (*((unsigned char *)item->unknown_20->mtl + 0x9e) == 0xff) {
+        if (item->unknown_20->mtl->special_id == 0xff) {
             d3dSetRenderState(0x80, 3);
         }
         if (item->unknown_20->vb[0] != 0) {
@@ -477,7 +477,7 @@ extern "C" void PCRndrDrawItemSimple(NURNDRITEM *item) {
         }
         effect->End();
         PCEffectEnd(item, NULL, NULL);
-        if (*((unsigned char *)item->unknown_20->mtl + 0x9e) == 0xff) {
+        if (item->unknown_20->mtl->special_id == 0xff) {
             d3dSetRenderState(0x80, 0);
         }
     }

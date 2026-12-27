@@ -24,7 +24,6 @@ void PCFrameLock(void);
 void PCFrameUnlock(void);
 
 /* A material's shader description (kept as ints in NUMTL, see numtl.h). */
-#define MTLDESC(mtl) ((NUSHADERMTLDESC *)(mtl)->desc)
 
 #define NUMTL_STORE 1800
 #define NUMTL_RENDERPLANES 24
@@ -400,51 +399,51 @@ void NuMtlAnimate(float timestep) {
             if (mtl->unknown_b4) {
                 if (mtl_animation_reset) {
                     for (i = 0; i < 4; i++) {
-                        MTLDESC(mtl)->layer_uv[i][0] = 0.0f;
-                        MTLDESC(mtl)->layer_uv[i][1] = 0.0f;
+                        mtl->desc.layer_uv[i][0] = 0.0f;
+                        mtl->desc.layer_uv[i][1] = 0.0f;
                     }
                 } else {
                     for (i = 0; i < 4; i++) {
-                        if (MTLDESC(mtl)->layer_tid[i] == -1) {
+                        if (mtl->desc.layer_tid[i] == -1) {
                             continue;
                         }
-                        anim = &MTLDESC(mtl)->anim.layer[i];
+                        anim = &mtl->anim[i];
                         switch (anim->uanmmode) {
                         case 2:
-                            t = MTLDESC(mtl)->layer_uv[i][0] + timestep * anim->su;
-                            MTLDESC(mtl)->layer_uv[i][0] = t;
-                            MTLDESC(mtl)->layer_uv[i][0] = t - NuFloor(t);
+                            t = mtl->desc.layer_uv[i][0] + timestep * anim->su;
+                            mtl->desc.layer_uv[i][0] = t;
+                            mtl->desc.layer_uv[i][0] = t - NuFloor(t);
                             break;
                         case 3:
-                            MTLDESC(mtl)->layer_uv[i][0] = -(ANIM_SIN(mtl_animation_time * anim->su) * anim->du);
+                            mtl->desc.layer_uv[i][0] = -(ANIM_SIN(mtl_animation_time * anim->su) * anim->du);
                             break;
                         case 4:
-                            MTLDESC(mtl)->layer_uv[i][0] = -(ANIM_COS(mtl_animation_time * anim->su) * anim->du);
+                            mtl->desc.layer_uv[i][0] = -(ANIM_COS(mtl_animation_time * anim->su) * anim->du);
                             break;
                         case 1:
-                            MTLDESC(mtl)->layer_uv[i][0] = anim->du;
+                            mtl->desc.layer_uv[i][0] = anim->du;
                             break;
                         default:
-                            MTLDESC(mtl)->layer_uv[i][0] = 0.0f;
+                            mtl->desc.layer_uv[i][0] = 0.0f;
                             break;
                         }
                         switch (anim->vanmmode) {
                         case 2:
-                            t = MTLDESC(mtl)->layer_uv[i][1] + timestep * anim->sv;
-                            MTLDESC(mtl)->layer_uv[i][1] = t;
-                            MTLDESC(mtl)->layer_uv[i][1] = t - NuFloor(t);
+                            t = mtl->desc.layer_uv[i][1] + timestep * anim->sv;
+                            mtl->desc.layer_uv[i][1] = t;
+                            mtl->desc.layer_uv[i][1] = t - NuFloor(t);
                             break;
                         case 3:
-                            MTLDESC(mtl)->layer_uv[i][1] = ANIM_SIN(mtl_animation_time * anim->sv) * anim->dv;
+                            mtl->desc.layer_uv[i][1] = ANIM_SIN(mtl_animation_time * anim->sv) * anim->dv;
                             break;
                         case 4:
-                            MTLDESC(mtl)->layer_uv[i][1] = ANIM_COS(mtl_animation_time * anim->sv) * anim->dv;
+                            mtl->desc.layer_uv[i][1] = ANIM_COS(mtl_animation_time * anim->sv) * anim->dv;
                             break;
                         case 1:
-                            MTLDESC(mtl)->layer_uv[i][1] = anim->dv;
+                            mtl->desc.layer_uv[i][1] = anim->dv;
                             break;
                         default:
-                            MTLDESC(mtl)->layer_uv[i][1] = 0.0f;
+                            mtl->desc.layer_uv[i][1] = 0.0f;
                             break;
                         }
                     }
@@ -925,11 +924,11 @@ void NuMtlShaderDescInit(NUMTL *mtl, int flags) {
     if (mtl->unknown_b4) {
         NuShaderMtlDescInit(MTLDESC(mtl));
         if (mtl->tid != 0) {
-            MTLDESC(mtl)->unknown_004 = 1;
-            MTLDESC(mtl)->unknown_0a8 = 1;
+            mtl->desc.layer_tex[0] = 1;
+            mtl->desc.unknown_0a8 = 1;
             mtl->shader_flags = (mtl->shader_flags & ~0x3000) | 0x800;
         } else {
-            MTLDESC(mtl)->unknown_014 = ((((0xffffff00 | (unsigned char)(int)(mtl->diffuse.b * 128.0f)) << 8) | (unsigned char)(int)(mtl->diffuse.g * 128.0f)) << 8) | (unsigned char)(int)(mtl->diffuse.r * 128.0f);
+            mtl->desc.layer_diffuse[0] = ((((0xffffff00 | (unsigned char)(int)(mtl->diffuse.b * 128.0f)) << 8) | (unsigned char)(int)(mtl->diffuse.g * 128.0f)) << 8) | (unsigned char)(int)(mtl->diffuse.r * 128.0f);
         }
         if (!flags) {
             mtl->shader_flags |= 0x40000;

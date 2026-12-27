@@ -518,4 +518,12 @@ int NuGCutLocatorIsVisble(NUGCUTLOCATOR *locator, float current_frame, NUANIMTIM
 /* Game code, not decompiled yet (gamelib_stubs.c). */
 float SlowButSafeDiv(float Numerator, float Denominator);
 
+/* cl's offsets of the camera fields levelmgr.cpp reads (the cutscene camera's matrix). */
+typedef char chk_icut_cutscene[BH_LAYOUT32((int)&((instNUGCUTSCENE *)0)->cutscene == 0x58) ? 1 : -1];
+typedef char chk_icut_icameras[BH_LAYOUT32((int)&((instNUGCUTSCENE *)0)->icameras == 0x9c) ? 1 : -1];
+typedef char chk_cut_cameras[BH_LAYOUT32((int)&((NUGCUTSCENE *)0)->cameras == 0x10) ? 1 : -1];
+typedef char chk_camsys_cutcams[BH_LAYOUT32((int)&((NUGCUTCAMSYS *)0)->cutcams == 4) ? 1 : -1];
+typedef char chk_icamsys_current[BH_LAYOUT32((int)&((instNUGCUTCAMSYS *)0)->current_camera == 9) ? 1 : -1];
+typedef char chk_cutcam_size[sizeof(NUGCUTCAM) == 0x50 ? 1 : -1];
+
 #endif

@@ -87,43 +87,8 @@ extern CHARACTERATTRIB DAT_0063a7c0[13];
 /* The PS2 calls it with three arguments (the declared fourth is unused). */
 typedef void NUMTLCREATEVARIANTS3(NUMTL *forced, unsigned int *shaders, int n);
 
-/* The front end's view of levelmgr.h's CONTEXTMOVEDATA (not merged yet): its first 0x58 bytes. */
-struct CONTEXTVIEW {
-    char *Name;
-    BIOSPLINE *Bounds;
-    BIOSPLINE *FrontSpline;
-    BIOSPLINE *BackSpline;
-    BIOSPLINE *PointSpline;
-    BIOSPLINE *InterestSpline;
-    BIOSPLINE *CentreSpline;
-    BIOSPLINE *TargetSpline;
-    void *EdgeSpline;
-    void *SetMessage;
-    void *WaitStartMessage;
-    void *WaitEndMessage;
-    int NumTargets;
-    void *TargetHolder;
-    void *TargetShootable;
-    int ForcedInterestPoint;
-    int ForcedExit;
-    int Backoff;
-    int Active;
-    int InitialActive;
-    int Type;
-    int DisableTargets;
-};
-#define CTX(c) ((CONTEXTVIEW *)(c))
+#define CTX(c) ((CONTEXTMOVEDATA *)(c))
 #define CONTEXT_DISABLETARGETS(c) (CTX(c)->DisableTargets)
-/* LevelManager::CurrentContextMoveArea (levelmgr.h). */
-#define LEVELMANAGER_CURRENTCONTEXT(lm) (*(void **)((char *)(lm) + 0x934))
-/* FPSPlayer fields gamesys.h doesn't name. */
-struct PLAYERVIEW {
-    char pad_0000[0x1444];
-    int State1444;
-    char pad_1448[0x14b4 - 0x1448];
-    int Field14b4;
-};
-#define PLAYER ((PLAYERVIEW *)DAT_00652cbc)
 #define DrawDebugSphere3 ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
 
 /* The front end's data, in the PC's order (names are the PS2's; the PC keeps the zero
@@ -1386,7 +1351,7 @@ void CreatureRoomStuff::Process(gamepad_s *GamePad) {
         }
     }
     if (ContextArea != NULL) {
-        if (CTX(ContextArea)->InterestSpline == NULL || LEVELMANAGER_CURRENTCONTEXT(DAT_006517c0) != ContextArea) {
+        if (CTX(ContextArea)->InterestSpline == NULL || DAT_006517c0->CurrentContextMoveArea != ContextArea) {
             CTX(ContextArea)->ForcedExit = 0;
             CTX(ContextArea)->ForcedInterestPoint = -1;
         } else {
@@ -1406,13 +1371,13 @@ void CreatureRoomStuff::Process(gamepad_s *GamePad) {
             if (CTX(ContextArea)->ForcedInterestPoint < 0) {
                 CTX(ContextArea)->ForcedInterestPoint = CTX(ContextArea)->InterestSpline->NumPoints - 1;
             }
-            if (PLAYER->State1444 == 2) {
+            if (DAT_00652cbc->InsideContext == 2) {
                 if (GamePad->MenuCancel || (CTX(ContextArea)->ForcedInterestPoint == 1 && GamePad->MenuActivate)) {
                     CTX(ContextArea)->ForcedExit = 1;
-                    /* The original stores Field14b4 before State1444, reloading the player pointer for
-                     * each store (0x432352-0x432364). */
-                    PLAYER->Field14b4 = 0;
-                    PLAYER->State1444 = 1;
+                    /* The original stores ForcedVelocityScale before InsideContext, reloading the player pointer
+                     * for each store (0x432352-0x432364). */
+                    DAT_00652cbc->ForcedVelocityScale = 0.0f;
+                    DAT_00652cbc->InsideContext = 1;
                     return;
                 }
             }

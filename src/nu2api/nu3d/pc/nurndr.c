@@ -757,8 +757,8 @@ int NuRndrGScnObjClipFlag(NUGOBJ *gobj, NUMTX *wm, int outcode) {
     for (geom = gobj->geom; geom != NULL; geom = geom->next) {
         mtl = geom->mtl;
         if (!(mtl->unknown_b4 == 0 ||
-              (1 == shader_model ? (((char *)mtl)[NUMTL_AT(0xfc)] == -1 || ((unsigned char *)mtl)[NUMTL_AT(0xfe)] + ((unsigned char *)mtl)[NUMTL_AT(0xfd)] + (unsigned char)((char *)mtl)[NUMTL_AT(0xfc)] == 0)
-                                 : (((char *)mtl)[NUMTL_AT(0xfc)] != -1)))) {
+              (1 == shader_model ? ((char)mtl->desc.layer1_combine == -1 || mtl->desc.layer3_combine + mtl->desc.layer2_combine + mtl->desc.layer1_combine == 0)
+                                 : ((char)mtl->desc.layer1_combine != -1)))) {
             continue;
         }
         if (geom->vbset != NULL) {
@@ -1941,7 +1941,7 @@ void NuRndrItem(NURNDRITEM *item) {
         if (mtl == NULL) {
             mtl = item->unknown_20->mtl;
         }
-        if ((mtl->desc[0] & 0x400) != 0) {
+        if ((mtl->desc.flags & 0x400) != 0) {
             if (mtl->sort_pri <= 0) {
                 if (numtl_rndr_once_lo == 0) {
                     PCCopyBackBuffer(pc_target_half_surface);

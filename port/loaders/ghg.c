@@ -95,7 +95,8 @@ GHG_CHK(mtl, GHG_I686(sizeof(NUMTL) == MTL_SIZE && offsetof(NUMTL, rs) == 4 && o
                       offsetof(NUMTL, unknown_34) == 0x34 && offsetof(NUMTL, dlist_mtl) == 0x3c &&
                       offsetof(NUMTL, attrib) == 0x40 && offsetof(NUMTL, anim_textures) == 0x70 &&
                       offsetof(NUMTL, alpha) == 0x74 && offsetof(NUMTL, shader) == 0x1bc &&
-                      offsetof(NUMTL, desc_1c0) == 0x1c0 && offsetof(NUMTL, unknown_210) == 0x210));
+                      offsetof(NUMTL, desc) == 0xb8 && offsetof(NUMTL, anim) == 0x1c0 &&
+                      offsetof(NUMTL, unknown_210) == 0x210));
 GHG_CHK(joint, GHG_I686(sizeof(NUJOINTDATA) == JOINT_SIZE && offsetof(NUJOINTDATA, name) == 0x4c &&
                         offsetof(NUJOINTDATA, parent_ix) == 0x50));
 GHG_CHK(poi, GHG_I686(sizeof(NUPOINTOFINTEREST) == POI_SIZE && offsetof(NUPOINTOFINTEREST, name) == 0x40 &&
@@ -233,9 +234,10 @@ void bh_mtl_from_file(NUMTL *m, const char *f) {
     m->dlist_mtl = (NUDISPLAYLIST *)ghg_raw(F32(f, 0x3c));
     RUN(m, NUMTL, attrib, f, 0x40, 0x70 - 0x40);
     m->anim_textures = (void **)ghg_raw(F32(f, 0x70));
-    RUN(m, NUMTL, alpha, f, 0x74, 0x1bc - 0x74);
+    RUN(m, NUMTL, alpha, f, 0x74, 0xb8 - 0x74);
+    RUN(m, NUMTL, desc, f, 0xb8, 0x1bc - 0xb8); /* the description's head and shader_flags */
     m->shader = FI(f, 0x1bc);
-    RUN(m, NUMTL, desc_1c0, f, 0x1c0, 0x210 - 0x1c0);
+    RUN(m, NUMTL, anim, f, 0x1c0, 0x210 - 0x1c0);
     m->unknown_210 = ghg_raw(F32(f, 0x210));
 }
 
@@ -707,8 +709,8 @@ static void ghg_finish(GhgConv *cv, NUHGOBJ *hgo) {
         saved_next = hgo->mtls[i]->next;
         NuMtlAdd(hgo->mtls[i]);
         mtl = hgo->mtls[i];
-        if (mtl->unknown_b4 == 1 && mtl->fxid == 0x9d && (mtl->desc[0] & 0xff800000) == 0 &&
-            *(float *)&mtl->desc[0x1f] != 0.0f) {
+        if (mtl->unknown_b4 == 1 && mtl->fxid == 0x9d && (mtl->desc.flags & 0xff800000) == 0 &&
+            mtl->desc.specular_k_cos_power != 0.0f) {
             PCFrameLock();
             NuMtlUpdate(hgo->mtls[i]);
             PCFrameUnlock();

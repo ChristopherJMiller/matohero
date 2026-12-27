@@ -312,7 +312,7 @@ static __inline int Greater(int a, int b) {
     return r;
 }
 static __inline bool Stage0SpecularUV(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
-    return f->stage != 0 ? false : (f->desc->unknown_038[4] > f->parameter);
+    return f->stage != 0 ? false : (f->desc->specular_tex > f->parameter);
 }
 /* The filter's pass bit, as an inline on the loaded flags (the original's shr; test al, 1). */
 static __inline bool FilterPassBit(int v) {

@@ -83,14 +83,14 @@ bool PC_SHADER_MATERIAL_FILTER_VIEW::HasLayer(int which) {
         case 0:
             return !desc->fb.no_layer0;
         case 1:
-            if (desc->fb.layer1 && *((unsigned char *)desc + 0x44) != 0xff) {
+            if (desc->fb.layer1 && desc->layer1_combine != 0xff) {
                 return 1;
             }
             return 0;
         case 2:
-            return (desc->fb.layer2 && *((unsigned char *)desc + 0x45) != 0xff) ? 1 : 0;
+            return (desc->fb.layer2 && desc->layer2_combine != 0xff) ? 1 : 0;
         case 3:
-            return (desc->fb.layer3 && *((unsigned char *)desc + 0x46) != 0xff) ? 1 : 0;
+            return (desc->fb.layer3 && desc->layer3_combine != 0xff) ? 1 : 0;
         }
     }
     return false;
@@ -104,13 +104,13 @@ bool PC_SHADER_MATERIAL_FILTER_VIEW::HasDiffuse(int which) {
     }
     switch (which) {
     case 0:
-        return desc->unknown_004 > parameter;
+        return desc->layer_tex[0] > parameter;
     case 1:
-        return desc->unknown_008[0] > parameter;
+        return desc->layer_tex[1] > parameter;
     case 2:
-        return desc->unknown_008[1] > parameter;
+        return desc->layer_tex[2] > parameter;
     case 3:
-        return desc->unknown_008[2] > parameter;
+        return desc->layer_tex[3] > parameter;
     }
     return false;
 }

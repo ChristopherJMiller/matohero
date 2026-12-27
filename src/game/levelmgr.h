@@ -553,6 +553,10 @@ typedef char levelmgr_check_ConstractionCollisionActive[BH_LAYOUT32((int)&((Leve
 typedef char levelmgr_check_GoldPuzzleActive[BH_LAYOUT32((int)&((LevelManager *)0)->GoldPuzzleActive == 0x21d4) ? 1 : -1];
 typedef char levelmgr_check_FadeOutLevelNow[BH_LAYOUT32((int)&((LevelManager *)0)->FadeOutLevelNow == 0x21e0) ? 1 : -1];
 typedef char levelmgr_check_WaitIntroCutscene[BH_LAYOUT32((int)&((LevelManager *)0)->WaitIntroCutscene == 0x21f8) ? 1 : -1];
+/* the fields other files read by cl's offset before they took the members (gamesys.cpp, cutscn.cpp, frontend.cpp) */
+typedef char levelmgr_check_DayNightAlpha[BH_LAYOUT32((int)&((LevelManager *)0)->DayNight.Alpha == 0x320) ? 1 : -1];
+typedef char levelmgr_check_LevelCompleteMsg[BH_LAYOUT32((int)&((LevelManager *)0)->m_LevelCompleteMsg == 0x8e0) ? 1 : -1];
+typedef char levelmgr_check_CurrentContextMoveArea[BH_LAYOUT32((int)&((LevelManager *)0)->CurrentContextMoveArea == 0x934) ? 1 : -1];
 
 int GetCheckpointDefaultMask(int Indx);
 int GetCheckpointInitialMasks(int Indx);

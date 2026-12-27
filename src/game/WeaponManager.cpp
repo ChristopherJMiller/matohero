@@ -7,6 +7,7 @@
 #include "levelmgr.h"
 #include "shootable.h"
 #include "target.h"
+#include "terrchar.h"
 #include "Engine/DynoScene.h"
 #include "Engine/RigidMass.h"
 #include "DynoSDK/DynoTerrain.h"
@@ -1228,18 +1229,18 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
             VFX_Trigger(BulletDef->MuzzleVfx, (NUMTX *)&mtx);
         }
         if (BulletDef->RecoilImpulse != 0.0f && (DAT_00652cbc->Flags2 & 0x8000000) == 0) {
-            char *Cre;
-            Cre = (char *)Owner->DamageFnDataParent;
-            if (Cre != 0 && *(int *)(Cre + 0x10) != 0) {
+            Creature *Cre;
+            Cre = (Creature *)Owner->DamageFnDataParent;
+            if (Cre != 0 && Cre->m_IsPlayer != 0) {
                 VuVec impulse;
                 impulse.z = -BulletDef->RecoilImpulse;
-                impulse.x = impulse.z * *(float *)(Cre + 0x6c0);
-                impulse.y = impulse.z * *(float *)(Cre + 0x6c4);
-                impulse.z = impulse.z * *(float *)(Cre + 0x6c8);
-                if (*(char **)(Cre + 0x604) != 0) {
-                    ((RigidMass *)*(char **)(*(char **)(Cre + 0x604) + 0x10))->ApplyImpulseForce(impulse, *(VuVec *)(Cre + 0x6d0));
+                impulse.x = impulse.z * CREATURE_TERRCHAR(Cre)->Mtx.m[2][0];
+                impulse.y = impulse.z * CREATURE_TERRCHAR(Cre)->Mtx.m[2][1];
+                impulse.z = impulse.z * CREATURE_TERRCHAR(Cre)->Mtx.m[2][2];
+                if (CREATURE_TERRCHAR(Cre)->Body != 0) {
+                    CREATURE_TERRCHAR(Cre)->Body->MyRigidMass->ApplyImpulseForce(impulse, *CREATURE_TERRPOS(Cre));
                 } else {
-                    VuVecScaleAccum((VuVec *)(Cre + 0x710), &impulse, 1.0f / RecoilVelDivisor);
+                    VuVecScaleAccum(&CREATURE_TERRCHAR(Cre)->Velocity, &impulse, 1.0f / RecoilVelDivisor);
                 }
             }
         }

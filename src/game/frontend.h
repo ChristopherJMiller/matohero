@@ -595,4 +595,17 @@ struct FrontEnd : Thing {
     __forceinline void InitSlot(FENDMEMSLOT *Slot, float SizeK, VARIPTR *Buffer, VARIPTR *BufferEnd);
 };
 
+/* cl's offsets of the unlock tables, which the configuration's unlock commands fill (lev.cpp's xUnlockBonus,
+ * xUnlockMask, xUnlockAchieve), and their 20-byte records. */
+typedef char chk_UnlockBonusData_Size[BH_LAYOUT32(sizeof(UNLOCKBONUSDATA) == 20) ? 1 : -1];
+typedef char chk_UnlockBonusData_Ability[BH_LAYOUT32((int)&((UNLOCKBONUSDATA *)0)->Ability == 0x10) ? 1 : -1];
+typedef char chk_FrontEnd_AllObj[BH_LAYOUT32((int)&((FrontEnd *)0)->AllObj == 0x2f04) ? 1 : -1];
+typedef char chk_FrontEnd_UnlockChar[BH_LAYOUT32((int)&((FrontEnd *)0)->UnlockableCharData == 0x301c) ? 1 : -1];
+typedef char chk_FrontEnd_UnlockMask[BH_LAYOUT32((int)&((FrontEnd *)0)->UnlockableMaskData == 0x32ec) ? 1 : -1];
+typedef char chk_FrontEnd_UnlockAchieve[BH_LAYOUT32((int)&((FrontEnd *)0)->UnlockableAchieveData == 0x3abc) ? 1 : -1];
+/* the character wall's current character (gamesys.cpp's CHARWALL) and the map room's cutscene flag (levelmgr.cpp) */
+typedef char chk_FrontEnd_CharWallCData[BH_LAYOUT32((int)&((FrontEnd *)0)->UnlockRoom.CharWall.CurrentCData == 0x1e08) ? 1 : -1];
+typedef char chk_FrontEnd_AboutToPlay[BH_LAYOUT32((int)&((FrontEnd *)0)->MapRoom.AboutToPlayACutScene == 0x758) ? 1 : -1];
+typedef char chk_FrontEnd_ChangingLevel[BH_LAYOUT32((int)&((FrontEnd *)0)->ChangingLevel == 0x2f68) ? 1 : -1];
+
 #endif

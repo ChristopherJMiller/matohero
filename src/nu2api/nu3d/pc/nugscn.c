@@ -1626,8 +1626,8 @@ NUGSCN *NuGScnLoadFix(void) {
     if (gscfile != NULL && NuStrICmp(gscfile, "misc/things.nup") == 0) {
         for (i = 0; i < gscene->nummtl; i++) {
             mtl = gscene->mtls[i];
-            if (mtl->unknown_b4 != 0 && mtl->sort_pri == 0xca && (mtl->desc[0] & 0x600) == 0x600) {
-                mtl->desc[0] = (mtl->desc[0] & ~0x400) | 0x400000;
+            if (mtl->unknown_b4 != 0 && mtl->sort_pri == 0xca && (mtl->desc.flags & 0x600) == 0x600) {
+                mtl->desc.flags = (mtl->desc.flags & ~0x400) | 0x400000;
                 mtl->unknown_68 *= 6.5f;
                 mtl->attrib.cull = 2;
                 mtl->attrib.zmode = 1;

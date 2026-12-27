@@ -8,11 +8,17 @@ Kinds (each a regex over the source text, comments included unless said; see KIN
   asm          __asm blocks and statements, by file, and which are the VuVec magnitude sequence;
                asm-port: those outside cl-only branches (#ifndef __clang__, #ifdef __clang__'s #else,
                #if defined(_MSC_VER) && !defined(__clang__)), which the clang builds compile
-  rawoff       field accesses by raw offset: ((char *)p)[0x..], *(T *)((char *)p + 0x..), the
-               PL_I(0x..)-style macros and their uses, and p[0x76c / 4] (rawoff-index); rawoff-port:
-               the rawoff lines outside cl-only branches (as asm-port), which the clang builds compile
-  rawaddr      field addresses by raw offset, not dereferenced on the line: (T *)((char *)p + 0x..)
-               (a TargetInfo, a terrain character's position ...); rawaddr-port as rawoff-port
+  rawoff       field accesses by raw offset: ((char *)p)[0x..], *(T *)((char *)p + 0x..), the same with an
+               index term (*(T *)((char *)p + i * 20 + 0x3ac0), (char *)p + 0x113c + t * 4), a char pointer
+               variable plus a constant read as another type (*(int *)(fe + 8), cp[0x24]), the macros
+               whose body is one of these forms (PL_I(0x..)-style, object-like or with more parameters:
+               rawoff-macro) and their uses, and p[0x76c / 4] (rawoff-index); rawoff-port: the rawoff
+               lines outside cl-only branches (as asm-port), which the clang builds compile
+  rawaddr      field addresses by raw offset, not dereferenced on the line: (T *)((char *)p + 0x..),
+               (T *)((char *)p + i * 0xc0) and (T *)(cp + 0x..) for a char pointer cp (a TargetInfo, a
+               terrain character's position ...); rawaddr-port as rawoff-port
+  rawview      structs whose first member is a pad (char pad_00[0x1444];): a view of another type placing its
+               fields at raw offsets; rawview-port as rawoff-port
   checks       layout checks (typedef char x[... ? 1 : -1], OFFCHK, GS_OFFSET, ... and static_assert)
   long         `long` (not `long long`, not `double`) in declarations, headers and sources apart
   new          operator new/delete declared with `unsigned int` sizes
@@ -21,7 +27,8 @@ Kinds (each a regex over the source text, comments included unless said; see KIN
   stride4      buffer carves of N * 4 bytes (intaddr += n * 4): pointer arrays among them
   mask32       `& 0xfffffff0`-style masks, which clear a 64-bit address's upper half
   memfn        pointer-to-member copies and casts (MEMFN, `int MoveFn[4]`, (void *&) tricks)
---list KIND prints every match (file:line: text) of one kind.
+--list KIND prints every match (file:line: text) of one kind. The raw-offset patterns have selftests:
+tools/scan64_test.py.
 """
 import argparse
 import collections
@@ -42,8 +49,37 @@ RAW_INLINE = re.compile(
 # (T *)((char *)p + 0x..) not preceded by a dereference: the address of a field by raw offset.
 RAW_ADDR = re.compile(r"(?<![*\w)\]])\s*\(\s*(?:struct\s+)?\w+\s*\*+\s*\)\s*\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)"
                       r"\s*\(?\s*[A-Za-z_][\w>.\-]*\s*\)?\s*\+\s*0x[0-9a-fA-F]+")
+# (char *)p + i * 20 + 0x3ac0, (char *)p + 0x113c + t * 4, (char *)p + i * 0xc0: an index term (a literal
+# stride) with or without a constant; dereferenced (*(T *)(...) or *(...)) it is a rawoff, else a rawaddr.
+CHAR_BASE = (r"\(\s*(?:unsigned\s+|const\s+|signed\s+)?char\s*\*\s*\)\s*"
+             r"(?:[A-Za-z_][\w>.\-]*|\(\s*[A-Za-z_][\w>.\-]*\s*\))")
+IDX_TERM = r"(?:[A-Za-z_][\w>.\-]*|\([^()]*\))\s*\*\s*(?:0x[0-9a-fA-F]+|\d+)\b"
+HEX_C = r"0x[0-9a-fA-F]+\b"
+RAW_INDEXED = re.compile(CHAR_BASE + r"\s*\+\s*(?:" + IDX_TERM + r"(?:\s*\+\s*" + HEX_C + r")?|" + HEX_C + r"\s*\+\s*"
+                         + IDX_TERM + r")")
+DEREF_BEFORE = re.compile(r"\*\s*\(\s*(?:\(\s*(?:struct\s+)?[\w ]+\*+\s*\)\s*\(\s*)?$|\*\s*\(\s*(?:struct\s+)?[\w ]+\*+\s*\)\s*\(\s*$")
+# A char pointer variable (declared `char *v` in the file, or a macro that is a char pointer cast) plus a constant,
+# read as another type or indexed by a hex constant: *(int *)(fe + 8), *(VuVec *)(cp + 0x6d0), cp[0x24]; the address
+# (VuVec *)(cp + 0x710) is a rawaddr. Reads as char (*(char *)(flags + 0x1e)) are a string's or an array's.
+CHAR_VAR_DECL = re.compile(r"\b(?:unsigned\s+|const\s+|signed\s+)?char\s*\*\s*([A-Za-z_]\w*)\s*(?=[;=,)])"
+                           r"|#\s*define\s+([A-Za-z_]\w*)\s+\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)")
+VAR_CAST = re.compile(r"\(\s*(?:struct\s+)?((?:unsigned\s+|signed\s+|const\s+)?\w+)\s*(\*+)\s*\)\s*\(\s*([A-Za-z_]\w*)\s*\+\s*"
+                      r"([^;()]*)\)")
+# a constant term of the sum (+ 8, + 0x6d4), not a multiplier (CurveSize * 2 is a stride the data gives)
+CONST_TERM = re.compile(r"(?:^|\+)\s*(?:0x[0-9a-fA-F]+|\d+)\s*(?=\+|$)")
+VAR_INDEX = re.compile(r"(?<![\w>.])([A-Za-z_]\w*)\s*\[\s*0x[0-9a-fA-F]+\s*\]")
+# (char *)p + 0x890 on its own (compared, passed): an address by raw offset
+CHAR_PLUS = re.compile(CHAR_BASE + r"\s*\+\s*0x[0-9a-fA-F]+\b")
+# an int * placeholder (extern int *DAT_0064dc44) indexed by a constant: DAT_0064dc44[2] is a field of the object
+INT_PLACEHOLDER = re.compile(r"\bextern\s+int\s*\*\s*(DAT_\w+)\s*;")
+CHAR_TYPES = {"char", "unsigned char", "signed char", "const char"}
+# a struct's first member a pad: struct PLAYERVIEW { char pad_0000[0x1444]; int State1444; ... }
+VIEW_PAD = re.compile(r"^\s*(?:unsigned\s+)?char\s+(?:pad|unknown)_0+\s*\[\s*(?:0x[0-9a-fA-F]+|\d+)\s*\]\s*;")
+STRUCT_OPEN = re.compile(r"\b(?:struct|class|union)\b[^;()]*\{\s*$")
 RAW_INDEX = re.compile(r"\[\s*0x[0-9a-fA-F]+\s*/\s*(?:4|sizeof\s*\(\s*\w+\s*\))\s*\]")
 RAW_MACRO_DEF = re.compile(r"#\s*define\s+(\w+)\s*\(\s*\w+\s*\)\s*\(?\s*\*\s*\(\s*[\w ]+\*\s*\)\s*\(\s*\(\s*(?:unsigned\s+)?char\s*\*\s*\)")
+# Any macro, object-like or with parameters, whose body is a raw form (RAW_INLINE, RAW_ADDR, RAW_INDEXED).
+MACRO_DEF = re.compile(r"#\s*define\s+(\w+)(\([^)]*\))?\s+(.*)$")
 CHECK = re.compile(r"typedef\s+(?:unsigned\s+|signed\s+)?char\s+\w+\s*\[[^\]]*\?\s*1\s*:\s*-1"
                    r"|^\s*[A-Z][A-Z0-9_]*(?:OFF|CHK|CHECK|SIZE|ASSERT)[A-Z0-9_]*\s*\(\s*\w+\s*,"
                    r"|\bstatic_assert\s*\(|_Static_assert\s*\(")
@@ -112,33 +148,106 @@ def cl_only_lines(ls):
     return out
 
 
+def char_vars(ls):
+    """The names a file declares as char pointers (locals, parameters, globals, char pointer cast macros), and as
+    int * placeholders (extern int *DAT_...), the latter as "int:NAME"."""
+    names = set()
+    for t in ls:
+        for m in CHAR_VAR_DECL.finditer(t):
+            names.add(m.group(1) or m.group(2))
+        for m in INT_PLACEHOLDER.finditer(t):
+            names.add("int:" + m.group(1))
+    return names
+
+
+def _var_casts(t, char_names):
+    """VAR_CAST matches on a char pointer variable whose sum has a constant term."""
+    for m in VAR_CAST.finditer(t):
+        if m.group(3) in char_names and CONST_TERM.search(m.group(4).strip()):
+            yield m
+
+
+def raw_kind(t, char_names=frozenset()):
+    """One line's raw-offset form: "rawoff" (dereferenced), "rawaddr" (an address), "rawoff-index" (a byte offset
+    as an int index) or None. Macro definitions are the caller's (raw_macro)."""
+    if RAW_INLINE.search(t):
+        return "rawoff"
+    for m in list(RAW_INDEXED.finditer(t)) + list(CHAR_PLUS.finditer(t)):
+        if DEREF_BEFORE.search(t[:m.start()]):
+            return "rawoff"
+    for m in _var_casts(t, char_names):
+        if not (m.group(2) == "*" and m.group(1) in CHAR_TYPES) and re.search(r"\*\s*$", t[:m.start()]):
+            return "rawoff"
+    for m in VAR_INDEX.finditer(t):
+        before = t[:m.start()].rstrip()
+        if m.group(1) in char_names and not re.search(r"\w$", before):  # not a declaration (char name[0x40])
+            return "rawoff"
+    for m in re.finditer(r"\b(DAT_\w+)\s*\[\s*(?:0x[0-9a-fA-F]+|\d+)\s*\]", t):
+        if "int:" + m.group(1) in char_names and not re.search(r"\w$", t[:m.start()].rstrip()):
+            return "rawoff"
+    if (RAW_ADDR.search(t) or RAW_INDEXED.search(t) or CHAR_PLUS.search(t)) and not CHECK.search(t):
+        return "rawaddr"
+    for m in _var_casts(t, char_names):
+        if m.group(1) not in CHAR_TYPES and not CHECK.search(t):
+            return "rawaddr"
+    if RAW_INDEX.search(t):
+        return "rawoff-index"
+    return None
+
+
+def raw_macro(t, char_names=frozenset()):
+    """The name of the macro a #define line defines, when its body is a raw form (else None)."""
+    m = RAW_MACRO_DEF.search(t)
+    if m:
+        return m.group(1)
+    m = MACRO_DEF.search(t)
+    if m and raw_kind(m.group(3), char_names) in ("rawoff", "rawaddr"):
+        return m.group(1)
+    if m and m.group(2):
+        # the offset a parameter: MTL_INT(mtl, off) (*(unsigned int *)((char *)(mtl) + (off)))
+        for prm in re.findall(r"\w+", m.group(2)):
+            if re.search(CHAR_BASE + r"\s*\+\s*\(?\s*" + re.escape(prm) + r"\b(?!\s*\)?\s*(?:->|\.))", m.group(3)):
+                return m.group(1)
+    return None
+
+
 def scan():
     hits = collections.defaultdict(list)  # kind -> [(file, line, text)]
-    raw_macros = {}
+    raw_macros = {}  # name -> (file, line, object-like, cl-only)
     for p in sources():
         ls = lines(p)
         cl_only = cl_only_lines(ls)
+        names = char_vars(ls)
         in_union = 0
         union_buf = []
+        prev_code = ""
         for i, t in enumerate(ls, 1):
+            if VIEW_PAD.match(t) and STRUCT_OPEN.search(prev_code):
+                hits["rawview"].append((rel(p), i, t.strip()))
+                if not cl_only[i - 1]:
+                    hits["rawview-port"].append((rel(p), i, t.strip()))
+            if t.strip():
+                prev_code = t
             if ASM.search(t):
                 hits["asm"].append((rel(p), i, t.strip()))
                 if not cl_only[i - 1]:
                     hits["asm-port"].append((rel(p), i, t.strip()))
-            m = RAW_MACRO_DEF.search(t)
-            if m:
-                raw_macros[m.group(1)] = (rel(p), i)
+            name = raw_macro(t, names) if t.lstrip().startswith("#") else None
+            if name:
+                obj = MACRO_DEF.search(t) is not None and MACRO_DEF.search(t).group(2) is None
+                prev = raw_macros.get(name)
+                raw_macros[name] = (rel(p), i, obj, cl_only[i - 1] and (prev is None or prev[3]))
                 hits["rawoff-macro"].append((rel(p), i, t.strip()))
-            elif RAW_INLINE.search(t) and not t.lstrip().startswith("#"):
-                hits["rawoff"].append((rel(p), i, t.strip()))
                 if not cl_only[i - 1]:
-                    hits["rawoff-port"].append((rel(p), i, t.strip()))
-            elif RAW_ADDR.search(t) and not CHECK.search(t):
-                hits["rawaddr"].append((rel(p), i, t.strip()))
-                if not cl_only[i - 1]:
-                    hits["rawaddr-port"].append((rel(p), i, t.strip()))
-            elif RAW_INDEX.search(t):
-                hits["rawoff-index"].append((rel(p), i, t.strip()))
+                    hits["rawoff-macro-port"].append((rel(p), i, t.strip()))
+            elif not t.lstrip().startswith("#"):
+                kind = raw_kind(t, names)
+                if kind in ("rawoff", "rawaddr"):
+                    hits[kind].append((rel(p), i, t.strip()))
+                    if not cl_only[i - 1]:
+                        hits[kind + "-port"].append((rel(p), i, t.strip()))
+                elif kind:
+                    hits[kind].append((rel(p), i, t.strip()))
             if CHECK.search(t) and not CHECK_MACRO_DEF.search(t):
                 hits["checks"].append((rel(p), i, t.strip()))
             if LONG.search(LONG_SKIP.sub("", t)) and not t.lstrip().startswith("#"):
@@ -169,13 +278,27 @@ def scan():
                         name = re.search(r"\}\s*(\w+)?", union_buf[-1])
                         hits["unions"].append((rel(p), start, f"union ... }} {name.group(1) if name and name.group(1) else ''}".strip()))
                     in_union = 0
-    # Uses of the raw-offset macros.
+    # Uses of the raw-offset macros (an object-like one by its name alone); -port: of a macro some definition of
+    # which the clang builds compile, on a line they compile.
     if raw_macros:
-        use = re.compile(r"\b(" + "|".join(map(re.escape, raw_macros)) + r")\s*\(")
+        fn = [n for n, v in raw_macros.items() if not v[2]]
+        obj = [n for n, v in raw_macros.items() if v[2]]
+        alts = []
+        if fn:
+            alts.append(r"\b(?:" + "|".join(map(re.escape, fn)) + r")\s*\(")
+        if obj:
+            alts.append(r"\b(?:" + "|".join(map(re.escape, obj)) + r")\b")
+        use = re.compile("|".join(alts))
         for p in sources():
-            for i, t in enumerate(lines(p), 1):
-                if use.search(t) and not RAW_MACRO_DEF.search(t):
+            ls = lines(p)
+            cl_only = cl_only_lines(ls)
+            for i, t in enumerate(ls, 1):
+                m = use.search(t)
+                if m and not re.match(r"\s*#\s*(?:define|undef)\b", t):
                     hits["rawoff-macro-use"].append((rel(p), i, t.strip()))
+                    names_used = re.findall(r"\w+", m.group(0))
+                    if not cl_only[i - 1] and any(not raw_macros[n][3] for n in names_used if n in raw_macros):
+                        hits["rawoff-macro-use-port"].append((rel(p), i, t.strip()))
     return hits
 
 
@@ -212,7 +335,11 @@ def main():
                      ("rawaddr-port", "of them outside cl-only branches"),
                      ("rawoff-index", "byte offsets used as array indexes ([0x.. / 4])"),
                      ("rawoff-macro", "raw-offset macros defined"),
+                     ("rawoff-macro-port", "of them outside cl-only branches"),
                      ("rawoff-macro-use", "lines using a raw-offset macro"),
+                     ("rawoff-macro-use-port", "of them using one the clang builds define, outside cl-only branches"),
+                     ("rawview", "structs that begin with a pad (views of another type)"),
+                     ("rawview-port", "of them outside cl-only branches"),
                      ("checks", "layout-check lines"),
                      ("long-h", "lines with `long` in headers"),
                      ("long-c", "lines with `long` in .c/.cpp"),

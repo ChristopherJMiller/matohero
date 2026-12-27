@@ -51,7 +51,7 @@ static __inline int Greater(int a, int b) {
 }
 
 static __inline bool Stage0Greater(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
-    return f->stage != 0 ? false : (f->desc->unknown_038[4] > f->parameter);
+    return f->stage != 0 ? false : (f->desc->specular_tex > f->parameter);
 }
 
 #define DESC_BYTE(d, off) (((unsigned char *)(d))[off])

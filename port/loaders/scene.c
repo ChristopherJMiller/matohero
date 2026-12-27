@@ -55,7 +55,7 @@ static const int file_sizes[K_N] = {0x214, 0x98, 0x50, 0x1c, 0x2c, 0x50, 0x4c, 0
 
 /* the converted structs' sizes on x86_64 (clang's layout; checked there), for the memory each scene's conversion takes
  * there, measured on i686 too */
-enum { X64_MTL = 584, X64_GEOM = 208, X64_PRIM = 88, X64_FACEON = 40, X64_VBSET = 88 /* to counts */, X64_INST = 88,
+enum { X64_MTL = 592, X64_GEOM = 208, X64_PRIM = 88, X64_FACEON = 40, X64_VBSET = 88 /* to counts */, X64_INST = 88,
        X64_SPEC = 88, X64_TEXANIM = 64, X64_ROOM = 40, X64_PORTAL = 40, X64_PTR = 8 };
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 8
 typedef char gscn_x64_sizes[sizeof(NUMTL) == X64_MTL && sizeof(NUGEOM) == X64_GEOM && sizeof(NUGEOMPRIM) == X64_PRIM &&
@@ -743,7 +743,7 @@ static int gscn_skip(int kind, int off, unsigned int ref, const char *rec) {
     case K_MTL:
         return off == 0x28 || off == 0x2c || (off >= uv && off < uv + (int)sizeof(float[4][2])) || /* snext, slast */
                (animated && (off == (int)offsetof(NUMTL, tid) ||
-                             off == (int)(offsetof(NUMTL, desc) + offsetof(NUSHADERMTLDESC, unknown_004))));
+                             off == (int)(offsetof(NUMTL, desc) + offsetof(NUSHADERMTLDESC, layer_tex))));
     case K_TEXANIM:
         return off == 0x14; /* env */
     case K_INST:

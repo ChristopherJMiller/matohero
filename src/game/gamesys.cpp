@@ -233,7 +233,7 @@ void GameSystem::ProcessQuitting() {
             QuittingVal = 1.0f;
             Quitting = 0;
             saveload_autosave = -1;
-            if (DAT_0064dc44 != NULL && DAT_0064dc44[2] != 0) {
+            if (DAT_0064dc44 != NULL && ((FrontEnd *)DAT_0064dc44)->MainHub != 0) {
                 QuitBlackHoldTimer = QuitHoldTime;
                 QuitFlag3c4 = 0;
                 Game.FrontEndEnterLocation = 0;
@@ -656,13 +656,8 @@ struct TINTSCREEN {
 };
 #define TINTS ((TINTSCREEN *)GS_LEV_TINTS)
 
-struct CHARWALLCFG {
-    char pad_000[0x554];
-    int ViewType;
-    float HeightOffset;
-    float CamDist;
-};
-#define CHARWALL ((CHARWALLCFG *)*(char **)((char *)DAT_0064dc44 + 0x1e08))
+/* The character wall's current character (the debug menu's char wall config sets its view). */
+#define CHARWALL (((FrontEnd *)DAT_0064dc44)->UnlockRoom.CharWall.CurrentCData)
 
 struct WEAPNAMEINFO {
     short NameOffset;
@@ -1463,17 +1458,17 @@ static void ProfileMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
 
 // FUNCTION: BIONICLE 0x44e500
 static void SetCharWallType(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    CHARWALL->ViewType = (int)((EDUIITEM_SLIDER *)item)->actval;
+    CHARWALL->CharWallViewType = (int)((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44e520
 static void SetCharWallHeightOffset(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    CHARWALL->HeightOffset = ((EDUIITEM_SLIDER *)item)->actval;
+    CHARWALL->CharWallHeightOffset = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44e540
 static void SetCharWallCamDist(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    CHARWALL->CamDist = ((EDUIITEM_SLIDER *)item)->actval;
+    CHARWALL->CharWallCamDist = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44e560
@@ -1485,11 +1480,11 @@ static void CharWallConfigMenu(EDUIMENU *menu, EDUIITEM *item, unsigned int butt
     edui_last_item->text_alignment = 2;
     if (sub != NULL) {
         // STRING: BIONICLE 0x5ccbec
-        eduiMenuAddItem(sub, eduiItemSliderCreateInt(1, &DAT_006052ec, 0, SetCharWallType, 0, 20, CHARWALL->ViewType, "View Type"));
+        eduiMenuAddItem(sub, eduiItemSliderCreateInt(1, &DAT_006052ec, 0, SetCharWallType, 0, 20, CHARWALL->CharWallViewType, "View Type"));
         // STRING: BIONICLE 0x5ccbdc
-        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, SetCharWallHeightOffset, -20.0f, 40.0f, CHARWALL->HeightOffset, "HeightOffset"));
+        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, SetCharWallHeightOffset, -20.0f, 40.0f, CHARWALL->CharWallHeightOffset, "HeightOffset"));
         // STRING: BIONICLE 0x5ccbd0
-        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, SetCharWallCamDist, 0.0f, 40.0f, CHARWALL->CamDist, "Cam Dist"));
+        eduiMenuAddItem(sub, eduiItemSliderCreate(1, &DAT_006052ec, 0, SetCharWallCamDist, 0.0f, 40.0f, CHARWALL->CharWallCamDist, "Cam Dist"));
     }
     eduiMenuAttach(menu, sub);
 }
@@ -1756,7 +1751,7 @@ static void cbEdSetForceDayNight(EDUIMENU *menu, EDUIITEM *item, unsigned int bu
 
 // FUNCTION: BIONICLE 0x44f210
 static void cbEdSetSortAlpha(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
-    *(float *)((char *)DAT_006517c0 + 0x320 + item->uval * 4) = ((EDUIITEM_SLIDER *)item)->actval;
+    DAT_006517c0->DayNight.Alpha[item->uval] = ((EDUIITEM_SLIDER *)item)->actval;
 }
 
 // FUNCTION: BIONICLE 0x44f230
@@ -3029,7 +3024,7 @@ extern "C" int sprintf(char *buffer, const char *format, ...);
 void PlayAttract(VARIPTR *BuffStart, VARIPTR *BuffEnd);
 void PlayTrailer(VARIPTR *BuffStart, VARIPTR *BuffEnd);
 
-#define WINDOW_ACTIVE(w) ((*(unsigned char *)((char *)(w) + 0x58) & 1) != 0)
+#define WINDOW_ACTIVE(w) ((w)->active != 0)
 #define CUTSCENE_BUSY() CinematicInProgress(theCutSceneManager)
 
 // FUNCTION: BIONICLE 0x450ec0
