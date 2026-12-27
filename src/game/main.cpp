@@ -1093,6 +1093,7 @@ void LoadStartFn(bgprocinfo_s *info) {
 
 #if defined(__clang__) && !defined(_MSC_VER)
 extern "C" void bh_dxvk_wait_compiles(void); /* port/shim/dxvk.c */
+extern "C" void bh_precomp_level_loaded(const char *level); /* port/precomp/precomp.h */
 #endif
 
 /* The background loader's level load: the level object, effects, editor data, the wind, the level's data. */
@@ -1151,8 +1152,10 @@ void LoadLevelFn(bgprocinfo_s *info) {
         ((GUIMaker *)theSoundManager)->DataSetLoaded(0);
     }
 #if defined(__clang__) && !defined(_MSC_VER)
-    /* The Linux build (docs/linux.md 1.27): DXVK compiles the pipelines of the shaders the load created on threads
-     * of its own; wait for them here, while the loading screen is still up, rather than in the first frame of play. */
+    /* The Linux build (docs/linux.md 1.28): the level's recorded pipeline states, drawn once off-screen so the driver
+     * compiles them now; then (1.27) DXVK compiles the pipelines of the shaders the load created on threads of its
+     * own; wait for them here, while the loading screen is still up, rather than in the first frame of play. */
+    bh_precomp_level_loaded(CURLEV->Name);
     bh_dxvk_wait_compiles();
 #endif
 }

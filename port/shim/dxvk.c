@@ -16,6 +16,7 @@
 #include <time.h>
 
 #include "shim.h"
+#include "../precomp/precomp.h"
 
 extern struct IDirect3DDevice9 *d3d_device; /* d3dCalls.cpp */
 
@@ -46,7 +47,7 @@ void bh_dxvk_wait_compiles(void) {
         return;
     }
     clock_gettime(CLOCK_MONOTONIC, &t0);
-    left = wait(d3d_device, limit);
+    left = wait((struct IDirect3DDevice9 *)bh_precomp_real_device(d3d_device), limit); /* DXVK's, not the proxy */
     clock_gettime(CLOCK_MONOTONIC, &t1);
     ms = (long)(t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
     if (left != 0) {

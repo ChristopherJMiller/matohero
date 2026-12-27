@@ -140,6 +140,13 @@ target_compile_options(bh_dx9 PRIVATE -O2 -g -std=gnu11 ${BH_MARCH} -mfpmath=sse
                        -Wall -Wno-unused-parameter -Wno-missing-declarations -Wno-pragma-pack
                        -Wno-unused-but-set-variable -Wno-unused-variable)
 
+# The shader precompile (port/precomp, docs/linux.md 1.28): a proxy of DXVK's d3d9 device, C++ against DXVK native's
+# headers as bhdx9.
+add_library(bh_precomp OBJECT "${BH_PORT}/precomp/precomp.cpp")
+target_include_directories(bh_precomp PRIVATE "${BH_DXVK_PREFIX}/include/dxvk")
+target_compile_options(bh_precomp PRIVATE -O2 -g -std=gnu++17 -fno-rtti -fno-exceptions ${BH_MARCH} -mfpmath=sse
+                       -fwrapv -fno-strict-aliasing -Wall -Wno-unused-parameter -Wno-pragma-pack)
+
 # Port files that use the game's structs (port/shim/*.cpp): the game's flags and include path.
 file(GLOB BH_PORT_GAME_SOURCES CONFIGURE_DEPENDS "${BH_PORT}/shim/*.cpp")
 add_library(bh_port_game OBJECT ${BH_PORT_GAME_SOURCES})
@@ -210,7 +217,8 @@ target_compile_options(bh_loaders PRIVATE ${BH_COMMON_FLAGS} "$<$<COMPILE_LANGUA
                        ${BH_LINUX_LANG_FLAGS} ${BH_GAME_FLAGS})
 list(APPEND BH_OBJECTS "$<TARGET_OBJECTS:bh_loaders>")
 
-add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS:bh_dx9> $<TARGET_OBJECTS:bh_port_game>)
+add_executable(bionicle ${BH_OBJECTS} $<TARGET_OBJECTS:bh_port> $<TARGET_OBJECTS:bh_dx9> $<TARGET_OBJECTS:bh_port_game>
+               $<TARGET_OBJECTS:bh_precomp>)
 set_target_properties(bionicle PROPERTIES LINKER_LANGUAGE CXX RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 # /alternatename on ELF (port/alternatename.cmake): symbols the linker defines as others.
 include("${BH_PORT}/alternatename.cmake")

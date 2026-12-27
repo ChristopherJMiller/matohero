@@ -35,10 +35,18 @@ int d3d_result;
 // GLOBAL: BIONICLE 0x3517f1c
 IDirect3DDevice9 *d3d_device;
 
+#if defined(__clang__) && !defined(_MSC_VER)
+extern "C" void *bh_precomp_wrap_device(void *device); /* port/precomp/precomp.h */
+#endif
+
 /* Creates the Direct3D device into d3d_device. */
 // FUNCTION: BIONICLE 0x580a60
 void d3dCreateDevice(IDirect3D9 *d3d, UINT adapter, DWORD device_type, HWND window, DWORD flags, void *params) {
     d3d_result = d3d->CreateDevice(adapter, device_type, window, flags, params, &d3d_device);
+#if defined(__clang__) && !defined(_MSC_VER)
+    /* The Linux builds (docs/linux.md 1.28): the shader precompile's proxy, which records the draws' states. */
+    d3d_device = (IDirect3DDevice9 *)bh_precomp_wrap_device(d3d_device);
+#endif
     // STRING: BIONICLE 0x5e3060
     NuPCEmptyFolded(d3d_result, "d3dCreateDevice");
 }

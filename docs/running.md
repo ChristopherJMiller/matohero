@@ -507,11 +507,22 @@ tools/playgame stop --linux
   log file").
 - **Frame rate:** game.log gets the event pump's rate every 30 s (`BH_FPS_LOG=30`: `frames:
   N/s`); the hub runs at 17-37 frames a second on lavapipe on a 12-core test machine (the menus' and
-  movies' lines count their own loops).
+  movies' lines count their own loops). With it, each frame of a second or more gets `long frame: MS ms at S s`;
+  `BH_FPS_LOG_LONG_MS=MS` sets that threshold (docs/linux.md 1.28 counted frames of 100 ms and more).
 - **Shader compiles at a load's end:** each level's load ends with `shader compiles: waited MS ms at the end of the
   load`, the wait for DXVK's background pipeline compiles (port/deps' DXVK patch; `BH_SHADER_WAIT_MS` sets its
   limit, 0 turns it off; docs/linux.md 1.27). On lavapipe it is 0 ms: the level's first frame waits for lavapipe's
   own draw-time compiles instead.
+- **The shader precompile (precomp1):** the Linux builds record every pipeline state each level draws with in the
+  user folder's `shaders/LEVEL.txt` (`BH_SHADER_RECORD_DIR=DIR`: in DIR instead), and at each later load of the
+  level draw them once off-screen behind the loading screen, before the wait above, so the driver compiles them
+  then and not in the first frames: game.log's `shader precompile: LEVEL: N states (...) in MS ms (...)`, or
+  `no record of LEVEL yet` on a first visit (docs/linux.md 1.28). `BH_SHADER_PRECOMPILE=0` turns it off (no
+  recording either); `BH_SHADER_PRECOMPILE_DEBUG=1` logs counts every 5 s and each item that fails. A
+  `playgame run --linux` has a fresh user folder each time, so it records but never precompiles unless
+  `BH_SHADER_RECORD_DIR` names a folder that keeps the records (the replays and smoke routes pass with and
+  without one). With `--cold-cache` the precompile takes 8 to 14 s at a level's load on lavapipe; with the warm
+  shared caches about a second (the replays: 0.8 to 1.6 s).
 - **The loaders' check:** with `BH_DAT_CHECK=FILE` (passed through like the rest of the
   environment) the port builds check each `.dat` index they open, each font, each native texture,
   each 'ANI4' animation (`A`) and version 2 animation (`B`), each scene's pointer blocks (`K`, `D`, `P`),

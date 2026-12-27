@@ -185,7 +185,11 @@ On Linux the first run picks the best shader version the driver offers (shader m
 Each holds the save slots (`savegame_N/`), `nuconfig.txt` and `Mappings.dat` (the controller mappings), and
 with plugins `plugins/` and `plugins.log`. The files are the same on every platform: a save copied across
 loads (a save the original wrote under Wine loads on Linux). The Linux launcher keeps the game folder's
-path in `~/.config/bionicle-heroes/` and DXVK's shader cache and log in `~/.cache/bionicle-heroes/`.
+path in `~/.config/bionicle-heroes/` and DXVK's shader cache and log in `~/.cache/bionicle-heroes/`. On Linux
+the user folder also gets `shaders/`, a file per level of the shader states the level drew with: from the second
+visit on, the level's loading screen compiles them, so the level starts without the stalls of a first visit
+(the loading screen stays up longer while the driver's cache is cold). Deleting it is safe;
+`BH_SHADER_PRECOMPILE=0` turns it off.
 
 ### Known issues
 

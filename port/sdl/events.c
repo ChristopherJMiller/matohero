@@ -35,15 +35,20 @@ static void set_cursor(void) {
 /* BH_FPS_LOG=N: every N seconds, how many times the pump ran per second (NuFrameEnd pumps once a frame, the
  * loading screens and the focus wait too), for checks on the frame rate (playgame --linux sets 30). Also each
  * pump that comes a second or more after the one before, "long frame: MS ms at S s" (S: since the first pump):
- * a level's first frame on a cold shader cache can take seconds (docs/linux.md 1.26), as can a load. */
+ * a level's first frame on a cold shader cache can take seconds (docs/linux.md 1.26), as can a load.
+ * BH_FPS_LOG_LONG_MS sets that threshold (default 1000; docs/linux.md 1.28 used 100). */
 static void fps_log(void) {
     static int every = -1;
-    static Uint64 since, calls, first, last;
+    static Uint64 since, calls, first, last, threshold = 1000;
     Uint64 now;
 
     if (every < 0) {
         const char *v = getenv("BH_FPS_LOG");
+        const char *t = getenv("BH_FPS_LOG_LONG_MS");
         every = v ? atoi(v) : 0;
+        if (t != NULL && atoi(t) > 0) {
+            threshold = (Uint64)atoi(t);
+        }
         since = SDL_GetTicks();
     }
     if (every <= 0) {
@@ -53,7 +58,7 @@ static void fps_log(void) {
     now = SDL_GetTicks();
     if (first == 0) {
         first = now != 0 ? now : 1;
-    } else if (now - last >= 1000) {
+    } else if (now - last >= threshold) {
         bh_port_log("long frame: %llu ms at %.1f s", (unsigned long long)(now - last), (now - first) / 1000.0);
     }
     last = now;

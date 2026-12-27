@@ -1168,6 +1168,116 @@ for lavapipe itself.
   (`DXVK_CONFIG`) Stronghold2's first frame was 2550 and 2558 ms, against 2556 to 2677 ms without: within the
   runs' spread. Not set anywhere.
 
+### 1.28 The shader precompile: each level's pipeline states drawn behind its loading screen (precomp1)
+
+1.27 found that a level's first frames on cold caches wait for lavapipe, which compiles llvmpipe's shader
+variants with LLVM when a draw first needs them, not when DXVK creates the pipeline. The maintainer's choice
+(2026-12-27): record every pipeline state the game draws with, per level, and at each load of the level draw each
+one once off-screen behind the loading screen, as PC games precompile their shaders; then DXVK's wait (1.27).
+In the Linux builds only (port/precomp/; the MSVC and clang-cl exes are unchanged).
+
+- **The recording.** d3dCalls.cpp's `d3dCreateDevice` hands the game a proxy `IDirect3DDevice9`
+  (port/precomp/device.h, generated from DXVK's d3d9.h: all 119 methods, 32 of them hooked) in front of DXVK's,
+  behind `#if defined(__clang__) && !defined(_MSC_VER)`. Every device call of the game goes through `d3d_device`,
+  so the proxy sees them all; the hooks keep a shadow of the state a draw's pipeline depends on and pass the call
+  on unchanged. What selects a pipeline was read from DXVK 3.2.1's d3d9 (`D3D9DeviceEx`'s pipeline state: the
+  shaders, the vertex declaration's elements and the streams' strides and frequencies, the primitive type, the
+  render states it turns into blend, depth/stencil, rasterizer and multisample state, and `D3D9SpecData`: the
+  alpha test, fog, point sprites, clip planes, the bool constants a shader reads, the samplers' texture types and
+  depth/fetch4 use, the fixed-function stages' ops and arguments) and from Mesa 26.2.3's llvmpipe and lavapipe
+  (`make_variant_key` in lp_state_fs.c: the blend, depth and stencil state with its masks and the formats of the
+  colour and depth buffers; lp_texture_handle.c: the sampling functions). A draw's record holds the shaders'
+  bytecode hashes, the elements and strides, the primitive type, the formats of the render targets and the depth
+  buffer, 44 render states, the fixed-function stages when there is no pixel shader, and the type, format and
+  usage of each texture the draw samples. States whose enable is off are reset to D3D9's defaults first (no
+  blend: the blend factors don't count; no depth buffer: no depth states; no alpha test, fog, stencil ...), and a
+  shader's bool constants count only if it reads them, so a draw adds a record only when something that selects a
+  pipeline is new. Each texture layout (type, format, width, height, depth, levels) with a sampler state
+  (filters, address modes, LOD bias, max mip level) that a draw samples is a record of its own: lavapipe compiles
+  a sampling function per pair when a pixel first samples it (lavapipe is bindless: llvmpipe's shader variants
+  hold no sampler state), shared by all shaders, and neither DXVK's pipelines nor llvmpipe's variants depend on
+  it. `StretchRect`'s formats, filter and scaling are records too (DXVK's blit pipelines). The bytecode of every
+  shader a record names is kept, as the game created it.
+- **The record file.** One per level, in the user folder (next to nuconfig.txt): `shaders/LEVEL.txt`;
+  `BH_SHADER_RECORD_DIR` gives another folder. A version line (`BIONICLE Heroes shader states 1`; a file of
+  another version is ignored and rewritten), the shaders' bytecode (`s` lines) and the records (`k` lines), hex
+  words, each line ending with its CRC-32: a damaged or torn line is skipped and the rest kept. It is written to a
+  temporary file, synced and renamed over the old one, merged with what the file holds (two games or a crash lose
+  nothing but the last seconds): every 5 s while new states come, when the level changes and when the game ends.
+  At most 8192 records a level. 125 to 195 KB a level in the five measured, 90% of it bytecode. It is made from
+  the game data the player has (the shaders the game loaded), so nothing ships with the game: the first visit of
+  a level records, each later load precompiles.
+- **The precompile.** `LoadLevelFn` (main.cpp) calls `bh_precomp_level_loaded(CURLEV->Name)` just before
+  `bh_dxvk_wait_compiles`, behind the same `#if`. It saves the record of the level that ends and hands the new
+  level to the main thread, which works through it in slices of about 100 ms before its next `Present`s, so the
+  loading screen stays up (slowed to a few frames a second; a single heavy state can take a second); without
+  the loader thread (`multithreaded` 0, the replays) it runs there and then. The loader thread waits for it
+  (at most 60 s for the main thread to start it). For each record whose shaders are in the file: the shaders
+  made again from the bytecode (DXVK keeps one shader module per bytecode hash, so the game's own shaders find
+  the same pipelines), 8x8 render targets and depth buffers of the recorded formats, small textures of the
+  recorded types and formats, a declaration from the elements and a zeroed vertex buffer; the states set, one
+  triangle drawn (of zeroed vertices, so it covers no pixel: llvmpipe builds a draw's variants when it sets the
+  draw up, whatever it covers). Then each sampler record once: our own
+  `vs_2_0`/`ps_2_0` pair samples a texture of the recorded layout with the recorded sampler state over the whole
+  target, so a pixel samples it. Then the blits. An event query after each item waits until lavapipe has run it
+  (it compiles at execution, on its queue thread), then DXVK's workers are waited for (they build the optimized
+  pipelines the first draws queued; DXVK's graphics pipeline library gives a fast-linked one first) and the draws
+  go once more for those. Each slice keeps the device's state in a `D3DSBT_ALL` state block with the render
+  targets and the depth buffer and puts it all back, so d3dCalls' caches of the state stay true; nothing of the
+  game's state (timers, random numbers, objects) is touched. game.log: `shader precompile: LEVEL: N states (S
+  shaders, T samplers, B blits) in MS ms (first pass, DXVK's workers, second pass); not reproduced: ...` with
+  the reasons (no bytecode, a format the device refuses, a vertex input that can't be made, a draw that
+  fails, malformed or damaged lines); on a first visit `shader precompile: no record of LEVEL yet: its states
+  are recorded from here on`. `BH_SHADER_PRECOMPILE=0`: no proxy, no record, no precompile (game.log says
+  so). `BH_SHADER_PRECOMPILE_DEBUG=1`: counts every 5 s and each failed item.
+- **What it measured.** Each level twice with cold caches (`playgame run --linux --cold-cache --level NAME`, a
+  route that waits 141 s: about two minutes of play after the load), `BH_SHADER_RECORD_DIR` keeping the record
+  between the two runs: the first run has no record and records, the second precompiles from it with Mesa's and
+  DXVK's caches empty again. Long frames from `BH_FPS_LOG` with `BH_FPS_LOG_LONG_MS=100`, counted from the load's
+  end to the run's end; the 12-core test machine was busy with other units (load average about 19):
+
+  | Level | First visit (no record): frames of 0.25 s and more after the load | Second visit: the precompile | Frames of 0.25 s and more after it | The record |
+  |---|---|---|---|---|
+  | Stronghold2 | 9: 3838, 771, 2531, 1399 ms in the first 5 s; 252 to 427 ms (five) at 72-74 s | 40 states, 55 samplers, 2 blits in 12.5 s | none (one of 100-250 ms) | 150 KB, 97 records |
+  | Water1 | 6: 5391, 845, 2158, 289 ms; 334, 355 ms at 29-30 s | 54 states, 44 samplers, 2 blits in 11.8 s | none (one of 100-250 ms) | 170 KB, 100 |
+  | Desert1 | 7: 4422, 1138, 1854, 330 ms; 312 ms at 33 s, 259, 343 ms at 48 s | 36 states, 45 samplers, 1 blit in 10.6 s | none (one of 100-250 ms) | 136 KB, 82 |
+  | Jungle1 | 6: 4984, 550, 3873, 826 ms; 272, 352 ms at 66-67 s | 51 states, 50 samplers, 1 blit in 13.5 s | none | 193 KB, 102 |
+  | Water3 | 6: 4001, 1267, 2256, 272 ms; 333, 430 ms at 33-34 s | 41 states, 49 samplers, 2 blits in 10.5 s | none (none of 100 ms either) | 125 KB, 93 |
+
+  So the stalls of a first visit (the first frames, 4 to 5.4 s and then 0.5 to 3.9 s, and the hitches of 0.25
+  to 0.45 s when play reaches a new part of the level) are gone on the second, cold caches and all. Jungle1
+  has many frames of 100 to 250 ms in both runs (57 and 48): its frame rate, not compiles. Of the precompile's
+  time the first pass took 9.5 to 12 s, DXVK's workers 0 ms, the second pass 0.9 to 1.5 s; on a quieter
+  machine Stronghold2's took 8.4 s (41 states, 57 samplers). Every record was reproduced (`not reproduced:
+  0`). The loading screen: shots every half second through Stronghold2's precompile showed the `--level`
+  start's loading screen (the title over the loading strip) for its first second or so, then black (below,
+  "A cost").
+- **Checks.** The three reference replays IDENTICAL with a fresh record folder (hub1 recorded the hub; pad1 and
+  whub2 then precompiled it, and whub2 Water1, from the records the round had written) and again with all the
+  records present (each precompiled the hub, 75 states in 1.6 to 1.9 s, and Water1, 81 in 0.7 to 0.8 s);
+  `tools/smoke_linux.py` passed without a record and with the hub's (its precompile behind the hub's loading
+  screen, on the main thread between frames: 58 states in 0.9 s); the clang-cl exe's `tools/smoke.py` passed
+  under Wine (the seams are off there); the MSVC gate unchanged (`--same-exe`).
+- **How the first frames were cleared.** A first version keyed the draws on the sampler state too, and drew
+  each sampler with 8x8 textures: the second run's load precompiled, but about 60 llvmpipe compiles still came in
+  the first 2.5 s of play (Mesa's cache files' times), with frames of 0.9 s. Stacks sampled with gdb then showed
+  the rasterizer threads compiling sampling functions (`get_sample_function`): lavapipe keys them on the whole
+  texture handle state, the texture's size and levels included, so an 8x8 texture compiled other functions than
+  the game's. With the sampler records holding the textures' real layout the first frames had none left.
+- **What can't be drawn off-screen.** In the five levels and the hub: nothing (a blit from a surface onto
+  another of the same kind first failed, as DXVK refuses a blit onto its own source: the precompile now gives
+  the destination a surface of its own). A record whose shader's bytecode line is damaged is skipped and
+  counted. Not covered: a sampling function that only a vertex texture fetch or `texldl`/`texldb`/`texldp`
+  needs (the samplers' pass uses `texld`; the shaders of the five levels and the hub use only that), and the
+  states of the parts of a level the recording run never reached (a later visit records them: the file grows
+  with play).
+- **A cost.** With warm caches (playgame's shared ones) it is short: in the replays (no loader thread: on the
+  main thread at the load) the hub's 75 states and 53 samplers took 1.6 s, Water1's 81 and 52 took 0.8 s. On a
+  cold cache it adds its compile time to the load (8 to 13.5 s on lavapipe on the test machine), more than the
+  first frames used to spend (they compiled only what they drew and spread the rest over the level). The intro
+  loading screen of a `--level` start turns black after its strip (the same with a precompile that only
+  sleeps: the screen's own sequence), so most of it shows as a black screen there.
+
 ## 2. Options per subsystem
 
 ### 2.1 Rendering
