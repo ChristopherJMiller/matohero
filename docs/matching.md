@@ -7407,6 +7407,71 @@ New tools:
   order differences, 23 renamings it can't prove (saves through a callee, pushes paired crosswise, a
   register a callee or the original's callers may read) and 8 address-taken callbacks whose eax or edx
   differs at the ret (2026-12-23).
+  **Round 7** (unit chk1, 2026-12-26: three extensions Chris approved after round 84; what they add
+  counts only after a second, independent worker has audited them; the arguments in full are in
+  tools/relocsafe.py's docstring):
+  - **C. A call inside an instruction is no call.** The call graph finds `call rel32` at every byte
+    offset, and a function's decoding stopped at every target as at another function's entry, also
+    for bytes inside its own instructions: `mov dword ptr [ebp - 0x18], 0` is C7 45 E8 00 00 00 00,
+    whose last five bytes read as `call $+5`, so NuInitHardware's code ended after 20 instructions and
+    its call to NuMtlVariantsInit (0x57d583) was in no known function's (every register live after
+    NuMtlVariantsInit and its callees). A target now stops the decoding only when a site that is not
+    strictly inside one of the decoding's instructions or jump tables reaches it. Sound because real
+    instructions don't overlap and the decoding follows the function's control flow from its entry
+    (the assumption the call graph already makes to tell a false site from a real one); a target a
+    real call or a pointer may reach still ends the function. The audit (aud1) found that the
+    decoding was not only real code where it met a jump table, here and since round 6: a table was
+    read for as long as its dwords were addresses near the jump, so its span could run past its end
+    over the code after it, where a real call was then taken for table bytes (absorbed by C, or no
+    call site at all for the round-6 call graph), and the extra entries were followed as the
+    function's code. Each table now has the entries the code before its dispatch allows: on every
+    path into the dispatch the index is checked (`cmp`, then `ja` not taken) or set (a constant, an
+    `and` mask), through copies, a frame slot or a byte index table, with no call or other write in
+    between; the table has the largest such bound. A table with no such bound leaves its function
+    with no decoding (its call sites count as in no known function's code, every register live
+    after them): three functions in each build. Stopping a table at its first entry outside the
+    function, the other fix the audit offered, is not enough: the dword after a table can be an
+    address inside the function by chance (the first four bytes of a `call` can be one). The second
+    audit found the bounds iterated from above (a false entry's code could keep its own bound; now
+    they grow from no entries) and barrier instructions such as `rdtsc` passed as writing nothing
+    (now they end the search); a byte index table must be read-only. The bound is the largest index
+    the code lets through, and the table is taken to be that long, which needs **P**, an assumption
+    Chris accepted (2026-12-27): a switch's bounds check lets through no more indices than its table
+    has. MSVC compiles a switch to a check against the case range and a table with one entry per
+    value in it, and in both builds every bounded table (169 in the original, 166 in ours) ends
+    where the layout shows (padding, an instruction or a function's entry, its byte index table or
+    the next table); the one whose end it doesn't show is ours 0x5c9ce7, the C runtime's
+    `_adj_fdiv`, whose table is in `.data`, and it is not counted. The test that shows a check
+    looser than its table is reported as showing this assumption, not as a failure.
+  - **B. A load hoisted above a branch.** `LevelManager::ProcessFaceOn3D`'s original loads
+    `fld dword ptr [esp + 0x60]` before `test esi, esi; je`, and the je lands past the else arm's own
+    copy of the load (0x4728b0); ours tests first, its je goes to that copy and its then arm loads.
+    When the proof fails, each side is tried with such a load sunk below the branch: the load moved
+    to just after the jump and the jump sent to its copy. That form computes the same when the load
+    reads memory into registers or the x87 stack and does nothing else, no jump goes to it, the lines
+    between it and the jump are independent of it and neither store nor call, the jump leaves its
+    registers alone, and the line before the jump's target has the same text and falls through to the
+    target: on either edge the load then runs once, with the same address and memory, so it gives the
+    same value and state; a load that faults (through a pointer) faults on the same paths with the same
+    memory. The usual proof then runs against that form. A store between (even provably elsewhere), a
+    write of the load's address registers or of the x87 stack between, or an arm that begins with
+    another load is refused. No new assumption.
+  - **A. Callee-saved registers renamed across a direct call.** `FPSPlayer::ResetToCheckpoint(char *,
+    int)` and `Action_VisorakAttackShort` hold their locals in other callee-saved registers than the
+    original. The callee may read nothing renamed: its live-in comes from its code, through its own
+    callees, and a push counts as no read only when the frame walk proves it a save (nothing but the
+    restoring pop reads the slot), since a push of the entry value is also how a static with a custom
+    convention passes its register argument on. The walk now proves saves it lost: a save popped
+    before a join with a path that never pushed it (a shrink-wrapped push after an early out), a
+    caller's saves across a callee that pops its arguments (`ret n`: the callee reads those n bytes),
+    and pushes inside an aligned frame (`and esp, -16`: a second region below the entry frame, any
+    access between the two taken as reaching anything; the two share the bytes below the entry
+    frame, so, after the audit, no slot there stays known in one region while esp is in the other,
+    and esp between the regions is lost). That proves `Action_VisorakAttackShort`.
+    `FPSPlayer::ResetToCheckpoint` still fails: `FPSPlayer::ResetToMtx`'s callees save esi before an
+    indirect call whose argument size nothing gives, which the rule takes as reading every slot above
+    esp; proving it needs a new assumption (a callee never reads its caller's saved-register slots),
+    left to Chris. No new assumption here.
   **The hook DLL hooks only what is counted** (Chris's decision, 2026-12-23, "Align with the rule";
   unit h01). Every `progress.py` run writes `build/counted.json`, the counted functions stamped with
   the report it counted (its sha256 without reccmp's per-run timestamp); `tools/hook.py` hooks a

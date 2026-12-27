@@ -228,6 +228,153 @@ Round 6 (the final audit's named changes, 2026-12-23; Chris's standing rule, and
       value its declaration does not.
   I.  is_constructor splits the name on `::` outside template arguments and the parameter list
       (`std::basic_string<char,std::char_traits<char>,...>::basic_string<...>(char const *)`).
+Round 7 (unit chk1, 2026-12-26: three extensions Chris approved after round 84; nothing they add
+counts before a second, independent worker has audited them):
+  C.  Call sites inside an instruction (CallGraph.body). call_sites finds `E8 rel32` at every byte
+      offset, and body stopped at every target of one as at another function's entry, also when
+      the site lay inside an instruction of the body itself: `mov dword ptr [ebp - 0x18], 0` is
+      C7 45 E8 00 00 00 00, whose last five bytes read as `call $+5`, so NuInitHardware's body
+      (0x57c8f0) ended after 20 instructions at 0x57c98b and its real call to NuMtlVariantsInit
+      at 0x57d583 was in no known function's code (every register live after NuMtlVariantsInit
+      and, through the fixpoint, its callees). Now a target stops the walk only when some site
+      reaching it is not strictly inside an instruction or a jump table of the decoding (the
+      sites caller() already calls FALSE); as the walk may meet the target before the
+      instruction holding the site, it repeats with the inner sites found until none is new
+      (they only add code; split grows as before, so it ends). Why it is sound: a real call
+      instruction never starts strictly inside another real instruction (compiled code has no
+      overlapping instructions), and the decoding follows the function's control flow from its
+      entry, which is real code: the assumption caller() already rests on ("a function's code
+      lies between its entry and the next known function's, reachable from its entry"). A target
+      a real call reaches, from anywhere, still stops the walk; one a pointer may reach still
+      splits it (G). The change only moves a real call from no known function's code into the
+      function decoded, so a live-out that was every register becomes its callers' reads.
+      The audit (unit aud1, 2026-12-27) found the "decoding is real code" half false for jump
+      tables, here and since round 6: jump_table reads dwords while each is within 64 KB of the
+      jump ("extra entries only add paths", true of a callee's frame walk, not here), so a table's
+      span ran past its end into the code after it, whose real `call T` was then taken for table
+      bytes: no site to caller() (FALSE, round 6: T's live-out lost that caller's reads), no call
+      to C (T absorbed; AUD7_inner_site_table_overread, AUD7_table_overread_drops_site). The
+      entries read past the end were followed too, as code of the function: a false path whose
+      instructions' interiors are no more evidence than the span, whose sites were taken for the
+      function's, and whose dwords G took for the function's own table entries. Neither fix the
+      audit offered is sound alone: stopping at the first entry outside [entry, next entry) still
+      reads the dword after a table when it happens to be an address in the function's range (U's
+      `call T` is E8 10 40 00, 0x4010e8: C7_table_overread_in_range), and counting only
+      instructions' interiors still follows the false entries, whose instructions' interiors
+      cover real calls just as well (C7_table_false_entry_interior). So CallGraph.body now bounds each
+      table by the code before its dispatch (table_bound): backwards over every edge of the
+      decoding into the dispatch, each path must bound the index (`cmp IDX, N` and a `ja` not
+      taken, a constant, an `and` mask, through copies, a frame slot and a byte index table)
+      before f's entry, a call or any other write; the bound is the largest over the paths. A walk
+      follows the bounds the walk before it proved, and the body is a walk whose own edges prove
+      the same bounds: then, by induction over any run of f, every index its dispatch is reached
+      with is below the bound (the backward paths cover every edge the run took, which the walk
+      has as long as each earlier dispatch stayed below its bound), so the walk has all of f's code,
+      and, by the assumption P (a check lets through no more indices than its table has), the
+      spans only table bytes. The second audit (aud1) found two holes, both fixed: the bounds were
+      iterated from above (the first walk followed every dword read, and a false entry's code, with
+      a looser check jumping to the dispatch, kept its own bound: AUD8_table_false_fixpoint), now a
+      least fixpoint from below (a dispatch not yet bounded follows no entry; the walks and the
+      bounds only grow; every walk lies within f's code, so every check it sees is one P speaks
+      of); and decode() gives a barrier no registers, so the walk back passed `rdtsc` as writing
+      nothing (AUD8_table_bound_barrier), now any barrier that is no jump ends it with no bound
+      (C7_table_bound_barriers: each kind). A byte index table must lie in a read-only section. A table with no proved bound leaves the function with no
+      body (every site in its range UNKNOWN, as for a function the walk cannot decode): orig
+      0x45a5d0, 0x4841e0 and 0x5b85fe, ours 0x4069b0, 0x419cc0 and 0x5bbc8d (an equality, a copy
+      made before the compare, `push 7; pop ecx; cmp eax, ecx`). The assumptions: the decoding's
+      own (a function is entered only at its entry, and its code is what its flow reaches), and P,
+      which Chris accepted after the second audit (see Assumptions).
+  B.  A load hoisted above a branch (hoist_variants). LevelManager::ProcessFaceOn3D's original
+      runs `mov esi, [edx + 0xa4]; fld dword ptr [esp + 0x60]; test esi, esi; je 0x4728b4`, the je
+      landing past the else arm's own `fld dword ptr [esp + 0x60]` at 0x4728b0; ours tests first,
+      and its je goes to that arm's fld while its fall-through loads in the then arm. Step 2 saw a
+      branch moved. When the proof fails (and the listings have the same length), each side is
+      tried in the form with the load sunk: line h, a load (load_only: memory reads only, of a
+      frame slot, a static, a constant or through a pointer, into registers or the x87 stack; no
+      store, call, branch or barrier), followed in its basic block by lines h+1 .. b-1 and the
+      conditional jump b to T, where line L = T - 1 has h's text and falls through to T; the
+      variant is the side's lines with h moved to just after b and b going to L. It is taken only
+      when no jump goes to h, every line between is independent of h (dependence: registers,
+      EFLAGS, the x87 stack and status word, memory) and neither stores nor calls, b reads nothing
+      h writes and writes nothing h reads, and L lies outside h .. b and is no branch, call or
+      barrier. The usual proof (steps 1-4, the pairings line by line and renamed in place) then
+      runs with the variant in that side's place. Why it is sound: the variant computes what the
+      side does, so a proof of the other side against it is one against the side. On the
+      fall-through h now runs after h+1 .. b, which it commutes with (the reordering argument of
+      step 3). On the jump the variant runs L where the side ran h: the same text, so the same
+      address expression, over registers nothing between writes (a write of one is a register
+      dependence) and memory nothing between stores to (none stores), with the x87 stack as at h
+      (nothing between touches it): the same value loaded and the same state at T. Every other
+      path into L or T runs the same lines in both. The load runs once on every path in both, and
+      as nothing between stores, a load that faults (a pointer's) faults on the same paths with
+      the same memory; only the registers and flags the lines between write differ at the fault,
+      which the existing assumption (a fault is undefined behaviour) covers. Refused: a store or a
+      call between the load and the branch (also a store provably elsewhere), a line between that
+      writes the load's address registers or touches the x87 stack, a load at a jump target, a
+      jump whose target's preceding line is another instruction (the arm begins with another load,
+      or none), and a store (`fst`, `mov [m], r`) in h's place. No new assumption.
+  A.  Callee-saved registers renamed across a direct call (frame_walk). FPSPlayer::
+      ResetToCheckpoint(char *, int) (esi and edi) and Action_VisorakAttackShort (ebx and edi)
+      hold their locals in other callee-saved registers than the original, and so push them in
+      another order. A call then needs the callee not to observe them: check_texts asks that
+      every register the callee may read (callee_live_in of each image's callee, its callees'
+      reads included) hold the original's value, and a callee's push of a register counts as no
+      read only when frame_walk proves it a save (the slot holds the entry value and nothing but
+      a restoring pop reads it). "Saves it before any read" alone is not enough: a push of the
+      entry value is also how a function passes a register argument on (`push edi; call H` in a
+      static that takes edi, as PadRecordInit does), and H then reads it; so the live-in keeps
+      coming from the code, through the call graph, never from the convention. Where the walk
+      lost the saves, three cases, each within the assumptions below:
+        1. A join (_frame_merge). A slot one path holds and the other does not, or holds with
+           another value, was dropped with its pushes marked used; a save popped before the
+           join with an early-out path that never pushed it (0x4e27b0's shrink-wrapped `push ebx`
+           at 0x4e27d3, called by AIMoveInstruction) was no save, so ebx was live-in. The slot is
+           now kept with its value unknown (None) and the pushes that may have written it: a
+           later read, pop or partial store of it marks them used (as before for a slot read),
+           a pop from it gives an unknown value, saved() is false for it (no exemption). Sound:
+           the abstract slot covers both paths (on the one that never pushed, no push of the
+           set wrote there, so marking them used is only conservative).
+        2. A callee that pops its arguments (`ret n`) but whose walk could not bound its reads
+           above the return address (params None: an argument's address taken, a string
+           instruction through a frame pointer, an aligned frame): the caller's walk took every
+           slot above esp as its arguments, so the caller's own saves were used. It now takes
+           [esp, esp + n): the assumption's "n from its code: the bytes it pops".
+        3. Aligned frames (`push ebp; mov ebp, esp; and esp, -2^k`, FPSPlayer::ResetToMtx): esp
+           was lost at the `and`, so no push after it was tracked. The walk now keeps going in a
+           second region: esp is A = (esp0 + d) & mask, where d is esp at the `and` (ebp holds
+           esp0 + d), at most esp0 + d and at an unknown distance below it. Offsets in it are
+           kept from ALIGNED (-2^40), far below every entry offset, so the two regions' slots
+           never compare as overlapping. That holds only for the slots at or above esp0 + d in
+           the entry region: a slot [A + k, A + k + 4) with k <= -4 ends at or below A <= esp0 +
+           d, but the bytes below esp0 + d belong to both regions (A may equal esp0 + d, or lie
+           anywhere up to 2^k - 4 below it). The first version also said every entry slot lies
+           at or above esp0 + d, which was false: a pop leaves its slot known below esp, so a
+           slot popped before the `and` was later read back as its push through the entry
+           region after the aligned one had rewritten it, and an aligned slot likewise after
+           `mov esp, ebp` (the audit aud1's AUD7_aligned_stale_entry_slot and
+           AUD7_aligned_stale_aligned_slot), and `add esp` could put esp between the regions,
+           where a push writes [A, A + 4) (A7_aligned_between_push). So _frame_step keeps no
+           slot known below esp0 + d in one region while esp is in the other: going into the
+           aligned region (the `and`), the entry slots below d are forgotten with their pushes
+           marked used (their bytes are the aligned frame's; a read of them through either
+           region is not seen); going back (`mov esp, ebp`, `leave`), the aligned slots keep
+           their pushes but lose their values (they are below esp; a later read or pop of one
+           marks its pushes used, as for an entry slot below esp); esp between the regions (in
+           (A, esp0 + d) in either coordinate) is lost, its slots forgotten and their pushes
+           marked used. An access, a lea or an add whose place is between the regions (at or
+           above A but below esp0 + d in either coordinate: ebp minus more than the and's
+           depth, esp plus more than its depth below A) has no known place: an access there may
+           touch any slot (and is no exemption: saved slots too), an address there escapes the
+           whole frame (escape(None)). A call's argument range that would reach above A is every
+           slot above esp. `mov esp, ebp` returns to the entry region (ebp keeps its
+           entry-region value), so the epilogue's pops and ret are walked as before.
+      With 1-3, AIMoveInstruction's live-in is edx alone and Action_VisorakAttackShort is proved;
+      FPSPlayer::ResetToCheckpoint's own saves now hold, but ResetToMtx's callees save esi before
+      an indirect call (0x4bd2a0's `call dword ptr [eax + 0xc]`) whose argument size nothing
+      gives (no `ret n` known, no `add esp, n` after it), which may read every slot above esp,
+      the saved esi included: proving it needs a new assumption (a callee never reads its
+      caller's saved-register slots even where its arguments' extent is not known), which this
+      round does not make (put to Chris).
 Assumptions: C's object model (no code reaches a frame through a pointer it did not get from that
 frame's own address: no dangling pointer into a dead or unallocated stack, rules c and d; a callee
 reads and writes only its own stack arguments, [esp, esp + n) at the call, n from its code: the
@@ -258,7 +405,19 @@ reccmp lists; a function called through a pointer has its address as a 4-byte va
 the image (compiled code does not compute code addresses: G, H); code the runtime enters (F2)
 reads no register before writing it but ebp and esp, which the runtime sets from the frame the
 same on both sides, so taking every register in place there is safe; a switch's dispatch reaches
-only its table's entries; a fault (a divide error, an access violation) is undefined behaviour in
+only its table's entries, and (P, Chris's decision, 2026-12-27, after the second audit of round 7)
+its bounds check lets through no more indices than its table has: table_bound proves an upper
+bound on the indices a run reaches a dispatch with, and CallGraph.body takes that bound for the
+table's extent (its span table bytes, no call site; its entries the function's code), so a check
+looser than its table would put the code after the table inside the span (AUD8_table_guard_past_end,
+which the tests report as showing this assumption). It holds for compiler output: MSVC lowers a
+switch to `cmp IDX, max - min; ja default` and a table with one entry per value in that range (or
+a byte index table of that size, whose values index the dword table), and the audit aud1 found
+every table table_bound bounds in both images (169 orig, 166 ours) ending where the layout says
+the table ends, at padding, an instruction or a function entry, its byte index table or the next
+table; the one table whose end the layout does not show is ours 0x5c9ce7's, the CRT's _adj_fdiv,
+in .data with data after it (`and eax, 0x3f`: 64 entries of 64 read), library code that is not
+counted; a fault (a divide error, an access violation) is undefined behaviour in
 C, so stores are not ordered against an instruction that may fault (an SEH handler that reads
 what a block stored before a fault in it may see another order; the audit's S2, a store moved
 past an idiv, passes; one moved past a load through a pointer in a frame that escapes does not).
@@ -563,7 +722,10 @@ class Side:
     """One side's listing (reccmp's lines: (address or None, text)), decoded, with its labels,
     frame pointer and whether its frame's address is taken."""
 
-    def __init__(self, lines, read, readonly=None):
+    def __init__(self, lines, read, readonly=None, retarget=None):
+        # retarget: {jump line: the line it goes to instead of its decoded target} (round 7's B,
+        # hoist_variants: one side's lines with a load sunk below a branch)
+        retarget = retarget or {}
         self.text = [t for _, t in lines]
         self.addrs = [a for a, _ in lines]
         self.read = read
@@ -579,11 +741,15 @@ class Side:
         self.jumps_to = {}  # label line -> the lines that jump or call there
         self.target_idx = [None] * len(self.insns)  # the line a jump, call or table entry targets
         for k, ins in enumerate(self.insns):
-            for t in ins.targets:
+            for t in ins.targets if k not in retarget else ():
                 if t in index:
                     self.labels.add(index[t])
                     self.jumps_to.setdefault(index[t], []).append(k)
                     self.target_idx[k] = index[t]
+        for k, t in retarget.items():
+            self.labels.add(t)
+            self.jumps_to.setdefault(t, []).append(k)
+            self.target_idx[k] = t
         for k, t in enumerate(self.text):
             mm = re.match(r"^start \+ (0x[0-9a-f]+|\d+)$", t)
             if mm and start + int(mm.group(1), 0) in index:
@@ -654,9 +820,9 @@ class Side:
                 succ = []
             elif ins.flow in ("jmp", "jcc"):
                 if ins.targets:
-                    if ins.targets[0] not in index:
+                    if self.target_idx[k] is None:
                         return None
-                    succ = [index[ins.targets[0]]]
+                    succ = [self.target_idx[k]]
                 elif k in self.dispatches:
                     succ = tables
                 else:
@@ -690,7 +856,6 @@ class Side:
     def dead_after(self, pos, reads, kills):
         """True when on every path from after line pos a line that kills(ins) comes before one
         that reads(ins). Follows the control flow; False where it is not known."""
-        index = {a: k for k, a in enumerate(self.addrs) if a is not None}
         seen, work = set(), [pos + 1]
         while work:
             k = work.pop()
@@ -709,9 +874,9 @@ class Side:
             if ins.flow in ("data", "unknown"):
                 return False
             if ins.flow in ("jmp", "jcc"):
-                if not ins.targets or ins.targets[0] not in index:
+                if not ins.targets or self.target_idx[k] is None:
                     return False
-                work.append(index[ins.targets[0]])
+                work.append(self.target_idx[k])
                 if ins.flow == "jcc":
                     work.append(k + 1)
                 continue
@@ -1182,6 +1347,7 @@ class Verdict:
         self.sides = None    # (orig Side, our Side) when decoded
         self.x87_proved = []  # (side, first, last address) of blocks x87_block_same proved
         self.ret_live = None  # the registers a caller may read after a ret (None: every one)
+        self.hoisted = []  # round 7's B: the loads a proof sank below a branch (hoist_variants)
 
     @property
     def safe(self):
@@ -1256,6 +1422,26 @@ def check(codes, orig_lines, recomp_lines, read_orig, read_ours, readonly_orig=N
                 first = []
                 break
             first = first + [f"{name}: {second[0]}"]
+    if first and len(o_txt) == len(r_txt):
+        # Round 7, B: a load one side hoists above a branch whose successors both begin with it on
+        # the other side. That side with the load sunk below the branch computes what it does
+        # (hoist_variants); the proof is then the usual one, with that side in its place.
+        for S, lines, read, ro in ((O, orig_lines, read_orig, readonly_orig), (R, recomp_lines, read_ours, readonly_ours)):
+            for what, S2 in hoist_variants(S, lines, read, ro):
+                O2, R2 = (S2, R) if S is O else (O, S2)
+                n = len(r_txt)
+                fit = {j: j for j in range(n) if reg_pairs(canon(O2.text[j]), canon(R2.text[j])) is not None}
+                why = None
+                for q in ({j: j for j in range(n)}, complete_by_nearness(fit, O2.text, R2.text)):
+                    if q is None:
+                        continue
+                    why = prove(v, O2, R2, q)
+                    if not why:
+                        break
+                if not why:
+                    v.hoisted.append(f"{'orig' if S is O else 'ours'} {what}")
+                    return v
+                first = first + [f"{'orig' if S is O else 'ours'} {what}: {why[0]}"]
     v.rejects += first
     return v
 
@@ -1292,6 +1478,61 @@ def prove(v, O, R, p):
         return v.rejects
     finally:
         v.rejects = keep
+
+
+def load_only(ins):
+    """Does ins only read memory into registers (a load: `fld dword ptr [esp + 0x60]`, `mov eax,
+    dword ptr [ecx + 4]`), with no store, call, branch or other effect?"""
+    return not ins.call and not ins.barrier and ins.flow is None and bool(ins.mem) \
+        and all(not a.write and a.kind in ("frame", "static", "const", "ptr") for a in ins.mem)
+
+
+def hoist_variants(side, lines, read, readonly):
+    """Round 7, B: [(what, Side)], this side with a hoisted load sunk below the branch it precedes.
+    The shape (LevelManager::ProcessFaceOn3D, 0x47285d): line h a load (load_only), then lines
+    h+1 .. b-1 and a conditional jump b in one basic block, b going to T, where line L = T - 1 is
+    the same instruction text as h and falls through to T (an else arm's own copy of the load,
+    which the jump skips because h has run). The variant runs h+1 .. b, then h on the fall-through
+    and, with b going to L instead, L on the jump: the other side's form, whose two successors
+    begin with the load. It computes what the side does when
+      - no jump goes to h, and h .. b-1 has no label (one entry, at h; block() gives the rest);
+      - every line between (h+1 .. b-1) is independent of h (dependence: registers, EFLAGS, the
+        x87 stack and status word, memory) and stores nothing and calls nothing, and b reads
+        nothing h writes and writes nothing h reads;
+      - L lies outside h .. b and is no branch, call or barrier.
+    Then on the fall-through h runs once, after lines it commutes with (the usual reordering
+    argument); on the jump L runs once, in the state h ran in with those lines run before it: the
+    registers its address uses and memory are as at h (nothing between writes them), the x87 stack
+    as at h (nothing between touches it), so it loads the same value and leaves the same state at
+    T. A path reaching L or T another way runs the same lines as before. The load runs once on
+    every path, as before, and nothing between stores, so a faulting load (a pointer's) faults on
+    the same paths with the same memory, only the registers and flags of the lines between
+    differing (a fault is undefined behaviour, the existing assumption)."""
+    out, n = [], len(side.insns)
+    for b in range(n):
+        bi, t = side.insns[b], side.target_idx[b]
+        if bi.flow != "jcc" or t is None or b + 1 >= n or side.insns[b + 1].flow == "data":
+            continue
+        lo, _ = side.block(b)
+        L = t - 1
+        if L < 0 or lo <= L <= b:
+            continue
+        li = side.insns[L]
+        if li.flow is not None or li.barrier or li.call:
+            continue
+        for h in range(lo, b):
+            hi = side.insns[h]
+            if side.text[h] != side.text[L] or h in side.labels or not load_only(hi):
+                continue
+            if hi.w & (bi.r | bi.w) or hi.r & bi.w:
+                continue
+            if any(dependence(side, h, k) or side.insns[k].call or any(a.write for a in side.insns[k].mem)
+                   for k in range(h + 1, b)):
+                continue
+            moved = list(lines[:h]) + list(lines[h + 1:b + 1]) + [lines[h]] + list(lines[b + 1:])
+            out.append((f"{where(side, h)} `{side.text[h]}` sunk below {where(side, b)} `{side.text[b]}`, which "
+                        f"then goes to its copy at {where(side, L)}", Side(moved, read, readonly, {b - 1: L})))
+    return out
 
 
 def where(side, k):
@@ -1883,6 +2124,14 @@ class FrameInfo:
         self.saves, self.restores, self.ok = frozenset(), frozenset(), False
 
 
+# Round 7, A: an aligned frame's region (`and esp, -16` after `push ebp; mov ebp, esp`): esp is
+# A = (esp0 + d) & mask, at most esp0 + d but at an unknown distance below it, so its slots are kept
+# at offsets from this origin, far below every entry offset; an access or an address between the two
+# regions (at or above A, below the and's d) has no known place (_frame_insn: region_ok), esp there is
+# lost, and no slot of one region below the and's d stays known while esp is in the other (_frame_step).
+ALIGNED = -(1 << 40)
+
+
 def _sp(v):
     return v is not None and v[0] == "sp"
 
@@ -1989,6 +2238,14 @@ def _frame_merge(a, b, ctx):
         x, y = a[2].get(off), b[2].get(off)
         if d is not None and x and y and x[0] == y[0]:
             slots[off] = (x[0], x[1] | y[1])
+        elif d is not None:
+            # Round 7, A: one path's value there, or two different ones: the slot is kept with
+            # its value unknown (None) and every push that may have written it, so a later read,
+            # pop or partial store of it marks them used (pop, mark, clobber; saved() is false).
+            # Before, the slot was dropped and its pushes marked used at once: a callee's save
+            # popped before a join with a path that never pushed it (a shrink-wrapped `push ebx`
+            # after an early-out branch, 0x4e27d3) was no save, so its register was live-in.
+            slots[off] = (None, (x[1] if x else frozenset()) | (y[1] if y else frozenset()))
         else:
             for z in (x, y):
                 if z:
@@ -2004,6 +2261,44 @@ def _unknown(ctx, n, d):
 
 
 def _frame_step(ins, n, st, ctx, read, esp_after, depth):
+    """The state after ins (node n), or None when ins is not modelled; in a function with an
+    aligned frame, with its two regions kept apart (round 7, after the audit aud1). The regions
+    may share bytes only below the entry region's d at the `and` (ctx["aligned"]: A <= esp0 + d,
+    the aligned slots end at or below A), so no slot of one region may be known there while esp
+    is in the other: esp between the regions (above A in the aligned one, below d in the entry
+    one) is lost, as a `lea esp` there was; going into the aligned region, the entry slots below
+    d are forgotten and their pushes marked used (bytes the aligned frame may reuse; a read of
+    them is not seen); going back, the aligned slots keep their pushes but lose their values (a
+    later read or pop of one marks its pushes used, as for a slot of the entry region below
+    esp). Before, a popped slot stayed known below d into the aligned region, and an aligned
+    slot into the entry region, either rewritten through the other (aud1's
+    AUD7_aligned_stale_entry_slot, AUD7_aligned_stale_aligned_slot), and an `add esp` could move
+    esp between the regions (A7_aligned_between_push)."""
+    out = _frame_insn(ins, n, st, ctx, read, esp_after, depth)
+    a = ctx.get("aligned")
+    if out is None or a is None or out[0] is None:
+        return out
+    d, regs, slots, esc = out
+
+    def region(x):
+        return None if x is None else "A" if x <= ALIGNED else "E" if x >= a else "between"
+    r0, r1 = region(st[0]), region(d)
+    if r1 == "between":
+        for _, src in slots.values():
+            ctx["used"].update(src)
+        return (None, regs, {}, esc)
+    if r1 != r0 and (r1 == "A" or r0 == "A"):
+        slots = dict(slots)
+        for off in [o for o in slots if o < a]:
+            if r1 == "A" or off > ALIGNED:
+                ctx["used"].update(slots[off][1])
+                del slots[off]
+            else:
+                slots[off] = (None, slots[off][1])
+    return (d, regs, slots, esc)
+
+
+def _frame_insn(ins, n, st, ctx, read, esp_after, depth):
     """The state after ins (node n), or None when ins is not modelled."""
     d, regs, slots, esc = st[0], dict(st[1]), dict(st[2]), st[3]
     m, t = ins.mnemonic, ins.text
@@ -2014,7 +2309,7 @@ def _frame_step(ins, n, st, ctx, read, esp_after, depth):
 
     def saved(off):
         v = slots[off][0]
-        return v[0] == "in" and v[1] in CALLEE_SAVED
+        return v is not None and v[0] == "in" and v[1] in CALLEE_SAVED
 
     def mark(lo, hi, objects_only=False):
         for off, (_, src) in slots.items():
@@ -2042,6 +2337,11 @@ def _frame_step(ins, n, st, ctx, read, esp_after, depth):
         if off is None or off >= 0:
             param(INF)  # an argument's address: anything above it may be reached
 
+    def region_ok(x):
+        """Does the offset x lie in a known region: the entry frame (at or above the and's d)
+        or the aligned one (at or below its origin)? Always, in a frame with no `and esp`."""
+        return ctx.get("aligned") is None or x is None or x <= ALIGNED or x >= ctx["aligned"]
+
     def frame_of(reg):
         if reg == "esp":
             return d
@@ -2061,6 +2361,8 @@ def _frame_step(ins, n, st, ctx, read, esp_after, depth):
             base = frame_of(acc.base) if acc.base and not acc.index and acc.kind != "str" else None
             if base is not None:
                 lo, hi, exact = base + acc.lo, base + acc.hi, True
+                if not (region_ok(lo) and region_ok(hi - 1) and (hi <= ALIGNED + 0 or lo > ALIGNED)):
+                    lo, hi, exact = -INF, INF, False  # between the regions: anywhere
             else:
                 # indexed (an element of a frame array), or not known: a frame object, which a
                 # saved callee-saved register's slot is not (C's object model; MSVC allocates
@@ -2161,6 +2463,11 @@ def _frame_step(ins, n, st, ctx, read, esp_after, depth):
             ci = finfo(read, ins.targets[0], depth + 1)
             reads = callee_live_in(read, ins.targets[0])
             pres, params, pop = ci.preserved, ci.params, ci.ret_n
+            if params is None and pop:
+                # Round 7, A: a callee that pops n bytes reads and writes only those arguments
+                # (the assumption's "n from its code: the bytes it pops"), also where its own
+                # walk lost track of its frame (an aligned one, `and esp, -16`)
+                params = pop
         else:
             # an indirect callee: its stack arguments are the n bytes it pops (a callee-cleans
             # convention has a fixed argument list), or for a caller-cleans call those the
@@ -2181,7 +2488,7 @@ def _frame_step(ins, n, st, ctx, read, esp_after, depth):
                 used.update(src)
             slots.clear()
         else:
-            top = INF if params is None else d + params
+            top = INF if params is None or not region_ok(d + params - 1) else d + params
             mark(d, top)
             clobber(d, top)
             # the callee's frame and the return address: below esp, dead (Windows x86 has no red
@@ -2221,6 +2528,12 @@ def _frame_step(ins, n, st, ctx, read, esp_after, depth):
             d = d + int(mm.group(2), 0) * (1 if mm.group(1) == "add" else -1)
         elif t == "mov esp, ebp" and _sp(regs.get("ebp")):
             d = regs["ebp"][1]
+        elif re.match(r"^and esp, 0xf+[0-9a-f]0$", t) and d is not None and d > ALIGNED // 2 \
+                and ctx.get("aligned") is None and regs.get("ebp") == ("sp", d) \
+                and ((1 << 32) - int(t.split(", ")[1], 16)) & ((1 << 32) - int(t.split(", ")[1], 16) - 1) == 0:
+            # Round 7, A: the aligned frame (ALIGNED); ebp keeps the entry frame's address
+            ctx["aligned"] = d
+            d = ALIGNED
         elif m == "leave" and _sp(regs.get("ebp")):
             d = regs["ebp"][1]
             v = slots.get(d)
@@ -2238,6 +2551,11 @@ def _frame_step(ins, n, st, ctx, read, esp_after, depth):
             if mm and _sp(regs.get(mm.group(1))):
                 d = regs[mm.group(1)][1] + (int(mm.group(3), 0) * (-1 if mm.group(2) == "-" else 1)
                                             if mm.group(3) else 0)
+                if not region_ok(d):  # between an aligned frame's regions: esp not known
+                    d = None
+                    for _, src in slots.values():
+                        used.update(src)
+                    slots = {}
             elif d is not None and n in esp_after and esp_after[n] is not None:
                 _unknown(ctx, n, d)
                 d = esp_after[n]  # from the code after it (_infer_esp)
@@ -2285,6 +2603,10 @@ def _frame_step(ins, n, st, ctx, read, esp_after, depth):
         f = frame_of(mm.group(1)) if mm else None
         if f is not None:
             off = f + (int(mm.group(3), 0) * (-1 if mm.group(2) == "-" else 1) if mm.group(3) else 0)
+            if not region_ok(off):
+                escape(None)  # between the regions: an address of anything
+                regs.pop(ops[0], None)
+                return (d, regs, slots, esc)
             regs[ops[0]] = ("sp", off)
             escape(off)
             return (d, regs, slots, esc)
@@ -2293,6 +2615,10 @@ def _frame_step(ins, n, st, ctx, read, esp_after, depth):
     if m in ("add", "sub") and len(ops) == 2 and ops[0] in GPRS and ops[0] != "esp" \
             and _sp(regs.get(ops[0])) and re.fullmatch(IMM, ops[1]):
         off = regs[ops[0]][1] + int(ops[1], 0) * (1 if m == "add" else -1)
+        if not region_ok(off):
+            escape(None)
+            regs.pop(ops[0], None)
+            return (d, regs, slots, esc)
         regs[ops[0]] = ("sp", off)
         escape(off)
         return (d, regs, slots, esc)
@@ -2369,7 +2695,9 @@ def image_insn(read, a):
 def jump_table(read, a, text):
     """The targets of `jmp dword ptr [reg*4 + TABLE]` at a: the dwords from TABLE on while each
     is an address within 64 KB of the jump (every entry of a table is a label of its function,
-    so this stops only past its end: extra entries only add paths). None for any other jump."""
+    so this stops only past its end: extra entries only add paths, which is all a frame walk
+    needs; CallGraph.body, which also takes a table's bytes for no code, bounds them by the code
+    before the jump, table_bound). None for any other jump."""
     import struct
     mm = re.match(r"^jmp dword ptr \[(e[a-d]x|e[sd]i|ebp)\*4 \+ (0x[0-9a-f]+)\]$", text)
     if not mm:
@@ -2387,6 +2715,108 @@ def jump_table(read, a, text):
             break
         out.append(t)
     return out or None
+
+
+def table_bound(read, f, a, text, n, preds, readonly=None):
+    """Round 7 (unit chk1, after the audit aud1): how many entries of the table of the dispatch
+    `jmp dword ptr [REG*4 + TABLE]` at a (in function f, jump_table read n dwords) the code can
+    reach, from the code before it; None when nothing proves a bound. preds: {address: [(p,
+    'fall' | 'jump' | 'table')]}, every edge into each address of f's decoding. Backwards from a,
+    every path must bound the index before anything writes it or f's entry or a call comes: a
+    `cmp IDX, N` whose flags reach a `ja` not taken or a `jbe` taken (IDX <= N: N + 1 values; `jae`
+    not taken, `jb` taken: N), with no other flags write between; or a write that bounds it
+    (`xor IDX, IDX`, `mov IDX, imm`, `and IDX, imm`). The index may move: `mov REG, REG2`, `mov REG,
+    dword ptr [ebp +- k]` (a frame slot, compared as such, with no store and no ebp write between)
+    and once `movzx REG, byte ptr [REG2 + BYTES]` (the table index is a byte of BYTES at an index
+    so bounded: the largest such byte + 1; BYTES must lie in a read-only section, readonly(lo, hi),
+    or nothing could say the bytes the run reads are those in the image). The bound is the
+    largest over the paths; more than n is no bound (the dwords past n are not labels). A barrier
+    that is no jump (rdtsc, cpuid, popad, popfd, leave, enter, int, a lock prefix, an x87 control
+    or MMX instruction: decode gives it no registers) ends the walk with no bound, as a call
+    does (the second audit's AUD8_table_bound_barrier: rdtsc writes eax)."""
+    mm = re.match(r"^jmp dword ptr \[(e[a-d]x|e[sd]i|ebp)\*4 \+ (0x[0-9a-f]+)\]$", text)
+    if not mm:
+        return None
+    reg32 = r"(e[a-d]x|e[sd]i|ebp)"
+
+    def writes(ins, idx):
+        if idx.startswith("["):
+            return "ebp" in ins.w or any(acc.write for acc in ins.mem)
+        return idx in ins.w
+    best, seen, work = 0, set(), [(a, mm.group(1), "idx", 0, None)]
+    while work:
+        st = work.pop()
+        if st in seen:
+            continue
+        seen.add(st)
+        cur, idx, phase, off, btab = st
+        if len(seen) > 4000 or cur == f or not preds.get(cur):
+            return None  # f's entry: the index is its caller's
+        for p, kind in preds[cur]:
+            ins = image_insn(read, p)[0]
+            if ins is None or ins.call or (ins.barrier and ins.flow is None):
+                return None  # a barrier's registers are not decoded
+            nxt, count = (p, idx, phase, off, btab), None
+            if kind != "fall" or ins.flow == "jcc":
+                # a jump's edge, or a conditional jump not taken: it writes no register but
+                # loop's ecx, and no flags
+                if writes(ins, idx):
+                    return None
+                if phase == "idx" and ins.flow == "jcc":
+                    taken = kind == "jump"
+                    if (ins.mnemonic, taken) in (("ja", False), ("jbe", True)):
+                        nxt = (p, idx, "cmp", 1, btab)
+                    elif (ins.mnemonic, taken) in (("jae", False), ("jb", True)):
+                        nxt = (p, idx, "cmp", 0, btab)
+                work.append(nxt)
+                continue
+            if ins.flow is not None:
+                return None
+            t = ins.text
+            if phase == "cmp":
+                if "flags" in ins.w:
+                    m2 = re.match(r"^cmp (.+), (0x[0-9a-f]+|\d+)$", t)
+                    if not m2 or m2.group(1) != (f"dword ptr {idx}" if idx.startswith("[") else idx):
+                        return None
+                    count = int(m2.group(2), 0) + off
+                elif writes(ins, idx):
+                    return None
+            elif writes(ins, idx):
+                if idx.startswith("["):
+                    m2 = re.match(rf"^mov dword ptr {re.escape(idx)}, {reg32}$", t)
+                    if not m2:
+                        return None
+                    nxt = (p, m2.group(1), phase, off, btab)
+                elif re.match(rf"^movzx {idx}, byte ptr \[{reg32} \+ (0x[0-9a-f]+)\]$", t) and btab is None:
+                    m2 = re.match(rf"^movzx {idx}, byte ptr \[{reg32} \+ (0x[0-9a-f]+)\]$", t)
+                    nxt = (p, m2.group(1), phase, off, int(m2.group(2), 16))
+                elif re.match(rf"^mov {idx}, {reg32}$", t):
+                    nxt = (p, t.split(", ")[1], phase, off, btab)
+                elif re.match(rf"^mov {idx}, dword ptr (\[ebp [+-] (0x[0-9a-f]+|\d+)\])$", t):
+                    nxt = (p, t.split("dword ptr ")[1], phase, off, btab)
+                elif t in (f"xor {idx}, {idx}", f"sub {idx}, {idx}"):
+                    count = 1
+                elif re.match(rf"^(mov|and) {idx}, (0x[0-9a-f]+|\d+)$", t):
+                    count = int(t.split(", ")[1], 0) + 1
+                else:
+                    return None
+            if count is None:
+                work.append(nxt)
+                continue
+            if count > 4096:
+                return None
+            if btab is not None and count:
+                if readonly is None or not readonly(btab, btab + count):
+                    return None  # bytes the program may rewrite
+                try:
+                    raw = read(btab, count)
+                except (KeyError, IndexError, ValueError):
+                    return None
+                if len(raw) < count:
+                    return None
+                count = max(raw) + 1
+            best = max(best, count)
+    return best if 0 < best <= n else None
 
 
 def image_succ(read):
@@ -3031,12 +3461,14 @@ class CallGraph:
     starting from the bases and only growing (liveness is a may-property of finite paths, so the
     least fixpoint holds every register some caller can read); a site in no known function's
     code (caller: UNKNOWN) makes every register live. A site's caller is the nearest function
-    entry at or below it whose code, decoded from its entry (jump tables followed; a jump to,
-    or a fall into, a call target or an address whose value the image holds outside the body's
-    own jump tables (round 6's G: another function's entry), or a jump out of [entry, next
-    entry), is a tail jump and not followed), has an instruction starting at the site; a site
-    strictly inside one of its instructions or its jump table is no site (FALSE); anything else,
-    or a function whose code can't be decoded (an indirect jump with no table), is UNKNOWN."""
+    entry at or below it whose code, decoded from its entry (jump tables followed, each to the
+    entries the code before its dispatch bounds, table_bound, round 7; a jump to, or a fall
+    into, a call target or an address whose value the image holds outside the body's own jump
+    tables (round 6's G: another function's entry), or a jump out of [entry, next entry), is a
+    tail jump and not followed), has an instruction starting at the site; a site strictly inside
+    one of its instructions or its jump tables is no site (FALSE); anything else, or a function
+    whose code can't be decoded (an indirect jump with no table, a table with no proved bound),
+    is UNKNOWN."""
 
     def __init__(self, img, funcs):
         import bisect
@@ -3044,6 +3476,10 @@ class CallGraph:
         self.starts = sorted(funcs)
         self._bisect = bisect
         self.bodies, self.lo = {}, {}
+
+        def readonly(lo, hi):
+            return any(a <= lo and hi <= b and not ch & 0x80000000 for _, a, b, ch in img.sections)
+        self.readonly = readonly
 
     def body(self, f):
         if f in self.bodies:
@@ -3054,8 +3490,33 @@ class CallGraph:
         values = code_values(self.img)
         succ = image_succ(self.read)
         split = set()
-        while True:
-            starts, spans, tables, work, ok = {}, [], [], [f], True
+        # Sites strictly inside an instruction (or a jump table) of this decoding: bytes that only
+        # read as a call (`mov dword ptr [ebp - 0x18], 0` is C7 45 E8 00 00 00 00, its last five
+        # bytes `call $+5`), no call. A target only such sites reach is no function entry.
+        inner = set()
+        # Round 7 (after the audit aud1): each dispatch's table, {dispatch: (TABLE, entries)}, its
+        # entries bounded by the code before it (table_bound), not by how far jump_table could
+        # read: the dwords past a table are the code or data after it, so read as entries they
+        # would add false paths, and as table bytes a span holding real code (sites taken for no
+        # call, values taken for table entries). The bounds are the least fixpoint, from below
+        # (the second audit's AUD8_table_false_fixpoint: from above, the first walk followed every
+        # dword read, and a false entry's code could support its own bound): a dispatch not yet
+        # bounded follows no entry, each walk follows the bounds the walk before it proved, and
+        # they only grow (each walk holds the one before it, so each proof holds the one before
+        # it), until a walk's own edges prove the bounds it used; then, by induction over a run,
+        # every index a dispatch is reached with is below its bound, and by P (the assumptions)
+        # the bound is within its table. A dispatch with no proved bound leaves the function with
+        # no body (every site in its range: UNKNOWN); a change of split or inner starts the
+        # bounds from below again.
+        bound, result = {}, None
+
+        def inside(s, starts, tables):
+            return any(starts.get(s - k, 0) > k for k in range(1, 16)) or any(lo <= s < h for lo, h in tables)
+        for _ in range(1000):
+            starts, work, ok = {}, [f], True
+            preds, dispatch = {}, {}
+            spans_t = [(lo, lo + 4 * m) for lo, m in bound.values() if m]
+            held = set()  # targets not followed because a site that may be a call reaches them
             while work and ok:
                 a = work.pop()
                 if a in starts or not f <= a < hi:
@@ -3066,17 +3527,41 @@ class CallGraph:
                     ok = False
                     break
                 starts[a] = size
-                spans.append((a + 1, a + size))
                 mm = re.match(r"^jmp dword ptr \[\w+\*4 \+ (0x[0-9a-f]+)\]$", ins.text) if not ins.targets else None
                 if mm and ins.flow == "jmp":
-                    tables.append((int(mm.group(1), 16), int(mm.group(1), 16) + 4 * len(nx)))
-                    spans.append(tables[-1])
+                    dispatch[a] = (int(mm.group(1), 16), len(nx))
+                    nx = nx[:bound.get(a, (0, 0))[1]]
                 for t in nx:
-                    if t != f and (t in calls or t in split):
+                    if ins.flow == "jmp" and not ins.targets:
+                        preds.setdefault(t, []).append((a, "table"))
+                    else:
+                        if ins.flow in ("jmp", "jcc") and t == ins.targets[0]:
+                            preds.setdefault(t, []).append((a, "jump"))
+                        if ins.flow != "jmp" and t == a + size:
+                            preds.setdefault(t, []).append((a, "fall"))
+                    if t != f and t in split:
                         continue  # a tail jump to, or a fall into, another function
+                    if t != f and t in calls and any(s not in inner and not inside(s, starts, spans_t)
+                                                     for s in calls[t]):
+                        held.add(t)
+                        continue  # the same: a call target (round 7, C: a real call's)
                     work.append(t)
             if not ok:
                 break
+            nb = {a: (lo, table_bound(self.read, f, a, image_insn(self.read, a)[0].text, n, preds, self.readonly))
+                  for a, (lo, n) in dispatch.items()}
+            if any(m is None or m < bound.get(a, (0, 0))[1] for a, (_, m) in nb.items()):
+                # a table with no bound (none comes from a larger walk: it has these paths), or a
+                # bound below the one this walk followed (the walks only grow: not expected): none
+                break
+            if nb != bound:
+                bound = nb  # decode again with these bounds
+                continue
+            tables = spans_t
+            # Round 7, C: a held target whose every site lies strictly inside an instruction or a
+            # table of this decoding (found later in the walk than the target) is no call target:
+            # decode again with those sites known (they only add code, so this ends).
+            more = {s for t in held for s in calls[t] if s not in inner and inside(s, starts, tables)}
             # Round 6, the final audit's G: an address in the body that is a call target, or
             # whose value appears in the image anywhere but this body's own jump tables (data, a
             # pointer, an immediate: it may be reached through a pointer), is another function's
@@ -3084,10 +3569,13 @@ class CallGraph:
             # function's (UNKNOWN) unless it is a known function itself.
             new = {a for a in starts if a != f and a in values
                    and any(not any(lo <= w < h for lo, h in tables) for w in values[a])}
-            if new <= split:
+            if new <= split and not more:
+                result = (starts, sorted([(a + 1, a + size) for a, size in starts.items()] + tables))
                 break
             split |= new
-        self.bodies[f] = (starts, sorted(spans)) if ok else None
+            inner |= more
+            bound = {}  # another decoding: its bounds from below again
+        self.bodies[f] = result
         return self.bodies[f]
 
     def caller(self, s):

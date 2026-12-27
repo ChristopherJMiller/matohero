@@ -51,6 +51,45 @@ before a label: safe), U4_handler_escaped_frame (code the runtime enters runs af
 address is taken: rejected), B4_jb_after_jl and B5_ja_at_target (a compare swap with a second flags
 reader: rejected); S_absorbed_pointer and S_absorbed_control (G), S_address_taken (H),
 S_constructor_template (I).
+Round 7 (unit chk1, 2026-12-26): S_inner_site_inline, S_inner_site_jump_first (C: bytes inside an
+instruction that read as a call are no call target) and S_inner_site_real_call (a real call still
+ends a function); B7_hoist_frame_load and B7_hoist_pointer_load (B: a load hoisted above a branch,
+safe), B7_store_to_slot_between, B7_pointer_store_between and B7_successor_other_load (a store
+between, a store through another pointer between, an arm that begins with another load: rejected,
+hoist_variants gives no variant); A7_save_after_early_out, A7_aligned_callee and
+A7_callee_pops_args (A: a callee's save the frame walk now proves: popped before a join with an
+early out, in an aligned frame, and the caller's own saves across a callee that pops its arguments;
+safe, rejected before), A7_callee_reads_reg, A7_callee_callee_reads_reg and A7_callee_passes_reg_on
+(the callee, or its callee, reads the register, or the callee passes its entry value on as a stack
+argument: rejected).
+The audit of round 7 (unit aud1, 2026-12-27): AUD7_aligned_stale_entry_slot and
+AUD7_aligned_stale_aligned_slot (A.3: a slot of one region of an aligned frame that persists below esp,
+overwritten through the other region, read back as a restore) and AUD7_inner_site_table_overread (C: a
+real call inside the span jump_table reads past a table's end) are counterexamples: chk1's code gets
+them wrong, main's right; AUD7_table_overread_drops_site (the same span makes caller() drop a real call
+of a known function) is wrong on main too (round 6). All four were expected failures (XFAIL) until
+chk1's fixes after the audit; they pass now, and XFAIL is empty. AUD7_hoist_x87_between and
+AUD7_hoist_addr_reg_written (B: an x87 line, or a write of the load's address register, between the
+load and the branch: no variant) pass.
+chk1's fixes after the audit: A7_aligned_between_push (A.3: esp moved between the regions by an `add esp`,
+a push there writing an entry slot; wrongly safe with the audit's two suggested fixes alone: rejected);
+C7_table_bound_guard, C7_table_bound_byte_table, C7_table_bound_paths, C7_table_bound_frame_slot (a jump
+table's entries bounded by the code before its dispatch: a cmp and ja, a byte index table, the largest
+over the paths, a frame slot), C7_table_bound_bypass, C7_table_bound_slot_store, C7_table_bound_call (no
+bound: a path that skips the check, a store or a call between); C7_table_overread_in_range and
+C7_table_false_entry_interior (why neither fix the audit offered was taken: the dword after a table can
+be an address in the function's range, and an entry read past the table decodes as an instruction whose
+interior holds a real call; each fails with that fix alone).
+The second audit (aud1) of table_bound: its bound is an upper bound on the indices a run can reach, but
+the body takes the bound for the table's extent (its span no site, its entries the function's code),
+which needs it not to pass the table's end. AUD8_table_false_fixpoint (the iteration from above keeps a
+bound its own false entry supports; from below it is the table's size) and AUD8_table_bound_barrier (a
+barrier instruction, rdtsc, between the check and the dispatch passes as writing nothing) were expected
+failures until chk1's fixes (the bounds a least fixpoint from below; a barrier ends the walk back), with
+C7_table_bound_barriers (every barrier kind decode() makes) and C7_table_bound_byte_table_writable (a byte
+index table must be read-only). AUD8_table_guard_past_end (a check looser than its table) shows the
+assumption P (Chris's decision, 2026-12-27: a switch's bounds check lets through no more indices than its
+table has): main() reports it as ASSUMES, counted neither passed nor failed.
 """
 import sys
 from pathlib import Path
@@ -865,6 +904,183 @@ EXPECT.update({
     'B5_ja_at_target': (False, None),
 })
 
+# Round 7, A: callee-saved registers renamed across a direct call (FPSPlayer::ResetToCheckpoint
+# 0x4990a0, Action_VisorakAttackShort 0x440e20). F (A1_control's) holds [ecx] in esi, ours in edi,
+# across `push 5; call G; add esp, 4`; G is the same code in both images (CALLEE_CODE). The callee's
+# live-in comes from its code (callee_live_in, frame_walk), through its own callees.
+def _g(code, at=0x401800):
+    """CALLEE_CODE for G (and H at G + 0x40) at 0x401800 and 0x501800: [(offset, hex), ...]."""
+    return tuple([(base + off, b) for off, b in code] for base in (at, at + 0x100000))
+
+
+_F7 = CASES['A1_control']
+# G saves esi only after an early out (a shrink-wrapped push, as 0x4e27b0's `push ebx` at 0x4e27d3):
+# the popped slot meets the early out's path at the ret
+CASES['A7_save_after_early_out'] = _F7
+CALLEE_CODE['A7_save_after_early_out'] = _g([(0, '8b442404'), (4, '85c0'), (6, '740a'), (8, '56'), (9, '8b30'),
+                                            (11, '893500016000'), (17, '5e'), (18, 'c3')])
+# G in an aligned frame (`and esp, -16`, as FPSPlayer::ResetToMtx 0x498d50) saves esi there
+CASES['A7_aligned_callee'] = _F7
+CALLEE_CODE['A7_aligned_callee'] = _g([(0, '55'), (1, '8bec'), (3, '83e4f0'), (6, '83ec10'), (9, '56'), (10, '8b7508'),
+                                      (13, '893500016000'), (19, '5e'), (20, '8be5'), (22, '5d'), (23, 'c3')])
+# G pops its argument (`ret 4`) and takes its address, so its walk can't bound what it reads above
+# its return address: F's own saves survive the call only through the bytes G pops
+CASES['A7_callee_pops_args'] = (
+    [(0x401000, 'push esi', '56'), (0x401001, 'mov esi, dword ptr [ecx]', '8b31'), (0x401003, 'push 5', '6a05'),
+     (0x401005, 'call G (FUNCTION)', 'e8f6070000'), (0x40100a, 'mov eax, esi', '89f0'), (0x40100c, 'pop esi', '5e'),
+     (0x40100d, 'ret', 'c3')],
+    [(0x501000, 'push edi', '57'), (0x501001, 'mov edi, dword ptr [ecx]', '8b39'), (0x501003, 'push 5', '6a05'),
+     (0x501005, 'call G (FUNCTION)', 'e8f6070000'), (0x50100a, 'mov eax, edi', '89f8'), (0x50100c, 'pop edi', '5f'),
+     (0x50100d, 'ret', 'c3')])
+CALLEE_CODE['A7_callee_pops_args'] = _g([(0, '8d442404'), (4, '8b00'), (6, 'a300016000'), (11, 'c20400')])
+# negatives: G reads esi (a custom convention: it takes an argument there), G's callee H reads it
+# before G changes it, G passes its entry esi on to H as H's stack argument (`push esi; call H`)
+CASES['A7_callee_reads_reg'] = _F7
+CALLEE_CODE['A7_callee_reads_reg'] = _g([(0, '893500016000'), (6, 'c3')])
+CASES['A7_callee_callee_reads_reg'] = _F7
+CALLEE_CODE['A7_callee_callee_reads_reg'] = _g([(0, '56'), (1, 'e83a000000'), (6, '5e'), (7, 'c3'),
+                                               (0x40, '893500016000'), (0x46, 'c3')])
+CASES['A7_callee_passes_reg_on'] = _F7
+CALLEE_CODE['A7_callee_passes_reg_on'] = _g([(0, '56'), (1, 'e83a000000'), (6, '83c404'), (9, 'c3'),
+                                            (0x40, '8b442404'), (0x44, 'a300016000'), (0x49, 'c3')])
+NO_RELOC |= {n for n in CASES if n.startswith('A7_')}
+RET_LIVE.update({n: {'eax'} for n in CASES if n.startswith('A7_')})
+EXPECT.update({
+    'A7_save_after_early_out': (True, None),
+    'A7_aligned_callee': (True, None),
+    'A7_callee_pops_args': (True, None),
+    'A7_callee_reads_reg': (False, 'the callee may read them'),
+    'A7_callee_callee_reads_reg': (False, 'the callee may read them'),
+    'A7_callee_passes_reg_on': (False, 'the callee may read them'),
+})
+
+# The audit of round 7 (unit aud1, 2026-12-27), A.3: the two regions of an aligned frame do alias
+# below the `and`'s d. A = (esp0 + d) & mask may equal esp0 + d, so the aligned region's slot
+# [A - 4] can be the entry region's esp0 + d - 4; the walk keeps the two regions' slots apart, and a
+# slot of one that persists below esp (a pop leaves it in place) is read later as the value it
+# pushed. Both G below return with esi changed when esp0 + d is 16-aligned; the walk proves esi
+# preserved, so F's esi (orig) and edi (ours) both survive the call: wrongly safe (rejected before
+# round 7, where `and esp` lost esp and the slots). Expected failures on chk1's first code; since
+# its fix (_frame_step keeps the regions apart) both are rejected.
+#   stale entry slot: push ebp; mov ebp, esp; push esi; pop esi (the slot stays at -8);
+#     and esp, -16; sub esp, 0x10; mov [esp + 0xc], eax (A - 4: esp0 - 8 when A = esp0 - 4);
+#     mov esp, ebp; sub esp, 4; pop esi (reads esp0 - 8: eax); pop ebp; ret
+CASES['AUD7_aligned_stale_entry_slot'] = _F7
+CALLEE_CODE['AUD7_aligned_stale_entry_slot'] = _g([(0, '55'), (1, '8bec'), (3, '56'), (4, '5e'), (5, '83e4f0'),
+                                                  (8, '83ec10'), (11, '8944240c'), (15, '8be5'), (17, '83ec04'),
+                                                  (20, '5e'), (21, '5d'), (22, 'c3')])
+#   stale aligned slot: push ebp; mov ebp, esp; and esp, -16; push esi (A - 4); lea eax, [esp];
+#     mov esp, ebp; push ecx (esp0 - 8: A - 4 when A = esp0 - 4); lea esp, [eax]; pop esi (ecx);
+#     mov esp, ebp; pop ebp; ret
+CASES['AUD7_aligned_stale_aligned_slot'] = _F7
+CALLEE_CODE['AUD7_aligned_stale_aligned_slot'] = _g([(0, '55'), (1, '8bec'), (3, '83e4f0'), (6, '56'), (7, '8d0424'),
+                                                    (10, '8be5'), (12, '51'), (13, '8d20'), (15, '5e'), (16, '8be5'),
+                                                    (18, '5d'), (19, 'c3')])
+NO_RELOC |= {'AUD7_aligned_stale_entry_slot', 'AUD7_aligned_stale_aligned_slot'}
+RET_LIVE.update({'AUD7_aligned_stale_entry_slot': {'eax'}, 'AUD7_aligned_stale_aligned_slot': {'eax'}})
+EXPECT.update({
+    'AUD7_aligned_stale_entry_slot': (False, None),
+    'AUD7_aligned_stale_aligned_slot': (False, None),
+})
+# A third (chk1, fixing the audit's two): esp moved between the regions by an `add esp`, where a
+# push writes [A, A + 4), the entry slot at d when A = esp0 + d. push ebp; push esi; mov ebp, esp
+# (d -8: esi's slot is esp0 - 8); and esp, -16; add esp, 4 (A + 4); push ecx ([A, A + 4): esi's slot
+# when esp0 - 8 is 16-aligned); mov esp, ebp; pop esi (ecx); pop ebp; ret. Run under unicorn for
+# each esp0 mod 16, G returns with esi changed when esp0 - 8 is 16-aligned; the walk proved esi
+# preserved, also with the audit's two fixes alone; esp between the regions is now lost.
+CASES['A7_aligned_between_push'] = _F7
+CALLEE_CODE['A7_aligned_between_push'] = _g([(0, '55'), (1, '56'), (2, '8bec'), (4, '83e4f0'), (7, '83c404'),
+                                            (10, '51'), (11, '8be5'), (13, '5e'), (14, '5d'), (15, 'c3')])
+NO_RELOC.add('A7_aligned_between_push')
+RET_LIVE['A7_aligned_between_push'] = {'eax'}
+EXPECT['A7_aligned_between_push'] = (False, None)
+# Expected failures (main() reports them as XFAIL, and as XPASS once fixed): none. The audit's four
+# (AUD7_aligned_stale_entry_slot, AUD7_aligned_stale_aligned_slot, AUD7_inner_site_table_overread,
+# AUD7_table_overread_drops_site) were, until chk1's fixes after the audit, and the second audit's
+# AUD8_table_false_fixpoint and AUD8_table_bound_barrier until chk1's fixes after it.
+XFAIL = set()
+# Cases that show an assumption, not a bug: code relocsafe gets wrong only where one of its stated
+# assumptions (relocsafe.py's docstring, "Assumptions") says compiled code never goes. main() reports
+# each as ASSUMES, with the assumption, and counts it neither passed nor failed; one whose test holds
+# anyway is reported as such (the assumption is then not needed for it).
+ASSUMES = {
+    'AUD8_table_guard_past_end': "P: a switch's bounds check lets through no more indices than its table has",
+}
+
+
+# Round 7, B: a load hoisted above a branch (hoist_variants). across_branch with the else arm
+# (LevelManager::ProcessFaceOn3D 0x4728b0-0x4728ba, ours 0x47fe20-0x47fe2a) in the listing: the
+# original's je goes past the arm's own `fld dword ptr [esp + 0x60]`, ours' to it.
+_ARM_O = [(0x4728b0, 'fld dword ptr [esp + 0x60]', 'd9442460'), (0x4728b4, 'fsub dword ptr [eax + 0x1740]', 'd8a040170000'),
+          (0x4728ba, 'fstp dword ptr [esp + 0x10]', 'd95c2410'), (0x4728be, 'ret ', 'c3')]
+_HO, _HR = CASES['across_branch']
+_HO, _HR = relaid(_HO + _ARM_O, 0x472857), relaid(_HR + _ARM_O, 0x47fdc7)
+
+
+def _insert_after(rows, text, row):
+    """rows with row (text, bytes) inserted after the line whose text is text."""
+    k = next(k for k, (_, t, _) in enumerate(rows) if t == text)
+    return rows[:k + 1] + [(0, row[0], row[1])] + rows[k + 1:]
+
+
+def _je_to_arm(rows, ours):
+    """rows with the hoisting je aimed at the else arm as in the hunk: the original's past the arm's
+    first line (the fsub), ours' at it (displacements change when lines change length)."""
+    k = next(k for k, (_, t, _) in enumerate(rows) if t.startswith('fsub dword ptr [eax + 0x1740]')) - (1 if ours else 0)
+    j = next(j for j, (_, t, _) in enumerate(rows) if t == 'je 0x4f' or t.startswith('je ') and j > 1)
+    d = rows[k][0] - (rows[j][0] + 2)
+    return rows[:j] + [(rows[j][0], f'je {d:#x}', f'74{d:02x}')] + rows[j + 1:]
+
+
+def _relaid_case(o, r):
+    o, r = relaid(o, 0x472857), relaid(r, 0x47fdc7)
+    return _je_to_arm(o, False), _je_to_arm(r, True)
+
+
+CASES['B7_hoist_frame_load'] = (_HO, _HR)
+# the slot stored between the hoisted load and the branch (ours stores before its test): the
+# original loads the old value, ours the new one
+_ST = ('mov dword ptr [esp + 0x60], 0', 'c744246000000000')
+CASES['B7_store_to_slot_between'] = _relaid_case(_insert_after(_HO, 'fld dword ptr [esp + 0x60]', _ST),
+                                                 _insert_after(_HR, 'mov esi, dword ptr [edx + 0xa4]', _ST))
+# the load through a pointer (edi), and a store through another (ecx) between: it may alias
+_PL = ('fld dword ptr [edi + 0x60]', 'd94760')
+_HOP, _HRP = (mutate((_HO, _HR), 'fld dword ptr [esp + 0x60]', *_PL))
+CASES['B7_hoist_pointer_load'] = _relaid_case(_HOP, _HRP)
+_SP = ('mov dword ptr [ecx], 0', 'c70100000000')
+CASES['B7_pointer_store_between'] = _relaid_case(_insert_after(_HOP, 'fld dword ptr [edi + 0x60]', _SP),
+                                                 _insert_after(_HRP, 'mov esi, dword ptr [edx + 0xa4]', _SP))
+# the arm the je reaches begins with another load ([esp + 0x64]) on both sides: on the jump the
+# original has [esp + 0x60] on the stack, ours [esp + 0x64]
+_OTHER = ('fld dword ptr [esp + 0x64]', 'd9442464')
+CASES['B7_successor_other_load'] = _relaid_case(
+    [(a, *_OTHER) if a == 0x4728b0 else (a, t, b) for a, t, b in _HO],
+    [(a, *_OTHER) if a == 0x47fe20 else (a, t, b) for a, t, b in _HR])
+RET_LIVE.update({n: set() for n in CASES if n.startswith('B7_')})
+# hoist_variants on the original's side of each: the positives give the one variant, the negatives
+# none (the rule refuses them, not the shape of the listing)
+HOIST_VARIANTS = {'B7_hoist_frame_load': 1, 'B7_store_to_slot_between': 0, 'B7_hoist_pointer_load': 1,
+                  'B7_pointer_store_between': 0, 'B7_successor_other_load': 0}
+# The audit of round 7 (unit aud1), B: two more refusals. A line between the load and the branch
+# touches the x87 stack (`fchs` negates the loaded value in the original, ours the value below it):
+# hoist_variants gives no variant and the proof fails. (One that writes the load's address register,
+# `mov edi, ecx` after `fld dword ptr [edi + 0x60]`, reccmp itself does not excuse: audit_hoist_cases
+# checks hoist_variants on it directly.)
+_CH = ('fchs', 'd9e0')
+CASES['AUD7_hoist_x87_between'] = _relaid_case(_insert_after(_HO, 'fld dword ptr [esp + 0x60]', _CH),
+                                               _insert_after(_HR, 'mov esi, dword ptr [edx + 0xa4]', _CH))
+RET_LIVE.update({'AUD7_hoist_x87_between': set()})
+HOIST_VARIANTS.update({'AUD7_hoist_x87_between': 0})
+EXPECT.update({
+    'B7_hoist_frame_load': (True, None),
+    'B7_store_to_slot_between': (False, 'a branch moved'),
+    'B7_hoist_pointer_load': (True, None),
+    'B7_pointer_store_between': (False, 'a branch moved'),
+    'B7_successor_other_load': (False, 'a branch moved'),
+    'AUD7_hoist_x87_between': (False, 'a branch moved'),
+})
+
+
 def run(case, stub_callees=False, ret_live=None, callee_code=None):
     from reccmp.compare.asm import fixes as fx
     from reccmp.compare.pinned_sequences import SequenceMatcherWithPins
@@ -941,7 +1157,307 @@ def site_cases():
         ("S_constructor", lambda: relocsafe.is_constructor("RigidMass::RigidMass")
          and relocsafe.is_constructor("ns::A<int>::A(int)") and not relocsafe.is_constructor("RigidMass::Initialise"),
          "a constructor returns this in eax"),
-    ] + absorbed_cases()
+    ] + absorbed_cases() + inner_site_cases() + audit_site_cases() + audit_hoist_cases() + table_bound_cases() \
+        + audit_bound_cases()
+
+
+def inner_site_cases():
+    """Round 7, C: bytes inside an instruction that read as `call rel32` are no call, so their
+    target is no function entry (NuInitHardware 0x57c8f0: `mov dword ptr [ebp - 0x18], 0` is
+    C7 45 E8 00 00 00 00, its last five bytes `call $+5`; CallGraph.body stopped at the next
+    instruction and the real call to NuMtlVariantsInit at 0x57d583 counted as in no function's
+    code). G at 0x401000 calls F (0x401080, `xor eax, eax; ret`) and then reads ecx and esi; ROOT
+    at 0x401040 calls G. Each: (name, test, description)."""
+    import relocsafe, struct
+
+    def rel(op, at, to):
+        return op + struct.pack("<i", to - (at + len(op) + 4))
+    fn = b"\x31\xc0\xc3"
+    tail = b"\x89\x0e\xc3"  # mov [esi], ecx; ret
+    # in line: the false site's target is the mov's own fall-through, the real call there
+    g_line = b"\xc7\x45\xe8\x00\x00\x00\x00" + rel(b"\xe8", 0x401007, 0x401080) + tail
+    # reached first by a jump: `test eax, eax; je T; mov dword ptr [ebp - 0x18], 4; ret; int3 x 3;
+    # T: call F; ...`, the false site at 0x401006 reaching T = 0x40100f, which the walk meets (from
+    # the je) before it decodes the mov
+    g_jump = b"\x85\xc0\x74\x0b" + b"\xc7\x45\xe8\x04\x00\x00\x00" + b"\xc3\xcc\xcc\xcc" \
+        + rel(b"\xe8", 0x40100f, 0x401080) + tail
+
+    def graph(g, root):
+        img = FakeImage(g.ljust(0x40, b"\xcc") + root.ljust(0x40, b"\xcc") + fn)
+        return relocsafe.CallGraph(img, {0x401000: frozenset(), 0x401040: frozenset(), 0x401080: frozenset()})
+    root = rel(b"\xe8", 0x401040, 0x401000) + b"\xc3"
+    line, jump = graph(g_line, root), graph(g_jump, root)
+    # the same, with ROOT calling T itself: a real call, so T is another function's entry
+    real = graph(g_jump, rel(b"\xe8", 0x401040, 0x40100f) + b"\xc3")
+    precise = relocsafe.CALLEE_SAVED | {"ecx"}
+    return [
+        ("S_inner_site_inline", lambda: line.live_out(0x401080) == precise and line.caller(0x401002) == relocsafe.FALSE
+         and line.caller(0x401007) == 0x401000,
+         "C: `mov dword ptr [ebp - 0x18], 0` holds `call $+5`; G's code goes on past it, so G's real call of F is "
+         "G's and F's live-out is what G reads after it (ecx, esi) and the callee-saved registers"),
+        ("S_inner_site_jump_first", lambda: jump.live_out(0x401080) == precise and jump.caller(0x40100f) == 0x401000,
+         "C: the false site's target met first from a jump, before the instruction holding the site is decoded "
+         "(a second pass): still G's code"),
+        ("S_inner_site_real_call", lambda: real.live_out(0x401080) == relocsafe.ALLREGS
+         and real.caller(0x40100f) == relocsafe.UNKNOWN,
+         "C, negative: a real `call` reaches the same target from ROOT, so it is another function's entry: G's body "
+         "stops there and the call of F at it is in no known function's code (every register live)"),
+    ]
+
+
+def audit_hoist_cases():
+    """The audit of round 7 (unit aud1), B: hoist_variants on the original's side of shapes the
+    rule must refuse, where reccmp's own check does not let the hunk through: a line between the
+    load and the branch writes the load's address register (`mov edi, ecx` after `fld dword ptr
+    [edi + 0x60]`; on the jump the arm's copy would load through the new edi)."""
+    import relocsafe
+    rows = _relaid_case(_insert_after(_HOP, 'fld dword ptr [edi + 0x60]', ('mov edi, ecx', '8bf9')),
+                        _insert_after(_HRP, 'mov esi, dword ptr [edx + 0xa4]', ('mov edi, ecx', '8bf9')))[0]
+
+    def variants():
+        side = relocsafe.Side([(a, t) for a, t, _ in rows], lambda a, n, m={a: bytes.fromhex(b) for a, _, b in rows}:
+                              (m[a] + bytes(16))[:n])
+        return relocsafe.hoist_variants(side, [(a, t) for a, t, _ in rows], side.read, None)
+    return [
+        ("AUD7_hoist_addr_reg_written", lambda: variants() == [],
+         "B: `mov edi, ecx` between `fld dword ptr [edi + 0x60]` and the je: no variant"),
+    ]
+
+
+def table_bound_cases():
+    """Round 7, the fix of the audit's C (chk1): a jump table's entries are bounded by the code
+    before its dispatch (table_bound), not by how far jump_table can read. F (0x401000) is each
+    case's code; the next known function is at 0x4010f0 (`ret`), so [F, 0x4010f0) is F's range.
+    Each case's table is at 0x401014 or 0x401020; the body's span of it gives the bound."""
+    import relocsafe, struct
+
+    def rel(op, at, to):
+        return op + struct.pack("<i", to - (at + len(op) + 4))
+
+    def image(parts, data=b""):
+        code = bytearray(b"\xcc" * 0x100)
+        for at, b in parts:
+            code[at - 0x401000:at - 0x401000 + len(b)] = b
+        code[0xf0] = 0xc3
+        return FakeImage(bytes(code), data)
+
+    def dd(*xs):
+        return b"".join(struct.pack("<I", x) for x in xs)
+
+    def entries(parts, table, extra=None, data=b""):
+        """The bound the body proves for the table at `table`: its span's dwords, or None."""
+        g = relocsafe.CallGraph(image(parts, data), dict({0x401000: frozenset(), 0x4010f0: frozenset()},
+                                                         **(extra or {})))
+        b = g.body(0x401000)
+        if b is None:
+            return None
+        got = [(h - lo) // 4 for lo, h in b[1] if lo == table]
+        return got[0] if len(got) == 1 else ("spans", got)
+    h = bytes.fromhex
+    # cmp eax, 0; ja 0x401010; jmp [eax*4 + 0x401014]; 0x401010: ret; the table: 0x401010, then U
+    # (no known function): call T (0x40502d, known) at 0x401018, `add [esi], dl; ret`. The dword at
+    # 0x401018 (E8 10 40 00: 0x4010e8) lies in [F, 0x4010f0): read as an entry it is in F's range.
+    U = rel(b"\xe8", 0x401018, 0x40502d) + h("0016c3")
+    over = [(0x401000, h("83f800" "770b" "ff248514104000")), (0x401010, h("c3")), (0x401014, dd(0x401010)),
+            (0x401018, U), (0x4010e0, rel(b"\xe8", 0x4010e0, 0x401018) + h("c3"))]
+    T = 0x40502d
+    known = relocsafe.CallGraph(image(over), {0x401000: frozenset(), 0x4010f0: frozenset(), T: frozenset()})
+    # test ecx, ecx; jne D; cmp eax, 1; ja L; D: jmp [eax*4 + 0x401014]; L: ret (the jne skips the check)
+    bypass = [(0x401000, h("85c9" "7505" "83f801" "7707" "ff248514104000")), (0x401010, h("c3")),
+              (0x401014, dd(0x401010, 0x401010))]
+    # cmp eax, 2; ja L; movzx eax, byte ptr [eax + 0x401030]; jmp [eax*4 + 0x401020]; L: ret; the
+    # cases: 0x401018 and 0x401019 (ret); bytes 0, 1, 1: two entries of three dwords read
+    byte = [(0x401000, h("83f802" "7713" "0fb68030104000" "ff248520104000")), (0x401018, h("c3c3")),
+            (0x401020, dd(0x401018, 0x401019, 0x401018)), (0x401030, h("000101"))]
+    # test ecx, ecx; jne C; cmp eax, 1; ja L; jmp D; C: mov eax, 2; D: jmp [eax*4 + 0x401020]: the
+    # paths give 2 and 3 values: 3 entries of 4 read
+    const = [(0x401000, h("85c9" "7507" "83f801" "770f" "eb05" "b802000000" "ff248520104000")),
+             (0x401018, h("c3")), (0x401020, dd(0x401018, 0x401018, 0x401018, 0x401018))]
+    # the debug form: push ebp; mov ebp, esp; push ecx; mov [ebp - 4], ecx; cmp dword ptr [ebp - 4],
+    # 1; ja L; mov edx, [ebp - 4]; jmp [edx*4 + 0x401020]; L: mov esp, ebp; pop ebp; ret
+    slot = [(0x401000, h("558bec51" "894dfc" "837dfc01" "770b" "8b55fc" "ff249520104000")),
+            (0x401018, h("8be55dc3")), (0x401020, dd(0x401018, 0x401018, 0x401018))]
+    # the same with a store (mov [esi], eax) between the ja and the load of the slot
+    slot_store = [(0x401000, h("558bec51" "894dfc" "837dfc01" "770f" "8906" "8b55fc" "ff249520104000")),
+                  (0x40101c, h("8be55dc3")), (0x401020, dd(0x40101c, 0x40101c, 0x40101c))]
+    # F as in `over`, but the bytes after the table (68 10 40 00) read as 0x401068, a stray byte (b8)
+    # before V (0x401069, no known function: call T (0x401080, known); add [esi], dl; ret). Read as an
+    # entry, 0x401068 decodes as `mov eax, 0x12e8`, whose interior holds V's real call of T.
+    false_entry = [(0x401000, h("83f800" "770b" "ff248514104000")), (0x401010, h("c3")),
+                   (0x401014, dd(0x401010)), (0x401018, h("68104000")), (0x401068, h("b8")),
+                   (0x401069, rel(b"\xe8", 0x401069, 0x401080) + h("0016c3")), (0x401080, h("c3")),
+                   (0x4010e0, rel(b"\xe8", 0x4010e0, 0x401069) + h("c3"))]
+    fe = relocsafe.CallGraph(image(false_entry), {0x401000: frozenset(), 0x401080: frozenset(), 0x4010f0: frozenset()})
+    # the byte index table in .data (0x402000, writable): movzx eax, byte ptr [eax + 0x402000]
+    byte_rw = [(0x401000, h("83f802" "7713" "0fb68000204000" "ff248520104000")), (0x401018, h("c3c3")),
+               (0x401020, dd(0x401018, 0x401019, 0x401018))]
+
+    def barrier_bound(code):
+        """table_bound of `cmp eax, 1; ja; CODE; jmp [eax*4 + 0x401020]`, two entries read, the
+        edges given: (is CODE decoded as a barrier with no flow, the bound)."""
+        jmp = 0x401005 + len(code)
+        img = image([(0x401000, h("83f801" "7713")), (0x401005, code), (jmp, h("ff248520104000")),
+                     (0x401018, h("c3")), (0x401020, dd(0x401018, 0x401018))])
+        ins = relocsafe.image_insn(img.read, 0x401005)[0]
+        preds = {jmp: [(0x401005, "fall")], 0x401005: [(0x401003, "fall")], 0x401003: [(0x401000, "fall")]}
+        return (ins.barrier and ins.flow is None,
+                relocsafe.table_bound(img.read, 0x401000, jmp, "jmp dword ptr [eax*4 + 0x401020]", 2, preds))
+    # every kind decode() makes a barrier with no flow: BARRIER_MNEMONICS, an int, a lock prefix,
+    # X87_BARRIERS, SSE_BARRIERS and MMX
+    barriers = {"rdtsc": "0f31", "cpuid": "0fa2", "pushad": "60", "popad": "61", "popfd": "9d", "leave": "c9",
+                "enter": "c8040000", "int 0x2e": "cd2e", "into": "ce", "lock inc": "f0ff06",
+                "lock xadd": "f00fc106", "fninit": "dbe3", "fldenv": "d926", "emms": "0f77", "sfence": "0faef8",
+                "ldmxcsr": "0fae16", "movd mm0, eax": "0f6ec0"}
+    # cmp eax, 1; ja L; call 0x4010f0; jmp [eax*4 + 0x401020]: a call between
+    call = [(0x401000, h("83f801" "7713") + rel(b"\xe8", 0x401005, 0x4010f0) + h("ff248520104000")),
+            (0x401018, h("c3")), (0x401020, dd(0x401018, 0x401018))]
+    return [
+        ("C7_table_bound_guard", lambda: entries(over, 0x401014) == 1,
+         "`cmp eax, 0; ja`: one entry, though jump_table reads two dwords (the next is U's call, 0x4010e8)"),
+        ("C7_table_overread_in_range", lambda: 0x401000 <= struct.unpack("<I", bytes(U[:4]))[0] < 0x4010f0
+         and "edx" in known.live_out(T),
+         "the dword after the one-entry table is an address in F's range, so a bound at the first entry "
+         "outside [entry, next entry) still takes U's real `call T` for table bytes (no site); with the guard's "
+         "bound it is in no known function's code, and T's live-out has every register"),
+        ("C7_table_false_entry_interior", lambda: "edx" in fe.live_out(0x401080),
+         "an entry read past the table is followed as F's code: counting only instructions' interiors (no "
+         "table spans) still takes V's real `call T` for the inside of a false `mov eax, 0x12e8` (no site); "
+         "with the guard's bound it is in no known function's code"),
+        ("C7_table_bound_bypass", lambda: entries(bypass, 0x401014) is None,
+         "a path to the dispatch that skips the check: no bound, no body (every site in F's range: UNKNOWN)"),
+        ("C7_table_bound_byte_table", lambda: entries(byte, 0x401020) == 2,
+         "a byte index table bounds the dword table: bytes 0, 1, 1 at indices <= 2: two entries of three read"),
+        ("C7_table_bound_paths", lambda: entries(const, 0x401020) == 3,
+         "the largest over the paths: `cmp eax, 1; ja` (2) and `mov eax, 2` (3)"),
+        ("C7_table_bound_frame_slot", lambda: entries(slot, 0x401020) == 2,
+         "the index compared in a frame slot and loaded from it after the ja: two entries"),
+        ("C7_table_bound_slot_store", lambda: entries(slot_store, 0x401020) is None,
+         "a store between the check of the slot and its load: no bound"),
+        ("C7_table_bound_call", lambda: entries(call, 0x401020) is None,
+         "a call between the check and the dispatch: no bound"),
+        ("C7_table_bound_barriers", lambda: barrier_bound(h("90")) == (False, 2)
+         and all(barrier_bound(h(c)) == (True, None) for c in barriers.values()),
+         "a barrier between the check and the dispatch (decode() gives it no registers): no bound, for each "
+         "kind (" + ", ".join(barriers) + "); a nop there: 2"),
+        ("C7_table_bound_byte_table_writable", lambda: entries(byte, 0x401020) == 2
+         and entries(byte_rw, 0x401020, data=h("000101")) is None,
+         "a byte index table in a writable section (.data): no bound (the same bytes in .text: 2)"),
+    ]
+
+
+def audit_site_cases():
+    """The audit of round 7 (unit aud1, 2026-12-27), C: a call site inside a jump table's span that
+    jump_table read past the table's end. jump_table takes dwords while each is within 64 KB of the
+    jump ("extra entries only add paths"), so the span can cover the code after the table; C then
+    takes a real call there for bytes of a table, and its target for no function entry. F0
+    (0x401000, known) is `jmp dword ptr [eax*4 + 0x401008]`, its table one entry, T (0x401052), and
+    right after it U (0x40100c, a function no list knows; ROOT calls it): `nop; call T; inc eax;
+    add byte ptr [esi], dl; ret`. The dwords at 0x40100c (0x0040e890) and 0x401010 (0x00400000) are
+    within 64 KB of the jump, so the table's span is [0x401008, 0x401014) and holds U's real
+    `call T` (0x40100d). T is `call FN; ret`, FN (0x4010c0) `xor eax, eax; ret`. U reads dl after
+    T returns, so FN's edx is live (U is no known function's code: every register). Before C, T
+    ended F0's body and the call of FN in T was in no known function's code (every register);
+    with C, T is F0's code and FN's live-out is F0's callers' reads (none) and the callee-saved
+    registers: edx is missing. Expected failure on chk1's code."""
+    import relocsafe, struct
+
+    def rel(op, at, to):
+        return op + struct.pack("<i", to - (at + len(op) + 4))
+    code = bytearray(b"\xcc" * 0x100)
+
+    def put(at, b):
+        code[at - 0x401000:at - 0x401000 + len(b)] = b
+    put(0x401000, bytes.fromhex("ff248508104000"))          # F0: jmp dword ptr [eax*4 + 0x401008]
+    put(0x401008, struct.pack("<I", 0x401052))              # its table: T
+    put(0x40100c, b"\x90" + rel(b"\xe8", 0x40100d, 0x401052) + bytes.fromhex("400016c3"))  # U
+    put(0x401052, rel(b"\xe8", 0x401052, 0x4010c0) + b"\xc3")  # T: call FN; ret
+    put(0x401080, rel(b"\xe8", 0x401080, 0x40100c) + b"\xc3")  # ROOT: call U; ret
+    put(0x4010c0, b"\x31\xc0\xc3")                          # FN
+    img = FakeImage(bytes(code))
+    g = relocsafe.CallGraph(img, {0x401000: frozenset(), 0x401080: frozenset(), 0x4010c0: frozenset()})
+    # the same image with T a known function: caller() takes U's real call of T for no site (FALSE),
+    # as since round 6 (its spans are the same), so T's live-out misses what U reads after it
+    known = relocsafe.CallGraph(img, {0x401000: frozenset(), 0x401052: frozenset(), 0x401080: frozenset(),
+                                      0x4010c0: frozenset()})
+    return [
+        ("AUD7_inner_site_table_overread", lambda: "edx" in g.live_out(0x4010c0),
+         "C: U's real `call T` lies in the span jump_table read past F0's one-entry table; T must not become "
+         "F0's code: U reads dl after T, so edx is live after FN (expected failure on chk1's code)"),
+        ("AUD7_table_overread_drops_site", lambda: "edx" in known.live_out(0x401052),
+         "round 6 (pre-existing, fails on main too): T known, U's real `call T` in the over-read span is no site "
+         "to caller(), so T's live-out misses U's read of dl (expected failure)"),
+    ]
+
+
+def audit_bound_cases():
+    """The second audit of round 7 (unit aud1, 2026-12-27), chk1's table_bound (46676f57). The
+    bound it proves is an upper bound on the indices a run can reach the dispatch with; the body
+    uses it the other way, taking [TABLE, TABLE + 4 * bound) for table bytes (a site there is no
+    site: FALSE) and each entry below it for the function's code. That needs the bound not to pass
+    the table's end. The layout is chk1's C7_table_overread_in_range: F (0x401000) checks eax,
+    then `jmp [eax*4 + 0x401014]`; the table is one entry (0x401010, a ret); right after it U
+    (0x401018, no known function) is `call T` (T 0x40502d, known), `add [esi], dl; ret`, whose
+    first dword (E8 10 40 00) reads as 0x4010e8, an address in F's range. U reads dl after T
+    returns, so edx is in T's live-out unless U's call is taken for table bytes.
+      guard past end: F checks `cmp eax, 1; ja` (two values) against its one-entry table: the
+        bound is 2 and the span holds U's call. Sound only if a dispatch's check never allows
+        more than its table has (true of compiler output: the assumption P, Chris's decision).
+      false fixpoint: F's check is `cmp eax, 0` (one value, the table's size), but the first
+        walk follows every dword jump_table reads, so 0x4010e8 too, where bytes in F's range
+        decode as `cmp eax, 1; ja; jmp DISPATCH`: a second path with a bound of 2, which keeps
+        0x4010e8 an entry, so the walk that uses 2 proves 2 again. The iteration from above
+        settles on a bound its own false entry supports; from below (an unproved dispatch has
+        no entries, the bounds only grow) it settles on 1.
+      barrier: `cmp eax, 1; ja; rdtsc; jmp [eax*4 + TABLE]`: rdtsc writes eax, but decode()
+        returns before a barrier's registers (rdtsc, cpuid, popad, popfd, leave, int, a lock
+        prefix), so the walk back passes it as writing nothing and proves 2: no bound is right.
+    Expected failures on chk1's code (XFAIL) until chk1's fixes after this audit: the bounds from
+    below, a barrier ending the walk back. The guard past the end stays wrong: it is what the
+    assumption P excludes (ASSUMES)."""
+    import relocsafe, struct
+
+    def rel(op, at, to):
+        return op + struct.pack("<i", to - (at + len(op) + 4))
+
+    def image(parts):
+        code = bytearray(b"\xcc" * 0x100)
+        for at, b in parts:
+            code[at - 0x401000:at - 0x401000 + len(b)] = b
+        return FakeImage(bytes(code))
+
+    def dd(*xs):
+        return b"".join(struct.pack("<I", x) for x in xs)
+    h = bytes.fromhex
+    T = 0x40502d
+    U = rel(b"\xe8", 0x401018, T) + h("0016c3")
+    # guard past end: as C7_table_overread_in_range with `cmp eax, 1`; known F, 0x4010f0 and T
+    past = [(0x401000, h("83f801" "770b" "ff248514104000")), (0x401010, h("c3")), (0x401014, dd(0x401010)),
+            (0x401018, U), (0x4010e0, rel(b"\xe8", 0x4010e0, 0x401018) + h("c3")), (0x4010f0, h("c3"))]
+    g_past = relocsafe.CallGraph(image(past), {0x401000: frozenset(), 0x4010f0: frozenset(), T: frozenset()})
+    # false fixpoint: `cmp eax, 0` (the table's size); at 0x4010e8 `cmp eax, 1; ja 0x4010f2; jmp
+    # 0x401005` (the dispatch), 0x4010f2 ret; known F and T (F's range runs to T)
+    fix = [(0x401000, h("83f800" "770b" "ff248514104000")), (0x401010, h("c3")), (0x401014, dd(0x401010)),
+           (0x401018, U), (0x4010e8, h("83f801" "7705") + rel(b"\xe9", 0x4010ed, 0x401005) + h("c3"))]
+    g_fix = relocsafe.CallGraph(image(fix), {0x401000: frozenset(), T: frozenset()})
+    # barrier: cmp eax, 1; ja 0x401018; rdtsc; jmp [eax*4 + 0x401020]; 0x401018 ret; two entries
+    bar = [(0x401000, h("83f801" "7713" "0f31" "ff248520104000")), (0x401018, h("c3")),
+           (0x401020, dd(0x401018, 0x401018)), (0x4010f0, h("c3"))]
+
+    def bar_entries():
+        b = relocsafe.CallGraph(image(bar), {0x401000: frozenset(), 0x4010f0: frozenset()}).body(0x401000)
+        return None if b is None else [(hi - lo) // 4 for lo, hi in b[1] if lo == 0x401020]
+    return [
+        ("AUD8_table_guard_past_end", lambda: "edx" in g_past.live_out(T),
+         "a check that allows two indices before a one-entry table: the bound (2) passes the table's end, and "
+         "the span takes U's real `call T` for table bytes (no site), so T's live-out misses U's read of dl"),
+        ("AUD8_table_false_fixpoint", lambda: "edx" in g_fix.live_out(T),
+         "the check fits the one-entry table, but the first walk's false entry (U's bytes, 0x4010e8) reaches a "
+         "looser check that jumps to the dispatch: the walk that follows two entries proves two, the span takes "
+         "U's real `call T` for table bytes (from below, the bound is 1)"),
+        ("AUD8_table_bound_barrier", lambda: bar_entries() is None,
+         "rdtsc between the check and the dispatch writes eax; decode() gives a barrier no registers, so "
+         "table_bound passes it: no bound is right"),
+    ]
 
 
 def absorbed_cases():
@@ -1029,9 +1545,22 @@ def decode_cases():
 
 
 def main():
+    import relocsafe
     failed = 0
+    xfailed = 0
+    assumed = 0
     for name, test, what in decode_cases() + site_cases():
         ok = bool(test())
+        if name in ASSUMES:
+            print(f"ASSUMES {name} ({ASSUMES[name]}): "
+                  + ("holds even without the assumption" if ok else "wrong only where the assumption excludes")
+                  + f": {what}")
+            assumed += 1
+            continue
+        if name in XFAIL:
+            print(f"{'XPASS' if ok else 'XFAIL'} {name}: {what}")
+            xfailed += not ok
+            continue
         print(f"{'ok  ' if ok else 'FAIL'} {name}: {what}")
         failed += not ok
     for name, (safe, phrase) in EXPECT.items():
@@ -1043,11 +1572,24 @@ def main():
             why.append(f"verdict {'safe' if v.safe else 'rejected'}, expected {'safe' if safe else 'rejected'}")
         if phrase and not any(phrase in x for x in v.rejects):
             why.append(f"no rejection says {phrase!r}")
-        print(f"{'ok  ' if not why else 'FAIL'} {name}: {'safe' if v.safe else 'rejected'}"
+        if name in HOIST_VARIANTS:
+            rows = CASES[name][0]
+            side = relocsafe.Side([(a, t) for a, t, _ in rows], lambda a, n, m={a: bytes.fromhex(b) for a, _, b in rows}:
+                                  (m[a] + bytes(16))[:n])
+            got = len(relocsafe.hoist_variants(side, [(a, t) for a, t, _ in rows], side.read, None))
+            if got != HOIST_VARIANTS[name]:
+                why.append(f"hoist_variants gives {got} variants, expected {HOIST_VARIANTS[name]}")
+        tag = ('XPASS' if not why else 'XFAIL') if name in XFAIL else ('ok  ' if not why else 'FAIL')
+        print(f"{tag} {name}: {'safe' if v.safe else 'rejected'}"
               + (f" ({v.rejects[0][:150]})" if v.rejects else "") + ("; " + "; ".join(why) if why else ""))
-        failed += bool(why)
-    total = len(EXPECT) + len(site_cases()) + len(decode_cases())
-    print(f"{total - failed}/{total} passed")
+        if name in XFAIL:
+            xfailed += bool(why)
+        else:
+            failed += bool(why)
+    total = len(EXPECT) + len(site_cases()) + len(decode_cases()) - assumed
+    print(f"{total - failed - xfailed}/{total} passed" + (f", {xfailed} expected failures (XFAIL)" if xfailed else "")
+          + (f"; {assumed} case{'s' if assumed > 1 else ''} showing an assumption (ASSUMES, not counted)"
+             if assumed else ""))
     return 1 if failed else 0
 
 
