@@ -193,7 +193,8 @@ HEAD, then squash-merges `worker/<name>` and checks:
 2. `tools/dupcheck.py` against staging's HEAD (only new problems count);
 3. `tools/build.py` (duplicate symbols fail the link);
 4. reccmp and `tools/regress.py` against the report from before the merge;
-5. `tools/syntax64.py --check` (the 64-bit ratchet).
+5. `tools/syntax64.py --check` (the 64-bit ratchet);
+6. `tools/scan64.py --check` (the raw-offset ratchet, docs/64bit.md section 5).
 
 All pass: it commits on `staging` (message `-m`, or the worker's commit subjects) and
 records the merged tip. Anything fails: it stops and leaves the merge in staging. Fix it

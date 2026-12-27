@@ -18,7 +18,7 @@ tree the work was done in, not part of the repository; the results that matter a
 | [clang.md](clang.md) | The clang-cl Windows build: flags, the standalone exe's build-time pieces, source changes, known differences from the MSVC build |
 | [replay.md](replay.md) | The replay harness: recording, replaying, the state line, results across the builds |
 | [release.md](release.md) | The Linux release package: its files, their licences, the sources a release must offer, open questions |
-| [64bit.md](64bit.md) | What a 64-bit build would take: the compiler pass, data loaded in place, an estimate and the staging (the ratchet) |
+| [64bit.md](64bit.md) | What a 64-bit build would take: the compiler pass, data loaded in place, an estimate and the staging (the ratchets: `tools/syntax64.py --check`, `tools/scan64.py --check`) |
 | [plugins.md](plugins.md) | The plugin system and the Rust SDK: design, the ABI, hook points, v0 and v1 as built, testing |
 | [images/](images/) | The screenshots the README and the SDK guide show |
 

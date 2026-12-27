@@ -180,26 +180,41 @@ typedef struct NUSHADERDESCBITS {
     int vtf_normal_tex;               /* 0x5c VTF_NORMAL_SAMPLER */                                                    \
     float vtf_k_height;               /* 0x60 VTF_K_HEIGHT */                                                          \
     float vtf_k_normal;               /* 0x64 VTF_K_NORMAL */                                                          \
-    unsigned int ambient_colour;      /* 0x68 AMBIENT_COLOR */                                                         \
-    unsigned int incandescent_colour; /* 0x6c INCANDESCENT_COLOR */                                                    \
-    unsigned int refraction_colour;   /* 0x70 REFRACTION_COLOR (its alpha refraction_alpha) */                         \
-    unsigned int specular_colour;     /* 0x74 SPECULAR_SPECULAR */                                                     \
-    float specular_k_specular;        /* 0x78 SPECULAR_K_SPECULAR */                                                   \
-    float specular_k_cos_power;       /* 0x7c SPECULAR_K_COS_POWER */                                                  \
-    float surface_k_normal;           /* 0x80 SURFACE_K_NORMAL */                                                      \
-    float parallax_scale;             /* 0x84 SURFACE_PARALLAX_SCALE */                                                \
-    float envmap_factor;              /* 0x88 ENVMAP_FACTOR */                                                         \
-    float envmap_lighting;            /* 0x8c ENVMAP_LIGHTING */                                                       \
-    float fresnel_k_fresnel;          /* 0x90 FRESNEL_K_FRESNEL */                                                     \
-    float fresnel_k_power;            /* 0x94 FRESNEL_K_FRESNEL_POWER */                                               \
-    float parallax_bias;              /* 0x98 SURFACE_PARALLAX_BIAS */                                                 \
-    float refraction_k_index;         /* 0x9c REFRACTION_K_INDEX */                                                    \
-    int unknown_0a0;                                                                                                   \
-    float refraction_alpha;           /* 0xa4 */                                                                       \
+    union {                                                                                                            \
+        struct {                                                                                                       \
+            unsigned int ambient_colour;      /* 0x68 AMBIENT_COLOR */                                                 \
+            unsigned int incandescent_colour; /* 0x6c INCANDESCENT_COLOR */                                            \
+            unsigned int refraction_colour;   /* 0x70 REFRACTION_COLOR (its alpha refraction_alpha) */                 \
+            unsigned int specular_colour;     /* 0x74 SPECULAR_SPECULAR */                                             \
+        };                                                                                                             \
+        unsigned int colour_words[4]; /* the four as the shader key takes them */                                      \
+    };                                                                                                                 \
+    union {                                                                                                            \
+        struct {                                                                                                       \
+            float specular_k_specular;  /* 0x78 SPECULAR_K_SPECULAR */                                                 \
+            float specular_k_cos_power; /* 0x7c SPECULAR_K_COS_POWER */                                                \
+            float surface_k_normal;     /* 0x80 SURFACE_K_NORMAL */                                                    \
+            float parallax_scale;       /* 0x84 SURFACE_PARALLAX_SCALE */                                              \
+            float envmap_factor;        /* 0x88 ENVMAP_FACTOR */                                                       \
+            float envmap_lighting;      /* 0x8c ENVMAP_LIGHTING */                                                     \
+            float fresnel_k_fresnel;    /* 0x90 FRESNEL_K_FRESNEL */                                                   \
+            float fresnel_k_power;      /* 0x94 FRESNEL_K_FRESNEL_POWER */                                             \
+            float parallax_bias;        /* 0x98 SURFACE_PARALLAX_BIAS */                                               \
+            float refraction_k_index;   /* 0x9c REFRACTION_K_INDEX */                                                  \
+            int unknown_0a0;                                                                                           \
+            float refraction_alpha;     /* 0xa4 */                                                                     \
+        };                                                                                                             \
+        unsigned int factor_words[12]; /* 0x78 to 0xa7 as the shader key takes them: the bits */                       \
+    };                                                                                                                 \
     unsigned char unknown_0a8;                                                                                         \
-    unsigned char unknown_0a9;                                                                                         \
-    short unknown_0aa;                                                                                                 \
-    int unknown_0ac[(0xd0 - 0xac) / 4];                                                                                \
+    unsigned char surface_uvset;    /* 0xa9 SURFACE_UVSET: a UV set, from 1 */                                         \
+    unsigned char specular_uvset;   /* 0xaa SPECULAR_UVSET */                                                          \
+    unsigned char layer1_uvset;     /* 0xab LAYER1_UVSET */                                                            \
+    unsigned char layer2_uvset;     /* 0xac LAYER2_UVSET */                                                            \
+    unsigned char layer3_uvset;     /* 0xad LAYER3_UVSET */                                                            \
+    unsigned char vtf_normal_uvset; /* 0xae VTF_NORMAL_UVSET */                                                        \
+    unsigned char unknown_0af;                                                                                         \
+    int unknown_0b0[(0xd0 - 0xb0) / 4];                                                                                \
     int layer_tid[4];        /* -1 for an unused layer (names ours) */                                                 \
     float layer_uv[4][2];    /* each layer's UV offset (UV_OFFSETn), animated by NuMtlAnimate */
 
@@ -312,6 +327,20 @@ typedef char numtl_chk_desc[sizeof(NUSHADERMTLDESCHEAD) == __builtin_offsetof(NU
                                 ? 1
                                 : -1];
 #undef NUMTL_DESC_AT
+/* The head's fields where the shader compiler and the shader key read them (no pointer before them: the same on
+ * both sizes). */
+typedef char numtl_chk_head[__builtin_offsetof(NUSHADERMTLDESCHEAD, layer1_combine) == 0x44 &&
+                                    __builtin_offsetof(NUSHADERMTLDESCHEAD, bitangent_flip) == 0x47 &&
+                                    __builtin_offsetof(NUSHADERMTLDESCHEAD, vtf_k_height) == 0x60 &&
+                                    __builtin_offsetof(NUSHADERMTLDESCHEAD, colour_words) == 0x68 &&
+                                    __builtin_offsetof(NUSHADERMTLDESCHEAD, specular_colour) == 0x74 &&
+                                    __builtin_offsetof(NUSHADERMTLDESCHEAD, factor_words) == 0x78 &&
+                                    __builtin_offsetof(NUSHADERMTLDESCHEAD, refraction_alpha) == 0xa4 &&
+                                    __builtin_offsetof(NUSHADERMTLDESCHEAD, surface_uvset) == 0xa9 &&
+                                    __builtin_offsetof(NUSHADERMTLDESCHEAD, vtf_normal_uvset) == 0xae &&
+                                    __builtin_offsetof(NUSHADERMTLDESCHEAD, layer_tid) == 0xd0
+                                ? 1
+                                : -1];
 #endif
 typedef char numtl_chk_desc_i686[BH_LAYOUT32((int)&((NUMTL *)0)->desc == 0xb8 && (int)&((NUMTL *)0)->shader_flags == 0x1b8 &&
                                              (int)&((NUMTL *)0)->anim == 0x1c0 && sizeof(NUMTL) == 0x214 &&

@@ -52,7 +52,8 @@ reason.
   initialisation, a race the port's threads lose): fix it behind a seam, and document each fix in
   [docs/linux.md](docs/linux.md) or [docs/clang.md](docs/clang.md).
 - **The 64-bit ratchet.** `tools/syntax64.py --check` counts the 64-bit problems in the code; the count may fall
-  and never rise without a recorded decision ([docs/64bit.md](docs/64bit.md) section 5). The merge gate runs it.
+  and never rise without a recorded decision ([docs/64bit.md](docs/64bit.md) section 5). `tools/scan64.py --check`
+  does the same for the raw offsets (fields read by byte offset) the port builds compile. The merge gate runs both.
 
 ### Tests
 
@@ -147,6 +148,7 @@ Run them in the dev shell. Long output goes to a file; read the summary.
 |---|---|---|
 | The gate | `tools/gate.py save` before you start, `tools/gate.py` after (add `--same-exe` for port-only changes, `--syntax64` for the ratchet) | `GATE PASS`: no drop in `tools/regress.py`, and the exe's code and data unchanged with `--same-exe` |
 | The 64-bit ratchet | `tools/syntax64.py --check` | the count in code is not above `tools/syntax64-baseline.tsv` |
+| The raw-offset ratchet | `tools/scan64.py --check` | no raw-offset kind above `tools/scan64-baseline.tsv` |
 | Inline asm against its C | `tools/asmeq.py` (a few seconds; after a change to an `__asm` seam or the C beside it, [64bit.md 3.1](docs/64bit.md#31-inline-asm)) | `ASMEQ PASS` |
 | Smoke route under Wine | `tools/smoke.py --exe build/Bionicle.exe` (or `build-clang/Bionicle.exe`); `--quick` is the boot and the hub (about 3.5 minutes) | all 18 checkpoints pass against `build/smoke-ref` |
 | Smoke route on Linux | `BH_PLAY_DIR=DIR tools/smoke_linux.py --exe build-linux/bionicle` (about 10 minutes) | all 18 checkpoints pass |
@@ -187,7 +189,7 @@ Several people or agents can work at once, each in a git worktree of its own ([d
 ```sh
 tools/workspace.py create NAME        # <tree>-worktrees/NAME on branch worker/NAME, built and compared
 tools/workspace.py list               # branches, changed files, scores, collisions
-tools/workspace.py merge NAME         # squash worker/NAME into staging: dupcheck, build, reccmp, regress, syntax64
+tools/workspace.py merge NAME         # squash worker/NAME into staging: dupcheck, build, reccmp, regress, syntax64, scan64
 tools/workspace.py remove NAME
 ```
 

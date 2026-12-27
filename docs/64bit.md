@@ -758,6 +758,13 @@ has to be checked (build/deps, or `--deps`), or the check refuses. It takes abou
 with other builds running. **`tools/workspace.py merge` runs it** after reccmp and regress (Chris,
 2026-12-24), with the main tree's build/deps: a merge whose count rose fails there, like a reccmp drop.
 
+**The raw-offset ratchet** (typed4; Chris, 2026-12-27). `tools/scan64.py --check` counts the raw-offset lines the
+port builds compile (outside cl-only branches), five of scan64's kinds: `rawoff-port`, `rawaddr-port`,
+`rawoff-macro-port`, `rawoff-macro-use-port` and `rawview-port` (section 3.2, step 9c). It compares them with
+`tools/scan64-baseline.tsv`, one row per kind and file, and fails if any kind's total went up, naming the files
+that rose. `--update` records a lower count and `--force` a rise that was decided, as syntax64's. It reads only
+the source (no build, no dev shell, under a second). `tools/workspace.py merge` runs it after syntax64's check.
+
 Each step 2 change is a typedef that is the same type under `_MSC_VER` (the MSVC and clang-cl
 exes keep their `.text` and `.data` byte for byte; only the debug directory differs) and the same
 size on i686 Linux, where every game object compiles to the same code and data (compared
@@ -825,6 +832,7 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 9c, member access for what scan64 missed: the front end's unlock tables, src/game's `char *` arithmetic, the material (`NUMTL_AT` gone); scan64's new patterns (rawoff-port, new patterns: 82 to 29) | typed3 | 39 | 39 | 20 | 6 + 36 | 0 |
 | 9d, the display scene converted (`bh_disp_convert`; tools/dispscene.py) | s64k | 39 | 39 | 21 | 6 + 36 | 0 |
 | 9e, the out-of-bounds reads ASan found, fixed in the port builds (linux.md 1.29) | s64k | 39 | 39 | 21 | 6 + 36 | 0 |
+| 9f, the raw-offset ratchet (`tools/scan64.py --check`); the AI system's types in the game files; the shader compiler's and the shader key's description reads, the game pad's word, the cutscene menus by member (rawoff-port 29 to 14, rawview-port 14 to 1, rawoff-macro-port 7 to 0) | typed4 | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -1822,7 +1830,7 @@ links at each step, and the clang-cl exe (which takes the port's side of every s
   behind a pad, 0x1c, 0x24, 0x2d there, and 0x58 bytes where aisys.h's is 0x70: creature.cpp indexes `nodes[]`
   with it), and creaturemgr.cpp's `LOSPATHNODE` (`p` at 4 where aisys.h's `AIPATHNODE` has it at 8, the same
   0x58). `AIPATHCNX_s` (0x2c; aisys.h's is 0x24 on i686 too) is only read through a pointer. They want aisys.h's
-  types in the game files, or more of them in aiobj.h: the next step for the AI on x86_64.
+  types in the game files, or more of them in aiobj.h: the next step for the AI on x86_64 (done in step 9f).
 
 **Step 9c, member access for what scan64 missed, and the material by member** (typed3, 2026-12-27; the maintainer's
 decision of that day: typed member access in place of offset maps, `NUMTL_AT` included, so that a wrong field is a
@@ -1924,7 +1932,7 @@ What is left in the port builds:
   gameai.cpp's of the editor's locators and creatures, gamesys.cpp's of the cutscene lists, and nulight.h's.
 
 The AI's (creaturemgr.cpp's `AIEDITOR_ACTIVE` too, `aieditor + 0x24c74`) want aisys.h's types in the game files
-(step 8e's last bullet).
+(step 8e's last bullet). Step 9f did these, the shader compiler's reads, `CD_LOADTYPE` and `GAMEPAD_FLAGS`.
 
 **Step 9d, the display scene's converter** (s64k, 2026-12-27). The maintainer's decision of that day
 (docs/decisions.md): the converter is written anyway, for mods, and tested against made-up blocks, since no shipped
@@ -1986,6 +1994,92 @@ lock in `NuRndrFlushPrims`, seen once off the recording (listed in linux.md 1.29
 each recording in the player's position (an uninitialised read its layout decides, not looked into); the Linux build
 replays them identically.
 
+**Step 9f, the AI's types in the game files, the description's head by member, and the raw-offset ratchet**
+(typed4, 2026-12-27; the maintainer's decisions of that day: typed member access everywhere, the shader compiler's
+description reads as members with a bits cast where the key takes a float's bits, and scan64's raw-offset kinds in
+the merge ratchet).
+
+1. **The ratchet.** `tools/scan64.py --check` against `tools/scan64-baseline.tsv` (section 5, "The raw-offset
+   ratchet"), run by `tools/workspace.py merge` after syntax64's check; tools/scan64_test.py has its cases.
+2. **The AI system's types.** aisys.h's `AISYS_s`, `AICREATURE_s`, the path system (`AIPATHSYS_s`, `AIPATH_s`,
+   `AIPATHNODE_s`, `AIPATHCNX_s`), `AIAREA_s`, `AIGROUP_s` with its `AIROW_s`, `AISTATE_s`, `AIACTION_s`,
+   `AISCRIPTACTIONDEF_s` and `AIEDITOR` move to ai/aisys/aiobj.h, in every build (aisys.h includes it, and keeps
+   the `AIAREA` and `AISYS` typedefs: the game files have names of their own for those). aicreat.h includes
+   aiobj.h in the port builds, with checks of cl's offsets; its partial views are cl's only, with the real types'
+   tags and member names, so the game files' text is one for both. Their places on x86_64, which the partial views
+   missed:
+
+   | type | field | cl (i686) | x86_64 |
+   |---|---|---:|---:|
+   | `AISYS_s` | `aipathsys`, `ncreatures`, `creatures` | 0xc, 0x10, 0x14 | 0x18, 0x20, 0x28 |
+   | `AISYS_s` | `goody_ix` (`done_reset` after it); size | 0x1379; 0x138c | 0x1af1; 0x1b18 |
+   | `AIPATHNODE_s` | `p`, `miny`, `maxy`, `appflags`; size (the `nodes[]` stride) | 4, 0x18, 0x20, 0x29; 0x58 | 8, 0x1c, 0x24, 0x2d; 0x70 |
+   | `AIPATH_s` | `nodes`, `routes` (the hidden-node table) | 0x7c, 0x84 | 0x80, 0x90 |
+   | `AIPATHSYS_s` | `paths` | 4 | 8 |
+   | `AIGROUP_s` | `members`, `alive`, `rows`; `AIROW_s` size, its `alive` | 0xc, 0x4c, 0x54; 0x34, 0x2d | 0x10, 0x90, 0x98; 0x40, 0x39 |
+
+   - creature.cpp: the hidden-node search's `HIDPATH` and `HIDPATHNODE` are `AIPATH_s` and `AIPATHNODE_s` (its
+     table, aisys.h's `routes`, is `unsigned char`: the test is `(signed char)... != -1`, as cl's `char`);
+     `ResetDynamicCreature`'s `DYNROW` is the group's `rows[ai_formz]` and the path info's three words its
+     members (its `dir` was byte 8, the `cnx` pointer's low byte on x86_64); the dead creature's group reads
+     `rows[i].alive` and clears `members[j]` (`+ 0x81 + i * 0x34`, `+ 0xc + j * 4` before).
+   - creaturemgr.cpp: `LOSPATHNODE`, `LOSPATH`, `LOSPATHSYS` and `LOSLOCATOR` are gone (aicreat.h's types);
+     `PLAYER_IN_AREA` reads `AIAREA`'s `checks` and `AIEDITOR_ACTIVE` the editor's `active` bit, in the port builds
+     (cl keeps its text: the area pointers are creaturemgr.h's `AIAREA`, which is aisys.h's in the port builds only,
+     and the editor is a `char *` there).
+   - gameai.cpp: `EDLOCATOR` and `EDCREATURE`, the AI editor's records that `GlobalCharacterRender` reads, are the
+     PS2's (orig/ps2proto/stdump/types.h), with `EDAIPATHINFO` and `EDAIAREA`.
+3. **The description's head.** numtl.h's `NUSHADERMTLDESC_HEAD` names the UV set bytes (`surface_uvset` at 0xa9,
+   before `unknown_0a9`, to `vtf_normal_uvset` at 0xae) and gives the shader key's two runs array views in unions:
+   `colour_words[4]` over the four colours at 0x68, `factor_words[12]` over 0x78 to 0xa7 (the factors, an unknown
+   int and `refraction_alpha`). shader_compiler.cpp's `DESC_FLOAT`, `DESC_INT` and 13 byte reads, and
+   nushaderkey.cpp's `DESC_BYTE`, `DESC_INT`, `DESC_UINT` and `DESC_FLOAT` are the fields; where the key takes a
+   float's bits (`layer_alpha`, `layer_k_diffuse`, the two VTF factors), `DESC_BITS(field)` reads them as an
+   `unsigned int` (a bits cast: the original's int reads; the port builds don't assume strict aliasing). The head
+   has no pointer, so these were right on both sizes before too; now a wrong field is a compile error.
+4. **The rest that was cheap.** gamesys.h's `gamepad_s` has its bits and a `Flags` word in a union in the port
+   builds, which `InterpretPad` ORs the keyboard's menu bits into (`GAMEPAD_FLAGS(p)`; cl reads its word at 0x3c:
+   the member added under cl moved two stores in GuiGame.cpp's `GUI_StatusMaskIcon` and two loads in download.cpp's
+   `SpineResidentManager::ProcessLink`, docs/matching.md's header hazard). download.cpp's `CD_LOADTYPE` is
+   `creaturedata_s::LoadType` in the port builds (cl keeps its text, which its note explains). cutscn.h's
+   `CUTSCENE` is a typedef of `instNUGCUTSCENE` in every build: gamesys.cpp's cutscene menus read its `name`,
+   `cframe`, `cutscene->nframes` and `icameras` (a cinematic has cameras) and walk the level's `CutInfo`'s
+   `cutSceneInfo` list, and its four views (`CUTSCENE`, `CUTSCENEDATA`, `CUTSCENENODE`, `CUTSCENELIST`) are gone.
+   BoxGeom.cpp's hit normal is the transform's row `m[axis]`.
+
+The MSVC exe's `.text` and `.data` stay byte-identical at each source commit (exact 6293, syntax64 39). cl's text
+is kept behind `#ifdef __clang__` in five places: `PLAYER_IN_AREA`, `AIEDITOR_ACTIVE`, `CD_LOADTYPE`,
+`GAMEPAD_FLAGS` with `gamepad_s`'s union, and creaturemgr.h's `AIAREA`; aicreat.h's partial views are cl's. On
+i686 (each commit's objects against main's before this step):
+- the AI types: two objects differ. creature.o's `ResetDynamicCreature` computes the row's address once and
+  stores through it (the same stores to the same bytes, other registers); creaturemgr.o's `SpawnList::Add` has
+  `AICREATURE_s` in its mangled name (its code and its callers' the same);
+- the description's head: no object differs;
+- the rest: no function's code differs; `CutSceneManager::Play`'s mangled name has `instNUGCUTSCENE_s` (cutscn.o
+  and its callers in frontend.o, gameaiscript.o and levelmgr.o).
+
+hub1, pad1 and whub2 stay `IDENTICAL` with `BH_DAT_CHECK`, and smoke_linux passes. The x86_64 build compiles and
+links at each step, and the clang-cl exe passes the Wine smoke.
+
+scan64 (the port builds' kinds, main before this step and after):
+
+| kind | before | after |
+|---|---:|---:|
+| rawoff-port | 29 | 14 |
+| rawaddr-port | 10 | 8 |
+| rawoff-macro-port | 7 | 0 |
+| rawoff-macro-use-port | 48 | 0 |
+| rawview-port | 14 | 1 |
+
+What is left in the port builds, none of it a known type's field:
+- rawoff-port 14: nuanim.c's packed curves (9) and edspline.cpp's spline count (2), file data; apiinput.cpp's mouse
+  bytes (3), through `PcCtlMouse`, a byte pointer the decompiled code never sets.
+- rawaddr-port 8: debris_pc.c's batch past its 0x20-byte header, nuhgobj.c's primitives (the object data's 0x98 and
+  0x50), nurndritem.cpp's and d3dCalls.cpp's `unknown_1c + 0x10` and `unknown_34 + 0x80` (render item fields of no
+  known type), nurndrstencil.cpp's 64-byte vertices and shader_lexical.cpp's table.
+- rawview-port 1: nulight.h's `NULIGHTSLOT`, whose first 0x94 bytes are the slot's own light data (not a view of
+  another type, and pointer-free).
+
 ## 6. Risks
 
 - **What the compiler can't see.** Pointers kept in `int` without a cast (memcpy, VARIPTR,
@@ -2034,7 +2128,10 @@ python3 tools/scan64.py --list rawoff      # every match of one kind
 python3 tools/scan64.py --list rawoff-port # those the clang builds compile (outside cl-only branches)
 python3 tools/scan64.py --list rawaddr-port # raw-offset addresses, (T *)((char *)p + 0x..), likewise
 python3 tools/scan64.py --list asm-port    # asm the clang builds compile (0 since step 3)
-python3 tools/scan64_test.py              # the raw-offset patterns' cases (step 9c)
+python3 tools/scan64_test.py              # the raw-offset patterns' and the ratchet's cases (steps 9c, 9f)
+# The raw-offset ratchet (section 5): the port builds' raw-offset kinds against tools/scan64-baseline.tsv;
+# --update records a fall, --update --force a decided rise
+python3 tools/scan64.py --check
 # Step 3's check, the asm against its C on i686 (a few seconds; tools/asmeq/ has the programs):
 python3 tools/asmeq.py
 # Step 7: the x86_64 libraries, build and run (7b), the scenes' check on i686 (7c; an S line per scene in FILE):

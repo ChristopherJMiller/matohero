@@ -65,9 +65,14 @@ extern CreatureData CData;
 bh_intptr_t LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End);
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
 #define CURLEV ((leveldata_s *)DAT_006509e8)
-/* creaturedata_s::LoadType, raw for ProcessEvenWhenPaused: written as the field in all of this file's
- * uses, cl 7.1 compiles SpineResidentManager::ProcessLink with two loads in the other order (64bit.md 3.2). */
+/* creaturedata_s::LoadType, raw for ProcessEvenWhenPaused under cl: written as the field in all of this file's
+ * uses, cl 7.1 compiles SpineResidentManager::ProcessLink with two loads in the other order (64bit.md 3.2). The
+ * port builds read the field. */
+#ifdef __clang__
+#define CD_LOADTYPE(c) ((c)->LoadType)
+#else
 #define CD_LOADTYPE(c) (*(int *)((char *)(c) + 0x568))
+#endif
 /* The name of a chardef (its text is the PC's own buffer). */
 #define CHARDEF_NAME(cd) ((char *)(cd)->text_base + (cd)->name)
 /* Every material of a loaded body is drawn late and opaque-sorted. */

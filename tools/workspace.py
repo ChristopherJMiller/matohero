@@ -24,12 +24,13 @@ branch than main.
 
 merge works in the staging workspace (branch staging): it squash-merges worker/NAME, then
 runs tools/dupcheck.py, tools/build.py, reccmp and tools/regress.py against the report
-from before the merge, then tools/syntax64.py --check (the 64-bit ratchet, docs/64bit.md 5),
-and commits only if all of that passes. Moving main up to staging
-(git merge --ff-only staging) is left to the integrator. The checks read staging's working
-tree, and the commit has what they read: merge (and --continue, after a fix made in staging)
-stages every change to a tracked file and the new files under src/, tools/ and docs/, and
-stops on a new file elsewhere until it is git-added or removed (docs/parallel.md).
+from before the merge, then tools/syntax64.py --check (the 64-bit ratchet, docs/64bit.md 5) and
+tools/scan64.py --check (the raw-offset ratchet, the same section), and commits only if all of
+that passes. Moving main up to staging (git merge --ff-only staging) is left to the integrator.
+The checks read staging's working tree, and the commit has what they read: merge (and
+--continue, after a fix made in staging) stages every change to a tracked file and the new
+files under src/, tools/ and docs/, and stops on a new file elsewhere until it is git-added or
+removed (docs/parallel.md).
 """
 import argparse
 import contextlib
@@ -563,6 +564,16 @@ def check_and_commit(main, st, record, state, args):
                   f"in the dev shell; docs/64bit.md 5){fail}")
             return 1
         print("".join(f"  {l.strip()}\n" for l in out.splitlines() if "diagnostics on" in l).rstrip())
+    # The raw-offset ratchet (docs/64bit.md 5; Chris, 2026-12-27): scan64's raw-offset kinds in the port builds
+    # must not rise either. A decided rise goes in with the branch's own `tools/scan64.py --update --force`.
+    sc64 = st / "tools" / "scan64.py"
+    if sc64.exists():
+        ok, out = run_step("scan64", [sys.executable, str(sc64), "--check"], st)
+        if not ok:
+            print(f"{out}\na raw-offset count rose, or the check could not run (tools/scan64.py --check; "
+                  f"docs/64bit.md 5){fail}")
+            return 1
+        print("".join(f"  {l.strip()}\n" for l in out.splitlines() if l.startswith("tools/scan64.py:")).rstrip())
     if not git("diff", "--cached", "--name-only", cwd=st):
         del record["merging"]
         save_info(st, record)

@@ -228,7 +228,7 @@ bool BoxGeom::RayCast(DynoRay &R, RayResult &Result, RayFlags Flags) {
         }
     }
     if (Flags != 0) {
-        VuVec *Row = (VuVec *)((char *)Transform + axis * 16);
+        VuVec *Row = (VuVec *)Transform->m[axis]; /* the box's axis: the matrix's row */
         Result.HitNormal = *Row;
         if (R.Normal.Dot(Result.HitNormal) > 0.0f) {
             Result.HitNormal.x = Result.HitNormal.x * -1.0f;

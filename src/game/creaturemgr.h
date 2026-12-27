@@ -16,7 +16,11 @@ extern "C" {
  * (Boss creature at 0x2398). */
 
 struct AIMESSAGE;
+#ifdef __clang__
+typedef struct AIAREA_s AIAREA; /* the port builds: aisys.h's (ai/aisys/aiobj.h), which PLAYER_IN_AREA reads */
+#else
 struct AIAREA;
+#endif
 struct SHOOTABLE;
 struct PUZZLE;
 struct contextmovedata_s;

@@ -89,6 +89,10 @@ struct gamepad_s {
     float FreeLookY;
     float MouseX;
     float MouseY;
+#ifdef __clang__
+    union {
+        struct {
+#endif
     unsigned int ChangeCharacter : 1;
     unsigned int NextCharacter : 1;
     unsigned int PrevCharacter : 1;
@@ -116,7 +120,20 @@ struct gamepad_s {
     unsigned int rastickd_db : 1;
     unsigned int AnyButtonPressed : 1;
     unsigned int BringOnHud : 1;
+#ifdef __clang__
+        };
+        unsigned int Flags; /* the bits above as one word (InterpretPad ORs the keyboard's in) */
+    };
+#endif
 };
+#ifdef __clang__
+/* The port builds' word of the flags; cl's member list stays as it was (a header's members move cl's code in
+ * other files: docs/matching.md, the header hazard), and InterpretPad reads cl's word by offset. */
+typedef char check_gamepad_s_Flags[BH_LAYOUT32((int)&((gamepad_s *)0)->Flags == 0x3c && sizeof(gamepad_s) == 0x40) ? 1 : -1];
+#define GAMEPAD_FLAGS(p) ((p)->Flags)
+#else
+#define GAMEPAD_FLAGS(p) (*(unsigned int *)((char *)(p) + 0x3c))
+#endif
 
 #include "download.h"
 
@@ -656,7 +673,7 @@ void *AllocMem16(int size);
  * includes this header, and gamesys.cpp includes lev.h): by name (docs/64bit.md 5, step 8). */
 #define GS_LEV_SCENE (((leveldata_s *)DAT_006509e8)->Scene)
 #define GS_LEV_TINTS ((char *)((leveldata_s *)DAT_006509e8)->TintColours)
-#define GS_LEV_CUTSCENES ((void *)((leveldata_s *)DAT_006509e8)->LevelCutscenes)
+#define GS_LEV_CUTSCENES (((leveldata_s *)DAT_006509e8)->LevelCutscenes)
 
 /* The level editor's scene (edcontrol.h's LevelEditor::Scene), which lev.cpp sets: lev.cpp can't see LevelEditor
  * (lev.h's MemoryBuffer is not edbase.h's), so the port builds take its address from edcontrol.cpp; cl's offset

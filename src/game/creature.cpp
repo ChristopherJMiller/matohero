@@ -2230,28 +2230,11 @@ extern "C" void AISysCharacterSetPath(void *ai, void *path);
 extern "C" void AISysCharacterSetPathCnx(void *ai, NUVEC *pos, void *cnx, int dir);
 extern "C" void AIScriptProcessorInit(void *aisys, void *ai, void *processor, void *aicreat, char *scriptname, char *startstatename, int can_use_default_script, void *aiscript, void *startstate);
 
-/* A group's row of the AI system (AIROW) as ResetDynamicCreature fills it in: where the row's
- * leader is and what path it is on. */
-struct DYNROW {
-    int pathinfo[6];
-    NUVEC p;
-    int roty;
-    void *nextcnx;
-    unsigned char nextdir;
-    unsigned char alive;
-    char pad[2];
-    unsigned int clockwise : 1;
-    unsigned int turning : 1;
-};
-struct DYNPATHINFO {
-    int w[6];
-};
-
 // FUNCTION: BIONICLE 0x40c1a0
 void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, char creature_set) {
     void *aisys;
     aisys = ((GameAI *)DAT_0064dc80)->aisys;
-    DYNROW *row;
+    AIROW_s *row; /* a row of the group's formation */
 
     ApiFlags0 |= 0x400;
     ApiFlags |= 0x1000;
@@ -2284,19 +2267,19 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     ai_current_route = 0xff;
     ai_next_route = 0;
     if (NULL != pathinfo) {
-        AISysCharacterSetPath(&ai_base_aiscript, *(void **)pathinfo);
-        AISysCharacterSetPathCnx(&ai_base_aiscript, &ApiPos, *((void **)pathinfo + 1), *((unsigned char *)pathinfo + 8));
+        AISysCharacterSetPath(&ai_base_aiscript, pathinfo->path);
+        AISysCharacterSetPathCnx(&ai_base_aiscript, &ApiPos, pathinfo->cnx, pathinfo->dir);
     }
     AISysGetCharacterPathPos(aisys, CREATURE_APIOBJ(this), &ai_base_aiscript, 0xff, ApiGround);
     AIScriptProcessorInit(aisys, &ai_base_aiscript, &ai_base_aiscript, aicreat, scriptname, NULL, 1, NULL, NULL);
     SetAiScriptParams();
     if (ai_group != NULL) {
         ai_group->alive |= (int)((__int64)1 << ai_groupix);
-        row = (DYNROW *)((char *)ai_group + ai_formz * 0x34 + 0x54);
+        row = &ai_group->rows[ai_formz];
         row->alive |= (unsigned char)((__int64)1 << (ai_groupix - ai_group->nacross * ai_formz));
         if (ai_formx == 0) {
             row->p = ApiPos;
-            *(DYNPATHINFO *)row->pathinfo = *(DYNPATHINFO *)ai_pathinfo;
+            row->pathinfo = *(AIPATHINFO_s *)ai_pathinfo;
             row->roty = (unsigned short)ApiAngY;
             row->turning = 0;
             row->nextcnx = NULL;
@@ -2359,32 +2342,15 @@ void Creature::ApplyContactDamage(Creature *Aggressor, POIDODAMAGEDATA *DamagePa
     }
 }
 
-/* The AI path system's path and node (AIPATH, AIPATHNODE): only what the hidden-node search reads. */
-struct HIDPATHNODE {
-    char pad_00[4];
-    NUVEC p;
-    char pad_10[0x29 - 0x10];
-    unsigned char appflags;
-    char pad_2a[0x58 - 0x2a];
-};
-struct HIDPATH {
-    char pad_00[0x10];
-    unsigned char nnodes;
-    char pad_11[0x7c - 0x11];
-    HIDPATHNODE *nodes;
-    char pad_80[4];
-    char **hidetable; /* per connection, per node: -1 when not hidden */
-};
-
 // FUNCTION: BIONICLE 0x406200
 void *Creature::FindHiddenNode() {
     struct {
         void *node;
         float dist;
     } list[4];
-    HIDPATH *path = (HIDPATH *)ai_pathinfo[0];
-    HIDPATHNODE *node;
-    int cnxix = *((unsigned char *)ai_pathinfo[1] + 0x10);
+    AIPATH_s *path = ((AIPATHINFO_s *)ai_pathinfo)->path;
+    AIPATHNODE_s *node;
+    int cnxix = ((AIPATHINFO_s *)ai_pathinfo)->cnx->ix[0];
     int n = 0;
     int i;
     int j;
@@ -2392,7 +2358,7 @@ void *Creature::FindHiddenNode() {
     if (path != NULL) {
         node = path->nodes;
         for (i = 0; i < path->nnodes; i++, node++) {
-            if ((node->appflags & 2) != 0 && path->hidetable[cnxix][i] != -1) {
+            if ((node->appflags & 2) != 0 && (signed char)path->routes[cnxix][i] != -1) { /* the route table: -1 when not hidden */
                 VuVec dv;
                 float dist;
 
@@ -3651,7 +3617,7 @@ int Creature::ManageAiState() {
     int kill_group;
     int i;
     int j;
-    char *group;
+    AIGROUP_s *group;
 
     if (DAT_00648c1c != 0) {
         ApiDead = 1;
@@ -3677,11 +3643,11 @@ int Creature::ManageAiState() {
                             remove_me = 1;
                         }
                     } else {
-                        group = (char *)ai_group;
+                        group = ai_group;
                         if (group != NULL) {
                             kill_group = 1;
                             for (i = 0; i < 4; i++) {
-                                if (*(group + 0x81 + i * 0x34) != 0) {
+                                if (group->rows[i].alive != 0) {
                                     kill_group = 0;
                                     break;
                                 }
@@ -3691,7 +3657,7 @@ int Creature::ManageAiState() {
                             } else {
                                 for (j = 0; j < ai_group->nmembers; j++) {
                                     if (ai_group->members[j] == CREATURE_APIOBJ(this)) {
-                                        *(char **)((char *)ai_group + 0xc + j * 4) = NULL;
+                                        ai_group->members[j] = NULL;
                                     }
                                 }
                             }

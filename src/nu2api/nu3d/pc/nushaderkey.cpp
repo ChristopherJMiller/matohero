@@ -54,10 +54,8 @@ static __inline bool Stage0Greater(PC_SHADER_MATERIAL_FILTER_VIEW *f) {
     return f->stage != 0 ? false : (f->desc->specular_tex > f->parameter);
 }
 
-#define DESC_BYTE(d, off) (((unsigned char *)(d))[off])
-#define DESC_INT(d, off) (*(int *)((unsigned char *)(d) + (off)))
-#define DESC_UINT(d, off) (*(unsigned int *)((unsigned char *)(d) + (off)))
-#define DESC_FLOAT(d, off) (*(float *)((unsigned char *)(d) + (off)))
+/* A float's bits, as the key takes them (the original reads the words as ints). */
+#define DESC_BITS(f) (*(const unsigned int *)&(f))
 
 /* The key for a filter view: the high 16 bits are the CRC of the key bytes backwards, the
  * low 16 the CRC forwards. */
@@ -71,7 +69,7 @@ void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIE
     memset(k, 0, sizeof(k));
     k[0xc] = 1;
     if (filter->stage == 0 && (desc->bits.flag6 || desc->bits.flag7)) {
-        k[0x18] = (DESC_BYTE(desc, 0x47) != 0) + 1;
+        k[0x18] = (desc->bitangent_flip != 0) + 1;
     } else {
         k[0x18] = 0;
     }
@@ -79,41 +77,41 @@ void NuShaderObjectKeyGenerate3(unsigned int *key, PC_SHADER_MATERIAL_FILTER_VIE
     PutInt(&k[8], filter->stage ? 0x1000 : (int)(desc->flags & 0xfffffe3f));
     PutInt(&k[4], filter->GetVertexFlags());
     if ((char)Stage0Bit(filter, 0) || (char)Stage0Bit(filter, 1)) {
-        k[0xd] = DESC_BYTE(desc, 0xa9);
+        k[0xd] = desc->surface_uvset;
     } else {
         k[0xd] = 0;
     }
     if (Stage0Greater(filter)) {
-        k[0xe] = DESC_BYTE(desc, 0xaa);
+        k[0xe] = desc->specular_uvset;
     } else {
         k[0xe] = 0;
     }
     k[0xf] = filter->HasDiffuse(0) != 0;
-    k[0x10] = filter->HasDiffuse(1) ? DESC_BYTE(desc, 0xab) : 0;
-    k[0x11] = filter->HasDiffuse(2) ? DESC_BYTE(desc, 0xac) : 0;
-    k[0x12] = filter->HasDiffuse(3) ? DESC_BYTE(desc, 0xad) : 0;
+    k[0x10] = filter->HasDiffuse(1) ? desc->layer1_uvset : 0;
+    k[0x11] = filter->HasDiffuse(2) ? desc->layer2_uvset : 0;
+    k[0x12] = filter->HasDiffuse(3) ? desc->layer3_uvset : 0;
     if ((char)Stage0Bit(filter, 13) || (char)Stage0Bit(filter, 14)) {
-        k[0x13] = DESC_BYTE(desc, 0xae);
+        k[0x13] = desc->vtf_normal_uvset;
     } else {
         k[0x13] = 0;
     }
-    k[0x14] = filter->HasLayer(1) ? DESC_BYTE(desc, 0x44) : 0;
-    k[0x15] = filter->HasLayer(2) ? DESC_BYTE(desc, 0x45) : 0;
-    k[0x16] = filter->HasLayer(3) ? DESC_BYTE(desc, 0x46) : 0;
+    k[0x14] = filter->HasLayer(1) ? desc->layer1_combine : 0;
+    k[0x15] = filter->HasLayer(2) ? desc->layer2_combine : 0;
+    k[0x16] = filter->HasLayer(3) ? desc->layer3_combine : 0;
     k[0x17] = (char)LayerUsed(filter->desc) != 0;
     if (FlagsBit6(filter->flags)) {
         for (i = 0; 4 > i; i++) {
-            PutInt(&k[0x19], DESC_INT(desc, 0x14 + i * 4));
-            PutFloat(&k[0x29 + i * 4], DESC_UINT(desc, 0x24 + i * 4));
-            PutFloat(&k[0x39 + i * 4], DESC_UINT(desc, 0x34 + i * 4));
+            PutInt(&k[0x19], desc->layer_diffuse[i]);
+            PutFloat(&k[0x29 + i * 4], DESC_BITS(desc->layer_alpha[i]));
+            PutFloat(&k[0x39 + i * 4], DESC_BITS(desc->layer_k_diffuse[i]));
         }
-        PutFloat(&k[0x49], DESC_UINT(desc, 0x60));
-        PutFloat(&k[0x4d], DESC_UINT(desc, 0x64));
+        PutFloat(&k[0x49], DESC_BITS(desc->vtf_k_height));
+        PutFloat(&k[0x4d], DESC_BITS(desc->vtf_k_normal));
         for (i = 0; 4 > i; i++) {
-            PutInt(&k[0x51 + i * 4], DESC_INT(desc, 0x68 + i * 4));
+            PutInt(&k[0x51 + i * 4], desc->colour_words[i]);
         }
         for (i = 0; 12 > i; i++) {
-            PutFloat(&k[0x61 + i * 4], DESC_UINT(desc, 0x78 + i * 4));
+            PutFloat(&k[0x61 + i * 4], desc->factor_words[i]);
         }
     }
     *key = (Crc16Reverse(k, 0x91) << 16);

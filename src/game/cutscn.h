@@ -54,8 +54,8 @@ struct CutMemBuf {
     }
 };
 
-/* The editor's name for an instNUGCUTSCENE (gamesys.cpp has its own view of it). */
-struct CUTSCENE;
+/* The editor's name for an instNUGCUTSCENE (gamesys.cpp's cutscene menus read it). */
+typedef struct instNUGCUTSCENE_s CUTSCENE;
 
 /* A scene a cutscene needs (PS2: SceneInfo, 0x24; the PC's is 0x20). */
 struct SceneInfo {

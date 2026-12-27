@@ -1237,20 +1237,69 @@ int MakeLayerList(NUHGOBJ *obj, short *layertab, unsigned int layerbits) {
     return count;
 }
 
-/* The editor's locator and creature records (PS2: EDLOCATOR, EDCREATURE; only the members read here). */
+/* The AI editor's locator and creature records (PS2: EDLOCATOR_s, EDCREATURE_s, orig/ps2proto/stdump/types.h;
+ * the PC game has no editor, only this callback of it). */
+struct EDAIPATH;
+struct EDAIPATHNODE;
+struct EDAIPATHINFO {
+    /* 0x00 */ int on_path;
+    /* 0x04 */ EDAIPATH *edpath;
+    /* 0x08 */ EDAIPATHNODE *ednode1;
+    /* 0x0c */ EDAIPATHNODE *ednode2;
+    /* 0x10 */ float dist;
+    /* 0x14 */ float width;
+    /* 0x18 */ NUANG roty;
+};
+struct EDAIAREA {
+    /* 0x00 */ NULISTLNK lnk;
+    /* 0x08 */ AIAREA area;
+};
+
 struct EDLOCATOR {
-    char pad_00[0x18];
+    /* 0x00 */ NULISTLNK lnk;
+    /* 0x08 */ char name[16];
     /* 0x18 */ NUVEC pos;
+    /* 0x24 */ NUANG roty;
+    /* 0x28 */ EDAIPATHINFO edpathinfo;
 };
 
 struct EDCREATURE {
-    char pad_00[0x18];
+    /* 0x00 */ NULISTLNK lnk;
+    /* 0x08 */ char name[16];
     /* 0x18 */ char scriptname[16];
     /* 0x28 */ NUVEC pos;
-    char pad_34[0x80 - 0x34];
+    /* 0x34 */ NUANG roty;
+    /* 0x38 */ EDAIPATHINFO edpathinfo;
+    /* 0x54 */ unsigned char set;
+    /* 0x55 */ unsigned char aitype;
+    /* 0x56 */ unsigned char ngroup;
+    /* 0x57 */ unsigned char nacross;
+    /* 0x58 */ unsigned int validpos;
+    /* 0x5c */ float xspacing;
+    /* 0x60 */ float zspacing;
+    /* 0x64 */ int flags;
+    /* 0x68 */ EDAIAREA *edactivate_area;
+    /* 0x6c */ float scriptparams[4];
+    /* 0x7c */ EDAIAREA *edarea;
     /* 0x80 */ EDLOCATOR *edlocator;
+    /* 0x84 */ EDLOCATOR *ed_respawn_locator;
+    /* 0x88 */ unsigned char activate_difficulty;
+    /* 0x89 */ char min_n_respawns;
+    /* 0x8a */ char max_n_respawns;
+    /* 0x8b */ unsigned char activate_type;
+    /* 0x8c */ float min_t_respawn;
+    /* 0x90 */ float max_t_respawn;
+    /* 0x94 */ float stagger_start;
+    /* 0x98 */ float viewdistance;
+    /* 0x9c */ float heardistance;
+    /* 0xa0 */ float maxviewheight;
+    /* 0xa4 */ float minviewheight;
 };
-typedef char check_EDCREATURE_edlocator[(int)&((EDCREATURE *)0)->edlocator == 0x80 ? 1 : -1];
+typedef char check_EDLOCATOR_pos[BH_LAYOUT32((int)&((EDLOCATOR *)0)->pos == 0x18) ? 1 : -1];
+typedef char check_EDLOCATOR_size[BH_LAYOUT32(sizeof(EDLOCATOR) == 0x44) ? 1 : -1];
+typedef char check_EDCREATURE_scriptname[BH_LAYOUT32((int)&((EDCREATURE *)0)->scriptname == 0x18) ? 1 : -1];
+typedef char check_EDCREATURE_edlocator[BH_LAYOUT32((int)&((EDCREATURE *)0)->edlocator == 0x80) ? 1 : -1];
+typedef char check_EDCREATURE_size[BH_LAYOUT32(sizeof(EDCREATURE) == 0xa8) ? 1 : -1];
 
 /* The number of segments of a launch's trajectory, and the time it spans (0x6009b8, 0x6009bc). */
 // GLOBAL: BIONICLE 0x6009b8

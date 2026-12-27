@@ -15,23 +15,11 @@
 /* The AI object, its packet and processor, the path info (also the port's Creature and GameAI). */
 #include "aiobj.h"
 
-/* gameapi/ai/aieditor: the AI editor (0xa4d90 bytes on PS2); only its start so far. */
-typedef struct AIEDITOR_s {
-    void *gameaieditor;
-    struct eduimenu_s *main_menu;
-    NUGSCN *scene;
-    void *terrain;
-    NUVEC real_cam_pos;
-    NUVEC real_cam_dp;
-    NUVEC cam_pos;
-    int cam_ax;
-    int cam_ay;
-    char pad_3c[0x24c74 - 0x3c];
-    int over_selected : 1;
-    int active : 1; /* the editor is open: the creatures draw their debug sets */
-    int dont_move_cursor : 1;
-} AIEDITOR;
-typedef char check_AIEDITOR_flags[BH_LAYOUT32(sizeof(AIEDITOR) == 0x24c78) ? 1 : -1];
+/* The editor, the states, the path system, the areas, the actions, the groups, the creature list and the
+ * system itself are in aiobj.h too (the port's game files read them); their typedefs that the game files can't
+ * see: */
+typedef struct AIAREA_s AIAREA;
+typedef struct AISYS_s AISYS;
 
 /* aisys.c: the AI editor while it's open. */
 extern AIEDITOR *aieditor;
@@ -41,29 +29,6 @@ void AiRndrLine3dDbg(float x0, float y0, float z0, float x1, float y1, float z1,
 
 typedef struct AISCRIPT_s AISCRIPT;
 typedef struct AIREFSCRIPT_s AIREFSCRIPT;
-
-typedef struct AISTATE_s {
-    NULISTLNK lnk;
-    NULISTHDR conditions;
-    NULISTHDR actions;
-    char *name;
-    NULISTHDR refscripts;
-} AISTATE;
-
-
-/* One connection between two nodes of a path. */
-typedef struct AIPATHCNX_s {
-    unsigned int flags[2];
-    unsigned int orig_flags[2];
-    unsigned char ix[2];
-    short roty;
-    unsigned short routes;
-    char open;
-    unsigned char last_checksum;
-    float dist;
-    float xzdist;
-    float max_xzdist;
-} AIPATHCNX;
 
 typedef struct AIROUTE_s {
     char *name;
@@ -77,29 +42,6 @@ typedef struct AIROUTE_s {
     u64 users;
     u64 original_users;
 } AIROUTE;
-
-typedef struct AIPATHNODE_s {
-    char *name;
-    NUVEC p;
-    float r;
-    float r2;
-    float miny;
-    float dminy;
-    float maxy;
-    float dmaxy;
-    unsigned char ncnx;
-    unsigned char appflags;
-    unsigned char on_platform;
-    unsigned char flags;
-    unsigned short levelcnx;
-    unsigned char distance_ixs[2];
-    AIPATHCNX **cnxs;
-    float distances[2];
-    NUHSPECIAL platform;
-    NUVEC spos;
-    unsigned short routes;
-    unsigned short routeaccess;
-} AIPATHNODE;
 
 enum {
     AIANTINODE_CIRCLE = 0,
@@ -127,47 +69,6 @@ typedef struct AIANTINODE_s {
     unsigned char on_platform;
     u64 ignore_mask;
 } AIANTINODE;
-
-typedef struct AIPATH_s {
-    char name[16];
-    unsigned char nnodes;
-    unsigned char flags;
-    unsigned short ncnxs;
-    unsigned char nspecialroutes;
-    unsigned char pad[3];
-    unsigned char updatedpos[32];
-    unsigned char occupied[32];
-    unsigned char current_occupied[32];
-    unsigned char search_checksum;
-    unsigned char search_resetnode;
-    unsigned char pad1;
-    unsigned char pad2;
-    AIPATHNODE *nodes;
-    AIPATHCNX *cnxs;
-    unsigned char **routes;
-    AIROUTE *specialroutes;
-} AIPATH;
-
-typedef struct AIPATHSYS_s {
-    unsigned char npaths;
-    unsigned char pad1;
-    unsigned char pad2;
-    unsigned char pad3;
-    AIPATH **paths;
-    AIPATH *levelpath;
-} AIPATHSYS;
-
-
-typedef struct AIAREA_s {
-    char name[16];
-    NUVEC pos;
-    NUVEC size;
-    short roty;
-    char flags;
-    char pad;
-    u64 checks;
-} AIAREA;
-
 
 /* aiscript.c: the parsed form of an AI script. */
 typedef struct AISCRIPTCONDITIONDEF_s AICONDITIONDEF;
@@ -201,13 +102,6 @@ struct AICONDITION_s {
     AISTATE *nextstate;
     AICONDITION *paramCondition;
 };
-
-typedef struct AIACTION_s {
-    NULISTLNK lnk;
-    char **params;
-    int nparams;
-    AIACTIONDEF *actiondef;
-} AIACTION;
 
 typedef struct AICONDITIONMACRO_s {
     NULISTLNK lnk;
@@ -245,100 +139,6 @@ struct AISCRIPT_s {
     NULISTHDR conditionmacros;
     NULISTHDR actionmacros;
 };
-
-typedef struct AIROW_s {
-    AIPATHINFO pathinfo;
-    NUVEC p;
-    NUANG roty;
-    AIPATHCNX *nextcnx;
-    unsigned char nextdir;
-    unsigned char alive;
-    char pad[2];
-    unsigned int clockwise : 1;
-    unsigned int turning : 1;
-} AIROW;
-
-typedef struct AIGROUP_s {
-    APIOBJECT *leader;
-    short rotspeed;
-    unsigned char nrows;
-    unsigned char nmembers;
-    unsigned char nacross;
-    unsigned char pad[3];
-    APIOBJECT *members[16];
-    int alive;
-    unsigned int used : 1;
-    unsigned int can_respawn : 1;
-    unsigned int reversed : 1;
-    unsigned int in_formation : 1;
-    unsigned int row_turning : 1;
-    AIROW rows[4];
-    float r;
-    float xspacing;
-    float zspacing;
-    float maxspeed;
-} AIGROUP;
-
-typedef struct AICREATURE_s {
-    char name[16];
-    char scriptname[16];
-    NUVEC pos;
-    NUANG roty;
-    AIPATHINFO pathinfo;
-    int flags;
-    unsigned char set;
-    short aitype;
-    unsigned char ngroup;
-    unsigned char nacross;
-    char pad1;
-    char pad2;
-    char pad3;
-    unsigned int validpos;
-    float xspacing;
-    float zspacing;
-    float scriptparams[4];
-    AIAREA *activate_area;
-    AIAREA *area;
-    AILOCATOR *locator;
-    AILOCATOR *respawn_locator;
-    unsigned char activate_difficulty;
-    char min_n_respawns;
-    char max_n_respawns;
-    unsigned char activate_type;
-    float min_t_respawn;
-    float max_t_respawn;
-    float stagger_start;
-    float viewdistance;
-    float heardistance;
-    float maxviewheight;
-    float minviewheight;
-} AICREATURE;
-
-typedef struct AISYS_s {
-    VARIPTR buff;
-    VARIPTR endbuff;
-    int buffsize;
-    AIPATHSYS *aipathsys;
-    int ncreatures;
-    AICREATURE *creatures;
-    NULISTHDR aiscripts;
-    int nlocators;
-    AILOCATOR *locators;
-    int nareas;
-    AIAREA *areas;
-    AIGROUP groups[16];
-    int nantinodes;
-    AIANTINODE *antinodes;
-    unsigned char nextareacheck;
-    unsigned char goody_ix;
-    short done_reset : 1;
-    short set_some_baddy_working_opponents : 1;
-    void *gameaisys;
-    APIOBJECT *player;
-    APIOBJECT *player2;
-    NUGSCN *scene;
-} AISYS;
-
 
 /* A named value the scripts and the game pass to each other. */
 typedef struct AIMESSAGE_s {
@@ -492,17 +292,11 @@ enum {
 
 typedef float AICONDITIONFN(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg);
 typedef void *AICONDITIONINITFN(AISYS *aisys, char *arg);
-typedef int AIACTIONFN(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char **params, int nparams, int init, float dt);
 
 struct AISCRIPTCONDITIONDEF_s {
     char *name;
     AICONDITIONFN *fn;
     AICONDITIONINITFN *init;
-};
-
-struct AISCRIPTACTIONDEF_s {
-    char *name;
-    AIACTIONFN *fn;
 };
 
 extern NULISTHDR global_aiscripts;

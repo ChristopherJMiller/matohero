@@ -1,0 +1,13 @@
+# tools/scan64.py --check's baseline (docs/64bit.md 5): the raw-offset lines the port builds compile,
+# by kind and file. Written by tools/scan64.py --update.
+# kind	file	lines
+rawoff-port	src/gameapi/edlevel/edspline.cpp	2
+rawoff-port	src/gameapi/gui/gamemenu/apiinput.cpp	3
+rawoff-port	src/nu2api/nu3d/nuanim.c	9
+rawaddr-port	src/nu2api/gamelib/pc/debris_pc.c	1
+rawaddr-port	src/nu2api/nu3d/pc/nuhgobj.c	3
+rawaddr-port	src/nu2api/nu3d/pc/nurndritem.cpp	1
+rawaddr-port	src/nu2api/nu3d/pc/nurndrstencil.cpp	1
+rawaddr-port	src/nu2api/nu3d/pc/shader_lexical.cpp	1
+rawaddr-port	src/nu2api/nuwin32/d3dCalls.cpp	1
+rawview-port	src/nu2api/nu3d/nulight.h	1

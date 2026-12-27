@@ -33,31 +33,8 @@ extern "C" {
 
 /* game/creaturemgr.cpp (PC 0x419ad0-0x41d330; PS2: Bionicle.ps2/creaturemgr.cpp). */
 
-/* The path system's nodes (AIPATHSYS, AIPATH, AIPATHNODE of gameai/aisys): the LOS checks
- * walk them. */
-struct LOSPATHNODE {
-    char pad_00[4];
-    NUVEC p;
-    char pad_10[0x29 - 0x10];
-    unsigned char appflags; /* bit 1: out of the player's line of sight */
-    char pad_2a[0x58 - 0x2a];
-};
-struct LOSPATH {
-    char pad_00[0x10];
-    unsigned char nnodes;
-    char pad_11[0x7c - 0x11];
-    LOSPATHNODE *nodes;
-};
-struct LOSPATHSYS {
-    unsigned char npaths;
-    char pad_01[3];
-    LOSPATH **paths;
-};
-/* An AI locator (AILOCATOR): only the position. */
-struct LOSLOCATOR {
-    char name[16];
-    NUVEC pos;
-};
+/* The LOS checks walk the path system's nodes (AIPATHSYS_s, AIPATH_s, AIPATHNODE_s) and the locators (AILOCATOR):
+ * aicreat.h's types. */
 
 extern "C" int sprintf(char *buffer, const char *format, ...);
 
@@ -104,9 +81,13 @@ extern "C" void *SetAIMessage(void *sys, char *name, float val, void *message);
     }
 #endif
 
-/* Whether the player (its slot in the 64-bit area mask at AIAREA + 0x30) stands in an area. */
+/* Whether the player (its slot in the area's 64-bit mask, AIAREA's checks) stands in an area. */
+#ifdef __clang__
+#define PLAYER_IN_AREA(area) (((unsigned __int64)1 << DAT_00652cbc->ApiId) & (area)->checks)
+#else
 #define PLAYER_IN_AREA(area) \
     (((unsigned __int64)1 << DAT_00652cbc->ApiId) & *(unsigned __int64 *)((char *)(area) + 0x30))
+#endif
 
 // GLOBAL: BIONICLE 0x608f10
 int DAT_00608f10 = 0x10;
@@ -163,7 +144,7 @@ void CreatureManager::ProcessNodeLOS() {
     VuVec dv;
     AISYS_s *aisys = ((GameAI *)DAT_0064dc80)->aisys;
     Creature *cr0;
-    LOSPATHNODE *node;
+    AIPATHNODE_s *node;
     VuVec dir;
     VuVec p;
     int num_checks = LOSChecksPerFrame;
@@ -228,7 +209,7 @@ void CreatureManager::ProcessLocatorLOS() {
     Creature *cr0;
     AiLocatorGroupSys *lgsys = ((GameAI *)DAT_0064dc80)->LocatorGroups;
     AiLocatorGroup *lg;
-    LOSLOCATOR *loc;
+    AILOCATOR *loc;
     VuVec dir;
     VuVec dv;
     VuVec p;
@@ -250,7 +231,7 @@ void CreatureManager::ProcessLocatorLOS() {
         if (num_checks != 0) {
             do {
                 lg = &lgsys->groups[m_LOSLocatorGroup];
-                loc = (LOSLOCATOR *)lgsys->groups[m_LOSLocatorGroup].locators[m_LOSLocatorIx];
+                loc = (AILOCATOR *)lgsys->groups[m_LOSLocatorGroup].locators[m_LOSLocatorIx];
                 if (loc != NULL) {
                     *(NUVEC *)&p = loc->pos;
                     dv = SubRaised(p, cr0->GetPos());
@@ -292,10 +273,15 @@ void CreatureManager::ProcessLocatorLOS() {
     }
 }
 
-/* The AI editor's flags word (aisys.h's AIEDITOR; it can't be included here, this file has its
- * own AISYS_s): bit 1 is `active`. */
+/* The AI editor is open (aisys.h's AIEDITOR, in aiobj.h for the port builds; cl reads the flags word, where
+ * bit 1 is `active`). */
+#ifdef __clang__
+extern "C" AIEDITOR *aieditor;
+#define AIEDITOR_ACTIVE() (aieditor->active != 0)
+#else
 extern "C" char *aieditor;
 #define AIEDITOR_ACTIVE() ((*(unsigned char *)(aieditor + 0x24c74) & 2) != 0)
+#endif
 
 /* The cutscene camera is on (the PS2 inlines it in Render and Slot30). */
 static __forceinline int CutCamActive(CutSceneManager *m) {

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Text counts for the 64-bit audit (docs/64bit.md): what tools/syntax64.py's compiler pass can't
-see. Reads src/ (and port/, sdk/ where said); writes nothing unless --out.
+see. Reads src/ (and port/, sdk/ where said); writes nothing unless --out (or --update, the baseline).
 
   tools/scan64.py [--list KIND] [--out FILE]
+  tools/scan64.py --check | --update [--force]     the raw-offset ratchet (docs/64bit.md 5)
 
 Kinds (each a regex over the source text, comments included unless said; see KINDS below):
   asm          __asm blocks and statements, by file, and which are the VuVec magnitude sequence;
@@ -29,6 +30,12 @@ Kinds (each a regex over the source text, comments included unless said; see KIN
   memfn        pointer-to-member copies and casts (MEMFN, `int MoveFn[4]`, (void *&) tricks)
 --list KIND prints every match (file:line: text) of one kind. The raw-offset patterns have selftests:
 tools/scan64_test.py.
+
+The ratchet (as tools/syntax64.py's): --check compares the raw-offset kinds the port builds compile (RATCHET:
+rawoff-port, rawaddr-port, rawoff-macro-port, rawoff-macro-use-port, rawview-port) with the baseline recorded in
+tools/scan64-baseline.tsv, one row per kind and file, and fails (exit 1) if any kind's total went up, naming the
+files that rose. --update records the current counts there, if no total went up (--force records a rise that was
+decided). It reads only the source: no build, no dev shell.
 """
 import argparse
 import collections
@@ -38,6 +45,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
+BASELINE = ROOT / "tools" / "scan64-baseline.tsv"
+# The kinds the ratchet holds: the raw offsets the port builds compile (outside cl-only branches).
+RATCHET = ("rawoff-port", "rawaddr-port", "rawoff-macro-port", "rawoff-macro-use-port", "rawview-port")
 
 ASM = re.compile(r"\b_{1,2}asm\b")
 MAGNITUDE = re.compile(r"mulps\s+xmm0\s*,\s*xmm0")
@@ -306,12 +316,71 @@ def files(rows):
     return collections.Counter(f for f, _, _ in rows)
 
 
+def ratchet_counts(hits):
+    """{(kind, file): lines} for the ratchet's kinds."""
+    return {(k, f): n for k in RATCHET for f, n in files(hits.get(k, [])).items()}
+
+
+def read_baseline(path=BASELINE):
+    """{(kind, file): lines} from the baseline file."""
+    counts = {}
+    for line in path.read_text().splitlines():
+        if line and not line.startswith("#"):
+            k, f, n = line.split("\t")
+            counts[(k, f)] = int(n)
+    return counts
+
+
+def ratchet(update, force, counts, path=BASELINE, out=print):
+    """--check and --update: the counts by kind and file against the baseline's. Returns the exit status."""
+    name = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+    if not path.exists() and not update:
+        out(f"tools/scan64.py: no baseline ({name}): --update records one")
+        return 1
+    base = read_baseline(path) if path.exists() else {}
+    up = []
+    parts = []
+    for k in RATCHET:
+        now = sum(n for (kk, _), n in counts.items() if kk == k)
+        was = sum(n for (kk, _), n in base.items() if kk == k)
+        parts.append(f"{k} {now}" + (f" (was {was})" if now != was else ""))
+        if base and now > was:
+            up.append(k)
+    out(f"tools/scan64.py: {', '.join(parts)} lines; the baseline {name}")
+    for k, f in sorted(set(counts) | set(base)) if base else []:
+        n, b = counts.get((k, f), 0), base.get((k, f), 0)
+        if n > b:
+            out(f"  up: {k}: {f}: {b} -> {n}")
+    if not update:
+        if up:
+            out(f"FAIL: {', '.join(up)} went up (tools/scan64.py --update --force records a decided rise)")
+            return 1
+        out("OK" + (": lower, tools/scan64.py --update records it" if counts != base else ""))
+        return 0
+    if up and not force:
+        out("not recorded: the count went up (--force records it)")
+        return 1
+    head = ["# tools/scan64.py --check's baseline (docs/64bit.md 5): the raw-offset lines the port builds compile,",
+            "# by kind and file. Written by tools/scan64.py --update.", "# kind\tfile\tlines"]
+    path.write_text("\n".join(head + [f"{k}\t{f}\t{n}" for (k, f), n in
+                                      sorted(counts.items(), key=lambda kv: (RATCHET.index(kv[0][0]), kv[0][1]))]) + "\n")
+    out(f"recorded in {name}")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", help="print every match of this kind")
     ap.add_argument("--out", type=Path, help="write the summary here too")
+    ap.add_argument("--check", action="store_true", help="fail if a raw-offset kind's count is above the baseline's")
+    ap.add_argument("--update", action="store_true", help="record the raw-offset counts as the baseline")
+    ap.add_argument("--force", action="store_true", help="--update: record them even if a count went up")
     args = ap.parse_args()
+    if args.force and not args.update:
+        ap.error("--force goes with --update")
     hits = scan()
+    if args.check or args.update:
+        return ratchet(args.update, args.force, ratchet_counts(hits))
     if args.list:
         for f, i, t in hits.get(args.list, []):
             print(f"{f}:{i}: {t[:160]}")
@@ -364,4 +433,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

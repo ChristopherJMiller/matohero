@@ -666,29 +666,10 @@ struct WEAPNAMEINFO {
 };
 
 
-struct CUTSCENEDATA {
-    char pad_000[8];
-    float Duration;
-};
-
-struct CUTSCENE {
-    char pad_000[8];
-    char Name[0x50];
-    CUTSCENEDATA *Data;
-    char pad_05c[0x90 - 0x5c];
-    float Time;
-    char pad_094[0x9c - 0x94];
-    int Cinematic;
-};
-
-struct CUTSCENENODE {
-    CUTSCENENODE *Next;
-};
-
-struct CUTSCENELIST {
-    char pad_000[0x18];
-    CUTSCENENODE *First;
-};
+/* The cutscene menus read a CUTSCENE (cutscn.h: an instNUGCUTSCENE) and walk the level's CutInfo's cutscenes; cl's
+ * offsets: */
+typedef char check_CUTSCENE_cframe[BH_LAYOUT32((int)&((CUTSCENE *)0)->cframe == 0x90 && (int)&((CUTSCENE *)0)->icameras == 0x9c) ? 1 : -1];
+typedef char check_CutInfo_cutSceneInfo[BH_LAYOUT32((int)&((CutInfo *)0)->cutSceneInfo == 0x18) ? 1 : -1];
 
 
 extern "C" float instNuGCutSceneTotalTime(struct instNUGCUTSCENE_s *icutscene);
@@ -2214,7 +2195,7 @@ static void cbEdCutsceneTime(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     if (theCutSceneManager != NULL) {
         cs = theCutSceneManager->Find((bh_uintptr_t)item->uval);
         if (cs != NULL) {
-            cs->Time = cs->Data->Duration * ((EDUIITEM_SLIDER *)item)->val;
+            cs->cframe = cs->cutscene->nframes * ((EDUIITEM_SLIDER *)item)->val;
         }
     }
 }
@@ -2227,9 +2208,9 @@ static void cbEdCutscenePick(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     if (theCutSceneManager != NULL) {
         cs = theCutSceneManager->Find((bh_uintptr_t)item->uval);
         if (cs != NULL) {
-            sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, cs->Name);
+            sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, cs->name);
             if (sub != NULL) {
-                if (cs->Cinematic != 0) {
+                if (cs->icameras != NULL) { /* a cinematic: it has cameras */
                     // STRING: BIONICLE 0x5cd0cc
                     eduiMenuAddItem(sub, eduiItemSelCreate(item->uval, &DAT_006052ec, 0, 0, cbEdCutscenePlay, "Play"));
                 } else {
@@ -2579,20 +2560,20 @@ int fnGetNumParams() {
 // FUNCTION: BIONICLE 0x451f30
 static void cbEdCutsceneCinematic(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIMENU *sub;
-    CUTSCENENODE *node;
+    CutSceneInfo *node;
     CUTSCENE *cs;
-    CUTSCENELIST *list;
+    CutInfo *list;
 
     if (theCutSceneManager != NULL) {
         // STRING: BIONICLE 0x5cd2b4
         sub = eduiMenuCreate(menu->x + 30, menu->y + 10, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Cinematic Cutscenes");
         if (sub != NULL) {
-            list = (CUTSCENELIST *)GS_LEV_CUTSCENES;
-            if (list != NULL && list->First != NULL) {
-                for (node = list->First; node != NULL; node = node->Next) {
+            list = GS_LEV_CUTSCENES;
+            if (list != NULL && list->cutSceneInfo.head != NULL) {
+                for (node = list->cutSceneInfo.head; node != NULL; node = node->next) {
                     cs = theCutSceneManager->Find((bh_uintptr_t)node);
-                    if (cs != NULL && cs->Cinematic != 0) {
-                        eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
+                    if (cs != NULL && cs->icameras != NULL) {
+                        eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->name));
                     }
                 }
             } else {
@@ -2607,9 +2588,9 @@ static void cbEdCutsceneCinematic(EDUIMENU *menu, EDUIITEM *item, unsigned int b
 // FUNCTION: BIONICLE 0x452020
 static void cbEdCutsceneIncidental(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons) {
     EDUIMENU *sub;
-    CUTSCENENODE *node;
+    CutSceneInfo *node;
     CUTSCENE *cs;
-    CUTSCENELIST *list;
+    CutInfo *list;
     int none;
 
     none = 1;
@@ -2617,12 +2598,12 @@ static void cbEdCutsceneIncidental(EDUIMENU *menu, EDUIITEM *item, unsigned int 
         // STRING: BIONICLE 0x5cd2c8
         sub = eduiMenuCreate(menu->x + 30, menu->y + 10, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Incidental Cutscenes");
         if (sub != NULL) {
-            list = (CUTSCENELIST *)GS_LEV_CUTSCENES;
+            list = GS_LEV_CUTSCENES;
             if (list != NULL) {
-                for (node = list->First; node != NULL; node = node->Next) {
+                for (node = list->cutSceneInfo.head; node != NULL; node = node->next) {
                     cs = theCutSceneManager->Find((bh_uintptr_t)node);
-                    if (cs != NULL && cs->Cinematic == 0) {
-                        eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
+                    if (cs != NULL && cs->icameras == NULL) {
+                        eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->name));
                         none = 0;
                     }
                 }
@@ -2804,7 +2785,6 @@ extern "C" float PcInput_GetMouseDeltaY(void);
     }                                                                           \
     CLAMP_STICK(Out)
 
-#define GAMEPAD_FLAGS (*(unsigned int *)((char *)GamePad + 0x3c))
 
 // FUNCTION: BIONICLE 0x44be00
 void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
@@ -2883,18 +2863,18 @@ void GameSystem::InterpretPad(gamepad_s *GamePad, NUPAD **Pad, int *NumInputs) {
         OldDPad[1] = DPad[1];
         OldDPad[2] = DPad[2];
         OldDPad[3] = DPad[3];
-        GAMEPAD_FLAGS |= (PcInput_KeyChanged(200) & 1) << 7;
-        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xcd) & 1) << 8;
-        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xd0) & 1) << 9;
-        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0xcb) & 1) << 10;
-        GAMEPAD_FLAGS |= (PcInput_KeyChanged(0x9c) != 0 || PcInput_KeyChanged(0x1c) != 0) << 11;
-        GAMEPAD_FLAGS |= (PcInput_KeyChanged(1) & 1) << 12;
-        GAMEPAD_FLAGS |= (PcInput_KeyDown(0xcb) & 1) << 16;
+        GAMEPAD_FLAGS(GamePad) |= (PcInput_KeyChanged(200) & 1) << 7;
+        GAMEPAD_FLAGS(GamePad) |= (PcInput_KeyChanged(0xcd) & 1) << 8;
+        GAMEPAD_FLAGS(GamePad) |= (PcInput_KeyChanged(0xd0) & 1) << 9;
+        GAMEPAD_FLAGS(GamePad) |= (PcInput_KeyChanged(0xcb) & 1) << 10;
+        GAMEPAD_FLAGS(GamePad) |= (PcInput_KeyChanged(0x9c) != 0 || PcInput_KeyChanged(0x1c) != 0) << 11;
+        GAMEPAD_FLAGS(GamePad) |= (PcInput_KeyChanged(1) & 1) << 12;
+        GAMEPAD_FLAGS(GamePad) |= (PcInput_KeyDown(0xcb) & 1) << 16;
         Temp = PcInput_KeyDown(0xcd);
-        Old = GAMEPAD_FLAGS;
-        GAMEPAD_FLAGS = Old | (Temp & 1) << 17;
+        Old = GAMEPAD_FLAGS(GamePad);
+        GAMEPAD_FLAGS(GamePad) = Old | (Temp & 1) << 17;
         if ((Old & 0x1000) != 0) {
-            GAMEPAD_FLAGS = Old | (Temp & 1) << 17;
+            GAMEPAD_FLAGS(GamePad) = Old | (Temp & 1) << 17;
         }
         if (GenFlags[0x79] == 0) {
             GamePad->Strafe = 0.0f;

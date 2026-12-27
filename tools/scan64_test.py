@@ -6,9 +6,11 @@
 No build is needed. Each case is a line of the source as it was (or as it is), the char pointer names its file
 declares, and the kind scan64 must give it: "rawoff" (a field read or written by raw offset), "rawaddr" (a field's
 address by raw offset), "rawoff-index" (a byte offset as an int index) or None. The lines that scan64's first
-patterns missed (docs/64bit.md 5, step 9b) come first.
+patterns missed (docs/64bit.md 5, step 9b) come first. Then the ratchet (--check, --update, --force) on a baseline
+in a temporary directory.
 """
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -81,9 +83,42 @@ DECL_CASES = [
 ]
 
 
-def main():
+A, B = "src/a.cpp", "src/b.cpp"
+BASE = {("rawoff-port", A): 3, ("rawoff-port", B): 1, ("rawview-port", A): 2}
+# (counts now, update, force): the exit status and whether the baseline is rewritten
+RATCHET_CASES = [
+    (BASE, False, False, 0, False),                                          # the same
+    ({("rawoff-port", A): 3, ("rawview-port", A): 2}, False, False, 0, False),  # lower
+    ({**BASE, ("rawoff-port", A): 2, ("rawoff-port", B): 2}, False, False, 0, False),  # a file up, the kind not
+    ({**BASE, ("rawview-port", B): 1}, False, False, 1, False),              # a kind up
+    ({**BASE, ("rawaddr-port", B): 1}, False, False, 1, False),              # a kind the baseline lacks, up
+    ({("rawoff-port", A): 1}, True, False, 0, True),                         # --update records a fall
+    ({**BASE, ("rawview-port", B): 1}, True, False, 1, False),               # ... not a rise
+    ({**BASE, ("rawview-port", B): 1}, True, True, 0, True),                 # --force records it
+]
+
+
+def ratchet_cases():
     fails = 0
-    n = 0
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "scan64-baseline.tsv"
+        for i, (now, update, force, want, written) in enumerate(RATCHET_CASES):
+            scan64.ratchet(True, True, BASE, path, out=lambda _: None)
+            before = path.read_text()
+            got = scan64.ratchet(update, force, now, path, out=lambda _: None)
+            wrote = path.read_text() != before
+            if (got, wrote) != (want, written) or (wrote and scan64.read_baseline(path) != now):
+                fails += 1
+                print(f"FAIL ratchet case {i}: exit {got}, rewritten {wrote}; want {want}, {written}")
+        path.unlink()
+        if scan64.ratchet(False, False, BASE, path, out=lambda _: None) != 1:
+            fails += 1
+            print("FAIL ratchet: --check without a baseline passed")
+    return len(RATCHET_CASES) + 1, fails
+
+
+def main():
+    n, fails = ratchet_cases()
     for line, names, want in KIND_CASES:
         n += 1
         got = scan64.raw_kind(line, names)

@@ -135,87 +135,84 @@ static void ShaderFormatColour4(int c, char *dst) {
     sprintf(dst, "float4(%f, %f, %f, %f)", (float)(c & 0xff) * (1.0f / 255.0f), (float)((c >> 8) & 0xff) * (1.0f / 255.0f), (float)((c >> 16) & 0xff) * (1.0f / 255.0f), (float)((c >> 24) & 0xff) * (1.0f / 255.0f));
 }
 
-#define DESC_FLOAT(d, off) (*(float *)((unsigned char *)(d) + (off)))
-#define DESC_INT(d, off) (*(int *)((unsigned char *)(d) + (off)))
-
 /* Writes the default value of one of a description's shader parameters (by number). */
 // FUNCTION: BIONICLE 0x58e5d0
 void ShaderCompilerBase::ShaderParameterDefault(NUSHADERMTLDESC *desc, int id, char *out, int unused) {
     switch (id) {
     case 0:
-        ShaderFormatColour4(DESC_INT(desc, 0x68), out);
+        ShaderFormatColour4(desc->ambient_colour, out);
         break;
     case 2:
-        ShaderFormatColour3(DESC_INT(desc, 0x6c), out);
+        ShaderFormatColour3(desc->incandescent_colour, out);
         break;
     case 9:
-        ShaderFormatFloat(out, *((unsigned char *)desc + 0x47) != 0 ? 1.0f : 0.0f);
+        ShaderFormatFloat(out, desc->bitangent_flip != 0 ? 1.0f : 0.0f);
         break;
     case 10:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x80));
+        ShaderFormatFloat(out, desc->surface_k_normal);
         break;
     case 0xc:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x7c));
+        ShaderFormatFloat(out, desc->specular_k_cos_power);
         break;
     case 0xd:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x78));
+        ShaderFormatFloat(out, desc->specular_k_specular);
         break;
     case 0xe:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x90));
+        ShaderFormatFloat(out, desc->fresnel_k_fresnel);
         break;
     case 0xf:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x94));
+        ShaderFormatFloat(out, desc->fresnel_k_power);
         break;
     case 0x10:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x84));
+        ShaderFormatFloat(out, desc->parallax_scale);
         break;
     case 0x11:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x98));
+        ShaderFormatFloat(out, desc->parallax_bias);
         break;
     case 0x12:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x88));
+        ShaderFormatFloat(out, desc->envmap_factor);
         break;
     case 0x13:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x8c));
+        ShaderFormatFloat(out, desc->envmap_lighting);
         break;
     case 0x14:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x60));
+        ShaderFormatFloat(out, desc->vtf_k_height);
         break;
     case 0x15:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x64));
+        ShaderFormatFloat(out, desc->vtf_k_normal);
         break;
     case 0x41:
-        ShaderFormatColour4(DESC_INT(desc, 0x14), out);
+        ShaderFormatColour4(desc->layer_diffuse[0], out);
         break;
     case 0x42:
-        ShaderFormatColour4(DESC_INT(desc, 0x18), out);
+        ShaderFormatColour4(desc->layer_diffuse[1], out);
         break;
     case 0x43:
-        ShaderFormatColour4(DESC_INT(desc, 0x1c), out);
+        ShaderFormatColour4(desc->layer_diffuse[2], out);
         break;
     case 0x44:
-        ShaderFormatColour4(DESC_INT(desc, 0x20), out);
+        ShaderFormatColour4(desc->layer_diffuse[3], out);
         break;
     case 0x45:
-        ShaderFormatFloat4(out, DESC_FLOAT(desc, 0x34), DESC_FLOAT(desc, 0x34), DESC_FLOAT(desc, 0x34), DESC_FLOAT(desc, 0x24));
+        ShaderFormatFloat4(out, desc->layer_k_diffuse[0], desc->layer_k_diffuse[0], desc->layer_k_diffuse[0], desc->layer_alpha[0]);
         break;
     case 0x46:
-        ShaderFormatFloat4(out, DESC_FLOAT(desc, 0x38), DESC_FLOAT(desc, 0x38), DESC_FLOAT(desc, 0x38), DESC_FLOAT(desc, 0x28));
+        ShaderFormatFloat4(out, desc->layer_k_diffuse[1], desc->layer_k_diffuse[1], desc->layer_k_diffuse[1], desc->layer_alpha[1]);
         break;
     case 0x47:
-        ShaderFormatFloat4(out, DESC_FLOAT(desc, 0x3c), DESC_FLOAT(desc, 0x3c), DESC_FLOAT(desc, 0x3c), DESC_FLOAT(desc, 0x2c));
+        ShaderFormatFloat4(out, desc->layer_k_diffuse[2], desc->layer_k_diffuse[2], desc->layer_k_diffuse[2], desc->layer_alpha[2]);
         break;
     case 0x48:
-        ShaderFormatFloat4(out, DESC_FLOAT(desc, 0x40), DESC_FLOAT(desc, 0x40), DESC_FLOAT(desc, 0x40), DESC_FLOAT(desc, 0x30));
+        ShaderFormatFloat4(out, desc->layer_k_diffuse[3], desc->layer_k_diffuse[3], desc->layer_k_diffuse[3], desc->layer_alpha[3]);
         break;
     case 0x4a:
-        ShaderFormatColour4(DESC_INT(desc, 0x74), out);
+        ShaderFormatColour4(desc->specular_colour, out);
         break;
     case 0x4b:
-        ShaderFormatColour4(DESC_INT(desc, 0x70), out);
+        ShaderFormatColour4(desc->refraction_colour, out);
         break;
     case 0x4c:
-        ShaderFormatFloat(out, DESC_FLOAT(desc, 0x9c));
+        ShaderFormatFloat(out, desc->refraction_k_index);
         break;
     case 0x50:
         ShaderFormatFloat2(out, desc->layer_uv[0]);
@@ -464,7 +461,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
 
     /* The surface. */
     if (Stage0Flag14(filter)) {
-        uvused[*((unsigned char *)desc + 0xae) - 1] = true;
+        uvused[desc->vtf_normal_uvset - 1] = true;
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f02a8
             "FUNC_fs_computeVTFNormal",
@@ -472,10 +469,10 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             "VTF_SURFACE_NORMAL_MAP", 0);
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f0294
-            "VTF_NORMAL_UVSET", uvvarying[*((unsigned char *)desc + 0xae) - 1], 1);
+            "VTF_NORMAL_UVSET", uvvarying[desc->vtf_normal_uvset - 1], 1);
     }
     if (Stage0Flag1(filter)) {
-        uvused[desc->unknown_0a9 - 1] = true;
+        uvused[desc->surface_uvset - 1] = true;
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f026c
             "SURFACE_TYPE",
@@ -483,13 +480,13 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             "SURFACE_PARALLAX_MAP", 0);
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f025c
-            "SURFACE_UVSET", uvvarying[desc->unknown_0a9 - 1], 1);
+            "SURFACE_UVSET", uvvarying[desc->surface_uvset - 1], 1);
     } else if (Stage0Flag0(filter)) {
-        uvused[desc->unknown_0a9 - 1] = true;
+        uvused[desc->surface_uvset - 1] = true;
         definitions->AddDefinition("SURFACE_TYPE",
             // STRING: BIONICLE 0x5f0248
             "SURFACE_NORMAL_MAP", 0);
-        definitions->AddDefinition("SURFACE_UVSET", uvvarying[desc->unknown_0a9 - 1], 1);
+        definitions->AddDefinition("SURFACE_UVSET", uvvarying[desc->surface_uvset - 1], 1);
     } else {
         definitions->AddDefinition("SURFACE_TYPE",
             // STRING: BIONICLE 0x5f0238
@@ -522,7 +519,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     if (filter->HasLayer(1) && model != 1) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f01d0
-            "COMBINE_OP_1", combine[*((unsigned char *)desc + 0x44)], 1);
+            "COMBINE_OP_1", combine[desc->layer1_combine], 1);
         if (Stage0UVSets(filter, 1)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f01c0
@@ -536,8 +533,8 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         if (filter->HasDiffuse(1)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f018c
-                "LAYER1_UVSET", uvvarying[*((unsigned char *)desc + 0xab) - 1], 1);
-            uvused[*((unsigned char *)desc + 0xab) - 1] = true;
+                "LAYER1_UVSET", uvvarying[desc->layer1_uvset - 1], 1);
+            uvused[desc->layer1_uvset - 1] = true;
         } else {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f0174
@@ -547,7 +544,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     if (filter->HasLayer(2) && model != 1) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f0164
-            "COMBINE_OP_2", combine[*((unsigned char *)desc + 0x45)], 1);
+            "COMBINE_OP_2", combine[desc->layer2_combine], 1);
         if (Stage0UVSets(filter, 2)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f0154
@@ -557,8 +554,8 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         if (filter->HasDiffuse(2)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f0144
-                "LAYER2_UVSET", uvvarying[*((unsigned char *)desc + 0xac) - 1], 1);
-            uvused[*((unsigned char *)desc + 0xac) - 1] = true;
+                "LAYER2_UVSET", uvvarying[desc->layer2_uvset - 1], 1);
+            uvused[desc->layer2_uvset - 1] = true;
         } else {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f012c
@@ -568,7 +565,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
     if (filter->HasLayer(3) && model != 1) {
         definitions->AddDefinition(
             // STRING: BIONICLE 0x5f011c
-            "COMBINE_OP_3", combine[*((unsigned char *)desc + 0x46)], 1);
+            "COMBINE_OP_3", combine[desc->layer3_combine], 1);
         if (Stage0UVSets(filter, 3)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f010c
@@ -578,8 +575,8 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
         if (filter->HasDiffuse(3)) {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f00fc
-                "LAYER3_UVSET", uvvarying[*((unsigned char *)desc + 0xad) - 1], 1);
-            uvused[*((unsigned char *)desc + 0xad) - 1] = true;
+                "LAYER3_UVSET", uvvarying[desc->layer3_uvset - 1], 1);
+            uvused[desc->layer3_uvset - 1] = true;
         } else {
             definitions->AddDefinition(
                 // STRING: BIONICLE 0x5f00e4
@@ -648,7 +645,7 @@ void ShaderCompilerBase::Configure(PC_SHADER_MATERIAL_FILTER_VIEW *filter, Shade
             definitions->AddDefinition("REFLECTIVITY_STAGE", NULL, 0);
         }
         if (Stage0SpecularUV(filter)) {
-            definitions->AddDefinition("SPECULAR_UVSET", uvvarying[*((unsigned char *)desc + 0xaa) - 1], 1);
+            definitions->AddDefinition("SPECULAR_UVSET", uvvarying[desc->specular_uvset - 1], 1);
             uvused[0] = true;
         } else {
             // STRING: BIONICLE 0x5f0000
