@@ -1873,6 +1873,14 @@ int charbaseCloseCharDef(CHARDEF *cd) {
 // GLOBAL: BIONICLE 0x617238
 static char *charbase_platform = "PC";
 
+/* The port builds' NuGHGFixup converts the model (port/loaders/ghg.c) and is told the pak's name for BH_DAT_CHECK. */
+#ifdef __clang__
+#include "../../../port/loaders/bh_loaders.h"
+#define CHARBASE_GHG_FIXUP(start, ptr, end, pak) bh_ghg_fixup(start, ptr, end, pak)
+#else
+#define CHARBASE_GHG_FIXUP(start, ptr, end, pak) NuGHGFixup(start, ptr, end)
+#endif
+
 // FUNCTION: BIONICLE 0x4c7ce0
 int charbaseInitCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end, char *prefix) {
     int n;
@@ -1927,7 +1935,7 @@ int charbaseInitCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end, char *prefix) {
                     }
                     ptr->intaddr -= NuFilePakCondense(fph);
                     NuFilePakGetItemInfo(fph, obj_handle, (void **)&objhdr, NULL);
-                    cd->obj = NuGHGFixup(objhdr, ptr, end);
+                    cd->obj = CHARBASE_GHG_FIXUP(objhdr, ptr, end, fname);
                     for (n = 0; n < cd->anim_cnt; n++) {
                         if (!cd->anims[n].noload) {
                             NuFilePakGetItemInfo(fph, (int)cd->anims[n].anim, (void **)&cd->anims[n].animhdr, &anim_size);

@@ -36,6 +36,14 @@ extern int bh_cutscene_inplace;
 /* the file's is_streaming bit (its field offsets are cl's i686 ones) */
 int bh_cutscene_streams(const void *file);
 
+/* ghg.c: a hierarchical object (.hgp) converted into structs of its own from *ptr, the file at start not written:
+ * the port builds' NuGHGFixup (nuhgobj.c; NuGHGLoad passes the file's name, NULL for a pak's item). With
+ * BH_DAT_CHECK, compared with the original's relocation of a copy and a G line appended to its file.
+ * bh_ghg_check_only (BH_DAT_CHECK_LOAD): convert and check only, without the materials, textures and buffers. */
+struct nuhgobj_s;
+struct nuhgobj_s *bh_ghg_fixup(union variptr_u start, union variptr_u *ptr, union variptr_u end, const char *name);
+extern int bh_ghg_check_only;
+
 /* nugscn.c: size bytes from the scene's buffer (NuGScnBufferAllocAligned), alignment a power of 2. */
 void *bh_scene_alloc(int size, int alignment);
 

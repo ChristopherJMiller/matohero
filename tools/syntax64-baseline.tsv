@@ -56,7 +56,7 @@ src/nu2api/nu3d/nuqfnt.c	2	1
 src/nu2api/nu3d/pc/nudlist_pc.c	3	3
 src/nu2api/nu3d/pc/nugobj.c	2	2
 src/nu2api/nu3d/pc/nugscn.c	183	75
-src/nu2api/nu3d/pc/nuhgobj.c	58	42
+src/nu2api/nu3d/pc/nuhgobj.c	9	9
 src/nu2api/nu3d/pc/nurndr.c	6	5
 src/nu2api/nu3d/pc/nurndritem.cpp	14	14
 src/nu2api/nu3d/pc/nurndrq.c	2	2

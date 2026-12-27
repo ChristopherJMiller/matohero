@@ -701,13 +701,14 @@ NUGCUTSCENE *bh_cutscene_load(char *name, void *data, int fsize, VARIPTR *buff, 
     }
     fprintf(f,
             "U %s: version %#x frames %g cameras %u locators %d types %d rigids %d chars %d triggers %d names %d "
-            "box %d extras %d lookats %d%s (%d bytes converted); %s\n",
+            "box %d extras %d lookats %d%s (%d bytes converted, %d left in the buffer); %s\n",
             name, c->version, c->nframes, c->cameras != NULL ? c->cameras->ncutcams : 0,
             c->locators != NULL ? c->locators->nlocators : 0, c->locators != NULL ? c->locators->ntypes : 0,
             c->rigids != NULL ? c->rigids->nrigids : 0, c->chars != NULL ? c->chars->nchars : 0,
             c->triggersys != NULL ? c->triggersys->ntriggers : 0, cut_offset(k.file, fsize, c->name_table),
             cut_offset(k.file, fsize, c->bbox), cut_offset(k.file, fsize, c->chars_extra), cut_lookats(c),
             c->preload ? " preload" : "", (int)(buff->intaddr - start),
+            (int)((bh_intptr_t)end->intaddr - (bh_intptr_t)buff->intaddr),
             copy == NULL ? "no in-place load to compare with on this target"
             : r == NULL  ? "FAIL (no in-place load)"
             : k.bad != 0 ? "FAIL"

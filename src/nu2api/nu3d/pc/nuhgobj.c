@@ -14,6 +14,9 @@
 #include "nustring.h"
 #include "nutex.h"
 #include "nutexanim.h"
+#ifdef __clang__
+#include "../../../../port/loaders/bh_loaders.h"
+#endif
 
 void d3dCreateIndexBuffer(int length, int usage, int format, int pool, void **ib, void *unknown);
 void d3dCreateTextureFromMemory(void *data, int size, void **tex);
@@ -446,6 +449,11 @@ typedef struct nucollisiondata_s {
  * buffers. */
 // FUNCTION: BIONICLE 0x545a00
 NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
+#ifdef __clang__
+    /* the port builds convert the object into structs of their own (port/loaders/ghg.c; docs/64bit.md 5) */
+    return bh_ghg_fixup(start, ptr, end, NULL);
+}
+#else
     NUHGOBJ *hgo;
     NUSHADOWDATA *shad;
     NUSHADOWMESH *smesh;
@@ -652,6 +660,14 @@ NUHGOBJ *NuGHGFixup(VARIPTR start, VARIPTR *ptr, VARIPTR end) {
     ptr->intaddr = (ptr->intaddr + 0xf) & ~0xf;
     return hgo;
 }
+#endif
+
+/* The port builds' fix-up converts (port/loaders/ghg.c) and is told the file's name for BH_DAT_CHECK. */
+#ifdef __clang__
+#define GHG_FIXUP(start, ptr, end, name) bh_ghg_fixup(start, ptr, end, name)
+#else
+#define GHG_FIXUP(start, ptr, end, name) NuGHGFixup(start, ptr, end)
+#endif
 
 /* Loads a .ghp into the buffer at *opbuff, fixes it up and makes its materials. Name
  * ours. */
@@ -667,7 +683,7 @@ NUHGOBJ *NuGHGLoad(char *fname, VARIPTR *opbuff, VARIPTR end) {
     if (NuFileLoadBuffer(fname, buf.voidptr, end.intaddr) > 0) {
         start = buf;
         buf.intaddr += *start.s32;
-        hgo = NuGHGFixup(start, &buf, end);
+        hgo = GHG_FIXUP(start, &buf, end, fname);
         opbuff->intaddr = buf.intaddr;
     }
     for (i = 0; i < hgo->nummtl; i++) {

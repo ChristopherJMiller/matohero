@@ -317,6 +317,7 @@ Piraka Bluff's portal and shot into it, with a verdict per entry and `BGProc` re
 ```sh
 tools/portal.py [--entries N] [--hub-wait 30,330,90] [--exe EXE] [--out DIR]   # Wine (default: the original)
 tools/portal.py --linux [--exe build-linux/bionicle] [--race] ...               # the Linux build
+tools/portal.py --linux --after-lit 40 ...      # then 40 s of shots: the level's opening cut-scene
 ```
 
 - **The route:** `playgame start --wait` (the game lock, or the Linux lock with `--linux`), the boot by screens
@@ -331,6 +332,10 @@ tools/portal.py --linux [--exe build-linux/bionicle] [--race] ...               
   (the last shot kept as black.png); never dark in 40 s is a miss (two more approaches). Then `playgame stop`.
   Under Wine it checks afterwards that the prefix's save folder holds nuconfig.txt alone. The same route works
   on Linux (the mouse turns differ a little; the servo takes the rest).
+- **`--after-lit SECS`** (s64f): once the level shows, a screenshot every 2 s for SECS seconds before the stop
+  (after-NNN.png in the entry's folder): Piraka Bluff's opening cut-scene, which plays at the level's entry. The
+  environment passes through to the game, so `BH_DAT_CHECK=FILE tools/portal.py --linux --after-lit 40` checks
+  the level's loads (its cutscenes, docs/64bit.md 5) while the cut-scene is filmed.
 - **`BGProc`:** under Wine through tools/winpeek (`build/winpeek/peek.exe`, this tree's or the main one's:
   `tools/winpeek/build.sh`), with the original's addresses or the exe's map file (playgame copies it beside the
   exe: build/Bionicle.map, build-clang/Bionicle.map); on Linux from `/proc/PID/mem` with build-linux/bionicle.map's
@@ -495,11 +500,14 @@ tools/playgame stop --linux
 - **The loaders' check:** with `BH_DAT_CHECK=FILE` (passed through like the rest of the
   environment) the port builds check each `.dat` index they open, each font, each native texture,
   each 'ANI4' animation (`A`) and version 2 animation (`B`), each scene's pointer blocks (`K`, `D`, `P`),
-  each light set (`R`) and each cutscene (`U`) against the original's in-place load and append a dump of it to FILE, each
+  each light set (`R`), each cutscene (`U`) and each hierarchical object (`G`, the `.hgp` models) against the
+  original's in-place load and append a dump of it to FILE, each
   ending `OK` or `FAIL`, and list every file the game opens or loads whole (`O`, `L`; docs/64bit.md
-  5, step 5). With `BH_DAT_CHECK_LOAD=KINDS` too (`bsa`, `rtl`, `cu2`, separated by commas) the game
+  5, step 5). With `BH_DAT_CHECK_LOAD=KINDS` too (`bsa`, `rtl`, `cu2`, `hgp`, separated by commas) the game
   loads every file of those kinds in bionicle.dat through its loaders once the dat is open (`cu2`: the
-  `.cu2` files and every cutscene_cu2.pak's items), checking each, and exits: a test mode (`tools/playgame run --linux` passes it through).
+  `.cu2` files and every cutscene_cu2.pak's items; `hgp`: the `.hgp` files and every pak's `.hgp` item, through
+  the converter only, without the materials, textures and buffers, which need the renderer), checking each, and
+  exits: a test mode (`tools/playgame run --linux` passes it through).
 - **Timeline (idle machine):** the long Eidos/TT logo (57 s; Return skips it only in a window
   counted in loop iterations, which on Linux closes about 7 s in: docs/linux.md 1.15), the intro (88 s; in `Movies/` since route1, as under Wine; the port also
   looks in `Movies/files_EFIGSD`, where older extractions left it), the legal screen, then the title

@@ -161,7 +161,7 @@ load before any x86_64 build exists.
 | every `.pak` (ai, cutscenes, GUI, characters) | `NuFilePakLoadKey` nufilepak.c:51, `GetItems` :120 | `NUFILEPAKITEM` nufilepak.h:37 (0x1c: `PreMove` @0x14, `PostMove` @0x18, function pointers never used) | (unused) | (b): declare them `uint32_t`; headers are all `u32` |
 | pointer blocks | `NuPtrBlockRead` nuptrblock.c:11 (no NULLs), `NuPtrBlockFix` :31 | the scene's TREE, BOXT, OCLU, ABSP, NKDT, DYNO, DNO2 blocks (nugscn.c:1518-1536), ANI5, `.fnt` | self-relative slots, `*slot += (u32)slot` | (a) for NKDT and DNO2, the two the game reads (s64e, section 5); the other five kept as the file has them, unfixed; `.fnt` converted (s64d); no ANI5 in the data |
 | animations (ANI3/4/5, version 2; `.bsa`) | `NuAnimData2LoadBuffEx` nuanim.c:767, `NuAnimData2Fixup` :737, `NuAnimData2FixPtrs` :60 (`NUANIM_RELOC`), `ANI_FixUpAddrs` nuanimv3.c:536 | `ANI3_ANIMHEADER` nuanimv3.h:16 (0x3c: 7, among data), `NUANIMDATAHDR` nuanim.h:149 (0xc: 1), `NUANIMDATA2` nuanim.h:137 (0x18: 3), `NUANIMCURVE2` (4: a float/pointer union in an array), `NUANIMCURVEDATA` (0xc: 3) | header-relative (ANI4), slot-relative (ANI5), absolute + delta (ANI3, v2; nuanim.c:758 writes `(int)ptr` back) | 'ANI4' (b) (s64d); version 2 (a) (s64e): the curve array can't widen in place |
-| objects `.ghg`/`.ghp` (also every character pak's model) | `NuGHGLoad` nuhgobj.c:657, `NuGHGFixup` :448, `NuGHGFixupGobj` :290; header read as `int f[]` | `NUMTL` numtl.h:100 (0x214: 9, and `shader` an `int` holding a pointer, numtl.c:953), `NUJOINTDATA` (0x60), `NUPOINTOFINTEREST` (0x50), `NULAYERDATA` (0x14: 5, plus `gobjs[]` slot arrays), `NUGOBJ` (0x70), `NUGEOM` (0x98: 5, `int vbufs[]` get D3D pointers :380), `NUGEOMPRIM` (0x50), `NUBLENDGEOMPC` (0x14), `NUFACEONGEOM` (0x1c), collision headers, `NUTEXANIM` (0x20), `NUSHADOWDATA`, `NUSHADOWMESH`; texture and buffer tables reused as `void *[]` | offsets from the file start; blend geometry self-relative; materials by index | (a): about 13 structs, 45 pointer fields |
+| objects `.hgp` (NuGHGRead's extension; also every character pak's model) | `NuGHGLoad` nuhgobj.c:657, `NuGHGFixup` :448, `NuGHGFixupGobj` :290; header read as `int f[]` | `NUMTL` numtl.h:100 (0x214: 9, and `shader` an `int` holding a pointer, numtl.c:953), `NUJOINTDATA` (0x60), `NUPOINTOFINTEREST` (0x50), `NULAYERDATA` (0x14: 5, plus `gobjs[]` slot arrays), `NUGOBJ` (0x70), `NUGEOM` (0x98: 5, `int vbufs[]` get D3D pointers :380), `NUGEOMPRIM` (0x50), `NUBLENDGEOMPC` (0x14), `NUFACEONGEOM` (0x1c), collision headers, `NUTEXANIM` (0x20), `NUSHADOWDATA`, `NUSHADOWMESH`; texture and buffer tables reused as `void *[]` | offsets from the file start; blend geometry self-relative; materials by index | (a): about 13 structs, 45 pointer fields. s64f: (a) for all of them (port/loaders/ghg.c), section 5 |
 | scenes `.gsc`/`.nup` | `NuGScnLoad` nugscn.c:455, `NuGScnLoadFix` :1415 dispatching blocks; `FIXUP` :110; `FixDisplayScene` :870; the `Read*Set` index fix-ups | display scene: `NUDISPLAYSCENE` (0x90: 25), `NUDISPLAYLISTITEM` (0x10, walked `tag++`), `NUGEOMCALLPC`, `NUGEOMDLSET`, `NUCLIPOBJECT`, `NUSPECIALOBJECT` (0xd0), `NUSORTPRI`, `NUDISPLAYLIST`, `NURNDRSTATE`, `NUGLOBALRNDRSTATE` (run-time caches); objects: `NUGEOM` (0x98, a hard-coded seek :627), `NUGEOMPRIM`, `NUFACEONGEOM`, `NUGEOMVBSET` (`u32 vb[]` get D3D pointers :1387-1400), `NUMTL`, `NUINSTANCE` (0x50), `NUSPECIAL` (written over `NUFSPECIAL`, 0x4c over 0x50: 0x58 on x86_64 overruns, :1283), `NUTEXANIM`, `NUROOM`/`NUPORTAL` (indices), the ALIB tree (4 structs), ALA3 and BINH slot arrays | self-relative (`FIXUP`), indices, positions in the file (`NuMemFileAddr`) | (a) for all but rooms and portals ((b), 4 fields, ~21 uses): about 26 types, 100 fields |
 | fonts `.fnt`, `.qfn`, the built-in `sysfont` (nuqfnt.c:38) | `NuQFntRead` nuqfnt.c:474, `NuQFntReadBuffer` :457 (a `void *header[2]`), `NuQFntLoadPtr` :654, `RemapAddr` :648 | `VUFNT` nuqfnt.h:59 (0x4c: 9) | pointer block; offsets from the file start (`.qfn`) | (a): 2 structs; the block's top table as `int32` |
 | textures in paks (GUI `.pnt`, fonts) | `NuTexCreateNative` nutex.c:193 via GuiMaker.cpp:441-454 | `NUTEX` nutex.h:37 laid over the 0x80-byte header: the DDS size is read through `int *pal` @0x14 | size in a pointer slot | (b): read the `int32` at 0x14 |
@@ -777,6 +777,8 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 5d, the scenes' pointer blocks the game reads (NKDT, DNO2) and the light sets (`.rtl`) by converting loaders | s64e | 570 | 401 | 72 | 6 + 36 | 0 |
 | 5e, the version 2 animations (`.bsa`, the cutscenes' face animations) by a converting loader; `BH_DAT_CHECK_LOAD` | s64e | 569 | 400 | 72 | 6 + 36 | 0 |
 | 5f, the cutscenes (versions 0x204, 0x205) by a converting loader | s64e | 569 | 400 | 72 | 6 + 36 | 0 |
+| 5g, the objects (`.hgp`, the character paks' models) by a converting loader; the original's fix-up cl's only | s64f | 520 | 367 | 72 | 6 + 36 | 0 |
+| 5g, a cutscene played through the converters (tools/portal.py `--after-lit`); the cutscene memory per level (no code change) | s64f | 520 | 367 | 72 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -1018,6 +1020,138 @@ branch of `NuGCutSceneLoad` and all of `NuGCutSceneLoadAddr`).
   checkpoints, 0 `FAIL`; its 54 cutscenes `OK`), the clang-cl exe the Wine smoke (`tools/smoke.py --exe`,
   18 of 18), and `tools/gate.py --same-exe --syntax64` passes after each step (exact 6,282, the MSVC exe's
   code and data unchanged).
+
+**Step 5 continued: the objects** (s64f, 2026-12-27), the `.hgp` models (NuGHGRead turns any extension into
+`.hgp`): the characters', the toys' and the cutscenes'. With them every loader the boot and the hub reach has its
+pointer structures converted but the scenes themselves (NuGScnLoad: the display scene, its geometry and materials).
+
+- What the data holds (bionicle.dat read): 190 objects, 34 `.hgp` files (cutscene characters and props) and 156
+  items of 156 character, toy and face paks (one each; charbase.cpp's `NuGHGFixup` on the pak's item), all at
+  version "NU20", so none has the display scene a later version adds (`FixDisplayScene`), and none has collision
+  data, face-on geometry or shadow meshes. Over all of them: 733 materials, 3,920 joints, 497 points of interest,
+  329 layers, 1,016 gobjs (0x70 bytes in the file: the renderer's `NUGOBJ`, the PC view `NUGOBJPC` names three of
+  its fields) with 2,155 geometries, one primitive each, 81 blend shapes (386 targets), 40 texture animations
+  (190 texture ids), 1,016 shadow casters (ellipsoids and cylinders), 1,696 textures (132 cube maps), 2,142
+  vertex buffers and 189 index buffers.
+- The converter (port/loaders/ghg.c, `bh_ghg_fixup`, (a)): the port builds' `NuGHGFixup` (nuhgobj.c's seam; the
+  original's body is cl's only, so its 64-bit lines leave the count) and what `NuGHGLoad` and charbase.cpp call,
+  with the file's or the pak's name for the check. Reading the file's fields at cl's i686 offsets it fills, from
+  the caller's buffer after the object, every struct that holds a pointer: the materials (`NUMTL`, the pointers
+  the fix-up leaves kept as the file has them), joints, points of interest, layers and their per-joint gobj
+  arrays, gobjs, geometries (`NUGEOMPC`, room for more than 20 vertex buffers if a file had them), primitives,
+  blend shapes with their target offsets made addresses, face-on geometry (the renderer's `NUFACEONGEOM`),
+  collision headers, texture animations with their texture ids (bit 15 set, as the original sets it in the
+  file), shadow casters and meshes, and the Direct3D texture and vertex buffer arrays, which the original lays
+  over the file's tables. What has no pointers stays in the file (matrices, joint and point indices, the strings,
+  the vertex, index and texture data, the shadows' shapes, the blend targets), and the file is not written. Then
+  it does what the original does with the object, in its order: the materials added (`NuMtlAdd`) and updated, their
+  passes linked by index, the texture animations' environments (from the buffer, as before) and list, the textures
+  and buffers made from the file's blocks (`NuGHGCreateTextures` and `NuGHGCreateBuffers` read without writing
+  the tables: the first texture is never a cube map, because the original stores the first slot's NULL over its
+  id before it reads it), the geometry bound (`NuGHGBindLayers`). A display scene (a later version; none
+  shipped) is fixed up in place by the scene loader's code, with a line on stderr. A buffer too full for the
+  structs gives the rest from the heap, with a line on stderr.
+- Materials in an older record: 22 of the objects (the Piraka's and level 2's faces, three villagers, the silver
+  Rahkshi, five test-area props; 149 materials) hold their materials as 0xc0-byte records, one after the other
+  and then the strings, so the original's 0x214-byte `NUMTL` read there runs on into the next record, the strings
+  and the first joints. The converter's materials keep the file's bytes there; the original's see what its own
+  fix-up and the other materials' writes put there in place (a joint's name as an address, a neighbour's list
+  links), and its writes past the record (the last material's `shader`, `NuMtlUpdate`'s results for it: its
+  `unknown_b4` is the strings' first bytes) land in the strings and joints. The port no longer has those
+  overwrites; what the record itself holds is the same.
+- The memory: the converted structs take room the original doesn't need, a median 3,376 bytes an object, at most
+  44,680, 1.55 MB over all 190.
+- The check, `BH_DAT_CHECK`: each object is compared on i686 with the original's relocation of a copy of the file
+  (NuGHGFixup's statements that change the file, its own `NuGHGFixupGobj` for the gobj chains; nothing it does
+  with the object): every pointer at the same place in the file or the same value, every other field byte for
+  byte, a material in an older record over its record (the rest against the file). A `G` line gives each
+  object's numbers (joints, layers, materials, linked passes, older records, points of interest and their
+  indices, texture animations and ids, shadow casters and meshes, gobjs, geometries, primitives, vertex buffer
+  slots, blend shapes and targets, face-on geometry, textures and cube maps, vertex and index buffers, the
+  strings' size), the bytes converted and what is left in the buffer, ending `OK` or `FAIL` (with the first
+  difference's line in ghg.c). `BH_DAT_CHECK_LOAD=hgp` converts and checks every object in bionicle.dat (the
+  `.hgp` files placed as `NuGHGLoad` places them, the paks' items as charbase.cpp does), without what the game
+  does with them (the materials, textures and buffers need the renderer, which isn't up when the dat is set).
+- Checked on i686 (s64f): `BH_DAT_CHECK_LOAD=hgp`: all 190 objects `OK`, each `G` line the same as an independent
+  parse of the file; two bugs put into the converter for a test (a joint's name left as the file's offset, a
+  primitive's flag not set) gave 190 `FAIL`. With `bsa,rtl,cu2,hgp` together 0 `FAIL` (190 `G`, 2,351 `U`, 22,631
+  `A` lines). `tools/gate.py --same-exe --syntax64`: exact 6,293 as before, the MSVC exe's code and data the
+  same, syntax64 569 to 520 diagnostics on 400 to 367 lines (nuhgobj.c's fix-up is cl's only). The reference
+  replays stay `IDENTICAL` with the check on, 0 `FAIL`: each converts 26 objects (the Toa's, their faces' and
+  weapons', the Piraka's, the creatures' of the hub and Piraka Bluff), all `OK`, with the 97 cutscenes of the
+  hub and the level; tools/smoke_linux.py passes.
+- A cutscene played through the converters (s64f): Piraka Bluff's opening cutscene (water1's
+  `cutscenes/level_intro.CU2`: version 0x204, 395 frames, 2 cameras, 2 characters) plays at the level's entry.
+  `BH_DAT_CHECK=FILE tools/portal.py --linux --entries 1 --after-lit 44` (docs/running.md, "Portal check") boots
+  the Linux build, walks to the portal, shoots it and takes a shot every 2 s after the level shows: the level
+  was lit 5 s after the shot, the first five shots (10 s) are the cutscene, letterboxed (its two characters,
+  the cameras' cuts), the sixth the fade to black with the level's caption, and from the seventh the level runs
+  with its "Piraka Bluff" caption, the Toa at the start. With
+  it the game converted and checked the hub's 53 cutscenes and the level's 43 (`U`, all `OK`, `level_intro`
+  among them), 26 objects (`G`, all `OK`), 16 version 2 and 1,061 'ANI4' animations: 0 `FAIL`. The reference
+  replays play the same cutscene (whub2 notes it; hub1 and pad1 enter the same level) and stay `IDENTICAL`, so
+  no new recording was made.
+- The cutscene memory per level (s64f). A level's cutscenes have no buffer of their own: `CutSceneManager`
+  (cutscn.cpp:1185) gives them the big buffer, the level's bump allocator (`PC_BIGBUFFSIZE`, 0x4100000 bytes in
+  both builds, main.cpp:993), from where the level's loads have got to; the level's cutscene_cu2.pak is loaded
+  whole there and each cutscene loaded from it (`LoadFunc`, cutscn.cpp:2245), the converter's structs after the
+  pak, so ours take the pak and the converted structs where the original takes the pak. (The weapons' effect
+  cutscenes and their objects go to the buffers `LoadingGlobal` names, the weapons' and characters' memory.) The
+  table: each level's cutscene_cu2.pak, every item converted (`BH_DAT_CHECK_LOAD=cu2`, the bytes from the `U`
+  lines), with the level's files in bionicle.dat for scale.
+
+| level (`levels\`) | cutscenes | the pak: the original's cutscene memory | ours: the pak and the converted structs | added | largest cutscene's structs | the level's files in bionicle.dat |
+|---|---:|---:|---:|---:|---:|---:|
+| bigbad | 20 | 1,357,676 | 1,390,200 | 32,524 (2.4%) | 5,552 | 5,662,814 |
+| credits | 1 | 104,888 | 106,796 | 1,908 (1.8%) | 1,908 | 2,087,368 |
+| desert1 | 37 | 845,672 | 890,700 | 45,028 (5.3%) | 4,896 | 12,521,209 |
+| desert2 | 38 | 480,388 | 518,428 | 38,040 (7.9%) | 4,396 | 14,112,312 |
+| desert3 | 47 | 660,668 | 708,696 | 48,028 (7.3%) | 4,376 | 13,538,667 |
+| desert4 | 15 | 653,164 | 676,208 | 23,044 (3.5%) | 7,356 | 9,592,623 |
+| hub\frontend_hub | 53 | 140,840 | 169,728 | 28,888 (20.5%) | 4,580 | 13,495,720 |
+| jungle1 | 35 | 904,328 | 942,016 | 37,688 (4.2%) | 3,216 | 14,952,485 |
+| jungle2 | 32 | 514,144 | 542,544 | 28,400 (5.5%) | 2,956 | 13,578,357 |
+| jungle3 | 37 | 788,108 | 850,732 | 62,624 (7.9%) | 4,532 | 14,048,871 |
+| jungle4 | 19 | 753,720 | 783,964 | 30,244 (4.0%) | 3,148 | 7,993,678 |
+| mountain1 | 42 | 691,060 | 736,188 | 45,128 (6.5%) | 4,348 | 14,630,571 |
+| mountain2 | 40 | 594,656 | 640,840 | 46,184 (7.8%) | 4,572 | 10,957,540 |
+| mountain3 | 55 | 878,912 | 953,628 | 74,716 (8.5%) | 6,604 | 11,744,518 |
+| mountain3_all | 12 | 239,676 | 269,816 | 30,140 (12.6%) | 6,604 | 13,321,182 |
+| mountain4 | 25 | 871,004 | 920,976 | 49,972 (5.7%) | 3,308 | 5,800,760 |
+| mountaintest | 12 | 239,676 | 269,816 | 30,140 (12.6%) | 6,604 | 13,188,175 |
+| outro | 1 | 318,448 | 326,472 | 8,024 (2.5%) | 8,024 | 24,181,683 |
+| pirakabeach | 36 | 206,988 | 236,064 | 29,076 (14.0%) | 2,540 | 9,185,219 |
+| stronghold1 | 49 | 580,344 | 617,796 | 37,452 (6.5%) | 3,268 | 11,805,163 |
+| stronghold2 | 55 | 657,180 | 698,620 | 41,440 (6.3%) | 3,180 | 11,434,479 |
+| stronghold3 | 48 | 503,296 | 556,248 | 52,952 (10.5%) | 3,960 | 13,833,492 |
+| stronghold4 | 22 | 652,780 | 686,068 | 33,288 (5.1%) | 3,124 | 7,165,874 |
+| testarea\testlevel | 5 | 104,772 | 112,744 | 7,972 (7.6%) | 3,440 | - |
+| volcano1 | 30 | 856,676 | 893,788 | 37,112 (4.3%) | 3,472 | 18,302,225 |
+| volcano2 | 42 | 483,844 | 525,912 | 42,068 (8.7%) | 3,788 | 11,805,720 |
+| volcano3 | 47 | 949,256 | 1,002,112 | 52,856 (5.6%) | 3,144 | 12,672,979 |
+| volcano4 | 20 | 1,037,564 | 1,071,160 | 33,596 (3.2%) | 3,708 | 7,617,065 |
+| water1 | 43 | 565,288 | 616,832 | 51,544 (9.1%) | 5,164 | 13,384,077 |
+| water2 | 33 | 839,288 | 879,756 | 40,468 (4.8%) | 4,320 | 12,650,318 |
+| water3 | 39 | 369,000 | 406,924 | 37,924 (10.3%) | 2,876 | 10,000,594 |
+| water4 | 19 | 607,996 | 633,972 | 25,976 (4.3%) | 3,836 | 5,352,442 |
+| all 32 | 1009 | 19,451,300 | 20,635,744 | 1,184,444 (6.1%) | 8,024 | |
+
+- Measured in the game (the `U` and `G` lines say what is left in the buffer after each; s64f's portal run, with
+  the background loader on): at the hub's cutscenes the big buffer had 17,753,555 bytes left after the pak and
+  17,701,048 after its 53 cutscenes (29,259 bytes converted, alignment included); at Piraka Bluff's (water1)
+  16,975,843 after the pak and 16,900,476 after its 43 cutscenes (51,921 converted). The reference replays,
+  which load in the foreground (`nobgload`), had more room: 21,895,368 and 18,997,644 bytes left after the
+  hub's and the level's cutscenes, the same bytes converted. The original has that room
+  plus what the port's converters took from the buffer in the level (at Piraka Bluff, besides the cutscenes, the
+  two creatures' models converted before them: 28,552 bytes). The heap fallback was never taken: no `U` or `G`
+  line says "from the heap" and no game log has the converters' "the buffer is full" (the portal run, the
+  replays, the smoke route, `BH_DAT_CHECK_LOAD`). The other levels weren't entered (the hub's route reaches
+  only Piraka Bluff's portal); the most any level's converted cutscenes add is 74,716 bytes (mountain3), under
+  half a percent of the 16.9 MB left at Piraka Bluff, and no level's files exceed Piraka Bluff's by more than
+  11 MB (outro, 24.2 MB; volcano1, the largest playable, 18.3 MB), so even with all of them in the big buffer
+  every level would keep megabytes. The budgets that are tight are the characters': a creature's slot had
+  288-420 KB left after its model (the vahki, visorak, bohrak kal), a weapon's about 1.5 MB; on x86_64 the
+  converted structs grow (pointers of 8 bytes), so step 6 measures them again with the 64-bit sizes.
 
 ## 6. Risks
 

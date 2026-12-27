@@ -2,7 +2,8 @@
 """tools/portal.py: boot, wait in the hub, walk to Piraka Bluff's portal, shoot it and say whether the level
 loaded or the screen stayed black (docs/running.md, "Known: a black screen at a level change"; wine1, wine2).
 
-  tools/portal.py [--linux] [--exe EXE] [--entries N] [--hub-wait S[,S...]] [--out DIR] [--enter-stuck] [-- ARGS]
+  tools/portal.py [--linux] [--exe EXE] [--entries N] [--hub-wait S[,S...]] [--out DIR] [--enter-stuck]
+                  [--after-lit SECS] [-- ARGS]
 
 Each entry is a session of its own (tools/playgame start --wait, under the game lock for Wine, the Linux lock
 with --linux): the boot by screens (tools/smoke.py's boot_by_screens: the title music, then each key checked
@@ -26,7 +27,8 @@ enters anyway.
 
 --hub-wait takes one value or a list cycled over the entries (seconds; default 30). OUT (default
 build/scratch/portal/<time>) gets one folder per entry: run.log, peek.log or mem.log (the samples), the boot
-screens, the route's shots, black.png or lit.png. stdout gets one line per entry and a summary. Exit status: 0
+screens, the route's shots, black.png or lit.png (and with --after-lit SECS a shot every 2 s for SECS after it,
+after-NNN.png: the level's opening cutscene). stdout gets one line per entry and a summary. Exit status: 0
 every entry loaded, 1 a black screen, 2 an entry that never got in (missed the portal, boot failed).
 
 Set PLAYGAME_OWNER (default "portal") and, with --linux, BH_PLAY_DIR to a folder of your own (in a workspace,
@@ -576,6 +578,21 @@ def hub_wait(e):
     return None
 
 
+def after(e):
+    """--after-lit: a shot every 2 s for that long once the level shows (the level's opening cutscene, s64f)."""
+    t0, n = time.time(), 0
+    while time.time() < t0 + e.a.after_lit:
+        time.sleep(max(0.0, t0 + 2 * (n + 1) - time.time()))
+        n += 1
+        png = os.path.join(e.out, "after-%03d.png" % n)
+        try:
+            e.shot(png)
+        except RuntimeError as err:
+            e.log("after: +%.0f s no shot: %s" % (time.time() - t0, err))
+            return
+        e.log("after: +%.0f s mean %.3f %s" % (time.time() - t0, mean(png), os.path.basename(png)))
+
+
 def fire_and_watch(e):
     """Shoot, then a shot every 2 s: (verdict, details)."""
     a = e.a
@@ -607,6 +624,7 @@ def fire_and_watch(e):
             dark = True
         elif dark:
             shutil.copy(tmp, os.path.join(e.out, "lit.png"))
+            after(e)
             return "level", {"dark": t_dark, "lit": el}
     shutil.copy(tmp, os.path.join(e.out, "black.png"))
     return "black", {"dark": t_dark, "secs": time.time() - t_fire - (t_dark or 0), "cpu": cpu,
@@ -690,6 +708,8 @@ def main():
     ap.add_argument("--restarts", type=int, default=3, help="restarts for a stuck BGProc per entry (default 3)")
     ap.add_argument("--watch", type=float, default=240, help="seconds after the shot before a black screen")
     ap.add_argument("--miss", type=float, default=40, help="not dark by then: missed the portal")
+    ap.add_argument("--after-lit", type=float, default=0,
+                    help="once the level shows, a shot every 2 s for this long (after-NNN.png; default 0: none)")
     ap.add_argument("--timeout", type=int, default=24, help="playgame's session timeout, minutes")
     ap.add_argument("--ref", help="boot screen templates (default build/smoke-ref, this tree's or the main one's)")
     ap.add_argument("game_args", nargs="*", help="after --: the game's arguments (playgame start -- ARGS)")
