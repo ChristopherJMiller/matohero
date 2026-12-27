@@ -386,7 +386,7 @@ void MainLevelLoop() {
 
     Game.QuitLevelNow = 0;
     if (DAT_0063a2cc != NULL) {
-        *(int *)CAM_AT(DAT_0063a2cc, 0x1d0) = 1;
+        ((Camera *)DAT_0063a2cc)->Enabled = 1;
     }
     NuVideoSetSwapMode(NUVIDEO_SWAPMODE_ROLLING2FRAMES);
     NuEmptyFolded();

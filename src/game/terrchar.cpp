@@ -976,7 +976,7 @@ void TerrainCharacter::Move(VuVec *EdgeNormals, float *EdgeHitTimers) {
 
         terr_pos = (MTXPOS(Mtx).*pAdd)(TargetMove);
         if (pp == NULL && Player != NULL) {
-            PlayerCreature = (Creature *)((char *)Player + 0x10);
+            PlayerCreature = FPSPLAYER_CREATURE(Player);
         } else {
             PlayerCreature = NULL;
         }

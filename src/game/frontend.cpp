@@ -7,7 +7,7 @@
 #include "charsys/charbase.h"
 #include "target.h"
 #include "soundmgr.h"
-
+#include "gameai.h"
 extern "C" {
 #include "folded.h"
 #include "nutex.h"
@@ -68,7 +68,7 @@ extern int Func_49f8d0(char *File, NUFPCOMJMP *Table);
 extern NAMEID ColourList[];
 /* The front end (PS2: TheFrontEnd; the placeholder is typed int *). */
 /* The game's AI system's message system (PS2: TheGameAI->MessageSys). */
-#define AIMESSAGES (*(AIMESSAGESYS_s **)GAI_AT(DAT_0064dc80, 0x1564))
+#define AIMESSAGES (((GameAI *)DAT_0064dc80)->aimessagesys)
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
 /* The beach cutscene the cheat menu forces (PS2: FORCEBEACHCUT). */
 // GLOBAL: BIONICLE 0x6006a8
@@ -2335,7 +2335,7 @@ void CShopRoom::ProcessShelfMove(gamepad_s *GamePad) {
 
     if (TopShelfCut->is_playing || MidShelfCut->is_playing || BotShelfCut->is_playing) {
         // STRING: BIONICLE 0x5cac78
-        PlaySfx("Shop_Conv", (NUVEC *)((char *)TheFrontEnd + 0x3000));
+        PlaySfx("Shop_Conv", (NUVEC *)&TheFrontEnd->ForceCameraMtx.m[3][0]);
     }
     for (Row = 0; Row < 3; Row++) {
         switch (Row) {

@@ -808,17 +808,9 @@ static void (EdStringControl::*const bh_keep_GetVal)(char *, int) __attribute__(
 static void (EdStringControl::*const bh_keep_SetVal)(char *) __attribute__((used)) = &EdStringControl::SetVal;
 #endif
 
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
-#include <stdio.h>
-#include <stdlib.h>
-/* game/gamesys.h's LEVED_AT: the level editor's fields other files reach by cl's offsets */
-char *bh_leveditor_at(char *p, int off) {
-    LevelEditor *e = (LevelEditor *)p;
-
-    if (off == 0x60) {
-        return (char *)&e->Scene;
-    }
-    fprintf(stderr, "bh-port: %s: no member mapped at cl's offset 0x%x\n", __func__, off);
-    abort();
+#ifdef __clang__
+/* game/gamesys.h's GS_LEVED_SCENE: the editor's scene, which game/lev.cpp sets */
+NUGSCN **bh_leveditor_scene(void) {
+    return &theLevelEditor.Scene;
 }
 #endif

@@ -90,8 +90,8 @@ float GetAIMessage(void *sys, char *name, void *message);
 int NuAtan2D(float dx, float dy);
 float NuFsqrt(float f);
 }
-#define AISYS (*(void **)GAI_AT(DAT_0064dc80, 0x1564))
-
+#define AISYS ((void *)((GameAI *)DAT_0064dc80)->aimessagesys)
+#include "gameai.h"
 /* GetGoldPrice's price and its step (initialised statics). */
 // GLOBAL: BIONICLE 0x6059a4
 static float GoldPrice = 650.0f;
@@ -974,7 +974,7 @@ void FPSPlayer::ResetToCheckpoint(char *Name, int KeepMasks) {
     int Indx;
 
     for (i = 0; i < DAT_006517c0->NumCheckpoints; i++) {
-        if (NuStrICmp(Name, *(char **)((char *)DAT_006517c0->CheckpointData[i].Bounds + 0x28)) == 0) {
+        if (NuStrICmp(Name, DAT_006517c0->CheckpointData[i].Bounds->Name) == 0) {
             Indx = i;
             if (Indx == -1) {
                 Indx = DAT_006517c0->GetBestCheckpointId();
@@ -3143,7 +3143,7 @@ void FPSPlayer::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         AngX = (short)NuAtan2D(-TerrMtx().m[2][1], NuFsqrt(TerrMtx().m[2][2] * TerrMtx().m[2][2] + TerrMtx().m[2][0] * TerrMtx().m[2][0]));
         LookFloorAngX = AngX;
     }
-    TerrChar()->Initialise((Creature *)((char *)this + 0x10), 40.0f, 0.8f, 1.0f, 0);
+    TerrChar()->Initialise(FPSPLAYER_CREATURE(this), 40.0f, 0.8f, 1.0f, 0);
     TerrChar()->Activate();
     TargetTimer = 0.0f;
     TargetScale = 0.0f;
@@ -3444,7 +3444,7 @@ void FaceInfo::Process(gamepad_s *GPad) {
     Char = Parent->GetCharacterFromSlot(Slot);
     Active = 0;
     if (Char != 0 && TheDownloadManager != 0 && TheDownloadManager->Face.CurrentAttrib[Slot] != 0 &&
-        TheDownloadManager->Face.CurrentAttrib[Slot] == (FACEATTRIB *)((char *)Char + 0x260) &&
+        TheDownloadManager->Face.CurrentAttrib[Slot] == &Char->FaceAttrib &&
         TheDownloadManager->Face.CharInst[Slot] != 0) {
         Active = 1;
     }
@@ -4077,7 +4077,7 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
                 if (NumValidPoints < 3) {
                     float MaxDist = 6.5f;
                     float Dist;
-                    VuVecAddScale(&Start, &GetPos(), (VuVec *)((char *)this + 0x600), 1.5f);
+                    VuVecAddScale(&Start, &GetPos(), &FPSPLAYER_TERRCHAR(this)->Upwards, 1.5f);
                     SceneMgr->RayCast(Start, *(VuVec *)&TerrMtx().m[2][0], MaxDist, 6, 0);
                     if (DrawAutoLook != 0) {
                         VuVecAddScale(&Temp, &Start, (VuVec *)&TerrMtx().m[2][0], MaxDist);

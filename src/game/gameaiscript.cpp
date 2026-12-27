@@ -64,8 +64,8 @@ extern int *DAT_0064dc44; /* the front end, typed int * by its placeholder */
 #define DrawDebugSphere3 ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
 
 /* The game's AI object (the owner of the AISYS and the message system). */
-#define GAMEAI_AISYS(g) (*(AISYS **)((g) + 0x10))
-#define GAMEAI_MSGSYS(g) (*(AIMESSAGESYS **)((g) + 0x1564))
+#define GAMEAI_AISYS(g) (((GameAI *)(g))->aisys)
+#define GAMEAI_MSGSYS(g) (((GameAI *)(g))->aimessagesys)
 
 typedef char OffsetCheck1[BH_LAYOUT32(offsetof(LevelManager, NumContextMove) == 0x92c) ? 1 : -1];
 typedef char OffsetCheck2[BH_LAYOUT32(offsetof(LevelManager, CurrentContextMoveArea) == 0x934) ? 1 : -1];
@@ -125,11 +125,11 @@ extern float AIFloat_6009e8;
 #define TERRCHAR(cr) CREATURE_TERRCHAR(cr)
 #define PLAYER_TERRCHAR(p) FPSPLAYER_TERRCHAR(p)
 #define TC_ROW(tc, n) (*(VuVec *)(tc)->Mtx.m[n])
-/* The API object inside a creature (PS2: Creature::apiobj). */
-#define CREATURE_APIOBJ(cr) ((APIOBJECT *)((char *)(cr) + 0x28))
+/* The API object inside a creature (PS2: Creature::apiobj): creature.h's CREATURE_APIOBJ (the member in the
+ * port builds, cl's + 0x28 under cl). */
 typedef char OffsetCheck9[BH_LAYOUT32(offsetof(APIOBJECT, dead) == 0x6a) ? 1 : -1];
-/* The AI packet inside a creature (PS2: Creature::ai). */
-#define CREATURE_AI(cr) ((AIPACKET *)((char *)(cr) + 0xa8))
+/* The AI packet inside a creature (PS2: Creature::ai): creature.h's CREATURE_AI (the member in the port builds,
+ * cl's + 0xa8 under cl). */
 typedef char OffsetCheck7[BH_LAYOUT32(offsetof(AIPACKET, pathinfo) == 0x144) ? 1 : -1];
 typedef char OffsetCheck8[BH_LAYOUT32(offsetof(AIPACKET, pathpos) == 0x15c) ? 1 : -1];
 
@@ -320,7 +320,7 @@ static float Condition_PlayerIsOpponent(AISYS *aisys, AISCRIPTPROCESS *processor
     Creature *cr;
 
     if (ai != NULL && ai->apiobj != NULL && (cr = AI_CREATURE(ai)) != NULL) {
-        if (cr->Opponent == (DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL)) {
+        if (cr->Opponent == (DAT_00652cbc != NULL ? FPSPLAYER_CREATURE(DAT_00652cbc) : NULL)) {
             return 1.0f;
         }
     }
@@ -334,7 +334,7 @@ static float Condition_MovingBeyondOpponent(AISYS *aisys, AISCRIPTPROCESS *proce
     VuVec vMoveDir;
 
     if (ai != NULL && ai->apiobj != NULL && (ch = AI_CREATURE(ai)) != NULL && ch->Opponent != NULL) {
-        NuVecSub((NUVEC *)&vToOpponent, (NUVEC *)((char *)ch->Opponent + 0x3c), &ai->apiobj->pos);
+        NuVecSub((NUVEC *)&vToOpponent, &ch->Opponent->ApiPos, &ai->apiobj->pos);
         vMoveDir = -*(VuVec *)CREATURE_TERRCHAR(ch)->Mtx.m[2];
         if (vToOpponent.x * vMoveDir.x + vMoveDir.y * vToOpponent.y + vToOpponent.z * vMoveDir.z < 0.0f) {
             return 1.0f;
@@ -1513,7 +1513,7 @@ GAMEACT(SetCreatureState) {
         }
         if (Name != NULL && State != NULL && (cr = theCreatureManager->FindNamedCreature(Name)) != NULL) {
             if (AIScriptSetBaseScriptStateByName(&((AIPACKET *)&cr->ai_base_aiscript)->processor, State) != 0) {
-                AIScriptProcess(GAMEAI_AISYS(DAT_0064dc80), (APIOBJECT *)((char *)cr + 0x28),
+                AIScriptProcess(GAMEAI_AISYS(DAT_0064dc80), CREATURE_APIOBJ(cr),
                                 (AIPACKET *)&cr->ai_base_aiscript, &((AIPACKET *)&cr->ai_base_aiscript)->processor,
                                 FRAMETIME);
             }
@@ -6403,7 +6403,7 @@ GAMEACT(RoodakaMove) {
         VuVec vLeft;
         VuVec vRight;
 
-        VuVec vPlayerPos = ((Creature *)((char *)DAT_00652cbc + 0x10))->GetFootPos();
+        VuVec vPlayerPos = (FPSPLAYER_CREATURE(DAT_00652cbc))->GetFootPos();
         fSplinePos = FindBestSplineKVal3d(SPLINE, &vCurrentPos);
         FindBestSplinePoint(SPLINE, fSplinePos, &vCurrentPos, 0);
         DrawDebugSphere3(&vCurrentPos, 1.0f, 0xff, 0, 2, 2500.0f);
@@ -6423,7 +6423,7 @@ GAMEACT(RoodakaMove) {
             cr->CPad.strafe = 1;
         }
     }
-    ai->facepos = (NUVEC *)((char *)DAT_00652cbc + 0x4c);
+    ai->facepos = &DAT_00652cbc->ApiPos;
     return 0;
 }
 #undef SPLINE
@@ -6503,7 +6503,7 @@ GAMEACT(StrafeAttack) {
         return 0;
     }
     VuVec pos = cr->GetFootPos();
-    VuVec junk = ((Creature *)((char *)DAT_00652cbc + 0x10))->GetFootPos();
+    VuVec junk = (FPSPLAYER_CREATURE(DAT_00652cbc))->GetFootPos();
     processor->action_data4 = FindBestSplineKVal3d(spline, &pos);
     FindBestSplinePoint(spline, processor->action_data4, &pos, 0);
     DrawDebugSphere3(&pos, 1.0f, -1, 0, 2, 2500.0f);
@@ -6532,7 +6532,7 @@ GAMEACT(StrafeAttack) {
         cr->CPad.strafe = 1;
         DrawDebugSphere3(&p0, 1.0f, 0xff0000ff, 0, 2, 2500.0f);
     }
-    ai->facepos = (NUVEC *)((char *)DAT_00652cbc + 0x4c);
+    ai->facepos = &DAT_00652cbc->ApiPos;
     sprintf(buf, "once");
     if (fire) {
         switch (StrafeAttackType) {

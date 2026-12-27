@@ -15,7 +15,7 @@ extern "C" {
 #include "profile.h"
 #include "frontend.h"
 #include "gui/guimaker/guimaker.h"
-
+#include "gameai.h"
 /* game/help.cpp (PC 0x464c60-0x467180; PS2: Bionicle.ps2/help.cpp). */
 
 extern "C" int sprintf(char *buffer, const char *format, ...);
@@ -34,7 +34,7 @@ extern Profile TheProfile;
 extern int *DAT_0064dc44;
 extern char *DAT_0064dc80;
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
-#define AISYS (*(void **)GAI_AT(DAT_0064dc80, 0x1564))
+#define AISYS ((void *)((GameAI *)DAT_0064dc80)->aimessagesys)
 extern "C" void *CheckAIMessage(void *sys, char *name, void *message);
 
 // GLOBAL: BIONICLE 0x6509b8

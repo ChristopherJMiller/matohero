@@ -19,8 +19,16 @@ extern "C" {
 
 struct TerrainCharacter;
 #ifdef __clang__
-/* The port builds hold the TerrainCharacter itself (TerrCharMem below). */
+/* The port builds hold the TerrainCharacter itself (TerrCharMem below), and the AI's APIOBJECT and
+ * AIPACKET (apiobj, ai). */
 #include "terrchartype.h"
+#include "ai/aisys/aiobj.h"
+/* A member of Creature's placed on FIELD of TYPE, or at OFF, in the union it is in (each in a struct of its
+ * own, after that many bytes). */
+#define BH_CREATURE_AT(TYPE, FIELD, DECL) BH_CREATURE_AT_OFF(__builtin_offsetof(TYPE, FIELD), DECL)
+#define BH_CREATURE_AT_OFF(OFF, DECL) struct { char BH_CREATURE_CAT(bh_at_, __LINE__)[OFF]; DECL; }
+#define BH_CREATURE_CAT(a, b) BH_CREATURE_CAT2(a, b)
+#define BH_CREATURE_CAT2(a, b) a##b
 #endif
 struct rtldata_s;
 typedef rtldata_s RTLDATA;
@@ -31,6 +39,7 @@ struct BIOSPLINE; /* in support.h */
 struct creaturedata_s; /* in lev.h */
 struct AISYS_s;
 struct AIPACKET_s;
+struct APIOBJECT_s;
 struct AIPATHINFO_s;
 struct AIGROUP_s;
 
@@ -290,6 +299,83 @@ struct Creature {
     char pad_014[4];
     /* 0x018 */ unsigned __int64 m_KnowsAbout;
     /* 0x020 */ creaturedata_s *cdata;
+#ifdef __clang__
+    /* The port builds hold cl's APIOBJECT and AIPACKET as the types themselves (docs/64bit.md 5, step 8), as
+     * the PS2 does (apiobj, ai): their fields follow the pointer width. The names cl's layout gives them below
+     * are placed on the same fields (BH_CREATURE_AT; cl's offsets in the comments, and on i686, which the checks
+     * below hold). cl's declarations are in the #else. */
+    char pad_024[4];
+    /* 0x028 */ union {
+        APIOBJECT apiobj;
+        BH_CREATURE_AT(APIOBJECT, objptr, Creature *ApiOwner); /* 0x030 */
+        BH_CREATURE_AT(APIOBJECT, ai, void *ApiAi); /* 0x034 */
+        BH_CREATURE_AT(APIOBJECT, RADIUS, float ApiRadius); /* 0x038 */
+        BH_CREATURE_AT(APIOBJECT, pos, NUVEC ApiPos); /* 0x03c */
+        BH_CREATURE_AT(APIOBJECT, min, NUVEC ApiMin); /* 0x048 */
+        BH_CREATURE_AT(APIOBJECT, max, NUVEC ApiMax); /* 0x054 */
+        BH_CREATURE_AT(APIOBJECT, stuck_time, float StuckTime); /* 0x06c */
+        BH_CREATURE_AT(APIOBJECT, flags, unsigned int ApiFlags0); /* 0x070 */
+        BH_CREATURE_AT_OFF(__builtin_offsetof(APIOBJECT, flags) + sizeof(unsigned int), unsigned int ApiFlags); /* 0x074 */
+        BH_CREATURE_AT(APIOBJECT, viewdistance, float ApiViewDistance); /* 0x07c */
+        BH_CREATURE_AT(APIOBJECT, heardistance, float ApiHearDistance); /* 0x080 */
+        BH_CREATURE_AT(APIOBJECT, maxviewheight, float ApiMaxViewHeight); /* 0x084 */
+        BH_CREATURE_AT(APIOBJECT, minviewheight, float ApiMinViewHeight); /* 0x088 */
+        BH_CREATURE_AT(APIOBJECT, yrot, short ApiAngY); /* 0x08c */
+        BH_CREATURE_AT(APIOBJECT, player_id, unsigned char ApiType); /* 0x090 */
+        BH_CREATURE_AT(APIOBJECT, ground, char ApiGround); /* 0x091 */
+        BH_CREATURE_AT(APIOBJECT, dead, char ApiDead); /* 0x092 */
+        BH_CREATURE_AT(APIOBJECT, objid, unsigned char ApiId); /* 0x093 */
+        BH_CREATURE_AT(APIOBJECT, push_priority, unsigned short ApiPushPriority); /* 0x094 */
+        BH_CREATURE_AT(APIOBJECT, priority_pushed_by, short ApiAngZ); /* 0x096 */
+    };
+    /* 0x0a8 */ union {
+        AIPACKET ai;
+        void *ai_base_aiscript; /* 0x0a8 */
+        BH_CREATURE_AT(AIPACKET, processor.aiscript, char *ai_aiscript); /* 0x0ac */
+        BH_CREATURE_AT(AIPACKET, processor.aistate, struct AISTATE_s *ai_aistate); /* 0x0b0 */
+        BH_CREATURE_AT(AIPACKET, processor.aiactionlnk, struct nulistlnk_s *ai_aiactionlnk); /* 0x0b4 */
+        BH_CREATURE_AT(AIPACKET, processor.scriptparams, float ai_scriptparams[4]); /* 0x0bc */
+        BH_CREATURE_AT(AIPACKET, processor.action_pos, NUVEC ai_action_pos); /* 0x120 */
+        BH_CREATURE_AT(AIPACKET, apiobj, void *ai_apiobj); /* 0x158 */
+        BH_CREATURE_AT(AIPACKET, nearest_opponent, void *ai_nearest_opponent); /* 0x15c */
+        BH_CREATURE_AT(AIPACKET, nearest_opponent_range, float ai_nearest_opponent_range); /* 0x160 */
+        BH_CREATURE_AT(AIPACKET, working_nearest_opponent, void *ai_working_nearest_opponent); /* 0x164 */
+        BH_CREATURE_AT(AIPACKET, working_nearest_opponent_range, float ai_working_nearest_opponent_range); /* 0x168 */
+        BH_CREATURE_AT(AIPACKET, opponent, void *ai_opponent); /* 0x16c */
+        BH_CREATURE_AT(AIPACKET, opponent_rng, float ai_opponent_rng); /* 0x170 */
+        BH_CREATURE_AT(AIPACKET, working_opponent, void *ai_working_opponent); /* 0x174 */
+        BH_CREATURE_AT(AIPACKET, working_opponent_rng, float ai_working_opponent_rng); /* 0x178 */
+        BH_CREATURE_AT(AIPACKET, knows_about, unsigned __int64 ai_knows_about); /* 0x180 */
+        BH_CREATURE_AT(AIPACKET, goalp, NUVEC ai_goalp); /* 0x188 */
+        BH_CREATURE_AT(AIPACKET, goalr, float ai_goalr); /* 0x194 */
+        BH_CREATURE_AT(AIPACKET, movep, NUVEC ai_movep); /* 0x198 */
+        BH_CREATURE_AT(AIPACKET, mover, float ai_mover); /* 0x1a4 */
+        BH_CREATURE_AT(AIPACKET, insidenodeix, short ai_insidenodeix); /* 0x1a8 */
+        BH_CREATURE_AT(AIPACKET, typemask, unsigned __int64 ai_typemask); /* 0x1b0 */
+        BH_CREATURE_AT(AIPACKET, creatdataix, unsigned char AiIndex); /* 0x1b8 */
+        BH_CREATURE_AT(AIPACKET, jumpmode, unsigned char ai_x1b9); /* 0x1b9 */
+        BH_CREATURE_AT(AIPACKET, current_route, unsigned char ai_current_route); /* 0x1bc */
+        BH_CREATURE_AT(AIPACKET, next_route, unsigned char ai_next_route); /* 0x1bd */
+        BH_CREATURE_AT(AIPACKET, state, unsigned char ai_state); /* 0x1be */
+        BH_CREATURE_AT(AIPACKET, speed, unsigned char ai_x1bf); /* 0x1bf */
+        BH_CREATURE_AT(AIPACKET, group, AIGROUP_s *ai_group); /* 0x1d0 */
+        BH_CREATURE_AT(AIPACKET, groupix, unsigned char ai_groupix); /* 0x1d4 */
+        BH_CREATURE_AT(AIPACKET, column, unsigned char ai_formx); /* 0x1d5 */
+        BH_CREATURE_AT(AIPACKET, row, unsigned char ai_formz); /* 0x1d6 */
+        BH_CREATURE_AT(AIPACKET, area, void *ai_area); /* 0x1d8 */
+        BH_CREATURE_AT(AIPACKET, locator, void *ai_locator); /* 0x1dc */
+        BH_CREATURE_AT(AIPACKET, aipos, NUVEC AiLocatorPos); /* 0x1e0 */
+        BH_CREATURE_AT(AIPACKET, pathinfo, bh_intptr_t ai_pathinfo[sizeof(AIPATHINFO) / sizeof(bh_intptr_t)]); /* 0x1ec */
+        BH_CREATURE_AT(AIPACKET, pathpos, NUVEC ai_pathpos); /* 0x204 */
+        BH_CREATURE_AT(AIPACKET, jumptonode, char *ai_x218); /* 0x218 */
+        BH_CREATURE_AT(AIPACKET, antinode_timer, int ai_x220); /* 0x220 */
+        BH_CREATURE_AT(AIPACKET, respawn_locator, void *ai_respawn_locator); /* 0x244 */
+        BH_CREATURE_AT(AIPACKET, facepos, NUVEC *ai_facepos); /* 0x274 */
+        BH_CREATURE_AT_OFF(__builtin_offsetof(AIPACKET, facepos) + sizeof(NUVEC *), unsigned int ai_flags); /* 0x278 */
+        BH_CREATURE_AT(AIPACKET, capabilities, int ai_abilities); /* 0x284 */
+        BH_CREATURE_AT(AIPACKET, n_times_spawned, int ai_n_times_spawned); /* 0x28c */
+    };
+#else
     char pad_024[0x30 - 0x24];
     /* 0x030 */ Creature *ApiOwner;
     /* 0x034 */ void *ApiAi; /* the APIOBJECT's AI packet (AIPACKET *, at 0xa8 in the creature) */
@@ -376,6 +462,7 @@ struct Creature {
     char pad_288[0x4];
     /* 0x28c */ int ai_n_times_spawned; /* ai.n_times_spawned */
     char pad_290[0x2a0 - 0x290];
+#endif
     /* 0x2a0 */ char AiLocatorMem[0x3c]; /* AILOCATOR (PS2: ailocator) */
     /* 0x2dc */ void *aispline; /* BIOSPLINE * */
     /* 0x2e0 */ char RtlDataMem[0x144]; /* RTLDATA (PS2: rtl) */
@@ -735,6 +822,16 @@ struct Creature {
     int NidhikiProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet);
 };
 
+/* A creature's AI object (APIOBJECT, the PS2's apiobj) and AI packet (AIPACKET, ai), as pointers: the members in
+ * the port builds, cl's offsets (0x28, 0xa8) as the original reaches them. */
+#ifdef __clang__
+#define CREATURE_APIOBJ(cr) (&(cr)->apiobj)
+#define CREATURE_AI(cr) (&(cr)->ai)
+#else
+#define CREATURE_APIOBJ(cr) ((APIOBJECT_s *)((char *)(cr) + 0x28))
+#define CREATURE_AI(cr) ((AIPACKET_s *)((char *)(cr) + 0xa8))
+#endif
+
 /* A creature's TerrainCharacter (a pointer), and its position as a VuVec pointer: the type itself in the
  * port builds, cl's char array cast as the original does. */
 #ifdef __clang__
@@ -762,6 +859,74 @@ typedef char CreatureCheck_pathpos[BH_LAYOUT32((int)&((Creature *)0)->ai_pathpos
 /* Checks of fields named for the 64-bit port (docs/64bit.md 3.2), for the clang builds only: under cl 7.1 a
  * new typedef here changed MapRoomStuff::Initialise (frontend.cpp: two loads in the other order). */
 typedef char CreatureCheck_action_pos[BH_LAYOUT32((int)&((Creature *)0)->ai_action_pos == 0x120) ? 1 : -1];
+/* The AI object and packet and the names on their fields (cl's offsets; they hold on i686). */
+typedef char CreatureCheck_apiobj[BH_LAYOUT32((int)&((Creature *)0)->apiobj == 0x28) ? 1 : -1];
+typedef char CreatureCheck_ai[BH_LAYOUT32((int)&((Creature *)0)->ai == 0xa8) ? 1 : -1];
+typedef char CreatureCheck_AiLocatorMem[BH_LAYOUT32((int)&((Creature *)0)->AiLocatorMem == 0x2a0) ? 1 : -1];
+typedef char CreatureCheck_ApiOwner[BH_LAYOUT32((int)&((Creature *)0)->ApiOwner == 0x30) ? 1 : -1];
+typedef char CreatureCheck_ApiAi[BH_LAYOUT32((int)&((Creature *)0)->ApiAi == 0x34) ? 1 : -1];
+typedef char CreatureCheck_ApiRadius[BH_LAYOUT32((int)&((Creature *)0)->ApiRadius == 0x38) ? 1 : -1];
+typedef char CreatureCheck_ApiPos[BH_LAYOUT32((int)&((Creature *)0)->ApiPos == 0x3c) ? 1 : -1];
+typedef char CreatureCheck_ApiMin[BH_LAYOUT32((int)&((Creature *)0)->ApiMin == 0x48) ? 1 : -1];
+typedef char CreatureCheck_ApiMax[BH_LAYOUT32((int)&((Creature *)0)->ApiMax == 0x54) ? 1 : -1];
+typedef char CreatureCheck_StuckTime[BH_LAYOUT32((int)&((Creature *)0)->StuckTime == 0x6c) ? 1 : -1];
+typedef char CreatureCheck_ApiFlags0[BH_LAYOUT32((int)&((Creature *)0)->ApiFlags0 == 0x70) ? 1 : -1];
+typedef char CreatureCheck_ApiFlags[BH_LAYOUT32((int)&((Creature *)0)->ApiFlags == 0x74) ? 1 : -1];
+typedef char CreatureCheck_ApiViewDistance[BH_LAYOUT32((int)&((Creature *)0)->ApiViewDistance == 0x7c) ? 1 : -1];
+typedef char CreatureCheck_ApiHearDistance[BH_LAYOUT32((int)&((Creature *)0)->ApiHearDistance == 0x80) ? 1 : -1];
+typedef char CreatureCheck_ApiMaxViewHeight[BH_LAYOUT32((int)&((Creature *)0)->ApiMaxViewHeight == 0x84) ? 1 : -1];
+typedef char CreatureCheck_ApiMinViewHeight[BH_LAYOUT32((int)&((Creature *)0)->ApiMinViewHeight == 0x88) ? 1 : -1];
+typedef char CreatureCheck_ApiAngY[BH_LAYOUT32((int)&((Creature *)0)->ApiAngY == 0x8c) ? 1 : -1];
+typedef char CreatureCheck_ApiType[BH_LAYOUT32((int)&((Creature *)0)->ApiType == 0x90) ? 1 : -1];
+typedef char CreatureCheck_ApiGround[BH_LAYOUT32((int)&((Creature *)0)->ApiGround == 0x91) ? 1 : -1];
+typedef char CreatureCheck_ApiDead[BH_LAYOUT32((int)&((Creature *)0)->ApiDead == 0x92) ? 1 : -1];
+typedef char CreatureCheck_ApiId[BH_LAYOUT32((int)&((Creature *)0)->ApiId == 0x93) ? 1 : -1];
+typedef char CreatureCheck_ApiPushPriority[BH_LAYOUT32((int)&((Creature *)0)->ApiPushPriority == 0x94) ? 1 : -1];
+typedef char CreatureCheck_ApiAngZ[BH_LAYOUT32((int)&((Creature *)0)->ApiAngZ == 0x96) ? 1 : -1];
+typedef char CreatureCheck_ai_base_aiscript[BH_LAYOUT32((int)&((Creature *)0)->ai_base_aiscript == 0xa8) ? 1 : -1];
+typedef char CreatureCheck_ai_aiscript[BH_LAYOUT32((int)&((Creature *)0)->ai_aiscript == 0xac) ? 1 : -1];
+typedef char CreatureCheck_ai_aistate[BH_LAYOUT32((int)&((Creature *)0)->ai_aistate == 0xb0) ? 1 : -1];
+typedef char CreatureCheck_ai_aiactionlnk[BH_LAYOUT32((int)&((Creature *)0)->ai_aiactionlnk == 0xb4) ? 1 : -1];
+typedef char CreatureCheck_ai_scriptparams[BH_LAYOUT32((int)&((Creature *)0)->ai_scriptparams == 0xbc) ? 1 : -1];
+typedef char CreatureCheck_ai_action_pos[BH_LAYOUT32((int)&((Creature *)0)->ai_action_pos == 0x120) ? 1 : -1];
+typedef char CreatureCheck_ai_apiobj[BH_LAYOUT32((int)&((Creature *)0)->ai_apiobj == 0x158) ? 1 : -1];
+typedef char CreatureCheck_ai_nearest_opponent[BH_LAYOUT32((int)&((Creature *)0)->ai_nearest_opponent == 0x15c) ? 1 : -1];
+typedef char CreatureCheck_ai_nearest_opponent_range[BH_LAYOUT32((int)&((Creature *)0)->ai_nearest_opponent_range == 0x160) ? 1 : -1];
+typedef char CreatureCheck_ai_working_nearest_opponent[BH_LAYOUT32((int)&((Creature *)0)->ai_working_nearest_opponent == 0x164) ? 1 : -1];
+typedef char CreatureCheck_ai_working_nearest_opponent_range[BH_LAYOUT32((int)&((Creature *)0)->ai_working_nearest_opponent_range == 0x168) ? 1 : -1];
+typedef char CreatureCheck_ai_opponent[BH_LAYOUT32((int)&((Creature *)0)->ai_opponent == 0x16c) ? 1 : -1];
+typedef char CreatureCheck_ai_opponent_rng[BH_LAYOUT32((int)&((Creature *)0)->ai_opponent_rng == 0x170) ? 1 : -1];
+typedef char CreatureCheck_ai_working_opponent[BH_LAYOUT32((int)&((Creature *)0)->ai_working_opponent == 0x174) ? 1 : -1];
+typedef char CreatureCheck_ai_working_opponent_rng[BH_LAYOUT32((int)&((Creature *)0)->ai_working_opponent_rng == 0x178) ? 1 : -1];
+typedef char CreatureCheck_ai_knows_about[BH_LAYOUT32((int)&((Creature *)0)->ai_knows_about == 0x180) ? 1 : -1];
+typedef char CreatureCheck_ai_goalp[BH_LAYOUT32((int)&((Creature *)0)->ai_goalp == 0x188) ? 1 : -1];
+typedef char CreatureCheck_ai_goalr[BH_LAYOUT32((int)&((Creature *)0)->ai_goalr == 0x194) ? 1 : -1];
+typedef char CreatureCheck_ai_movep[BH_LAYOUT32((int)&((Creature *)0)->ai_movep == 0x198) ? 1 : -1];
+typedef char CreatureCheck_ai_mover[BH_LAYOUT32((int)&((Creature *)0)->ai_mover == 0x1a4) ? 1 : -1];
+typedef char CreatureCheck_ai_insidenodeix[BH_LAYOUT32((int)&((Creature *)0)->ai_insidenodeix == 0x1a8) ? 1 : -1];
+typedef char CreatureCheck_ai_typemask[BH_LAYOUT32((int)&((Creature *)0)->ai_typemask == 0x1b0) ? 1 : -1];
+typedef char CreatureCheck_AiIndex[BH_LAYOUT32((int)&((Creature *)0)->AiIndex == 0x1b8) ? 1 : -1];
+typedef char CreatureCheck_ai_x1b9[BH_LAYOUT32((int)&((Creature *)0)->ai_x1b9 == 0x1b9) ? 1 : -1];
+typedef char CreatureCheck_ai_current_route[BH_LAYOUT32((int)&((Creature *)0)->ai_current_route == 0x1bc) ? 1 : -1];
+typedef char CreatureCheck_ai_next_route[BH_LAYOUT32((int)&((Creature *)0)->ai_next_route == 0x1bd) ? 1 : -1];
+typedef char CreatureCheck_ai_state[BH_LAYOUT32((int)&((Creature *)0)->ai_state == 0x1be) ? 1 : -1];
+typedef char CreatureCheck_ai_x1bf[BH_LAYOUT32((int)&((Creature *)0)->ai_x1bf == 0x1bf) ? 1 : -1];
+typedef char CreatureCheck_ai_group[BH_LAYOUT32((int)&((Creature *)0)->ai_group == 0x1d0) ? 1 : -1];
+typedef char CreatureCheck_ai_groupix[BH_LAYOUT32((int)&((Creature *)0)->ai_groupix == 0x1d4) ? 1 : -1];
+typedef char CreatureCheck_ai_formx[BH_LAYOUT32((int)&((Creature *)0)->ai_formx == 0x1d5) ? 1 : -1];
+typedef char CreatureCheck_ai_formz[BH_LAYOUT32((int)&((Creature *)0)->ai_formz == 0x1d6) ? 1 : -1];
+typedef char CreatureCheck_ai_area[BH_LAYOUT32((int)&((Creature *)0)->ai_area == 0x1d8) ? 1 : -1];
+typedef char CreatureCheck_ai_locator[BH_LAYOUT32((int)&((Creature *)0)->ai_locator == 0x1dc) ? 1 : -1];
+typedef char CreatureCheck_AiLocatorPos[BH_LAYOUT32((int)&((Creature *)0)->AiLocatorPos == 0x1e0) ? 1 : -1];
+typedef char CreatureCheck_ai_pathinfo[BH_LAYOUT32((int)&((Creature *)0)->ai_pathinfo == 0x1ec) ? 1 : -1];
+typedef char CreatureCheck_ai_pathpos[BH_LAYOUT32((int)&((Creature *)0)->ai_pathpos == 0x204) ? 1 : -1];
+typedef char CreatureCheck_ai_x218[BH_LAYOUT32((int)&((Creature *)0)->ai_x218 == 0x218) ? 1 : -1];
+typedef char CreatureCheck_ai_x220[BH_LAYOUT32((int)&((Creature *)0)->ai_x220 == 0x220) ? 1 : -1];
+typedef char CreatureCheck_ai_respawn_locator[BH_LAYOUT32((int)&((Creature *)0)->ai_respawn_locator == 0x244) ? 1 : -1];
+typedef char CreatureCheck_ai_facepos[BH_LAYOUT32((int)&((Creature *)0)->ai_facepos == 0x274) ? 1 : -1];
+typedef char CreatureCheck_ai_flags[BH_LAYOUT32((int)&((Creature *)0)->ai_flags == 0x278) ? 1 : -1];
+typedef char CreatureCheck_ai_abilities[BH_LAYOUT32((int)&((Creature *)0)->ai_abilities == 0x284) ? 1 : -1];
+typedef char CreatureCheck_ai_n_times_spawned[BH_LAYOUT32((int)&((Creature *)0)->ai_n_times_spawned == 0x28c) ? 1 : -1];
 /* The TerrainCharacter and the player's view of it (cl's offsets; they hold on i686). */
 typedef char CreatureCheck_TerrCharMem[BH_LAYOUT32((int)&((Creature *)0)->TerrCharMem == 0x5e0) ? 1 : -1];
 typedef char CreatureCheck_TerrCharMtx[BH_LAYOUT32((int)&((Creature *)0)->TerrCharMem.Mtx == 0x6a0) ? 1 : -1];

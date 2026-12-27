@@ -268,6 +268,10 @@ public:
 };
 
 extern LevelEditor theLevelEditor;
+#ifdef __clang__
+/* cl's offset of the scene, which game/lev.cpp sets (EDITOR_SCENE); it holds on i686. */
+typedef char chk_LevelEditor_Scene[BH_LAYOUT32((int)&((LevelEditor *)0)->Scene == 0x60) ? 1 : -1];
+#endif
 
 /* gameapi/edlevel/edspecial.cpp: the editor's placed special objects (PS2: SpecialInstance,
  * 0x90 bytes: an EditorObject, a StaticPoolAllocator and a list link, then the matrix, the

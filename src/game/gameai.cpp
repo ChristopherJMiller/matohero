@@ -297,7 +297,7 @@ static int GameParamToFloat(AIPACKET *ai, AISCRIPTPROCESS *processor, char *para
 }
 
 /* The API object inside a creature (PS2: Creature::apiobj). */
-#define CREATURE_APIOBJ(cr) ((APIOBJECT *)((char *)(cr) + 0x28))
+/* CREATURE_APIOBJ and CREATURE_AI are creature.h's: the members in the port builds, cl's offsets under cl. */
 extern char *DAT_006c89f4;
 extern float DAT_0069a9e8; /* the frame's time step (not FRAMETIME) */
 
@@ -328,7 +328,7 @@ int MidSpecialMove(AISYS_s *aisys, AIPACKET_s *ai, APIOBJECT_s *apiobj) {
                 }
             }
             if (cr->ApiGround != 0 && CREATURE_APIOBJ(cr)->platform != -1 && DAT_006c89f4 != NULL) {
-                if (NuSpecialGetInstanceix(&((AIPATHNODE *)cr->ai_x218)->platform) == *(short *)(*(char **)(DAT_006c89f4 + 0x68) + CREATURE_APIOBJ(cr)->platform * 0x6c + 0x4a)) {
+                if (NuSpecialGetInstanceix(&((AIPATHNODE *)cr->ai_x218)->platform) == TERR_PLAT_INSTANCE(DAT_006c89f4, CREATURE_APIOBJ(cr)->platform)) {
                     valid = 0;
                 }
             }
@@ -534,8 +534,8 @@ void AiLocatorGroupSys::Reset(AISYS_s *aisys) {
 }
 
 /* The creature's APIOBJECT and AI packet (inside Creature; see gameaiscript.cpp). */
-#define CREATURE_APIOBJ(cr) ((APIOBJECT *)((char *)(cr) + 0x28))
-#define CREATURE_AI(cr) ((AIPACKET *)((char *)(cr) + 0xa8))
+/* CREATURE_APIOBJ and CREATURE_AI are creature.h's: the members in the port builds, cl's offsets under cl. */
+
 
 // FUNCTION: BIONICLE 0x43b7b0
 void AiLocatorGroup::AssignLocator(AISYS_s *aisys, Creature *cr, float min_range, float max_range, int player_range, float off_screen_radius, int los_check, int nofallback) {
@@ -559,7 +559,7 @@ void AiLocatorGroup::AssignLocator(AISYS_s *aisys, Creature *cr, float min_range
         if (player_range != 0) {
             ref = &aisys->player->pos;
         } else {
-            ref = (NUVEC *)((char *)cr + 0x3c);
+            ref = &cr->ApiPos;
         }
         i = 0;
         if (0 < nlocators) {
@@ -625,7 +625,7 @@ void AiLocatorGroup::AssignRandomLocator(AISYS_s *aisys, Creature *cr, float min
             minsqr = min_range * min_range;
         }
         if (player_range == 0 || aisys == NULL || aisys->player == NULL) {
-            ref = (NUVEC *)((char *)cr + 0x3c);
+            ref = &cr->ApiPos;
         } else {
             ref = &aisys->player->pos;
         }
@@ -1031,7 +1031,7 @@ void GameAI::BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
     InitSplinePaths(DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc);
     Game.MemWatchStop();
     if (DAT_00652cbc != NULL) {
-        aisys->player = (APIOBJECT_s *)((char *)DAT_00652cbc + 0x38);
+        aisys->player = CREATURE_APIOBJ(FPSPLAYER_CREATURE(DAT_00652cbc));
     }
 }
 
@@ -1075,7 +1075,7 @@ void GameAI::GameAISysReset(AISYS_s *aisys) {
                 sprintf(name, "Level");
             }
             if (AIScriptFind(aisys, name, 0, 1, 0) != NULL) {
-                AIScriptProcessorInit(aisys, NULL, (AISCRIPTPROCESS *)processors[nprocessors++], NULL, name, NULL, 0, NULL, NULL);
+                AIScriptProcessorInit(aisys, NULL, (AISCRIPTPROCESS *)&processors[nprocessors++], NULL, name, NULL, 0, NULL, NULL);
             }
         }
         AIPathCnxControlSysReset(aipathcnxcontrolsys);
@@ -1104,7 +1104,7 @@ void GameAI::GameAISysStartFrame(AISYS_s *aisys) {
         }
     }
     for (i = 0; i < nprocessors; i++) {
-        AIScriptProcess(aisys, NULL, (AIPACKET *)ai[i], (AISCRIPTPROCESS *)processors[i], FRAMETIME);
+        AIScriptProcess(aisys, NULL, (AIPACKET *)&ai[i], (AISCRIPTPROCESS *)&processors[i], FRAMETIME);
     }
 }
 
@@ -1336,7 +1336,7 @@ void GlobalCharacterRender(NUVEC *p, short roty, int id, int highlight, EDCREATU
  * entry of the sine table (0x360a300), not a global of its own. */
 extern "C" float NuTrigTable[32768];
 #define TERRCHAR(c) (*CREATURE_TERRCHAR(c))
-#define CR_AI(c) ((AIPACKET *)((char *)(c) + 0xa8))
+/* A creature's AI packet: creature.h's CREATURE_AI. */
 
 // FUNCTION: BIONICLE 0x43bd00
 int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
@@ -1499,8 +1499,8 @@ int PreparingForSpecialMove(AIPACKET_s *ai, APIOBJECT_s *apiobj, int ground) {
                 if ((obj_cnx->flags[ai->pathinfo.dir] & 0x200) == 0) {
                     for (checkcr = theCreatureManager->m_Creatures.head; checkcr != NULL; checkcr = checkcr->next) {
                         if ((checkcr->ApiFlags & 1) != 0 && checkcr != cr && (checkcr->ApiFlags & 0x1000) != 0 && checkcr->ApiDead == 0 &&
-                            (CR_AI(checkcr)->pathinfo.cnx != ai->pathinfo.cnx || CR_AI(checkcr)->jumptonode != NULL ||
-                             CR_AI(checkcr)->jumpmode >= ai->jumpmode)) {
+                            (CREATURE_AI(checkcr)->pathinfo.cnx != ai->pathinfo.cnx || CREATURE_AI(checkcr)->jumptonode != NULL ||
+                             CREATURE_AI(checkcr)->jumpmode >= ai->jumpmode)) {
                             r = AISpecialMoveHeightTol + tonode->p.y;
                             if (r < cr->ApiMin.y) {
                                 if (!(r < checkcr->ApiMin.y)) {
@@ -1638,21 +1638,3 @@ GameAI::GameAI() {
     Type = TT_GAMEAI;
     DAT_0064dc80 = (char *)this;
 }
-
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
-#include <stdio.h>
-#include <stdlib.h>
-/* gamesys.h's GAI_AT: the game AI's fields other files reach by cl's offsets */
-char *bh_gameai_at(char *p, int off) {
-    GameAI *g = (GameAI *)p;
-
-    if (off == 0x10) {
-        return (char *)&g->aisys;
-    }
-    if (off == 0x1564) {
-        return (char *)&g->aimessagesys;
-    }
-    fprintf(stderr, "bh-port: %s: no member mapped at cl's offset 0x%x\n", __func__, off);
-    abort();
-}
-#endif

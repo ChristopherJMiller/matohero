@@ -144,7 +144,7 @@ static void DrawLine_Now(VuVec *P0, VuVec *P1, int Colour, int DrawRegardless, i
             NuRndr3dLine(P0->x, P0->y, P0->z, P1->x, P1->y, P1->z, Colour);
         }
         if ((View & 1) != 0 && DAT_0063a2cc != NULL) {
-            NUMTX *CamMtx = (NUMTX *)CAM_AT(DAT_0063a2cc, 0xd0);
+            NUMTX *CamMtx = (NUMTX *)&((Camera *)DAT_0063a2cc)->InterestMtx2D;
             if (CamMtx != NULL) {
                 NUVEC A;
                 NUVEC B;
@@ -229,7 +229,7 @@ static void DrawSphere_Now(VuVec *pos, float radius, float y_scale, int Colour, 
 
 // FUNCTION: BIONICLE 0x4237e0
 void DbugCamera::GrabCameraPosition() {
-    VuVec *vIn = (VuVec *)CAM_AT(DAT_0063a2cc, 0x140);
+    VuVec *vIn = (VuVec *)&((Camera *)DAT_0063a2cc)->CamDrawMtx.m[3][0];
     float z = vIn->z;
     float y = vIn->y;
     float x = vIn->x;
@@ -248,7 +248,7 @@ DbugCamera2::DbugCamera2() : BaseCamera(NULL, NULL) {
 
 // FUNCTION: BIONICLE 0x423850
 void DbugCamera2::GrabCameraPosition() {
-    edCamPos = *(NUVEC *)CAM_AT(DAT_0063a2cc, 0x140);
+    edCamPos = *(NUVEC *)&((Camera *)DAT_0063a2cc)->CamDrawMtx.m[3][0];
     edcamSetPos(&edCamPos);
 }
 
@@ -432,7 +432,7 @@ static __forceinline void DrawLineI(VuVec *P0, VuVec *P1, int Colour, int View, 
             NuRndr3dLine(P0->x, P0->y, P0->z, P1->x, P1->y, P1->z, Colour);
         }
         if ((View & 1) != 0 && DAT_0063a2cc != NULL) {
-            NUMTX *CamMtx = (NUMTX *)CAM_AT(DAT_0063a2cc, 0xd0);
+            NUMTX *CamMtx = (NUMTX *)&((Camera *)DAT_0063a2cc)->InterestMtx2D;
             if (CamMtx != NULL) {
                 NUVEC A;
                 NUVEC B;

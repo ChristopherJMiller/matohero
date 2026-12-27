@@ -6,7 +6,7 @@
 #include <string.h>
 extern "C" {
 #include "numtx.h"
-bgprocinfo_s *bgPostRequest(void (*dofn)(), void (*ackfn)(), void *data, int datasize);
+#include "bgproc.h"
 void bgProcAbortAll(void);
 }
 extern "C" {
@@ -218,7 +218,7 @@ void DownloadManager::BGPostRequestCallback(DOWNLOADINFO *Info) {
         TheDownloadManager->Character.BgProcPermanent(Info);
         return;
     case 9:
-        ((PlayGRoomStuff *)((char *)DAT_0064dc44 + 0x2e4c))->BgLoadCutScene(Info);
+        ((FrontEnd *)DAT_0064dc44)->PlayGround.BgLoadCutScene(Info);
         return;
     case 7:
         TheDownloadManager->Toy.BgLoadIdle(Info);
@@ -264,7 +264,7 @@ void DownloadManager::BGActionRequest() {
 
 // FUNCTION: BIONICLE 0x427660
 void DownloadManager::BGDo(bgprocinfo_s *Info) {
-    DOWNLOADINFO *Req = (DOWNLOADINFO *)((char *)Info + 0x10);
+    DOWNLOADINFO *Req = (DOWNLOADINFO *)Info->wkspace;
     void (*Func)(DOWNLOADINFO *) = Req->Func;
 
     BGRequestsPending--;
@@ -3099,7 +3099,7 @@ void ToyResidentManager::toyMoveIdle() {
                 Sfx = PirakaAnimIdle;
                 break;
             }
-        } else if (*(int *)CAM_AT(DAT_0063a2cc, 0x1e8) == 0) {
+        } else if (((Camera *)DAT_0063a2cc)->IsColliding == 0) {
             // STRING: BIONICLE 0x5c9930
             Sfx = GetSfxId("screen_grab_idle_01");
             Anim = 0x1f;

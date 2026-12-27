@@ -15,7 +15,7 @@ extern "C" {
 #include <new>
 #include "editor.h"
 #include "gamesys.h"
-
+#include "gameai.h"
 /* game/editor.cpp (PS2: Bionicle.ps2/editor.cpp). PC 0x42b990-0x42daf6: effectsmgr's functions
  * follow at 0x42db00. */
 
@@ -24,7 +24,7 @@ extern char *DAT_0064dc80;
 extern VARIPTR *DAT_0064ecd0;
 extern bh_uintptr_t DAT_0064eccc;
 void DynoEditorInitialise(VARIPTR &ptr, VARIPTR &end);
-#define AIMESSAGES (*(AIMESSAGESYS **)GAI_AT(DAT_0064dc80, 0x1564))
+#define AIMESSAGES (((GameAI *)DAT_0064dc80)->aimessagesys)
 
 /* The editor's controls (PS2: static EdXControl *edXControl). */
 // GLOBAL: BIONICLE 0x64d3ec
@@ -803,7 +803,7 @@ void InitEditorClasses() {
 
 }
 
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#ifdef __clang__
 /* edshootable.h's EDSHOOTABLE_POS (SHOOTABLEINIT is EdShootable's first base) */
 VuVec *bh_edshootable_pos(void *init) {
     return &((EdShootable *)(SHOOTABLEINIT *)init)->EditorPos;

@@ -73,6 +73,10 @@ struct AIPATH_s {
     /* 0x7c */ AIPATHNODE_s *nodes;
 };
 
+#ifdef __clang__
+/* The port builds: the real AIPATHINFO, AIPACKET and APIOBJECT (aisys.h's), which creature.h's Creature holds. */
+#include "ai/aisys/aiobj.h"
+#else
 /* What a creature keeps of its place on a path (AIPATHINFO, 0x18 bytes). */
 struct AIPATHINFO_s {
     /* 0x00 */ AIPATH_s *path;
@@ -88,6 +92,7 @@ struct AIPATHINFO_s {
     /* 0x10 */ float dist;
     /* 0x14 */ float width;
 };
+#endif
 
 /* More of the AI system's types (gameapi/ai/aisys/aisys.h), their leading fields as far as creature.cpp,
  * creaturemgr.cpp, levelmgr.cpp and player.cpp read them. */
@@ -116,12 +121,14 @@ struct AIGROUP_s {
     /* 0x0c */ void *members[16]; /* APIOBJECT * */
     /* 0x4c */ int alive; /* a bit per member */
 };
+#ifndef __clang__
 /* A creature's AI packet (aisys.h's AIPACKET): the path it is on. */
 struct AIPACKET_s {
     char pad_000[0x144];
     /* 0x144 */ AIPATHINFO_s pathinfo;
     /* 0x15c */ NUVEC pathpos;
 };
+#endif
 /* The AI system (aisys.h's AISYS): its path system, its creature list and the reset flag. */
 struct LOSPATHSYS; /* creaturemgr.cpp's view of aisys.h's AIPATHSYS */
 struct AISYS_s {

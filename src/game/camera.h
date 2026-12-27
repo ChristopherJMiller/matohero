@@ -95,7 +95,9 @@ typedef char chk_BaseCamera_Changed[BH_LAYOUT32((int)&((BaseCamera *)0)->Changed
 typedef char chk_BaseCamera_Mtx[BH_LAYOUT32((int)&((BaseCamera *)0)->MtxLastFrame == 0x50) ? 1 : -1];
 typedef char chk_BaseCamera_Size[BH_LAYOUT32(sizeof(BaseCamera) == 0x90) ? 1 : -1];
 typedef char chk_Camera_Interest[BH_LAYOUT32((int)&((Camera *)0)->InterestMtx == 0x90) ? 1 : -1];
+typedef char chk_Camera_Interest2D[BH_LAYOUT32((int)&((Camera *)0)->InterestMtx2D == 0xd0) ? 1 : -1];
 typedef char chk_Camera_Draw[BH_LAYOUT32((int)&((Camera *)0)->CamDrawMtx == 0x110) ? 1 : -1];
+typedef char chk_Camera_OldDraw[BH_LAYOUT32((int)&((Camera *)0)->OldCamDrawMtx == 0x150) ? 1 : -1];
 typedef char chk_Camera_Pan[BH_LAYOUT32((int)&((Camera *)0)->PanMtx == 0x190) ? 1 : -1];
 typedef char chk_Camera_Enabled[BH_LAYOUT32((int)&((Camera *)0)->Enabled == 0x1d0) ? 1 : -1];
 typedef char chk_Camera_BaseFov[BH_LAYOUT32((int)&((Camera *)0)->BaseFov == 0x1e0) ? 1 : -1];

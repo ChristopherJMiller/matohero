@@ -2,6 +2,9 @@
 #define GAMEAI_H
 
 #include "things.h"
+#ifdef __clang__
+#include "ai/aisys/aiobj.h"
+#endif
 
 /* game/gameai.cpp (PS2: Bionicle.ps2/gameai.cpp): the game's AI object (global GameAI,
  * 0x64dc80) and its locator groups. Only what other game files touch is declared so far. */
@@ -53,9 +56,15 @@ struct GameAI : Thing {
     /* 0x10 */ AISYS_s *aisys;
     /* 0x14 */ AiLocatorGroupSys *LocatorGroups;
     /* 0x18 */ int nprocessors;
+#ifdef __clang__
+    /* The types themselves in the port builds (docs/64bit.md 5, step 8); cl's char arrays fit i686 only. */
+    /* 0x1c */ AISCRIPTPROCESS processors[8];
+    /* 0x5a0 */ AIPACKET ai[8];
+#else
     /* 0x1c */ char processors[8][0xb0]; /* AISCRIPTPROCESS */
     char pad_59c[4];
     /* 0x5a0 */ char ai[8][0x1f8]; /* AIPACKET */
+#endif
     /* 0x1560 */ AIPATHCNXCONTROLSYS_s *aipathcnxcontrolsys;
     /* 0x1564 */ AIMESSAGESYS_s *aimessagesys;
     /* 0x1568 */ BIOSPLINE **AiSplines;
@@ -81,8 +90,47 @@ struct GameAI : Thing {
     int GetAllSplinePaths(char *name, BIOSPLINE **ppSplines, int maxsplines);
 };
 
+/* The terrain (PS2: TERRSET; DAT_006c89f4, a char * set by the terrain code, not yet in the source) and its moving
+ * platforms (TERRPLATTYPE, 0x6c bytes on i686), which an APIOBJECT's platform indexes: the special's instance of a
+ * platform. The PS2's types in the port builds, as far as the platforms (orig/ps2proto); cl's offsets under cl. */
+#ifdef __clang__
+struct TERRPLATTYPE_s {
+    /* 0x00 */ NUMTX oldmtx;
+    /* 0x40 */ NUMTX *curmtx;
+    /* 0x44 */ NUMTX *invmtx;
+    /* 0x48 */ short terrno;
+    /* 0x4a */ short instance;
+    /* 0x4c */ unsigned int status; /* PLATATTRIB: bit fields */
+    /* 0x50 */ short hitcnt;
+    /* 0x52 */ short pad;
+    /* 0x54 */ float plrgrav;
+    /* 0x58 */ float ypos;
+    /* 0x5c */ float yvel;
+    /* 0x60 */ float tension;
+    /* 0x64 */ float damp;
+    /* 0x68 */ void *flgptr; /* NUINSTFLAGS * */
+};
+struct TERRSET_s {
+    /* 0x00 */ void *terr; /* terrsitu * */
+    /* 0x04 */ short terrprelist[48];
+    /* 0x64 */ int terrprecnt;
+    /* 0x68 */ TERRPLATTYPE_s *platdata;
+};
+typedef char TerrPlatCheck_size[BH_LAYOUT32(sizeof(TERRPLATTYPE_s) == 0x6c) ? 1 : -1];
+typedef char TerrPlatCheck_instance[BH_LAYOUT32(__builtin_offsetof(TERRPLATTYPE_s, instance) == 0x4a) ? 1 : -1];
+typedef char TerrSetCheck_platdata[BH_LAYOUT32(__builtin_offsetof(TERRSET_s, platdata) == 0x68) ? 1 : -1];
+#define TERR_PLAT_INSTANCE(terr, ix) (((TERRSET_s *)(terr))->platdata[ix].instance)
+#else
+#define TERR_PLAT_INSTANCE(terr, ix) (*(short *)(*(char **)((terr) + 0x68) + (ix) * 0x6c + 0x4a))
+#endif
+
 typedef char GameAISizeCheck[BH_LAYOUT32(sizeof(GameAI) == 0x1570) ? 1 : -1];
 typedef char GameAICheck[BH_LAYOUT32((int)&((GameAI *)0)->aipathcnxcontrolsys == 0x1560) ? 1 : -1];
+#ifdef __clang__
+typedef char GameAICheck_ai[BH_LAYOUT32((int)&((GameAI *)0)->ai == 0x5a0) ? 1 : -1];
+typedef char GameAICheck_aisys[BH_LAYOUT32((int)&((GameAI *)0)->aisys == 0x10) ? 1 : -1];
+typedef char GameAICheck_aimessagesys[BH_LAYOUT32((int)&((GameAI *)0)->aimessagesys == 0x1564) ? 1 : -1];
+#endif
 
 /* game/gameai.cpp: the path connection controllers (0x43aeb0, 0x43b170). */
 struct AIPATHCNXCONTROLLER_s;

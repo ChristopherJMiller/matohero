@@ -177,7 +177,7 @@ void CreatureManager::ProcessNodeLOS() {
             m_LOSNode = 0;
         }
         if (DAT_00652cbc != NULL) {
-            cr0 = (Creature *)((char *)DAT_00652cbc + 0x10);
+            cr0 = FPSPLAYER_CREATURE(DAT_00652cbc);
         } else {
             cr0 = NULL;
         }
@@ -243,7 +243,7 @@ void CreatureManager::ProcessLocatorLOS() {
             m_LOSLocatorIx = 0;
         }
         if (DAT_00652cbc != NULL) {
-            cr0 = (Creature *)((char *)DAT_00652cbc + 0x10);
+            cr0 = FPSPLAYER_CREATURE(DAT_00652cbc);
         } else {
             cr0 = NULL;
         }
@@ -481,7 +481,7 @@ void CreatureMsgCont::Process() {
     bStickyState1 |= bState1;
     bStickyState2 |= bState2;
     if (bSuccess) {
-        SetAIMessage(*(void **)GAI_AT(DAT_0064dc80, 0x1564), mcMessage, 1.0f, NULL);
+        SetAIMessage(((GameAI *)DAT_0064dc80)->aimessagesys, mcMessage, 1.0f, NULL);
     }
 }
 
@@ -728,7 +728,7 @@ Creature *CreatureManager::FindNamedCreature(char *name) {
 
     for (cr = m_Creatures.head; cr != NULL; cr = cr->next) {
         if (cr->AiIndex != 0xff) {
-            AICREATURE *aicreat = &(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10))->creatures[cr->AiIndex];
+            AICREATURE *aicreat = &((GameAI *)DAT_0064dc80)->aisys->creatures[cr->AiIndex];
             if (aicreat != NULL && NuStrICmp(name, aicreat->name) == 0) {
                 break;
             }
@@ -1157,7 +1157,7 @@ removeNext:
     }
     KamikazeeActive = 0;
     KamikazeeTime = 0.0f;
-    InitAICreatures(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10));
+    InitAICreatures(((GameAI *)DAT_0064dc80)->aisys);
     CurrentBoss = NULL;
     m_LOSCreatures[0] = NULL;
     m_LOSCreatures[1] = NULL;
@@ -1359,8 +1359,8 @@ void CreatureManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             KamikazeeCreatures();
         }
         ClearTerrColliders();
-        AISysProcess(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10), (char *)DAT_00652cbc + 0x38, NULL);
-        ManageAICreatures(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10));
+        AISysProcess(((GameAI *)DAT_0064dc80)->aisys, CREATURE_APIOBJ(FPSPLAYER_CREATURE(DAT_00652cbc)), NULL);
+        ManageAICreatures(((GameAI *)DAT_0064dc80)->aisys);
         ProcessCreatureLOS();
         ProcessNodeLOS();
         ProcessLocatorLOS();
@@ -1370,12 +1370,12 @@ void CreatureManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
         nobjs = 0;
         chr = m_Creatures.head;
         while (chr != NULL && nobjs < 48) {
-            apiobjs[nobjs] = (char *)chr + 0x28;
+            apiobjs[nobjs] = CREATURE_APIOBJ(chr);
             chr = chr->next;
             nobjs++;
         }
         memset(dontpush, 0, sizeof(dontpush));
-        AISysCreatureInteraction2D(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10), nobjs, apiobjs, dontpush, FRAMETIME);
+        AISysCreatureInteraction2D(((GameAI *)DAT_0064dc80)->aisys, nobjs, apiobjs, dontpush, FRAMETIME);
         m_Creatures.ProcessMove();
         if (DAT_00648c18 != 0) {
             ProcessPush();
@@ -1397,7 +1397,7 @@ void CreatureManager::ProcessPush() {
     float h1;
     float h2;
     float total_rspeed;
-    Creature *player = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+    Creature *player = DAT_00652cbc != NULL ? FPSPLAYER_CREATURE(DAT_00652cbc) : NULL;
 
     for (creature1 = m_Creatures.head; creature1 != NULL; creature1 = creature1->next) {
         if ((player->ApiFlags & 0x1000) && player->ApiDead == 0 && (creature1->ApiFlags & 0x1000) && creature1->ApiDead == 0) {
@@ -1516,7 +1516,7 @@ void CreatureManager::ProcessCreatureLOS() {
         m_LOSCreatures[0] = m_Creatures.head;
         m_LOSCreatures[1] = NULL;
     }
-    m_LOSCreatures[1] = DAT_00652cbc != NULL ? (Creature *)((char *)DAT_00652cbc + 0x10) : NULL;
+    m_LOSCreatures[1] = DAT_00652cbc != NULL ? FPSPLAYER_CREATURE(DAT_00652cbc) : NULL;
     if (num_checks != 0) {
         while (true) {
             cr0 = m_LOSCreatures[0];

@@ -811,6 +811,7 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 8a, the pointer casts as a class (`bh_intptr_t`/`bh_uintptr_t`, 55 files); the pointer arrays' carves by `sizeof` (scan64 stride4: 28 to 4) | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
 | 8b, the x86_64 boot through the level manager: the field offsets and carves on its path (scan64 rawaddr-port: 87 to 78) | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
 | 8c, the shader compiler's arenas sized by measurement | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
+| 8d, typed member access in place of the offset maps; `Creature`'s `APIOBJECT` and `AIPACKET` (scan64 rawaddr-port: 78 to 10) | typed1 | 39 | 39 | 21 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -1620,6 +1621,55 @@ times the arena's ratio, rounded up to 1 KB: the original's own headroom over it
 stop with the same peaks. The stack of a compiler that doesn't own its source (0x14000) is never built in these runs
 and stays at twice cl's. The three arenas now take 243,712 bytes of the game's buffer on x86_64, against 352,256
 with the doubling and 176,128 on i686.
+
+**Step 8d, typed member access in place of the offset maps** (typed1, 2026-12-27; the maintainer's two decisions of
+that day, [decisions.md](decisions.md)). Step 8b's `CAM_AT`, `GAI_AT` and `LEVED_AT` found a field at run time, on
+x86_64 only; the call sites now name the members, and the maps are gone:
+
+- The camera (`DAT_0063a2cc`): `InterestMtx2D`, `CamDrawMtx`, `OldCamDrawMtx`, `Enabled`, `IsColliding` in pickup.cpp,
+  GenWeapon.cpp, target.cpp, debug.cpp, main.cpp and download.cpp, in every build (cl's code the same); camera.h
+  checks the two matrices that had no check (0xd0, 0x150).
+- The game AI (`DAT_0064dc80`): `aisys` (0x10) and `aimessagesys` (0x1564) by name in nine files (six of them now
+  include gameai.h, on a blank line). In the port builds `GameAI`'s eight script processors and packets are
+  `AISCRIPTPROCESS[8]` and `AIPACKET[8]`, not cl's char arrays (which fit i686 only).
+- `Creature` holds the real `APIOBJECT` at 0x28 and `AIPACKET` at 0xa8 in the port builds, as the PS2 does. The two
+  and the three types inside them move from aisys.h to ai/aisys/aiobj.h, which C and C++ both include. Each block is a
+  union of the type and cl's flat names for its fields (`ApiOwner`, `ai_aiscript`, `ai_x1b9` ...), placed by
+  `__builtin_offsetof` on the type's own fields (as `TerrCharMem`'s view in step 4j), so on x86_64 they move with
+  the type: `APIOBJECT` 0x80 to 0xa0 and `AIPACKET` 0x1f8 to 0x2a8 bytes. `CREATURE_APIOBJ` and `CREATURE_AI` give
+  `&cr->apiobj` and `&cr->ai`, and are cl's `(char *)cr + 0x28` and `+ 0xa8` under cl, whose layout doesn't change.
+  Port-only checks hold every placed name at cl's offset on i686, with `apiobj`, `ai` and `AiLocatorMem` (0x2a0).
+- The level editor's scene, which lev.cpp sets: lev.cpp can't include edcontrol.h (lev.h's `MemoryBuffer` and
+  `CStack` are not edbase.h's), so gamesys.h's `GS_LEVED_SCENE` is edcontrol.cpp's `&theLevelEditor.Scene` in the
+  port builds; edcontrol.h checks `Scene` at 0x60.
+- The rest of rawaddr: the player's creature (`+ 0x10`, player.h's `FPSPLAYER_CREATURE`), its `Target` (`+ 0x890`),
+  the bosses' `Opponent + 0x3c` (`ApiPos`), `WasMagnetisedMtx`, `TargetMtx`, `AIMESSAGE`'s `val`, `RtlDataMem`, the
+  front end's `PlayGround` and `ForceCameraMtx`, a background request's `wkspace`, the credits' `CameraMtx`
+  (`DAT_00648c40`). gamesys.cpp now includes lev.h, so `GS_LEV_*` name the level data's fields in every build (lev.cpp's
+  accessors went). The terrain's platforms (`DAT_006c89f4 + 0x68`, records of 0x6c, the instance at 0x4a) are the
+  PS2's `TERRSET` and `TERRPLATTYPE` (orig/ps2proto), declared as far as the platform's instance in gameai.h with
+  checks of cl's offsets (`TERR_PLAT_INSTANCE`).
+
+Where the member would change cl's code, cl keeps its own text behind `#ifdef __clang__`: `FPSPLAYER_CREATURE` (a
+`static_cast` to the base tests the pointer for null under cl, and four functions dropped: CreatureManager::Process,
+LevelManager::PuzzleSegmentInProgress, Action_StrafeAttack, Action_RoodakaMove), and, by design, the macros whose
+member cl can't see or whose text has two operand orders: `CREATURE_APIOBJ`/`CREATURE_AI`, `GS_LEVED_SCENE`,
+`EDSHOOTABLE_POS`, `CHARATTRIB_WEAPON_AT`/`_DL` (the last two were keyed on the pointer's size, now on `__clang__`)
+and `TERR_PLAT_INSTANCE`. With `Creature`'s two blocks, `GameAI`'s arrays and aicreat.h's partial AI types, three
+layout branches are port-only as well.
+
+The MSVC exe's `.text` and `.data` stay byte-identical (exact 6293 at each step). On i686, 581 of the 590 objects
+are the same; nine differ in equivalent code: creature.cpp (register choice), gameai.cpp (`CheckAIArea`'s two zero
+stores in the other order: `GameAI` is 8-aligned with typed `AIPACKET`s), lev.cpp and levelmgr.cpp (the
+accessors' calls), edcontrol.cpp and editor.cpp (the accessors), profile.cpp (`MemStateFixUpWeapon`'s loop
+unrolled), download.cpp and gamesys.cpp (register and stack-slot choice). hub1, pad1 and whub2 stay `IDENTICAL`.
+
+- Next for x86_64, measured the same way: three more of `Creature`'s char blocks are smaller than their type there,
+  `Target` (0x60; `TargetInfo` is 0x58 on i686, 0x90 on x86_64), `AiLocatorMem` (0x3c; `AILOCATOR` 0x48) and
+  `RtlDataMem` (0x144; `RTLDATA` 0x178), so each wants the type itself in the port builds, as `apiobj` and `ai`.
+  rawaddr-port's 10 lines are nu2api's: debris_pc.c's `uv1deb` after its header, nuhgobj.c's `NUPRIMPC` carves,
+  nurndritem.cpp's and d3dCalls.cpp's `unknown_1c`/`unknown_34` runs and nushaderobject_pc.cpp's material
+  parameters (`mtl + 0x198` to `+ 0x1b0`), in the renderer and the loaders.
 
 
 ## 6. Risks

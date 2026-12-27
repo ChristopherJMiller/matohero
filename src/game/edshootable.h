@@ -43,9 +43,9 @@ public:
 typedef char SizeCheck_EdShootableHelper[BH_LAYOUT32(sizeof(EdShootableHelper) == 0x10) ? 1 : -1];
 
 extern EdShootableHelper edShootableHelper;
-/* An EdShootable's EditorPos from its SHOOTABLEINIT (levelmgr.cpp's FindShootable): cl's offset 0x1a0 where pointers
- * are 4 bytes, the member where they are 8 (editor.cpp; docs/64bit.md 5, step 8). */
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+/* An EdShootable's EditorPos from its SHOOTABLEINIT (levelmgr.cpp's FindShootable, which can't see EdShootable): the
+ * member through editor.cpp's accessor in the port builds (docs/64bit.md 5, step 8), cl's offset 0x1a0 under cl. */
+#ifdef __clang__
 struct VuVec *bh_edshootable_pos(void *init);
 #define EDSHOOTABLE_POS(init) bh_edshootable_pos(init)
 #else

@@ -1,5 +1,5 @@
 #include "gamesys.h"
-
+#include "lev.h"
 #include "gui/guimaker/guimaker.h"
 #include "main.h"
 #include "soundmgr.h"

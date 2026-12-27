@@ -171,8 +171,8 @@ inline void *operator new(size_t, void *p) throw() {
 }
 #define LEV ((leveldata_s *)DAT_006509e8)
 #define GF(off) (Game.GenFlags[off])
-#define AISYS (*(void **)GAI_AT(DAT_0064dc80, 0x1564))
-
+#define AISYS ((void *)((GameAI *)DAT_0064dc80)->aimessagesys)
+#include "gameai.h"
 extern VuVecData v0m10;
 // FUNCTION: BIONICLE 0x46df70
 int CutSceneManager::Func_46df70() {
@@ -1421,7 +1421,7 @@ int LevelManager::GetBestCheckpointId() {
 // FUNCTION: BIONICLE 0x472240
 void LevelManager::SetCheckpointMessage(int Indx) {
     if (Indx != -1) {
-        SetAIMessage(AISYS, *(char **)((char *)CheckpointData[Indx].Bounds + 0x28), 1.0f, NULL);
+        SetAIMessage(AISYS, CheckpointData[Indx].Bounds->Name, 1.0f, NULL);
     }
 }
 
@@ -5340,7 +5340,7 @@ void LevelManager::ProcessContextMovement() {
     if (Valid != 0 && CurrentContextMoveArea->TargetHolder != NULL && CurrentContextMoveArea->DisableTargets == 0) {
         for (i = 0; i < CurrentContextMoveArea->NumTargets; i++) {
             TheTargetManager->RegisterTarget((TargetInfo *)((char *)CurrentContextMoveArea->TargetHolder + i * 0xc0));
-            DrawDebugSphere((VuVec *)((char *)CurrentContextMoveArea->TargetHolder + 0xb0 + i * 0xc0), 1.0f, 0xffffff, 0, 2, 2500.0f);
+            DrawDebugSphere((VuVec *)&((TARGETHOLDER *)CurrentContextMoveArea->TargetHolder)[i].Mtx0.m[3][0], 1.0f, 0xffffff, 0, 2, 2500.0f);
         }
     }
 }
@@ -5971,7 +5971,7 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 }
             } else {
                 NuMtxCopyInl((NUMTX *)&Trigger->Mtx, &numtx_identity);
-                VuVecAverage2((VuVec *)&Trigger->Mtx.m[3][0], (VuVec *)Trigger->Bounds, (VuVec *)((char *)Trigger->Bounds + 0x10));
+                VuVecAverage2((VuVec *)&Trigger->Mtx.m[3][0], (VuVec *)Trigger->Bounds, &Trigger->Bounds->Max);
             }
         }
         if (Trigger->Type == 3 && Obj != NULL) {
@@ -6089,7 +6089,7 @@ void LevelManager::PuzzleSegmentInProgress(PUZZLE *puzz, PUZZLESEGMENT *seg, gam
             NuAnimData2CalcTime(loc->anim, seg->ICut->eval_frame, &atime);
             NuGCutLocatorCalcMtx(loc, seg->ICut->eval_frame, (NUMTX *)&seg->MagnetMtx, &atime);
         }
-        ((Creature *)((char *)DAT_00652cbc + 0x10))->MagnetiseToPoint(&seg->MagnetMtx);
+        (FPSPLAYER_CREATURE(DAT_00652cbc))->MagnetiseToPoint(&seg->MagnetMtx);
         if (seg->MagnetShake != 0) {
             Game.CameraShake = 0.1f;
         }

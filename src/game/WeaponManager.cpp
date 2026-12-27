@@ -474,7 +474,7 @@ int WeaponManager::FindBulletType(char *Name) {
 
 // FUNCTION: BIONICLE 0x4b0ba0
 int DamageGetSourceFlags(TargetInfo *Owner) {
-    if (Owner == (TargetInfo *)((char *)DAT_00652cbc + 0x890)) {
+    if (Owner == (TargetInfo *)DAT_00652cbc->Target) {
         return 0x40000;
     }
     if (Owner) {
@@ -935,7 +935,7 @@ void WeaponManager::DamageTarget(TargetInfo *Target, TargetInfo *Owner, int *Sub
 
     if (Target != 0) {
         /* the player's own TargetInfo is at FPSPlayer+0x890 */
-        if (Owner == (TargetInfo *)((char *)DAT_00652cbc + 0x890)) {
+        if (Owner == (TargetInfo *)DAT_00652cbc->Target) {
             DamageType = 0x40000;
         } else {
             DamageType = Owner != 0 ? 0x20000 : 0;
@@ -1130,7 +1130,7 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                 SubTargetIndx = -1;
                 SubPntr = 0;
                 TargetSweet = 0;
-                if (Owner == (TargetInfo *)((char *)DAT_00652cbc + 0x890)) {
+                if (Owner == (TargetInfo *)DAT_00652cbc->Target) {
                     if (DAT_00652cbc->ZoomState != 0) {
                         SubPntr = &SubTargetIndx;
                     }
@@ -1293,7 +1293,7 @@ void WeaponManager::ProcessBullets() {
     do {
         if (Bullet->Active) {
             unsigned int DefFlags = Bullet->Def->DamageFlags;
-            if (Bullet->Owner == (TargetInfo *)((char *)DAT_00652cbc + 0x890)) {
+            if (Bullet->Owner == (TargetInfo *)DAT_00652cbc->Target) {
                 iDamageFlags = 0x40000;
             } else {
                 iDamageFlags = Bullet->Owner != 0 ? 0x20000 : 0;

@@ -112,7 +112,7 @@ void Nidhiki_AttackOpponent(int shots_requested) {
         }
         AttackAnim = -1;
     }
-    CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
+    CurrentBoss->ai_facepos = &CurrentBoss->Opponent->ApiPos;
     VuVec facing(*(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0]);
     VuVec *op = &CurrentBoss->Opponent->GetPos();
     to_opp.x = CurrentBoss->GetPos().x - op->x;
@@ -297,9 +297,9 @@ int Creature::NidhikiProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet) {
     SavedPos = CurrentBoss->GetPos();
     Game.ForcePlayerOpponent = 1;
     if (DAT_00652cbc != NULL) {
-        Opponent = (Creature *)((char *)DAT_00652cbc + 0x10);
+        Opponent = FPSPLAYER_CREATURE(DAT_00652cbc);
     }
-    CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
+    CurrentBoss->ai_facepos = &CurrentBoss->Opponent->ApiPos;
     switch (Phase) {
     case 0:
     case 2:

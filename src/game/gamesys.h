@@ -652,37 +652,20 @@ extern GameSystem Game;
 /* GlobalAllocator.cpp (0x454f60): 16-byte aligned memory from the level buffer. */
 void *AllocMem16(int size);
 
-/* The level data's fields gamesys.cpp reads by cl's offsets (DAT_006509e8 is the level's leveldata_s, which lev.h
- * declares; lev.h includes this header). Where pointers are 8 bytes the offsets move, and lev.cpp reads the fields
- * by name (docs/64bit.md 5, step 8). */
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
-struct nugscn_s *bh_lev_scene(void);
-char *bh_lev_tints(void);
-void *bh_lev_cutscenes(void);
-#define GS_LEV_SCENE (bh_lev_scene())
-#define GS_LEV_TINTS (bh_lev_tints())
-#define GS_LEV_CUTSCENES (bh_lev_cutscenes())
-#else
-#define GS_LEV_SCENE (*(NUGSCN **)(DAT_006509e8 + 0xc))
-#define GS_LEV_TINTS (DAT_006509e8 + 0x7c4)
-#define GS_LEV_CUTSCENES (*(void **)(DAT_006509e8 + 0xc78))
-#endif
+/* The level data's fields gamesys.cpp reads (DAT_006509e8 is the level's leveldata_s, which lev.h declares; lev.h
+ * includes this header, and gamesys.cpp includes lev.h): by name (docs/64bit.md 5, step 8). */
+#define GS_LEV_SCENE (((leveldata_s *)DAT_006509e8)->Scene)
+#define GS_LEV_TINTS ((char *)((leveldata_s *)DAT_006509e8)->TintColours)
+#define GS_LEV_CUTSCENES ((void *)((leveldata_s *)DAT_006509e8)->LevelCutscenes)
 
-/* Fields other files reach by cl's offsets from a char pointer: the camera (DAT_0063a2cc), the game's AI
- * (DAT_0064dc80) and the level editor (theLevelEditor). cl's expressions where pointers are 4 bytes; where they are
- * 8, the owner's file maps the offset to the member (camera.cpp, gameai.cpp, edcontrol.cpp; docs/64bit.md 5,
- * step 8). */
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
-char *bh_camera_at(char *p, int off);
-char *bh_gameai_at(char *p, int off);
-char *bh_leveditor_at(char *p, int off);
-#define CAM_AT(p, off) bh_camera_at((char *)(p), off)
-#define GAI_AT(p, off) bh_gameai_at((char *)(p), off)
-#define LEVED_AT(p, off) bh_leveditor_at((char *)(p), off)
+/* The level editor's scene (edcontrol.h's LevelEditor::Scene), which lev.cpp sets: lev.cpp can't see LevelEditor
+ * (lev.h's MemoryBuffer is not edbase.h's), so the port builds take its address from edcontrol.cpp; cl's offset
+ * 0x60 under cl, where lev.cpp declares theLevelEditor. */
+#ifdef __clang__
+struct nugscn_s **bh_leveditor_scene(void);
+#define GS_LEVED_SCENE (*bh_leveditor_scene())
 #else
-#define CAM_AT(p, off) ((p) + (off))
-#define GAI_AT(p, off) ((p) + (off))
-#define LEVED_AT(p, off) ((p) + (off))
+#define GS_LEVED_SCENE (*(NUGSCN **)((char *)&theLevelEditor + 0x60))
 #endif
 
 #endif

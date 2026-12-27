@@ -745,10 +745,10 @@ static int RECALCSCEENMASKMTX = 1;
 extern float CALCPOW_0_3f;
 extern float CALCPOW_0_2f;
 
-/* The camera's matrices (the PC's camera object: view matrix at 0x110, its inverse at 0x150). */
+/* The camera's matrices (the PC's camera object: view matrix at 0x110, its inverse at 0x150; camera.h). */
 extern char *DAT_0063a2cc;
-#define CAM_INV_MTX ((NUMTX *)CAM_AT(DAT_0063a2cc, 0x110))
-#define CAM_MTX ((NUMTX *)CAM_AT(DAT_0063a2cc, 0x150))
+#define CAM_INV_MTX ((NUMTX *)&((Camera *)DAT_0063a2cc)->CamDrawMtx)
+#define CAM_MTX ((NUMTX *)&((Camera *)DAT_0063a2cc)->OldCamDrawMtx)
 
 // GLOBAL: BIONICLE 0x60570c
 static float ZAMORRADIUS = 0.45f;
@@ -791,7 +791,7 @@ void PickupManager::LaunchDynLegoBlock(int Type, VuMtx *CMtx, VuVec &Impulse, Vu
     int PickupAuto;
     DynLegoBlock *p;
 
-    DistSqr = VuVecDistSqr((VuVec *)&CMtx->m[3][0], (VuVec *)CAM_AT(DAT_0063a2cc, 0x140));
+    DistSqr = VuVecDistSqr((VuVec *)&CMtx->m[3][0], (VuVec *)&((Camera *)DAT_0063a2cc)->CamDrawMtx.m[3][0]);
     ForceMtl = NULL;
     PickupAuto = 0;
     NUHSPECIAL *Obj = !(Type < 100) ? &TheEffectsManager->LegoObj[0] : &TheEffectsManager->LegoObj[Type];

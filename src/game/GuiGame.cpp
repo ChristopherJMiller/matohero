@@ -14,7 +14,7 @@
 #include "download.h"
 #include "soundmgr.h"
 #include "gui/guimaker/guimaker.h"
-
+#include "gameai.h"
 extern "C" {
 #include <stdio.h>
 #include <stdlib.h>
@@ -3956,7 +3956,7 @@ void InitBossHearts() {
 struct AIMESSAGESYS_s;
 struct AIMESSAGE;
 extern "C" float GetAIMessage(AIMESSAGESYS_s *sys, char *name, AIMESSAGE *message);
-#define AIMESSAGES (*(AIMESSAGESYS_s **)GAI_AT(DAT_0064dc80, 0x1564))
+#define AIMESSAGES (((GameAI *)DAT_0064dc80)->aimessagesys)
 
 // FUNCTION: BIONICLE 0x455cc0
 void GUI_QuitLevel(GUIWindow *caller, GUINamed *param) {

@@ -138,7 +138,7 @@ void Brutaka_AttackOpponent(int shots_requested) {
         }
         AttackAnim = -1;
     }
-    CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
+    CurrentBoss->ai_facepos = &CurrentBoss->Opponent->ApiPos;
     VuVec facing(*(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0]);
     VuVec *op = &CurrentBoss->Opponent->GetPos();
     to_opp.x = CurrentBoss->GetPos().x - op->x;
@@ -307,7 +307,7 @@ void Brutaka_ProcessDeathThroes() {
 int Creature::BrutakaProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet) {
     Game.ForcePlayerOpponent = 1;
     if (DAT_00652cbc != NULL) {
-        Opponent = (Creature *)((char *)DAT_00652cbc + 0x10);
+        Opponent = FPSPLAYER_CREATURE(DAT_00652cbc);
     }
     if (CurrentBoss != this) {
         AiSys = ai_system;
@@ -340,7 +340,7 @@ int Creature::BrutakaProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet) {
     ConstractionDmg = (int)GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "ConstractionDmg", NULL);
     // STRING: BIONICLE 0x5c8808
     ShotDmg = (int)GetAIMessage(GAMEAI_MSGSYS(DAT_0064dc80), "ShotDmg", NULL);
-    CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
+    CurrentBoss->ai_facepos = &CurrentBoss->Opponent->ApiPos;
     switch (Phase) {
     case 0:
     case 2:

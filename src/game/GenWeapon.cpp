@@ -479,7 +479,7 @@ void GenWeapon::Render() {
         VuVec vuCam;
         /* A plain 16-byte copy (the PS2's _VUVEC), not VuVec::operator=: the original loads the source fields through
          * the pointer register (the DAT_0063a2cc copy at 0x454220-0x454257). */
-        *(_VUVEC *)&vuCam = *(_VUVEC *)CAM_AT(DAT_0063a2cc, 0x140);
+        *(_VUVEC *)&vuCam = *(_VUVEC *)&((Camera *)DAT_0063a2cc)->CamDrawMtx.m[3][0];
         ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)(&vuTemp, 0.1f, 0x800000ff, 1, 2, 2500.0f);
         ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)(&vuCam, 0.2f, 0x80ff0000, 1, 2, 2500.0f);
     }
@@ -623,7 +623,7 @@ void GenWeapon::ProcessFire() {
         } else {
             ToFi = BulletDef->Range;
             SceneMgr->RayCast(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 6, NULL);
-            TheTargetManager->HitTarget(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 0, (TargetInfo *)((char *)DAT_00652cbc + 0x890), NULL);
+            TheTargetManager->HitTarget(*(VuVec *)&DAT_00652cbc->UseCamMtx.m[3], *(VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi, 0, (TargetInfo *)DAT_00652cbc->Target, NULL);
             VuVecAddScale(&HitPos, (VuVec *)&DAT_00652cbc->UseCamMtx.m[3], (VuVec *)&DAT_00652cbc->UseCamMtx.m[2], ToFi);
             Rel.x = HitPos.x - TargetMtx->m[3][0];
             Rel.y = HitPos.y - TargetMtx->m[3][1];
@@ -652,7 +652,7 @@ void GenWeapon::ProcessFire() {
                 if (Slot == 3 && DAT_00652cbc->ZoomState != 0) {
                     Damage = ZoomDamageScale * Damage;
                 }
-                ControlledBullet = TheWeaponManager->FireBullet(WeapAttrib->BulletType, *(VuVec *)&FirePositionMtx.m[3], BaseRayDir, (TargetInfo *)((char *)DAT_00652cbc + 0x890), Target, 0.0f, Damage, 0);
+                ControlledBullet = TheWeaponManager->FireBullet(WeapAttrib->BulletType, *(VuVec *)&FirePositionMtx.m[3], BaseRayDir, (TargetInfo *)DAT_00652cbc->Target, Target, 0.0f, Damage, 0);
                 if (ControlledBullet != NULL) {
                     ControlledBulletTime = Game.GlobalTime + 0.5f;
                     ControlledBulletIndx = ControlledBullet->BulletIndx;

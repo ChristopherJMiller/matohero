@@ -21,7 +21,7 @@ extern "C" {
 #include "scenemgr.h"
 #include "Engine/DynoScene.h"
 extern "C" void SmartTextSetWidescreen(int enabled);
-
+#include "credits.h"
 /* game/camera.cpp (PC 0x402950-0x4038b0; PS2: Bionicle.ps2/camera.cpp). */
 
 // FUNCTION: BIONICLE 0x402950
@@ -451,7 +451,7 @@ void Camera::Process(gamepad_s *GamePad, NUPAD **Pad) {
 
     if (DAT_00648c40 != 0) {
         NuMtxCopy((NUMTX *)&OldCamDrawMtx, (NUMTX *)&CamDrawMtx);
-        NuMtxCopy((NUMTX *)&CamDrawMtx, (NUMTX *)(DAT_00648c40 + 0x40));
+        NuMtxCopy((NUMTX *)&CamDrawMtx, (NUMTX *)&((Credits *)DAT_00648c40)->CameraMtx);
         NuCam->fov = HUBFOV;
     } else if (DEBUG_CRE_CAM_ID != -1) {
         NuMtxCopy((NUMTX *)&OldCamDrawMtx, (NUMTX *)&CamDrawMtx);
@@ -517,31 +517,4 @@ __attribute__((used, optnone)) static void bh_keep_camera_inlines(void *p, NUCAM
 }
 static Geom *(SceneManager::*const bh_keep_SphereCast)(VuVec &, VuVec &, float, float, float &, RayResult *)
     __attribute__((used)) = &SceneManager::SphereCast;
-#endif
-
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
-#include <stdio.h>
-#include <stdlib.h>
-/* gamesys.h's CAM_AT: the camera's fields other files reach by cl's offsets */
-char *bh_camera_at(char *p, int off) {
-    Camera *c = (Camera *)p;
-
-    if (off >= 0xd0 && off < 0x110) {
-        return (char *)&c->InterestMtx2D + (off - 0xd0);
-    }
-    if (off >= 0x110 && off < 0x150) {
-        return (char *)&c->CamDrawMtx + (off - 0x110);
-    }
-    if (off >= 0x150 && off < 0x190) {
-        return (char *)&c->OldCamDrawMtx + (off - 0x150);
-    }
-    if (off == 0x1d0) {
-        return (char *)&c->Enabled;
-    }
-    if (off == 0x1e8) {
-        return (char *)&c->IsColliding;
-    }
-    fprintf(stderr, "bh-port: %s: no member mapped at cl's offset 0x%x\n", __func__, off);
-    abort();
-}
 #endif

@@ -70,6 +70,22 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-27: fields other files reach are read by member, not through offset maps.** The call sites that
+  reached the camera, the game AI and the level editor at cl's offsets (s64i's `CAM_AT`, `GAI_AT`, `LEVED_AT`,
+  which mapped an offset to the member on x86_64) take the members, so a wrong field is a compile error and the
+  layout follows the struct on both pointer sizes; the maps are removed. Where a file can't see the owner's type,
+  the owner's file gives the member's address (edcontrol.cpp for lev.cpp's `GS_LEVED_SCENE`, editor.cpp for
+  levelmgr.cpp's `EDSHOOTABLE_POS`); where the typed form would change cl's code, cl keeps its own text behind
+  `#ifdef __clang__`. *Why:* a map catches a wrong offset only at run time, and only on x86_64. *Status:* built
+  (typed1); scan64's rawaddr-port 78 to 10 lines (the renderer's and loaders' left). [64bit.md](64bit.md) 5,
+  step 8d.
+- **2026-12-27: `Creature` holds the real `APIOBJECT` and `AIPACKET` in the port builds** (`__clang__` only), as
+  the PS2 does (`apiobj` at 0x28, `ai` at 0xa8), with cl's flat names for their fields placed on the same fields
+  (by `offsetof`); the MSVC build keeps its layout, and the checks of cl's offsets hold on i686. gameai.cpp,
+  gameaiscript.cpp and creature.cpp take the members (`CREATURE_APIOBJ`, `CREATURE_AI`) instead of
+  `(char *)creature + 0x28` / `+ 0xa8`; `GameAI`'s eight script processors and packets are the types themselves
+  there too. *Why:* the two blocks grow on x86_64 (0x80 to 0xa0, 0x1f8 to 0x2a8), and the AI system writes them
+  through its own types. *Status:* built (typed1). [64bit.md](64bit.md) 5, step 8d.
 - **2026-12-27: gdb is in the dev shell** (flake.nix, from the pinned nixpkgs): watchpoints and a heap walk at a
   crash found the x86_64 boot's overflows. *Status:* built (s64i). [64bit.md](64bit.md) 5, step 8.
 - **2026-12-27: the pointer-to-int casts are changed as a class.** The 240 lines the compiler pass listed take

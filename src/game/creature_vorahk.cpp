@@ -169,7 +169,7 @@ void Vorahk_AttackOpponent(int shots_requested) {
         }
         AttackAnim = -1;
     }
-    CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
+    CurrentBoss->ai_facepos = &CurrentBoss->Opponent->ApiPos;
     VuVec facing(*(VuVec *)&TERRCHAR(CurrentBoss).Mtx.m[2][0]);
     VuVec *op = &CurrentBoss->Opponent->GetPos();
     to_opp.x = CurrentBoss->GetPos().x - op->x;
@@ -415,10 +415,10 @@ int Creature::VorahkProcess(AISYS_s *ai_system, AIPACKET_s *ai_packet) {
     }
     SavedPos = CurrentBoss->GetPos();
     if (DAT_00652cbc != NULL) {
-        opponent = (Creature *)((char *)DAT_00652cbc + 0x10);
+        opponent = FPSPLAYER_CREATURE(DAT_00652cbc);
     }
     Opponent = opponent;
-    CurrentBoss->ai_facepos = (NUVEC *)((char *)CurrentBoss->Opponent + 0x3c);
+    CurrentBoss->ai_facepos = &CurrentBoss->Opponent->ApiPos;
     switch (Phase) {
     case 0:
     case 2:

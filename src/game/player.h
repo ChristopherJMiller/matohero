@@ -108,9 +108,9 @@ typedef char chk_CharAttrib_Weap[BH_LAYOUT32((int)&((characterattrib_s *)0)->New
 typedef char chk_CharAttrib_Radius[BH_LAYOUT32((int)&((characterattrib_s *)0)->RadiusXZ == 0x640) ? 1 : -1];
 typedef char chk_CharAttrib_Face[BH_LAYOUT32((int)&((characterattrib_s *)0)->FaceAttrib == 0x260) ? 1 : -1];
 typedef char chk_CharAttrib_Spine[BH_LAYOUT32((int)&((characterattrib_s *)0)->SpineAttrib == 0x2a0) ? 1 : -1];
-/* A character's weapon attributes at a level (profile.cpp, gamesys.cpp, frontend.cpp; _DL: download.cpp): the original's arithmetic
- * where pointers are 4 bytes, the member where they are 8 (where the blocks grow; docs/64bit.md 5, step 8). */
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+/* A character's weapon attributes at a level (profile.cpp, gamesys.cpp, frontend.cpp; _DL: download.cpp): the member
+ * in the port builds (docs/64bit.md 5, step 8), the original's arithmetic in its two operand orders under cl. */
+#ifdef __clang__
 #define CHARATTRIB_WEAPON_AT(c, l) (&((characterattrib_s *)(c))->NewWeaponAttrib[l])
 #define CHARATTRIB_WEAPON_DL(c, l) (&((characterattrib_s *)(c))->NewWeaponAttrib[l])
 #else
@@ -513,6 +513,14 @@ typedef char chk_FPSPlayer_Hurt[(int)&((FPSPlayer *)0)->MaxHealth == 0xb10 ? 1 :
 #define FPSPLAYER_TERRCHAR(p) ((TerrainCharacter *)((char *)(p) + 0x5f0))
 #define FPSPLAYER_TERRMTX(p) ((VuMtx *)((char *)(p) + 0x6b0))
 #define FPSPLAYER_TERRPOS(p) ((VuVec *)((char *)(p) + 0x6e0))
+#endif
+
+/* The player's creature, its Creature base (cl's + 0x10), with no null test (the original tests where it needs
+ * to): a reference's cast in the port builds; cl's offset under cl, where the cast tests the pointer for null. */
+#ifdef __clang__
+#define FPSPLAYER_CREATURE(p) (&static_cast<Creature &>(*(p)))
+#else
+#define FPSPLAYER_CREATURE(p) ((Creature *)((char *)(p) + 0x10))
 #endif
 
 #endif

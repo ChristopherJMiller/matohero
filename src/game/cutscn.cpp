@@ -87,7 +87,7 @@ extern "C" AIMESSAGE *SetAIMessage(AIMESSAGESYS_s *sys, char *name, float val, A
 extern "C" float GetAIMessage(AIMESSAGESYS_s *sys, char *name, AIMESSAGE *message);
 
 /* The game's AI system's message system (PS2: TheGameAI->MessageSys). */
-#define AIMESSAGES (*(AIMESSAGESYS_s **)GAI_AT(DAT_0064dc80, 0x1564))
+#define AIMESSAGES (((GameAI *)DAT_0064dc80)->aimessagesys)
 /* The level's "LevelComplete" message slot (a LevelManager field). */
 #define LEVELCOMPLETEMSG (*(AIMESSAGE **)((char *)DAT_006517c0 + 0x8e0))
 
@@ -1823,8 +1823,8 @@ void CUT_DrawCharacter(instNUGCUTSCENE *icutscene, NUGCUTSCENE *cutscene, instNU
                 p->c->ApiPos = *(NUVEC *)&wm.m[3][0];
                 NuMtxCopy((NUMTX *)&CREATURE_TERRCHAR(p->c)->Mtx, (NUMTX *)&wm);
                 p->c->CutsceneControl = 1;
-                rtlApplySetScale(DAT_006517c0->rtl, (RTLDATA *)((char *)p->c + 0x2e0), (NUVEC *)&wm.m[3][0], NULL, -1, 1.0f);
-                rtlSetLights((RTLDATA *)((char *)p->c + 0x2e0));
+                rtlApplySetScale(DAT_006517c0->rtl, (RTLDATA *)p->c->RtlDataMem, (NUVEC *)&wm.m[3][0], NULL, -1, 1.0f);
+                rtlSetLights((RTLDATA *)p->c->RtlDataMem);
             } else {
                 if (p->warned_no_ai == 0) {
                     p->warned_no_ai = 1;
