@@ -25,6 +25,15 @@ A decision changes only by a new decision: add the new one here with its date, a
   `tools/dfequiv.py`); whatever stays unproven stops counting, even at a cost to the total. Changes to the
   counting tools need an independent audit before they merge. *Status:* in force. [roadmap.md](roadmap.md)
   ("Decisions", 2026-12-22 and 2026-12-23), [progress.md](progress.md).
+- **2026-12-27: one stated premise for jump tables (P).** `tools/relocsafe.py` takes a switch's bounds check
+  as letting through no more indices than its jump table has: MSVC emits the check against the case range and
+  one table entry per value, and every bounded table in both images ends where the layout says it should (the
+  audit's scan; the CRT's `_adj_fdiv`, not counted, is the one table in `.data`). Its call graph gives each
+  table only the entries the guard bounds the index to. *Status:* in force; listed among relocsafe's
+  assumptions, its test `AUD8_table_guard_past_end`. [matching.md](matching.md) (round 7).
+- **2026-12-27: no new assumption for a single function.** `FPSPlayer::ResetToCheckpoint(char *)` would count
+  only under an assumption made for it alone; it stays partial. *Why:* each assumption widens what the check
+  takes on trust for every function. *Status:* in force.
 - **2026-12-22: identical-function folding in both links,** with the counting tools fixed so that folding
   costs no counted function, and the hook table also hooking the original's folded targets. *Why:* the
   original's linker folded identical functions; a hook on one must see every caller. *Status:* in force.
@@ -42,7 +51,9 @@ A decision changes only by a new decision: add the new one here with its date, a
   source construct, a small set of stand-in forms is accepted (named value locals, a `char` loop variable, a
   dead initialiser, a never-read local where the original shows the load, and others), each with no change
   of behaviour and a comment at the source. Never a change of rounding; a new kind of form is asked about
-  first. *Status:* in force. [roadmap.md](roadmap.md) ("Decisions").
+  first. *Status:* in force. [roadmap.md](roadmap.md) ("Decisions"). Added 2026-12-26: a dead initialiser
+  whose only effect is the operand order of a commutative operation the original shows (MSVC orders the
+  operands by first definition; `NuHeapFree`'s `prev = NULL`). [matching.md](matching.md) (round 84).
 - **2026-12-17: what counts.** The statically linked CRT, import thunks, standard-library and SDK-header code
   are library code and leave the totals; compiler-generated static initialisers are not counted; the engine
   code linked after the CRT is. *Status:* in force. [progress.md](progress.md).
