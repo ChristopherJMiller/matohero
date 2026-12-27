@@ -9,6 +9,7 @@
                  timestamp may differ) unless --msvc-changes (a merge that changes decompiled code on purpose)
       linux      cmake (if build-linux/ is not configured yet) and ninja -C build-linux
       syntax64   tools/syntax64.py --check (the 64-bit ratchet)
+      scan64     tools/scan64.py --check (the raw-offset ratchet, docs/64bit.md 5)
       smoke      tools/smoke_linux.py --wait on the new Linux build (about 10 minutes; the Linux game lock,
                  queued) unless --no-smoke
       replays    each reference replay, tests/replays/*.bhr.xz, on the new Linux build (tools/replay.py play
@@ -142,6 +143,9 @@ def main():
     if step("syntax64", [py, "tools/syntax64.py", "--check", "-j", str(args.jobs)], out / "syntax64.log"):
         print("\n".join(f"  {line}" for line in tail(out / "syntax64.log", 4)))
         failed.append("the 64-bit ratchet")
+    if step("scan64", [py, "tools/scan64.py", "--check"], out / "scan64.log"):
+        print("\n".join(f"  {line}" for line in tail(out / "scan64.log", 4)))
+        failed.append("the raw-offset ratchet")
     if ok_linux and not args.no_smoke:
         if not os.environ.get("PLAYGAME_OWNER") or not os.environ.get("BH_PLAY_DIR"):
             print("smoke     skipped: set PLAYGAME_OWNER and BH_PLAY_DIR for the Linux session")

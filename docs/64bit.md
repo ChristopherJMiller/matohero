@@ -2000,7 +2000,8 @@ description reads as members with a bits cast where the key takes a float's bits
 the merge ratchet).
 
 1. **The ratchet.** `tools/scan64.py --check` against `tools/scan64-baseline.tsv` (section 5, "The raw-offset
-   ratchet"), run by `tools/workspace.py merge` after syntax64's check; tools/scan64_test.py has its cases.
+   ratchet"), run by `tools/workspace.py merge` after syntax64's check, and by `tools/verify_merge.py` after
+   every merge to main (the maintainer's decision of 2026-12-27); tools/scan64_test.py has its cases.
 2. **The AI system's types.** aisys.h's `AISYS_s`, `AICREATURE_s`, the path system (`AIPATHSYS_s`, `AIPATH_s`,
    `AIPATHNODE_s`, `AIPATHCNX_s`), `AIAREA_s`, `AIGROUP_s` with its `AIROW_s`, `AISTATE_s`, `AIACTION_s`,
    `AISCRIPTACTIONDEF_s` and `AIEDITOR` move to ai/aisys/aiobj.h, in every build (aisys.h includes it, and keeps

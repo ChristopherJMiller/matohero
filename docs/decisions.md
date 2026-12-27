@@ -70,6 +70,29 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-27: the raw-offset kinds are a ratchet,** as syntax64's: `tools/scan64.py --check` against
+  `tools/scan64-baseline.tsv` (rawoff, rawaddr, rawoff-macro, rawoff-macro-use, rawview, in the port builds) runs in
+  `tools/workspace.py merge` and in `tools/verify_merge.py`; a count may fall, never rise without a decision. The
+  last lines it reports (animation curves, the spline header, the renderer's addresses) become types too.
+  *Why:* the typed work (below) stays done. *Status:* built (typed4); the last lines go with step 10.
+  [64bit.md](64bit.md) 5, step 9f.
+- **2026-12-27: `CUTSCENE` is a typedef of `instNUGCUTSCENE_s` in every build,** cl's included: the MSVC exe's code
+  and data are byte-identical and the matching count unchanged; one mangled name in the objects changes
+  (`CutSceneManager::Play`). *Why:* one type everywhere. *Status:* built (typed4).
+- **2026-12-27: the material's description is 8-aligned in `NUMTL` on 8-byte pointers** (`NUMTL_DESC_ALIGN`;
+  `NUMTL` 584 to 592 bytes on x86_64, cl's and i686's layouts unchanged), so code that treats the description as a
+  whole `NUSHADERMTLDESC` is right on both pointer sizes; the alternative, field-by-field copies around one
+  pointer, was not taken. The shader compiler's reads of the description's head go by member too (`DESC_BITS`
+  where the shader key wants a float's bits). *Status:* built (typed3, typed4). [64bit.md](64bit.md) steps 9c, 9f.
+- **2026-12-27: the Linux build precompiles each level's shaders, on by default.** The pipeline states a level
+  draws are recorded per level (`<user folder>/shaders/LEVEL.txt`) and drawn off-screen at its next load, behind
+  the loading screen (`BH_SHADER_PRECOMPILE=0` turns it off). The level-load screen stays black, as in the original
+  (the hub-to-level load is black there too, about 5 s; a cold-cache precompile makes it about 11 s, warm caches add
+  1 to 2 s). *Why:* lavapipe compiles shader variants at draw time; a level's first visit stalls. *Status:* built
+  (precomp1). [linux.md](linux.md) 1.28.
+- **2026-12-27: the DXVK patch that waits for its background compiles stays,** with its wait at the end of a level
+  load, though on lavapipe it waits 0 ms (Mesa's own cache is what removes the stall there). *Why:* on a GPU driver
+  that compiles in DXVK's workers it hides the stall. *Status:* built (dxvkpre). [linux.md](linux.md) 1.27.
 - **2026-12-27: fields other files reach are read by member, not through offset maps.** The call sites that
   reached the camera, the game AI and the level editor at cl's offsets (s64i's `CAM_AT`, `GAI_AT`, `LEVED_AT`,
   which mapped an offset to the member on x86_64) take the members, so a wrong field is a compile error and the

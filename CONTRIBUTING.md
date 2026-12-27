@@ -197,8 +197,8 @@ A worker commits only on its own branch. The integrator merges each branch into 
 `tools/workspace.py merge` (which refuses a drop unless the address is named in `BH_ALLOW_DROP` after review),
 moves `main` up with `git merge --ff-only staging`, and checks the result in the main tree:
 `tools/verify_merge.py save` before, `tools/verify_merge.py` after (the MSVC exe's code and data against the
-pre-merge exe, the Linux build, the ratchet, `tools/smoke_linux.py` and the reference replays, each of which must
-be `IDENTICAL`). Review a hand-back's whole file list
+pre-merge exe, the Linux build, the two 64-bit ratchets (syntax64, scan64), `tools/smoke_linux.py` and the
+reference replays, each of which must be `IDENTICAL`). Review a hand-back's whole file list
 (`git diff --stat staging worker/NAME`), not only the source diff: `build/` is ignored, but a forced add gets
 past that.
 
