@@ -1091,6 +1091,10 @@ void LoadStartFn(bgprocinfo_s *info) {
     LoadingStage = 15.0f;
 }
 
+#if defined(__clang__) && !defined(_MSC_VER)
+extern "C" void bh_dxvk_wait_compiles(void); /* port/shim/dxvk.c */
+#endif
+
 /* The background loader's level load: the level object, effects, editor data, the wind, the level's data. */
 // FUNCTION: BIONICLE 0x488340
 void LoadLevelFn(bgprocinfo_s *info) {
@@ -1146,6 +1150,11 @@ void LoadLevelFn(bgprocinfo_s *info) {
     if (theSoundManager != NULL) {
         ((GUIMaker *)theSoundManager)->DataSetLoaded(0);
     }
+#if defined(__clang__) && !defined(_MSC_VER)
+    /* The Linux build (docs/linux.md 1.27): DXVK compiles the pipelines of the shaders the load created on threads
+     * of its own; wait for them here, while the loading screen is still up, rather than in the first frame of play. */
+    bh_dxvk_wait_compiles();
+#endif
 }
 
 extern LevelManager *DAT_006517c0;

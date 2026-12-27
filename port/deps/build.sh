@@ -6,7 +6,10 @@
 #   sdl3/      SDL 3.4.16 (nixpkgs' source): X11 video with XInput2 (dlopen) and Vulkan; audio through PipeWire, PulseAudio
 #              or ALSA (all dlopen: built from their headers alone, no library linked), and SDL's disk and dummy
 #              drivers (the headless runs: SDL_AUDIO_DRIVER=disk writes the output to a file)
-#   dxvk/      DXVK 3.2.1 native (git tag v3.2.1, commit checked below): d3d9 only, SDL3 window system
+#   dxvk/      DXVK 3.2.1 native (git tag v3.2.1, commit checked below): d3d9 only, SDL3 window system, with the
+#              port's patch dxvk-pipeline-wait.patch (zlib, as DXVK; docs/linux.md 1.27): an export that waits for
+#              DXVK's background shader compiles, which the game calls at the end of a level's load. A build/deps
+#              from before the patch: delete dxvk/ and dxvk-build/ there and run the dxvk step
 #   ffmpeg/    FFmpeg 9.0.1 (nixpkgs' source): the Bink demuxer and decoders only, no assembly
 #   vkd3d/     vkd3d-shader 2.1 (git tag vkd3d-2.1, commit checked below; LGPL-2.1+): bhdx9's HLSL compiler
 #              (D3DXCompileShader). libvkd3d-shader only, compiled directly (no autotools): the parsers through
@@ -208,8 +211,12 @@ step_dxvk() {
             https://github.com/doitsujin/dxvk "$D/src/dxvk"
     fi
     test "$(git -C "$D/src/dxvk" rev-parse HEAD)" = "$dxvk_commit"
+    patch=$root/port/deps/dxvk-pipeline-wait.patch
+    git -C "$D/src/dxvk" apply -R --check "$patch" 2>/dev/null || git -C "$D/src/dxvk" apply "$patch"
     (
         export PATH="$D/nix/meson/bin:$D/nix/glslang/bin:$PATH"
+        # SDL3's headers from this folder: a deps folder copied from another tree has that tree's prefix in sdl3.pc.
+        export PKG_CONFIG_SDL3_PREFIX="$D/sdl3"
         cd "$D/src/dxvk"
         meson setup "$D/dxvk-build" --cross-file "$D/$A-cross.txt" --buildtype release --prefix "$D/dxvk" \
             --libdir lib -Denable_d3d8=false -Denable_d3d10=false -Denable_d3d11=false -Denable_dxgi=false \

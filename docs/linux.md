@@ -1083,6 +1083,8 @@ fallen out of the level, so the camera was in none of the portal rooms (`NuPorta
   its shaders at the end of the load, so the first frame of the level waits for the libraries not yet built
   (a busy machine makes it longer). dxvk.conf has no setting that compiles them before use. With DXVK's own
   cache warm (it keeps the shaders it has compiled) no frame reaches a second, even with Mesa's cold.
+  (1.27 measured otherwise: the libraries are all built before the load ends, the first frame waits for
+  lavapipe's draw-time compiles, and it is Mesa's cache that shortens it.)
 - **Proofs** (build/scratch/sh2fix of the unit): a 1/30 s step during cutscenes only, or the step capped at
   0.1 s, or capped for `01_liftArrives` alone, kept the player on the lift with a cold cache; capping every
   other cutscene did not; with warm caches a 3.7 s sleep injected inside `01_liftArrives` dropped him.
@@ -1097,6 +1099,74 @@ fallen out of the level, so the camera was in none of the portal rooms (`NuPorta
   main tree's `run/shader-cache/` (docs/running.md, "Shader caches"); `--cold-cache` or `BH_COLD_CACHE=1`
   gives a run empty caches of its own, for the cold case. With `BH_FPS_LOG` set (playgame sets 30), game.log
   gets `long frame: MS ms at S s` for each frame (or load) of a second or more.
+
+### 1.27 The wait for DXVK's background compiles, and what the first frame really waits for (dxvkpre)
+
+1.26 read the cold first frame of a level (2.5 to 5 s on lavapipe) as a wait for DXVK's pipeline libraries. The
+maintainer's choice (2026-12-27) was a small DXVK patch and a wait for DXVK's compiler threads at the end of each
+level's load, while the loading screen is still up. The patch and the wait are in, and work, but they don't
+shorten the first frame: on lavapipe the libraries are all built before the load ends, and the first frame waits
+for lavapipe itself.
+
+- **The patch.** `port/deps/dxvk-pipeline-wait.patch` (zlib, as DXVK; port/deps/build.sh's dxvk step applies it
+  once, for i686 and x86_64; built and tested for i686): one native export, `DXVK_D3D9WaitForPipelineWorkers(device, timeout_ms)`. It waits
+  until the device's pipeline workers have no job queued or running (DXVK's own `tasksTotal`/`tasksCompleted`
+  counters, with a condition variable the workers signal when the last job is done), at most `timeout_ms`, and
+  returns the jobs still pending. Five files, about 60 lines; nothing else in DXVK changes. The package's
+  SOURCES.txt marks the library as altered (zlib's clause 2). A build/deps from before it: delete `dxvk/` and
+  `dxvk-build/` there and run `port/deps/build.sh dxvk` (only the DXVK library and its two .pc files change;
+  SDL3, FFmpeg and vkd3d stay byte-identical). The dxvk step now also takes SDL3's headers from its own deps
+  folder (`PKG_CONFIG_SDL3_PREFIX`): a folder copied from another tree has that tree's prefix in sdl3.pc.
+- **The wait.** `LoadLevelFn` (main.cpp, the background loader's level load: `LoadingScreenLoop_New` runs it for
+  every level, the hub too) ends with a call of port/shim/dxvk.c's `bh_dxvk_wait_compiles`, behind
+  `#if defined(__clang__) && !defined(_MSC_VER)` (the Linux builds; the MSVC and clang-cl exes are unchanged).
+  So it runs on the loader thread while the main thread goes on drawing the loading screen, and the level only
+  starts when it returns; without the loader thread (`multithreaded` 0, the replays) it runs on the main
+  thread inside `LoadingScreenLoop_NoBgLoad`, with the loading screen's last frame shown, and the fixed step
+  leaves the replays' state lines alone. It finds the export with `dlsym` (a DXVK without the patch: one line,
+  `shader compiles: DXVK has no DXVK_D3D9WaitForPipelineWorkers ...`, and no wait), waits at most
+  `BH_SHADER_WAIT_MS` (default 10000; 0: no wait) and logs `shader compiles: waited MS ms at the end of the
+  load` (and the jobs left when the limit ended it).
+- **What it measured.** Cold caches (`playgame run --linux --cold-cache --level NAME`), the long frames from the
+  level's start (a scratch build logged each of 0.1 s and more; below those of 0.5 s and more), on the 12-core
+  test machine with other units building:
+
+  | Level | Unpatched DXVK (no wait): first frame, then | With the wait: first frame, then | The wait |
+  |---|---|---|---|
+  | Stronghold2 | 2653 ms, then 556, 1862, 993; 2677, then 517, 1845, 961 | 2556 ms, then 537, 1778, 930 (3478 to 3621 ms in three runs an hour busier) | 0 ms (each run) |
+  | Water1 | 3715 ms, then 721, 1838; 3717, then 735, 1900 | 4884 ms, then 883, 2170; 4026, then 747, 1848 | 0 ms |
+  | Desert1 | 3273 ms, then 785, 1402; 3214, then 769, 1359 | 3277 ms, then 781, 1389; 3254, then 775, 1422 | 0 ms |
+
+  The level's first frame comes 7.6 to 12 s after the start, after the loading screen; the frames after it
+  are the opening cutscene's first ones. The two columns differ only by the machine's other work (the same
+  exe; the unpatched library through `LD_LIBRARY_PATH`, which also showed the fallback's line). With DXVK
+  held to one compiler thread (`dxvk.numCompilerThreads = 1`) the wait was 0 ms too. The loading screen is
+  up around it: shots 0.3 s before and 0.3 s after the moment the wait ended showed the `--level` start's
+  loading screen (the title over the loading strip, then the strip as the title faded); the level's first
+  frame began about a second later.
+
+- **Why the wait finds nothing.** A scratch build logged DXVK's pending jobs at every frame: at most 3 during
+  the whole load, 0 when `LoadLevelFn` ends: lavapipe builds a pipeline library quickly (llvmpipe compiles the
+  machine code later, at draw time: below), so the 8 workers keep up with the load's 88 shaders.
+- **What the first frame waits for.** Stacks sampled with gdb during the first frames (a scratch build allowed
+  the attach with `PR_SET_PTRACER`): the main thread was in `dxvk::Presenter::acquireNextImage` in every sample,
+  waiting for a swap chain image. Lavapipe's queue thread (`vk_queue_submit_thread_func` > `lvp_execute_cmds`)
+  was compiling llvmpipe's shader variants with LLVM, which llvmpipe does at draw time, for each shader and state
+  the frame draws, or waiting for its rasterizer threads. While it executes, it holds lavapipe's queue lock, so
+  DXVK's CS thread, creating a built-in blit pipeline for the bloom's `StretchRect`, and a worker creating an
+  optimized pipeline both waited in `lvp_shader_compile` for that lock. None of this is DXVK's background work,
+  so no wait for DXVK can move it into the load. A real GPU's driver compiles at pipeline creation, which DXVK's
+  workers do during the load; there the wait could matter, if the workers fell behind (not measured here).
+- **Which cache shortens it.** With Mesa's cache warm (playgame's shared one) and DXVK's cold (the run created
+  its file), no frame of Stronghold2's start reached 0.4 s; with Mesa's cache off (`MESA_SHADER_CACHE_DISABLE`)
+  and DXVK's cold, the first frame took 3.4 and 3.7 s. So Mesa's cache (llvmpipe's compiled variants) is the
+  one that removes the stall, not DXVK's as 1.26 read it. A run with only DXVK's cache warm couldn't be set up
+  here: while another game holds the shared DXVK cache, playgame gives each run a fresh copy of it.
+- **A DXVK setting that hardly helps.** On a 32-bit host DXVK destroys each library pipeline its workers
+  build (`dxvk.trackPipelineLifetime`, Auto: on for 32-bit drivers but RADV, to save address space) and builds
+  it again at the first draw that needs it, on the CS thread. With `dxvk.trackPipelineLifetime = False`
+  (`DXVK_CONFIG`) Stronghold2's first frame was 2550 and 2558 ms, against 2556 to 2677 ms without: within the
+  runs' spread. Not set anywhere.
 
 ## 2. Options per subsystem
 

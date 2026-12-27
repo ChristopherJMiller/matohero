@@ -14,6 +14,9 @@ void bh_stub_log_init(void);
 void bh_stub_log(const char *function, const char *format, ...) __attribute__((format(printf, 2, 3)));
 /* A line of the port's own (not a stub call). */
 void bh_port_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
+/* The wait for DXVK's background shader compiles at the end of a level's load (dxvk.c; main.cpp's LoadLevelFn
+ * declares it too). */
+void bh_dxvk_wait_compiles(void);
 
 /* A Windows path (`\\` or `/`, any case) as a Linux one, in out (size bytes). Relative paths are
  * resolved against the current directory, where everything the game writes goes; for reading,

@@ -508,6 +508,10 @@ tools/playgame stop --linux
 - **Frame rate:** game.log gets the event pump's rate every 30 s (`BH_FPS_LOG=30`: `frames:
   N/s`); the hub runs at 17-37 frames a second on lavapipe on a 12-core test machine (the menus' and
   movies' lines count their own loops).
+- **Shader compiles at a load's end:** each level's load ends with `shader compiles: waited MS ms at the end of the
+  load`, the wait for DXVK's background pipeline compiles (port/deps' DXVK patch; `BH_SHADER_WAIT_MS` sets its
+  limit, 0 turns it off; docs/linux.md 1.27). On lavapipe it is 0 ms: the level's first frame waits for lavapipe's
+  own draw-time compiles instead.
 - **The loaders' check:** with `BH_DAT_CHECK=FILE` (passed through like the rest of the
   environment) the port builds check each `.dat` index they open, each font, each native texture,
   each 'ANI4' animation (`A`) and version 2 animation (`B`), each scene's pointer blocks (`K`, `D`, `P`),

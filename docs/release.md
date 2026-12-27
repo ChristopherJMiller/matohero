@@ -16,7 +16,7 @@ nothing, changes no licence and adds no notice. The open questions are at the en
 | `bionicle-heroes` | the launcher, a shell script (port/package/bionicle-heroes) | the repository's (GPL-3.0) | this repository |
 | `README.txt` | port/package/README.txt | the repository's (GPL-3.0) | this repository |
 | `lib/libSDL3.so.0` (3.2 MB) | SDL 3.4.16, window, input, audio | zlib, with bundled parts: 1.2 | nixpkgs' SDL3 source (flake.lock's nixpkgs b4fd65b1), built by port/deps/build.sh |
-| `lib/libdxvk_d3d9.so.0` (7.3 MB) | DXVK 3.2.1 native, Direct3D 9 on Vulkan | zlib, with bundled parts: 1.3 | git tag v3.2.1, commit 83247ae03db7, with its submodules |
+| `lib/libdxvk_d3d9.so.0` (7.3 MB) | DXVK 3.2.1 native, Direct3D 9 on Vulkan | zlib, with bundled parts: 1.3 | git tag v3.2.1, commit 83247ae03db7, with its submodules, and the port's patch port/deps/dxvk-pipeline-wait.patch (an added export; docs/linux.md 1.27) |
 | `lib/libavformat.so.63`, `lib/libavcodec.so.63`, `lib/libavutil.so.61` (1.5 MB) | FFmpeg 9.0.1, the Bink demuxer and decoders only | LGPL-2.1-or-later (configure: "LGPL version 2.1 or later"; no `--enable-gpl`, `--enable-nonfree` or `--enable-version3`) | nixpkgs' ffmpeg-headless source (9.0.1), configured as port/deps/build.sh's `step_ffmpeg` |
 | `lib/libvkd3d-shader.so.1` (1.7 MB) | vkd3d-shader 2.1, the HLSL compiler behind bhdx9's D3DXCompileShader | LGPL-2.1-or-later, with bundled parts: 1.4 | git tag vkd3d-2.1, commit fb7f9ff3c1f8 (gitlab.winehq.org/wine/vkd3d) |
 | `licenses/GPL-3.0.txt` | the repository's LICENSE | | |

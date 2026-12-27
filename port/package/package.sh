@@ -163,9 +163,10 @@ The game: GPL-3.0 (GPL-3.0.txt); its source, with port/ (the Linux layer: Wine 1
 and constant-table code in port/bhdx9/wine, LGPL-2.1-or-later, and stb_vorbis 1.25, public domain or MIT, its
 notice in port/mixer/stb_vorbis.c), is the repository this was built from (docs/linux.md lists every origin).
 
-The libraries in lib/, built by port/deps/build.sh from these sources, unchanged:
+The libraries in lib/, built by port/deps/build.sh from these sources, unchanged but for DXVK's one patch:
 - SDL 3.4.$sdl (zlib licence, SDL3.txt): the source nixpkgs pins (flake.lock), https://libsdl.org
-- DXVK 3.2.1 (zlib licence, DXVK.txt): git tag v3.2.1, commit 83247ae03db7, https://github.com/doitsujin/dxvk
+- DXVK 3.2.1 (zlib licence, DXVK.txt): git tag v3.2.1, commit 83247ae03db7, https://github.com/doitsujin/dxvk,
+  altered by the repository's port/deps/dxvk-pipeline-wait.patch (an added export, DXVK_D3D9WaitForPipelineWorkers)
 - FFmpeg 9.0.1, libavformat, libavcodec, libavutil (LGPL-2.1-or-later, FFmpeg-LGPL-2.1.txt): the source nixpkgs
   pins, configured with only the Bink demuxer and decoders, https://ffmpeg.org
 - vkd3d-shader 2.1 (LGPL-2.1-or-later, vkd3d.txt and vkd3d-LGPL-2.1.txt): git tag vkd3d-2.1, commit fb7f9ff3c1f8,
