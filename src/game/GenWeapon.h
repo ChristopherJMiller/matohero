@@ -26,6 +26,21 @@ typedef chardef_s CHARDEF;
 struct charinst_s;
 struct numtx_s;
 
+/* The attribute blocks of the resident data (PS2: the CHARACTERATTRIB's members; the PC's offsets
+ * are the same: toy 0x8, face 0x260, spine 0x2a0, weapons 0x2b0 + level * 0x130). */
+struct toyattrib_s {
+    CHARDEF *CharDef;
+    int Anim[149];
+};
+typedef toyattrib_s TOYATTRIB;
+struct FACEATTRIB {
+    CHARDEF *CharDef;
+    int Anim[15];
+};
+struct SPINEATTRIB {
+    CHARDEF *CharDef;
+    int DefaultAnim;
+};
 /* A weapon's attributes, from the character's config (PS2: weapattrib_s, 0x130 bytes; the
  * same on the PC; three per character at +0x2b0 of characterattrib_s). */
 struct weapattrib_s {

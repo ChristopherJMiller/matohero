@@ -479,7 +479,7 @@ void GenWeapon::Render() {
         VuVec vuCam;
         /* A plain 16-byte copy (the PS2's _VUVEC), not VuVec::operator=: the original loads the source fields through
          * the pointer register (the DAT_0063a2cc copy at 0x454220-0x454257). */
-        *(_VUVEC *)&vuCam = *(_VUVEC *)(DAT_0063a2cc + 0x140);
+        *(_VUVEC *)&vuCam = *(_VUVEC *)CAM_AT(DAT_0063a2cc, 0x140);
         ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)(&vuTemp, 0.1f, 0x800000ff, 1, 2, 2500.0f);
         ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)(&vuCam, 0.2f, 0x80ff0000, 1, 2, 2500.0f);
     }
@@ -874,7 +874,7 @@ void GenWeapon::PoiTendril(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
     // The original calls GetBulletDef before it pushes Add's 0.2f (0x453d09, then 0x453d13): the bullet
     // def is a value local, not a nested argument (which pushes 0.2f first).
     BULLETDEF *Def = TheWeaponManager->GetBulletDef(pWpnAttr->BulletType);
-    TheEffectsManager->SquigMgr.Add((int)pSlot, pSlot->iSquigID, *pSlot->PosA, *pSlot->PosB, Def, 0.2f);
+    TheEffectsManager->SquigMgr.Add((bh_intptr_t)pSlot, pSlot->iSquigID, *pSlot->PosA, *pSlot->PosB, Def, 0.2f);
 }
 
 // FUNCTION: BIONICLE 0x453d40

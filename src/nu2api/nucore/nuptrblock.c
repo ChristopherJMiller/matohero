@@ -21,7 +21,7 @@ void *NuPtrBlockRead(NUFILE fh) {
     npointers = *buff.s32++;
     for (i = 0; i < npointers; i++) {
         ptr = (unsigned int *)(buff.intaddr + *buff.u32);
-        *ptr += (unsigned int)ptr;
+        *ptr += (unsigned int)(bh_uintptr_t)ptr;
         buff.u32++;
     }
     return start.voidptr;
@@ -42,7 +42,7 @@ void *NuPtrBlockFix(void *data) {
     for (i = 0; i < npointers; i++) {
         ptr = (unsigned int *)(buff.intaddr + *buff.u32);
         if (*ptr != 0) {
-            *ptr += (unsigned int)ptr;
+            *ptr += (unsigned int)(bh_uintptr_t)ptr;
         }
         buff.u32++;
     }

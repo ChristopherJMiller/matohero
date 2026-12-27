@@ -570,9 +570,9 @@ static void NuGCutLocatorSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, i
     int i;
 
     if (cutscene->locators != NULL) {
-        cutscene->locators = (NUGCUTLOCATORSYS *)((int)cutscene->locators + address_offset);
+        cutscene->locators = (NUGCUTLOCATORSYS *)((bh_intptr_t)cutscene->locators + address_offset);
         locsys = cutscene->locators;
-        locsys->locators = locsys->locators != NULL ? (NUGCUTLOCATOR *)((int)locsys->locators + address_offset) : NULL;
+        locsys->locators = locsys->locators != NULL ? (NUGCUTLOCATOR *)((bh_intptr_t)locsys->locators + address_offset) : NULL;
         if (locsys->locators != NULL && anim_address_offset != 0) {
             for (i = 0; i < locsys->nlocators; i++) {
                 locator = &locsys->locators[i];
@@ -581,13 +581,13 @@ static void NuGCutLocatorSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, i
                 }
             }
         }
-        locsys->locator_types = locsys->locator_types != NULL ? (NUGCUTLOCATORTYPE *)((int)locsys->locator_types + address_offset) : NULL;
+        locsys->locator_types = locsys->locator_types != NULL ? (NUGCUTLOCATORTYPE *)((bh_intptr_t)locsys->locator_types + address_offset) : NULL;
         if (locsys->locator_types != NULL) {
             for (i = 0; i < locsys->ntypes; i++) {
                 loctype = &locsys->locator_types[i];
                 if (loctype->name != NULL) {
                     if (RelocateFlag == 0) {
-                        loctype->name = cutscene->name_table + (int)loctype->name - 1;
+                        loctype->name = cutscene->name_table + (int)(bh_intptr_t)loctype->name - 1;
                     } else {
                         loctype->name += address_offset;
                     }
@@ -972,7 +972,7 @@ static void instNuGCutLocatorSysEnd(instNUGCUTLOCATORSYS *ilocatorsys, NUGCUTLOC
                 }
             }
         } else if ((loctype->flags & CUTLOCATOR_DEBRIS) && (locator->flags & LOCATOR_DEBRIS_FOLLOW_LOCATOR) &&
-                   (int)ilocator->data > -1) {
+                   (int)(bh_intptr_t)ilocator->data > -1) {
             DebFreeInstantly((int *)&ilocator->data);
         }
     }
@@ -1041,19 +1041,19 @@ static void instNuGCutDebrisLocatorUpdate(NUGCUTLOCATORSYS *locatorsys, instNUGC
                 key = -1;
                 AddFiniteShotDebrisEffect(&key, debtype, (NUVEC *)&mtx._30, 1);
                 DebrisEmitterOrientationMtx(key, &mtx);
-                ilocator->data = (void *)updated;
+                ilocator->data = (void *)(bh_intptr_t)updated;
             } else if (locator->flags & LOCATOR_DEBRIS_FOLLOW_LOCATOR) {
-                if ((int)ilocator->data == -1) {
+                if ((int)(bh_intptr_t)ilocator->data == -1) {
                     AddDebrisEffect((int *)&ilocator->data, debtype, mtx._30, mtx._31, mtx._32);
-                    DebrisPopulateInstance((int)ilocator->data, 0.0f);
+                    DebrisPopulateInstance((int)(bh_intptr_t)ilocator->data, 0.0f);
                 }
-                if ((int)ilocator->data > -1) {
+                if ((int)(bh_intptr_t)ilocator->data > -1) {
                     if (processdeb == 1) {
-                        DebrisEmitterPos((int)ilocator->data, mtx._30, mtx._31, mtx._32);
+                        DebrisEmitterPos((int)(bh_intptr_t)ilocator->data, mtx._30, mtx._31, mtx._32);
                     } else if (processdeb == 2) {
-                        DebrisOrientationMtx((int)ilocator->data, &mtx);
+                        DebrisOrientationMtx((int)(bh_intptr_t)ilocator->data, &mtx);
                     } else {
-                        DebrisPosOrientationMtx((int)ilocator->data, &mtx);
+                        DebrisPosOrientationMtx((int)(bh_intptr_t)ilocator->data, &mtx);
                     }
                 }
                 if (glyntestha > 0.0f) {
@@ -1067,7 +1067,7 @@ static void instNuGCutDebrisLocatorUpdate(NUGCUTLOCATORSYS *locatorsys, instNUGC
     }
     if (!updated) {
         if (locator->flags & LOCATOR_DEBRIS_FOLLOW_LOCATOR) {
-            if ((int)ilocator->data > -1) {
+            if ((int)(bh_intptr_t)ilocator->data > -1) {
                 DebFreeInstantly((int *)&ilocator->data);
             }
         } else {
@@ -1100,9 +1100,9 @@ static void NuGCutRigidSysFixUp(NUGCUTSCENE *cutscene, NUGSCN *scene) {
                     rigid->special.special = temp_special.special;
                 }
             }
-            if (rigid->nlocators != 0 && (int)rigid->locators < 0xff) {
-                rigid->first_locator = (int)rigid->locators;
-                rigid->locators = &locator->locators[(int)rigid->locators];
+            if (rigid->nlocators != 0 && (int)(bh_intptr_t)rigid->locators < 0xff) {
+                rigid->first_locator = (int)(bh_intptr_t)rigid->locators;
+                rigid->locators = &locator->locators[(int)(bh_intptr_t)rigid->locators];
             } else {
                 rigid->first_locator = 0xff;
             }
@@ -1338,18 +1338,18 @@ static void NuGCutCharSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, int 
     int i;
 
     if (cutscene->chars != NULL) {
-        cutscene->chars = (NUGCUTCHARSYS *)((int)cutscene->chars + address_offset);
+        cutscene->chars = (NUGCUTCHARSYS *)((bh_intptr_t)cutscene->chars + address_offset);
         if ((cutscene->version & 0xff) >= 4) {
-            cutscene->chars_extra = cutscene->chars_extra != NULL ? (NUGCUTCHAR_EXTRA *)((int)cutscene->chars_extra + address_offset) : NULL;
+            cutscene->chars_extra = cutscene->chars_extra != NULL ? (NUGCUTCHAR_EXTRA *)((bh_intptr_t)cutscene->chars_extra + address_offset) : NULL;
         }
         charsys = cutscene->chars;
-        charsys->chars = charsys->chars != NULL ? (NUGCUTCHAR *)((int)charsys->chars + address_offset) : NULL;
+        charsys->chars = charsys->chars != NULL ? (NUGCUTCHAR *)((bh_intptr_t)charsys->chars + address_offset) : NULL;
         if (charsys->chars != NULL) {
             for (i = 0; i < charsys->nchars; i++) {
                 cutchar = &charsys->chars[i];
                 if (cutchar->name != NULL) {
                     if (RelocateFlag == 0) {
-                        cutchar->name = cutscene->name_table + (int)cutchar->name - 1;
+                        cutchar->name = cutscene->name_table + (int)(bh_intptr_t)cutchar->name - 1;
                     } else {
                         cutchar->name += address_offset;
                     }
@@ -1818,10 +1818,10 @@ static int StateAnimEvaluate(NUSTATEANIM *stateanim, unsigned char *lastix, unsi
 /* Inlined in some callers, called by others. */
 // FUNCTION: BIONICLE 0x5600f0
 static __inline NUSTATEANIM *StateAnimFixPtrs(NUSTATEANIM *sanim, int address_offset) {
-    sanim = sanim != NULL ? (NUSTATEANIM *)((int)sanim + address_offset) : NULL;
+    sanim = sanim != NULL ? (NUSTATEANIM *)((bh_intptr_t)sanim + address_offset) : NULL;
     if (sanim != NULL) {
-        sanim->frames = sanim->frames != NULL ? (float *)((int)sanim->frames + address_offset) : NULL;
-        sanim->states = sanim->states != NULL ? (unsigned char *)((int)sanim->states + address_offset) : NULL;
+        sanim->frames = sanim->frames != NULL ? (float *)((bh_intptr_t)sanim->frames + address_offset) : NULL;
+        sanim->states = sanim->states != NULL ? (unsigned char *)((bh_intptr_t)sanim->states + address_offset) : NULL;
     }
     return sanim;
 }
@@ -2109,9 +2109,9 @@ static void NuGCutCamsSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, int 
     NUGCUTCAMSYS *camsys;
 
     if (cutscene->cameras != NULL) {
-        cutscene->cameras = (NUGCUTCAMSYS *)((int)cutscene->cameras + address_offset);
+        cutscene->cameras = (NUGCUTCAMSYS *)((bh_intptr_t)cutscene->cameras + address_offset);
         camsys = cutscene->cameras;
-        camsys->cutcams = camsys->cutcams != NULL ? (NUGCUTCAM *)((int)camsys->cutcams + address_offset) : NULL;
+        camsys->cutcams = camsys->cutcams != NULL ? (NUGCUTCAM *)((bh_intptr_t)camsys->cutcams + address_offset) : NULL;
         if (anim_address_offset != 0) {
             if ((cutscene->version & 0xff) >= 5) {
                 if (camsys->camanim2 != NULL) {
@@ -2135,15 +2135,15 @@ static void NuGCutRigidSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, int
     int i;
 
     if (cutscene->rigids != NULL) {
-        cutscene->rigids = (NUGCUTRIGIDSYS *)((int)cutscene->rigids + address_offset);
+        cutscene->rigids = (NUGCUTRIGIDSYS *)((bh_intptr_t)cutscene->rigids + address_offset);
         rigidsys = cutscene->rigids;
-        rigidsys->rigids = rigidsys->rigids != NULL ? (NUGCUTRIGID *)((int)rigidsys->rigids + address_offset) : NULL;
+        rigidsys->rigids = rigidsys->rigids != NULL ? (NUGCUTRIGID *)((bh_intptr_t)rigidsys->rigids + address_offset) : NULL;
         if (rigidsys->rigids != NULL) {
             for (i = 0; i < rigidsys->nrigids; i++) {
                 rigid = &rigidsys->rigids[i];
                 if (rigid->name != NULL) {
                     if (RelocateFlag == 0) {
-                        rigid->name = cutscene->name_table + (int)rigid->name - 1;
+                        rigid->name = cutscene->name_table + (int)(bh_intptr_t)rigid->name - 1;
                     } else {
                         rigid->name += address_offset;
                     }
@@ -2206,9 +2206,9 @@ static void NuGCutTriggerSysFixPtrs(NUGCUTSCENE *cutscene, int address_offset, i
     int i;
 
     if (cutscene->triggersys != NULL) {
-        cutscene->triggersys = (NUGCUTTRIGGERSYS *)((int)cutscene->triggersys + address_offset);
+        cutscene->triggersys = (NUGCUTTRIGGERSYS *)((bh_intptr_t)cutscene->triggersys + address_offset);
         triggersys = cutscene->triggersys;
-        triggersys->triggers = triggersys->triggers != NULL ? (NUGCUTTRIGGER *)((int)triggersys->triggers + address_offset) : NULL;
+        triggersys->triggers = triggersys->triggers != NULL ? (NUGCUTTRIGGER *)((bh_intptr_t)triggersys->triggers + address_offset) : NULL;
         if (triggersys->triggers != NULL) {
             for (i = 0; i < triggersys->ntriggers; i++) {
                 trigger = &triggersys->triggers[i];
@@ -2287,7 +2287,7 @@ static void NuGCutSceneFixPtrs(NUGCUTSCENE *cutscene, int anim_address_offset, i
     if (cutscene->triggersys != NULL) {
         NuGCutTriggerSysFixPtrs(cutscene, cutscene->address_offset, RelocateFlag);
     }
-    cutscene->bbox = cutscene->bbox != NULL ? (NUGCUTBBOX *)(cutscene->address_offset + (int)cutscene->bbox) : NULL;
+    cutscene->bbox = cutscene->bbox != NULL ? (NUGCUTBBOX *)(cutscene->address_offset + (bh_intptr_t)cutscene->bbox) : NULL;
 }
 
 /* Puts the cutscene camera on the current camera at current_frame: switches cameras and
@@ -2762,9 +2762,9 @@ NUGCUTSCENE *NuGCutSceneLoad(char *fname, VARIPTR *buff, VARIPTR *endbuff, int s
     }
 #endif
     if (cutscene->version >= 10) {
-        cutscene->address_offset = (int)cutscene - cutscene->address_offset;
+        cutscene->address_offset = (int)(bh_intptr_t)cutscene - cutscene->address_offset;
         cutscene->FileSize = fsize;
-        anim_address_offset = cutscene->anim_address_offset = (int)cutscene - cutscene->anim_address_offset;
+        anim_address_offset = cutscene->anim_address_offset = (int)(bh_intptr_t)cutscene - cutscene->anim_address_offset;
         if (!cutscene->preload) {
 #ifdef __clang__
             extra = GCutSceneFixPtrsIn(cutscene, anim_address_offset, buff, endbuff, fsize, fname,
@@ -2799,9 +2799,9 @@ NUGCUTSCENE *NuGCutSceneLoad(char *fname, VARIPTR *buff, VARIPTR *endbuff, int s
         NuGCutSceneRemapFocusIdToLocaterNum(cutscene, buff);
         return cutscene;
     }
-    cutscene->address_offset = (int)cutscene - cutscene->address_offset;
+    cutscene->address_offset = (int)(bh_intptr_t)cutscene - cutscene->address_offset;
     if (cutscene->version >= 2) {
-        anim_address_offset = cutscene->anim_address_offset = (int)cutscene - cutscene->anim_address_offset;
+        anim_address_offset = cutscene->anim_address_offset = (int)(bh_intptr_t)cutscene - cutscene->anim_address_offset;
     } else {
         anim_address_offset = cutscene->address_offset;
     }
@@ -2858,8 +2858,8 @@ NUGCUTSCENE *NuGCutSceneLoadAddr(char *fname, void *data, int fsize, VARIPTR *bu
 #endif
     if (cutscene->version >= 10) {
         cutscene->FileSize = fsize;
-        cutscene->address_offset = (int)cutscene - cutscene->address_offset;
-        anim_address_offset = cutscene->anim_address_offset = (int)cutscene - cutscene->anim_address_offset;
+        cutscene->address_offset = (int)(bh_intptr_t)cutscene - cutscene->address_offset;
+        anim_address_offset = cutscene->anim_address_offset = (int)(bh_intptr_t)cutscene - cutscene->anim_address_offset;
         if (cutscene->preload) {
             NuGCutSceneFixPtrs(cutscene, 0, 0);
         } else {

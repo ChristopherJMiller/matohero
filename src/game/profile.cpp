@@ -1949,7 +1949,7 @@ void Profile::MemStateFixUpWeapon() {
         }
         if (DAT_00652cbc != NULL && Weap != NULL) {
             DAT_00652cbc->Weapon[i]->Reset();
-            DAT_00652cbc->Weapon[i]->InitWeapon((weapattrib_s *)((char *)Weap + TheProfile.GetToaWeaponLevel(i) * 0x130 + 0x2b0));
+            DAT_00652cbc->Weapon[i]->InitWeapon(CHARATTRIB_WEAPON_AT(Weap, TheProfile.GetToaWeaponLevel(i)));
         }
     }
 }

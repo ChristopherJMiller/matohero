@@ -152,7 +152,7 @@ void SceneManager::xMaxShockWaves(NUFPAR *Fp) {
     m_MaxShockWaveDescs = NuFParGetInt(Fp);
     m_ShockWaveDescs = (ShockWaveDesc **)((ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3);
     ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 3) & ~(bh_uintptr_t)3;
-    ParseBufferPtr->intaddr += m_MaxShockWaveDescs * 4;
+    ParseBufferPtr->intaddr += m_MaxShockWaveDescs * (int)sizeof(ShockWaveDesc *);
 }
 
 // FUNCTION: BIONICLE 0x49fe30
@@ -540,7 +540,7 @@ void SceneManager::Initialise() {
     VARIPTR *Buffer;
     int size;
 
-    PoolBegin.addr = (unsigned int)PhysicsPool;
+    PoolBegin.addr = (bh_uintptr_t)PhysicsPool;
     PoolEnd.addr = PoolBegin.addr + sizeof(PhysicsPool);
     Memory::Initialise(PoolBegin, PoolEnd);
     Scene = new DynoScene(MAXBODIES, MAXPAIRS);

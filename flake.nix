@@ -33,6 +33,9 @@
             llvmPackages.bintools-unwrapped
             upx
 
+            # Debugging the Linux builds (docs/64bit.md 5: watchpoints, a heap walk at a crash)
+            gdb
+
             # Unpacking the retail media
             p7zip
             unshield     # InstallShield .cab

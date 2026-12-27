@@ -358,7 +358,7 @@ struct CutSceneManager : Thing {
     static preLoadCSInfo *CutsceneArrayData;
     static preLoadCSDir *CutsceneDirData;
 
-    CUTSCENE *Find(unsigned int Node);
+    CUTSCENE *Find(bh_uintptr_t Node);
     int Play(CUTSCENE *Cs, VuMtx *mtx, int forwards, int waitatend, int reset, int jump_to_end, char *audio_name, int sfxid, VuVec *sfxpos, int cut_none);
     instNUGCUTSCENE *FindCutSceneInst(char *name);
     int Func_46df70();

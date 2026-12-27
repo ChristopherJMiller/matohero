@@ -2983,8 +2983,8 @@ void GUIMaker::ProcessInput(float dt) {
     } else {
         input.press = 0;
         input.press_db = 0;
-        if ((int)m_BackoutRequested > 0) {
-            m_BackoutRequested = (GUINamed *)((int)m_BackoutRequested - 1);
+        if ((bh_intptr_t)m_BackoutRequested > 0) {
+            m_BackoutRequested = (GUINamed *)((bh_intptr_t)m_BackoutRequested - 1);
         }
     }
 }
@@ -3529,7 +3529,7 @@ void GUIWindow::Draw() {
 }
 
 // FUNCTION: BIONICLE 0x4b46e0
-void GUIMaker::PreScanCallback(int a, int b, int c, int d) {
+void GUIMaker::PreScanCallback(bh_intptr_t a, int b, bh_intptr_t c, bh_intptr_t d) {
     if (m_PreScanCallback != NULL) {
         m_PreScanCallback(a, b, c, d);
     }
@@ -3575,7 +3575,7 @@ void GUIText::Draw() {
         if (DoPreScanForCode) {
             r = theGuiMaker->PreScanStringW(txt, code, gui_prescan_buf_6a7eb0);
             if (r >= 0) {
-                theGuiMaker->PreScanCallback((int)owner, r, (int)code, (int)gui_prescan_buf_6a7eb0);
+                theGuiMaker->PreScanCallback((bh_intptr_t)owner, r, (bh_intptr_t)code, (bh_intptr_t)gui_prescan_buf_6a7eb0);
                 txt = gui_prescan_buf_6a7eb0;
             }
         }

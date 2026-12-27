@@ -360,7 +360,7 @@ struct Creature {
     /* 0x1d8 */ void *ai_area; /* ai.area (AIAREA *) */
     /* 0x1dc */ void *ai_locator; /* ai.locator (AILOCATOR *) */
     /* 0x1e0 */ NUVEC AiLocatorPos; /* ailocator.pos */
-    /* 0x1ec */ int ai_pathinfo[6]; /* AIPATHINFO */
+    /* 0x1ec */ bh_intptr_t ai_pathinfo[6]; /* AIPATHINFO */
     /* 0x204 */ NUVEC ai_pathpos; /* ai.pathpos */
     char pad_210[0x218 - 0x210];
     /* 0x218 */ char *ai_x218; /* an APIOBJECT (its pos at +4) */

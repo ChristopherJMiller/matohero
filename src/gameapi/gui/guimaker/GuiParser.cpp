@@ -658,7 +658,7 @@ static void GUIWindowOnEvent(NUFPAR *fp, EVENTTYPE type) {
                 // STRING: BIONICLE 0x5d95e0
                 if (NuStrICmp("int", fp->wbuff) == 0) {
                     NuFParGetInt(fp);
-                    pGUI.window->bolt_on_interaction->onEventParam[i] = (GUINamed *)NuAToI(fp->wbuff);
+                    pGUI.window->bolt_on_interaction->onEventParam[i] = (GUINamed *)(bh_intptr_t)NuAToI(fp->wbuff);
                 } else {
                     pGUI.window->bolt_on_interaction->onEventParam[i] = pGUIMaker->FindWindowIncChildren(fp->wbuff);
                     if (pGUI.window->bolt_on_interaction->onEventParam[i] == NULL) {
@@ -1144,7 +1144,7 @@ static void fnGUIWindowAction(NUFPAR *fp) {
                 if (*fp->wbuff != '\0') {
                     val = NuAToI(fp->wbuff);
                     if (val != 0) {
-                        pGUI.window->bolt_on_button->params[i] = (GUINamed *)val;
+                        pGUI.window->bolt_on_button->params[i] = (GUINamed *)(bh_intptr_t)val;
                     } else {
                         pGUI.window->bolt_on_button->params[i] = pGUIMaker->FindWindowIncChildren(fp->wbuff);
                         if (pGUI.window->bolt_on_button->params[i] == NULL) {

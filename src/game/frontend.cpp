@@ -68,7 +68,7 @@ extern int Func_49f8d0(char *File, NUFPCOMJMP *Table);
 extern NAMEID ColourList[];
 /* The front end (PS2: TheFrontEnd; the placeholder is typed int *). */
 /* The game's AI system's message system (PS2: TheGameAI->MessageSys). */
-#define AIMESSAGES (*(AIMESSAGESYS_s **)(DAT_0064dc80 + 0x1564))
+#define AIMESSAGES (*(AIMESSAGESYS_s **)GAI_AT(DAT_0064dc80, 0x1564))
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
 /* The beach cutscene the cheat menu forces (PS2: FORCEBEACHCUT). */
 // GLOBAL: BIONICLE 0x6006a8
@@ -365,7 +365,7 @@ void MapRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
 
     Slot->BufferPntr.intaddr = (Slot->BufferStart.intaddr + 63) & ~(bh_uintptr_t)0x3f;
     // STRING: BIONICLE 0x5ca930
-    sprintf(Path, "%s\\MapRoom.gsc", *(char **)(DAT_006509e8 + 4));
+    sprintf(Path, "%s\\MapRoom.gsc", ((leveldata_s *)DAT_006509e8)->Path);
     DonorScene = NuGScnRead(&Slot->BufferPntr, Slot->BufferEnd, Path);
     for (i = 0; i < 32; i++) {
         (&DoorMtl[0][0])[i] = NULL;
@@ -529,14 +529,14 @@ void MapRoomStuff::Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer,
         for (j = 0; j < 4; j++) {
             // STRING: BIONICLE 0x5ca9d8
             sprintf(Name, "z%s%d", Game.LevelsAvailable->LevelSet[i + 2].Name, j + 1);
-            NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &NewDoors[i][j], Name, 0);
+            NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &NewDoors[i][j], Name, 0);
             if (NuSpecialExistsFn(&NewDoors[i][j]) != 0) {
                 NuSpecialSetVisibility(&NewDoors[i][j], 0);
                 BaseDoorDrawMtx[i][j] = *(VuMtx *)NuSpecialGetDrawMtx(&NewDoors[i][j]);
             }
             // STRING: BIONICLE 0x5ca9c8
             sprintf(Name, "%s_portal_%d", Game.LevelsAvailable->LevelSet[i + 2].Name, j + 1);
-            NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &LevelVortex[i][j], Name, 0);
+            NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &LevelVortex[i][j], Name, 0);
         }
     }
     if (SoftReset == 0) {
@@ -547,12 +547,12 @@ void MapRoomStuff::Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer,
             AboutToPlayACutScene = 1;
         }
         // STRING: BIONICLE 0x5ca9b4
-        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), "MapCutTriggerZone", &Spline);
+        GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, "MapCutTriggerZone", &Spline);
         ZoneCutTriggerSpline = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
         for (i = 0; i < 8; i++) {
             // STRING: BIONICLE 0x5ca9a4
             sprintf(Name, "AmpCutTrigger%s", Game.LevelsAvailable->LevelSet[i + 2].Name);
-            GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Name, &Spline);
+            GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, Name, &Spline);
             LevelCutTriggerSpline[i] = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
         }
         for (i = 0; i < 8; i++) {
@@ -566,31 +566,31 @@ void MapRoomStuff::Initialise(int SoftReset, FrontEnd *_Parent, VARIPTR *Buffer,
             }
         }
         // STRING: BIONICLE 0x5ca97c
-        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), "NoZone", &Spline);
+        GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, "NoZone", &Spline);
         NoZoneSelectSpline = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
         // STRING: BIONICLE 0x5ca96c
-        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), "TriggerBigBad", &Spline);
+        GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, "TriggerBigBad", &Spline);
         BigBadTrigger = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
         for (i = 0; i < 8; i++) {
             // STRING: BIONICLE 0x5ca964
             sprintf(Name, "%sEnter", Game.LevelsAvailable->LevelSet[i + 2].Name);
-            GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Name, &Spline);
+            GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, Name, &Spline);
             ZoneSelectSpline[i] = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
             for (j = 0; j < 4; j++) {
                 // STRING: BIONICLE 0x5ca958
                 sprintf(Name, "%s%dEnter", Game.LevelsAvailable->LevelSet[i + 2].Name, j + 1);
-                GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Name, &Spline);
+                GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, Name, &Spline);
                 LevelSelectSpline[i][j] = GenerateBioSpline(&Spline, 0, 1, 0, 2.5f, Buffer, BufferEnd);
                 LevelSelectPuzzles[i][j] = DAT_006517c0->FindPuzzleByAccessId(Game.LevelsAvailable->LevelSet[i + 2].Indx + j);
             }
         }
         // STRING: BIONICLE 0x5ca948
-        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), "ZoneWindowOn", &Spline);
+        GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, "ZoneWindowOn", &Spline);
         ZoneWindowOn = GenerateBioSpline(&Spline, 0, 1, 0, 0.2f, Buffer, BufferEnd);
         for (i = 0; i < 6; i++) {
             // STRING: BIONICLE 0x5ca940
             sprintf(Name, "Zone%i", i + 1);
-            GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Name, &Spline);
+            GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, Name, &Spline);
             ZoneDirections[i] = GenerateBioSpline(&Spline, 1, 0, 1, 2.5f, Buffer, BufferEnd);
         }
     }
@@ -1236,7 +1236,7 @@ void BossRoomStuff::LoadTempStuff(FENDMEMSLOT *Slot) {
 
     Slot->BufferPntr.intaddr = (Slot->BufferPntr.intaddr + 63) & ~(bh_uintptr_t)0x3f;
     // STRING: BIONICLE 0x5cab70
-    sprintf(Path, "%s\\viewAI.gsc", *(char **)(DAT_006509e8 + 4));
+    sprintf(Path, "%s\\viewAI.gsc", ((leveldata_s *)DAT_006509e8)->Path);
     DonorScene = NuGScnRead(&Slot->BufferPntr, Slot->BufferEnd, Path);
     // STRING: BIONICLE 0x5cab68
     NuSpecialFind(DonorScene, &CanSp, "Can0", 0);
@@ -1499,7 +1499,7 @@ void ButtonWall::Load(FENDMEMSLOT *Slot, char *Base, char *FileName) {
 
     Slot->BufferPntr.intaddr = (Slot->BufferPntr.intaddr + 63) & ~(bh_uintptr_t)0x3f;
     // STRING: BIONICLE 0x5cab94
-    sprintf(Name, "%s\\%s.gsc", *(char **)(DAT_006509e8 + 4), FileName);
+    sprintf(Name, "%s\\%s.gsc", ((leveldata_s *)DAT_006509e8)->Path, FileName);
     DonorScene = NuGScnRead(&Slot->BufferPntr, Slot->BufferEnd, Name);
     memset(Button, 0, Width * Height * sizeof(NUHSPECIAL));
     for (j = 0, Count = 0; j < Height; j++) {
@@ -1690,9 +1690,9 @@ void FrontEnd::InitZones(VARIPTR *Buffer, VARIPTR *BufferEnd) {
         Zone->Inside = 0;
         Zone->Enter = NULL;
         Zone->Exit = NULL;
-        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Zone->SplineEnterName, &Spline);
+        GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, Zone->SplineEnterName, &Spline);
         Zone->Enter = GenerateBioSpline(&Spline, 0, 1, 0, 1.0f, Buffer, BufferEnd);
-        GenSplineFind(*(NUGSCN **)(DAT_006509e8 + 0xc), Zone->SplineExitName, &Spline);
+        GenSplineFind(((leveldata_s *)DAT_006509e8)->Scene, Zone->SplineExitName, &Spline);
         Zone->Exit = GenerateBioSpline(&Spline, 0, 1, 0, 1.0f, Buffer, BufferEnd);
         NumZones++;
     }
@@ -2427,7 +2427,7 @@ void FrontEnd::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd) {
         if (FrontEndObjList[0].Name != NULL) {
             Obj = FrontEndObjList;
             do {
-                if (NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &Special, Obj->Name, 0) != 0) {
+                if (NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &Special, Obj->Name, 0) != 0) {
                     AllObj[Obj->Id] = Special;
                 }
                 Obj++;
@@ -2542,7 +2542,7 @@ void CShopRoom::UpgradeToa(int attrib) {
             ChAttrib = (weapattrib_s *)&DAT_0063a7c0[toa];
             if (DAT_00652cbc != NULL && ChAttrib != NULL) {
                 DAT_00652cbc->Weapon[toa]->Reset();
-                DAT_00652cbc->Weapon[toa]->InitWeapon((weapattrib_s *)((char *)ChAttrib + newLevel * 0x130 + 0x2b0));
+                DAT_00652cbc->Weapon[toa]->InitWeapon(CHARATTRIB_WEAPON_AT(ChAttrib, newLevel));
             }
         } else {
             CurAnim = 0;
@@ -2687,7 +2687,7 @@ void PlayGRoomStuff::BgLoadCutScene(DOWNLOADINFO *Info) {
     CutSceneInfo *Csi;
     char *File;
 
-    Id = Info->BGParamA;
+    Id = (int)Info->BGParamA;
     if (Id != 0) {
         File = ConvertIdToName(PirCutList, Id);
         TheFrontEnd->MemSlots[0].BufferPntr = TheFrontEnd->MemSlots[0].BufferStart;
@@ -2789,13 +2789,13 @@ void ButtonWall::Init(char *MainWindowName, char *SubWindowName, int _Width, int
     Buffer->intaddr += Height * Width * 4;
     Button = (NUHSPECIAL *)((Buffer->intaddr + 3) & ~(bh_uintptr_t)3);
     Buffer->intaddr = (Buffer->intaddr + 3) & ~(bh_uintptr_t)3;
-    Buffer->intaddr += Height * Width * 0xc;
+    Buffer->intaddr += Height * Width * (int)sizeof(NUHSPECIAL);
     for (j = 0, k = 0; j < Height; j++) {
         for (i = 0; i < Width; i++, k++) {
             ButtonScale[k] = 1.0f;
         }
     }
-    memset(Button, 0, Height * Width * 0xc);
+    memset(Button, 0, Height * Width * (int)sizeof(NUHSPECIAL));
     if (NuSpecialExistsFn(_CentreObj) != 0) {
         Centre = *(VuMtx *)NuSpecialGetMtx(_CentreObj);
         if (ContextArea != NULL && CTX(ContextArea)->InterestSpline != NULL && CTX(ContextArea)->InterestSpline->NumPoints >= _Indx) {
@@ -3249,7 +3249,7 @@ void FrontEnd::Process(gamepad_s *GamePad, NUPAD **Pad) {
         }
     }
     if (DAT_0064dc40 != 0) {
-        ((void (*)(NUGSCN *))NuEmptyFolded)(*(NUGSCN **)(DAT_006509e8 + 0xc));
+        ((void (*)(NUGSCN *))NuEmptyFolded)(((leveldata_s *)DAT_006509e8)->Scene);
         ((void (*)(void *))NuEmptyFolded)(TheEffectsManager->GeneralScene);
         DAT_0064dc40 = 0;
     }
@@ -4277,25 +4277,25 @@ void CShopRoom::Initialise(int SoftReset, FrontEnd *_Parent) {
         CurSelection[1] = 0;
         PendingSelection[1] = 0;
         // STRING: BIONICLE 0x5caf80
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &HintIcon, "notepad1", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &HintIcon, "notepad1", 0);
         // STRING: BIONICLE 0x5caf74
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &CheatIcon, "spinner1", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &CheatIcon, "spinner1", 0);
         // STRING: BIONICLE 0x5caf68
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &SoldIcon, "question1", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &SoldIcon, "question1", 0);
         // STRING: BIONICLE 0x5caf60
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &ClipFrame, "FRAME", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &ClipFrame, "FRAME", 0);
         // STRING: BIONICLE 0x5caf58
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[0], "redmask", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &MaskIcon[0], "redmask", 0);
         // STRING: BIONICLE 0x5caf4c
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[1], "bluemask", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &MaskIcon[1], "bluemask", 0);
         // STRING: BIONICLE 0x5caf40
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[2], "greenmask", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &MaskIcon[2], "greenmask", 0);
         // STRING: BIONICLE 0x5caf34
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[3], "whitemask", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &MaskIcon[3], "whitemask", 0);
         // STRING: BIONICLE 0x5caf28
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[4], "brownmask", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &MaskIcon[4], "brownmask", 0);
         // STRING: BIONICLE 0x5caf1c
-        NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &MaskIcon[5], "blackmask", 0);
+        NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &MaskIcon[5], "blackmask", 0);
         NuCam = NuCameraCreate();
         if (NuCam != NULL) {
             CamerasCreated++;
@@ -4467,7 +4467,7 @@ void CShopRoom::Process(gamepad_s *GamePad) {
         Max->y = v111.y + TargetH.Mtx0.m[3][1];
         Max->z = v111.z + TargetH.Mtx0.m[3][2];
         TheTargetManager->RegisterTarget((TargetInfo *)&TargetH);
-        DAT_00652cbc->ForceLookAtTarget((int)&TargetH);
+        DAT_00652cbc->ForceLookAtTarget((bh_intptr_t)&TargetH);
     }
     confirmVal = ConfirmValue;
     if (confirmVal != 0) {
@@ -4970,8 +4970,8 @@ void ButtonWall::ProcessLinkUpWindow(float X, float Y, float Width, float Height
         ScaleVal = HeightVal;
     }
     LinkUpCamZ = -(CurrentCData->CharWallCamDist != 0.0f ? CurrentCData->CharWallCamDist : LinkUpCamDistScale * ScaleVal);
-    PipReq.UniqueId = (int)this;
-    PipReq.OwnerId = (int)this;
+    PipReq.UniqueId = (bh_intptr_t)this;
+    PipReq.OwnerId = (bh_intptr_t)this;
     PipReq.Cam = Cam;
     PipReq.Flags = 0x82;
     PipReq.SpecificThing = TheFrontEnd;
@@ -5127,8 +5127,8 @@ void CShopRoom::ProcessLinkUpWindow(float X, float Y, float Width, float Height)
         toadist = SHOPTOADIST;
         CharHeight = ToaBody->terr_sy * ToaBody->terr_r + ShopToaHeightPad;
         CharInst = ToaBody;
-        PipReq.UniqueId = (int)this;
-        PipReq.OwnerId = (int)this;
+        PipReq.UniqueId = (bh_intptr_t)this;
+        PipReq.OwnerId = (bh_intptr_t)this;
         PipReq.Cam = Cam;
         PipReq.Flags = 0x82;
         PipReq.SpecificThing = TheFrontEnd;

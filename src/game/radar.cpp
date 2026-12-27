@@ -101,7 +101,7 @@ void RadarManager::ExitLevel(leveldata_s *Lev, int Completed) {
  * request, 0x49ee60 is the RadarMap's loadfn). */
 // FUNCTION: BIONICLE 0x49ee40
 void RadarMapLoadCallback(DOWNLOADINFO *Info) {
-    theRadar->radarMap.BGLoadMapSegment(Info->BGParamA, (RADARMEMSLOT *)Info->BGParamB);
+    theRadar->radarMap.BGLoadMapSegment((int)Info->BGParamA, (RADARMEMSLOT *)Info->BGParamB);
 }
 
 // FUNCTION: BIONICLE 0x49ee60
@@ -111,7 +111,7 @@ void RadarMapLoadSegment(int id, RADARMEMSLOT *Slot) {
     Info.Func = RadarMapLoadCallback;
     Info.BGAction = BG_LOADEXTERNAL;
     Info.BGParamA = id;
-    Info.BGParamB = (int)Slot;
+    Info.BGParamB = (bh_intptr_t)Slot;
     DownloadBGPostRequest(1, &Info);
 }
 

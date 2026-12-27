@@ -136,7 +136,7 @@ static LIGHTDEF DefaultLights = {
 void SetSceneLights() {
     LIGHTDEF *Light;
 
-    Light = (LIGHTDEF *)(DAT_006509e8 + 0x1f8);
+    Light = ((leveldata_s *)DAT_006509e8)->Lights;
     if (DAT_006509e8 == 0) {
         Light = &DefaultLights;
     }
@@ -3487,7 +3487,7 @@ extern GUIMaker *theGuiMaker;
 class LevelEditor;
 extern LevelEditor theLevelEditor;
 /* The editor's scene (gameapi/edlevel/edcontrol.h's LevelEditor::Scene, offset 0x60). */
-#define EDITOR_SCENE (*(NUGSCN **)((char *)&theLevelEditor + 0x60))
+#define EDITOR_SCENE (*(NUGSCN **)LEVED_AT((char *)&theLevelEditor, 0x60))
 
 // FUNCTION: BIONICLE 0x46d140
 leveldata_s *LoadLevel(int LevSlot, VARIPTR *Ptr, VARIPTR End) {
@@ -3610,3 +3610,18 @@ leveldata_s *LoadLevel(int LevSlot, VARIPTR *Ptr, VARIPTR End) {
     LoadLevelProgress = 130.0f;
     return Level;
 }
+
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+/* gamesys.h's GS_LEV_*: the level data's fields gamesys.cpp reads, by name (gamesys.cpp has no leveldata_s) */
+NUGSCN *bh_lev_scene(void) {
+    return ((leveldata_s *)DAT_006509e8)->Scene;
+}
+
+char *bh_lev_tints(void) {
+    return (char *)((leveldata_s *)DAT_006509e8)->TintColours;
+}
+
+void *bh_lev_cutscenes(void) {
+    return ((leveldata_s *)DAT_006509e8)->LevelCutscenes;
+}
+#endif

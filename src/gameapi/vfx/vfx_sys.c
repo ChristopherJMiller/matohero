@@ -159,7 +159,7 @@ static char *AddNotFoundString(char *string) {
 
     if (string != NULL && vfx_data != NULL && vfx_data->notfound_buffer != NULL) {
         sz = NuStrLen(string) + 1;
-        if ((int)vfx_data->notfound_buffer + sz > (int)vfx_data->notfound_start + 0x2800) {
+        if ((bh_intptr_t)vfx_data->notfound_buffer + sz > (bh_intptr_t)vfx_data->notfound_start + 0x2800) {
             return NULL;
         }
         txt = vfx_data->notfound_buffer;
@@ -798,7 +798,7 @@ int VFX_LoadData(char *filename, VARIPTR *buff, VARIPTR buffend, int alloc_edit_
     NUFPAR *fp;
     VFX_DESC *temp_VFX_list;
     VFX_KEY_EXTRA_SPECIAL *temp_VFXExtraSpecials;
-    unsigned int extra_special_fixup_offset;
+    bh_uintptr_t extra_special_fixup_offset;
 
     if (vfx_data->flag_editmode) {
         alloc_edit_space = 1;
@@ -853,7 +853,7 @@ int VFX_LoadData(char *filename, VARIPTR *buff, VARIPTR buffend, int alloc_edit_
             vfx_data->VFXExtraSpecials = (VFX_KEY_EXTRA_SPECIAL *)buff->voidptr;
             buff->intaddr += size - 15;
             space -= size;
-            extra_special_fixup_offset = (unsigned int)temp_VFXExtraSpecials - (unsigned int)vfx_data->VFXExtraSpecials;
+            extra_special_fixup_offset = (bh_uintptr_t)temp_VFXExtraSpecials - (bh_uintptr_t)vfx_data->VFXExtraSpecials;
             NuMemMove(vfx_data->VFXExtraSpecials, temp_VFXExtraSpecials, size - 15);
         }
         size = alloc_edit_space ? 150 * sizeof(VFX_DESC) + 15 : vfx_data->VFXCount * sizeof(VFX_DESC) + 15;
@@ -878,7 +878,7 @@ int VFX_LoadData(char *filename, VARIPTR *buff, VARIPTR buffend, int alloc_edit_
                 NuMemMove(vfx_data->VFXList[i].key, temp_VFX_list[i].key, size - 15);
                 for (j = 0; j < vfx_data->VFXList[i].key_count; j++) {
                     if (vfx_data->VFXList[i].key[j].type == VFX_SPECIAL && vfx_data->VFXList[i].key[j].extra != NULL) {
-                        vfx_data->VFXList[i].key[j].extra = (void *)((unsigned int)vfx_data->VFXList[i].key[j].extra - extra_special_fixup_offset);
+                        vfx_data->VFXList[i].key[j].extra = (void *)((bh_uintptr_t)vfx_data->VFXList[i].key[j].extra - extra_special_fixup_offset);
                     }
                 }
             }
@@ -1242,7 +1242,7 @@ static void fnVFXSpecial(NUFPAR *fp) {
         extra = NULL;
         FindVFXSpecialByName(txt, &obj, &extra);
         pVFX->key[pVFX->key_count].type = VFX_SPECIAL;
-        pVFX->key[pVFX->key_count].handle = (int)obj;
+        pVFX->key[pVFX->key_count].handle = (bh_intptr_t)obj;
         pVFX->key[pVFX->key_count].time = pVFX->duration;
         NuMtxCopy(&pVFX->key[pVFX->key_count].mtx, &tempmtx);
         pVFX->key[pVFX->key_count].flags = tempflags;

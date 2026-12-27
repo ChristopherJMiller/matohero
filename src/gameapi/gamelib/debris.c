@@ -798,8 +798,8 @@ void DebrisTrashableSetup(VARIPTR *trashbuffer, VARIPTR end, int numchunks) {
     debrischunks = numchunks;
     memset(debris_chunk_controls, 0, (debrischunksglass + debrischunks) * 0x58);
     memset(freechunkcontrols, 0, (debrischunksglass + debrischunks) * 8);
-    memset(freedebchunks, 0, debrischunks * 4);
-    memset(freedebchunksglass, 0, debrischunksglass * 4);
+    memset(freedebchunks, 0, debrischunks * (int)sizeof(uv1debdata *));
+    memset(freedebchunksglass, 0, debrischunksglass * (int)sizeof(uv1debdatag *));
     memset(ParticleChunkToRender, 0, (debrischunksglass + debrischunks) * 100);
     trashbuffer->intaddr = (trashbuffer->intaddr + 15) & ~15;
     addr = trashbuffer->intaddr;
@@ -2440,9 +2440,9 @@ void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VAR
     freechunkcontrols = buffer->voidptr;
     buffer->intaddr += (debrischunksglass + debrischunks) * 8;
     freedebchunks = buffer->voidptr;
-    buffer->intaddr += debrischunks * 4;
+    buffer->intaddr += debrischunks * (int)sizeof(uv1debdata *);
     freedebchunksglass = buffer->voidptr;
-    buffer->intaddr += debrischunksglass * 4;
+    buffer->intaddr += debrischunksglass * (int)sizeof(uv1debdatag *);
     ParticleChunkToRender = buffer->voidptr;
     buffer->intaddr = (buffer->intaddr + (debrischunksglass + debrischunks) * 100 + 15) & ~15;
     debkeydata = buffer->voidptr;
@@ -2452,9 +2452,9 @@ void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VAR
     effecttypes = buffer->voidptr;
     buffer->intaddr += EDPP_MAX_TYPES * 0x420;
     debtab = buffer->voidptr;
-    buffer->intaddr += EDPP_MAX_TYPES * 4;
+    buffer->intaddr += EDPP_MAX_TYPES * (int)sizeof(debinftype *);
     DmaDebTypes = buffer->voidptr;
-    buffer->intaddr += EDPP_MAX_DMADEBTYPES * 4;
+    buffer->intaddr += EDPP_MAX_DMADEBTYPES * (int)sizeof(PartHeader *);
     spherecolldata = buffer->voidptr;
     buffer->intaddr += maxdebkeys * 8;
     toruscolldata = buffer->voidptr;
@@ -2462,7 +2462,7 @@ void DebrisSetup2(VARIPTR *buffer, VARIPTR buffer_end, VARIPTR *trashbuffer, VAR
     memset(freedebkeys, 0, maxdebkeys * 2);
     memset(debkeydata, 0, maxdebkeys * 0x2f0);
     memset(effecttypes, 0, EDPP_MAX_TYPES * 0x420);
-    memset(debtab, 0, EDPP_MAX_TYPES * 4);
+    memset(debtab, 0, EDPP_MAX_TYPES * (int)sizeof(debinftype *));
     for (i = 0; i < maxdebkeys; i++) {
         spherecolldata[i].key = i;
         spherecolldata[i].flags = 3;

@@ -29,7 +29,7 @@ static int isBitCountTable;
 unsigned char BitCountTable[256];
 
 /* A pointer saved relative to a file, moved by offset (NULL stays NULL). */
-#define NUANIM_RELOC(p, offset) ((p) != NULL ? (void *)((int)(p) + (offset)) : NULL)
+#define NUANIM_RELOC(p, offset) ((p) != NULL ? (void *)((bh_intptr_t)(p) + (offset)) : NULL)
 #ifdef __clang__
 static NUANIMDATA2 *NuAnimData2Convert(void *file, bh_intptr_t delta, const char *name);
 static NUANIMDATA2 *NuAnimData2FixFile(NUANIMDATAHDR *hdr, int fsize);
@@ -80,7 +80,7 @@ NUANIMDATA2 *NuAnimData2FixPtrs(NUANIMDATA2 *animdata, int address_offset, int R
                 ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, address_offset);
                 return animdata;
             }
-            ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, (int)animdata);
+            ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, (int)(bh_intptr_t)animdata);
             return animdata;
         }
 #ifdef __clang__
@@ -760,7 +760,7 @@ NUANIMDATA2 *NuAnimData2Fixup(int fsize, NUANIMDATAHDR **animhdr) {
         return NuPtrBlockFix(hdr);
     }
     if (Version == 'ANI3' || Version == 'ANI4') {
-        ANI_FixUpAddrs((ANI3_ANIMHEADER *)hdr, (int)hdr);
+        ANI_FixUpAddrs((ANI3_ANIMHEADER *)hdr, (int)(bh_intptr_t)hdr);
         return (NUANIMDATA2 *)hdr;
     }
     if (Version != 2) {
@@ -774,7 +774,7 @@ NUANIMDATA2 *NuAnimData2Fixup(int fsize, NUANIMDATAHDR **animhdr) {
     offset = (int)*animhdr - (*animhdr)->address_offset;
     (*animhdr)->animdata = NuAnimData2FixPtrs((*animhdr)->animdata, offset, 0);
 #endif
-    (*animhdr)->address_offset = (int)*animhdr;
+    (*animhdr)->address_offset = (int)(bh_intptr_t)*animhdr;
     return (*animhdr)->animdata;
 }
 

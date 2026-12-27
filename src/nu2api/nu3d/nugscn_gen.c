@@ -21,7 +21,7 @@ void ReadInstAnimBlockDlist(NUFILE fh, NUGSCN *gscene) {
     instanim = gscene->instanimblock = NuMemFileAddr(fh);
     if (instanim != NULL) {
         for (n = 0; n < ds->nspecials; n++) {
-            animix = (int)ds->specials[n].anim;
+            animix = (int)(bh_intptr_t)ds->specials[n].anim;
             if (animix != -1) {
                 ds->specials[n].anim = &instanim[animix];
                 ds->specials[n].anim->mtx = ds->specials[n].mtx;

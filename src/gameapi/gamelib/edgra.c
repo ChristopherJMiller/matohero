@@ -1565,7 +1565,7 @@ void edgraSortVectorBuffer(int ix) {
             edgra_last_clump_in_buffer = ix;
             for (i = 0; i < EDGRA_MAX_CLUMPS; i++) {
                 if (i != ix && GrassClumps[i].num != 0 && GrassClumps[i].vector_stack > GrassClumps[ix].vector_stack) {
-                    GrassClumps[i].vector_stack = (NUVEC *)((unsigned int)GrassClumps[i].vector_stack - size);
+                    GrassClumps[i].vector_stack = (NUVEC *)((bh_uintptr_t)GrassClumps[i].vector_stack - size);
                 }
             }
             GrassClumps[ix].vector_stack = (NUVEC *)((char *)edgra_free_vecbuffer - size);

@@ -12,6 +12,7 @@ extern "C" {
 }
 #include "DynoSDK/VuVec.h"
 #include "things.h"
+#include "GenWeapon.h" /* the attribute blocks */
 
 /* game/download.cpp: the download manager (PS2: Bionicle.ps2/download.cpp, PC
  * 0x423b20-0x42bab0). It owns the resident data of the characters (the Toa and Piraka, their
@@ -29,23 +30,8 @@ struct chardef_s;
 typedef chardef_s CHARDEF;
 struct creaturedata_s;
 typedef creaturedata_s CREATUREDATA;
-/* The attributes of the resident data (PS2: the CHARACTERATTRIB's members; the PC's offsets
- * are the same: toy 0x8, face 0x260, spine 0x2a0, weapons 0x2b0 + level * 0x130). */
-struct toyattrib_s {
-    CHARDEF *CharDef;
-    int Anim[149];
-};
-typedef toyattrib_s TOYATTRIB;
-struct weapattrib_s; /* download.cpp has the layout (gamesys.cpp has its own partial one) */
-typedef weapattrib_s WEAPATTRIB;
-struct FACEATTRIB {
-    CHARDEF *CharDef;
-    int Anim[15];
-};
-struct SPINEATTRIB {
-    CHARDEF *CharDef;
-    int DefaultAnim;
-};
+/* The attributes of the resident data: TOYATTRIB, FACEATTRIB, SPINEATTRIB and WEAPATTRIB are GenWeapon.h's
+ * (player.h's characterattrib_s holds them). */
 typedef struct eduimenu_s EDUIMENU;
 struct bgprocinfo_s;
 struct csiPtrArray_s;
@@ -56,8 +42,8 @@ struct gamepad_s;
 struct DOWNLOADINFO {
     void (*Func)(DOWNLOADINFO *Info);
     int BGAction; /* bgtype */
-    int BGParamA;
-    int BGParamB;
+    bh_intptr_t BGParamA;
+    bh_intptr_t BGParamB;
 };
 
 enum bgtype {
@@ -345,7 +331,7 @@ struct ToyResidentManager {
     void toyAnmBeginClimb(int state);
     void toyAnmBeginJump();
     void toyAnmBeginLand();
-    void toyAnmBeginConstract(int type);
+    void toyAnmBeginConstract(bh_intptr_t type);
     void toyAnmBeginHero();
     static void xPoiToySpineLink(NUFPAR *Fp, struct charanimpoiinfo_s *PoiInfo);
     void toyAnmBeginVortexJump();
@@ -393,7 +379,7 @@ struct DownloadManager : Thing {
     int BGLoading();
     static void BGPostRequestCallback(DOWNLOADINFO *Info);
     void BGPostRequest(int Priority, DOWNLOADINFO *Info);
-    void BGPostRequest(int Priority, int Type, int ParamA, int ParamB);
+    void BGPostRequest(int Priority, int Type, bh_intptr_t ParamA, bh_intptr_t ParamB);
     void BGActionRequest();
     static void BGDo(bgprocinfo_s *Info);
     static void BGAck(bgprocinfo_s *Info);

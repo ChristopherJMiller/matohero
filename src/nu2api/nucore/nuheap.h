@@ -1,6 +1,8 @@
 #ifndef NUHEAP_H
 #define NUHEAP_H
 
+#include "nutypes.h" /* bh_uintptr_t */
+
 /* A heap inside a caller's buffer: blocks with a size word (top bit: in use), free-list
  * links and a footer pointing back at the block. */
 typedef void *NUHEAP;

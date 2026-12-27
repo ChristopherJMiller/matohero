@@ -34,7 +34,7 @@ extern int gui_input_blocked_65251c;
 
 /* The VFX system's callbacks (cutscn.cpp and others, not decompiled yet; PS2 names). */
 int fnGetNumCutscenes();
-void fnGetCutsceneInfo(int id, char **name, int *info);
+void fnGetCutsceneInfo(int id, char **name, bh_intptr_t *info);
 void fnGetCutsceneName(int id, char **name);
 char fnRequestCutscene(char *name);
 int fnGetNumGameFuncs();
@@ -741,7 +741,7 @@ void SquiggleMgr::Reset() {
 }
 
 // FUNCTION: BIONICLE 0x42ee40
-void Squiggle::Init(int _UniqueId, VuVec &_A, VuVec &_B, bulletdef_s *pDef, float _ValidTime) {
+void Squiggle::Init(bh_intptr_t _UniqueId, VuVec &_A, VuVec &_B, bulletdef_s *pDef, float _ValidTime) {
     A = _A;
     B = _B;
     UniqueId = _UniqueId;
@@ -783,7 +783,7 @@ void Squiggle::Init(int _UniqueId, VuVec &_A, VuVec &_B, bulletdef_s *pDef, floa
 }
 
 // FUNCTION: BIONICLE 0x42f380
-int SquiggleMgr::Add(int UniqueId, int &Indx, VuVec &A, VuVec &B, bulletdef_s *pDef, float fValidTime) {
+int SquiggleMgr::Add(bh_intptr_t UniqueId, int &Indx, VuVec &A, VuVec &B, bulletdef_s *pDef, float fValidTime) {
     if (Indx >= 0 && Squiggles[Indx].ValidTime != 0.0f && Squiggles[Indx].UniqueId == UniqueId) {
         Squiggles[Indx].Update(A, B, fValidTime);
         return 1;

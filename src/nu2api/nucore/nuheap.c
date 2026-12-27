@@ -47,18 +47,18 @@ static __inline void RemoveFromFreeList(NUHEAPBLOCK *hb) {
 // FUNCTION: BIONICLE 0x56d0a0
 static void SplitFreeBlock(NUHEAPBLOCK *block, unsigned int *size, NUHEAPBLOCK **used, NUHEAPBLOCK **remainder, unsigned int align) {
     unsigned int freesize;
-    unsigned int original;
-    unsigned int aligned;
+    bh_uintptr_t original;
+    bh_uintptr_t aligned;
 
     freesize = GetSize(block) - *size - OVERHEAD;
     *remainder = block;
     *used = (NUHEAPBLOCK *)((char *)block + freesize + OVERHEAD);
     if (align > 0) {
-        original = (unsigned int)(*used + 1);
-        aligned = (original + align - 1) & ~(align - 1);
+        original = (bh_uintptr_t)(*used + 1);
+        aligned = (original + align - 1) & ~(bh_uintptr_t)(align - 1);
         *used = (NUHEAPBLOCK *)((char *)*used + aligned - original);
-        freesize += aligned - original;
-        *size += original - aligned;
+        freesize += (unsigned int)(aligned - original);
+        *size += (unsigned int)(original - aligned);
     }
     SetUsed(*used);
     SetSize(*used, *size);

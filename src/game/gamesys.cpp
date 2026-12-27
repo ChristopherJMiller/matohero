@@ -511,8 +511,8 @@ void GameSystem::SetupRoomVisList(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int i;
     int j;
 
-    if (*(int *)(DAT_006509e8 + 0xc) != 0) {
-        NumPortalRooms = NuPortalNumRooms(*(NUGSCN **)(DAT_006509e8 + 0xc));
+    if (GS_LEV_SCENE != NULL) {
+        NumPortalRooms = NuPortalNumRooms(GS_LEV_SCENE);
         for (j = 0; j < 1; j++) {
             PortalRoomList[j] = Buffer->s8;
             Buffer->s8 = Buffer->s8 + NumPortalRooms;
@@ -583,7 +583,7 @@ MEMWATCH *GameSystem::NextFreeMemWatch(char *Name) {
         Name += Length - 0x18;
         Length = 0x18;
     }
-    MemSize = Length + 0x21;
+    MemSize = Length + ((int)sizeof(MEMWATCH) + 1);
     Temp = (MEMWATCH *)((DAT_0064ecd0->intaddr + 3) & ~(bh_uintptr_t)3);
     DAT_0064ecd0->intaddr = (DAT_0064ecd0->intaddr + 3) & ~(bh_uintptr_t)3;
     DAT_0064ecd0->intaddr += MemSize;
@@ -654,7 +654,7 @@ struct TINTSCREEN {
     int Mode;
     float Burnout;
 };
-#define TINTS ((TINTSCREEN *)(DAT_006509e8 + 0x7c4))
+#define TINTS ((TINTSCREEN *)GS_LEV_TINTS)
 
 struct CHARWALLCFG {
     char pad_000[0x554];
@@ -667,7 +667,7 @@ struct CHARWALLCFG {
 struct WEAPNAMEINFO {
     short NameOffset;
     char pad_002[0x42];
-    int Base;
+    bh_intptr_t Base;
 };
 
 
@@ -1334,7 +1334,7 @@ static void UpgradeToaWeapon(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     TheDownloadManager->Weapon.AllLoaded = 0;
     if (DAT_00652cbc != NULL && weap != NULL) {
         DAT_00652cbc->Weapon[item->uval]->Reset();
-        DAT_00652cbc->Weapon[item->uval]->InitWeapon((weapattrib_s *)((char *)weap + TheProfile.GetToaWeaponLevel((int)item->uval) * 0x130 + 0x2b0));
+        DAT_00652cbc->Weapon[item->uval]->InitWeapon(CHARATTRIB_WEAPON_AT(weap, TheProfile.GetToaWeaponLevel((int)item->uval)));
     }
 }
 
@@ -1535,13 +1535,13 @@ static void CreateCheckpointMenu() {
         CheckpointMenu = eduiMenuCreate(256, 70, 180, 250, DAT_006524ec, cbEdMenuDestroy, "Reset to checkpoint");
         if (CheckpointMenu != NULL) {
             // STRING: BIONICLE 0x5cc3cc
-            checkpoint_count = NuSpecialFindMulti(*(NUGSCN **)(DAT_006509e8 + 0xc), checkpoints, "start", 30, 0);
+            checkpoint_count = NuSpecialFindMulti(GS_LEV_SCENE, checkpoints, "start", 30, 0);
             for (; i < checkpoint_count; i++) {
                 eduiMenuAddItem(CheckpointMenu, eduiItemSelCreate(i, &DAT_006052ec, 0, 0, cbEdResetToSelectedCheckpoint, NuSpecialGetName(&checkpoints[i])));
             }
             j = checkpoint_count;
             // STRING: BIONICLE 0x5ccc0c
-            checkpoint_count += NuSpecialFindMulti(*(NUGSCN **)(DAT_006509e8 + 0xc), &checkpoints[j], "section", 30 - j, 0);
+            checkpoint_count += NuSpecialFindMulti(GS_LEV_SCENE, &checkpoints[j], "section", 30 - j, 0);
             for (; j < checkpoint_count; j++) {
                 eduiMenuAddItem(CheckpointMenu, eduiItemSelCreate(i, &DAT_006052ec, 0, 0, cbEdResetToSelectedCheckpoint, NuSpecialGetName(&checkpoints[j])));
                 i++;
@@ -2167,7 +2167,7 @@ static void cbEdWeaponConfig(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     if (DAT_00652cbc != NULL) {
         def = DAT_00652cbc->GetCharacterFromSlot(DAT_00652cbc->CurrentCharacterSlot);
         if (def != NULL) {
-            CurrWeapAttrib = (weapattrib_s *)((char *)def + TheProfile.GetToaWeaponLevel(DAT_00652cbc->CurrentCharacterSlot) * 0x130 + 0x2b0);
+            CurrWeapAttrib = CHARATTRIB_WEAPON_AT(def, TheProfile.GetToaWeaponLevel(DAT_00652cbc->CurrentCharacterSlot));
             if (CurrWeapAttrib != NULL) {
                 if (CurrWeapAttrib->CharDef != NULL) {
                     sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, (char *)(((WEAPNAMEINFO *)CurrWeapAttrib->CharDef)->NameOffset + ((WEAPNAMEINFO *)CurrWeapAttrib->CharDef)->Base));
@@ -2203,7 +2203,7 @@ static void cbEdCutscenePlay(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     CUTSCENE *cs;
 
     if (theCutSceneManager != NULL) {
-        cs = theCutSceneManager->Find((unsigned int)item->uval);
+        cs = theCutSceneManager->Find((bh_uintptr_t)item->uval);
         theCutSceneManager->Play(cs, 0, 1, 0, 1, 0, 0, -1, 0, 0);
         CloseAllMenus = 1;
     } else {
@@ -2217,7 +2217,7 @@ static void cbEdCutsceneTime(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     CUTSCENE *cs;
 
     if (theCutSceneManager != NULL) {
-        cs = theCutSceneManager->Find((unsigned int)item->uval);
+        cs = theCutSceneManager->Find((bh_uintptr_t)item->uval);
         if (cs != NULL) {
             cs->Time = cs->Data->Duration * ((EDUIITEM_SLIDER *)item)->val;
         }
@@ -2230,7 +2230,7 @@ static void cbEdCutscenePick(EDUIMENU *menu, EDUIITEM *item, unsigned int button
     EDUIMENU *sub;
 
     if (theCutSceneManager != NULL) {
-        cs = theCutSceneManager->Find((unsigned int)item->uval);
+        cs = theCutSceneManager->Find((bh_uintptr_t)item->uval);
         if (cs != NULL) {
             sub = eduiMenuCreate(menu->x + 30, menu->y + 30, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, cs->Name);
             if (sub != NULL) {
@@ -2592,10 +2592,10 @@ static void cbEdCutsceneCinematic(EDUIMENU *menu, EDUIITEM *item, unsigned int b
         // STRING: BIONICLE 0x5cd2b4
         sub = eduiMenuCreate(menu->x + 30, menu->y + 10, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Cinematic Cutscenes");
         if (sub != NULL) {
-            list = *(CUTSCENELIST **)(DAT_006509e8 + 0xc78);
+            list = (CUTSCENELIST *)GS_LEV_CUTSCENES;
             if (list != NULL && list->First != NULL) {
                 for (node = list->First; node != NULL; node = node->Next) {
-                    cs = theCutSceneManager->Find((unsigned int)node);
+                    cs = theCutSceneManager->Find((bh_uintptr_t)node);
                     if (cs != NULL && cs->Cinematic != 0) {
                         eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
                     }
@@ -2622,10 +2622,10 @@ static void cbEdCutsceneIncidental(EDUIMENU *menu, EDUIITEM *item, unsigned int 
         // STRING: BIONICLE 0x5cd2c8
         sub = eduiMenuCreate(menu->x + 30, menu->y + 10, 240, 320, DAT_006524ec, (eduimcb *)cbEdLevelDestroyOnSelect, "Incidental Cutscenes");
         if (sub != NULL) {
-            list = *(CUTSCENELIST **)(DAT_006509e8 + 0xc78);
+            list = (CUTSCENELIST *)GS_LEV_CUTSCENES;
             if (list != NULL) {
                 for (node = list->First; node != NULL; node = node->Next) {
-                    cs = theCutSceneManager->Find((unsigned int)node);
+                    cs = theCutSceneManager->Find((bh_uintptr_t)node);
                     if (cs != NULL && cs->Cinematic == 0) {
                         eduiMenuAddItem(sub, eduiItemSelCreate((bh_uintptr_t)node, &DAT_006052ec, 0, 0, cbEdCutscenePick, cs->Name));
                         none = 0;

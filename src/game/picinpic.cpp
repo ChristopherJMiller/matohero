@@ -63,7 +63,7 @@ __forceinline pipwindow_s *PicInPic::GetFreeWindow() {
 
 /* The window with this id; with id 0, a free one, cleared. */
 // FUNCTION: BIONICLE 0x489b70
-pipwindow_s *PicInPic::FindPipWindow(int Id) {
+pipwindow_s *PicInPic::FindPipWindow(bh_intptr_t Id) {
     pipwindow_s *Window;
     int i;
 

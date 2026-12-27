@@ -945,8 +945,8 @@ void InitHardwareSFX() {
 
     if (SoundStreamTable == NULL) {
         // STRING: BIONICLE 0x5d86a0
-        SoundStreamTable = (NUSOUND_FILENAME_INFO *)NuMemAllocFn(0x198c, ".\\soundmgr.cpp", 0x301);
-        NuMemMove(SoundStreamTable, DefaultSoundStreams, 0x198c);
+        SoundStreamTable = (NUSOUND_FILENAME_INFO *)NuMemAllocFn((int)sizeof(DefaultSoundStreams), ".\\soundmgr.cpp", 0x301);
+        NuMemMove(SoundStreamTable, DefaultSoundStreams, (int)sizeof(DefaultSoundStreams));
     }
     nusound_fade_start = 10.0f;
     nusound_fade_end = 100.0f;

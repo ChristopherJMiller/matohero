@@ -29,7 +29,7 @@ struct JIGGYBIT {
 
 /* One jiggling puzzle segment, 0x24 bytes. */
 struct JIGGY {
-    /* 0x00 */ int Id;
+    /* 0x00 */ bh_intptr_t Id;
     /* 0x04 */ float HopScale;
     /* 0x08 */ float HopAngScale;
     /* 0x0c */ float HowMuch;
@@ -63,7 +63,7 @@ struct JiggyManager : Thing {
     void Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd);
     void AddJiggy(PUZZLESEGMENT *PuzzleSegment, float HowMuch);
     void RemoveJiggy(PUZZLESEGMENT *PuzzleSegment);
-    JIGGY *FindJiggy(int Id);
+    JIGGY *FindJiggy(bh_intptr_t Id);
     JIGGYBIT *GetFreeBit();
     void FreeBitList(JIGGYBIT **Pntr);
 };

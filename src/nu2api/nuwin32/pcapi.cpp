@@ -4094,37 +4094,37 @@ extern "C" void PCFlagClearPair(void) {
 static unsigned char pc_scratchpad[0x4000];
 
 // GLOBAL: BIONICLE 0x618af8
-unsigned int pc_scratch_top = (unsigned int)pc_scratchpad;
+bh_uintptr_t pc_scratch_top = (bh_uintptr_t)pc_scratchpad;
 
 // FUNCTION: BIONICLE 0x5807f0
 extern "C" void *NuScratchAlloc32(int size) {
-    unsigned int previous;
-    unsigned int block;
+    bh_uintptr_t previous;
+    bh_uintptr_t block;
 
     previous = pc_scratch_top;
     block = (pc_scratch_top + 3) & ~3;
     pc_scratch_top = ((size + 3) & ~3) + block;
-    *(unsigned int *)pc_scratch_top = previous;
-    pc_scratch_top += 4;
+    *(bh_uintptr_t *)pc_scratch_top = previous;
+    pc_scratch_top += sizeof(bh_uintptr_t);
     return (void *)block;
 }
 
 // FUNCTION: BIONICLE 0x580840
 extern "C" void *NuScratchAlloc64(int size) {
-    unsigned int previous;
-    unsigned int block;
+    bh_uintptr_t previous;
+    bh_uintptr_t block;
 
     previous = pc_scratch_top;
     block = (pc_scratch_top + 7) & ~7;
     pc_scratch_top = ((size + 3) & ~3) + block;
-    *(unsigned int *)pc_scratch_top = previous;
-    pc_scratch_top += 4;
+    *(bh_uintptr_t *)pc_scratch_top = previous;
+    pc_scratch_top += sizeof(bh_uintptr_t);
     return (void *)block;
 }
 
 // FUNCTION: BIONICLE 0x580890
 extern "C" void NuScratchRelease(void) {
-    pc_scratch_top = ((unsigned int *)pc_scratch_top)[-1];
+    pc_scratch_top = ((bh_uintptr_t *)pc_scratch_top)[-1];
 }
 
 /* A pad read the PS2 way: through NuPadRead. */
@@ -4199,7 +4199,7 @@ extern "C" void LinkDmaParticalSets(int **table, int count) {
     for (i = count - 2; i >= 0; i--) {
         tag = table[i];
         *tag = (*tag & 0x8fffffff) + 0x20000000;
-        tag[1] = (int)table[i + 1];
+        tag[1] = (int)(bh_intptr_t)table[i + 1];
     }
 }
 

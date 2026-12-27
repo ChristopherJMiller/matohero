@@ -859,7 +859,7 @@ int NuDatFileLoadBufferLSN(NUDATHDR *ndh, char *fname, void *mem, int buffsize) 
                 flen = ndh->finfo[ix].flen;
                 uplen = ndh->finfo[ix].uplen;
                 ofs = uplen - flen + 0x100;
-                ofs += -(ofs + (int)mem) & 0x3f;
+                ofs += -(ofs + (int)(bh_intptr_t)mem) & 0x3f;
                 if (((flen + 0x7ff) & ~0x7ff) + ofs > buffsize) {
                     return -1;
                 }

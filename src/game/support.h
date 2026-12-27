@@ -59,6 +59,18 @@ struct NAMEID {
     char *Name;
 };
 
+/* The power table's ids (support.cpp: InitPowNameTable, GetLiveCalcPowAddress). The original keeps each
+ * multiplier's address in the int Id; where pointers are 8 bytes the id is the multiplier's offset from
+ * CALCPOW_0_0f (all of them are support.cpp's globals), which fits an int and is never -1, ConvertNameToId's
+ * "not found" (docs/64bit.md 5, step 8). */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define POW_ID(var) ((int)((char *)&(var) - (char *)&CALCPOW_0_0f))
+#define POW_ADDR(id) ((float *)((char *)&CALCPOW_0_0f + (id)))
+#else
+#define POW_ID(var) ((int)&(var))
+#define POW_ADDR(id) ((float *)(id))
+#endif
+
 void TidyMtx(VuMtx *Mtx);
 
 /* Inlined by-value-scale helpers: the original keeps the scale factor on the x87 stack and copies it per call.
@@ -89,7 +101,7 @@ int FindBestSplineIndxForwards(BIOSPLINE *Spline, VuVec *Pos, int Indx);
 void GenSplineGetDirMtx(SPLINEHOLDER *Holder, VuVec *Upwards, VuMtx *Mtx);
 int GenSplineFindAllBeg(NUGSCN *Scene, char *Name, SPLINEHOLDER *GenSplines, int MaxSplines);
 void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines);
-int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder);
+bh_intptr_t GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder);
 float MoveAlongSpline(BIOSPLINE *Spline, float KVal, float MoveDist);
 void DrawSpline(BIOSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags, float ViewDistSqr);
 /* A collision spline (PS2: collspline_s, 0x50 bytes): the segments' bounds and tangents
@@ -121,6 +133,16 @@ struct COLLSPLINE {
 typedef char check_COLLSPLINE_SourceType[BH_LAYOUT32((int)&((COLLSPLINE *)0)->SourceType == 0x4c) ? 1 : -1];
 typedef char check_COLLSPLINE_EndFlags[BH_LAYOUT32((int)&((COLLSPLINE *)0)->EndFlags == 0x44) ? 1 : -1];
 void DrawSpline(COLLSPLINE *Spline, float Radius, int ColA, int ColB, int DrawNow, int DrawFlags);
+/* A spline's header in the buffer, its points after it (GenerateBioSpline, GenerateCollSpline): cl's 0x50 bytes
+ * where pointers are 4 bytes, the struct's size (a multiple of 16, VuVec's alignment) where they are 8
+ * (docs/64bit.md 5, step 8). */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define BIOSPLINE_HEAD ((int)sizeof(BIOSPLINE))
+#define COLLSPLINE_HEAD ((int)sizeof(COLLSPLINE))
+#else
+#define BIOSPLINE_HEAD 0x50
+#define COLLSPLINE_HEAD 0x50
+#endif
 int MaxNameIdList(NAMEID *List);
 int ConvertNameToId(NAMEID *List, char *Name);
 char *ConvertIdToName(NAMEID *List, int Id);

@@ -494,7 +494,7 @@ void GenSplineSort(SPLINEHOLDER *GenSplines, int NumSplines) {
 }
 
 // FUNCTION: BIONICLE 0x4a24a0
-int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder) {
+bh_intptr_t GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder) {
     int i;
     EdBSpline *sp;
 
@@ -502,7 +502,7 @@ int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder) {
     if (Holder->Data != NULL) {
         Holder->Type = SPLINE_STANDARD;
         Holder->Name = ((NUGSPLINE *)Holder->Data)->name;
-        return (int)Holder->Data;
+        return (bh_intptr_t)Holder->Data;
     }
     sp = theSplineEditor.Splines;
     for (i = 0; i < theSplineEditor.numSplines; i++, sp++) {
@@ -513,7 +513,7 @@ int GenSplineFind(NUGSCN *Scene, char *Name, SPLINEHOLDER *Holder) {
             break;
         }
     }
-    return (int)Holder->Data;
+    return (bh_intptr_t)Holder->Data;
 }
 
 // FUNCTION: BIONICLE 0x4a2520
@@ -1164,7 +1164,7 @@ BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, in
         if (ForceClosed) {
             NumPoints++;
         }
-        MemSize = (NumPoints + 5) * 16;
+        MemSize = (NumPoints + BIOSPLINE_HEAD / 16) * 16;
         if (!Simple) {
             MemSize = MemSize - 0x28 + NumPoints * 0x28;
         }
@@ -1175,7 +1175,7 @@ BIOSPLINE *GenerateBioSpline(SPLINEHOLDER *Holder, int AllPoints, int Closed, in
         Dest->SourceType = Holder->Type;
         Dest->NumPoints = NumPoints;
         Dest->Name = GenSplineGetNameInline(Holder);
-        Dest->Points = (VuVec *)((char *)Dest + 0x50);
+        Dest->Points = (VuVec *)((char *)Dest + BIOSPLINE_HEAD);
         if (!Simple) {
             Dest->SegDir = Dest->Points + NumPoints;
             Dest->SegTan = Dest->SegDir + (NumPoints - 1);
@@ -1296,9 +1296,9 @@ static int NumPowNames;
 // GLOBAL: BIONICLE 0x69aac8
 static int PowNameTableInitialised;
 
-#define ADD_POW_NAME(name, var)               \
-    PowNameTable[NumPowNames].Name = name;    \
-    PowNameTable[NumPowNames].Id = (int)&var; \
+#define ADD_POW_NAME(name, var)                 \
+    PowNameTable[NumPowNames].Name = name;      \
+    PowNameTable[NumPowNames].Id = POW_ID(var); \
     NumPowNames++
 
 // FUNCTION: BIONICLE 0x4a2e20
@@ -1351,7 +1351,7 @@ float *GetLiveCalcPowAddress(char *name) {
     if (Id == -1) {
         return NULL;
     }
-    return (float *)Id;
+    return POW_ADDR(Id);
 }
 
 /* The other multipliers in CalcFrameTimes's family (the stubs held them as placeholders). */
@@ -1863,7 +1863,7 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
     if (NumOriginalPoints < 2 || (NumMatchPoints != 0 && NumOriginalPoints != NumMatchPoints)) {
         return NULL;
     }
-    MemSize = NumOriginalPoints * 0x41 + 0x1f;
+    MemSize = NumOriginalPoints * 0x41 + (COLLSPLINE_HEAD - 0x31);
     Dest = (COLLSPLINE *)((Buffer->intaddr + 15) & ~15);
     Buffer->intaddr = (Buffer->intaddr + 15 & ~15) + MemSize;
     memset(Dest, 0, MemSize);
@@ -1871,7 +1871,7 @@ COLLSPLINE *GenerateCollSpline(SPLINEHOLDER *Holder, SPLINEHOLDER *MatchHolder, 
     Dest->SourceType = Holder->Type;
     Dest->NumPoints = NumOriginalPoints;
     Dest->Name = GenSplineGetNameInline(Holder);
-    Dest->Points = (VuVec *)((char *)Dest + 0x50);
+    Dest->Points = (VuVec *)((char *)Dest + COLLSPLINE_HEAD);
     VuVec *q = Dest->Points + NumOriginalPoints;
     Dest->SegMin = q;
     q += NumOriginalPoints - 1;

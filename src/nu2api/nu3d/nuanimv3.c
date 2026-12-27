@@ -590,8 +590,8 @@ void ANI_FixUpAddrs(ANI3_ANIMHEADER *AHdr, int Offset) {
     } else if (AHdr->Version == 'ANI3') {
         NUANIMDATA2 *animdata;
 
-        Offset = (int)AHdr - ((NUANIMDATAHDR *)AHdr)->address_offset;
-        ((NUANIMDATAHDR *)AHdr)->animdata = (void *)((int)((NUANIMDATAHDR *)AHdr)->animdata + Offset);
+        Offset = (int)(bh_intptr_t)AHdr - ((NUANIMDATAHDR *)AHdr)->address_offset;
+        ((NUANIMDATAHDR *)AHdr)->animdata = (void *)((bh_intptr_t)((NUANIMDATAHDR *)AHdr)->animdata + Offset);
         animdata = ((NUANIMDATAHDR *)AHdr)->animdata;
         animdata->curveflags = animdata->curveflags + Offset;
         animdata->curves = animdata->curves + Offset;

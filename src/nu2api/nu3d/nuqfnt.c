@@ -651,7 +651,7 @@ void NuQFntMoveRS(RNDRSTREAM *rs, NUQFNT *fv, float x, float y, float z) {
 /* Rebases a pointer in a block moved from vfrom to vto (inlined everywhere; dropped from
  * the PC executable). */
 __inline void RemapAddr(void *vto, void *vfrom, void *vptr) {
-    *(int *)vptr += (int)vto - (int)vfrom;
+    *(int *)vptr += (int)((bh_intptr_t)vto - (bh_intptr_t)vfrom);
 }
 
 /* Loads a font: the pointer-block format, else "<name>.qfn" with the texture <texname>

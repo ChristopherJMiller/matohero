@@ -79,7 +79,9 @@ struct gamepad_s;
 struct characterattrib_s {
     int Type;
     char *Name;
-    char pad_008[0x2b0 - 8]; /* ToyAttrib 0x8, FaceAttrib 0x260, SpineAttrib 0x2a0 (download.h's TOYATTRIB etc.) */
+    /* 0x008 */ TOYATTRIB ToyAttrib;
+    /* 0x260 */ FACEATTRIB FaceAttrib;
+    /* 0x2a0 */ SPINEATTRIB SpineAttrib;
     /* 0x2b0 */ weapattrib_s NewWeaponAttrib[3];
     /* 0x640 */ float RadiusXZ;
     /* 0x644 */ float StandHeight;
@@ -104,6 +106,17 @@ struct characterattrib_s {
 };
 typedef char chk_CharAttrib_Weap[BH_LAYOUT32((int)&((characterattrib_s *)0)->NewWeaponAttrib == 0x2b0) ? 1 : -1];
 typedef char chk_CharAttrib_Radius[BH_LAYOUT32((int)&((characterattrib_s *)0)->RadiusXZ == 0x640) ? 1 : -1];
+typedef char chk_CharAttrib_Face[BH_LAYOUT32((int)&((characterattrib_s *)0)->FaceAttrib == 0x260) ? 1 : -1];
+typedef char chk_CharAttrib_Spine[BH_LAYOUT32((int)&((characterattrib_s *)0)->SpineAttrib == 0x2a0) ? 1 : -1];
+/* A character's weapon attributes at a level (profile.cpp, gamesys.cpp, frontend.cpp; _DL: download.cpp): the original's arithmetic
+ * where pointers are 4 bytes, the member where they are 8 (where the blocks grow; docs/64bit.md 5, step 8). */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define CHARATTRIB_WEAPON_AT(c, l) (&((characterattrib_s *)(c))->NewWeaponAttrib[l])
+#define CHARATTRIB_WEAPON_DL(c, l) (&((characterattrib_s *)(c))->NewWeaponAttrib[l])
+#else
+#define CHARATTRIB_WEAPON_DL(c, l) ((weapattrib_s *)((char *)(c) + 0x2b0 + (l) * 0x130)) /* download.cpp's order */
+#define CHARATTRIB_WEAPON_AT(c, l) ((weapattrib_s *)((char *)(c) + (l) * 0x130 + 0x2b0))
+#endif
 typedef char chk_CharAttrib_Fov[BH_LAYOUT32((int)&((characterattrib_s *)0)->FOV == 0x674) ? 1 : -1];
 typedef char chk_CharAttrib_Hud[BH_LAYOUT32((int)&((characterattrib_s *)0)->HudBorderName == 0x684) ? 1 : -1];
 typedef char chk_CharAttrib_Size[BH_LAYOUT32(sizeof(characterattrib_s) == 0x690) ? 1 : -1];

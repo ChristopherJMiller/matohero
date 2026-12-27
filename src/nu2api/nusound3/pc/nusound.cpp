@@ -180,7 +180,7 @@ struct SoundVoicePC {
     struct SoundSamplePC *sample; /* +0x08 */
     int is_spatial;             /* +0x0c */
     int sample_id;              /* +0x10 */
-    int sound_key;              /* +0x14 the position pointer a loop was started with */
+    bh_intptr_t sound_key;              /* +0x14 the position pointer a loop was started with */
     char unknown_18;            /* +0x18 */
     char unknown_19;            /* +0x19 the loop's hold time ran out */
     float fade_start;           /* +0x1c */
@@ -239,7 +239,7 @@ public:
         }
         memset(&voices[voice_id], 0, sizeof(voices[voice_id]));
     }
-    void SetVoiceLoopInfo(int voice_id, int sound_key, int unused, float fade_start, float fade_end, int volume_index);
+    void SetVoiceLoopInfo(int voice_id, bh_intptr_t sound_key, int unused, float fade_start, float fade_end, int volume_index);
     bool FindLoopVoice(NUVEC *position, int sample_id, int *voice_id);
     void Setup3DVoice(int voice_id, NUVEC *position, int update_mode);
     void SetVolumeTableIndex(int voice_id, int volume_index);
@@ -683,7 +683,7 @@ void SoundVoiceManagerPC::SetVoice(int voice_id, bool spatial, float volume, int
 
 /* Records a loop voice's key, fade distances and volume. */
 // FUNCTION: BIONICLE 0x5720b0
-void SoundVoiceManagerPC::SetVoiceLoopInfo(int voice_id, int key, int unused, float fade_start, float fade_end, int volume_index) {
+void SoundVoiceManagerPC::SetVoiceLoopInfo(int voice_id, bh_intptr_t key, int unused, float fade_start, float fade_end, int volume_index) {
     voices[voice_id].sound_key = key;
     voices[voice_id].fade_start = fade_start;
     voices[voice_id].fade_end = fade_end;
@@ -706,7 +706,7 @@ bool SoundVoiceManagerPC::FindLoopVoice(NUVEC *position, int sample_id, int *voi
         return false;
     }
     for (i = 0; i < 64; i++) {
-        if (voices[i].sample_id == sample_id && voices[i].sound_key == (int)position && voices[i].unknown_19 == 0) {
+        if (voices[i].sample_id == sample_id && voices[i].sound_key == (bh_intptr_t)position && voices[i].unknown_19 == 0) {
             *voice_id = i;
             return true;
         }
@@ -982,7 +982,7 @@ extern "C" void NuSoundPlay3dLoopSfx(NUVEC *pos, int SSample, int VolL, int VolR
         if (volume != 0) {
             found = SoundVoiceManager.FindLoopVoice(pos, SSample, &voice);
             if (voice > -1) {
-                SoundVoiceManager.SetVoiceLoopInfo(voice, (int)pos, SSample, nusound_fade_start, nusound_fade_end, VolL);
+                SoundVoiceManager.SetVoiceLoopInfo(voice, (bh_intptr_t)pos, SSample, nusound_fade_start, nusound_fade_end, VolL);
                 if (!found) {
                     SoundVoiceManager.Setup3DVoice(voice, &relative, 1);
                     index = volume;

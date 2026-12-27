@@ -49,7 +49,7 @@ void Credits::BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
     Pntr->intaddr += MAX_CREDITS * 4;
     m_CreditText = (NUWCHAR **)((Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
     Pntr->intaddr = (Pntr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
-    Pntr->intaddr += MAX_CREDITS * 4;
+    Pntr->intaddr += MAX_CREDITS * (int)sizeof(NUWCHAR *);
     m_CreditCount = 0;
     // STRING: BIONICLE 0x5c9310
     fp = NuFParCreate("gui/Bionicle_english_credits.txt");

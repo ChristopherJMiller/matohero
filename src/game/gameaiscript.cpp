@@ -164,13 +164,13 @@ static float Condition_BeenHit(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKE
 
 // FUNCTION: BIONICLE 0x43cc40
 static void *Condition_NumShotsRemainingInit(AISYS *aisys, char *arg) {
-    return (void *)NuAToI(arg);
+    return (void *)(bh_intptr_t)NuAToI(arg);
 }
 
 // FUNCTION: BIONICLE 0x43cc50
 static float Condition_NumShotsRemaining(AISYS *aisys, AISCRIPTPROCESS *processor, AIPACKET *ai, char *arg, void *varg) {
     Creature *cr = AI_CREATURE(ai);
-    int attack = (int)varg;
+    int attack = (int)(bh_intptr_t)varg;
     int remaining = 1000;
     CREATUREATTACKDATA *data = &cr->cdata->Attacks[attack];
 
@@ -510,7 +510,7 @@ static void *Condition_IsSetAliveInit(AISYS *aisys, char *arg) {
     int set;
 
     if (arg != NULL && (set = NuAToI(arg)) > 0 && set <= 33) {
-        return (void *)set;
+        return (void *)(bh_intptr_t)set;
     }
     return NULL;
 }
@@ -1727,7 +1727,7 @@ GAMEACT(SetPosition) {
         c = NuStrIStr(params[i], "obj=");
         if (c != NULL) {
             c += NuStrLen("obj=");
-            if (NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &sph, c, 0) != 0) {
+            if (NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &sph, c, 0) != 0) {
                 pos = NuSpecialGetDrawPos(&sph);
                 *(NUVEC *)&cr->GetPos() = *pos;
             }
@@ -2264,7 +2264,7 @@ GAMEACT(SpecialObject) {
             c = NuStrIStr(params[i], "name=");
             if (c != NULL) {
                 c += NuStrLen("name=");
-                NuSpecialFind(*(NUGSCN **)(DAT_006509e8 + 0xc), &sph, c, 1);
+                NuSpecialFind(((leveldata_s *)DAT_006509e8)->Scene, &sph, c, 1);
             }
             // STRING: BIONICLE 0x5cc7f8
             c = NuStrIStr(params[i], "visiable=");
@@ -5416,9 +5416,9 @@ GAMEACT(FollowSpline) {
         }
         AIMoveInstruction(ai, (NUVEC *)&pnt, range, &ai->pathinfo, 7, range);
         if (Game.GenFlags[12] != 0) {
-            c = (char *)NuRandInt();
-            DrawDebugSphere3(&pnt, 1.0f, (int)c, 0, 2, 2500.0f);
-            DrawDebugSphere3(&((BIOSPLINE *)cr->aispline)->Points[splineix], 1.0f, (int)c, 0, 2, 2500.0f);
+            c = (char *)(bh_intptr_t)NuRandInt();
+            DrawDebugSphere3(&pnt, 1.0f, (int)(bh_intptr_t)c, 0, 2, 2500.0f);
+            DrawDebugSphere3(&((BIOSPLINE *)cr->aispline)->Points[splineix], 1.0f, (int)(bh_intptr_t)c, 0, 2, 2500.0f);
         }
         return 0;
     }

@@ -957,12 +957,12 @@ void GameAI::InitSplinePaths(VARIPTR *MemPtr, VARIPTR *MemEnd) {
     char *pC;
 
     // STRING: BIONICLE 0x5cb18c
-    spathCount = GenSplineFindAllBeg(*(NUGSCN **)(DAT_006509e8 + 0xc), "spath", spath, 64);
+    spathCount = GenSplineFindAllBeg(((leveldata_s *)DAT_006509e8)->Scene, "spath", spath, 64);
     // STRING: BIONICLE 0x5cb184
-    aipathCount = GenSplineFindAllBeg(*(NUGSCN **)(DAT_006509e8 + 0xc), "aipath", aipath, 64);
+    aipathCount = GenSplineFindAllBeg(((leveldata_s *)DAT_006509e8)->Scene, "aipath", aipath, 64);
     NumAiSplines = spathCount + aipathCount;
     AiSplines = (BIOSPLINE **)MemPtr->voidptr;
-    MemPtr->intaddr += (spathCount + aipathCount) * 4;
+    MemPtr->intaddr += (spathCount + aipathCount) * (int)sizeof(BIOSPLINE *);
     NumAiSplines = 0;
     for (i = 0; i < spathCount; i++) {
         bClose = 1;
@@ -1638,3 +1638,21 @@ GameAI::GameAI() {
     Type = TT_GAMEAI;
     DAT_0064dc80 = (char *)this;
 }
+
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#include <stdio.h>
+#include <stdlib.h>
+/* gamesys.h's GAI_AT: the game AI's fields other files reach by cl's offsets */
+char *bh_gameai_at(char *p, int off) {
+    GameAI *g = (GameAI *)p;
+
+    if (off == 0x10) {
+        return (char *)&g->aisys;
+    }
+    if (off == 0x1564) {
+        return (char *)&g->aimessagesys;
+    }
+    fprintf(stderr, "bh-port: %s: no member mapped at cl's offset 0x%x\n", __func__, off);
+    abort();
+}
+#endif

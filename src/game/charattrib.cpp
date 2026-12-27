@@ -95,7 +95,7 @@ void fnCharAttribBegin(NUFPAR *Fp) {
             NumPirakaEarth++;
         }
         CurrentChar->TurnSpeed = 1.0f;
-        w = (WEAPATTRIB *)((char *)CurrentChar + 0x2b0);
+        w = CurrentChar->NewWeaponAttrib;
         for (i = 3; i != 0; i--, w++) {
             w->ShotsPerRound = 1;
             w->Magnify = 1.0f;
@@ -187,20 +187,20 @@ void fnCharAttribNumCutscenes(NUFPAR *fp) {
     if (numCut != 0) {
         CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CharacterName = (void *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
-        ParseBufferPtr->intaddr += numCut * 4;
+        ParseBufferPtr->intaddr += numCut * (int)sizeof(char *);
         CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].SceneName = (void *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
-        ParseBufferPtr->intaddr += numCut * 4;
+        ParseBufferPtr->intaddr += numCut * (int)sizeof(char *);
         CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutsceneName = (void *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
-        ParseBufferPtr->intaddr += numCut * 4;
+        ParseBufferPtr->intaddr += numCut * (int)sizeof(char *);
         CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutRefName = (void *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
-        ParseBufferPtr->intaddr += numCut * 4;
-        memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CharacterName, 0, numCut * 4);
-        memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].SceneName, 0, numCut * 4);
-        memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutsceneName, 0, numCut * 4);
-        memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutRefName, 0, numCut * 4);
+        ParseBufferPtr->intaddr += numCut * (int)sizeof(char *);
+        memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CharacterName, 0, numCut * (int)sizeof(char *));
+        memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].SceneName, 0, numCut * (int)sizeof(char *));
+        memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutsceneName, 0, numCut * (int)sizeof(char *));
+        memset(CurrentChar->NewWeaponAttrib[CurrentWeaponIndx].CutRefName, 0, numCut * (int)sizeof(char *));
     }
     CurrentCutsceneIndx = 0;
 }
@@ -478,8 +478,8 @@ void fnCharAttribHudBorderName(NUFPAR *fp) {
 
 extern NAMEID FaceAnimNames[];
 
-#define FACEATTRIB_OF(c) ((FACEATTRIB *)((char *)(c) + 0x260))
-#define SPINEATTRIB_OF(c) ((SPINEATTRIB *)((char *)(c) + 0x2a0))
+#define FACEATTRIB_OF(c) (&(c)->FaceAttrib)
+#define SPINEATTRIB_OF(c) (&(c)->SpineAttrib)
 
 // FUNCTION: BIONICLE 0x404300
 void fnCharAttribFace(NUFPAR *fp) {

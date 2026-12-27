@@ -62,7 +62,7 @@ extern NUFNT *DAT_006524ec;
 extern EDUIATTR DAT_006052ec;
 void cbEdMenuDestroy(EDUIMENU *menu, EDUIMENU *parent);
 extern CreatureData CData;
-int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End);
+bh_intptr_t LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End);
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
 #define CURLEV ((leveldata_s *)DAT_006509e8)
 /* creaturedata_s::LoadType, raw for ProcessEvenWhenPaused: written as the field in all of this file's
@@ -179,7 +179,7 @@ void DownloadBGPostRequest(int Priority, DOWNLOADINFO *Info) {
 }
 
 // FUNCTION: BIONICLE 0x429690
-void DownloadManager::BGPostRequest(int Priority, int Type, int ParamA, int ParamB) {
+void DownloadManager::BGPostRequest(int Priority, int Type, bh_intptr_t ParamA, bh_intptr_t ParamB) {
     DOWNLOADINFO DownloadInfo;
 
     DownloadInfo.BGAction = Type;
@@ -599,10 +599,10 @@ void FaceResidentManager::SetCharInst(int Slot) {
     CurrentAttrib[Slot] = Attrib;
 }
 
-/* The character attributes (PS2: CharacterAttrib[]): the PC's CHARACTERATTRIB keeps them raw. */
-#define CHARATTR_FACE(Char) ((FACEATTRIB *)((char *)(Char) + 0x260))
-#define CHARATTR_SPINE(Char) ((SPINEATTRIB *)((char *)(Char) + 0x2a0))
-#define CHARATTR_WEAPON(Char, Level) ((WEAPATTRIB *)((char *)(Char) + 0x2b0 + (Level) * 0x130))
+/* The character attributes (PS2: CharacterAttrib[]): the PC's CHARACTERATTRIB holds them as its members. */
+#define CHARATTR_FACE(Char) (&((CHARACTERATTRIB *)(Char))->FaceAttrib)
+#define CHARATTR_SPINE(Char) (&((CHARACTERATTRIB *)(Char))->SpineAttrib)
+#define CHARATTR_WEAPON(Char, Level) CHARATTRIB_WEAPON_DL(Char, Level)
 
 /* The matrix product at 0x423b20 (an inline VuMtx multiply, one copy per file): dst = A * B,
  * rotation and translation only. Same code as GenWeapon.cpp's. */
@@ -679,18 +679,18 @@ void ToyResidentManager::PoiWristLink(VuMtx *lmtx, CHARANIMPOIINFO *poi, int Ind
 
 // FUNCTION: BIONICLE 0x425ec0
 void xPoiToyWristLink(NUFPAR *Fp, CHARANIMPOIINFO *PoiInfo) {
-    PoiInfo->data = (void *)NuFParGetInt(Fp);
+    PoiInfo->data = (void *)(bh_intptr_t)NuFParGetInt(Fp);
 }
 
 // FUNCTION: BIONICLE 0x425f60
 void PoiToyWristLinkCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
-    TheDownloadManager->Toy.PoiWristLink((VuMtx *)lmtx, poi, (int)poi->data);
+    TheDownloadManager->Toy.PoiWristLink((VuMtx *)lmtx, poi, (int)(bh_intptr_t)poi->data);
 }
 
 // FUNCTION: BIONICLE 0x429340
 void ToyResidentManager::PoiSpineLinkCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *poi) {
-    if (TheDownloadManager != NULL && (int)poi->data >= 0 && (int)poi->data <= 20) {
-        TheDownloadManager->Toy.SpineJointsMtx[(int)poi->data] = *(VuMtx *)lmtx;
+    if (TheDownloadManager != NULL && (int)(bh_intptr_t)poi->data >= 0 && (int)(bh_intptr_t)poi->data <= 20) {
+        TheDownloadManager->Toy.SpineJointsMtx[(int)(bh_intptr_t)poi->data] = *(VuMtx *)lmtx;
     }
 }
 
@@ -748,7 +748,7 @@ void WeaponResidentManager::SetCharInst(int Slot) {
         if (PermWeap[Slot].CharInst != NULL) {
             GenWeapon::FixUpAnims(PermWeap[Slot].CharInst->cd);
             PermWeap[Slot].CharInst->rootfn = NULL;
-            PermWeap[Slot].CharInst->rootdata = (void *)(Slot * 2);
+            PermWeap[Slot].CharInst->rootdata = (void *)(bh_intptr_t)(Slot * 2);
             PermWeap[Slot].CharInst->poi_channel_data = PermWeap[Slot].CharInst->rootdata;
         }
         PermWeap[Slot].CurrentAttrib = Attrib;
@@ -923,7 +923,7 @@ void CharacterResidentManager::ProcessDebugStuff(NUPAD **Pad) {
                         Type = (*p)->LoadType;
                         Active = Type != 1;
                         // STRING: BIONICLE 0x5c9870
-                        sprintf(Text, "%s [%1.2f]", (char *)(*(int *)((char *)(*p)->CharDef + 0x44) + *(short *)((char *)(*p)->CharDef + 2)),
+                        sprintf(Text, "%s [%1.2f]", (*p)->CharDef->text_base + (*p)->CharDef->obj_name,
                                 Active != 0 ? ((float)(*p)->MemEnd.intaddr - (float)(*p)->MemStart.intaddr) * 0.00000095367431640625f : 0.0f);
                         if ((*p)->LoadType == 3) {
                             Item = eduiMenuAddItem(DisplayMenu, eduiItemSelCreate(0, &DAT_006052ec, 0, 0, NULL, Text));
@@ -1204,7 +1204,7 @@ void CharacterResidentManager::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VA
 
 /* DownloadManager::BGPostRequest(int, int, int, int), which the original expands in UpdatePermCreatures only
  * (its other callers, e.g. WeaponResidentManager::LoadAll, call 0x429690). */
-static __forceinline void PostRequestInl(DownloadManager *dm, int Priority, int Type, int ParamA, int ParamB) {
+static __forceinline void PostRequestInl(DownloadManager *dm, int Priority, int Type, bh_intptr_t ParamA, bh_intptr_t ParamB) {
     DOWNLOADINFO DownloadInfo;
 
     DownloadInfo.BGAction = Type;
@@ -1265,7 +1265,7 @@ void CharacterResidentManager::UpdatePermCreatures() {
     for (i = 0; i < 3; i++) {
         for (j = 0; j < 2; j++) {
             if (PermCre[i][j].NewCData != NULL && PermCre[i][j].CData == NULL && PermCre[i][j].NewCData != PermCre[i][j].CData) {
-                PostRequestInl(Parent, 2, 6, (int)&PermCre[i][j], 0);
+                PostRequestInl(Parent, 2, 6, (bh_intptr_t)&PermCre[i][j], 0);
             }
         }
     }
@@ -1576,8 +1576,8 @@ static float IDLELOADTIME = 2.0f;
 
 // FUNCTION: BIONICLE 0x424d70
 void ToyResidentManager::BgLoadIdle(DOWNLOADINFO *Info) {
-    int Anim = Info->BGParamA;
-    int Body = Info->BGParamB;
+    int Anim = (int)Info->BGParamA;
+    int Body = (int)Info->BGParamB;
 
     CurrentSelectedAnimState = -10;
     CurrentSelectedAnimBody = -10;
@@ -1887,7 +1887,7 @@ void WeaponResidentManager::BgProc(DOWNLOADINFO *Info) {
     CHARACTERATTRIB *Char;
     BULLETDEF *Bullet;
 
-    Slot = Info->BGParamB;
+    Slot = (int)Info->BGParamB;
     if (Slot > 6) {
         Slot = 6;
     }
@@ -2006,7 +2006,7 @@ void CharacterResidentManager::ProcessEvenWhenPaused(NUPAD **Pad) {
             AllDone = 1;
             for (i = 0; i < CData.m_NumCData; i++) {
                 if (CD_LOADTYPE(CData.m_CData[i]) == 1) {
-                    Info.BGParamA = (int)CData.m_CData[i];
+                    Info.BGParamA = (bh_intptr_t)CData.m_CData[i];
                     Info.BGAction = 5;
                     Info.BGParamB = 0;
                     Info.Func = DownloadManager::BGPostRequestCallback;
@@ -2755,7 +2755,7 @@ void ToyResidentManager::toyAnmBeginVortexJump() {
 }
 
 // FUNCTION: BIONICLE 0x426b10
-void ToyResidentManager::toyAnmBeginConstract(int type) {
+void ToyResidentManager::toyAnmBeginConstract(bh_intptr_t type) {
     int slot;
     int idx;
     int correct_vfx;
@@ -2912,7 +2912,7 @@ void PoiToyHeadCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO *p
 // FUNCTION: BIONICLE 0x425bc0
 void xPoiToyBodyBit(NUFPAR *Fp, CHARANIMPOIINFO *PoiInfo) {
     NuFParGetWord(Fp);
-    PoiInfo->data = (void *)ConvertNameToId(UniqueBodyPartList, Fp->wbuff);
+    PoiInfo->data = (void *)(bh_intptr_t)ConvertNameToId(UniqueBodyPartList, Fp->wbuff);
 }
 
 // FUNCTION: BIONICLE 0x425c60
@@ -2958,7 +2958,7 @@ void DownloadManager::ToyFootstepPoiCB(CHARINST *i, NUMTX *lmtx, void *Data, CHA
 // FUNCTION: BIONICLE 0x425d70
 void ToyResidentManager::xPoiToySpineLink(NUFPAR *Fp, CHARANIMPOIINFO *PoiInfo) {
     NuFParGetWord(Fp);
-    PoiInfo->data = (void *)ConvertNameToId(SpineTwinningList, Fp->wbuff);
+    PoiInfo->data = (void *)(bh_intptr_t)ConvertNameToId(SpineTwinningList, Fp->wbuff);
 }
 
 // FUNCTION: BIONICLE 0x425bf0
@@ -2967,7 +2967,7 @@ void PoiToyBodyBitCallback(CHARINST *i, NUMTX *lmtx, void *Data, CHARANIMPOIINFO
     int Id;
 
     Toy = &TheDownloadManager->Toy;
-    Id = (int)poi->data;
+    Id = (int)(bh_intptr_t)poi->data;
     Toy->BodyPartMtxValid[Id] = 1;
     Toy->BodyPartMtx[Id] = *(VuMtx *)lmtx;
 }
@@ -3099,7 +3099,7 @@ void ToyResidentManager::toyMoveIdle() {
                 Sfx = PirakaAnimIdle;
                 break;
             }
-        } else if (*(int *)(DAT_0063a2cc + 0x1e8) == 0) {
+        } else if (*(int *)CAM_AT(DAT_0063a2cc, 0x1e8) == 0) {
             // STRING: BIONICLE 0x5c9930
             Sfx = GetSfxId("screen_grab_idle_01");
             Anim = 0x1f;
@@ -3880,12 +3880,12 @@ int ToyResidentManager::RenderCharInst(NUMTX *MtlOveride, RTLDATA *UseRtlLights,
             if (Game.GenFlags[0x84] == 0 && WeaponAimOff == 0 && CurrentWeaponAimType != -1) {
                 for (i = 0; i < 9; i++) {
                     if (NewWeaponJoint[CurrentWeaponAimType][i].JointId != -1) {
-                        charbaseRequestJoint(Inst, NewWeaponJoint[CurrentWeaponAimType][i].JointId, (charjointfn *)WeaponJointCB, (void *)i);
+                        charbaseRequestJoint(Inst, NewWeaponJoint[CurrentWeaponAimType][i].JointId, (charjointfn *)WeaponJointCB, (void *)(bh_intptr_t)i);
                     }
                 }
                 for (i = 0; i < 8; i++) {
                     if (NewWeaponJointExtraIds[Body][i] != -1) {
-                        charbaseRequestJoint(Inst, NewWeaponJointExtraIds[Body][i], (charjointfn *)ExtraJointCB, (void *)i);
+                        charbaseRequestJoint(Inst, NewWeaponJointExtraIds[Body][i], (charjointfn *)ExtraJointCB, (void *)(bh_intptr_t)i);
                     }
                 }
             }

@@ -1420,9 +1420,9 @@ void TargetManager::Render(int Flags) {
             }
             if (Target->Mtx != NULL) {
                 VuMtx *Mtx = Target->Mtx;
-                TargetDist.x = ((VuVec *)(DAT_0063a2cc + 0x140))->x - Mtx->m[3][0];
-                TargetDist.y = ((VuVec *)(DAT_0063a2cc + 0x140))->y - Mtx->m[3][1];
-                TargetDist.z = ((VuVec *)(DAT_0063a2cc + 0x140))->z - Mtx->m[3][2];
+                TargetDist.x = ((VuVec *)CAM_AT(DAT_0063a2cc, 0x140))->x - Mtx->m[3][0];
+                TargetDist.y = ((VuVec *)CAM_AT(DAT_0063a2cc, 0x140))->y - Mtx->m[3][1];
+                TargetDist.z = ((VuVec *)CAM_AT(DAT_0063a2cc, 0x140))->z - Mtx->m[3][2];
                 float Dist = VuVecLength(&TargetDist);
                 if (TheTargetManager != NULL) {
                     TheTargetManager->GetName(TargetName, Target);

@@ -188,8 +188,8 @@ void DrawObj(pipwindow_s *PipWindow) {
                     NuMtxPreRotateZ(&cam.mtx, (NUANG)((NuRandFloat() * Game.CameraShake * 2.0f - Game.CameraShake) * 364.0f));
                     NuCameraSet(&cam);
                 }
-                NuPortalVisibility(*(NUGSCN **)(DAT_006509e8 + 0xc));
-                NuGScnRndr3(*(NUGSCN **)(DAT_006509e8 + 0xc));
+                NuPortalVisibility(((leveldata_s *)DAT_006509e8)->Scene);
+                NuGScnRndr3(((leveldata_s *)DAT_006509e8)->Scene);
                 NuWindDraw();
                 NuFadeObjDraw();
             }
@@ -386,7 +386,7 @@ void MainLevelLoop() {
 
     Game.QuitLevelNow = 0;
     if (DAT_0063a2cc != NULL) {
-        *(int *)(DAT_0063a2cc + 0x1d0) = 1;
+        *(int *)CAM_AT(DAT_0063a2cc, 0x1d0) = 1;
     }
     NuVideoSetSwapMode(NUVIDEO_SWAPMODE_ROLLING2FRAMES);
     NuEmptyFolded();
@@ -446,8 +446,8 @@ void PlayLevel() {
     Game.ExitLevel((leveldata_s *)DAT_006509e8, 1);
     Game.RemoveTempOnly();
     if (DAT_006509e8 != NULL) {
-        NuGScnRemoveEmpty((NUGSCN **)(DAT_006509e8 + 0xc));
-        NuGScnRemoveEmpty((NUGSCN **)(DAT_006509e8 + 0x478));
+        NuGScnRemoveEmpty(&((leveldata_s *)DAT_006509e8)->Scene);
+        NuGScnRemoveEmpty(&((leveldata_s *)DAT_006509e8)->Skydome);
     }
     DAT_006509e8 = NULL;
     TerrainSetCur(NULL);

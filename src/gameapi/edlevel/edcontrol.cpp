@@ -201,7 +201,7 @@ static void cbCreateIntSlider(EDUIMENU *menu, EDUIITEM *item, unsigned int butto
     submenu = eduiMenuCreate(menu->x + 10, menu->y + 10, 180, 250, EdLevelFnt, cbEdLevelDestroy, "Integer Control");
     if (submenu) {
         control->pRef->GetMemberData(control->pObject, EdType_Int, &val, 0);
-        eduiMenuAddItem(submenu, eduiItemSliderCreateInt((unsigned int)control, &EdLevelAttr, 0, cbEdControlSetSliderInt,
+        eduiMenuAddItem(submenu, eduiItemSliderCreateInt((bh_uintptr_t)control, &EdLevelAttr, 0, cbEdControlSetSliderInt,
                                                          control->Start, control->Range, val, item->txt));
         submenu->locked = 1;
         eduiMenuAttach(menu, submenu);
@@ -806,4 +806,19 @@ __attribute__((used, optnone)) static void bh_keep_edcontrol_inlines(void *p) {
 static void (EdInputContext::*const bh_keep_Remove)(int) __attribute__((used)) = &EdInputContext::Remove;
 static void (EdStringControl::*const bh_keep_GetVal)(char *, int) __attribute__((used)) = &EdStringControl::GetVal;
 static void (EdStringControl::*const bh_keep_SetVal)(char *) __attribute__((used)) = &EdStringControl::SetVal;
+#endif
+
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#include <stdio.h>
+#include <stdlib.h>
+/* game/gamesys.h's LEVED_AT: the level editor's fields other files reach by cl's offsets */
+char *bh_leveditor_at(char *p, int off) {
+    LevelEditor *e = (LevelEditor *)p;
+
+    if (off == 0x60) {
+        return (char *)&e->Scene;
+    }
+    fprintf(stderr, "bh-port: %s: no member mapped at cl's offset 0x%x\n", __func__, off);
+    abort();
+}
 #endif

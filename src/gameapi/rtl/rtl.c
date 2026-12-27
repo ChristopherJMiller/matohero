@@ -1791,12 +1791,12 @@ static void RefreshUI(void) {
             break;
         case RTL_POINTFLICKER:
             eduiMenuHighlight(type_menu, pointflicker_item);
-            flicker_item->uval = (unsigned int)flicker_menu;
+            flicker_item->uval = (bh_uintptr_t)flicker_menu;
             flicker_item->disabled = 0;
             break;
         case RTL_POINTBLEND:
             eduiMenuHighlight(type_menu, pointblend_item);
-            flicker_item->uval = (unsigned int)flicker_menu;
+            flicker_item->uval = (bh_uintptr_t)flicker_menu;
             flicker_item->disabled = 0;
             break;
         case RTL_DIRECTIONAL:
@@ -1810,7 +1810,7 @@ static void RefreshUI(void) {
             break;
         case RTL_JONFLICKER:
             eduiMenuHighlight(type_menu, jonflicker_item);
-            flicker_item->uval = (unsigned int)jonflicker_menu;
+            flicker_item->uval = (bh_uintptr_t)jonflicker_menu;
             flicker_item->disabled = 0;
             break;
         }
@@ -3556,7 +3556,7 @@ static int edrtlProcRTL(float frametime, NUPAD *ctlpad) {
                                 delete_menu_active = 1;
                                 delete_menu->curr = delete_menu->items;
                             } else if (ctl[ctl_ix][3] & ctlpad->paddata_db) {
-                                rtl_locked = (RTL *)(((rtl_locked != NULL) - 1) & (unsigned int)curr_rtl);
+                                rtl_locked = (RTL *)(((rtl_locked != NULL) - 1) & (bh_uintptr_t)curr_rtl);
                             } else if (ctlpad->paddata_db & 0x8000) {
                                 if (base_rtl == NULL) {
                                     base_rtl = curr_rtl;
@@ -4145,7 +4145,7 @@ static __forceinline void EdDebugLine(NUMTX *mtx, NUVTX_TC1 *p) {
     p2.v = p[1].pnt;
     if (mtx) {
         pm0 = (_VUMTX *)mtx;
-        if ((unsigned int)pm0 & 15) {
+        if ((bh_uintptr_t)pm0 & 15) {
             vmtx = *pm0;
             pm0 = &vmtx;
         }

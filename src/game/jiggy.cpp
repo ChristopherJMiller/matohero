@@ -33,7 +33,7 @@ static void NormaliseRow(VuVec *dst, VuVec *src) {
 }
 
 // FUNCTION: BIONICLE 0x467180
-JIGGY *JiggyManager::FindJiggy(int Id) {
+JIGGY *JiggyManager::FindJiggy(bh_intptr_t Id) {
     JIGGY *Jig;
     int i;
 
@@ -116,7 +116,7 @@ void JiggyManager::Initialise(int SoftReset, VARIPTR *Buffer, VARIPTR *BufferEnd
 void JiggyManager::RemoveJiggy(PUZZLESEGMENT *PuzzleSegment) {
     JIGGY *Jiggy;
 
-    Jiggy = FindJiggy((int)PuzzleSegment);
+    Jiggy = FindJiggy((bh_intptr_t)PuzzleSegment);
     if (Jiggy->Id != 0) {
         Jiggy->Id = 0;
         FreeBitList(&Jiggy->Bit);
@@ -147,7 +147,7 @@ void JiggyManager::AddJiggy(PUZZLESEGMENT *PuzzleSegment, float HowMuch) {
         ((instNUGCUTSCENE_s *)PuzzleSegment->ICut)->cutscene->rigids != NULL &&
         ((instNUGCUTSCENE_s *)PuzzleSegment->ICut)->irigids != NULL) {
         PuzzleSegment->bJiggying = 1;
-        Jiggy = FindJiggy((int)PuzzleSegment);
+        Jiggy = FindJiggy((bh_intptr_t)PuzzleSegment);
         if (Jiggy != NULL) {
             Failed = 0;
             if (Jiggy->Id == 0) {
@@ -155,7 +155,7 @@ void JiggyManager::AddJiggy(PUZZLESEGMENT *PuzzleSegment, float HowMuch) {
                 IRigidSys = ((instNUGCUTSCENE_s *)PuzzleSegment->ICut)->irigids;
                 NumBits = RigidSys->nrigids;
                 if (FreeJiggyBitCount >= NumBits) {
-                    Jiggy->Id = (int)PuzzleSegment;
+                    Jiggy->Id = (bh_intptr_t)PuzzleSegment;
                     Jiggy->Parent.Pntr = PuzzleSegment;
                     Jiggy->Parent.Type = PARENT_PUZZLESEGMENT;
                     Jiggy->NumBits = 0;

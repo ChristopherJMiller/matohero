@@ -164,7 +164,7 @@ void Island::Evolve(DynoScene *Scene) {
         }
     }
     Scene->Constraints = (Constraint *)((Memory_MemPool->addr + 0xf) & ~0xf);
-    Scene->MaxConstraints = (Memory_PoolEnd->addr - Memory_MemPool->addr) / sizeof(Constraint);
+    Scene->MaxConstraints = (int)((Memory_PoolEnd->addr - Memory_MemPool->addr) / sizeof(Constraint));
     Scene->NumConstraints = 0;
     for (Joint *J = JointList.Head; J; J = J->Next) {
         if (J->Enabled) {

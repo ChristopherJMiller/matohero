@@ -1929,7 +1929,7 @@ int charbaseInitCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end, char *prefix) {
                             NuStrCpy(tempfname, cd->text_base + cd->anims[n].anim_name);
                             NuStrCat(tempfname, cd->anims[n].bsa ? bsa_ext : ani_ext);
                             anim_handle = NuFilePakGetItem(fph, tempfname);
-                            cd->anims[n].anim = (NUANIMDATA2 *)anim_handle;
+                            cd->anims[n].anim = (NUANIMDATA2 *)(bh_intptr_t)anim_handle;
                             NuFilePakSetItemRequired(fph, anim_handle, 1);
                         }
                     }
@@ -1938,7 +1938,7 @@ int charbaseInitCharDef(CHARDEF *cd, VARIPTR *ptr, VARIPTR end, char *prefix) {
                     cd->obj = CHARBASE_GHG_FIXUP(objhdr, ptr, end, fname);
                     for (n = 0; n < cd->anim_cnt; n++) {
                         if (!cd->anims[n].noload) {
-                            NuFilePakGetItemInfo(fph, (int)cd->anims[n].anim, (void **)&cd->anims[n].animhdr, &anim_size);
+                            NuFilePakGetItemInfo(fph, (int)(bh_intptr_t)cd->anims[n].anim, (void **)&cd->anims[n].animhdr, &anim_size);
                             cd->anims[n].anim = NuAnimData2Fixup(anim_size, &cd->anims[n].animhdr);
                         }
                     }

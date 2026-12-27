@@ -3956,7 +3956,7 @@ void InitBossHearts() {
 struct AIMESSAGESYS_s;
 struct AIMESSAGE;
 extern "C" float GetAIMessage(AIMESSAGESYS_s *sys, char *name, AIMESSAGE *message);
-#define AIMESSAGES (*(AIMESSAGESYS_s **)(DAT_0064dc80 + 0x1564))
+#define AIMESSAGES (*(AIMESSAGESYS_s **)GAI_AT(DAT_0064dc80, 0x1564))
 
 // FUNCTION: BIONICLE 0x455cc0
 void GUI_QuitLevel(GUIWindow *caller, GUINamed *param) {
@@ -4314,7 +4314,7 @@ float TooltipIconOffsetY = 4.0f;
  * names at the place in the line where the code stood (a = the window, b = the code's index in
  * the text, c = the code, d = the full text). */
 // FUNCTION: BIONICLE 0x45d540
-void GUI_ControlCodeHandler(int a, int b, int c, int d) {
+void GUI_ControlCodeHandler(bh_intptr_t a, int b, bh_intptr_t c, bh_intptr_t d) {
     GUIWindow *caller;
     int len;
     char *code;
@@ -4993,7 +4993,7 @@ void GUI_DisableWhileAutosaving(GUIWindow *caller, void *destination, int param)
 
 // FUNCTION: BIONICLE 0x45e660
 void GUI_GetNumArenaCreatures(GUIWindow *caller, void *destination, int param) {
-    *(int *)destination = *(int *)(DAT_006509e8 + 0x144) + 1;
+    *(int *)destination = ((leveldata_s *)DAT_006509e8)->NumLevelChars + 1;
 }
 
 // FUNCTION: BIONICLE 0x45ead0

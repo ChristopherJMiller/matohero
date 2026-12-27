@@ -171,7 +171,7 @@ inline void *operator new(size_t, void *p) throw() {
 }
 #define LEV ((leveldata_s *)DAT_006509e8)
 #define GF(off) (Game.GenFlags[off])
-#define AISYS (*(void **)(DAT_0064dc80 + 0x1564))
+#define AISYS (*(void **)GAI_AT(DAT_0064dc80, 0x1564))
 
 extern VuVecData v0m10;
 // FUNCTION: BIONICLE 0x46df70
@@ -535,7 +535,7 @@ void LevelManager::FindAutoPickup(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     AutoPickupCount = GenSplineFindAllBeg(LEV->Scene, "AutoPickup", Spline, 256);
     AutoPickupBounds = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
     Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-    Buffer->intaddr += AutoPickupCount * 4;
+    Buffer->intaddr += AutoPickupCount * (int)sizeof(BIOSPLINE *);
     for (i = 0; i < AutoPickupCount; i++) {
         AutoPickupBounds[i] = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
     }
@@ -644,7 +644,7 @@ void LevelManager::FindNoRadarSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     if (NumNoRadarSplines != 0) {
         NoRadarSplines = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
         Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-        Buffer->intaddr += NumNoRadarSplines * 4;
+        Buffer->intaddr += NumNoRadarSplines * (int)sizeof(BIOSPLINE *);
         for (i = 0; i < NumNoRadarSplines; i++) {
             NoRadarSplines[i] = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
         }
@@ -712,7 +712,7 @@ void LevelManager::FindGUIOffSplines(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             GuiOffSplines[i].NumSplines = GenSplineFindAllBeg(LEV->Scene, name, Spline, 256);
             GuiOffSplines[i].Splines = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
             Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-            Buffer->intaddr += GuiOffSplines[i].NumSplines * 4;
+            Buffer->intaddr += GuiOffSplines[i].NumSplines * (int)sizeof(BIOSPLINE *);
             for (j = 0; j < GuiOffSplines[i].NumSplines; j++) {
                 GuiOffSplines[i].Splines[j] = GenerateBioSpline(&Spline[j], 0, 1, 0, 10.0f, Buffer, BufferEnd);
             }
@@ -1215,7 +1215,7 @@ void LevelManager::FindLevelProgress(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     Num = GenSplineFindAllBeg(LEV->Scene, "ExcludeLevelProgress", Spline, 256);
     if (Num != 0) {
         LevelProgress.Exclusions = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
-        Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + Num * 4;
+        Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + Num * (int)sizeof(BIOSPLINE *);
         LevelProgress.NumExclusions = 0;
         for (i = 0; i < Num; i++) {
             Prog = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
@@ -1233,7 +1233,7 @@ void LevelManager::FindLevelProgress(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     if (Num > 0) {
         GenSplineSort(Spline, Num);
         LevelProgress.Splines = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
-        Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + Num * 4;
+        Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + Num * (int)sizeof(BIOSPLINE *);
         LevelProgress.NumSplines = 0;
         LevelProgress.TotalNumPoints = 0;
         for (i = 0; i < Num; i++) {
@@ -1325,7 +1325,7 @@ void LevelManager::FindSafeExclusions(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NumSafeExclusions = GenSplineFindAllBeg(LEV->Scene, "NoRespawn", Spline, 256);
     SafeExclusions = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
     Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-    Buffer->intaddr += NumSafeExclusions * 4;
+    Buffer->intaddr += NumSafeExclusions * (int)sizeof(BIOSPLINE *);
     for (i = 0; i < NumSafeExclusions; i++) {
         SafeExclusions[i] = GenerateBioSpline(&Spline[i], 0, 1, 0, 0.0f, Buffer, BufferEnd);
     }
@@ -2768,7 +2768,7 @@ void LevelManager::FindEdgeCollision(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NumWater = GenSplineFindAllBeg(LEV->Scene, "EnterAbilityWater", GenSplines + NumEdgeCollisionSplines + NumFire, 256 - NumEdgeCollisionSplines - NumFire);
     EdgeCollisionSpline = (COLLSPLINE **)((Buffer->intaddr + 3) & ~3);
     Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-    Buffer->intaddr += (NumEdgeCollisionSplines + NumWater + NumFire) * 4;
+    Buffer->intaddr += (NumEdgeCollisionSplines + NumWater + NumFire) * (int)sizeof(COLLSPLINE *);
     Count = NumEdgeCollisionSplines;
     NumEdgeCollisionSplines = 0;
     for (i = 0; i < Count; i++) {
@@ -2843,7 +2843,7 @@ void LevelManager::FindEdgeCollision(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NumClimbEdgeCollisionSplines = GenSplineFindAllBeg(LEV->Scene, "WallEdgeA", GenSplines, 256);
     ClimbEdgeCollisionSpline = (COLLSPLINE **)((Buffer->intaddr + 3) & ~3);
     Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-    Buffer->intaddr += NumClimbEdgeCollisionSplines * 4;
+    Buffer->intaddr += NumClimbEdgeCollisionSplines * (int)sizeof(COLLSPLINE *);
     {
         int i;
 
@@ -4565,7 +4565,7 @@ void LevelManager::RenderShootable() {
                             VuMtx MtxB;
                             VuVec trans;
                             Special = &icut->irigids->irigids->special;
-                            for (k = 0; k < icut->cutscene->rigids->nrigids; k++, Special = (NUHSPECIAL *)((char *)Special + 0x10)) {
+                            for (k = 0; k < icut->cutscene->rigids->nrigids; k++, Special = (NUHSPECIAL *)((char *)Special + sizeof(*icut->irigids->irigids))) {
                                 NuGCutRigidCalcMtx(&icut->cutscene->rigids->rigids[k], icut->cutscene->nframes, (NUMTX *)&MtxB);
                                 trans = *(VuVec *)&Data->Mtx.m[3][0];
                                 *(VuVec *)&MtxB.m[3][0] += trans;
@@ -4597,7 +4597,7 @@ void LevelManager::RenderShootable() {
                                     }
                                     NuSpecialDrawAt(Special, (NUMTX *)&MtxA);
                                     j++;
-                                    Special = (NUHSPECIAL *)((char *)Special + 0x10);
+                                    Special = (NUHSPECIAL *)((char *)Special + sizeof(*icut->irigids->irigids));
                                 } while (j < icut->cutscene->rigids->nrigids);
                             }
                         }
@@ -5796,7 +5796,7 @@ counted:
                     edShootableInit->NumCombinedObjs++;
                 }
             }
-            Data = RegisterShootable(edShootableInit, Buffer, BufferEnd, Data, (VuVec *)((char *)edShootableInit + 0x1a0));
+            Data = RegisterShootable(edShootableInit, Buffer, BufferEnd, Data, EDSHOOTABLE_POS(edShootableInit));
             edShootableInit = (SHOOTABLEINIT *)edShootableHelper.GetNextObject(edShootableInit);
         } while (edShootableInit != NULL);
     }
@@ -5811,13 +5811,13 @@ counted:
     if (ShootableLists[0].Size != 0) {
         ShootableLists[0].Shootables = (SHOOTABLE **)((Buffer->intaddr + 15) & ~15);
         Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-        Buffer->intaddr += ShootableLists[0].Size * 4;
+        Buffer->intaddr += ShootableLists[0].Size * (int)sizeof(SHOOTABLE *);
         ShootableLists[0].Size = 0;
     }
     if (ShootableLists[1].Size != 0) {
         ShootableLists[1].Shootables = (SHOOTABLE **)((Buffer->intaddr + 15) & ~15);
         Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-        Buffer->intaddr += ShootableLists[1].Size * 4;
+        Buffer->intaddr += ShootableLists[1].Size * (int)sizeof(SHOOTABLE *);
         ShootableLists[1].Size = 0;
     }
     Shoot = ShootableData;
@@ -6047,7 +6047,7 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     NumAbilityExitSplines = GenSplineFindAllBeg(LEV->Scene, "ExitAbility", GenSplines, 256);
     AbilityExitSpline = (BIOSPLINE **)((Buffer->intaddr + 3) & ~3);
     Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-    Buffer->intaddr += NumAbilityExitSplines * 4;
+    Buffer->intaddr += NumAbilityExitSplines * (int)sizeof(BIOSPLINE *);
     for (i = 0; i < NumAbilityExitSplines; i++) {
         AbilityExitSpline[i] = GenerateBioSpline(&GenSplines[i], 0, 1, 0, 3.0f, Buffer, BufferEnd);
     }
@@ -6097,7 +6097,7 @@ void LevelManager::PuzzleSegmentInProgress(PUZZLE *puzz, PUZZLESEGMENT *seg, gam
         if (seg->LockCamera != 0 && loc != NULL) {
             NuAnimData2CalcTime(loc->anim, seg->ICut->eval_frame, &atime);
             NuGCutLocatorCalcMtx(loc, seg->ICut->eval_frame, (NUMTX *)seg->Trigger.Mtx, &atime);
-            DAT_00652cbc->ForceLookAtTarget((int)seg);
+            DAT_00652cbc->ForceLookAtTarget((bh_intptr_t)seg);
         }
     } else if (seg->TargetLocIx >= 0) {
         loc = &seg->ICut->cutscene->locators->locators[seg->TargetLocIx];
@@ -6127,7 +6127,7 @@ void LevelManager::PuzzleSegmentInProgress(PUZZLE *puzz, PUZZLESEGMENT *seg, gam
         }
         if (UseFlag != 0) {
             if (puzz->FromRef == 0) {
-                DAT_00652cbc->ForceLookAtTarget((int)seg);
+                DAT_00652cbc->ForceLookAtTarget((bh_intptr_t)seg);
             }
             TheDownloadManager->Toy.toyAnmBeginConstract(DAT_00652cbc->MoveState);
             DAT_00652cbc->InhibitCharacterChange = 2;
@@ -6645,7 +6645,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     if (0 < Data->NumOriginalObj) {
         Data->OriginalObj = (EditorObject **)((Buffer->intaddr + 3) & ~3);
         Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-        Buffer->intaddr += 4 * Data->NumOriginalObj;
+        Buffer->intaddr += (int)sizeof(EditorObject *) * Data->NumOriginalObj;
         for (i = 0; i < Data->NumOriginalObj; i++) {
             Data->OriginalObj[i] = OriginalObj[i];
         }
@@ -6655,7 +6655,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
     if (Data->NumReplacementObj != 0) {
         Data->ReplacementObj = (EditorObject **)((Buffer->intaddr + 3) & ~3);
         Buffer->intaddr = (Buffer->intaddr + 3) & ~3;
-        Buffer->intaddr += 4 * Data->NumReplacementObj;
+        Buffer->intaddr += (int)sizeof(EditorObject *) * Data->NumReplacementObj;
         i = 0;
         while (i < Data->NumReplacementObj) {
             Data->ReplacementObj[i] = ReplacementObj[i];
@@ -7220,7 +7220,7 @@ void LevelManager::PuzzleSegmentWaitingToStart(PUZZLE *puzz, PUZZLESEGMENT *seg,
                 Game.CameraShake = seg->FailTime * 0.1f;
             }
             if (seg->NoLockCamera == 0) {
-                DAT_00652cbc->ForceLookAtTarget((int)seg);
+                DAT_00652cbc->ForceLookAtTarget((bh_intptr_t)seg);
                 TheDownloadManager->Toy.toyAnmBeginConstract(DAT_00652cbc->MoveState);
             }
             if (!(seg->FailTime >= seg->HoldDuration)) {

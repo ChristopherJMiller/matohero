@@ -459,11 +459,11 @@ void Creature::UpdateSFX() {
 void Creature::UpdateOnScreen() {
     on_screen = 1;
     if ((ApiFlags & 4) == 0) {
-        room_id = NuPortalWhichRoom(*(NUGSCN **)(DAT_006509e8 + 0xc), (NUVEC *)((char *)this + 0x3c));
+        room_id = NuPortalWhichRoom(((leveldata_s *)DAT_006509e8)->Scene, (NUVEC *)((char *)this + 0x3c));
     }
     if (room_id >= 0) {
         if (cr_portal != 0) {
-            if (NuPortalClipTest(*(NUGSCN **)(DAT_006509e8 + 0xc), &ApiPos, ApiRadius, room_id & 0xffff) == 0) {
+            if (NuPortalClipTest(((leveldata_s *)DAT_006509e8)->Scene, &ApiPos, ApiRadius, room_id & 0xffff) == 0) {
                 on_screen = 0;
             }
         } else if (room_id < Game.NumPortalRooms) {
@@ -668,7 +668,7 @@ void Creature::ProcessAi() {
         }
         if ((ApiFlags & 0x1000) != 0 && ApiDead == 0) {
             if (IsFrozen() == 0) {
-                AISysProcessCharacter(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, (char *)this + 0xa8, 1, FRAMETIME, 1, 1);
+                AISysProcessCharacter(*(void **)GAI_AT(DAT_0064dc80, 0x10), (char *)this + 0x28, (char *)this + 0xa8, 1, FRAMETIME, 1, 1);
                 UpdateHiddenNode();
                 ChooseOpponent();
                 if (((AIPATHINFO_s *)ai_pathinfo)->onpath == 0) {
@@ -1424,7 +1424,7 @@ void Creature::RequestSpecialAnim(char *animstate, char *animname, float expires
 
 // FUNCTION: BIONICLE 0x40cbc0
 void Creature::ProcessPlayer() {
-    AISysGetCharacterPathPos(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, (char *)this + 0xa8, 255, 1);
+    AISysGetCharacterPathPos(*(void **)GAI_AT(DAT_0064dc80, 0x10), (char *)this + 0x28, (char *)this + 0xa8, 255, 1);
     ApiPos = *(NUVEC *)&TERRCHAR(this).Mtx.m[3][0];
     ApiAngY = Facing;
     AiLocatorPos = *(NUVEC *)&TERRCHAR(this).Mtx.m[3][0];
@@ -1496,7 +1496,7 @@ void CreatureList::ProcessOnPlayerDeath() {
     for (cr = head; cr != NULL; cr = cr->next) {
         // STRING: BIONICLE 0x5c8738
         if (AIScriptSetBaseScriptStateByName(&cr->ai_base_aiscript, "OnPlayerDeath") != 0) {
-            AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)cr + 0x28, &cr->ai_base_aiscript, &cr->ai_base_aiscript, FRAMETIME);
+            AIScriptProcess(*(void **)GAI_AT(DAT_0064dc80, 0x10), (char *)cr + 0x28, &cr->ai_base_aiscript, &cr->ai_base_aiscript, FRAMETIME);
         }
     }
 }
@@ -1598,7 +1598,7 @@ void Creature::PoiObject(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
 // FUNCTION: BIONICLE 0x409d50
 void Creature::PoiIncMessage(NUMTX *lmtx, CHARANIMPOIINFO *poi) {
     POIINCMESSAGE *data = (POIINCMESSAGE *)poi->data;
-    char *message = (char *)CheckAIMessage(*(void **)(DAT_0064dc80 + 0x1564), data->name, NULL);
+    char *message = (char *)CheckAIMessage(*(void **)GAI_AT(DAT_0064dc80, 0x1564), data->name, NULL);
 
     if (message != NULL) {
         *(float *)(message + 0x28) = data->value + *(float *)(message + 0x28);
@@ -2242,7 +2242,7 @@ struct DYNPATHINFO {
 // FUNCTION: BIONICLE 0x40c1a0
 void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPATHINFO_s *pathinfo, AIGROUP_s *group, void *aicreat, int set_on_surface, char creature_set) {
     void *aisys;
-    aisys = *(void **)(DAT_0064dc80 + 0x10);
+    aisys = *(void **)GAI_AT(DAT_0064dc80, 0x10);
     DYNROW *row;
 
     ApiFlags0 |= 0x400;
@@ -2298,7 +2298,7 @@ void Creature::ResetDynamicCreature(VuVec &pos, int yrot, char *scriptname, AIPA
     VuVec NewPos = pos + TERRCHAR(this).RadiusOffset;
     TERRCHAR(this).SetPos(NewPos, yrot);
     field_424 = 0;
-    room_id = (short)NuPortalWhichRoom(*(NUGSCN **)(DAT_006509e8 + 0xc), &ApiPos);
+    room_id = (short)NuPortalWhichRoom(((leveldata_s *)DAT_006509e8)->Scene, &ApiPos);
     on_screen = 1;
     RootMove.Set(0.0f, 0.0f, 0.0f);
     RootOldPos[0].Set(0.0f, 0.0f, 0.0f);
@@ -3280,7 +3280,7 @@ void Creature::GenerateLegoParts() {
             InitPickups.Mtx = &DAT_006517c0->FinalBossPositions[1];
             DAT_00652cbc->SetPlayerToFinalPosition();
             // STRING: BIONICLE 0x5c8714
-            SetAIMessage(*(void **)(DAT_0064dc80 + 0x1564), "BossMaskDrop", 1.0f, NULL);
+            SetAIMessage(*(void **)GAI_AT(DAT_0064dc80, 0x1564), "BossMaskDrop", 1.0f, NULL);
         }
     }
     if (FORCECREBOSSMASK != 0) {
@@ -3702,7 +3702,7 @@ int Creature::ManageAiState() {
     if (DestroyImmediately != 0) {
         // STRING: BIONICLE 0x5c8678
         if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, "OnDead") != 0) {
-            AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
+            AIScriptProcess(*(void **)GAI_AT(DAT_0064dc80, 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
         }
         ApiFlags &= ~0x1000;
         ApiDead = 1;
@@ -4058,14 +4058,14 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
                 }
                 // STRING: BIONICLE 0x5c8680
                 if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, "OnResurrected") != 0) {
-                    AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
+                    AIScriptProcess(*(void **)GAI_AT(DAT_0064dc80, 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
                 }
             } else {
                 if (OnDeadEnabled == 0) {
                     goto done;
                 }
                 if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, "OnDead") != 0) {
-                    AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
+                    AIScriptProcess(*(void **)GAI_AT(DAT_0064dc80, 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
                 }
             }
             goto done;
@@ -4074,7 +4074,7 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
             TimeSinceLastOnHit = 0.0f;
             // STRING: BIONICLE 0x5c8670
             if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, "OnHit") != 0) {
-                AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
+                AIScriptProcess(*(void **)GAI_AT(DAT_0064dc80, 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
             }
         }
     }
@@ -4159,7 +4159,7 @@ void Creature::HitTargetDamage(HITTARGET *Hit, int Damage, int DamageType, int H
         if (Hit->Health <= 0) {
             Hit->Health = 0;
             if (Hit->Data->MessageName != NULL) {
-                Message = (char *)CheckAIMessage(*(void **)(DAT_0064dc80 + 0x1564), Hit->Data->MessageName, NULL);
+                Message = (char *)CheckAIMessage(*(void **)GAI_AT(DAT_0064dc80, 0x1564), Hit->Data->MessageName, NULL);
                 switch (Hit->Data->MessageMode) {
                 case -1:
                     *(float *)(Message + 0x28) = *(float *)(Message + 0x28) - Hit->Data->MessageVal;
@@ -4175,7 +4175,7 @@ void Creature::HitTargetDamage(HITTARGET *Hit, int Damage, int DamageType, int H
         }
         if (Hit->Data->ScriptState != NULL && ((Hit->Health - 1) / Hit->Data->ScriptHealthDrop != (Hit->Health - 1 + Damage) / Hit->Data->ScriptHealthDrop || (Hit->Health == 0 && Damage > 0))) {
             if (AIScriptSetBaseScriptStateByName(&ai_base_aiscript, Hit->Data->ScriptState) != 0) {
-                AIScriptProcess(*(void **)(DAT_0064dc80 + 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
+                AIScriptProcess(*(void **)GAI_AT(DAT_0064dc80, 0x10), (char *)this + 0x28, &ai_base_aiscript, &ai_base_aiscript, FRAMETIME);
             }
         }
     }

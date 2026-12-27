@@ -904,7 +904,7 @@ public:
     int m_CurrentWidescreenMode;
     int m_CurSelInList;
     GUIWindow *m_CurSelWindow;
-    void (*m_PreScanCallback)(int, int, int, int);
+    void (*m_PreScanCallback)(bh_intptr_t, int, bh_intptr_t, bh_intptr_t);
 
     GuiDataBank &CurrentBank() { return m_DataBank[m_DataBankCurrent]; }
     void Tokenize(TOKEN token, unsigned char datasize, void *data);
@@ -958,7 +958,7 @@ public:
         return NULL;
     }
     char *GetCurrentLanguageString();
-    void PreScanCallback(int a, int b, int c, int d);
+    void PreScanCallback(bh_intptr_t a, int b, bh_intptr_t c, bh_intptr_t d);
     void SetFontScale(GUIStyle *s, float scalex, float scaley);
     static void SetFontFile(char *pName);
     void Render();

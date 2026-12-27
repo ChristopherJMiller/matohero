@@ -90,7 +90,7 @@ float GetAIMessage(void *sys, char *name, void *message);
 int NuAtan2D(float dx, float dy);
 float NuFsqrt(float f);
 }
-#define AISYS (*(void **)(DAT_0064dc80 + 0x1564))
+#define AISYS (*(void **)GAI_AT(DAT_0064dc80, 0x1564))
 
 /* GetGoldPrice's price and its step (initialised statics). */
 // GLOBAL: BIONICLE 0x6059a4
@@ -477,7 +477,7 @@ float FPSPlayer::GetGoldPrice() {
         }
         if (GoldPrice == 0.0f) {
             if (DAT_006509e8 != 0) {
-                GoldPrice = (float)*(short *)(DAT_006509e8 + 0x194);
+                GoldPrice = (float)((leveldata_s *)DAT_006509e8)->DefaultGoldAmount;
             } else {
                 GoldPrice = 650.0f;
             }
@@ -3269,8 +3269,8 @@ void FaceInfo::ManagePipWindow() {
     PIPWINDOWREQ Req;
     VuMtx Mtx;
 
-    Req.UniqueId = (int)this;
-    Req.OwnerId = (int)this;
+    Req.UniqueId = (bh_intptr_t)this;
+    Req.OwnerId = (bh_intptr_t)this;
     Req.Flags = 4;
     Req.Cam = Cam;
     Req.SpecificThing = DAT_00652cbc;
@@ -4092,7 +4092,7 @@ void FPSPlayer::ProcessAutoLook(gamepad_s *GPad) {
                         }
                         VuVecAddScale(&TempStart, &Start, (VuVec *)&TerrMtx().m[2][0], Dist);
                         ToFi = AutoLookCastLen;
-                        int Hit = (int)SceneMgr->RayCast(TempStart, Down, ToFi, 6, 0);
+                        bh_intptr_t Hit = (bh_intptr_t)SceneMgr->RayCast(TempStart, Down, ToFi, 6, 0);
                         VuVecAddScale(&ReferencePoints[NumValidPoints], &TempStart, &Down, ToFi);
                         if (DrawAutoLook != 0) {
                             int Colour;

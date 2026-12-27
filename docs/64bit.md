@@ -568,8 +568,10 @@ LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
   `sizeof` instead.
   **Done** for the masks (s64h, step 7d): the 130 on addresses (`0xfffffff0`, `0xfffffffc`, `0xffffffc0`, `~3u`)
   are `~(bh_uintptr_t)0xf` and the like, the same constants under cl; scan64's one mask32 line left masks an index
-  (debris_pc.c:585). Not done: the carves, `DAT_0064eccc`, soundmgr.cpp's copy. Found by running, beside them:
-  `NuMemAllocFn`'s debug bytes and the shader compiler's arenas (step 7d).
+  (debris_pc.c:585). **Done** (s64i, step 8a): the carves of pointer arrays (`sizeof(T *)`; stride4 28 to 4, and
+  the `4 * n` and `n * 0xc` forms the pattern misses, step 8b) and soundmgr.cpp's copy (`sizeof`); `DAT_0064eccc` is a
+  `bh_uintptr_t`. Found by running, beside them: `NuMemAllocFn`'s debug bytes and the shader compiler's arenas (step
+  7d, measured in step 8c), `NextFreeMemWatch`'s reserve (step 8b).
 - The eight pools are declared under `__clang__` with tools/pools.py's extents **in bytes**
   (`NURNDRITEM nurndr_items[BH_POOL_BYTES_nurndr_items / sizeof(NURNDRITEM)]`, pools.h): elements
   with pointers grow on x86_64, so the same bytes give fewer elements than the code indexes (0x4000
@@ -729,7 +731,9 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    memory measured, the scenes' in-place structs counted, a toolchain and an opt-in configure: the compile
    stops at the layout checks alone (section 5, step 6). **Continued** (s64h, step 7 below): the checks
    gated, the x86_64 libraries built, the exe linked, the scenes' records converted; the exe boots
-   and plays the movies, and stops loading the front end's GUI script (step 7d).
+   and plays the movies, and stops loading the front end's GUI script (step 7d). **Continued** (s64i, step 8 below): the
+   pointer casts as a class; the boot runs the front end's level manager and stops at the display scene, which is
+   still read in place (step 8b); the shader compiler's arenas sized by measurement (step 8c).
 7. **New game to the hub**, then the smoke route on x86_64 against the same references (the
    checkpoints already tolerate the differences between our builds).
 8. **The rest**: a check that x86_64 saves are byte-identical (3.6), the plugin ABI's x86_64
@@ -804,6 +808,9 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 7c, the scenes' in-place records converted (port/loaders/scene.c) | s64h | 440 | 296 | 58 | 6 + 38 | 0 |
 | 7d, the addresses' 32-bit alignment masks (123 lines) and readcfg.cpp's address local | s64h | 438 | 294 | 57 | 6 + 36 | 0 |
 | 7d, the boot: `NuMemAllocFn`'s debug bytes, the other masks and casts on its path, the shader arenas | s64h | 419 | 277 | 57 | 6 + 36 | 0 |
+| 8a, the pointer casts as a class (`bh_intptr_t`/`bh_uintptr_t`, 55 files); the pointer arrays' carves by `sizeof` (scan64 stride4: 28 to 4) | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
+| 8b, the x86_64 boot through the level manager: the field offsets and carves on its path (scan64 rawaddr-port: 87 to 78) | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
+| 8c, the shader compiler's arenas sized by measurement | s64i | 39 | 39 | 21 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -1522,10 +1529,97 @@ from gui\strings_TCR_all.csv (134 strings) and bank 0 from gui/strings_bio.csv (
 `LOADING`), with 58 MB of the big buffer left. So the buffer isn't short, and which entry was overwritten, and by
 what, is still to find: an x86_64-only overflow like 2 and 5, or a carve sized for 4-byte pointers (3.5's "stride4").
 
-- Next for x86_64: that crash, under gdb with a watchpoint on the bank's array (gdb from the pinned nixpkgs, 17.8 MiB,
-  is what found 2 and 5). Then the rest of the boot's path through the same classes: the pointer-to-int casts the pass
-  lists (240 lines in code), the carves of `n * 4` bytes (28), the pools by count and the budgets (3.5), and the
-  raw offsets left (13 and 87 lines, now unchecked on x86_64, 3.3).
+- Next for x86_64: that crash, then the rest of the boot's path. Done in step 8.
+
+**Step 8a, the pointer casts as a class** (s64i, 2026-12-27; the maintainer's decision of that day). The 240 lines
+the compiler pass listed as a pointer kept in an int (casts both ways, 55 files) take `bh_intptr_t`/`bh_uintptr_t`:
+an int field, parameter or local that holds a pointer is declared with the type (a GUI action's prescan callback,
+the PIP windows' and squiggles' ids, `JIGGY.Id`, the download requests' `BGParamA`/`B`, a creature's
+`ai_pathinfo`, `GenSplineFind`'s result, the sound keys, the heap's and the scratch stack's addresses); a small int
+that travels in a pointer is read back as `(int)(bh_intptr_t)p`; an address stored into a 32-bit file field (the
+scenes' texture animations and portals, the cutscenes' name and locator indices, the animations' relocations) is
+`(int)(bh_intptr_t)`, which is where the converting loaders already left them; the fix-up macros (nugscn.c's `FIXUP`,
+`NUANIM_RELOC`, gcutscn.c's `address_offset`) add in `bh_intptr_t`. support.cpp's power table keeps each
+multiplier's address in `NAMEID.Id`, an int: where pointers are 8 bytes the id is the multiplier's offset from
+`CALCPOW_0_0f` (`POW_ID`, `POW_ADDR`, support.h), never -1. The carves of `n * 4` bytes for arrays of pointers
+(charattrib.cpp, creaturedata.cpp, credits.cpp, gameai.cpp, levelmgr.cpp, scenemgr.cpp, debris.c) take
+`(int)sizeof(T *)`, and soundmgr.cpp's `0x198c`-byte copies `sizeof(DefaultSoundStreams)`; scan64's stride4 falls
+from 28 to 4 (an int, a short and a float array, and nuhgobj.c's cl-only line). cl's output is unchanged (the gate)
+and so is every i686 object (tools/seccmp.py, the 589 objects' code and data); syntax64 falls from 419 diagnostics
+on 277 lines to 39 on 39, none of them a pointer cast: 38 are a 64-bit `long` or `size_t` value stored into an int
+(18 of them Wine's types in port/bhdx9; in the game `strlen` results and the like) and one is the i686 guard
+(bh-linux.h).
+
+**Step 8b, the x86_64 boot through the level manager** (s64i, 2026-12-27). Run by run (`tools/playgame run --linux
+--exe build-linux64/bionicle`), and under gdb (now in the dev shell) where the crash didn't name its cause. Each fix
+keeps cl's expression where pointers are 4 bytes (the gate) and leaves the i686 objects the same:
+
+1. The string table (step 7d's stop). A watchpoint on the TCR strings bank's first `NUSTRING` found the writer:
+   `GameSystem::MemWatchStart` storing a `MEMWATCH`'s `Next`. `NextFreeMemWatch` reserves `Length + 0x21` bytes for
+   a watch, cl's 32-byte `MEMWATCH` and the name's terminator; on x86_64 the struct is 64 bytes, so the store landed
+   in the next allocation, the bank's array. `sizeof(MEMWATCH) + 1` (gamesys.cpp).
+2. `UpdateBionicleUnlocksAchievments` (profile.cpp), from the loader thread's `NewGame`: gamesys.h's `LEVELSAVAIL`,
+   a view of lev.h's `LevelsAvailData`, had a pad where that has `char *RemapName[50]`, so every later field moved
+   on x86_64. The pointers declared.
+3. `LookupDebrisEffectPageIgnore` (debris.c) read `0xcdcd...` entries: `debtab`, an array of pointers, was cleared as
+   `EDPP_MAX_TYPES * 4` bytes. The pointer's size; the same for creaturedata.cpp's and charattrib.cpp's name arrays.
+4. `NuPortalNumRooms` from `SetupRoomVisList`: the level data (`DAT_006509e8`, a `leveldata_s`) read at cl's
+   offsets, the scene at 0xc in 39 places and the skydome, the gold amount, the lights, the tints, the cutscenes and
+   the character count in 7 more. By name; gamesys.cpp, which doesn't see `leveldata_s`, through gamesys.h's
+   `GS_LEV_*` (lev.cpp's accessors where pointers are 8 bytes).
+5. `VFX_GetByName(0x3f800000)` from `GenWeapon::InitWeapon`: `characterattrib_s` (player.h) had a pad where the toy,
+   face and spine attribute blocks are (each a `CHARDEF *` and ints), and the weapons' blocks were reached as
+   `+ 0x2b0 + level * 0x130`. The blocks are members (TOYATTRIB, FACEATTRIB and SPINEATTRIB move from download.h to
+   GenWeapon.h), and the weapon at a level is `CHARATTRIB_WEAPON_AT` (`_DL` in download.cpp's operand order).
+6. `NuGScnNumSpecials` on a NULL scene, from the shootables' editor walk: lev.cpp stores the level's scene at
+   `theLevelEditor + 0x60`. The same class beside it: the camera's matrices and flags (`DAT_0063a2cc + 0xd0` to
+   `+ 0x1e8`, 7 files) and the game AI's two systems (`DAT_0064dc80 + 0x10`, `+ 0x1564`, 10 files). gamesys.h's
+   `LEVED_AT`, `CAM_AT` and `GAI_AT` are cl's `p + off` where pointers are 4 bytes; where they are 8 the owner's
+   file maps the offset to the member (edcontrol.cpp, camera.cpp, gameai.cpp) and stops with a line on stderr for
+   an offset it doesn't know.
+7. `GenerateBioSpline` (support.cpp), from `FindContextCamera`: the points start 0x50 bytes after the spline's
+   header, cl's `sizeof(BIOSPLINE)`; on x86_64 the header is 0x60, so the first point overwrote `SegMagSqr`.
+   `BIOSPLINE_HEAD` and, for `GenerateCollSpline` (0x80 on x86_64), `COLLSPLINE_HEAD`. With it, `FindShootable`'s
+   `EdShootable` position (`+ 0x1a0`, `EDSHOOTABLE_POS`) and the cutscene rigids' stride by the element.
+8. `ResetShootable`: the shootables' object arrays carved as `4 * n` bytes, a form the stride4 pattern doesn't
+   match; the same in the level progress splines and the static mask pickups, and ButtonWall's `NUHSPECIAL`s as
+   `n * 0xc`. The element's size.
+
+After these the loader thread runs `LevelManager::Initialise` to its end for the front end (`frontend_hub`: the
+puzzles, shootables, context cameras, checkpoints, progress, context movement, the light set) and stops in
+`ButtonWall::Init` (frontend.cpp), building the unlock room: the special it centres on came from
+`FindSpecialObj` (nuspecial.c), which walks the scene's display list. The display scene is the part of the scene
+file the loader still reads in place (step 7c), so its 0xd0-byte `NUSPECIALOBJECT` records are walked at x86_64's
+size and the special's pointer is the file's bytes (0x584c4269584c425a). That is where this attempt stops.
+
+- Next for x86_64: the display scene by a converting loader (step 6c's table: `NUDISPLAYSCENE` and the eight record
+  kinds under it, with the `NUSPECIALOBJECT`s the front end needs first), then the rest of the front end's path.
+  The same classes are still in the source and will show on the way: field addresses at cl's offsets (scan64
+  rawaddr-port, 78 lines: the creature's AI object at `+ 0x28`/`+ 0xa8`, the player's creature at `+ 0x10`, its
+  target at `+ 0x890`), typed reads from `char *` globals at cl's offsets (`DAT_006c89f4 + 0x68`, `DAT_00648c40 +
+  0x40`), and the budgets (3.5).
+
+**Step 8c, the shader compiler's arenas measured** (s64i, 2026-12-27; the maintainer's decision of that day). Step
+7d doubled the three child arenas (`BH_ARENA`) as an upper bound. A temporary build (not committed) noted each
+arena's top after every bump (`operator new` over the arena, the string copies, the child carves) and printed the
+peaks at each `CompileEffect`, on both targets, over the same boot (to the x86_64 build's stop in step 8b) and on
+i686 also over the hub1 replay (which stayed `IDENTICAL`). Peaks in bytes:
+
+| arena | holds | cl's size | i686 peak | x86_64 peak | ratio | x86_64 size now |
+|---|---|---:|---:|---:|---:|---:|
+| the compiler's `stack` (it owns its source) | the parsed shader source | 0x25800 (153,600) | 148,920 | 205,748 | 1.382 | 0x34000 (212,992) |
+| the dictionary's `arena_b` | its variables and definitions | 0x2800 (10,240) | 9,859 | 12,675 | 1.286 | 0x3400 (13,312) |
+| the dictionary's `arena_a` | one compile's expansion (reset by each `CompileEffect`) | 0x3000 (12,288) | 7,659 | 10,143 | 1.38 | 0x4400 (17,408) |
+
+The stack and `arena_b` fill before the first compile ends and never grow after it (85 compiles in the boot, 96 in
+hub1), so their peaks are the same in every run; `arena_a`'s depends on the shader. The two builds compile the
+materials in a different order after the first four (the loader thread), so `arena_a`'s ratio is taken from those
+four, 1.379 to 1.382 each; its x86_64 peak is from a different set of 75 compiles. Each x86_64 size is cl's size
+times the arena's ratio, rounded up to 1 KB: the original's own headroom over its i686 peak (3.1% for the stack,
+3.9% for `arena_b`, 60% for `arena_a` over these shaders) carried over. A run with the new sizes reaches step 8b's
+stop with the same peaks. The stack of a compiler that doesn't own its source (0x14000) is never built in these runs
+and stays at twice cl's. The three arenas now take 243,712 bytes of the game's buffer on x86_64, against 352,256
+with the doubling and 176,128 on i686.
 
 
 ## 6. Risks
@@ -1584,6 +1678,12 @@ cmake -S . -B build-linux64 -G Ninja --toolchain cmake/clang-linux-x86_64.cmake 
 ninja -C build-linux64 -j2
 tools/playgame run --linux --exe build-linux64/bionicle --timeout 60
 BH_DAT_CHECK=FILE BH_DAT_CHECK_LOAD=nup tools/playgame run --linux --timeout 600
+# Step 8: the x86_64 exe under gdb on a private Xvfb (port/deps/run.sh; BH_EXE is a two-line script of your own
+# that runs `exec gdb -nx -batch -x CMDS --args build-linux64/bionicle "$@"`, CMDS a gdb command file ending in
+# `run`, then `bt`, `info locals` and the like for the crash; gdb turns ASLR off, so addresses repeat between runs
+# and a `watch -l *(long *)ADDR`, set from a breakpoint's commands once the memory exists, finds the writer of a
+# corrupted word):
+BH_EXE=WRAPPER BH_DEPS=build/deps64 BH_NO_SAVES=1 SDL_AUDIO_DRIVER=dummy port/deps/run.sh OUT 400
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

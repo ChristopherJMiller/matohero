@@ -145,7 +145,7 @@ NUGSCFG *nugscn_cfg;
 static int already_got_texanimset;
 
 /* The file stores pointers as offsets from where they are stored (0 for NULL). */
-#define FIXUP(p) ((p) != NULL ? (void *)((int)(p) + (int)&(p)) : NULL)
+#define FIXUP(p) ((p) != NULL ? (void *)((bh_intptr_t)(p) + (bh_intptr_t)&(p)) : NULL)
 
 /* Whether a gobj at wm is in the current camera's view; a gobj with a lower level of
  * detail that isn't one itself is tested at its origin offset (name ours). */
@@ -966,7 +966,7 @@ void FixDisplayScene(NUDISPLAYSCENE *ds, NUMTL **mtls, NUBOUNDS *bounds, NUGSCN 
     for (tag = ds->items; tag->type != 0x8e; tag++) {
         next = tag->next;
         if (next != NULL) {
-            next = (char *)next + (int)tag;
+            next = (char *)next + (bh_intptr_t)tag;
         }
         tag->next = next;
         switch (tag->type) {
@@ -1075,7 +1075,7 @@ static void ReadTexAnimSet(NUFILE fh) {
         base = GSCN_TIDS(NuMemFileAddr(fh), gscene->texanims, gscene->numtexanims);
         for (i = 0; i < gscene->numtexanims; i++) {
             tex = &gscene->texanims[i];
-            tex->tids = base + (int)gscene->texanims[i].tids;
+            tex->tids = base + (int)(bh_intptr_t)gscene->texanims[i].tids;
             tex->succ = NULL;
             tex->prev = NULL;
             for (j = 0; j < tex->numtids; j++) {
@@ -1083,9 +1083,9 @@ static void ReadTexAnimSet(NUFILE fh) {
             }
             /* ntaname before scriptname, each after its own nametable read, as the original
              * (0x54a2f8-0x54a30b): the stores go through tex and the reads through gscene. */
-            tex->ntaname = gscene->nametable + (int)tex->ntaname;
-            tex->scriptname = gscene->nametable + (int)tex->scriptname;
-            tex->mtl = gscene->mtls[(int)tex->mtl];
+            tex->ntaname = gscene->nametable + (int)(bh_intptr_t)tex->ntaname;
+            tex->scriptname = gscene->nametable + (int)(bh_intptr_t)tex->scriptname;
+            tex->mtl = gscene->mtls[(int)(bh_intptr_t)tex->mtl];
             tex->dynalloc = 0;
             prog = NuTexAnimProgFind(tex->scriptname);
             buff_after.intaddr = (buffer_freeptr->intaddr + 0xf) & ~0xf;
@@ -1122,7 +1122,7 @@ static void ReadTexAnimSet2(NUFILE fh) {
     {
         for (i = 0; i < gscene->numtexanims; i++) {
             tex = &gscene->texanims[i];
-            tex->tids = base + (int)gscene->texanims[i].tids;
+            tex->tids = base + (int)(bh_intptr_t)gscene->texanims[i].tids;
             tex->succ = NULL;
             tex->prev = NULL;
             for (j = 0; j < tex->numtids; j++) {
@@ -1130,9 +1130,9 @@ static void ReadTexAnimSet2(NUFILE fh) {
             }
             /* ntaname before scriptname, each after its own nametable read, as the original
              * (0x54a4b8-0x54a4cb): the stores go through tex and the reads through gscene. */
-            tex->ntaname = gscene->nametable + (int)tex->ntaname;
-            tex->scriptname = gscene->nametable + (int)tex->scriptname;
-            tex->mtl = gscene->mtls[(int)tex->mtl];
+            tex->ntaname = gscene->nametable + (int)(bh_intptr_t)tex->ntaname;
+            tex->scriptname = gscene->nametable + (int)(bh_intptr_t)tex->scriptname;
+            tex->mtl = gscene->mtls[(int)(bh_intptr_t)tex->mtl];
             tex->dynalloc = 0;
             prog = NuTexAnimProgFind(tex->scriptname);
             buff_after.intaddr = (buffer_freeptr->intaddr + 0xf) & ~0xf;
@@ -1162,7 +1162,7 @@ static void ReadAnimationLibraryANI3(NUFILE fh) {
             : NULL, gscene->instanimdata[i]);
         animdata = gscene->instanimdata[i];
         if (animdata != NULL) {
-            ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, (int)animdata);
+            ANI_FixUpAddrs((ANI3_ANIMHEADER *)animdata, (int)(bh_intptr_t)animdata);
         }
     }
 }
@@ -1239,13 +1239,13 @@ static void ReadPortalSet(NUFILE fh) {
     p->portals = GSCN_PORTALS(NuMemFileAddr(fh), p->nportals);
     NuMemFileSeek(fh, p->nportals * GSCN_SIZE(NUROOM, 0x18), 1); /* sic: a NUPORTAL is 0x20 bytes */
     for (i = 0; i < p->nportals; i++) {
-        p->portals[i].points = &p->points[(int)p->portals[i].points];
+        p->portals[i].points = &p->points[(int)(bh_intptr_t)p->portals[i].points];
     }
     for (i = 0; i < p->nrooms; i++) {
         r = &p->rooms[i];
-        r->instances = &p->instances[(int)r->instances];
-        r->plane_eqns = &p->planes[(int)r->plane_eqns];
-        r->portals = &p->portal_index[(int)r->portals];
+        r->instances = &p->instances[(int)(bh_intptr_t)r->instances];
+        r->plane_eqns = &p->planes[(int)(bh_intptr_t)r->plane_eqns];
+        r->portals = &p->portal_index[(int)(bh_intptr_t)r->portals];
     }
 }
 

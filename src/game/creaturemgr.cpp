@@ -378,7 +378,7 @@ void CreatureManager::InitAICreatures(AISYS_s *aisys) {
             info->Dead = 0;
             info->Suspended = 0;
             info->Group = 0;
-            info->RoomId = (char)NuPortalWhichRoom(*(NUGSCN **)(DAT_006509e8 + 0xc), &aicreat->pos);
+            info->RoomId = (char)NuPortalWhichRoom(((leveldata_s *)DAT_006509e8)->Scene, &aicreat->pos);
             info->NumRespawn = 0;
             info->Health = 0;
             info->NextCheckTime = 0.0f;
@@ -481,7 +481,7 @@ void CreatureMsgCont::Process() {
     bStickyState1 |= bState1;
     bStickyState2 |= bState2;
     if (bSuccess) {
-        SetAIMessage(*(void **)(DAT_0064dc80 + 0x1564), mcMessage, 1.0f, NULL);
+        SetAIMessage(*(void **)GAI_AT(DAT_0064dc80, 0x1564), mcMessage, 1.0f, NULL);
     }
 }
 
@@ -728,7 +728,7 @@ Creature *CreatureManager::FindNamedCreature(char *name) {
 
     for (cr = m_Creatures.head; cr != NULL; cr = cr->next) {
         if (cr->AiIndex != 0xff) {
-            AICREATURE *aicreat = &(*(AISYS_s **)(DAT_0064dc80 + 0x10))->creatures[cr->AiIndex];
+            AICREATURE *aicreat = &(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10))->creatures[cr->AiIndex];
             if (aicreat != NULL && NuStrICmp(name, aicreat->name) == 0) {
                 break;
             }
@@ -1157,7 +1157,7 @@ removeNext:
     }
     KamikazeeActive = 0;
     KamikazeeTime = 0.0f;
-    InitAICreatures(*(AISYS_s **)(DAT_0064dc80 + 0x10));
+    InitAICreatures(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10));
     CurrentBoss = NULL;
     m_LOSCreatures[0] = NULL;
     m_LOSCreatures[1] = NULL;
@@ -1359,8 +1359,8 @@ void CreatureManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             KamikazeeCreatures();
         }
         ClearTerrColliders();
-        AISysProcess(*(AISYS_s **)(DAT_0064dc80 + 0x10), (char *)DAT_00652cbc + 0x38, NULL);
-        ManageAICreatures(*(AISYS_s **)(DAT_0064dc80 + 0x10));
+        AISysProcess(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10), (char *)DAT_00652cbc + 0x38, NULL);
+        ManageAICreatures(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10));
         ProcessCreatureLOS();
         ProcessNodeLOS();
         ProcessLocatorLOS();
@@ -1375,7 +1375,7 @@ void CreatureManager::Process(gamepad_s *GamePad, NUPAD **Pad) {
             nobjs++;
         }
         memset(dontpush, 0, sizeof(dontpush));
-        AISysCreatureInteraction2D(*(AISYS_s **)(DAT_0064dc80 + 0x10), nobjs, apiobjs, dontpush, FRAMETIME);
+        AISysCreatureInteraction2D(*(AISYS_s **)GAI_AT(DAT_0064dc80, 0x10), nobjs, apiobjs, dontpush, FRAMETIME);
         m_Creatures.ProcessMove();
         if (DAT_00648c18 != 0) {
             ProcessPush();

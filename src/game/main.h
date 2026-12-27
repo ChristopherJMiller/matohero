@@ -18,8 +18,8 @@ extern "C" {
 struct pipwindow_s {
     float LastRequestTime;
     int Active;
-    int UniqueId;
-    int OwnerId;
+    bh_intptr_t UniqueId;
+    bh_intptr_t OwnerId;
     BaseCamera *Cam;
     int Flags; /* 1 = the main window, 8 = draws the level */
     void *SpecificThing;
@@ -27,8 +27,8 @@ struct pipwindow_s {
 
 /* What a room asks the picture-in-picture manager for (PS2: PIPWINDOWREQ, 0x14). */
 struct PIPWINDOWREQ {
-    int UniqueId;
-    int OwnerId;
+    bh_intptr_t UniqueId;
+    bh_intptr_t OwnerId;
     BaseCamera *Cam;
     int Flags;
     void *SpecificThing;
@@ -44,7 +44,7 @@ struct PicInPic {
     int RequestPipWindow(PIPWINDOWREQ *Req);
     void ResetForRender();
     pipwindow_s *NextWindow(int Mask, int Compare);
-    pipwindow_s *FindPipWindow(int Id);
+    pipwindow_s *FindPipWindow(bh_intptr_t Id);
     __forceinline pipwindow_s *GetFreeWindow();
     void ProcessAllPipWindows();
     void Process();

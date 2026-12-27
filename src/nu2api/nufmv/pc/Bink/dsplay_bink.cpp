@@ -548,7 +548,7 @@ int BinkD3DInit(HWND hwnd, IDirect3D9 *d3d, IDirect3DDevice9 *device, void *dsou
     bink_d3d->device = device;
     bink_d3d->hwnd = hwnd;
     bink_dsound = dsound;
-    BinkSetSoundSystem(BinkOpenDirectSound, (unsigned int)dsound);
+    BinkSetSoundSystem(BinkOpenDirectSound, (unsigned int)(bh_uintptr_t)dsound);
     bink_hwnd = hwnd;
     return 1;
 }

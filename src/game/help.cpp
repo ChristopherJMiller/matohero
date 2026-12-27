@@ -34,7 +34,7 @@ extern Profile TheProfile;
 extern int *DAT_0064dc44;
 extern char *DAT_0064dc80;
 #define TheFrontEnd ((FrontEnd *)DAT_0064dc44)
-#define AISYS (*(void **)(DAT_0064dc80 + 0x1564))
+#define AISYS (*(void **)GAI_AT(DAT_0064dc80, 0x1564))
 extern "C" void *CheckAIMessage(void *sys, char *name, void *message);
 
 // GLOBAL: BIONICLE 0x6509b8

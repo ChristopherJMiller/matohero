@@ -256,7 +256,7 @@ __declspec(noinline) static void RndrDebugLine(NUMTX *mtx, NUVTX_TC1 *p) {
     p2.v = p[1].pnt;
     if (mtx) {
         pm0 = (_VUMTX *)mtx;
-        if ((unsigned int)pm0 & 15) {
+        if ((bh_uintptr_t)pm0 & 15) {
             vmtx = *pm0;
             pm0 = &vmtx;
         }

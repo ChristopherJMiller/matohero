@@ -746,7 +746,7 @@ void SplineEditor::AddMenuItems(EDUIMENU *menu) {
         eduiMenuAddItem(menu, eduiItemSelCreate(0, &EdLevelAttr, 0, 0, cbEdSplineSmoothAll, "Smooth All"));
         if (splineIx >= 0 && splineIx < numSplines && knotIx >= 0) {
             if (knotIx < Splines[splineIx].numKnots) {
-                eduiMenuAddItem(menu, eduiItemSliderCreateInt((unsigned int)&Splines[splineIx].knots[knotIx].type,
+                eduiMenuAddItem(menu, eduiItemSliderCreateInt((bh_uintptr_t)&Splines[splineIx].knots[knotIx].type,
                     &EdLevelAttr, 0, cbEdLevelSetSliderInt, 0, 100, Splines[splineIx].knots[knotIx].type,
                     // STRING: BIONICLE 0x5df54c
                     "Knot Data"));

@@ -961,7 +961,7 @@ void cbEffectPickParameter(EDUIMENU *menu, EDUIITEM *item, unsigned int buttons)
     nm = NULL;
     if (vfx_data != NULL && vfx_data->GetParamInfo != NULL) {
         vfx_data->GetParamInfo(item->uval, &nm, &val);
-        editing_vfx->key[editing_key].handle = (int)val;
+        editing_vfx->key[editing_key].handle = (bh_intptr_t)val;
         editing_vfx->key[editing_key].notfound = NULL;
         cbEffectKeyMenuCancel(menu);
     }

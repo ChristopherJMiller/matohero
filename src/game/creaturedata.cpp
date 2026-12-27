@@ -2088,20 +2088,20 @@ static void xNumCutscene(NUFPAR *Fp) {
     if (NumCut != 0) {
         parCData->CutScene = (charptrArray *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
-        ParseBufferPtr->intaddr += NumCut * 4;
+        ParseBufferPtr->intaddr += NumCut * (int)sizeof(charptrArray);
         parCData->Character = (charptrArray *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
-        ParseBufferPtr->intaddr += NumCut * 4;
+        ParseBufferPtr->intaddr += NumCut * (int)sizeof(charptrArray);
         parCData->Scene = (charptrArray *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
-        ParseBufferPtr->intaddr += NumCut * 4;
+        ParseBufferPtr->intaddr += NumCut * (int)sizeof(charptrArray);
         parCData->RefCutName = (charptrArray *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
-        ParseBufferPtr->intaddr += NumCut * 4;
-        memset(parCData->RefCutName, 0, NumCut * 4);
-        memset(parCData->Scene, 0, NumCut * 4);
-        memset(parCData->Character, 0, NumCut * 4);
-        memset(parCData->CutScene, 0, NumCut * 4);
+        ParseBufferPtr->intaddr += NumCut * (int)sizeof(charptrArray);
+        memset(parCData->RefCutName, 0, NumCut * (int)sizeof(charptrArray));
+        memset(parCData->Scene, 0, NumCut * (int)sizeof(charptrArray));
+        memset(parCData->Character, 0, NumCut * (int)sizeof(charptrArray));
+        memset(parCData->CutScene, 0, NumCut * (int)sizeof(charptrArray));
     }
     parCData->NumWeaponCutscenes = NumCut;
     parCDataCS = 0;

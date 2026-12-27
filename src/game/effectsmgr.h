@@ -38,7 +38,7 @@ extern VARIPTR *DAT_0064ecd0;
 struct Squiggle {
     /* 0x00 */ VuVec A;
     /* 0x10 */ VuVec B;
-    /* 0x20 */ int UniqueId;
+    /* 0x20 */ bh_intptr_t UniqueId;
     /* 0x24 */ int iMtl;
     /* 0x28 */ float InitValidTime;
     /* 0x2c */ float ValidTime;
@@ -70,7 +70,7 @@ struct Squiggle {
         }
         return NuRandFloat() * BeamFlickerOffSpread + BeamFlickerOffBase;
     }
-    void Init(int _UniqueId, VuVec &_A, VuVec &_B, bulletdef_s *pDef, float _ValidTime);
+    void Init(bh_intptr_t _UniqueId, VuVec &_A, VuVec &_B, bulletdef_s *pDef, float _ValidTime);
     void Update(VuVec &_A, VuVec &_B, float _ValidTime);
     void Process();
     void Render();
@@ -81,7 +81,7 @@ struct Squiggle {
 struct SquiggleMgr {
     /* 0x000 */ Squiggle Squiggles[8];
 
-    int Add(int UniqueId, int &Indx, VuVec &A, VuVec &B, bulletdef_s *pDef, float fValidTime);
+    int Add(bh_intptr_t UniqueId, int &Indx, VuVec &A, VuVec &B, bulletdef_s *pDef, float fValidTime);
     void BeginLevel(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End);
     void Process();
     void Render();
@@ -232,7 +232,7 @@ typedef char check_EffectsManager_ParticlePage[BH_LAYOUT32((int)&((EffectsManage
 typedef char check_PlasmaMgr_Plasma[(int)&((PlasmaMgr *)0)->Plasma_instances == 0x40 ? 1 : -1];
 typedef char check_PlasmaMgr_Ripple[BH_LAYOUT32((int)&((PlasmaMgr *)0)->m_Ripple == 0x16e8) ? 1 : -1];
 typedef char check_Plasma_size[BH_LAYOUT32(sizeof(Plasma) == 0x2d4) ? 1 : -1];
-typedef char check_Squiggle_size[sizeof(Squiggle) == 0x70 ? 1 : -1];
+typedef char check_Squiggle_size[BH_LAYOUT32(sizeof(Squiggle) == 0x70) ? 1 : -1];
 
 extern EffectsManager *TheEffectsManager;
 

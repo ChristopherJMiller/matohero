@@ -70,6 +70,20 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-27: gdb is in the dev shell** (flake.nix, from the pinned nixpkgs): watchpoints and a heap walk at a
+  crash found the x86_64 boot's overflows. *Status:* built (s64i). [64bit.md](64bit.md) 5, step 8.
+- **2026-12-27: the pointer-to-int casts are changed as a class.** The 240 lines the compiler pass listed take
+  `bh_intptr_t`/`bh_uintptr_t` (`int`/`unsigned int` under cl, so cl's output is unchanged), and the carves of
+  `n * 4` bytes for arrays of pointers take the pointer's `sizeof`; checked with the gate file by file. *Status:*
+  built (s64i; tools/syntax64.py 419 diagnostics to 39). [64bit.md](64bit.md) 5, step 8a.
+- **2026-12-27: the shader compiler's arenas are sized by measurement on x86_64,** their peak plus a stated margin, or
+  twice cl's size where the measurement needs it (s64h's doubling was an upper bound). *Status:* built (s64i):
+  `arena_a` 0x4400, `arena_b` 0x3400 and the compiler's stack 0x34000, cl's sizes times the measured ratios (1.38,
+  1.29, 1.38) rounded up to 1 KB, which keeps the original's headroom; the stack of a compiler that doesn't own its
+  source, never built, stays doubled. [64bit.md](64bit.md) 5, step 8c.
+- **2026-12-27: the scenes' materials that run past their MS00 block are converted from their own bytes** (61 test
+  scenes, 373 materials): the port writes neither the original's fix-ups into the next block nor that block's into
+  the materials. *Status:* accepted (as s64h built it). [64bit.md](64bit.md) 5, step 7c.
 - **2026-12-27: the port builds cap the cutscenes' step at 0.5 s** (`__clang__` only, cutscn.cpp), where the
   original steps them by the raw frame time: one frame of more than about 2.2 s at Stronghold2's start drops the
   player out of the level. *Cost:* a frame longer than 0.5 s leaves the cutscenes behind their sound by the rest.

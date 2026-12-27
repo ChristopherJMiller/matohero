@@ -3,6 +3,8 @@
 
 #include <stddef.h>
 
+#include "nutypes.h" /* bh_uintptr_t */
+
 /* The Dyno SDK's allocator (gameapi/DynoSDK/Toolkit/Memory.cpp on the PS2; names and
  * layout from the PS2 and the exe's globals): a bump pointer over one big pool, with a
  * free list per 16-byte size class that freed blocks go back on. The class's `new` and
@@ -10,7 +12,7 @@
 
 /* A bump pointer (the PS2's VARIPTR). */
 struct DynoVariPtr {
-    unsigned int addr;
+    bh_uintptr_t addr;
 };
 
 /* The PS2's static members Memory::Pools and Memory::MemPool, as plain globals (the
@@ -40,7 +42,7 @@ struct Memory {
             Memory_MemPool->addr += 0xf;
             Memory_MemPool->addr &= ~0xf;
             r = (void *)Memory_MemPool->addr;
-            Memory_MemPool->addr = (unsigned int)r + (c + 1) * 16;
+            Memory_MemPool->addr = (bh_uintptr_t)r + (c + 1) * 16;
         } else {
             r = p;
             Memory_Pools[c] = *(void **)r;
@@ -55,7 +57,7 @@ struct Memory {
         if (p == 0) {
             Memory_MemPool->addr += 0xf;
             Memory_MemPool->addr &= ~0xf;
-            unsigned int r = Memory_MemPool->addr;
+            bh_uintptr_t r = Memory_MemPool->addr;
             Memory_MemPool->addr = r + (c + 1) * 16;
             return (void *)r;
         }
@@ -67,8 +69,8 @@ struct Memory {
     static __inline void *Alloc16(size_t size) {
         Memory_MemPool->addr += 0xf;
         Memory_MemPool->addr &= ~0xf;
-        unsigned int r = Memory_MemPool->addr;
-        Memory_MemPool->addr = (unsigned int)size + r;
+        bh_uintptr_t r = Memory_MemPool->addr;
+        Memory_MemPool->addr = (bh_uintptr_t)size + r;
         return (void *)r;
     }
     static __forceinline void Free(void *p, size_t size) {

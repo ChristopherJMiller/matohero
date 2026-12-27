@@ -87,7 +87,7 @@ extern "C" AIMESSAGE *SetAIMessage(AIMESSAGESYS_s *sys, char *name, float val, A
 extern "C" float GetAIMessage(AIMESSAGESYS_s *sys, char *name, AIMESSAGE *message);
 
 /* The game's AI system's message system (PS2: TheGameAI->MessageSys). */
-#define AIMESSAGES (*(AIMESSAGESYS_s **)(DAT_0064dc80 + 0x1564))
+#define AIMESSAGES (*(AIMESSAGESYS_s **)GAI_AT(DAT_0064dc80, 0x1564))
 /* The level's "LevelComplete" message slot (a LevelManager field). */
 #define LEVELCOMPLETEMSG (*(AIMESSAGE **)((char *)DAT_006517c0 + 0x8e0))
 
@@ -459,9 +459,9 @@ static inline NUGCUTSCENE *CutscenePtr(int id) {
 }
 
 // FUNCTION: BIONICLE 0x41eb70
-void fnGetCutsceneInfo(int id, char **name, int *info) {
+void fnGetCutsceneInfo(int id, char **name, bh_intptr_t *info) {
     *name = (id >= 0 && id <= CutSceneManager::nTotalCutscenes) ? CutSceneManager::CutsceneArrayData[id].CutRef : NULL;
-    *info = (int)CutscenePtr(id);
+    *info = (bh_intptr_t)CutscenePtr(id);
 }
 
 // FUNCTION: BIONICLE 0x41ebc0
@@ -665,7 +665,7 @@ instNUGCUTSCENE *CutSceneInfo::GetLevelCutSceneInst(MemoryBuffer &Mem) {
 }
 
 // FUNCTION: BIONICLE 0x41e780
-CUTSCENE *CutSceneManager::Find(unsigned int Node) {
+CUTSCENE *CutSceneManager::Find(bh_uintptr_t Node) {
     if (LevelCutInfo != NULL && LevelCutInfo->loaded != 0) {
         return (CUTSCENE *)((CutSceneInfo *)Node)->GetLevelCutSceneInst((MemoryBuffer &)LevelCutInfo->Mem);
     }
@@ -1986,7 +1986,7 @@ CutSceneManager::CutSceneManager(VARIPTR *Buffer, VARIPTR *BufferEnd) : CutCamer
 }
 
 // FUNCTION: BIONICLE 0x4218b0
-int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End) {
+bh_intptr_t LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End) {
     VARIPTR start = *Buffer;
     if ((unsigned int)(End.intaddr - start.intaddr) < sizeof(CutInfo)) {
         CutSceneManager::WeaponCutInfo = NULL;
@@ -1995,7 +1995,7 @@ int LoadWeaponCutscenes(VARIPTR *Buffer, VARIPTR End) {
     MemoryBuffer Mem;
     Mem.Initialise(Buffer, &End);
     CutSceneManager::WeaponCutInfo = CreateCutInfo(Mem);
-    return (int)CutSceneManager::WeaponCutInfo;
+    return (bh_intptr_t)CutSceneManager::WeaponCutInfo;
 }
 
 // FUNCTION: BIONICLE 0x4212f0
