@@ -189,6 +189,12 @@ static void *ghg_alloc(GhgConv *cv, size_t size) {
     return calloc(1, size);
 }
 
+/* a display scene's records (bh_disp_convert), from the object's buffer */
+static void *ghg_disp_alloc(void *ctx, size_t size, size_t size64) {
+    (void)size64;
+    return ghg_alloc((GhgConv *)ctx, size);
+}
+
 /* a file offset as the original adds the file's address to it (0 too, where it doesn't check) */
 static void *ghg_at(GhgConv *cv, unsigned int off) {
     return (void *)((bh_uintptr_t)cv->file + off);
@@ -746,9 +752,15 @@ static void ghg_finish(GhgConv *cv, NUHGOBJ *hgo) {
     ghg_buffers(hgo, (const char *)ghg_at(cv, F32(f, F32(f, 0xc) + 4)));
     NuGHGBindLayers(hgo);
     if (FI(f, 4) >= nughg_version + 1 && FI(f, 0x90) != 0) {
-        /* a display scene (none in the shipped data): the scene loader's fix-up, in place as the original's */
-        bh_display_scene_in_place("object", cv->name != NULL ? cv->name : "(in a pak)");
-        hgo->display_scene_pc = ghg_at(cv, F32(f, 0x90));
+        /* a display scene (none in the shipped data): converted as a scene's (scene.c), then the original's fix-up */
+        const void **mtl_files = (const void **)calloc((size_t)(hgo->nummtl > 0 ? hgo->nummtl : 1), sizeof(void *));
+
+        for (i = 0; i < hgo->nummtl; i++) {
+            mtl_files[i] = ghg_at(cv, F32(f, F32(f, 0x14) + 4 * i));
+        }
+        hgo->display_scene_pc = bh_disp_convert(ghg_at(cv, F32(f, 0x90)), mtl_files, hgo->mtls, hgo->nummtl,
+                                                ghg_disp_alloc, cv, "object", cv->name != NULL ? cv->name : "(in a pak)");
+        free((void *)mtl_files);
         FixDisplayScene((NUDISPLAYSCENE *)hgo->display_scene_pc, hgo->mtls, NULL, NULL);
     }
     cv->ptr->intaddr = (cv->ptr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;

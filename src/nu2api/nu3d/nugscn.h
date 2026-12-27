@@ -210,6 +210,18 @@ typedef struct nugeomprim_s {
     int primcount;
 } NUGEOMPRIM;
 
+#ifdef __clang__
+/* A display list's geometry call (PC layout; names ours): here for port/loaders/scene.c, which converts it. cl's
+ * build declares it in nugscn.c, as before: one type more in this header changes cl's code in a file that includes
+ * it (vfx_ed.c's EffectsEdDrawTimeline: two loads swap) */
+typedef struct nugeomcall_pc_s {
+    int unknown_00[8];
+    NUGEOM *geom;
+    int unknown_24[4];
+    void *unknown_34;
+} NUGEOMCALLPC;
+#endif
+
 /* What a display list's geometry holds in place of the NUGEOMVBSET (layout ours). */
 typedef struct nugeomdlset_s {
     int n;

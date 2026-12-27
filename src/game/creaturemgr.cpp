@@ -1765,7 +1765,14 @@ void CreatureSounds::AttachSounds(short *SoundIds, short NumSoundIds, VARIPTR *M
     Sounds = (short *)((Mem->intaddr + 3) & ~3);
     Mem->intaddr = (Mem->intaddr + 3) & ~3;
     Mem->intaddr += NumSounds * 4;
+#ifdef __clang__
+    /* The ids are shorts: the original copies twice their size, past the end of CreatureSFX (32 shorts) for more
+     * than 16 sounds, into a half of the block that nothing reads (LoadSounds reads the first NumSounds shorts;
+     * docs/linux.md 1.29) */
+    NuMemMove(Sounds, SoundIds, NumSounds * sizeof(short));
+#else
     NuMemMove(Sounds, SoundIds, NumSounds * 4);
+#endif
 }
 
 // FUNCTION: BIONICLE 0x41d330

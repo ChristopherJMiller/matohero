@@ -83,15 +83,22 @@ short *bh_gscn_tids(const void *file, struct nutexanim_s *a, int n);
 struct nuroom_s *bh_gscn_rooms(const void *file, int n);
 struct nuportal_s *bh_gscn_portals(const void *file, int n);
 struct nuanimdata_s **bh_gscn_ala3(const void *file, int n);
-/* A display scene (a DISP block; an object's of a later version): no file in bionicle.dat has one (docs/64bit.md 5,
- * step 9), so none is converted. bh_gscn_disp is nugscn.c's DISP case: the block, counted for the S line, fixed up in
- * place by the caller as the original does, where pointers are 4 bytes (the file's layout is the structs'); where
- * they are 8 the in-place structs can't be read, and it stops with a line on stderr. bh_display_scene_in_place is
- * the same for an object's (ghg.c) and bh_gscn_disp_seen bh_gscn_check_load's count. */
+/* A display scene (a DISP block; an object's of a later version; none in bionicle.dat: docs/64bit.md 5, step 9),
+ * converted into structs of our own from the file (cl's i686 layout) at file, which is not written: its records with
+ * pointers, each pointer field the file's offset from the field (from the item for an item's next) in our layout, so
+ * that the original's FixDisplayScene, which the caller runs on it next, makes the same pointers. mtl_files and mtls:
+ * the materials converted already (the file's record and ours), for the material items; alloc(ctx, size, size64)
+ * gives zeroed memory for the records (size64: the same on x86_64, for the scene's measure). what and name for the
+ * messages. bh_gscn_disp is nugscn.c's DISP case (the scene's buffer; the records in the S line's check);
+ * bh_gscn_disp_seen bh_gscn_check_load's count. bh_disp_check_ref: a test's reference for the check (the original's
+ * FixDisplayScene on the copy's display scene), in place of scene.c's own. */
 struct nudisplayscene_s;
+typedef void *(*BhDispAlloc)(void *ctx, __SIZE_TYPE__ size, __SIZE_TYPE__ size64);
+struct nudisplayscene_s *bh_disp_convert(const void *file, const void *const *mtl_files, struct numtl_s *const *mtls,
+                                         int nmtls, BhDispAlloc alloc, void *ctx, const char *what, const char *name);
 struct nudisplayscene_s *bh_gscn_disp(void *block, const char *name);
 void bh_gscn_disp_seen(void);
-void bh_display_scene_in_place(const char *what, const char *name);
+extern void (*bh_disp_check_ref)(struct nudisplayscene_s *ds, struct numtl_s **mtls);
 /* nugscn.c: the scene NAME through the seven readers only (MS00, OBJ0, INST, SPEC, TAS0, PORT, ALA3, with NTBL), into a
  * buffer of BUFSIZE bytes, with the check (BH_DAT_CHECK_LOAD=nup); 0 if it isn't a NU20 scene */
 int bh_gscn_check_load(char *name, void *buffer, int bufsize);

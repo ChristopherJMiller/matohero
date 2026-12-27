@@ -35,7 +35,7 @@
 #define GSCN_SIZE(T, size) (size)
 #define GSCN_BEGIN(name) bh_gscn_begin(name)
 #define GSCN_CHECK(file, size) bh_gscn_check(file, size)
-#define GSCN_DISP(fh) bh_gscn_disp(NuMemFileAddr(fh), gscfile) /* none shipped: in place, or a stop (scene.c) */
+#define GSCN_DISP(fh) bh_gscn_disp(NuMemFileAddr(fh), gscfile) /* none shipped: converted (scene.c) */
 #else
 #define GSCN_MTL(f) (f)
 #define GSCN_GEOM(f) (f)
@@ -821,6 +821,7 @@ void ReadVertexBuffers(NUFILE fh) {
     NuMemFileSeek(fh, hdr.size, 1);
 }
 
+#ifndef __clang__ /* the port builds: nugscn.h */
 /* A display list's geometry call (PC layout; names ours). */
 typedef struct nugeomcall_pc_s {
     int unknown_00[8];
@@ -828,6 +829,7 @@ typedef struct nugeomcall_pc_s {
     int unknown_24[4];
     void *unknown_34;
 } NUGEOMCALLPC;
+#endif
 
 #define DLSET(geom) ((NUGEOMDLSET *)(geom)->vbset)
 

@@ -738,7 +738,9 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    still read in place (step 8b); the shader compiler's arenas sized by measurement (step 8c). **Continued** (s64j,
    step 9 below): no file has a display scene (the stop was a raw offset); the debris arrays, the pools and the
    material's fields read by offset made right for 8-byte pointers; the exe runs the front end (the title's music, the
-   attract loop's movies) without a crash, but the title draws black (step 9b).
+   attract loop's movies) without a crash, but the title draws black (step 9b). **Continued** (s64k, steps 9d and
+   9e): the display scene converted after all, for mods (tested on made-up scenes), and the out-of-bounds reads ASan
+   found fixed in the port builds.
 7. **New game to the hub**, then the smoke route on x86_64 against the same references (the
    checkpoints already tolerate the differences between our builds).
 8. **The rest**: a check that x86_64 saves are byte-identical (3.6), the plugin ABI's x86_64
@@ -821,6 +823,8 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 9a, the display scene counted (none in the data): in place where pointers are 4 bytes, a stop where they are 8 | s64j | 39 | 39 | 21 | 6 + 36 | 0 |
 | 9b, the x86_64 boot: the debris arrays by their elements' size; the pools by element count (`BH_POOL`); the material's fields by `NUMTL_AT` (scan64 rawaddr-port: 78 to 74) | s64j | 39 | 39 | 21 | 6 + 36 | 0 |
 | 9c, member access for what scan64 missed: the front end's unlock tables, src/game's `char *` arithmetic, the material (`NUMTL_AT` gone); scan64's new patterns (rawoff-port, new patterns: 82 to 29) | typed3 | 39 | 39 | 20 | 6 + 36 | 0 |
+| 9d, the display scene converted (`bh_disp_convert`; tools/dispscene.py) | s64k | 39 | 39 | 21 | 6 + 36 | 0 |
+| 9e, the out-of-bounds reads ASan found, fixed in the port builds (linux.md 1.29) | s64k | 39 | 39 | 21 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -1922,6 +1926,65 @@ What is left in the port builds:
 The AI's (creaturemgr.cpp's `AIEDITOR_ACTIVE` too, `aieditor + 0x24c74`) want aisys.h's types in the game files
 (step 8e's last bullet).
 
+**Step 9d, the display scene's converter** (s64k, 2026-12-27). The maintainer's decision of that day
+(docs/decisions.md): the converter is written anyway, for mods, and tested against made-up blocks, since no shipped
+file has a display scene (step 9a). port/loaders/scene.c's `bh_disp_convert` replaces step 9a's in-place case and
+its 8-byte stop: nugscn.c's DISP case (`GSCN_DISP`) and an object's display scene (ghg.c) take the display scene
+through it on every port target, i686 included, and the original's `FixDisplayScene` then runs on what it returns.
+
+- What it converts: each record `FixDisplayScene` walks (or `NuDisplaySceneAdd` after it), a kind of its own in the
+  check, with cl's i686 size and x86_64's: `ds` (`NUDISPLAYSCENE`, 0x90, 264), `item` (`NUDISPLAYLISTITEM`, 0x10, 24;
+  every item up to the 0x8e that ends them, or `nitems` if that is more), `clipobj` (`NUCLIPOBJECT`, 0xc, 24),
+  `specobj` (`NUSPECIALOBJECT`, 0xd0, 240), `sortpri` (`NUSORTPRI`, 0x24, 72, and the single items its first and
+  last point to), `dlistp` (the array of pointers to the materials' lists), `dlist` (`NUDISPLAYLIST`, 0x44, 112),
+  `rstate` (`NURNDRSTATE`, 0x34, 64), `gstate` (`NUGLOBALRNDRSTATE`, 0x198, 472), `gcall` (`NUGEOMCALLPC`, 0x38, 64),
+  `dlset` (`NUGEOMDLSET`, 0x10, 32) and `dlsetp` (its array of pointers), with the geometry, primitives, face-ons and
+  materials the items reach as the scene kinds `geom`, `prim`, `faceon` and `mtl` (a material item to one of the
+  scene's or object's materials takes that material's converted struct; one to the display scene's own data, a
+  material of its own). What has no pointer stays where the file has it, as for the other kinds: the name, the
+  index, flag and float arrays (`mtl_used`, `clip_used`, the visibility flags, which the game writes at run time,
+  as the original does), the face-ons' arrays, the blend data.
+- How: two passes over the file. The first finds the records as `FixDisplayScene`'s walk does, each once (a geometry
+  two calls share is one record); the second fills each struct of the port's own with the file's fields, and each
+  pointer field that `FixDisplayScene` fixes up with the same kind of value the file has there, an offset from the
+  field (`FIXUP`; for a walked item's next, from the item), but measured in the port's layout: the converted
+  target's address less the converted field's (a target that isn't a converted record, the file's own address).
+  `FixDisplayScene` itself, cl's code, then turns those offsets into the same pointers as on the file, in its own
+  order of steps (`NuMtlUpdate`, the geometry's materials, the materials' lists, `NuDisplaySceneAdd`). A geometry's
+  primitive and set are converted only where its flags say `FixDisplayGeomCall` fixes them up (bit 0 clear). A
+  pointer into a record past its start (none in the made-up scenes; the layouts put the fields elsewhere where
+  pointers are 8 bytes) takes the record's start there, with a line on stderr. The file is not written.
+- The check (`BH_DAT_CHECK`, i686): each converted record is compared with the original's in-place fix-up of the
+  file's copy (scene.c's `disp_reloc`, a mirror of `FixDisplayScene`'s `FIXUP`s and of what `NuDisplaySceneAdd`
+  writes into the records), a pointer matching when it points to the same place, and the S line counts the kinds
+  and the display scenes (`disp N`; step 9a's `in-place` is gone). The fields the original's own lists write
+  (`NUSORTPRI`'s global next, a display scene's bounds and materials taken from the caller, a special's animation)
+  are left out of the comparison, as for the other kinds.
+- The test, tools/dispscene.py (no game data; section 7): tools/dispscene/dispscene.c builds two scenes in memory
+  in cl's layout, an `MS00` block and a `DISP` block with every kind above (a material item to the scene's
+  materials and one to its own, a shared geometry, a geometry with a fixed-up and one with a file set, a face-on,
+  items past the end marker), and one with an empty item list, and is linked with nugscn.c, nudlist.c,
+  nudlist_pc.c, nurndrstat.c, scene.c and ghg.c (each compiled with the build's own command). It checks each scene
+  twice under `BH_DAT_CHECK` (against scene.c's mirror and against the original's `FixDisplayScene` run in place on
+  the copy): 4 S lines `OK`, every kind counted; dumps each record's fields (a pointer as the record it points to)
+  for the i686 converted scene, the original's in-place fix-up of the file itself and the x86_64 converted scene
+  (built with build-linux64's commands, if configured): the three the same, 46 records; and changes one converted
+  field (`BH_DISPSCENE_BREAK=1`) to see the check fail. `DISPSCENE PASS`.
+- Over bionicle.dat nothing changes: `BH_DAT_CHECK_LOAD=bsa,rtl,cu2,hgp,nup` 0 `FAIL` (251 scenes, none with `disp`),
+  and hub1, pad1 and whub2 replay `IDENTICAL` with `BH_DAT_CHECK` on, 0 `FAIL`.
+- `NUGEOMCALLPC` moved to nugscn.h for scene.c, under `__clang__`: in cl's build a type more in that header changes
+  the code of a file that includes it (vfx_ed.c's `EffectsEdDrawTimeline`, two loads swapped; the gate caught it),
+  so cl's build keeps it in nugscn.c.
+
+**Step 9e, the out-of-bounds reads** (s64k, 2026-12-27). The four reads of step 9b's ASan run, fixed at their causes
+in the port builds (the maintainer's decision of that day), each documented in [linux.md](linux.md) 1.29 as an
+undefined-behaviour fix; then an AddressSanitizer build of the i686 Linux build over the smoke route and the three
+replays (section 7's recipe; the pinned nixpkgs' i386 compiler-rt, its shared runtime). Before the fixes its boot
+reports the first two (on i686 too the display lists no mode, and the hook type reads past the table); with them, over
+the three replays played to their ends and the smoke route, one place more, the original's unchecked vertex-buffer
+lock in `NuRndrFlushPrims`, seen once off the recording (listed in linux.md 1.29, not fixed). The ASan build leaves
+each recording in the player's position (an uninitialised read its layout decides, not looked into); the Linux build
+replays them identically.
 
 ## 6. Risks
 
@@ -1993,6 +2056,24 @@ CFLAGS="-fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer" C
   LDFLAGS=-fsanitize=address cmake -S . -B build-linux64-asan -G Ninja --toolchain cmake/clang-linux-x86_64.cmake \
   -DBH_TRY_X86_64=ON
 ninja -C build-linux64-asan -j2
+# Step 9e: the same for the i686 Linux build. The dev shell's clang has no i386 compiler-rt: the pinned nixpkgs'
+# (2.5 MiB from its binary cache) goes into a resource directory of your own, RDIR, with the clang's include/
+# beside it (RDIR/include -> $(clang -print-resource-dir)/include, RDIR/lib/linux -> the store path's lib/linux).
+# Its static runtime doesn't link with lld (R_386_TLS_GOTDESC), so the shared one, found through the rpath:
+REV=$(python3 -c 'import json; print(json.load(open("flake.lock"))["nodes"]["nixpkgs"]["locked"]["rev"])')
+nix build --out-link CRT "github:NixOS/nixpkgs/$REV#pkgsi686Linux.llvmPackages_21.compiler-rt"
+F="-fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer -resource-dir=RDIR"
+CFLAGS="$F" CXXFLAGS="$F" LDFLAGS="-fsanitize=address -shared-libsan -Wl,-rpath,RDIR/lib/linux -resource-dir=RDIR" \
+  cmake -S . -B build-linux-asan -G Ninja --toolchain cmake/clang-linux-i686.cmake
+ninja -C build-linux-asan -j2
+# then the replays and the smoke route on it, with ASAN_OPTIONS=detect_leaks=0:alloc_dealloc_mismatch=0:
+# halt_on_error=0:log_path=FILE (and ASAN_SYMBOLIZER_PATH, the dev shell's llvm-symbolizer); --after -1 plays a
+# replay to its end past its first difference, which the ASan build has:
+tools/replay.py play --linux --run --after -1 --exe build-linux-asan/bionicle tests/replays/hub1.bhr.xz
+tools/smoke_linux.py --exe build-linux-asan/bionicle --wait
+# Step 9d: the display scene's converter on made-up scenes, without game data (i686, and x86_64 if build-linux64 is
+# configured; DISPSCENE PASS):
+python3 tools/dispscene.py
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

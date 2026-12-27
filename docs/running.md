@@ -527,9 +527,10 @@ tools/playgame stop --linux
   environment) the port builds check each `.dat` index they open, each font, each native texture,
   each 'ANI4' animation (`A`) and version 2 animation (`B`), each scene's pointer blocks (`K`, `D`, `P`),
   each light set (`R`), each cutscene (`U`), each hierarchical object (`G`, the `.hgp` models) and each scene's
-  converted records (`S`, with the scene buffer's room left after them; `disp N in-place` for a scene with display
-  scenes, which no shipped file has: they are left to the original's in-place fix-up where pointers are 4 bytes, and
-  stop the game where they are 8, docs/64bit.md 5, step 9) against the
+  converted records (`S`, with the scene buffer's room left after them; `disp N` for a scene with display scenes,
+  which no shipped file has: they are converted too, their records counted by kind, `ds`, `item`, `clipobj`,
+  `specobj`, `sortpri`, `dlistp`, `dlist`, `rstate`, `gstate`, `gcall`, `dlset`, `dlsetp`, and tools/dispscene.py
+  tests them on made-up scenes, docs/64bit.md 5, step 9d) against the
   original's in-place load and append a dump of it to FILE, each
   ending `OK` or `FAIL`, and list every file the game opens or loads whole (`O`, `L`; docs/64bit.md
   5, step 5). With `BH_DAT_CHECK_LOAD=KINDS` too (`bsa`, `rtl`, `cu2`, `hgp`, `nup`, separated by commas) the game

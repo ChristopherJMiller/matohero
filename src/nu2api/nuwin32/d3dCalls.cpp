@@ -1099,6 +1099,14 @@ void PCBuildResolutionList(D3DDISPLAYMODE *modes, int count, D3DDISPLAYMODE *mod
     }
     n = 1;
     while (1) {
+#ifdef __clang__
+        /* No mode of at least the smallest size (none at all: a display that lists no modes): the original reads
+         * modes[-1], before the array, for the next size, which no mode can be when there is none (docs/linux.md
+         * 1.29) */
+        if (mode[n - 1] < 0) {
+            break;
+        }
+#endif
         i = PCFindDisplayMode(modes, count, modes[mode[n - 1]].Width, modes[mode[n - 1]].Height + 1, 1, 0);
         if (i < 0) {
             i = PCFindDisplayMode(modes, count, modes[mode[n - 1]].Width + 1, 0, 0, 0);

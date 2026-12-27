@@ -1278,6 +1278,71 @@ In the Linux builds only (port/precomp/; the MSVC and clang-cl exes are unchange
   loading screen of a `--level` start turns black after its strip (the same with a precompile that only
   sleeps: the screen's own sequence), so most of it shows as a black screen there.
 
+### 1.29 The out-of-bounds reads AddressSanitizer found (s64k)
+
+The reads of docs/64bit.md 5, step 9b's ASan run (an x86_64 build), in code the i686 build shares: undefined
+behaviour, whose result depends on what the port's layout puts past the array. The maintainer's decision
+(2026-12-27, docs/decisions.md): each fixed at its cause in the port builds, the MSVC build unchanged
+(`tools/gate.py --same-exe`), by a bound to what the original uses or by the value it reads there.
+
+- **`PCBuildResolutionList`** (d3dCalls.cpp) starts its list with the first mode of at least 640x480 (800x600 from
+  Vista on), `PCFindDisplayMode`'s index or -1, and then asks for the next size up from `modes[mode[n - 1]]`'s
+  width and height. With no such mode, -1, it reads `modes[-1]`, the 16 bytes before the array (`new
+  D3DDISPLAYMODE[count]`: the heap's header). Where the display lists no mode at all (the Linux builds on the tests'
+  Xvfb, i686 and x86_64: ASan's report shows `new D3DDISPLAYMODE[0]`, DXVK lists no X8R8G8B8 mode there) `PCFindDisplayMode` returns -1 for any size, so the read changes nothing and the loop ends
+  with one entry; with modes, all of them smaller than 640x480, the original's next index would depend on the heap
+  header's bytes. Under `__clang__` the loop ends at once when the last index is -1: the same list where no mode is
+  listed, the one-entry list otherwise. The list's entry is still `&modes[-1]`, as in the original; only the video
+  options' `PCGetResolution` reads it, and the menu path to it isn't in the tests.
+- **`AddASTDefinition`** (shader_dictionary.cpp) sorts a shader's declarations by `shader_type_order[type]`, the
+  registers a type takes, an `int[11]` (0x5f05c4), and the parser (shader_parser.cpp) gives five types codes past
+  it: `sampler` and `sampler2D` 11, `sampler3D` 12, `samplerCUBE` 13, `hook` 14 (`shader_type_names` has all 15).
+  The vertex outputs' register packing reads the table too (ASan saw no type past it there). The original reads its
+  .rdata after the table, the strings `defined` and `INDEX` (constant, read-only): 1768318308, 6579566, 1162104393
+  and 88 for 11 to 14, so samplers and hooks sort before every other type, in that order. The i686 Linux build read
+  its own .data there (`DAT_005f90d0`'s 1, `ToyWeapAnimList`'s 0, a string's address and 2) and sorted them among
+  the floats; the x86_64 and clang-cl builds read something else again. The port builds give the table the
+  original's four values (`SHADER_TYPE_ORDER_PAST`, src/stubs/0x5f05c4.cpp; the MSVC build keeps 11 entries). The
+  order is a stable sort by those numbers, so the declarations of the other types keep their order among
+  themselves whatever the four are: only where the samplers and hooks stand in the shader's text moves, and with it
+  the samplers' register numbers, which the effect binds by name.
+- **`CreatureSounds::AttachSounds`** (creaturemgr.cpp; the original's code) keeps `NumSounds` sound ids, shorts, and
+  reserves and copies `NumSounds * 4` bytes, from `CreatureSFX` (`short[32]`, creaturedata.cpp): for more than 16
+  sounds it copies past the array (into `CreatureData::m_ParThis` and on in the original). `LoadSounds`, the only
+  reader, reads the first `NumSounds` shorts; the second half of the block is never read. Under `__clang__` the copy
+  is `NumSounds * sizeof(short)` bytes; the block keeps its size.
+- **Wine's d3dx box filter** (port/bhdx9/wine/d3dx_helpers.c, `box_filter_argb_pixels`; Wine 11.0's code, not the
+  game's), which `D3DXFilterTexture` uses for a texture's mip levels, averages each 2x2 square of the level above,
+  and for a level 1 pixel wide or high (2x1 to 1x1, or 1x2) or of odd size it reads a column or row that isn't
+  there, past the end of the decompressed image (the ASan report: a 2-pixel block of 8 bytes, read at 11). The
+  filter now takes the last column or row twice there (so a 2x1 level's pixel is the two pixels' mean); what it read
+  before was heap memory, in the 1x1 corner of a texture's last mip levels. Recorded in 2.2's table of bhdx9's
+  changes.
+
+Checked: `tools/gate.py --same-exe --syntax64` passes (exact 6293, .text and .data the same, the 64-bit count at
+its baseline, 39); hub1, pad1 and whub2 replay `IDENTICAL` on the Linux build with `BH_DAT_CHECK` on (0 `FAIL`),
+`BH_DAT_CHECK_LOAD=bsa,rtl,cu2,hgp,nup` 0 `FAIL`, tools/smoke_linux.py passes; the x86_64 and clang-cl builds build,
+tools/smoke.py passes on the clang-cl exe.
+
+**An ASan build of the i686 Linux build** (docs/64bit.md 7, step 9e's recipe: the dev shell's clang has no i386
+compiler-rt, so the pinned nixpkgs' is fetched, and its shared runtime linked). Before the fixes its boot reports
+the first two places (`modes[-1]` after a `new D3DDISPLAYMODE[0]`: on i686 too the display lists no mode;
+`shader_type_order[14]`). With them, over the three replays played to their ends (`replay.py --after -1`) and the
+smoke route, ASan reports one place more, and nothing else:
+
+- **`NuRndrFlushPrims`** (debris_d3d.cpp, the original's code) copies the queued debris vertices into the vertex
+  buffer through `data`, the pointer `debris_vb->Lock` gives, without looking at the lock's result; `data` is an
+  uninitialised local, so a lock that fails leaves the copy to write through whatever the stack held. In hub1 under
+  ASan, at frame 6783, `data` was near 0xffffffff (ASan: `negative-size-param` on the `memcpy`, and its own check then
+  ended the process), in the picture-in-picture render (`DebrisRenderToTarget` from `RenderPipWindow`). Seen once,
+  in the ASan build only (whose 32-bit address space is the tightest: the shadow alone takes 512 MB), after the
+  replay had left its recording (next item); not fixed: listed, a candidate for a check of the lock's result.
+- Not ASan's, but seen with it: the ASan build doesn't replay identically. hub1 leaves its recording at frame 3455,
+  pad1 at 4764, whub2 at 15771, each first in the player's position (`p`, the last bits of x). Its floating point
+  is the same SSE code (`-mfpmath=sse`), so it reads a value its layout decides (ASan fills new heap blocks with
+  0xbe and lays out stack frames otherwise): an uninitialised read somewhere in the player's movement, not looked
+  into. The Linux build replays all three identically.
+
 ## 2. Options per subsystem
 
 ### 2.1 Rendering
@@ -1381,7 +1446,7 @@ keeps its copyright and licence header, file by file (LGPL-2.1+ code can be comb
 | port/bhdx9/wine/preshader.c | Wine 11.0, dlls/d3dx9_36/preshader.c | none |
 | port/bhdx9/wine/shader.c | Wine 11.0, dlls/d3dx9_36/shader.c | only the profile and comment helpers and the constant table (`ID3DXConstantTable`, `D3DXGetShaderConstantTable(Ex)`); assembler, compiler entry points, preprocessor, fragment linker, texture shader and semantics queries cut (marked) |
 | port/bhdx9/wine/texture.c, surface.c, util.c | Wine 11.0, dlls/d3dx9_36/ | files, resources, volume textures, saving (WIC) and normal maps under `#if 0 /* bhdx9 */`; `D3DXFilterTexture`'s volume branch fails |
-| port/bhdx9/wine/d3dx_helpers.c, .h | Wine 11.0, dlls/d3dx9_36/ | WIC (images other than DDS and TGA) and saving under `#if 0`; bcdec.h and stb_dxt.h replaced by port/bhdx9/dxt.h (below) |
+| port/bhdx9/wine/d3dx_helpers.c, .h | Wine 11.0, dlls/d3dx9_36/ | WIC (images other than DDS and TGA) and saving under `#if 0`; bcdec.h and stb_dxt.h replaced by port/bhdx9/dxt.h (below); the box filter takes a level's last column and row twice where it has no second one (1.29) |
 | port/bhdx9/wine/d3dx9_private.h | Wine 11.0, dlls/d3dx9_36/ | the file-include declarations under `#ifndef BHDX9` |
 | port/bhdx9/include/wine/list.h, rbtree.h | Wine 11.0, include/wine/ | none |
 | port/bhdx9/include/wine/debug.h, bhdx9_wine.h, debug.c | ours | Wine's debug macros (`BHDX9_DEBUG=1..3`), and what the Wine files need from Wine's Windows headers that DXVK's lack (`THIS_` for C interfaces, `_recalloc`, `InterlockedIncrement`, rectangle helpers, GDI type stand-ins) |

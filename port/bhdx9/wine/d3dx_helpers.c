@@ -2714,6 +2714,11 @@ static void box_filter_argb_pixels(const BYTE *src, UINT src_row_pitch, UINT src
             for (x = 0; x < src_size->width; x += 2)
             {
                 const BYTE *src_ptr = src_row_ptr + x * src_format->bytes_per_pixel;
+                /* bhdx9: a source 1 pixel wide or high (the last mip levels: 2x1 to 1x1, 1x2 to 1x1) or of odd size
+                 * has no second column or row here; Wine read past the image (heap memory) for it. The last column
+                 * and row are taken twice instead (docs/linux.md 1.29). */
+                const UINT next_x = x + 1 < src_size->width ? src_format->bytes_per_pixel : 0;
+                const UINT next_y = y + 1 < src_size->height ? src_row_pitch : 0;
 
                 memset(&color.value, 0, sizeof(color.value));
                 for (i = 0; i < (src_size->depth > 1 ? 2 : 1); ++i)
@@ -2725,18 +2730,18 @@ static void box_filter_argb_pixels(const BYTE *src, UINT src_row_pitch, UINT src
                         check_color_key(&tmp, color_key, ck_format);
                     vec4_add(&color.value, &tmp.value);
 
-                    format_to_d3dx_color(src_format, ptr + src_format->bytes_per_pixel, palette, &tmp);
+                    format_to_d3dx_color(src_format, ptr + next_x, palette, &tmp);
                     if (color_key)
                         check_color_key(&tmp, color_key, ck_format);
                     vec4_add(&color.value, &tmp.value);
 
-                    ptr += src_row_pitch;
+                    ptr += next_y;
                     format_to_d3dx_color(src_format, ptr, palette, &tmp);
                     if (color_key)
                         check_color_key(&tmp, color_key, ck_format);
                     vec4_add(&color.value, &tmp.value);
 
-                    format_to_d3dx_color(src_format, ptr + src_format->bytes_per_pixel, palette, &tmp);
+                    format_to_d3dx_color(src_format, ptr + next_x, palette, &tmp);
                     if (color_key)
                         check_color_key(&tmp, color_key, ck_format);
                     vec4_add(&color.value, &tmp.value);
