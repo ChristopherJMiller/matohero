@@ -2438,7 +2438,7 @@ int PCEFFECT::Begin(NURNDRITEM *item, void *arg) {
         effect->SetTechnique(technique_b);
     }
     if (params[PCFX_MTXVIEWPROJECTION].handle) {
-        effect->SetMatrix(params[PCFX_MTXVIEWPROJECTION].handle, (D3DMATRIX *)((char *)item->unknown_34 + 0x80));
+        effect->SetMatrix(params[PCFX_MTXVIEWPROJECTION].handle, (D3DMATRIX *)&item->unknown_34->viewproj);
     }
     if (item->unknown_24) {
         effect->SetMatrixTranspose(params[PCFX_MTXWORLD].handle, &pc_unknown_351a510);

@@ -740,9 +740,13 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    material's fields read by offset made right for 8-byte pointers; the exe runs the front end (the title's music, the
    attract loop's movies) without a crash, but the title draws black (step 9b). **Continued** (s64k, steps 9d and
    9e): the display scene converted after all, for mods (tested on made-up scenes), and the out-of-bounds reads ASan
-   found fixed in the port builds.
+   found fixed in the port builds. **Continued** (s64l, step 10 below): the black title's cause found (a fade's raw
+   offsets, fixed in step 9c) and the shutdown's heap overrun fixed; the exe boots to the title with its music and
+   movies and quits cleanly.
 7. **New game to the hub**, then the smoke route on x86_64 against the same references (the
-   checkpoints already tolerate the differences between our builds).
+   checkpoints already tolerate the differences between our builds). **Done** (s64l, step 10 below): New Game reaches the hub after three fixes (a raw
+   offset scan64 missed, the memory pools' element sizes, the particle chunks' DMA chain), and the smoke route
+   passes, 18 of 18.
 8. **The rest**: a check that x86_64 saves are byte-identical (3.6), the plugin ABI's x86_64
    table, the editor (src/gameapi/edlevel, edtools and editor.cpp hold 136 of the lines; if it is
    unreachable in the shipped game it can wait, not checked).
@@ -834,6 +838,9 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 9e, the out-of-bounds reads ASan found, fixed in the port builds (linux.md 1.29) | s64k | 39 | 39 | 21 | 6 + 36 | 0 |
 | 9f, the raw-offset ratchet (`tools/scan64.py --check`); the AI system's types in the game files; the shader compiler's and the shader key's description reads, the game pad's word, the cutscene menus by member (rawoff-port 29 to 14, rawview-port 14 to 1, rawoff-macro-port 7 to 0) | typed4 | 39 | 39 | 20 | 6 + 36 | 0 |
 | 9g, the ASan build's drift (a double square root's libm call) and the debris lock checked | drift1 | 39 | 39 | 20 | 6 + 36 | 0 |
+| 10a, the last raw offsets by member or as file data's structs; scan64's bases with subscripts (rawoff-port 14, 24 with them, to 0; rawaddr-port 8, 11 with them, to 0) | s64l | 39 | 39 | 20 | 6 + 36 | 0 |
+| 10b, the time bars' text pointers by `sizeof(char *)` (the shutdown's heap error) | s64l | 39 | 39 | 20 | 6 + 36 | 0 |
+| 10c, the memory pools' elements by `sizeof`; the particle chunks' DMA chain with whole addresses (New Game to the hub) | s64l | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -2090,6 +2097,124 @@ lock that succeeded. With them the ASan build replays pad1 and whub2 identically
 7841, where its 32-bit address space runs out below a vertex-buffer lock that reports success (linux.md 1.30); with
 ASan's quarantine and fake stack off (section 7) it replays all three identically to their ends, with no report.
 
+**Step 10, the x86_64 title, the last raw offsets, the shutdown and New Game to the hub** (s64l, 2026-12-27; the
+maintainer's decisions of that day: why the title draws nothing, fixed at the cause; the shutdown heap error; then New
+Game to the hub; the raw-offset class finished).
+
+1. **The raw offsets.** The 22 lines scan64 still listed in the port builds are by member, or by the file data's
+   struct:
+   - nuanim.c's packed curves (9 lines): the scales at the head of a curve's key array are `NUANIMKEYSCALES`
+     (`grad_scale`, `value_scale`, `value_min`, `time_scale`; `KEY_SCALES(curve)`), file data without pointers. The
+     type is declared in nuanim.c, not nuanim.h: in the header it moved two loads in cl's
+     `MapRoomStuff::Initialise` (frontend.obj, which includes nuanim.h; docs/matching.md's header hazard), and the
+     gate caught it.
+   - edspline.cpp's two counts: the block's metadata, edbase.h's `BlockMetaData` (what `WriteMetaData` writes:
+     1, the records' size, their count, an extra word).
+   - debris_pc.c: a batch's particles are its `uv1debdata`'s `debris` (after the DMA and GIF tags); nuhgobj.c: a
+     geometry's primitives follow it in the file (`geom + 1`, `prim + 1`: the in-place fix-up, which runs only on
+     cl's layout); nurndritem.cpp: the matrix's second row (`_10`); d3dCalls.cpp: `NURNDRITEMGEOM`'s `viewproj`;
+     nurndrstencil.cpp: the chunk's first vertex by index; shader_lexical.cpp (port only): crc16_table's end and
+     the gap by `sizeof`. None of these has a pointer before the field, so they were right on x86_64 already.
+   - apiinput.cpp's mouse bytes: `PcCtlMouse` is a `PC_DI_MOUSE_STATE` (pcapi.h; its buttons at 0xc).
+   - Found later in this step: scan64's patterns took only an identifier chain as the base, so `(char *)p[i] + 0x58`
+     went unlisted. A base may now have subscripts (tools/scan64_test.py, 56 cases), and the 13 lines that found are
+     by member: download.cpp's `BeginFire` (`CharInst + 0x44`, `cur_state.state`) and the toy's idle reset
+     (`BodyCharInst[Body] + 0x58`, `cur_state.cycle_time`: it stopped New Game, 4 below); levelmgr.cpp's
+     `FindColSplineMessages` (`COLLSPLINE`'s `Name` and `Message`, an `AIMESSAGE` whose `name` follows its list
+     link), the growable splines' `EdBSpline` `numKnots` and the tint splines' `BIOSPLINE` `Max`; player.cpp's
+     `GenWeapon::WasDead` (`+ 0x828`); target.cpp's `PUZZLESEGMENT` `Parent` and `PUZZLE` `FromRef` (`+ 0x130`,
+     `+ 0x4d` bit 2); nurndritem.cpp's skin matrices by index into the item's `NUMTX` array.
+   - **Left:** nulight.h's `NULIGHTSLOT` `unknown_00[0x94]`, the slot's light data: nothing decompiled reads it, and
+     the PS2's `PLIGHT` (0x90 bytes) doesn't say what the PC's four more bytes are.
+
+   scan64's port kinds (main before this step, in brackets with the subscript patterns; after;
+   tools/scan64-baseline.tsv lowered):
+
+   | kind | before | after |
+   |---|---:|---:|
+   | rawoff-port | 14 (24) | 0 |
+   | rawaddr-port | 8 (11) | 0 |
+   | rawoff-macro-port | 0 | 0 |
+   | rawoff-macro-use-port | 0 | 0 |
+   | rawview-port | 1 | 1 |
+
+2. **The black title.** It no longer happens on main: run to the title (`tools/playgame run --linux` with a route
+   that waits 130 s and takes a screenshot every 20 s), main's x86_64 exe draws the title over the hub's scene with
+   "Press any button", as the i686 build does. Its cause was fixed in step 9c, though nobody knew it was the cause.
+   The commits between step 9b's scratch build and main, each built for x86_64 from a `git archive` in a scratch
+   folder and run with the same route:
+
+   | build | the title |
+   |---|---|
+   | 947b1f0e (step 9b, then typed3's unlock tables by member) | black: a nearly opaque black over the faint scene |
+   | dc69f731 (then typed3's other src/game raw offsets by member) | drawn |
+   | 947b1f0e with only `LevelManager::ProcessCustomFade`'s front end by member | drawn, with "Press any button" |
+   | 5bc45aa6, main c7387edc, this step | drawn |
+
+   The cause: `LevelManager::ProcessCustomFade` (levelmgr.cpp) read the front end at cl's offsets, `*(int *)(FE +
+   8)` for `MainHub`, `+ 0x758` for `MapRoom.AboutToPlayACutScene` and `+ 0x2f68` for `ChangingLevel`. On x86_64
+   these are at 12, 3120 and 15424 (gdb's `ptype /o FrontEnd` on the x86_64 exe), so the fade read other fields,
+   found the front end "changing level" and kept the screen faded to black over a title it drew in full (step 9b's
+   319 draw calls). typed3 made them `FE->MainHub`, `FE->MapRoom.AboutToPlayACutScene` and `FE->ChangingLevel`. No
+   code change in this step.
+
+   The D3D9 call log (port/precomp/calllog.cpp; `BH_D3D_LOG=DIR`, docs/linux.md 1.28) compared the two builds at
+   the title: every 50th frame's device calls from 120 s on, without pointers (resources as their descriptions,
+   shaders as their bytecode's hash). Two frames of the title with the same number of calls (22,288 lines, 328
+   draws), i686 and x86_64, have the same calls in the same order: the states, shaders, declarations, strides,
+   textures and draws. Only the values that follow the camera's slow pan differ (the two frames are a few
+   hundredths of a second apart in its phase), and the resolution where the runs' windows differed. With
+   `BH_D3D_LOG_DATA=1` (a hash of the vertices and indices each draw reads) the meshes' data match too: of two
+   pairs of frames, 219 and 224 of the 233 and 238 buffer draws (`DrawPrimitive`, `DrawIndexedPrimitive`) are the
+   same line in both builds, and the 14 others in each are the dynamic vertex buffers' quads of the animated front
+   end pieces, whose data changes from frame to frame in either build.
+
+3. **The shutdown heap error.** `munmap_chunk(): invalid pointer` (or a crash in DXVK's frees) when the game quits,
+   in some runs only: in this step's, a quit at 300 s, after the attract loop's intro movie, had it, and quits at
+   the title (190 s) or in the first movie (25 s) didn't. The AddressSanitizer build (section 7, step 9) quit at
+   300 s reported one error, a heap overflow: `_NuTimeBarSlotBegin` (nutimebar.c), called from `DebrisDraw`'s
+   `_NuTimeBarSlotBegin(0, 12, "deb")`, wrote 8 bytes after a 128-byte block allocated by `CreateTimeBar`. A time
+   bar set's `txt`, its slots' names (`char *`), got `maxslots * sizeof(unsigned int)` bytes, carved or allocated,
+   and cleared as many. Where pointers are 8 bytes, slots 8 to 15 lay past the array and slot 12 past the block,
+   over the next chunk's header, which glibc's free found at the shutdown. **Fixed:** `sizeof(char *)` in the three
+   places (the same constant under cl). The fixed ASan build quit at 300 s reports nothing.
+
+4. **New Game to the hub** (tools/smoke_linux.py with `--exe build-linux64/bionicle`: the boot by screens, then
+   the smoke route). Three stops, each fixed:
+   - Right after New Game, in the first frame that drew the player: signal 11 at 0x7fff00000099 in
+     `charbaseEvalAnimEntry`, from `ToyResidentManager::RenderCharInst`. The toy's idle reset (download.cpp)
+     cleared `*(float *)((char *)BodyCharInst[Body] + 0x58)`, cl's `cur_state.cycle_time`; on x86_64 + 0x58 is
+     the low half of `cur_state.entry`, so the entry became 0x7fff00000000. A raw offset scan64 didn't see (1
+     above).
+   - At the hub's load: a general-protection fault in `Creature::UpdateAnimState`, reading `AttachedTo`
+     (+ 0x10f8 on x86_64), which only an AI script sets. The creatures live in a memory pool (`NUMEMBLK`) created
+     with cl's element size as a literal, 0xf40, and `Creature::operator new` cleared 0xf40 bytes; a `Creature` is
+     4,464 bytes on x86_64, so each ran 560 bytes into the next, and its tail was never cleared. Six more pools
+     had the same literal: the dynamic Lego blocks (0x90; 176 bytes on x86_64), the arc targets (0x10; 32), the
+     cutscene sounds (0x20; 48), the radar blips (0x30; 64), the shock waves (0x40; 96) and the game progress
+     records (0x10; 32), each cleared with `sizeof` after allocation, so each clear overran its element. **Fixed:**
+     `sizeof(T)` in `NuMemBlkSize` and `NuMemBlkCreateEx`, in `operator new`'s clear and in `Creature`'s index
+     (`m_id`); each pool's creator checks that `sizeof` is cl's size (`BH_LAYOUT32`).
+   - In the hub's first fight, at the first attack: a fault at 0xf30da697 in `NuPartDrawChunk` (debris_pc.c),
+     walking a particle effect's chunks. `LinkDmaParticalSets` (pcapi.cpp) chains them through their PS2 DMA
+     tags, the next chunk's address in the tag's second word, `tag[1] = (int)table[i + 1]`, and `NuPartDrawChunk`
+     reads it back as a pointer at `tag + 4`: on x86_64 the truncated address, with the next word, 0, as its upper
+     half. **Fixed** where pointers are 8 bytes (a `__SIZEOF_POINTER__` seam): the address is stored whole, over
+     `tag[2]`, a VIF word no PC code reads.
+
+   With the three, **the x86_64 exe passes the smoke route, 18 of 18 checkpoints**, against the same references as
+   the i686 build (the original under Wine), with the same tolerances: the boot by screens (title, menu, New Game,
+   the save screen's Escape and its Yes), the hub's courtyard (01: the Toa from behind with his weapon, five hearts
+   and the mask icon), the shop's door, the shop and its left side (02 to 05), the fight (06: the Toa before the
+   mask shop's wall, after it), the pause menu and its pages (07 to 14), the game resumed (15), the quit prompt, the
+   title and the main menu (16 to 18). The session then ended by playgame's stop, without a heap error. The
+   AddressSanitizer build of the same tree passes the route too, 18 of 18, with no report. The i686 objects of src/
+   are the same as main's throughout (each fix the same constant under cl, or a seam's 4-byte branch).
+
+   Next for x86_64 (section 5, items 7 and 8): a level beyond the hub (Piraka Bluff's fights, as on i686), with the
+   AddressSanitizer build; the other allocations sized by a literal element size where pointers grow (the class of
+   this step's pools: an array of records with pointers, allocated as `n * 0x..`); the saves' byte check (3.6).
+
 ## 6. Risks
 
 - **What the compiler can't see.** Pointers kept in `int` without a cast (memcpy, VARIPTR,
@@ -2182,6 +2307,21 @@ tools/smoke_linux.py --exe build-linux-asan/bionicle --wait
 # Step 9d: the display scene's converter on made-up scenes, without game data (i686, and x86_64 if build-linux64 is
 # configured; DISPSCENE PASS):
 python3 tools/dispscene.py
+# Step 10: the D3D9 call log of two builds at the same scene (docs/linux.md 1.28): every 50th frame from 120 s on,
+# with the draws' vertex and index hashes; then a diff of two frames with the same number of lines:
+BH_D3D_LOG=OUT32 BH_D3D_LOG_EVERY=50 BH_D3D_LOG_FROM=120 BH_D3D_LOG_DATA=1 \
+  tools/playgame run --linux --exe build-linux/bionicle --timeout 200
+BH_D3D_LOG=OUT64 BH_D3D_LOG_EVERY=50 BH_D3D_LOG_FROM=120 BH_D3D_LOG_DATA=1 \
+  tools/playgame run --linux --exe build-linux64/bionicle --timeout 200
+wc -l OUT32/frame-*.txt OUT64/frame-*.txt
+# Step 10: an older commit built for x86_64 beside the tree (its own folder; the game data and the x86_64
+# libraries linked in), to bisect a change of behaviour:
+mkdir -p DIR && git archive COMMIT | tar -x -C DIR && ln -s "$PWD/orig" DIR/orig && mkdir -p DIR/build && \
+  ln -s "$PWD/build/deps64" DIR/build/deps64
+cmake -S DIR -B DIR/build-linux64 -G Ninja --toolchain cmake/clang-linux-x86_64.cmake -DBH_TRY_X86_64=ON
+ninja -C DIR/build-linux64 -j2
+# Step 10: New Game to the hub and the smoke route on x86_64 (one checkpoint after another, as on i686):
+tools/smoke_linux.py --exe build-linux64/bionicle --wait
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

@@ -564,8 +564,8 @@ void SceneManager::Initialise() {
     EdTerrainSetRayTerrain(terrain);
     EdTerrainSetTerrain(terrain);
     Buffer = DAT_0064ecd0;
-    size = NuMemBlkSize(0x40, 8, 0xf);
+    size = NuMemBlkSize(sizeof(ShockWave), 8, 0xf);
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-    ShockWave::memblk = NuMemBlkCreateEx(0x40, 8, 0xf, Buffer->voidptr);
+    ShockWave::memblk = NuMemBlkCreateEx(sizeof(ShockWave), 8, 0xf, Buffer->voidptr);
     Buffer->intaddr += size;
 }

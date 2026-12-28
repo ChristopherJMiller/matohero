@@ -381,7 +381,7 @@ void SplineEditor::ReadSplines(DATAPTR *ptr) {
     block = ptr->block;
     if (block->type == 3) {
         ptr->s8 += 0x10;
-        numSplines = ((int *)ptr->voidptr)[2];
+        numSplines = ((BlockMetaData *)ptr->voidptr)->count;
         ptr->s8 += 0x10;
         ReadBuffer((void **)&Splines, ptr->voidptr, numSplines * sizeof(EdBSpline));
         ptr->s8 += numSplines * sizeof(EdBSpline);
@@ -422,7 +422,7 @@ void SplineEditor::ReadPoints(DATAPTR *ptr) {
     block = ptr->block;
     if (block->type == 4) {
         ptr->s8 += 0x10;
-        numPnts = ((int *)ptr->voidptr)[2];
+        numPnts = ((BlockMetaData *)ptr->voidptr)->count;
         ptr->s8 += 0x10;
         ReadBuffer((void **)&Pnts, ptr->voidptr, numPnts * sizeof(EdPnt));
         ptr->s8 += numPnts * 0x10;

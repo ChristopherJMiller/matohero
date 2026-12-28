@@ -51,19 +51,20 @@ RATCHET = ("rawoff-port", "rawaddr-port", "rawoff-macro-port", "rawoff-macro-use
 
 ASM = re.compile(r"\b_{1,2}asm\b")
 MAGNITUDE = re.compile(r"mulps\s+xmm0\s*,\s*xmm0")
+# A base expression: an identifier chain (p, p->q.r), with subscripts (p[i], a->b[2].c; s64l).
 RAW_INLINE = re.compile(
-    r"\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)\s*[A-Za-z_][\w>.\-]*\s*\)\s*\[\s*0x[0-9a-fA-F]+"
-    r"|\*\s*\(\s*[\w ]+\*+\s*\)\s*\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)\s*[A-Za-z_][\w>.\-]*\s*\+\s*(?:0x)?[0-9a-fA-F]+\s*\)"
-    r"|\(\s*\(\s*(?:unsigned\s+)?(?:int|float|short)\s*\*\s*\)\s*(?:this|[A-Za-z_][\w>.\-]*)\s*\)\s*\[\s*(?:0x)?[0-9a-fA-F]+\s*\]")
+    r"\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)\s*[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*\s*\)\s*\[\s*0x[0-9a-fA-F]+"
+    r"|\*\s*\(\s*[\w ]+\*+\s*\)\s*\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)\s*[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*\s*\+\s*(?:0x)?[0-9a-fA-F]+\s*\)"
+    r"|\(\s*\(\s*(?:unsigned\s+)?(?:int|float|short)\s*\*\s*\)\s*(?:this|[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*)\s*\)\s*\[\s*(?:0x)?[0-9a-fA-F]+\s*\]")
 # ((int *)p)[0x76c / 4]: a byte offset as an index into an int or pointer array.
 # (T *)((char *)p + 0x..) not preceded by a dereference: the address of a field by raw offset.
 RAW_ADDR = re.compile(r"(?<![*\w)\]])\s*\(\s*(?:struct\s+)?\w+\s*\*+\s*\)\s*\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)"
-                      r"\s*\(?\s*[A-Za-z_][\w>.\-]*\s*\)?\s*\+\s*0x[0-9a-fA-F]+")
+                      r"\s*\(?\s*[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*\s*\)?\s*\+\s*0x[0-9a-fA-F]+")
 # (char *)p + i * 20 + 0x3ac0, (char *)p + 0x113c + t * 4, (char *)p + i * 0xc0: an index term (a literal
 # stride) with or without a constant; dereferenced (*(T *)(...) or *(...)) it is a rawoff, else a rawaddr.
 CHAR_BASE = (r"\(\s*(?:unsigned\s+|const\s+|signed\s+)?char\s*\*\s*\)\s*"
-             r"(?:[A-Za-z_][\w>.\-]*|\(\s*[A-Za-z_][\w>.\-]*\s*\))")
-IDX_TERM = r"(?:[A-Za-z_][\w>.\-]*|\([^()]*\))\s*\*\s*(?:0x[0-9a-fA-F]+|\d+)\b"
+             r"(?:[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*|\(\s*[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*\s*\))")
+IDX_TERM = r"(?:[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*|\([^()]*\))\s*\*\s*(?:0x[0-9a-fA-F]+|\d+)\b"
 HEX_C = r"0x[0-9a-fA-F]+\b"
 RAW_INDEXED = re.compile(CHAR_BASE + r"\s*\+\s*(?:" + IDX_TERM + r"(?:\s*\+\s*" + HEX_C + r")?|" + HEX_C + r"\s*\+\s*"
                          + IDX_TERM + r")")

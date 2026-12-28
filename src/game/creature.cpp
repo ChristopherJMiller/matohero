@@ -4203,7 +4203,7 @@ Creature::Creature(int id, int isplayer) {
         m_id = 0x2f;
         TeamId = 1;
     } else {
-        m_id = (unsigned int)((char *)this - (char *)CreatureList::memblk) / 0xf40;
+        m_id = (unsigned int)((char *)this - (char *)CreatureList::memblk) / sizeof(Creature);
         TeamId = 0;
         if (m_id >= 0x2f) {
             return;

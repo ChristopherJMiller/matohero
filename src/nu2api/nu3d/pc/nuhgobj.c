@@ -311,15 +311,15 @@ void NuGHGFixupGobj(VARIPTR start, NUGOBJPC *gobj, NUHGOBJ *hgo) {
             if (geom != NULL) {
                 do {
                     geom->mtl = hgo->mtls[geom->mtl_id];
-                    prim = (NUPRIMPC *)((char *)geom + 0x98);
+                    prim = (NUPRIMPC *)(geom + 1);
                     if (geom->prim != NULL) {
                         geom->prim = prim;
-                        prim = (NUPRIMPC *)((char *)prim + 0x50);
+                        prim = prim + 1;
                         p = geom->prim;
                         p->flag = 1;
                         while (p->next != NULL) {
                             p->next = prim;
-                            prim = (NUPRIMPC *)((char *)prim + 0x50);
+                            prim = prim + 1;
                             p->next->flag = 1;
                             p = p->next;
                         }

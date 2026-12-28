@@ -624,10 +624,10 @@ void LevelManager::FindColSplineMessages() {
     int i;
 
     for (i = 0; i < NumEdgeCollisionSplines; i++) {
-        if (*(int *)((char *)EdgeCollisionSpline[i] + 0x30) != 0) {
-            if (NuStrICmp(*(char **)((char *)EdgeCollisionSpline[i] + 0x24) + 0xc, *(char **)((char *)EdgeCollisionSpline[i] + 0x30) + 8) != 0) {
-                *(void **)((char *)EdgeCollisionSpline[i] + 0x30) = NULL;
-                *(void **)((char *)EdgeCollisionSpline[i] + 0x30) = SetAIMessage(AISYS, *(char **)((char *)EdgeCollisionSpline[i] + 0x24) + 0xc, 0.0f, NULL);
+        if (EdgeCollisionSpline[i]->Message != NULL) {
+            if (NuStrICmp(EdgeCollisionSpline[i]->Name + 0xc, ((AIMESSAGE *)EdgeCollisionSpline[i]->Message)->name) != 0) {
+                EdgeCollisionSpline[i]->Message = NULL;
+                EdgeCollisionSpline[i]->Message = SetAIMessage(AISYS, EdgeCollisionSpline[i]->Name + 0xc, 0.0f, NULL);
             }
         }
     }
@@ -1785,7 +1785,7 @@ int LevelManager::CountSplineGrowables() {
     GenSplineFindAllBeg(LEV->Scene, "Grow_", Spline, 32);
     for (i = 0; i < 32; i++) {
         if (Spline[i].Data != NULL) {
-            Count += *(int *)((char *)Spline[i].Data + 0x24);
+            Count += ((EdBSpline *)Spline[i].Data)->numKnots;
         }
     }
     return Count;
@@ -2427,8 +2427,8 @@ void DayNightStuff::Process() {
                 }
                 if (i == 1) {
                     DrawDebugSphere(&Vec, 1.5f, 0xff80, 1, 2, 100.0f);
-                    DrawDebugLine((VuVec *)LEV->TintSplines[i].OutSpline, (VuVec *)((char *)LEV->TintSplines[i].OutSpline + 0x10), 0xff80, 1, 2, 5000.0f);
-                    DrawDebugLine((VuVec *)LEV->TintSplines[i].InSpline, (VuVec *)((char *)LEV->TintSplines[i].InSpline + 0x10), 0xff80, 1, 2, 5000.0f);
+                    DrawDebugLine((VuVec *)LEV->TintSplines[i].OutSpline, &LEV->TintSplines[i].OutSpline->Max, 0xff80, 1, 2, 5000.0f);
+                    DrawDebugLine((VuVec *)LEV->TintSplines[i].InSpline, &LEV->TintSplines[i].InSpline->Max, 0xff80, 1, 2, 5000.0f);
                     DrawSpline(LEV->TintSplines[i].OutSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
                     DrawSpline(LEV->TintSplines[i].InSpline, 0.2f, 0xff8080, 0xff8080, 1, 2, 2500.0f);
                 }
@@ -3864,15 +3864,18 @@ void LevelManager::CalcCanistersCollected() {
     }
 }
 
+/* The pool's element is sizeof(GameProgress): cl's 0x10; larger where pointers are 8 bytes (docs/64bit.md step 10). */
+typedef char check_GameProgress_pool_size[BH_LAYOUT32(sizeof(GameProgress) == 0x10) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x47f310
 LevelManager::LevelManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int memsize;
 
     Type = TT_LEVELMANAGER;
     DAT_006517c0 = this;
-    memsize = NuMemBlkSize(0x10, 0x40, 0xf);
+    memsize = NuMemBlkSize(sizeof(GameProgress), 0x40, 0xf);
     Buffer->intaddr = (Buffer->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
-    DAT_006517cc = NuMemBlkCreateEx(0x10, 0x40, 0xf, (void *)Buffer->intaddr);
+    DAT_006517cc = NuMemBlkCreateEx(sizeof(GameProgress), 0x40, 0xf, (void *)Buffer->intaddr);
     Buffer->intaddr += memsize;
     pickup_scale.z = 4.0f;
     pickup_scale.y = 4.0f;

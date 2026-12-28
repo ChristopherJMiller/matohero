@@ -865,7 +865,7 @@ void FPSPlayer::UpdateTheMaskGivenChoice(int Character) {
     CharacterDeathTime[Character] = 0.0f;
     CREATURE_TERRCHAR(this)->Active = 1;
     if (Character != CurrentCharacterSlot && Weapon[Character] != 0) {
-        *(int *)((char *)Weapon[Character] + 0x828) = 0;
+        Weapon[Character]->WasDead = 0;
     }
     AddTheMask(Character);
 }

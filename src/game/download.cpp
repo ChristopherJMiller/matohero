@@ -435,7 +435,7 @@ int WeaponResidentManager::ProcessCharInst() {
 void WeaponResidentManager::BeginFire(int WeapId) {
     if (WeapId >= 0 && WeapId < 7) {
         if (PermWeap[WeapId].CharInst != NULL) {
-            *(int *)((char *)PermWeap[WeapId].CharInst + 0x44) = -1;
+            PermWeap[WeapId].CharInst->cur_state.state = -1;
         }
         AnimState[WeapId] = 2;
     }
@@ -1548,7 +1548,7 @@ void ToyResidentManager::ResetToy() {
     Attrib = BodyCurrentAttrib[Body];
     if (Attrib != NULL && BodyCharInst[Body] != NULL && Attrib->Anim[0] != -1) {
         charbaseSetAnim(BodyCharInst[Body], Attrib->Anim[0], 7);
-        *(float *)((char *)BodyCharInst[Body] + 0x58) = 0.0f;
+        BodyCharInst[Body]->cur_state.cycle_time = 0.0f;
     }
 }
 

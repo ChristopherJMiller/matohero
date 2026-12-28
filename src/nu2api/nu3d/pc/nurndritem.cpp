@@ -292,7 +292,7 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
         for (i = 0; i < prim->nbones; i++, prim = item->unknown_20->prim) {
             if (shader->params[PCSEM_SKIN_MATRIX_0 + i].param.reg >= 0) {
                 NuShaderObjectSetfv(shader, PCSEM_SKIN_MATRIX_0 + i,
-                                    (char *)item->unknown_1c + prim->bones[i] * 0x40);
+                                    &((NUMTX *)item->unknown_1c)[prim->bones[i]]);
             }
         }
     }
@@ -704,7 +704,7 @@ extern "C" void PCRndrDrawItemFaceOn(NURNDRITEM *item) {
     fgeom = (NUFACEONGEOM *)item->unknown_24;
     mtl = fgeom->mtl;
     nverts = 0;
-    magsqr = NuVecMagSqr((NUVEC *)((char *)item->unknown_1c + 0x10));
+    magsqr = NuVecMagSqr((NUVEC *)&((NUMTX *)item->unknown_1c)->_10);
     magsqr2 = NuVecMagSqr((NUVEC *)item->unknown_1c);
     NUMTX mtx = *(NUMTX *)item->unknown_1c;
     mtx._30 = 0.0f;

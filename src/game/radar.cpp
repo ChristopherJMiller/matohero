@@ -115,6 +115,9 @@ void RadarMapLoadSegment(int id, RADARMEMSLOT *Slot) {
     DownloadBGPostRequest(1, &Info);
 }
 
+/* The pool's element is sizeof(RadarBlip): cl's 0x30; larger where pointers are 8 bytes (docs/64bit.md step 10). */
+typedef char check_RadarBlip_pool_size[BH_LAYOUT32(sizeof(RadarBlip) == 0x30) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x49f000
 RadarManager::RadarManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int size;
@@ -124,9 +127,9 @@ RadarManager::RadarManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     theRadar = this;
     suspended = 1;
     m_HostileRange = 50.0f;
-    size = NuMemBlkSize(0x30, 0x80, 0xf);
+    size = NuMemBlkSize(sizeof(RadarBlip), 0x80, 0xf);
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-    RadarBlip::memblk = NuMemBlkCreateEx(0x30, 0x80, 0xf, Buffer->voidptr);
+    RadarBlip::memblk = NuMemBlkCreateEx(sizeof(RadarBlip), 0x80, 0xf, Buffer->voidptr);
     Buffer->intaddr += size;
     lev = (leveldata_s *)DAT_006509e8;
     if (lev->NumRadarLevels != 0 && Game.GenFlags[0x41] == 0) {

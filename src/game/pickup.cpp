@@ -1149,6 +1149,9 @@ void PickupManager::ExitLevel(leveldata_s *Lev, int Completed) {
     Reset();
 }
 
+/* The pool's element is sizeof(DynLegoBlock): cl's 0x90; larger where pointers are 8 bytes (docs/64bit.md step 10). */
+typedef char check_DynLegoBlock_pool_size[BH_LAYOUT32(sizeof(DynLegoBlock) == 0x90) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x48d0c0
 PickupManager::PickupManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int i;
@@ -1158,9 +1161,9 @@ PickupManager::PickupManager(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     ThePickupManager = this;
     ConsoleId = -1;
     Initialise(0, Buffer, BufferEnd);
-    size = NuMemBlkSize(0x90, 0xc0, 0xf);
+    size = NuMemBlkSize(sizeof(DynLegoBlock), 0xc0, 0xf);
     Buffer->intaddr = (Buffer->intaddr + 0xf) & ~0xf;
-    DynLegoBlock::memblk = NuMemBlkCreateEx(0x90, 0xc0, 0xf, Buffer->voidptr);
+    DynLegoBlock::memblk = NuMemBlkCreateEx(sizeof(DynLegoBlock), 0xc0, 0xf, Buffer->voidptr);
     Buffer->intaddr += size;
     // STRING: BIONICLE 0x5d50f0
     DynamicParticleId = LookupDebrisEffectPage("DynamicPickup", 0);

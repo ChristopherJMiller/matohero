@@ -71,7 +71,7 @@ static int CreateTimeBar(VARIPTR *buff, VARIPTR buffend, NUCOLOUR32 *colours, in
         tbset->buf = (int *)((buff->intaddr + 3) & ~3);
         buff->intaddr = ((buff->intaddr + 3) & ~3) + maxslots * sizeof(unsigned int);
         tbset->txt = (char **)((buff->intaddr + 3) & ~3);
-        buff->intaddr = ((buff->intaddr + 3) & ~3) + maxslots * sizeof(unsigned int);
+        buff->intaddr = ((buff->intaddr + 3) & ~3) + maxslots * sizeof(char *);
         tbset->bufferalloc = 1;
     } else {
         tbset = NuMemAllocAt(sizeof(NUTIMEBARSET), 196);
@@ -83,7 +83,7 @@ static int CreateTimeBar(VARIPTR *buff, VARIPTR buffend, NUCOLOUR32 *colours, in
         tbset->tmppeak = NuMemAllocAt(maxslots * sizeof(unsigned int), 203);
         tbset->colours = NuMemAllocAt(maxslots * sizeof(unsigned int), 204);
         tbset->buf = NuMemAllocAt(maxslots * sizeof(unsigned int), 205);
-        tbset->txt = NuMemAllocAt(maxslots * sizeof(unsigned int), 206);
+        tbset->txt = NuMemAllocAt(maxslots * sizeof(char *), 206);
         tbset->bufferalloc = 0;
     }
     memset(tbset->time[0], 0, maxslots * sizeof(unsigned int));
@@ -93,7 +93,7 @@ static int CreateTimeBar(VARIPTR *buff, VARIPTR buffend, NUCOLOUR32 *colours, in
     memset(tbset->tmppeak, 0, maxslots * sizeof(unsigned int));
     memset(tbset->colours, 0, maxslots * sizeof(unsigned int));
     memset(tbset->buf, 0, maxslots * sizeof(unsigned int));
-    memset(tbset->txt, 0, maxslots * sizeof(unsigned int));
+    memset(tbset->txt, 0, maxslots * sizeof(char *));
     for (i = 0; i < 16; i++) {
         if (NuTimeBar_SetList[i] == NULL) {
             NuTimeBar_SetList[i] = tbset;

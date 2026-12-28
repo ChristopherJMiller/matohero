@@ -545,6 +545,9 @@ set:
     m_Arc[iArc].SetArcPos(rSource, rTarget);
 }
 
+/* The pool's element is sizeof(ArcTarget): cl's 0x10; larger where pointers are 8 bytes (docs/64bit.md step 10). */
+typedef char check_ArcTarget_pool_size[BH_LAYOUT32(sizeof(ArcTarget) == 0x10) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x4afb20
 WaterWeaponArc::WaterWeaponArc(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     int i;
@@ -552,9 +555,9 @@ WaterWeaponArc::WaterWeaponArc(VARIPTR *Buffer, VARIPTR *BufferEnd) {
 
     m_BulletDef = NULL;
     m_SineAngle = 0;
-    size = NuMemBlkSize(0x10, 0x40, 0xf);
+    size = NuMemBlkSize(sizeof(ArcTarget), 0x40, 0xf);
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-    ArcTarget::memblk = NuMemBlkCreateEx(0x10, 0x40, 0xf, Buffer->voidptr);
+    ArcTarget::memblk = NuMemBlkCreateEx(sizeof(ArcTarget), 0x40, 0xf, Buffer->voidptr);
     Buffer->intaddr += size;
     for (i = 0; i < 8; i++) {
         m_Arc[i].m_Parent = this;

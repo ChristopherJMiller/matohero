@@ -1268,6 +1268,9 @@ void CreatureManager::Initialise(VARIPTR *Buffer, VARIPTR BufferEnd) {
     }
 }
 
+/* The pool's element is sizeof(Creature): cl's 0xf40; larger where pointers are 8 bytes (docs/64bit.md step 10). */
+typedef char check_Creature_pool_size[BH_LAYOUT32(sizeof(Creature) == 0xf40) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x41c2f0
 CreatureManager::CreatureManager() {
     int i;
@@ -1283,9 +1286,9 @@ CreatureManager::CreatureManager() {
     // STRING: BIONICLE 0x5c9298
     Game.MemWatchStart("Creature MaxAlloc");
     Buffer = DAT_0064ecd0;
-    size = NuMemBlkSize(0xf40, 0x30, 0xf);
+    size = NuMemBlkSize(sizeof(Creature), 0x30, 0xf);
     Buffer->intaddr = (Buffer->intaddr + 15) & ~15;
-    CreatureList::memblk = NuMemBlkCreateEx(0xf40, 0x30, 0xf, Buffer->voidptr);
+    CreatureList::memblk = NuMemBlkCreateEx(sizeof(Creature), 0x30, 0xf, Buffer->voidptr);
     Buffer->intaddr += size;
     Game.MemWatchStop();
     // STRING: BIONICLE 0x5c9290

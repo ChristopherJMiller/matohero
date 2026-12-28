@@ -227,6 +227,15 @@ struct BlockHeader {
     int pad[2];
 };
 
+/* What WriteMetaData writes after a block's header (file data): 1, the records' size (-1: of
+ * several sizes), their count and an extra word. */
+struct BlockMetaData {
+    int version;
+    int size;
+    int count;
+    int exdata;
+};
+
 union DATAPTR {
     BlockHeader *block;
     void *voidptr;

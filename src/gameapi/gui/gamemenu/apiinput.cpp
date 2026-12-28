@@ -30,6 +30,7 @@ typedef struct PADCAPS_s {
 /* The pad state and capabilities calls (folded: they return 0 on this platform). */
 #include "folded.h"
 #include "nustring.h"
+#include "pcapi.h" /* PC_DI_MOUSE_STATE */
 extern "C" {
 #include "nulang.h"
 }
@@ -59,7 +60,7 @@ int PcCtlMouseKeyA;
 // GLOBAL: BIONICLE 0x3546be4
 int PcCtlMouseKeyB;
 // GLOBAL: BIONICLE 0x3546c14
-const unsigned char *PcCtlMouse;
+const PC_DI_MOUSE_STATE *PcCtlMouse;
 // GLOBAL: BIONICLE 0x3546bf0
 PADSTATE *PcCtlPad1;
 // GLOBAL: BIONICLE 0x3546bf4
@@ -798,7 +799,7 @@ extern "C" int PcCtlPollKey(void) {
     int player;
     int f0;
     int f1;
-    const unsigned char *mouse;
+    const PC_DI_MOUSE_STATE *mouse;
     int sum;
 
     key = -1;
@@ -846,12 +847,12 @@ extern "C" int PcCtlPollKey(void) {
         }
     }
     mouse = PcCtlMouse;
-    sum = mouse[0xc] + mouse[0xd] + mouse[0xe];
+    sum = mouse->buttons[0] + mouse->buttons[1] + mouse->buttons[2];
     if (sum != 0) {
-        if (mouse[0xc] != 0) {
+        if (mouse->buttons[0] != 0) {
             key = 0xf3;
         } else {
-            key = mouse[0xd] != 0 ? 0xf4 : 0xf5;
+            key = mouse->buttons[1] != 0 ? 0xf4 : 0xf5;
         }
     }
     return key;

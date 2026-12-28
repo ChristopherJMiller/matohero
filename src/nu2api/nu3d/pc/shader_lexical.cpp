@@ -33,7 +33,7 @@ signed char *ShaderLexicalClassEntry(int c) {
     if (c >= -8) {
         return &shader_lexical_gap[c + 8];
     }
-    return (signed char *)crc16_table + 0x408 + c;
+    return (signed char *)crc16_table + sizeof(crc16_table) + sizeof(shader_lexical_gap) + c;
 }
 #else
 #define SHADER_CLASS(c) (shader_lexical_table[(c)])

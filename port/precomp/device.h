@@ -7,6 +7,8 @@
 
 #include <d3d9.h>
 
+#include "calllog.h"
+
 namespace bhprecomp {
 
 class Device final : public IDirect3DDevice9 {
@@ -106,10 +108,16 @@ public:
     }
     HRESULT STDMETHODCALLTYPE UpdateSurface(IDirect3DSurface9 *src_surface, const RECT *src_rect,
                                             IDirect3DSurface9 *dst_surface, const POINT *dst_point) override {
+        BH_CL("UpdateSurface");
         return real->UpdateSurface(src_surface, src_rect, dst_surface, dst_point);
     }
     HRESULT STDMETHODCALLTYPE UpdateTexture(IDirect3DBaseTexture9* pSourceTexture,
                                             IDirect3DBaseTexture9* pDestinationTexture) override {
+        if (calllog::out != nullptr) {
+            char a[96], b[96];
+            BH_CL("UpdateTexture %s -> %s", calllog::tex(pSourceTexture, a, sizeof(a)),
+                  calllog::tex(pDestinationTexture, b, sizeof(b)));
+        }
         return real->UpdateTexture(pSourceTexture, pDestinationTexture);
     }
     HRESULT STDMETHODCALLTYPE GetRenderTargetData(IDirect3DSurface9* pRenderTarget,
@@ -123,6 +131,10 @@ public:
                                           IDirect3DSurface9 *dst_surface, const RECT *dst_rect,
                                           D3DTEXTUREFILTERTYPE filter) override;
     HRESULT STDMETHODCALLTYPE ColorFill(IDirect3DSurface9 *surface, const RECT *rect, D3DCOLOR color) override {
+        if (calllog::out != nullptr) {
+            char a[96];
+            BH_CL("ColorFill %s %08lx", calllog::surf(surface, a, sizeof(a)), (unsigned long)color);
+        }
         return real->ColorFill(surface, rect, color);
     }
     HRESULT STDMETHODCALLTYPE CreateOffscreenPlainSurface(UINT Width, UINT Height, D3DFORMAT Format, D3DPOOL Pool,
@@ -142,18 +154,28 @@ public:
     HRESULT STDMETHODCALLTYPE EndScene() override;
     HRESULT STDMETHODCALLTYPE Clear(DWORD rect_count, const D3DRECT *rects, DWORD flags, D3DCOLOR color, float z,
                                     DWORD stencil) override {
+        BH_CL("Clear rects=%lu flags=%lx color=%08lx z=%g stencil=%lu", (unsigned long)rect_count, (unsigned long)flags,
+              (unsigned long)color, z, (unsigned long)stencil);
         return real->Clear(rect_count, rects, flags, color, z, stencil);
     }
     HRESULT STDMETHODCALLTYPE SetTransform(D3DTRANSFORMSTATETYPE state, const D3DMATRIX *matrix) override {
+        calllog::matrix("SetTransform", (unsigned)state, matrix);
         return real->SetTransform(state, matrix);
     }
     HRESULT STDMETHODCALLTYPE GetTransform(D3DTRANSFORMSTATETYPE State, D3DMATRIX* pMatrix) override {
         return real->GetTransform(State, pMatrix);
     }
     HRESULT STDMETHODCALLTYPE MultiplyTransform(D3DTRANSFORMSTATETYPE state, const D3DMATRIX *matrix) override {
+        calllog::matrix("MultiplyTransform", (unsigned)state, matrix);
         return real->MultiplyTransform(state, matrix);
     }
-    HRESULT STDMETHODCALLTYPE SetViewport(const D3DVIEWPORT9 *viewport) override { return real->SetViewport(viewport); }
+    HRESULT STDMETHODCALLTYPE SetViewport(const D3DVIEWPORT9 *viewport) override {
+        if (viewport != nullptr) {
+            BH_CL("SetViewport %lu %lu %lu %lu %g %g", (unsigned long)viewport->X, (unsigned long)viewport->Y,
+                  (unsigned long)viewport->Width, (unsigned long)viewport->Height, viewport->MinZ, viewport->MaxZ);
+        }
+        return real->SetViewport(viewport);
+    }
     HRESULT STDMETHODCALLTYPE GetViewport(D3DVIEWPORT9* pViewport) override { return real->GetViewport(pViewport); }
     HRESULT STDMETHODCALLTYPE SetMaterial(const D3DMATERIAL9 *material) override { return real->SetMaterial(material); }
     HRESULT STDMETHODCALLTYPE GetMaterial(D3DMATERIAL9* pMaterial) override { return real->GetMaterial(pMaterial); }
@@ -213,7 +235,13 @@ public:
     HRESULT STDMETHODCALLTYPE GetCurrentTexturePalette(UINT *PaletteNumber) override {
         return real->GetCurrentTexturePalette(PaletteNumber);
     }
-    HRESULT STDMETHODCALLTYPE SetScissorRect(const RECT *rect) override { return real->SetScissorRect(rect); }
+    HRESULT STDMETHODCALLTYPE SetScissorRect(const RECT *rect) override {
+        if (rect != nullptr) {
+            BH_CL("SetScissorRect %ld %ld %ld %ld", (long)rect->left, (long)rect->top, (long)rect->right,
+                  (long)rect->bottom);
+        }
+        return real->SetScissorRect(rect);
+    }
     HRESULT STDMETHODCALLTYPE GetScissorRect(RECT* pRect) override { return real->GetScissorRect(pRect); }
     HRESULT STDMETHODCALLTYPE SetSoftwareVertexProcessing(WINBOOL bSoftware) override {
         return real->SetSoftwareVertexProcessing(bSoftware);
@@ -249,6 +277,7 @@ public:
         return real->GetVertexShader(ppShader);
     }
     HRESULT STDMETHODCALLTYPE SetVertexShaderConstantF(UINT reg_idx, const float *data, UINT count) override {
+        calllog::consts("VSF", reg_idx, data, count);
         return real->SetVertexShaderConstantF(reg_idx, data, count);
     }
     HRESULT STDMETHODCALLTYPE GetVertexShaderConstantF(UINT StartRegister, float* pConstantData,
@@ -256,6 +285,7 @@ public:
         return real->GetVertexShaderConstantF(StartRegister, pConstantData, Vector4fCount);
     }
     HRESULT STDMETHODCALLTYPE SetVertexShaderConstantI(UINT reg_idx, const int *data, UINT count) override {
+        calllog::iconsts("VSI", reg_idx, data, count);
         return real->SetVertexShaderConstantI(reg_idx, data, count);
     }
     HRESULT STDMETHODCALLTYPE GetVertexShaderConstantI(UINT StartRegister, int* pConstantData,
@@ -278,6 +308,14 @@ public:
         return real->GetStreamSourceFreq(StreamNumber, Divider);
     }
     HRESULT STDMETHODCALLTYPE SetIndices(IDirect3DIndexBuffer9* pIndexData) override {
+        if (calllog::out != nullptr) {
+            D3DINDEXBUFFER_DESC d;
+            if (pIndexData == nullptr || FAILED(pIndexData->GetDesc(&d))) {
+                BH_CL("SetIndices null");
+            } else {
+                BH_CL("SetIndices ib(fmt=%u size=%u use=%lx)", (unsigned)d.Format, d.Size, (unsigned long)d.Usage);
+            }
+        }
         return real->SetIndices(pIndexData);
     }
     HRESULT STDMETHODCALLTYPE GetIndices(IDirect3DIndexBuffer9** ppIndexData) override {
@@ -289,6 +327,7 @@ public:
         return real->GetPixelShader(ppShader);
     }
     HRESULT STDMETHODCALLTYPE SetPixelShaderConstantF(UINT reg_idx, const float *data, UINT count) override {
+        calllog::consts("PSF", reg_idx, data, count);
         return real->SetPixelShaderConstantF(reg_idx, data, count);
     }
     HRESULT STDMETHODCALLTYPE GetPixelShaderConstantF(UINT StartRegister, float* pConstantData,
@@ -296,6 +335,7 @@ public:
         return real->GetPixelShaderConstantF(StartRegister, pConstantData, Vector4fCount);
     }
     HRESULT STDMETHODCALLTYPE SetPixelShaderConstantI(UINT reg_idx, const int *data, UINT count) override {
+        calllog::iconsts("PSI", reg_idx, data, count);
         return real->SetPixelShaderConstantI(reg_idx, data, count);
     }
     HRESULT STDMETHODCALLTYPE GetPixelShaderConstantI(UINT StartRegister, int* pConstantData,

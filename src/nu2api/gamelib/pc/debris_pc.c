@@ -506,7 +506,7 @@ uv1deb *NuPartDrawBatch(int qwc, void *start, PartHeader *hdr, NUMTL *mtl, float
     if (nurndr_unknown_3513d58 & 2) {
         return NULL;
     }
-    deb = (uv1deb *)((char *)start + 0x20);
+    deb = ((uv1debdata *)start)->debris;
     zclip = hdr->ZClip;
     g = zclip / debris_zclip_div;
     D3DXMatrixScaling(scale, distortx * 25.0f, distorty * 25.0f, 1.0f);

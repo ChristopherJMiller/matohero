@@ -142,7 +142,7 @@ target_compile_options(bh_dx9 PRIVATE -O2 -g -std=gnu11 ${BH_MARCH} -mfpmath=sse
 
 # The shader precompile (port/precomp, docs/linux.md 1.28): a proxy of DXVK's d3d9 device, C++ against DXVK native's
 # headers as bhdx9.
-add_library(bh_precomp OBJECT "${BH_PORT}/precomp/precomp.cpp")
+add_library(bh_precomp OBJECT "${BH_PORT}/precomp/precomp.cpp" "${BH_PORT}/precomp/calllog.cpp")
 target_include_directories(bh_precomp PRIVATE "${BH_DXVK_PREFIX}/include/dxvk")
 target_compile_options(bh_precomp PRIVATE -O2 -g -std=gnu++17 -fno-rtti -fno-exceptions ${BH_MARCH} -mfpmath=sse
                        -fwrapv -fno-strict-aliasing -Wall -Wno-unused-parameter -Wno-pragma-pack)

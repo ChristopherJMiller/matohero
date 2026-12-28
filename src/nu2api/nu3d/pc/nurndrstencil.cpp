@@ -979,7 +979,7 @@ extern "C" void PCStencilDrawVolumes(void) {
                 size = nverts * 16;
                 d3dVBLock(0, size, &data, 0x2000, pc_stencil_vb);
                 if (data != NULL) {
-                    memcpy(data, (char *)pc_stencil_vertices + start * 64, size);
+                    memcpy(data, &pc_stencil_vertices[start * 4], size);
                     d3dVBUnlock(pc_stencil_vb);
                 }
             }

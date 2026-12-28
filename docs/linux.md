@@ -1230,6 +1230,13 @@ In the Linux builds only (port/precomp/; the MSVC and clang-cl exes are unchange
   fails, malformed or damaged lines); on a first visit `shader precompile: no record of LEVEL yet: its states
   are recorded from here on`. `BH_SHADER_PRECOMPILE=0`: no proxy, no record, no precompile (game.log says
   so). `BH_SHADER_PRECOMPILE_DEBUG=1`: counts every 5 s and each failed item.
+- **The call log** (port/precomp/calllog.cpp, s64l; a debug switch of the same proxy): `BH_D3D_LOG=DIR` writes
+  the device calls of every `BH_D3D_LOG_EVERY`-th frame (default 100) from `BH_D3D_LOG_FROM` seconds on (default
+  0) to DIR/frame-NNNNNN.txt, one call a line, without pointers (a resource as its description, a shader as its
+  bytecode's hash, the shader constants, transforms and states as values), so two builds' frames of one scene
+  diff line by line; `BH_D3D_LOG_DATA=1` adds a hash of the vertices and indices each draw reads (a read-only
+  Lock of the buffers). Off unless `BH_D3D_LOG` is set (and with `BH_SHADER_PRECOMPILE=0`, which removes the
+  proxy). docs/64bit.md step 10 used it.
 - **What it measured.** Each level twice with cold caches (`playgame run --linux --cold-cache --level NAME`, a
   route that waits 141 s: about two minutes of play after the load), `BH_SHADER_RECORD_DIR` keeping the record
   between the two runs: the first run has no record and records, the second precompiles from it with Mesa's and

@@ -1057,7 +1057,7 @@ struct CreatureList {
 inline void *Creature::operator new(size_t size) {
     void *mem = NuMemBlkAlloc(CreatureList::memblk);
     if (mem != NULL) {
-        memset(mem, 0, 0xf40);
+        memset(mem, 0, sizeof(Creature));
     }
     return mem;
 }
@@ -1065,7 +1065,7 @@ inline void *Creature::operator new(size_t size) {
 inline void *Creature::operator new(size_t size, int clear) {
     void *mem = NuMemBlkAlloc(CreatureList::memblk);
     if (mem != NULL) {
-        memset(mem, 0, 0xf40);
+        memset(mem, 0, sizeof(Creature));
     }
     return mem;
 }

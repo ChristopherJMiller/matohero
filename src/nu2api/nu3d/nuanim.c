@@ -228,6 +228,17 @@ float NuAnimCurveCalcVal2(NUANIMCURVE *animcurve, NUANIMTIME *atime) {
           key->d;
 }
 
+/* The scales a packed curve's key array starts with, before its keys (file data, no pointers; names from
+ * NuAnimCurve2CalcVal's locals): NUANIMKEYTYPE_SMALL's keys use the first two, _INTERMEDIATE's the first three,
+ * _INTERMEDIATE_TIMESCALE's all four. A key's value is val * value_scale (+ value_min). */
+typedef struct NUANIMKEYSCALES_s {
+    float grad_scale;
+    float value_scale;
+    float value_min;
+    float time_scale;
+} NUANIMKEYSCALES;
+#define KEY_SCALES(curve) ((NUANIMKEYSCALES *)(curve)->data.curvedata->key_array)
+
 /* A packed curve's value at a time. Booleans are the frame's mask bit; otherwise the
  * keys up to the time are counted from the chunk's mask and the value interpolated
  * between that key and the next, in the curve's key format. Small and intermediate
@@ -303,9 +314,9 @@ float NuAnimCurve2CalcValEx(NUANIMCURVE2 *animcurve, NUANIMTIME *atime, NUANIMKE
         float key_time;
         float nextkey_time;
 
-        grad_scale = ((float *)animcurve->data.curvedata->key_array)[0];
-        value_range = ((float *)animcurve->data.curvedata->key_array)[1];
-        value_min = ((float *)animcurve->data.curvedata->key_array)[2];
+        grad_scale = KEY_SCALES(animcurve)->grad_scale;
+        value_range = KEY_SCALES(animcurve)->value_scale;
+        value_min = KEY_SCALES(animcurve)->value_min;
         key = &((NUANIMKEYINTERMEDIATE *)animcurve->data.curvedata->key_array)[chunk_start_ix + offset + 2];
         nextkey = key + 1;
         key_time = key->time;
@@ -340,10 +351,10 @@ float NuAnimCurve2CalcValEx(NUANIMCURVE2 *animcurve, NUANIMTIME *atime, NUANIMKE
 
         key = &((NUANIMKEYSMALL *)animcurve->data.curvedata->key_array)[chunk_start_ix + offset + 3];
         nextkey = key + 1;
-        grad_scale = ((float *)animcurve->data.curvedata->key_array)[0];
-        value_range = ((float *)animcurve->data.curvedata->key_array)[1];
-        value_min = ((float *)animcurve->data.curvedata->key_array)[2];
-        time_scale = ((float *)animcurve->data.curvedata->key_array)[3];
+        grad_scale = KEY_SCALES(animcurve)->grad_scale;
+        value_range = KEY_SCALES(animcurve)->value_scale;
+        value_min = KEY_SCALES(animcurve)->value_min;
+        time_scale = KEY_SCALES(animcurve)->time_scale;
         key_time = key->time * time_scale;
         nextkey_time = nextkey->time * time_scale;
         if (nextkey_time == key_time) {
@@ -379,8 +390,8 @@ float NuAnimCurve2CalcValEx(NUANIMCURVE2 *animcurve, NUANIMTIME *atime, NUANIMKE
         key_time = key->time;
         dt = nextkey->time - key_time;
         dtime = dt == 0.0f ? 0.0f : 1.0f / dt;
-        grad_scale = ((float *)animcurve->data.curvedata->key_array)[0];
-        value_scale = ((float *)animcurve->data.curvedata->key_array)[1];
+        grad_scale = KEY_SCALES(animcurve)->grad_scale;
+        value_scale = KEY_SCALES(animcurve)->value_scale;
         r1 = key->grad * grad_scale * dt;
         r4 = nextkey->grad * grad_scale * dt;
         kv1 = key->val * value_scale;

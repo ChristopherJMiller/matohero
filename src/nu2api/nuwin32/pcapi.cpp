@@ -4199,7 +4199,13 @@ extern "C" void LinkDmaParticalSets(int **table, int count) {
     for (i = count - 2; i >= 0; i--) {
         tag = table[i];
         *tag = (*tag & 0x8fffffff) + 0x20000000;
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+        /* The next set's address whole, over tag[2] (a VIF word no PC code reads): NuPartDrawChunk reads a
+         * pointer at tag + 4 (docs/64bit.md step 10). */
+        memcpy(&tag[1], &table[i + 1], sizeof(table[i + 1]));
+#else
         tag[1] = (int)(bh_intptr_t)table[i + 1];
+#endif
     }
 }
 

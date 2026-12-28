@@ -693,8 +693,8 @@ bh_intptr_t TargetManager::FindBestTarget(VuMtx &PlayerMtx, VuMtx &Mtx, bh_intpt
         NuVecInvMtxTransform((NUVEC *)&LocalPos, (NUVEC *)&TargetList[i]->Mtx->m[3][0], (NUMTX *)&Mtx);
         MaxRange = TargetList[i]->MaxTargetRange != 0.0f ? TargetList[i]->MaxTargetRange : Range;
         if (LocalPos.z > 0.3f && LocalPos.z <= MaxRange && (LocalPos.z > UseMinTargetZ || (TargetList[i]->AbilityTarget))) {
-            if (TargetList[i]->Constraction != NULL && *(char **)((char *)TargetList[i]->Constraction + 0x130) != NULL &&
-                (*(unsigned char *)(*(char **)((char *)TargetList[i]->Constraction + 0x130) + 0x4d) & 4) != 0 && DAT_00652cbc != NULL &&
+            if (TargetList[i]->Constraction != NULL && TargetList[i]->Constraction->Parent != NULL &&
+                TargetList[i]->Constraction->Parent->FromRef != 0 && DAT_00652cbc != NULL &&
                 VuVecDotRel((VuVec *)&Mtx.m[2][0], (VuVec *)&TargetList[i]->Mtx->m[3][0], (VuVec *)&Mtx.m[3][0]) < TargetBehindDot) {
                 DAT_00652cbc->RemoveTargetIdRef((bh_intptr_t)TargetList[i]);
             }

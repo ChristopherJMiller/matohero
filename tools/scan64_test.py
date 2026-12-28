@@ -26,6 +26,12 @@ KIND_CASES = [
     ("*(float *)((char *)DAT_006517c0 + 0x320 + item->uval * 4) = v;", set(), "rawoff"),
     ("row = (DYNROW *)((char *)ai_group + ai_formz * 0x34 + 0x54);", set(), "rawaddr"),
     ("RegisterTarget((TargetInfo *)((char *)Area->TargetHolder + i * 0xc0));", set(), "rawaddr"),
+    # a subscripted base (s64l): the store that zeroed a character's animation entry on x86_64, and its kin
+    ("*(float *)((char *)BodyCharInst[Body] + 0x58) = 0.0f;", set(), "rawoff"),
+    ("if (*(int *)((char *)EdgeCollisionSpline[i] + 0x30) != 0) {", set(), "rawoff"),
+    ("Count += *(int *)((char *)Spline[i].Data + 0x24);", set(), "rawoff"),
+    ("DrawDebugLine(a, (VuVec *)((char *)LEV->TintSplines[i].OutSpline + 0x10), 0xff80);", set(), "rawaddr"),
+    ("BodyCharInst[Body]->cur_state.cycle_time = 0.0f;", set(), None),
     # a char pointer variable plus a constant, read as another type (levelmgr.cpp's FE, frontend.cpp's Creat)
     ("if ((Game.FrontEndEnterLocation == 3 || *(int *)(FE + 8) == 0) && t < 1.5f) {", FE, "rawoff"),
     ("Loc.y = *(float *)(Creat + 0x6d4) + *(float *)(Creat + 0x734);", FE, "rawoff"),

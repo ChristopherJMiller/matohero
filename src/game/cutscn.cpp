@@ -1972,15 +1972,18 @@ static NUGCUTLOCFNDATA CutLocatorFns[7] = {
     {NULL, NULL, NULL, NULL, NULL},
 };
 
+/* The pool's element is sizeof(CutSfx): cl's 0x20; larger where pointers are 8 bytes (docs/64bit.md step 10). */
+typedef char check_CutSfx_pool_size[BH_LAYOUT32(sizeof(CutSfx) == 0x20) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x421780
 CutSceneManager::CutSceneManager(VARIPTR *Buffer, VARIPTR *BufferEnd) : CutCamera(NULL, NULL) {
     int size;
 
     theCutSceneManager = this;
     Type = (thingtype)5;
-    size = NuMemBlkSize(0x20, 0x14, 0xf);
+    size = NuMemBlkSize(sizeof(CutSfx), 0x14, 0xf);
     Buffer->intaddr = (Buffer->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
-    CutSfx::memblk = NuMemBlkCreateEx(0x20, 0x14, 0xf, Buffer->voidptr);
+    CutSfx::memblk = NuMemBlkCreateEx(sizeof(CutSfx), 0x14, 0xf, Buffer->voidptr);
     Buffer->intaddr += size;
     Initialise();
 }

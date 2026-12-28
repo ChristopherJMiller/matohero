@@ -1556,10 +1556,12 @@ HRESULT STDMETHODCALLTYPE Device::Present(const RECT *src_rect, const RECT *dst_
     if (pthread_equal(pthread_self(), g_main_thread)) {
         main_thread_work();
     }
+    calllog::present();
     return real->Present(src_rect, dst_rect, window, dirty);
 }
 
 HRESULT STDMETHODCALLTYPE Device::BeginScene() {
+    BH_CL("BeginScene");
     HRESULT hr = real->BeginScene();
     if (SUCCEEDED(hr)) {
         g_in_scene = true;
@@ -1568,12 +1570,17 @@ HRESULT STDMETHODCALLTYPE Device::BeginScene() {
 }
 
 HRESULT STDMETHODCALLTYPE Device::EndScene() {
+    BH_CL("EndScene");
     HRESULT hr = real->EndScene();
     g_in_scene = false;
     return hr;
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetRenderTarget(DWORD index, IDirect3DSurface9 *surface) {
+    if (calllog::out != nullptr) {
+        char b[96];
+        BH_CL("SetRenderTarget %lu %s", (unsigned long)index, calllog::surf(surface, b, sizeof(b)));
+    }
     HRESULT hr = real->SetRenderTarget(index, surface);
     if (SUCCEEDED(hr) && index < 4 && !g_in_sb_record) {
         D3DSURFACE_DESC desc;
@@ -1591,6 +1598,10 @@ HRESULT STDMETHODCALLTYPE Device::SetRenderTarget(DWORD index, IDirect3DSurface9
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetDepthStencilSurface(IDirect3DSurface9 *surface) {
+    if (calllog::out != nullptr) {
+        char b[96];
+        BH_CL("SetDepthStencilSurface %s", calllog::surf(surface, b, sizeof(b)));
+    }
     HRESULT hr = real->SetDepthStencilSurface(surface);
     if (SUCCEEDED(hr) && !g_in_sb_record) {
         D3DSURFACE_DESC desc;
@@ -1601,6 +1612,7 @@ HRESULT STDMETHODCALLTYPE Device::SetDepthStencilSurface(IDirect3DSurface9 *surf
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetRenderState(D3DRENDERSTATETYPE state, DWORD value) {
+    BH_CL("SetRenderState %u %lx", (unsigned)state, (unsigned long)value);
     if (state < 256 && !g_in_sb_record && g_state.rs[state] != value) {
         g_state.rs[state] = value;
         g_changed = true;
@@ -1641,6 +1653,7 @@ public:
     }
     HRESULT STDMETHODCALLTYPE Capture() override { return real->Capture(); }
     HRESULT STDMETHODCALLTYPE Apply() override {
+        BH_CL("StateBlock::Apply");
         HRESULT hr = real->Apply();
         g_resync = true;
         return hr;
@@ -1678,6 +1691,10 @@ HRESULT STDMETHODCALLTYPE Device::EndStateBlock(IDirect3DStateBlock9 **out) {
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetTexture(DWORD stage, IDirect3DBaseTexture9 *texture) {
+    if (calllog::out != nullptr) {
+        char b[96];
+        BH_CL("SetTexture %lu %s", (unsigned long)stage, calllog::tex(texture, b, sizeof(b)));
+    }
     int i = sampler_index(stage);
     if (i >= 0 && !g_in_sb_record) {
         g_state.tex[i] = texture;
@@ -1688,6 +1705,7 @@ HRESULT STDMETHODCALLTYPE Device::SetTexture(DWORD stage, IDirect3DBaseTexture9 
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetTextureStageState(DWORD stage, D3DTEXTURESTAGESTATETYPE type, DWORD value) {
+    BH_CL("SetTextureStageState %lu %u %lx", (unsigned long)stage, (unsigned)type, (unsigned long)value);
     if (stage < (DWORD)kStages && type < 33 && !g_in_sb_record && g_state.tss[stage][type] != value) {
         g_state.tss[stage][type] = value;
         g_changed = true;
@@ -1696,6 +1714,7 @@ HRESULT STDMETHODCALLTYPE Device::SetTextureStageState(DWORD stage, D3DTEXTUREST
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetSamplerState(DWORD sampler, D3DSAMPLERSTATETYPE type, DWORD value) {
+    BH_CL("SetSamplerState %lu %u %lx", (unsigned long)sampler, (unsigned)type, (unsigned long)value);
     int i = sampler_index(sampler);
     if (i >= 0 && type < 14 && !g_in_sb_record && g_state.ss[i][type] != value) {
         g_state.ss[i][type] = value;
@@ -1706,17 +1725,20 @@ HRESULT STDMETHODCALLTYPE Device::SetSamplerState(DWORD sampler, D3DSAMPLERSTATE
 
 HRESULT STDMETHODCALLTYPE Device::DrawPrimitive(D3DPRIMITIVETYPE type, UINT start, UINT count) {
     record_draw(type, 0);
+    calllog::draw(real, "DrawPrimitive", type, (INT)start, 0, count * 3, 0, count);
     return real->DrawPrimitive(type, start, count);
 }
 
 HRESULT STDMETHODCALLTYPE Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type, INT base, UINT min, UINT vertices,
                                                        UINT start, UINT count) {
     record_draw(type, 0);
+    calllog::draw(real, "DrawIndexedPrimitive", type, base, min, vertices, start, count);
     return real->DrawIndexedPrimitive(type, base, min, vertices, start, count);
 }
 
 HRESULT STDMETHODCALLTYPE Device::DrawPrimitiveUP(D3DPRIMITIVETYPE type, UINT count, const void *data, UINT stride) {
     record_draw(type, stride);
+    calllog::draw_up("DrawPrimitiveUP", type, count, 0, nullptr, D3DFMT_UNKNOWN, data, stride);
     return real->DrawPrimitiveUP(type, count, data, stride);
 }
 
@@ -1724,6 +1746,7 @@ HRESULT STDMETHODCALLTYPE Device::DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE type, 
                                                          const void *indices, D3DFORMAT format, const void *data,
                                                          UINT stride) {
     record_draw(type, stride);
+    calllog::draw_up("DrawIndexedPrimitiveUP", type, count, vertices, indices, format, data, stride);
     return real->DrawIndexedPrimitiveUP(type, min, vertices, count, indices, format, data, stride);
 }
 
@@ -1739,6 +1762,16 @@ HRESULT STDMETHODCALLTYPE Device::CreateVertexDeclaration(const D3DVERTEXELEMENT
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetVertexDeclaration(IDirect3DVertexDeclaration9 *decl) {
+    if (calllog::out != nullptr) {
+        D3DVERTEXELEMENT9 e[65];
+        UINT n = 0;
+        if (decl != nullptr && SUCCEEDED(decl->GetDeclaration(nullptr, &n)) && n <= 65 &&
+            SUCCEEDED(decl->GetDeclaration(e, &n))) {
+            calllog::decl(e);
+        } else {
+            BH_CL("SetVertexDeclaration null");
+        }
+    }
     HRESULT hr = real->SetVertexDeclaration(decl);
     if (SUCCEEDED(hr) && !g_in_sb_record) {
         bool found = false;
@@ -1759,6 +1792,7 @@ HRESULT STDMETHODCALLTYPE Device::SetVertexDeclaration(IDirect3DVertexDeclaratio
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetFVF(DWORD fvf) {
+    BH_CL("SetFVF %lx", (unsigned long)fvf);
     HRESULT hr = real->SetFVF(fvf);
     if (SUCCEEDED(hr) && !g_in_sb_record) {
         bool found = false;
@@ -1794,6 +1828,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateVertexShader(const DWORD *code, IDirect3
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetVertexShader(IDirect3DVertexShader9 *shader) {
+    BH_CL("SetVertexShader %016llx", (unsigned long long)shader_info(shader).hash);
     HRESULT hr = real->SetVertexShader(shader);
     if (SUCCEEDED(hr) && !g_in_sb_record) {
         g_state.vs = shader_info(shader);
@@ -1803,6 +1838,9 @@ HRESULT STDMETHODCALLTYPE Device::SetVertexShader(IDirect3DVertexShader9 *shader
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetVertexShaderConstantB(UINT start, const BOOL *data, UINT count) {
+    for (UINT i = 0; calllog::out != nullptr && data != nullptr && i < count; i++) {
+        BH_CL("VSB b%u %d", start + i, (int)data[i]);
+    }
     HRESULT hr = real->SetVertexShaderConstantB(start, data, count);
     if (SUCCEEDED(hr) && data != nullptr && !g_in_sb_record) {
         for (UINT i = 0; i < count && start + i < 16; i++) {
@@ -1815,6 +1853,15 @@ HRESULT STDMETHODCALLTYPE Device::SetVertexShaderConstantB(UINT start, const BOO
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetStreamSource(UINT stream, IDirect3DVertexBuffer9 *vb, UINT offset, UINT stride) {
+    if (calllog::out != nullptr) {
+        D3DVERTEXBUFFER_DESC d;
+        if (vb == nullptr || FAILED(vb->GetDesc(&d))) {
+            BH_CL("SetStreamSource %u null off=%u stride=%u", stream, offset, stride);
+        } else {
+            BH_CL("SetStreamSource %u vb(size=%u use=%lx fvf=%lx pool=%u) off=%u stride=%u", stream, d.Size,
+                  (unsigned long)d.Usage, (unsigned long)d.FVF, (unsigned)d.Pool, offset, stride);
+        }
+    }
     if (stream < 16 && !g_in_sb_record && g_state.stride[stream] != stride) {
         g_state.stride[stream] = stride;
         g_changed = true;
@@ -1823,6 +1870,7 @@ HRESULT STDMETHODCALLTYPE Device::SetStreamSource(UINT stream, IDirect3DVertexBu
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetStreamSourceFreq(UINT stream, UINT divider) {
+    BH_CL("SetStreamSourceFreq %u %u", stream, divider);
     if (stream < 16 && !g_in_sb_record && g_state.freq[stream] != divider) {
         g_state.freq[stream] = divider;
         g_changed = true;
@@ -1839,6 +1887,7 @@ HRESULT STDMETHODCALLTYPE Device::CreatePixelShader(const DWORD *code, IDirect3D
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetPixelShader(IDirect3DPixelShader9 *shader) {
+    BH_CL("SetPixelShader %016llx", (unsigned long long)shader_info(shader).hash);
     HRESULT hr = real->SetPixelShader(shader);
     if (SUCCEEDED(hr) && !g_in_sb_record) {
         g_state.ps = shader_info(shader);
@@ -1848,6 +1897,9 @@ HRESULT STDMETHODCALLTYPE Device::SetPixelShader(IDirect3DPixelShader9 *shader) 
 }
 
 HRESULT STDMETHODCALLTYPE Device::SetPixelShaderConstantB(UINT start, const BOOL *data, UINT count) {
+    for (UINT i = 0; calllog::out != nullptr && data != nullptr && i < count; i++) {
+        BH_CL("PSB b%u %d", start + i, (int)data[i]);
+    }
     HRESULT hr = real->SetPixelShaderConstantB(start, data, count);
     if (SUCCEEDED(hr) && data != nullptr && !g_in_sb_record) {
         for (UINT i = 0; i < count && start + i < 16; i++) {
@@ -1861,6 +1913,11 @@ HRESULT STDMETHODCALLTYPE Device::SetPixelShaderConstantB(UINT start, const BOOL
 
 HRESULT STDMETHODCALLTYPE Device::StretchRect(IDirect3DSurface9 *src, const RECT *src_rect, IDirect3DSurface9 *dst,
                                               const RECT *dst_rect, D3DTEXTUREFILTERTYPE filter) {
+    if (calllog::out != nullptr) {
+        char a[96], b[96];
+        BH_CL("StretchRect %s -> %s filter=%u", calllog::surf(src, a, sizeof(a)), calllog::surf(dst, b, sizeof(b)),
+              (unsigned)filter);
+    }
     D3DSURFACE_DESC sd, dd;
     if (src != nullptr && dst != nullptr && SUCCEEDED(src->GetDesc(&sd)) && SUCCEEDED(dst->GetDesc(&dd))) {
         LONG sw = src_rect ? src_rect->right - src_rect->left : (LONG)sd.Width;
@@ -1903,6 +1960,7 @@ extern "C" void *bh_precomp_wrap_device(void *device) {
     g_debug = getenv("BH_SHADER_PRECOMPILE_DEBUG") != nullptr && strcmp(getenv("BH_SHADER_PRECOMPILE_DEBUG"), "0") != 0;
     g_main_thread = pthread_self();
     g_device = new Device(static_cast<IDirect3DDevice9 *>(device));
+    calllog::init();
     resync(g_device->real);
     return static_cast<IDirect3DDevice9 *>(g_device);
 }
