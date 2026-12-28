@@ -1368,8 +1368,9 @@ phase), but that throws away what it is for: a frame in the wrong colours.
 **Colour check (2026-12-23, enforced again since route1).** Scene checkpoints also compare colour
 with the reference: each frame is reduced to 4x3 cells (mean RGB per cell, `region_colours`), and the
 largest mean absolute channel difference over the cells (`colour_distance`, 0..1) must stay within
-`COLOUR_MAX` (0.2). The same view in day and in sunset is 0.35 apart, a frame with no 3D (only the HUD
-and the tint, as with Wine's D3DX) 0.43. `BH_SMOKE_COLOUR=0` makes it report-only. The title and the
+`COLOUR_MAX` (0.2; 05-shop-left 0.25, `COLOUR_MAX_AT`: it is shot at the end of the hub's fade into dawn, and a
+game clock slowed by load puts it in the night, 0.200-0.221; docs/clang.md). The same view in day and in sunset is
+0.35 apart, a frame with no 3D (only the HUD and the tint, as with Wine's D3DX) 0.43. `BH_SMOKE_COLOUR=0` makes it report-only. The title and the
 main menu are also drawn over the hub, so their text check (`MENU_CROP`) looks only at the band with
 their text.
 

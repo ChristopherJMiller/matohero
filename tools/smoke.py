@@ -148,8 +148,10 @@ ROUTE = [
     T("Return"), S(2), T("Down"), T("Down"), CP("09-video", "menu"), T("Escape"), S(1),
     T("Down"), T("Return"), S(2), T("Down"), CP("10-audio", "menu"), T("Escape"), S(1),
     T("Down"), T("Down"), T("Return"), S(2), CP("11-controls", "menu"),
-    T("Return"), S(2), CP("12-actions", "menu"), T("Escape"), S(1),
-    T("Down"), T("Return"), S(2), CP("13-movements", "menu"), T("Escape"), S(1),
+    T("Return"), S(2), CP("12-actions", "menu"), T("Escape"), S(2),
+    # A pause before and after the Down: a lost Down once shot the Actions page here (0.055, the Actions page's own
+    # score against this reference; endings1). The pause menu stops the day/night clock, so no scene shot moves.
+    T("Down"), S(1), T("Return"), S(2), CP("13-movements", "menu"), T("Escape"), S(1),
     T("Escape"), S(1), T("Escape"), S(2), CP("14-pause-again", "menu"),
     T("Return"), S(3), CP("15-resumed", "scene"),
     # The ledges beside the shop, for the code they run (shooting things, constructing, changing Toa,
@@ -776,6 +778,11 @@ MENU_CROP = {"17-title": "120x60+100+110", "18-main-menu": "120x60+100+110"}
 # route1 (2026-12-23) every run pins the day/night phase to the title (TITLE_MUSIC) and the route's
 # walk is re-anchored by walls, so the check is enforced again (BH_SMOKE_COLOUR=0: report only).
 COLOUR_MAX = 0.2
+# 05-shop-left falls at the end of the hub's fade from night into dawn (frontend_hub's DAY_NIGHT, a 160 s cycle of game
+# time): its colour is 0.05-0.10 there, but a game clock running slower under load puts the shot in the night, which
+# scores 0.200-0.221 against the dawn reference. 0.25 keeps a frame with no 3D (0.43) and day against sunset (0.35)
+# failing (endings1, docs/clang.md; the maintainer's decision of 2026-12-28).
+COLOUR_MAX_AT = {"05-shop-left": 0.25}
 COLOUR_SKIP = set()
 COLOUR_ENFORCED = os.environ.get("BH_SMOKE_COLOUR", "1") != "0"
 
@@ -878,10 +885,11 @@ def check(out):
                 if name in COLOUR_SKIP:
                     detail += ", colour %.3f (not checked here)" % cd
                 else:
+                    cmax = COLOUR_MAX_AT.get(name, COLOUR_MAX)
                     if COLOUR_ENFORCED:
-                        ok = ok and cd <= COLOUR_MAX
+                        ok = ok and cd <= cmax
                     detail += ", colour %.3f (max %.2f; cell %d%s)" % (
-                        cd, COLOUR_MAX, cell, "" if COLOUR_ENFORCED or cd <= COLOUR_MAX else "; OVER, report-only")
+                        cd, cmax, cell, "" if COLOUR_ENFORCED or cd <= cmax else "; OVER, report-only")
             res.append((name, ok, detail))
         else:
             ref = os.path.join(REFDIR, name + ".png")

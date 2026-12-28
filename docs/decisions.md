@@ -341,8 +341,14 @@ A decision changes only by a new decision: add the new one here with its date, a
   the maintainer's pick from the measured options; smoke.py stays as it is until then. *Why:* 05-shop-left
   (0.211 against 0.20) and 13-movements (0.055 against 0.05) each failed once on the clang-cl exe; a threshold
   raised without knowing the cause would hide a real difference. *Status:* measured (endings1: both timing, the
-  day/night's phase and a key lost in a menu change, not the clang-cl build); the change is open.
+  day/night's phase and a key lost in a menu change, not the clang-cl build); changed as below.
   [clang.md](clang.md) ("The smoke route's two flaky checkpoints").
+- **2026-12-28: 05-shop-left has its own colour maximum, 0.25** (`COLOUR_MAX_AT` in tools/smoke.py; every other
+  scene checkpoint keeps 0.20), and the route pauses before and after its Down in the pause menu before
+  13-movements (Escape, 2 s, Down, 1 s, Return, 2 s). *Why:* 05 is shot at the end of the hub's fade into dawn, and a
+  game clock slowed by load puts it in the night (0.200-0.221); 0.25 still fails a frame with no 3D (0.43) and day
+  against sunset (0.35). 13's one failure was the Actions page, a lost key; the pause menu stops the day/night clock,
+  so the 2 s added move no scene shot. *Status:* built.
 - **2026-12-28: the Intro, the Outro and the Credits are play-tested on the port builds,** against the MSVC exe under
   Wine, each the game's own way where a test can (the boot, Extras) and with `--level` where it can't (the Outro, which
   the shipped game plays only after Vezon at 100%). *Why:* they were the only levels of the list nothing had tried,
