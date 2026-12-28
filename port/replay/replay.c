@@ -50,7 +50,11 @@ static int bh_snprintf(char *buf, size_t cap, const char *fmt, ...) {
 const char bh_replay_null_file[] = "NUL";
 #else
 #include <unistd.h>
+#if defined(__x86_64__)
+#define BH_REPLAY_BUILD "clang x86_64-linux-gnu"
+#else
 #define BH_REPLAY_BUILD "clang i686-linux-gnu"
+#endif
 const char bh_replay_null_file[] = "/dev/null";
 #endif
 

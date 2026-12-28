@@ -24,5 +24,12 @@ struct EllipseGeom : GjkConvex, DynoMem<SphereGeom> {
     virtual VuVec SupportPoint(VuVec &v);
     virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
 };
+DYNO_SIZE32(EllipseGeom, 0x30);
+/* Its pool `new` and `delete` are SphereGeom's, so where pointers are 8 bytes they count SphereGeom's i686 size
+ * (Memory.h): the same 16-byte class as its own. */
+typedef char
+    DynoClass32Check_EllipseGeom[(DynoSize32<EllipseGeom>::value - 1) / 16 == (DynoSize32<SphereGeom>::value - 1) / 16
+                                     ? 1
+                                     : -1];
 
 #endif

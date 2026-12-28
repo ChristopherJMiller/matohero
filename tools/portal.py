@@ -19,8 +19,9 @@ BGProc (TheDownloadManager->BGProc, the pointer the race leaves stale) is read a
 under Wine with tools/winpeek (ReadProcessMemory through the session's wineserver, no debugger; the addresses
 are the original's, or from the exe's map file: build/Bionicle.map, build-clang/Bionicle.map), on Linux from
 /proc/PID/mem (this tool makes itself the session's subreaper, so the game is its descendant and Yama allows
-the read; addresses from build-linux/bionicle.map, plus the load address of a PIE build). Stuck means BGProc
-non-NULL with BGAction 0 (and the loader's bg_active NULL where it is known) in 3 samples running: the next
+the read; addresses from build-linux/bionicle.map, plus the load address of a PIE build; not on an x86_64 exe,
+build-linux64/bionicle, whose fields are elsewhere: its entries are not checked for a stale BGProc). Stuck means
+BGProc non-NULL with BGAction 0 (and the loader's bg_active NULL where it is known) in 3 samples running: the next
 level change would hang. When it is stuck before the portal the tool says so and restarts the session instead
 of entering (the workaround for the original; the port builds have the fix, docs/linux.md 1.20); --enter-stuck
 enters anyway.
@@ -441,8 +442,22 @@ def start(e):
     return t_last
 
 
+def elf64(path):
+    """An x86_64 exe (ELFCLASS64): the 64-bit build (docs/64bit.md), where TheDownloadManager's fields are not at
+    BGPROC_OFF and BGACTION_OFF (cl's offsets) and its pointers are 8 bytes."""
+    try:
+        with open(path, "rb") as f:
+            h = f.read(5)
+        return h[:4] == b"\x7fELF" and h[4] == 2
+    except (OSError, TypeError):
+        return False
+
+
 def start_reader(e, s):
     a = e.a
+    if a.linux and elf64(s.get("exe")):
+        e.log("BGProc: not read (an x86_64 exe: the offsets are the 32-bit builds')")
+        return
     addrs, where = addrs_for(e, s.get("exe"))
     if not addrs:
         e.log("BGProc: not read (%s)" % where)

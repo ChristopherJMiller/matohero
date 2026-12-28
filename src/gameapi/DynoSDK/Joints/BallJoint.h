@@ -22,5 +22,6 @@ struct BallJoint : Joint, DynoMem<BallJoint> {
     virtual void AddConstraints(Constraint *C);
     virtual void GetLamdas(Constraint *C);
 };
+DYNO_SIZE32(BallJoint, 0x80);
 
 #endif

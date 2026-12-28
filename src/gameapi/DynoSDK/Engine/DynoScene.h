@@ -35,6 +35,7 @@ struct Platform : ListNode<Platform>, DynoMem<Platform> {
 
     Platform(dynoPlatform &P, NUGSCN *Gscene, bool Debug);
 };
+DYNO_SIZE32(Platform, 0xc);
 
 /* gameapi/DynoSDK/Engine/DynoScene.cpp: the physics scene. PS2 names; the PC layout has no
  * vtable and no padding after the empty DynoMem base, and the members are public here. */
@@ -50,6 +51,7 @@ struct Pair {
         return G0 < p.G0 || (G0 == p.G0 && G1 < p.G1);
     }
 };
+DYNO_SIZE32(Pair, 0xc);
 
 struct DynoScene : DynoMem<DynoScene> {
     int NumBodies;
@@ -121,6 +123,7 @@ struct DynoScene : DynoMem<DynoScene> {
     void RenderIslands();
     void RenderInstances();
 };
+DYNO_SIZE32(DynoScene, 0x224);
 
 /* The Agent constructor, inline everywhere: the shape with the lower type comes first. */
 __inline Agent::Agent(Geom *a, Geom *b) {

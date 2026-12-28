@@ -17,7 +17,8 @@ void EndPointList::Alloc(short axis, short numPoints) {
     Axis = axis;
     MaxPoints = numPoints;
     NumPoints = 0;
-    Points = (EndPoint *)Memory::AllocLarge(numPoints * sizeof(EndPoint));
+    Points = (EndPoint *)Memory::AllocLarge(numPoints * sizeof(EndPoint)
+                                                DYNO_SIZE32_OF(numPoints * DynoSize32<EndPoint>::value));
 }
 
 // FUNCTION: BIONICLE 0x5af840

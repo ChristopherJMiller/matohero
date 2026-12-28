@@ -70,6 +70,19 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-28: the Dyno solver's room for constraints on x86_64 is i686's.** The Dyno pool stays twice cl's 0x2a800
+  bytes there (its records hold pointers), but the room `Island::Evolve` gives the solver, which bounds the contacts
+  `Agent::AddConstraints` keeps, is capped at the room i686 would leave: the pool also counts what it would hold
+  where pointers are 4 bytes (each record's i686 size, `DYNO_SIZE32`, checked where pointers are 4 bytes, and the
+  length of each of i686's free lists). *Why:* with the larger pool's room (930 constraints once Water1 is loaded,
+  against i686's 390) physics would keep contacts that i686 drops. *Status:* built (s64n). [64bit.md](64bit.md) 5,
+  step 12.
+- **2026-12-28: the AI system's buffer is twice cl's 0x20000 bytes on x86_64** (gameai.cpp): Stronghold2's and
+  Jungle3's AI took 137,232 and 136,656 bytes there (124,652 and 123,536 on i686), past 0x20000. *Status:* accepted
+  (built by s64n). [64bit.md](64bit.md) 5, step 12.
+- **2026-12-28: the heap's block header is 48 bytes on x86_64** (`MEMBLK_HEAD`, numem.h: 40 and 8 of padding), so a
+  block's data stays on 16 bytes as with i686's 32-byte header; the hub's AI pak at the end of the big buffer needs
+  it. *Status:* accepted (built by s64n). [64bit.md](64bit.md) 5, step 12.
 - **2026-12-28: sizes written for 4-byte pointers are swept as a class.** Every allocation, pool, clear, copy, carve,
   stride or file read whose size is a literal (a cl struct size, `n * 0x..`) or `sizeof(int)` and kin, where the
   record or array holds pointers, becomes `sizeof(T)` (or the member's offset), the same constant under cl, with a
@@ -408,3 +421,7 @@ A decision changes only by a new decision: add the new one here with its date, a
   into the exe, which notices to ship, and how the sources are offered. [release.md](release.md) section 6.
 - **The plugin SDK's licence,** and the template's and the examples' (above).
 - **When the MSVC gate relaxes** (above): asked when a change needs it.
+- **The Dyno pool's start in the clang builds:** on 16 bytes as the exe's (0x670020), or where the link puts it (now
+  4 bytes short of 16 on i686 and in the clang-cl exe, so their solver room is one constraint less than the exe's
+  whenever the pool's use is a multiple of 160 bytes, as in the hub; x86_64's room follows the exe's).
+  [64bit.md](64bit.md) 5, step 12, item 5.

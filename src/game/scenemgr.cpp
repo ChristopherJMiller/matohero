@@ -473,11 +473,18 @@ void SceneManager::ProcessBodies() {
 // TEMPLATE: BIONICLE 0x49ffe0
 // DynoMem<DynoScene>::operator delete
 
-/* The Dyno SDK's pool (0x2a800 bytes) and the two bump pointers handed to Memory::Initialise. */
+/* The Dyno SDK's pool (0x2a800 bytes) and the two bump pointers handed to Memory::Initialise. Its bodies, shapes,
+ * colliders and pairs hold pointers, so where pointers are 8 bytes the same scene needs more room; Memory's bump
+ * allocator has no end check, and past the end it carved PoolBegin itself (docs/64bit.md step 12). */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define BH_DYNO_POOL_BYTES (DYNO_POOL32_BYTES * 2)
+#else
+#define BH_DYNO_POOL_BYTES 0x2a800
+#endif
 // GLOBAL: BIONICLE 0x670018
 static DynoVariPtr PoolEnd;
 // GLOBAL: BIONICLE 0x670020
-static char PhysicsPool[0x2a800];
+static char PhysicsPool[BH_DYNO_POOL_BYTES];
 // GLOBAL: BIONICLE 0x69a824
 static DynoVariPtr PoolBegin;
 

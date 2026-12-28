@@ -13,6 +13,7 @@ struct Encounter {
     Collider *C1;
     int Type; /* 0: the boxes began to overlap, 1: they stopped */
 };
+DYNO_SIZE32(Encounter, 0xc);
 
 struct BroadPhase : DynoMem<BroadPhase> {
     int NumColliders;
@@ -29,5 +30,6 @@ struct BroadPhase : DynoMem<BroadPhase> {
     int AABBCastColliders2D(DynoRay &Ray, VuVec &Extents, Collider **List, int MaxColliders);
     bool Overlap(int Axis, Collider *A, Collider *B);
 };
+DYNO_SIZE32(BroadPhase, 0x38);
 
 #endif

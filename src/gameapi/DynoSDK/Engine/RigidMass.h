@@ -43,6 +43,7 @@ struct RigidMass : DynoMem<RigidMass> {
     void CalculateWorldInertia(VuMtx &WorldInertia);
     void BodgeVelocities(VuMtx &OldT, VuMtx &NewT, float invdt);
 };
+DYNO_SIZE32(RigidMass, 0xa0);
 
 /* Shifts an inertia tensor to a centre of mass offset by `Offset` (the parallel axis
  * theorem; 0x5ab540, name ours). */

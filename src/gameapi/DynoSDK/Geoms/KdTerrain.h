@@ -88,5 +88,6 @@ struct KdTerrain : Geom, DynoMem<KdTerrain> {
     bool EllipseCast(DynoRay &ray, RayResult &Result, int NumTris, DynoTri *TriList, RayFlags Flags);
     bool BionicleCast(DynoRay &ray, RayResult &Result, int NumTris, DynoTri *TriList, RayFlags Flags);
 };
+DYNO_SIZE32(KdTerrain, 0x80);
 
 #endif

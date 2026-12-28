@@ -25,6 +25,7 @@ struct EndPoint {
         return Pos < o.Pos || (Pos == o.Pos && Type < o.Type);
     }
 };
+DYNO_SIZE32(EndPoint, 0xc);
 
 struct EndPointList {
     short Axis;

@@ -36,5 +36,6 @@ struct CapsuleGeom : GjkConvex, DynoMem<CapsuleGeom> {
     virtual VuVec SupportPoint(VuVec &v);
     virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
 };
+DYNO_SIZE32(CapsuleGeom, 0x34);
 
 #endif

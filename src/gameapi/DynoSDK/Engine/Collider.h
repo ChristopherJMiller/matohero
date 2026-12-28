@@ -18,5 +18,6 @@ struct Collider : DynoMem<Collider> {
     void GetMinMax(VuVec &Min, VuVec &Max);
     void Render();
 };
+DYNO_SIZE32(Collider, 0x18);
 
 #endif

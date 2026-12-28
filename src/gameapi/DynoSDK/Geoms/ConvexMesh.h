@@ -36,5 +36,6 @@ struct ConvexMesh : GjkConvex, DynoMem<ConvexMesh> {
     virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
     virtual void GetPosition(VuVec &Pos);
 };
+DYNO_SIZE32(ConvexMesh, 0x60);
 
 #endif

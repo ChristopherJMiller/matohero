@@ -25,5 +25,6 @@ struct SpecialObj : DynoMem<SpecialObj> {
     void Render(VuMtx &Transform);
     void Render();
 };
+DYNO_SIZE32(SpecialObj, 0x28);
 
 #endif

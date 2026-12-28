@@ -23,7 +23,7 @@ template <class T> struct NuSet {
     void Alloc(unsigned short maxitems) {
         NumItems = 0;
         MaxItems = maxitems;
-        Data = (T *)Memory::AllocLarge(maxitems * sizeof(T));
+        Data = (T *)Memory::AllocLarge(maxitems * sizeof(T) DYNO_SIZE32_OF(maxitems * DynoSize32<T>::value));
     }
     void Erase(int Index) {
         memmove(&Data[Index], &Data[Index + 1], (NumItems - Index) * sizeof(T));

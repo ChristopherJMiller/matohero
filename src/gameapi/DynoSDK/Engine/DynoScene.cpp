@@ -227,7 +227,10 @@ template <> void NuSet<Pair>::Erase(Pair &Item) {
 }
 
 // FUNCTION: BIONICLE 0x598cb0
-void *Memory::AllocLarge(size_t size) {
+void *Memory::AllocLarge(size_t size DYNO_SIZE32_ARG) {
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+    CarveBytes32(size32);
+#endif
     DynoLargeBlock *Best = 0;
     DynoLargeBlock *BestPrevious = 0;
     DynoLargeBlock *Previous = 0;

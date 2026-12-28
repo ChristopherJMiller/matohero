@@ -346,11 +346,11 @@ void DownloadManager::ProcessEvenWhenPaused(gamepad_s *GamePad, NUPAD **Pad) {
              * NULL stand. BH_NO_BGPROC_FIX (a scratch build's -D) leaves the original's order, for
              * the race test (port/shim/sync.c's BH_TEST_SETEVENT_WAIT, wine2). */
             BGProc = (bgprocinfo_s *)&BGInfo;
-            if (bgPostRequest((void (*)())BGDo, (void (*)())BGAck, &BGInfo, 0x10) == NULL) {
+            if (bgPostRequest((void (*)())BGDo, (void (*)())BGAck, &BGInfo, sizeof(DOWNLOADINFO)) == NULL) {
                 BGProc = NULL; /* the list was full: nothing queued, retried next frame as before */
             }
 #else
-            BGProc = bgPostRequest((void (*)())BGDo, (void (*)())BGAck, &BGInfo, 0x10);
+            BGProc = bgPostRequest((void (*)())BGDo, (void (*)())BGAck, &BGInfo, sizeof(DOWNLOADINFO));
 #endif
         } else {
             bgProcAbortAll();

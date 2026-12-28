@@ -71,7 +71,13 @@ extern SplineEditor theSplineEditor;
  * eleventh virtual, Activate. */
 class GUIWindow {
 public:
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+    /* where pointers are 8 bytes the real class has `active` at 0xa0, not 0x58: after the vtable pointer come
+     * GUINamed's links and name, six styles, the child list and three window pointers (docs/64bit.md step 12) */
+    char pad[0x98];
+#else
     char pad[0x54];
+#endif
     unsigned short active : 1;
 
 #if defined(_MSC_VER)

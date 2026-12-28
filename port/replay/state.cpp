@@ -5,6 +5,7 @@
  * bh_replay_state only reads: no game function is called that changes anything (GetPos is an inline accessor,
  * GetName a virtual getter), so a frame with the state line is the same frame without it. */
 extern "C" {
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -199,6 +200,10 @@ void bh_replay_seed_generators(unsigned int seed) {
  * each ability target's position in camera space with the two ratios FindBestTarget compares against its width
  * and height checks, the ability target the player has (its position, and its puzzle segment's flags), and the
  * construction prompt's state (help.cpp's Help::Process). */
+/* TargetInfo's flag word (Lockable ... ContactDamage, AbilityTarget its 0x200), the word after Max: 0x24 where
+ * pointers are 4 bytes, 0x30 on x86_64 (docs/64bit.md step 12). */
+#define TARGET_FLAGS(t) (*(unsigned int *)((char *)(t) + offsetof(TargetInfo, Max) + sizeof((t)->Max)))
+
 void bh_replay_debug(char *out, int cap) {
     FPSPlayer *pl = DAT_00652cbc;
     TargetManager *tm = TheTargetManager;
@@ -239,14 +244,14 @@ void bh_replay_debug(char *out, int cap) {
             if (t != NULL && t->Mtx != NULL) {
                 tl.bytes(&t->Mtx->m[3][0], 12);
             }
-            tl.u32(t != NULL ? *(unsigned int *)((char *)t + 0x24) : 0);
+            tl.u32(t != NULL ? TARGET_FLAGS(t) : 0);
         }
         n += snprintf(out + n, cap - n, " tl=%d:%08x", nt, tl.h);
         for (i = 0, k = 0; i < nt && i < 128 && k < 8 && n < cap; i++) {
             TargetInfo *t = tm->Targets[list][i];
             VuVec local;
 
-            if (t == NULL || t->Mtx == NULL || (*(unsigned int *)((char *)t + 0x24) & 0x200) == 0) {
+            if (t == NULL || t->Mtx == NULL || (TARGET_FLAGS(t) & 0x200) == 0) {
                 continue;
             }
             NuVecInvMtxTransform((NUVEC *)&local, (NUVEC *)&t->Mtx->m[3][0], (NUMTX *)&pl->UseCamMtx);

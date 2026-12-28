@@ -339,8 +339,9 @@ tools/portal.py --linux --after-lit 40 ...      # then 40 s of shots: the level'
 - **`BGProc`:** under Wine through tools/winpeek (`build/winpeek/peek.exe`, this tree's or the main one's:
   `tools/winpeek/build.sh`), with the original's addresses or the exe's map file (playgame copies it beside the
   exe: build/Bionicle.map, build-clang/Bionicle.map); on Linux from `/proc/PID/mem` with build-linux/bionicle.map's
-  addresses plus the exe's load address (the build is PIE since s64c; added by portal1) (no debugger, no port
-  change: the tool makes itself a child subreaper, `PR_SET_CHILD_SUBREAPER`, so
+  addresses plus the exe's load address (the build is PIE since s64c; added by portal1); not on an x86_64 exe
+  (`--exe build-linux64/bionicle`, s64n: the offsets are the 32-bit builds', so those entries go unchecked) (no
+  debugger, no port change: the tool makes itself a child subreaper, `PR_SET_CHILD_SUBREAPER`, so
   the supervisor that `playgame start` leaves behind is reparented to it and the game is its descendant, which
   Yama's `ptrace_scope` 1 allows). Also `BGRequestsPosted` (downloads posted). Stuck is wine1's definition: `BGProc`
   non-NULL with `BGAction` 0 and the loader's `bg_active` NULL (where the map has it; the MSVC map lacks statics)

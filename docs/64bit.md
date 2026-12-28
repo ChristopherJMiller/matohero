@@ -748,8 +748,14 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
 7. **New game to the hub**, then the smoke route on x86_64 against the same references (the
    checkpoints already tolerate the differences between our builds). **Done** (s64l, step 10 below): New Game reaches the hub after three fixes (a raw
    offset scan64 missed, the memory pools' element sizes, the particle chunks' DMA chain), and the smoke route
-   passes, 18 of 18.
-8. **The rest**: a check that x86_64 saves are byte-identical (3.6), the plugin ABI's x86_64
+   passes, 18 of 18. **Continued** (s64n, step 12 below): Piraka Bluff plays, its fights too, also in the
+   AddressSanitizer build, after five fixes (the Dyno pool's size, two sizes written for 4-byte pointers, the heap
+   blocks' 16-byte alignment that the hub's AI pak needs, a stand-in class's field offset); the other 24 levels load
+   and play a short route after a sixth (the AI system's buffer); the saves are byte-identical (item 8); the three
+   reference replays are identical to i686's after a seventh (a target's flag read at cl's offset); the solver's room
+   for contacts is i686's.
+8. **The rest**: a check that x86_64 saves are byte-identical (3.6; **done**, s64n, step 12 below: the same bytes
+   as i686's at New Game and at a level's end, and each build loads the other's), the plugin ABI's x86_64
    table, the editor (src/gameapi/edlevel, edtools and editor.cpp hold 136 of the lines; if it is
    unreachable in the shipped game it can wait, not checked).
 
@@ -850,6 +856,9 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 11b, the 21 sizes by `sizeof` or the member's offset (size32-port 21 to 0) | s64m | 39 | 39 | 20 | 6 + 36 | 0 |
 | 11c, the x86_64 title check (tools/title_linux.py; verify_merge's `title64`) | s64m | 39 | 39 | 20 | 6 + 36 | 0 |
 | 11d, the scenes' and objects' load-time locks checked in the port builds | s64m | 39 | 39 | 20 | 6 + 36 | 0 |
+| 12a, a level on x86_64: the Dyno pool's size, a puzzle reference's children and the background request's copy by `sizeof`, the heap blocks on 16 bytes, the construction prompt's window, the AI system's buffer, a held target's flag by member | s64n | 39 | 39 | 20 | 6 + 36 | 0 |
+| 12b, the saves against i686's; the reference replays on x86_64 and the debug line's target flags by member | s64n | 39 | 39 | 20 | 6 + 36 | 0 |
+| 12c, the Dyno solver's room as i686's on x86_64 (the pool counts i686's carves by each record's i686 size) | s64n | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -2370,6 +2379,182 @@ Next for x86_64 (section 5, items 7 and 8): a level beyond the hub with the Addr
 sizes scan64 can't see (a size computed into a variable of another name, a copy loop in ints over a record with
 pointers, a buffer declared with a literal extent that holds records); the saves' byte check (3.6).
 
+**Step 12, a level on x86_64, the saves and the replays** (s64n, 2026-12-28; the maintainer's decisions of that day:
+Piraka Bluff on x86_64, with the AddressSanitizer build, each stop fixed at its cause; then the other levels as time
+allows; the saves byte for byte against i686's, each loading the other's; the reference replays on x86_64, how far
+each matches i686 and why it stops).
+
+1. **To Piraka Bluff and through it.** `tools/playgame run --linux --level Water1 --cheats invincible --route FILE`
+   (a route of shots, walks, turns and fire: the level's fights) on the x86_64 exe, each stop under gdb (section 7,
+   step 8); then the hub1 replay (4 below) for what a crash doesn't show. Five causes, each fixed in its own commit:
+   - **The Dyno pool.** 4 s into the load, a fault in `BroadPhase::AddCollider` (a collider pointer from the list
+     was garbage). The Dyno SDK carves its scenes, bodies, shapes, colliders and broad-phase pairs, all with
+     pointers, from `PhysicsPool` (scenemgr.cpp, 0x2a800 = 174,080 bytes) with a bump allocator that has no end
+     check; past the end it carved `PoolBegin`, the static after the pool, and the collider list over it. Measured
+     from the bump pointer (`Memory_MemPool`, read from /proc/PID/mem every half second through the load and the
+     fights), Piraka Bluff's scene takes 111,620 bytes on i686 and 184,352 on x86_64 (a `RigidBody` is 96 bytes on
+     i686 and 128 on x86_64, a `Collider` 24 and 32, a `Constraint` 160 and 176). **Fixed:** the pool is twice the
+     size where pointers are 8 bytes (`BH_DYNO_POOL_BYTES`; 0x2a800 under cl and on i686). Each frame's solver
+     takes the pool's free room for its constraints (Island.cpp: `MaxConstraints` is the room over
+     `sizeof(Constraint)`, and an agent stops adding contacts 5 short of it): after the level's load that is 390 on
+     i686 and 930 on x86_64, so x86_64 would keep contacts that i686 drops; it takes i686's room since (5 below).
+   - **A puzzle reference's children.** In `LevelManager::RenderPuzzle` a child of a puzzle reference read
+     0xcdcdcdcdcdcdcdcd. `xPuzzleReference` (lev.cpp) carved 0xc8 bytes for `PUZZLESFROMREF`, 50 `PUZZLE`
+     pointers: 400 bytes on x86_64, so children 25 to 49 lay in the next carve. **Fixed:** `sizeof(PUZZLESFROMREF)`
+     (0xc8 under cl). One of the sizes written for 4-byte pointers, step 11's class: s64m found the same line,
+     and the merge keeps one fix (theirs adds the size check).
+   - **The background request's parameters.** 6 s in, a write through a NULL slot in `RadarMap::BGLoadMapSegment`
+     on the background thread. `DownloadManager` posted its request with `bgPostRequest(..., &BGInfo, 0x10)`, which
+     copies 16 bytes; `DOWNLOADINFO` (a function pointer, an int and two pointer-sized parameters) is 32 bytes on
+     x86_64, so `BGParamB`, the radar map's slot, arrived as 0. **Fixed:** `sizeof(DOWNLOADINFO)` in both branches
+     (0x10 under cl). The same class as the puzzle's (`bgPostRequest` isn't among the calls whose size argument
+     step 11's scan64 `size32` reads).
+   - **The hub's AI.** hub1's first difference on x86_64 (frame 2654): no creature in the hub where i686 has one.
+     The hub's AI system had loaded nothing (`ncreatures` 0). `AISysLoad` (aisys.c) loads the level's `ai.pak` at
+     the end of the big buffer, `(size + 0x10) & ~0xf` bytes below it, and `NuFilePakLoadKey` aligns that address
+     up to 16, so a pak fits only if the buffer's end is on 16 bytes (or its size's remainder by 16 is 8 or less).
+     The big buffer comes from `NuMemAllocFn`, whose data follows a `MEMBLK_HEAD` debug header: 32 bytes on i686, which
+     keeps malloc's 16-byte alignment (the end at 0x...030), 40 on x86_64 (the end at 0x...038). The hub's
+     44,620-byte pak met 44,616 bytes, its load failed, and the hub's `.ai2`, which is only in the pak, wasn't
+     found: no paths, locators or creatures. **Fixed:** 8 bytes of padding in `MEMBLK_HEAD` where pointers are 8
+     bytes, so every heap block's data is on 16 bytes, as on i686.
+   - **The construction prompt's window.** hub1's next difference (frames 7859, 9005, 9073-9074, in Piraka Bluff):
+     only the state line's `gui`; with `BH_REPLAY_GUI=1` on both builds, the construction prompt
+     `Tooltip_ConstractToa` closed one or two frames later on x86_64 each of the three times it showed. Its flash
+     (`AlternateFlashGuiWindows`, support.cpp) reads the window through a stand-in class (guimaker.h can't be
+     included there) with `active` after `char pad[0x54]`: 0x58 on cl and i686, but 0x5c on x86_64, where the real
+     class has it at 0xa0 (gdb on the x86_64 exe: `previous` at 0x98). So the flash read a bit of the child list
+     for `active`. **Fixed:** `pad[0x98]` where pointers are 8 bytes. (docs/replay.md's replay2 found the same
+     helper's vtable slot one off on i686; this is its field.)
+
+   With the five, **Piraka Bluff plays on x86_64**: the level route (286 s: the opening, the HUD and the radar,
+   the crabs' and the lasers' fights, a hint, the pause menu, Quit to the hub's portal room) with no crash line;
+   the hub's portal (`tools/portal.py --linux --exe build-linux64/bionicle --after-lit 60`: the walk from the
+   spawn, the shot into Piraka Bluff's portal, the level lit 23 s later and its opening cut-scene filmed); and the
+   AddressSanitizer build (the first four fixes; the fifth changes a read only) through the same level route for
+   285 s, the score from 700 to 3070: no error, only five new[]/delete mismatches, the shader compiler's three at
+   the boot (`ShaderCompilerBufferAllocator`) and `PCDISPLAY::Shutdown`'s two at the exit (d3dCalls.cpp), pairs
+   in the original's code that the i686 recipe (section 7, step 9) turns off with `alloc_dealloc_mismatch=0`. hub1,
+   which enters Piraka Bluff through the portal and plays its first part, replays identically to i686 (4 below).
+
+   The cl output is unchanged throughout (`tools/gate.py --same-exe --syntax64`: GATE PASS, exact 6293; syntax64
+   39 on 39) and no i686 object differs from main's (`objcopy --strip-debug` of all 592 compared: each fix is the
+   same constant under cl and on i686, or a seam's 4-byte branch).
+
+2. **The levels.** Each of the other 24 levels on its own (`playgame run --linux --level NAME --cheats
+   invincible`, no lock), with one route for all: ten shots 4 s apart from the load on (its intro cut-scene or
+   the level), then walks, turns and fire with five more shots; a level passes when the route ends with the game
+   running, every shot drawn (checked on a montage) and no crash line in its log.
+
+   | Levels | x86_64 |
+   |---|---|
+   | Volcano1-4, Water2-4, Stronghold1, 3 and 4, BigBad, Mountain1-4, Jungle1, 2 and 4, Desert1-3 | pass |
+   | Stronghold2, Jungle3 | SIGSEGV 12 s into the load (the AI buffer, below); with its fix, pass |
+   | Desert4 | pass (its first run lost the race for a display with the run started beside it, `SDL_Init: No available video device`; run again alone) |
+
+   - **The AI system's buffer.** Both crashes were in `AISysLoadPakFile` (aisys.c), the first creature's name
+     read to address 0: the creatures' carve had returned NULL. A level's AI (its paths, areas, locators,
+     creatures and anti-nodes, records with pointers) is carved from a buffer of 0x20000 bytes
+     (`GameAI::LoadLevelData`) with no check but that NULL; an `AICREATURE` is 164 bytes on i686 and 192 on
+     x86_64. Measured with gdb after the load: Stronghold2's AI takes 124,652 bytes on i686 and 137,232 on
+     x86_64, Jungle3's 123,536 and 136,656 (Piraka Bluff's 100,232 on x86_64 fits). **Fixed:** the buffer is
+     twice the size where pointers are 8 bytes (`BH_AI_BUFFER_BYTES`; 0x20000 under cl and on i686), from the
+     65 MB level buffer.
+
+3. **The saves.** Each build with saves allowed in a folder of its own (`playgame start --linux --saves DIR`, or
+   `playgame run --linux --saves DIR` driven by a script while the Linux lock was taken; every key on a save screen
+   only after a screenshot showed that screen), both builds at the same two points:
+
+   | save | i686 | x86_64 |
+   |---|---|---|
+   | New Game: the save screen's SLOT 1, Confirm Save? Yes | `savegame.bin` 4100 bytes, `code.bin` 4 | the same bytes, both files |
+   | Piraka Bluff finished (`--level Water1 --cheats finish,saves`), then the hub's Save Game screen, SLOT 1, Yes | 4100 and 4 bytes (11 bytes of `savegame.bin` differ from the New Game save) | the same bytes, both files |
+
+   So the saves are byte-identical, as 3.6 expected (the save is a stream of 4-byte fields, with no pointer in
+   it). Each build then loaded a copy of the other's level-end save: the Load Game screen showed SLOT 1 as
+   "Completed: 1%", Confirm Load? Yes, the autosave note, the hub, and the pause menu's "Game Progress : 1%".
+   Loading left the save files as they were.
+
+   No tool is added for this: the check is a one-off (the format gives byte identity by construction), and a
+   script that drives it needs screen templates of the level-end save screen and of a used slot, which can't be
+   committed (they are the game's pictures), so it lives in the worker's scratch folder.
+
+4. **The replays.** The three reference replays on the x86_64 exe (`tools/replay.py play --linux --run --exe
+   build-linux64/bionicle --after -1`), each state line compared with the i686 build's (both build lines now
+   name their target: replay.c's `BH_REPLAY_BUILD` says `clang x86_64-linux-gnu` on x86_64):
+
+   | Replay | x86_64 against i686 | On the way |
+   |---|---|---|
+   | hub1 (9142 frames) | **identical** to the end | at first the Dyno pool's crash entering Piraka Bluff (frame 6505); then the hub's creature missing from 2654 (the AI pak); then the construction prompt's `gui` at 7859, 9005 and 9073-9074 |
+   | whub2 (21870 frames) | **identical** to the end | (first run with the five fixes: identical through 17513 frames, then replay.py's 30-minute session ended under load; `--timeout 90`) |
+   | pad1 (5859 frames) | **identical** to the end | identical to frame 4767 with each fix above; then a target let go (below) |
+
+   (hub1 and whub2 ran on the exe with every fix but the last, pad1's `TARGET_GONE`, which changes one read;
+   pad1 on the exe with all of them.)
+
+   After the merge of main's step 11 the three part on x86_64 at Piraka Bluff's entry (hub1 at frame 6509, pad1
+   at 3889, whub2 at 20072: a GUI window that i686 opens there), the merged exe without item 5's cap too: a
+   reference segment's cutscene carve, which step 11 sized by member up to `CurOwner[4]` (0x50 of x86_64's 0x60
+   bytes), and `FindPuzzleCutscenes`' writes of `CurOwner[4]` and `[5]` past it clear the next cutscene instance's
+   links (s64o's finding; step 13 carves the whole record). With s64o's commit for it applied to this step's exe
+   (for the check, not in this branch) the three are identical to the end again.
+
+   - **The harness's debug line** (`BH_REPLAY_DEBUG`, port/replay/state.cpp) read a target's flag word (the
+     auto-aim list's hash `tl` and the ability targets `aN`) at 0x24 in `TargetInfo`, cl's offset; on x86_64 the
+     word is at 0x30, after three 8-byte pointers, so the two builds' debug lines parted at pad1's frame 1802 over
+     nothing. **Fixed:** the word after `Max` by `offsetof` (a macro, so the i686 object is the same: a static
+     function there changed clang's register allocation in the whole function); with it pad1's debug lines are
+     the same in both builds up to frame 4765.
+   - **pad1's frame 4768: a target let go.** The state line's first difference is the player's position at 4768;
+     the debug lines (harness fixed) are the same through 4765, then the player's terrain matrix differs at 4766,
+     its pitch at 4767. A gdb trace of every cast in frames 4765-4766 (`DynoScene`'s ray, sphere and Bionicle
+     casts and `TerrainCharacter::SimpleTerrCast`, each call's inputs and outputs) has the same calls with the
+     same results in both builds up to one ray cast that only x86_64 makes, from `TargetManager::FindBestTarget`
+     called by `FPSPlayer::ProcessTarget` (player.cpp: the target search when no target is held); i686 still
+     held the target it found a frame earlier. `ProcessTarget` lets a target go when `TARGET_GONE` says its
+     creature isn't targetable, and that macro read the creature's flag word at the raw offset 0xf20, cl's
+     place of `Flags2` (`Targetable` is its 0x4000); on x86_64 `Flags2` is further on, so the read took another
+     field and let the target go. **Fixed:** `((Creature *)...)->Flags2` (the same offset under cl and on i686;
+     no object differs). With it pad1 is identical to the end.
+   - **Not the cause** (ruled out on the way): floating point and the C library (a gdb trace of the main
+     thread's libm calls in frames 4764-4768: the game's `sinf`, `cosf` and `atan2f` take the same arguments and
+     give the same results in both builds until the frame after the parting; the results that differ are the port
+     mixer's `acos` and `pow`, port/mixer/mixer.c's 3D pan and millibel gain, double functions that i686's glibc
+     computes on the x87 at the 24-bit precision DXVK sets: sound, not game state), and the Dyno solver's
+     constraint room, then larger on x86_64 with this step's pool (`Agent::AddConstraints` is not called in pad1's
+     first 4770 frames in either build; i686's room since, 5 below). No difference in these replays is floating
+     point's.
+
+5. **The solver's room as i686's** (the maintainer's decision of 2026-12-28: the pool stays twice cl's, the contact
+   limit is i686's). **Built:** the pool also counts what it would hold where pointers are 4 bytes
+   (gameapi/DynoSDK/Toolkit/Memory.h, `Memory_Pool32`): i686's bump pointer, moved by each record's i686 size the way
+   `Alloc` (in 16-byte classes, off the class's free list when i686's has a block), `Alloc16` and `AllocLarge` move
+   it, from a start on 16 bytes (the exe's pool is at 0x670020), and the length of each of i686's free lists. Where
+   pointers are 8 bytes every carve takes the i686 size as a second argument (`DYNO_SIZE32_ARG`, `DYNO_SIZE32_OF`):
+   the pooled classes' `new` and `delete` (`DynoMem<T>`) the record's `DynoSize32<T>`, which each record's header
+   gives after the record with `DYNO_SIZE32(T, n)`, a size checked against `sizeof(T)` where pointers are 4 bytes (27
+   records: the scene, its bodies, masses, shapes, joints, colliders, islands, agents, materials, platforms and
+   special objects, the broad phase with its encounters, pairs and end points, the editor's rigid bodies,
+   `Constraint`); the large carves the count times it; a compound shape's child list 4 bytes a child; the
+   one-argument forms their own size (the contact builders' `Memory::Alloc(sizeof(ContactPoint2))`, 0x60 bytes in
+   both layouts, checked there; the arrays of vectors). `EllipseGeom`'s `new` and `delete` are `SphereGeom`'s, as in
+   the exe (the same 16-byte class, checked). `Island::Evolve` takes the lesser of its own room and i686's, `(0x2a800
+   - count) / 160` in i686's 32-bit arithmetic. The MSVC build and the i686 objects are the same (the sizes and their
+   checks are constants; the count, the second arguments and the cap are behind the seam).
+
+   Checked with a gdb script at `DynoScene::SolveConstraints`'s first instruction (the solver, just after
+   `Island::Evolve` sets the room), on both builds over the same replay, logging each new room: on i686 the bump
+   pointer from the pool's start rounded up to 16 bytes, on x86_64 the count. Over pad1 and hub1 (241 calls each, two
+   rooms each: the solver runs while a scene's bodies settle) the count is i686's byte for byte: 50,720 bytes in the
+   hub (pad1 from frame 1800, hub1 from 2652) and 111,616 in Piraka Bluff (from 3885 and 6505; the 111,620 of 1
+   above, read from the unrounded start). The rooms: 390 in both builds in Piraka Bluff (x86_64's own 930), but 771
+   on x86_64 against i686's 770 in the hub (x86_64's own 1433). That one is the pool's start: i686's static array
+   lies where its link puts it, now 12 bytes past 16 (0x...3c; the clang-cl exe's too, 0x3258fbc; x86_64's own pool
+   is on 16), so its first carve skips 4 bytes, and its room is one constraint less than the exe's whenever the bytes
+   used from the rounded start are a multiple of 160 (50,720 is 317 times 160). The count models the exe's start, the
+   one fixed point; i686's room is the exe's when its pool starts on 16 bytes too (a decision for the maintainer: it
+   changes the i686 object).
+
 ## 6. Risks
 
 - **What the compiler can't see.** Pointers kept in `int` without a cast (memcpy, VARIPTR,
@@ -2484,6 +2669,25 @@ ninja -C DIR/build-linux64 -j2
 tools/smoke_linux.py --exe build-linux64/bionicle --wait
 # Step 11: the x86_64 title drawn and not black (about 15 s; tools/verify_merge.py's title64 runs it):
 tools/title_linux.py --exe build-linux64/bionicle --wait
+# Step 12: a level on x86_64 (no lock; ROUTE a playgame route of shots, walks, turns and fire), and the
+# AddressSanitizer exe through it (built as in step 9 and copied to a folder of its own named build-linux64, beside
+# a build/deps64 link, so playgame finds the x86_64 libraries; the new[]/delete mismatches it reports, the shader
+# compiler's at the boot and the display's at the exit, are the original's code):
+tools/playgame run --linux --exe build-linux64/bionicle --level Water1 --cheats invincible --route ROUTE --timeout 420
+ASAN_OPTIONS=halt_on_error=0:detect_leaks=0:log_path=FILE tools/playgame run --linux \
+    --exe DIR/build-linux64/bionicle --level Water1 --cheats invincible --route ROUTE --timeout 420
+# Step 12: the Dyno pool's use: a script that starts `playgame run`, makes itself the subreaper
+# (prctl(PR_SET_CHILD_SUBREAPER)) and reads Memory_MemPool's target from /proc/PID/mem every half second (nm's
+# address plus the PIE's load address from /proc/PID/maps)
+# Step 12: the solver's room against i686's: a gdb Python breakpoint at DynoScene::SolveConstraints's first
+# instruction (its address from gdb.lookup_global_symbol, set once main is reached: the exe is position-independent)
+# that logs the frame ('replay.c'::frame), the scene's MaxConstraints and Memory_MemPool->addr less the pool's start
+# rounded up to 16 ('scenemgr.cpp'::PhysicsPool) on i686, Memory_Pool32.addr on x86_64, each time they change, run
+# in both builds over the same replay (the exe given to playgame run is a script that starts gdb on it)
+# Step 12: the reference replays on x86_64 (--after -1 plays on past a first difference; BH_REPLAY_GUI=1 names the
+# GUI windows in the log when they change, BH_REPLAY_DEBUG=1 adds the debug fields; compare two logs with
+# tools/replay.py compare):
+tools/replay.py play --linux --run --exe build-linux64/bionicle --after -1 --log LOG tests/replays/hub1.bhr.xz
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

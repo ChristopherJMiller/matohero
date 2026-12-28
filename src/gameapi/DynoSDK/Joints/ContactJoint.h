@@ -24,5 +24,6 @@ struct ContactJoint : ListNode<ContactJoint>, DynoMem<ContactJoint> {
     void Update(VuVec &P, VuVec &N, float Depth);
     int AddConstraints(Constraint *C);
 };
+DYNO_SIZE32(ContactJoint, 0x40);
 
 #endif

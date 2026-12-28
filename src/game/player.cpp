@@ -4338,8 +4338,10 @@ struct Vec4Copy {
     int a, b, c, d;
 };
 #define TI(x) ((TargetInfo *)(x))
-/* A creature target whose creature isn't targetable (any more) is let go. */
-#define TARGET_GONE(Id) (Id != 0 && TI(Id)->Creature && TI(Id)->DamageFnDataParent != 0 && (*(unsigned int *)((char *)TI(Id)->DamageFnDataParent + 0xf20) & 0x4000) == 0)
+/* A creature target whose creature isn't targetable (any more) is let go: the creature's Targetable bit, 0x4000 of
+ * its first flag word (Flags2, 0xf20 where pointers are 4 bytes; read at that raw offset on x86_64 it was another
+ * field, and the target was let go: docs/64bit.md step 12). */
+#define TARGET_GONE(Id) (Id != 0 && TI(Id)->Creature && TI(Id)->DamageFnDataParent != 0 && (((Creature *)TI(Id)->DamageFnDataParent)->Flags2 & 0x4000) == 0)
 
 // FUNCTION: BIONICLE 0x490ae0
 void FPSPlayer::ProcessTarget(gamepad_s *GPad) {

@@ -165,6 +165,13 @@ void Island::Evolve(DynoScene *Scene) {
     }
     Scene->Constraints = (Constraint *)((Memory_MemPool->addr + 0xf) & ~0xf);
     Scene->MaxConstraints = (int)((Memory_PoolEnd->addr - Memory_MemPool->addr) / sizeof(Constraint));
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+    /* No more than i686's room (Memory_Pool32), so that Agent::AddConstraints drops the contacts i686 drops (the
+     * maintainer's decision of 2026-12-28, docs/decisions.md). This pool, twice cl's, leaves more. */
+    if (Scene->MaxConstraints > Memory::Room32(DynoSize32<Constraint>::value)) {
+        Scene->MaxConstraints = Memory::Room32(DynoSize32<Constraint>::value);
+    }
+#endif
     Scene->NumConstraints = 0;
     for (Joint *J = JointList.Head; J; J = J->Next) {
         if (J->Enabled) {

@@ -40,7 +40,8 @@ CompoundGeom::CompoundGeom(int maxchildren) {
     Type = COMPOUND;
     LocalTransforms = (VuMtx *)Memory::Alloc(MaxChildren * sizeof(VuMtx));
     WorldTransforms = (VuMtx *)Memory::Alloc(MaxChildren * sizeof(VuMtx));
-    Children = (Geom **)Memory::Alloc(MaxChildren * sizeof(Geom *));
+    Children =
+        (Geom **)Memory::Alloc(MaxChildren * sizeof(Geom *) DYNO_SIZE32_OF(MaxChildren * DynoSize32<Geom *>::value));
 }
 
 // FUNCTION: BIONICLE 0x5ab1b0
@@ -51,7 +52,7 @@ CompoundGeom::~CompoundGeom() {
         }
     }
     if (Children) {
-        Memory::Free(Children, MaxChildren * sizeof(Geom *));
+        Memory::Free(Children, MaxChildren * sizeof(Geom *) DYNO_SIZE32_OF(MaxChildren * DynoSize32<Geom *>::value));
     }
     if (LocalTransforms) {
         Memory::Free(LocalTransforms, MaxChildren * sizeof(VuMtx));

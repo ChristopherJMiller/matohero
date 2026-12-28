@@ -996,6 +996,15 @@ GameAI::~GameAI() {
     DAT_0064dc80 = NULL;
 }
 
+/* The AI system's buffer (AISysLoad's buffsize): its paths, areas, locators, creatures and anti-nodes, records with
+ * pointers. Where pointers are 8 bytes they grow (an AICREATURE is 192 bytes on x86_64), and Stronghold2's and
+ * Jungle3's AI no longer fit 0x20000 (docs/64bit.md step 12). */
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+#define BH_AI_BUFFER_BYTES (0x20000 * 2)
+#else
+#define BH_AI_BUFFER_BYTES 0x20000
+#endif
+
 // FUNCTION: BIONICLE 0x43c650
 void GameAI::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
     char *path;
@@ -1015,7 +1024,7 @@ void GameAI::LoadLevelData(leveldata_s *Lev, VARIPTR *Pntr, VARIPTR *End) {
         levname = LEV->SceneName;
     }
     // STRING: BIONICLE 0x5cb20c
-    aisys = AISysLoad(DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x20000, LEV->Scene, path, levname, "ai");
+    aisys = AISysLoad(DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, BH_AI_BUFFER_BYTES, LEV->Scene, path, levname, "ai");
     FindDamageAreas();
     LocatorGroups = (AiLocatorGroupSys *)AISysBufferAlloc(Pntr, End, sizeof(AiLocatorGroupSys));
     aipathcnxcontrolsys = AIPathCnxControlSysCreate(DAT_0064ecd0, (VARIPTR *)&DAT_0064eccc, 0x40);

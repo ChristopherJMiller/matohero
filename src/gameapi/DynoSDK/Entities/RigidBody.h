@@ -54,5 +54,6 @@ struct RigidBody : ListNode<RigidBody>, DynoMem<RigidBody> {
     void SleepTest(float invdt);
     void IntegrateKeyFramed(float invdt);
 };
+DYNO_SIZE32(RigidBody, 0x60);
 
 #endif

@@ -36,5 +36,6 @@ struct Constraint {
         return J2a.w;
     }
 };
+DYNO_SIZE32(Constraint, 0xa0);
 
 #endif

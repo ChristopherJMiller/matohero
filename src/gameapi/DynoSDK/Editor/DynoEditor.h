@@ -31,6 +31,7 @@ struct Rigid : EditorObject, ListNode<Rigid>, DynoMem<Rigid> {
     virtual NUVEC *GetDrawPosition();
     virtual void SetDrawPosition(NUVEC *pos);
 };
+DYNO_SIZE32(Rigid, 0x60);
 
 /* The editor's class interface for Rigids (one global, theRigidHelper: the scene manager's
  * TheBodyPool before this was known): +4 is the Dyno scene, +8 the list of Rigids. */

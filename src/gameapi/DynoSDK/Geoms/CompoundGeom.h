@@ -44,5 +44,6 @@ struct CompoundGeom : Geom, DynoMem<CompoundGeom> {
     virtual bool AddToScene(DynoScene *Scene);
     virtual void RemoveFromScene(DynoScene *Scene);
 };
+DYNO_SIZE32(CompoundGeom, 0x34);
 
 #endif

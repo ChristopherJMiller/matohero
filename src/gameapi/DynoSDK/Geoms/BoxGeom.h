@@ -43,5 +43,6 @@ struct BoxGeom : GjkConvex, DynoMem<BoxGeom> {
     virtual VuVec SupportPoint(VuVec &v);
     virtual void SupportFeature(VuVec &Normal, GjkFeature &Feature);
 };
+DYNO_SIZE32(BoxGeom, 0x50);
 
 #endif

@@ -23,5 +23,6 @@ struct HingeJoint : Joint, DynoMem<HingeJoint> {
     virtual void AddConstraints(Constraint *C);
     virtual void GetLamdas(Constraint *C);
 };
+DYNO_SIZE32(HingeJoint, 0x80);
 
 #endif

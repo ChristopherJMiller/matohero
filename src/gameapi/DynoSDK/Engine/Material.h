@@ -13,5 +13,6 @@ struct Material : DynoMem<Material> {
 
     Material();
 };
+DYNO_SIZE32(Material, 0x10);
 
 #endif

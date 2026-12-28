@@ -25,6 +25,7 @@ struct Agent : ListNode<Agent>, DynoMem<Agent> {
     void AddConstraints(DynoScene *Scene);
     void GetConstraints(DynoScene *Scene);
 };
+DYNO_SIZE32(Agent, 0x18);
 
 /* gameapi/DynoSDK/Joints/Joint.cpp: a constraint between two bodies (PS2 names; the PC has
  * the vtable first). AddConstraints fills in NumConstraints rows of the scene's constraint
@@ -67,5 +68,6 @@ struct Island : ListNode<Island>, DynoMem<Island> {
     void ReleaseAgent(Agent *A);
     void AddAgent(Agent *A);
 };
+DYNO_SIZE32(Island, 0x18);
 
 #endif

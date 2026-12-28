@@ -13,6 +13,12 @@ typedef struct memblk_head_s {
     int cnt;
     int size;
     char mark[12];
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+    /* 40 bytes where pointers are 8 bytes: 8 more keep the block's data on 16 bytes, as the 32-byte head does on
+     * i686 (malloc's blocks are 16-aligned); AISysLoad's pak at the end of the big buffer needs it (docs/64bit.md
+     * step 12) */
+    char pad16[8];
+#endif
 } MEMBLK_HEAD;
 
 typedef struct memblk_tail_s {

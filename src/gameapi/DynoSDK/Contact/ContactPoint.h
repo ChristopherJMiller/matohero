@@ -52,6 +52,12 @@ struct ContactPoint2 : DynoMem<ContactPoint2> {
      * expanded in place. */
     ContactPoint2(VuVec &P, VuVec &N, float D, unsigned int H, Material *A, Material *B, int Unused);
 };
+DYNO_SIZE32(ContactPoint2, 0x60);
+#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
+/* The contact builders carve it with Memory::Alloc(sizeof(ContactPoint2)), which counts that as its i686 size too
+ * (Memory.h): the same 0x60 bytes in both layouts. */
+typedef char DynoSize64Check_ContactPoint2[sizeof(ContactPoint2) == DynoSize32<ContactPoint2>::value ? 1 : -1];
+#endif
 
 // FUNCTION: BIONICLE 0x5a4090
 inline ContactPoint2::ContactPoint2(VuVec &P, VuVec &N, float D, unsigned int H, Material *A, Material *B, int Unused) {

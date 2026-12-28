@@ -11,7 +11,8 @@ BroadPhase::BroadPhase(int _MaxColliders, int _MaxEncounters) {
     PointList[2].Alloc(2, (short)MaxColliders << 1);
     NumEncounters = 0;
     MaxEncounters = 400;
-    EncounterList = (Encounter *)Memory::AllocLarge(400 * sizeof(Encounter));
+    EncounterList =
+        (Encounter *)Memory::AllocLarge(400 * sizeof(Encounter) DYNO_SIZE32_OF(400 * DynoSize32<Encounter>::value));
 }
 
 // FUNCTION: BIONICLE 0x5a2a40

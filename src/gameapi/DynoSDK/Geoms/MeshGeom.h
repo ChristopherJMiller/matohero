@@ -25,5 +25,6 @@ struct MeshGeom : Geom, DynoMem<MeshGeom> {
     virtual bool EllipseCast(DynoRay &R, RayResult &Result, RayFlags Flags);
     virtual bool BionicleCast(DynoRay &R, RayResult &Result, RayFlags Flags);
 };
+DYNO_SIZE32(MeshGeom, 0x40);
 
 #endif
