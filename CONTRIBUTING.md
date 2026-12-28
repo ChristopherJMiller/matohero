@@ -144,7 +144,9 @@ The project in `ghidra/` is not in git; every step can be rerun.
 
 ## Checks
 
-Run them in the dev shell. Long output goes to a file; read the summary.
+Run them in the dev shell (`tools/devshell CMD`, which also removes the temporary folder `nix develop` leaves
+behind; `BH_DEVSHELL=PATH` for a shell saved with `nix develop --profile PATH`). Long output goes to a file;
+read the summary.
 
 | Check | Command | Passes when |
 |---|---|---|
