@@ -5511,11 +5511,18 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
 }
 
 typedef char chk_rate[BH_LAYOUT32((int)&((instNUGCUTSCENE_s *)0)->rate == 0x98) ? 1 : -1];
-/* A reference segment's cutscenes get cl's 0x28 bytes, up to CurOwner[4] (the PS2's struct; the PC reads six owners,
- * the last two past the carve as in the original), sized by member where pointers are 8 bytes (docs/64bit.md 5,
- * step 11). */
+/* A reference segment's cutscenes: the original carves and clears 0x28 bytes, up to CurOwner[4] (the PS2's struct),
+ * and the PC reads and writes six owners, the last two past the carve: on i686 in the 8 bytes the next carve's
+ * 16-byte alignment skips, on x86_64 (0x50 of 0x60) over the next cutscene instance's next and prev. The port builds
+ * carve and clear the whole struct; on i686 the next carve starts where it did (docs/linux.md 1.32, docs/64bit.md 5,
+ * step 13). */
+#ifdef __clang__
+#define REFCUTS_CARVE sizeof(PUZZLEREFCUTSCENES)
+#else
 #define REFCUTS_CARVE (offsetof(PUZZLEREFCUTSCENES, CurOwner) + 4 * sizeof(PUZZLESEGMENT *))
 typedef char chk_refcuts[BH_LAYOUT32(REFCUTS_CARVE == 0x28) ? 1 : -1];
+#endif
+typedef char chk_refcuts_size[BH_LAYOUT32(sizeof(PUZZLEREFCUTSCENES) == 0x30) ? 1 : -1];
 
 // FUNCTION: BIONICLE 0x478640
 void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {

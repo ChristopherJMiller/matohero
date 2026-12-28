@@ -58,6 +58,26 @@ typedef struct nurndrblend_s {
         }                                                                                                \
     }
 
+#ifdef __clang__
+/* Whether a geometry's draw would read a buffer that isn't there (docs/linux.md 1.32): one that failed to create is
+ * NULL (the loaders skip it), and the draws bind only the buffers that aren't, so the original draws such a
+ * geometry with the last item's buffers in their place (the morph's streams 1 to 3, bound as they are, unbound).
+ * The port builds draw nothing of it. indexed: 0 the draw takes no index buffer, 1 as its first primitive says (the
+ * branches of the draws below), 2 it always does. */
+static int bh_geom_unbuffered(NUGEOM *g, bh_uintptr_t vb0, int indexed) {
+    NUGEOMPRIM *prim = g->prim;
+
+    if (vb0 == 0) {
+        return 1;
+    }
+    if (indexed == 1) {
+        indexed = !(prim->type == 3 && prim->unknown_08 == 0) && !(prim->type == 2 && prim->unknown_08 == 0) &&
+                  (prim->primtype == 4 || prim->primtype == 5);
+    }
+    return indexed && g->ib == 0;
+}
+#endif
+
 /* Draws a skinned or morphing item (effect 9): the blend shapes are summed on the CPU into a
  * vertex buffer for stream 1, the lights, camera and matrices go to the material's shader as
  * its parameters, and the geometry is drawn once. */
@@ -87,6 +107,11 @@ extern "C" void PCRndrDrawItemSkin(NURNDRITEM *item) {
     int cull;
     unsigned int flags;
 
+#ifdef __clang__
+    if (bh_geom_unbuffered(item->unknown_20, item->unknown_20->vb[0], 1)) {
+        return;
+    }
+#endif
     if (item->unknown_20->vb[0] != 0) {
         d3dSetStreamSource(0, (void *)item->unknown_20->vb[0], 0, GEOM_STRIDE(item->unknown_20));
     }
@@ -402,6 +427,11 @@ extern "C" void PCRndrDrawItem(NURNDRITEM *item) {
         PCRndrDrawItemSkin(item);
         return;
     }
+#ifdef __clang__
+    if (bh_geom_unbuffered(item->unknown_20, item->unknown_20->vb[0], 1)) {
+        return;
+    }
+#endif
     i = 0;
     if (item->unknown_20->vb[0] != 0) {
         d3dSetStreamSource(0, (void *)item->unknown_20->vb[0],
@@ -458,6 +488,11 @@ extern "C" void PCRndrDrawItemSimple(NURNDRITEM *item) {
     ID3DXEffect *effect;
     NUGEOMPRIM *prim;
 
+#ifdef __clang__
+    if (bh_geom_unbuffered(item->unknown_20, item->unknown_20->vb[0], 0)) {
+        return;
+    }
+#endif
     if (PCEffectBegin(item, NULL, NULL) != 2) {
         if (item->unknown_20->mtl->special_id == 0xff) {
             d3dSetRenderState(0x80, 3);
@@ -504,6 +539,11 @@ extern "C" void PCRndrDrawItemInstanced(NURNDRITEM *item) {
         }
         return;
     }
+#ifdef __clang__
+    if (bh_geom_unbuffered(item->unknown_20, item->unknown_20->vb[0], 2)) {
+        return;
+    }
+#endif
     prim = item->unknown_20->prim;
     v[0] = 0.0f;
     v[1] = 0.0f;
@@ -577,6 +617,13 @@ extern "C" void PCRndrDrawItemMorph(NURNDRITEM *item) {
     float *colour;
 
     n = MORPH(item)->n;
+#ifdef __clang__
+    g = item->unknown_20;
+    if (bh_geom_unbuffered(g, g->vbset->vb_24, 1) || g->vbset->vb[MORPH(item)->vb_a] == 0 ||
+        g->vbset->vb[MORPH(item)->vb_b] == 0 || g->vbset->vb_28 == 0) {
+        return;
+    }
+#endif
     if (item->unknown_20->vbset->vb_24 != 0) {
         d3dSetStreamSource(0, (void *)item->unknown_20->vbset->vb_24,
                            item->unknown_20->prim->vtxcount * NuPCVertexSize(GEOM_VTXTYPE(item->unknown_20)),

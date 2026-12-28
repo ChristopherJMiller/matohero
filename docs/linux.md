@@ -1477,6 +1477,59 @@ the Linux build replays hub1, pad1 and whub2 identically with the checks (9142, 
 `BH_DAT_CHECK` on) and passes `tools/smoke_linux.py`; the x86_64 build passes it too, and the clang-cl exe
 `tools/smoke.py`.
 
+### 1.32 A reference segment's cutscene table carved whole, and the buffers that failed to create (s64o)
+
+The maintainer's first two decisions of 2026-12-28 (docs/decisions.md), both behind `__clang__` seams (the MSVC
+build unchanged: `tools/gate.py --same-exe`).
+
+- **The cutscene table** (levelmgr.cpp, `LevelManager::FindPuzzleCutscenes`). A reference segment's
+  `PUZZLEREFCUTSCENES` (lev.h) holds six cutscene instances and six owners: 0x30 bytes under cl, 0x60 on x86_64.
+  The original carves and clears 0x28 bytes, up to `CurOwner[4]`: the PS2's table, with four owners. The PC's code
+  reads and writes all six. The carve loop sets `CurOwner[1]` to `[5]` to NULL, `PuzzleSegmentWaitingToStart` takes
+  `CurOwner[4]` when the first four are in use, and `ResetPuzzle` checks all six. So `CurOwner[4]` and `[5]` lie
+  past the carve: a write outside the object (undefined behaviour). On i686 they fall in the 8 bytes that the next
+  carve's 16-byte alignment skips: a+0x28 and a+0x30 round to the same address. They hit nothing there, but no
+  clear reaches them. On x86_64 the carve was 0x50 of the 0x60, and the next carve is the table's first
+  cutscene instance (`instNuGCutSceneCreate`, aligned to 16, at a+0x50). The two owners were that instance's
+  `next` and `prev`: the loop's NULLs cut the active cutscene list after it, and a later `CurOwner[4] = seg` wrote
+  a segment's address into the list. The port builds carve and clear `sizeof(PUZZLEREFCUTSCENES)`
+  (`REFCUTS_CARVE`; under cl it stays the original's 0x28, with a check that it is). On i686 the next carve starts
+  where it did, so nothing carved after the table moves, and the two owners now start as NULL. On x86_64,
+  everything carved after a reference segment's table moves by 16 bytes for each such table: the cutscene
+  instances, the next segment's table and `FindShootable`'s carves in `LevelManager::Initialise`. No replay
+  state line and no save holds an address (the state line has the level, the time, the seeds, positions,
+  health, creatures and the GUI; the saves are the game's progress), so neither sees the move. The i686 objects:
+  only levelmgr.cpp.o changes (`FindPuzzleCutscenes`).
+- **The buffers that failed to create** (nugscn.c `ReadVertexBuffers`, nuhgobj.c `NuGHGCreateBuffers`,
+  port/loaders/ghg.c `ghg_buffers`). D3D9's `CreateVertexBuffer` and `CreateIndexBuffer` leave the buffer NULL when
+  they fail. The original then locks through the null pointer: a call through a null object's vtable (undefined
+  behaviour, a crash in practice). Under `__clang__` each loop skips a NULL buffer: no lock, no copy, no unlock.
+  The copy and the unlock still follow only a lock that succeeded (1.31). The port builds load objects through
+  port/loaders/ghg.c (`NuGHGFixup` returns `bh_ghg_fixup` there, so nuhgobj.c's `NuGHGCreateBuffers` is the cl
+  build's only). Its loop now does the same; before this it didn't check the lock either.
+  **What the draws do with it.** nurndritem.cpp's five draws (`PCRndrDrawItemSkin`, `PCRndrDrawItem`,
+  `PCRndrDrawItemSimple`, `PCRndrDrawItemInstanced`, `PCRndrDrawItemMorph`) bind a vertex stream or an index
+  buffer only if it isn't NULL, and then draw anyway. So the original draws such a geometry with the previous
+  item's buffers in place of its own: the counts of one geometry over another's vertices. Under `__clang__` each
+  draw returns before it binds anything when the geometry's stream-0 buffer is NULL, or its index buffer is NULL
+  where that draw is indexed (`bh_geom_unbuffered`; the morph's other three streams too). The geometry is then not
+  drawn. **Releases.** Every release of these buffers (nugscn.c's scene free, nuhgobj.c's object free,
+  `NuPCGeomRelease`) goes through `d3dRelease`, which releases only a non-NULL object and then clears it, so a
+  NULL buffer is never released. The i686 objects of the four files change (the seams); a buffer that is created
+  runs as before. The D3D9 layer's creates have not failed in any run, so a test exe (not committed) failed loader
+  buffers on purpose: it set every Nth buffer of the two live loops (nugscn.c's and ghg.c's) to NULL after its
+  create, and logged what the loops and the draws skipped. With none failed, pad1 replays identically and nothing
+  is skipped. With every fifth failed (924 buffers in pad1), pad1 runs to its end without a fault and replays
+  identically (the state lines don't depend on what is drawn), and the draws skip about 282,000 geometries, nearly
+  all for a NULL index buffer.
+
+Checked (s64o): `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and .data the same, 39
+of 39) after each change; `tools/scan64.py --check` passes. With the table, and then with both changes, the Linux
+build replays hub1, pad1 and whub2 identically (9142, 5859 and 21870 frames, with `BH_DAT_CHECK` on: none FAIL)
+and passes `tools/smoke_linux.py` (18 of 18). The x86_64 build compiles and links, and passes
+`tools/smoke_linux.py` and the title check. The clang-cl exe passes `tools/smoke.py` (18 of 18, on the smoke's
+own retry: the first run's 05-shop-left was 0.211 by colour, against a maximum of 0.20).
+
 ## 2. Options per subsystem
 
 ### 2.1 Rendering

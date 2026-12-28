@@ -546,13 +546,18 @@ void Creature::ProcessHealthGraphic() {
     }
 }
 
+/* The body's rigid mass and its linear velocity, read by member: the original's 0x10 and 0x20 where pointers are 4
+ * bytes (on x86_64 0x10 is the body's Geometry; docs/64bit.md 5, step 13). */
+typedef char chk_body_mass[BH_LAYOUT32((int)&((RigidBody *)0)->MyRigidMass == 0x10) ? 1 : -1];
+typedef char chk_mass_vel[BH_LAYOUT32((int)&((RigidMass *)0)->LinearVelocity == 0x20) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x40ab40
 void Creature::DefaultMoveMagnetism() {
     TERRCHAR(this).Velocity = *(VuVec *)&v000;
     NuMtxCopy((NUMTX *)&TERRCHAR(this).Mtx, (NUMTX *)&MagnetisedMtx);
     if (TERRCHAR(this).Body != NULL) {
         TERRCHAR(this).Body->SetTransform(TERRCHAR(this).Mtx);
-        TERRCHAR(this).InputVelocity = *(VuVec *)(*(char **)((char *)TERRCHAR(this).Body + 0x10) + 0x20);
+        TERRCHAR(this).InputVelocity = TERRCHAR(this).Body->MyRigidMass->LinearVelocity;
     }
 }
 
@@ -1110,7 +1115,11 @@ void Creature::GetPredictedTargetPos(VuVec &FirePos, int BulletType, VuVec &Targ
 
     if (Opponent != NULL) {
         if (Opponent->m_IsPlayer != 0 && PredictedPos != 0) {
+#ifdef __clang__
+            FPSPlayer *player = static_cast<FPSPlayer *>(Opponent); /* the original's (char *)Opponent - 0x10 */
+#else
             FPSPlayer *player = (FPSPlayer *)((char *)Opponent - 0x10);
+#endif
             player->GetPredictedPosition(TargetPos, PredictionDelay, PredictionAmount);
             TargetVel = player->TerrChar()->Velocity;
         } else {
@@ -2597,7 +2606,11 @@ void Creature::GetAimDirection(VuVec &FirePos, int BulletType, float Delay, VuVe
 
     if (Opponent != NULL) {
         if (Opponent->m_IsPlayer != 0) {
+#ifdef __clang__
+            FPSPlayer *player = static_cast<FPSPlayer *>(Opponent); /* the original's (char *)Opponent - 0x10 */
+#else
             FPSPlayer *player = (FPSPlayer *)((char *)Opponent - 0x10);
+#endif
             player->GetPredictedPosition(TargetPos, Delay, 1.0f);
             TargetVel = player->TerrChar()->Velocity;
         } else {

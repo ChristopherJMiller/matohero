@@ -270,8 +270,10 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
 #ifdef __clang__
             /* The original copies through vblock whatever the lock returns: where it fails, vblock is the uninitialised
              * local's garbage (or the last buffer's). The port builds copy, and unlock, only after a lock that
-             * succeeded, as NuRndrQueueDrawList and NuRndrFlushPrims do (docs/linux.md 1.31) */
-            if (((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Lock(hgobj->vertex_buffers[i], 0, 0, &vblock, 0) >= 0) {
+             * succeeded, as NuRndrQueueDrawList and NuRndrFlushPrims do (docs/linux.md 1.31), and skip a buffer that
+             * failed to create: NULL, which the original locks through (1.32). The port builds' objects are made by
+             * port/loaders/ghg.c (NuGHGFixup, below), whose ghg_buffers does the same */
+            if (hgobj->vertex_buffers[i] != NULL && ((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Lock(hgobj->vertex_buffers[i], 0, 0, &vblock, 0) >= 0) {
                 memcpy(vblock, vbdata + desc.offset, desc.size);
                 ((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Unlock(hgobj->vertex_buffers[i]);
             }
@@ -291,8 +293,10 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
 #ifdef __clang__
             /* The original copies through iblock whatever the lock returns: where it fails, iblock is the uninitialised
              * local's garbage (or the last buffer's). The port builds copy, and unlock, only after a lock that
-             * succeeded, as NuRndrQueueDrawList and NuRndrFlushPrims do (docs/linux.md 1.31) */
-            if (((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Lock(hgobj->index_buffer, 0, 0, &iblock, 0) >= 0) {
+             * succeeded, as NuRndrQueueDrawList and NuRndrFlushPrims do (docs/linux.md 1.31), and skip a buffer that
+             * failed to create: NULL, which the original locks through (1.32). The port builds' objects are made by
+             * port/loaders/ghg.c (NuGHGFixup, below), whose ghg_buffers does the same */
+            if (hgobj->index_buffer != NULL && ((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Lock(hgobj->index_buffer, 0, 0, &iblock, 0) >= 0) {
                 memcpy(iblock, ibdata + desc.offset, desc.size);
                 ((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Unlock(hgobj->index_buffer);
             }

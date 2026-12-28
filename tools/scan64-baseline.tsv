@@ -2,4 +2,5 @@
 # 4-byte pointers (size32-port) the port builds compile, by kind and file. Written by tools/scan64.py
 # --update.
 # kind	file	lines
+rawview-port	src/game/support.cpp	1
 rawview-port	src/nu2api/nu3d/nulight.h	1

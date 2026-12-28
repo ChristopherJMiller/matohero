@@ -83,6 +83,26 @@ A decision changes only by a new decision: add the new one here with its date, a
 - **2026-12-28: the heap's block header is 48 bytes on x86_64** (`MEMBLK_HEAD`, numem.h: 40 and 8 of padding), so a
   block's data stays on 16 bytes as with i686's 32-byte header; the hub's AI pak at the end of the big buffer needs
   it. *Status:* accepted (built by s64n). [64bit.md](64bit.md) 5, step 12.
+- **2026-12-28: a reference segment's cutscene table is carved by its size in the port builds.**
+  `LevelManager::FindPuzzleCutscenes` carves and clears `sizeof(PUZZLEREFCUTSCENES)`, not the original's 0x28 (the
+  PS2's table; the PC's is 0x30 under cl and uses all six owners). It is an undefined-behaviour fix behind a seam,
+  and the i686 objects may change. *Why:* on x86_64 the last two owners were the next cutscene instance's list
+  links. *Status:* built (s64o): on i686 nothing carved after the table moves (the next carve's alignment), on
+  x86_64 what follows moves 16 bytes per table; no replay or save holds an address. [linux.md](linux.md) 1.32,
+  [64bit.md](64bit.md) step 13.
+- **2026-12-28: a vertex or index buffer that failed to create is skipped in the port builds,** in the loader loops
+  of s64m's lock checks (nugscn.c, nuhgobj.c) and port/loaders/ghg.c's (the integrator's reading: a failed create
+  or lock is never used, and those are the loops the port builds run). A NULL buffer is never locked, drawn or
+  released: the draws return before they bind a geometry whose buffer is NULL (nurndritem.cpp), and the releases
+  are NULL-safe. *Status:* built (s64o). [linux.md](linux.md) 1.32.
+- **2026-12-28: the sizes scan64 can't see are swept by hand:** a size computed into a variable of another name, a
+  copy loop over ints across a record that holds pointers, and a buffer of a literal extent that holds records
+  with pointers. Each one wrong on x86_64 is fixed (`sizeof(T)`, the same constant under cl, `BH_LAYOUT32`
+  checks). Each one checked and right is listed with its reason, and scan64 gets a pattern for any form a pattern
+  can find reliably. *Status:* built (s64o): the frustum stack and a preload folder's record fixed (the Dyno
+  pool, the AI buffer and two sizes are s64n's), with two raw offsets found on the way. scan64 now finds a
+  call's member chain, a back offset, a stand-in class's pad and the CFG pool's sizes. [64bit.md](64bit.md)
+  step 13.
 - **2026-12-28: sizes written for 4-byte pointers are swept as a class.** Every allocation, pool, clear, copy, carve,
   stride or file read whose size is a literal (a cl struct size, `n * 0x..`) or `sizeof(int)` and kin, where the
   record or array holds pointers, becomes `sizeof(T)` (or the member's offset), the same constant under cl, with a

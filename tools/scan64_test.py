@@ -64,6 +64,19 @@ KIND_CASES = [
     ("if (*(char *)(name + 4) == 0) {", {"name"}, None),
     ("if (FE->MainHub != 0 && DAT_0064dc44 == NULL) {", FE, None),
     ("typedef char chk[BH_LAYOUT32((int)&((FrontEnd *)0)->UnlockableCharData == 0x301c) ? 1 : -1];", set(), None),
+    # a base that is a call's result with a member chain (s64o): a macro's TI(Id)->DamageFnDataParent, creature.cpp's
+    # TERRCHAR(this).Body (the rigid mass's velocity read through the body's 0x10 on x86_64), and the member forms
+    ("TERRCHAR(this).InputVelocity = *(VuVec *)(*(char **)((char *)TERRCHAR(this).Body + 0x10) + 0x20);", set(), "rawoff"),
+    ("if ((*(unsigned int *)((char *)TI(Id)->DamageFnDataParent + 0xf20) & 0x4000) == 0) {", set(), "rawoff"),
+    ("p = (VuVec *)((char *)CREATURE(c)->Body + 0x20);", set(), "rawaddr"),
+    ("TERRCHAR(this).InputVelocity = TERRCHAR(this).Body->MyRigidMass->LinearVelocity;", set(), None),
+    ("x = (char *)GetName(i) + 4;", set(), None),
+    # an address back from a pointer (s64o): WeaponManager.cpp's Lego objects (wrong on x86_64), creature.cpp's
+    # player from its Creature base; and not one: a pointer difference
+    ("Bullet->Obj = (NUHSPECIAL *)((char *)TheEffectsManager - 4) + (LegoIndx + Bullet->Def->Lego * 6);", set(), "rawaddr"),
+    ("FPSPlayer *player = (FPSPlayer *)((char *)Opponent - 0x10);", set(), "rawaddr"),
+    ("if (*(int *)((char *)p - 8) == 0) {", set(), "rawoff"),
+    ("n = (char *)end - (char *)start;", set(), None),
 ]
 
 MACRO_CASES = [
@@ -74,6 +87,8 @@ MACRO_CASES = [
     ("#define GAMEPAD_FLAGS (*(unsigned int *)((char *)GamePad + 0x3c))", "GAMEPAD_FLAGS"),
     ("#define CHARATTRIB_WEAPON_AT(c, l) ((weapattrib_s *)((char *)(c) + (l) * 0x130 + 0x2b0))", "CHARATTRIB_WEAPON_AT"),
     ("#define MTL_I(off) (*(unsigned int *)((char *)mtl + (off)))", "MTL_I"),
+    ("#define TARGET_GONE(Id) (Id != 0 && TI(Id)->Creature && TI(Id)->DamageFnDataParent != 0 && (*(unsigned int *)((char *)"
+     "TI(Id)->DamageFnDataParent + 0xf20) & 0x4000) == 0)", "TARGET_GONE"),
     ("#define TheFrontEnd ((FrontEnd *)DAT_0064dc44)", None),
     ("#define CHARWALL (((FrontEnd *)DAT_0064dc44)->UnlockRoom.CharWall.CurrentCData)", None),
     ("#define ANI3_PTR(hdr, f, type) ((type)((hdr)->f != 0 ? (char *)(hdr) + (hdr)->f : (char *)0))", None),
@@ -83,6 +98,11 @@ VIEW_CASES = [
     # a view of FPSPlayer at a raw offset (frontend.cpp's PLAYERVIEW before typed3), and not one: a pad after a field
     (["struct PLAYERVIEW {", "    char pad_0000[0x1444];", "    int State1444;", "};"], 1),
     (["struct X {", "    int a;", "    char pad_004[4];", "};"], 0),
+    # a stand-in class past an access specifier (support.cpp's GUIWindow, s64n), and with a pad per pointer size
+    (["class GUIWindow {", "public:", "    char pad[0x54];", "    unsigned short active : 1;", "};"], 1),
+    (["class GUIWindow {", "public:", "#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4", "    char pad[0x98];",
+      "#else", "    char pad[0x54];", "#endif", "    unsigned short active : 1;", "};"], 1),
+    (["class Y {", "public:", "    int n;", "    char padding[8];", "};"], 0),
 ]
 
 DECL_CASES = [
@@ -111,6 +131,8 @@ SIZE_CASES = [
     ("Mem->intaddr += NumSounds * 4;", "carve:x-lit"),
     ("p = (T **)NuMemAlloc(n << 2);", "NuMemAlloc:x-lit"),
     ("fread(&code, 4, 1, fp);", "fread:lit"),
+    # the CFG pool's allocator (s64o): a preload folder's two pointers as 8 bytes
+    ("curDir = (preLoadCSDir *)Func_49f790(8, 16);", "Func_49f790:lit"),
     # sizes by sizeof(T), alignments, small literals, other arguments, declarations: not
     ("size = NuMemBlkSize(sizeof(Creature), 0x30, 0xf);", None),
     ("ParseBufferPtr->intaddr += 0x100 * sizeof(preLoadCSInfo);", None),
@@ -128,6 +150,7 @@ SIZE_CASES = [
     ("void *NuMemAllocFn(int size, char *file, int line);", None),
     ("changegenratemenu = eduiMenuCreate(70, 70, 250, 250, ed_fnt, cb, \"Particles per Second\");", None),
     ("start.intaddr = buff.intaddr;", None),
+    ("curDir = (preLoadCSDir *)Func_49f790(sizeof(preLoadCSDir), 16);", None),
 ]
 # size32_allowed: an entry's file and regex (the reasons are the caller's)
 ALLOW = [("src/a.c", r"memset\(name, 0, 16\)", "char name[16]")]
@@ -219,7 +242,7 @@ def main():
             print(f"FAIL char_vars: {sorted(got)}, want {sorted(want)}")
     for ls, want in VIEW_CASES:
         n += 1
-        got = sum(1 for prev, t in zip([""] + ls, ls) if scan64.VIEW_PAD.match(t) and scan64.STRUCT_OPEN.search(prev))
+        got = len(scan64.views(ls))
         if got != want:
             fails += 1
             print(f"FAIL view: {ls[:2]}: {got}, want {want}")

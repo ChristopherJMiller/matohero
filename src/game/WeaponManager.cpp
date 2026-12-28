@@ -976,6 +976,9 @@ struct IntVec4 {
     int a, b, c, d;
 };
 
+/* The Lego bullets' objects: LegoObj at 0x44, 12 bytes each, where pointers are 4 bytes (the original's - 4). */
+typedef char chk_legoobj[BH_LAYOUT32((int)&((EffectsManager *)0)->LegoObj == 0x44 && sizeof(NUHSPECIAL) == 12) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x4b3640
 BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir, TargetInfo *Owner, TargetInfo *Target, float Speed, float Damage, int Flags) {
     BULLETDEF *BulletDef;
@@ -1027,7 +1030,14 @@ BULLET *WeaponManager::FireBullet(int BulletType, VuVec &StartPos, VuVec &RayDir
                 Bullet->AttachedParticleHandle = -1;
                 Bullet->AttachedReflectedParticleHandle = -1;
                 if (Bullet->Def->Lego != 0) {
+#ifdef __clang__
+                    /* the original's (NUHSPECIAL *)((char *)TheEffectsManager - 4) + (LegoIndx + Lego * 6): LegoObj's
+                     * 0x44 less six NUHSPECIALs of 12 bytes, where pointers are 4 bytes; by member here (docs/64bit.md
+                     * 5, step 13) */
+                    Bullet->Obj = TheEffectsManager->LegoObj + (LegoIndx + (Bullet->Def->Lego - 1) * 6);
+#else
                     Bullet->Obj = (NUHSPECIAL *)((char *)TheEffectsManager - 4) + (LegoIndx + Bullet->Def->Lego * 6);
+#endif
                     Bullet->ColourId = (char)DAT_00652cbc->CurrentCharacterSlot;
                 }
                 LegoIndx++;

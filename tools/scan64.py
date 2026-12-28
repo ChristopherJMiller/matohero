@@ -13,13 +13,15 @@ Kinds (each a regex over the source text, comments included unless said; see KIN
                index term (*(T *)((char *)p + i * 20 + 0x3ac0), (char *)p + 0x113c + t * 4), a char pointer
                variable plus a constant read as another type (*(int *)(fe + 8), cp[0x24]), the macros
                whose body is one of these forms (PL_I(0x..)-style, object-like or with more parameters:
-               rawoff-macro) and their uses, and p[0x76c / 4] (rawoff-index); rawoff-port: the rawoff
+               rawoff-macro) and their uses, and p[0x76c / 4] (rawoff-index); p may be a member chain on a
+               call's result (TI(Id)->DamageFnDataParent, TERRCHAR(this).Body); rawoff-port: the rawoff
                lines outside cl-only branches (as asm-port), which the clang builds compile
   rawaddr      field addresses by raw offset, not dereferenced on the line: (T *)((char *)p + 0x..),
                (T *)((char *)p + i * 0xc0) and (T *)(cp + 0x..) for a char pointer cp (a TargetInfo, a
-               terrain character's position ...); rawaddr-port as rawoff-port
-  rawview      structs whose first member is a pad (char pad_00[0x1444];): a view of another type placing its
-               fields at raw offsets; rawview-port as rawoff-port
+               terrain character's position ...), and back from p ((char *)p - 0x10); rawaddr-port as rawoff-port
+  rawview      structs whose first member is a pad (char pad_00[0x1444];, char pad[0x54]; past an access
+               specifier or a preprocessor line): a view of another type placing its fields at raw offsets;
+               rawview-port as rawoff-port
   checks       layout checks (typedef char x[... ? 1 : -1], OFFCHK, GS_OFFSET, ... and static_assert)
   long         `long` (not `long long`, not `double`) in declarations, headers and sources apart
   new          operator new/delete declared with `unsigned int` sizes
@@ -59,18 +61,21 @@ RATCHET = ("rawoff-port", "rawaddr-port", "rawoff-macro-port", "rawoff-macro-use
 ASM = re.compile(r"\b_{1,2}asm\b")
 MAGNITUDE = re.compile(r"mulps\s+xmm0\s*,\s*xmm0")
 # A base expression: an identifier chain (p, p->q.r), with subscripts (p[i], a->b[2].c; s64l).
+# Or a call's result with a member chain after it (a macro's TI(Id)->DamageFnDataParent; s64o, s64n's TARGET_GONE).
+BASE = (r"(?:[A-Za-z_]\w*\s*\([^()]*\)(?:\s*(?:->|\.)\s*\w+|\[[^\[\]]*\])+"
+        r"|[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*)")
 RAW_INLINE = re.compile(
-    r"\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)\s*[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*\s*\)\s*\[\s*0x[0-9a-fA-F]+"
-    r"|\*\s*\(\s*[\w ]+\*+\s*\)\s*\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)\s*[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*\s*\+\s*(?:0x)?[0-9a-fA-F]+\s*\)"
+    r"\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)\s*" + BASE + r"\s*\)\s*\[\s*0x[0-9a-fA-F]+"
+    r"|\*\s*\(\s*[\w ]+\*+\s*\)\s*\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)\s*" + BASE + r"\s*\+\s*(?:0x)?[0-9a-fA-F]+\s*\)"
     r"|\(\s*\(\s*(?:unsigned\s+)?(?:int|float|short)\s*\*\s*\)\s*(?:this|[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*)\s*\)\s*\[\s*(?:0x)?[0-9a-fA-F]+\s*\]")
 # ((int *)p)[0x76c / 4]: a byte offset as an index into an int or pointer array.
 # (T *)((char *)p + 0x..) not preceded by a dereference: the address of a field by raw offset.
 RAW_ADDR = re.compile(r"(?<![*\w)\]])\s*\(\s*(?:struct\s+)?\w+\s*\*+\s*\)\s*\(\s*\(\s*(?:unsigned\s+|const\s+)?char\s*\*\s*\)"
-                      r"\s*\(?\s*[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*\s*\)?\s*\+\s*0x[0-9a-fA-F]+")
+                      r"\s*\(?\s*" + BASE + r"\s*\)?\s*\+\s*0x[0-9a-fA-F]+")
 # (char *)p + i * 20 + 0x3ac0, (char *)p + 0x113c + t * 4, (char *)p + i * 0xc0: an index term (a literal
 # stride) with or without a constant; dereferenced (*(T *)(...) or *(...)) it is a rawoff, else a rawaddr.
 CHAR_BASE = (r"\(\s*(?:unsigned\s+|const\s+|signed\s+)?char\s*\*\s*\)\s*"
-             r"(?:[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*|\(\s*[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*\s*\))")
+             r"(?:" + BASE + r"|\(\s*[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*\s*\))")
 IDX_TERM = r"(?:[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\][\w>.\-]*)*|\([^()]*\))\s*\*\s*(?:0x[0-9a-fA-F]+|\d+)\b"
 HEX_C = r"0x[0-9a-fA-F]+\b"
 RAW_INDEXED = re.compile(CHAR_BASE + r"\s*\+\s*(?:" + IDX_TERM + r"(?:\s*\+\s*" + HEX_C + r")?|" + HEX_C + r"\s*\+\s*"
@@ -88,11 +93,18 @@ CONST_TERM = re.compile(r"(?:^|\+)\s*(?:0x[0-9a-fA-F]+|\d+)\s*(?=\+|$)")
 VAR_INDEX = re.compile(r"(?<![\w>.])([A-Za-z_]\w*)\s*\[\s*0x[0-9a-fA-F]+\s*\]")
 # (char *)p + 0x890 on its own (compared, passed): an address by raw offset
 CHAR_PLUS = re.compile(CHAR_BASE + r"\s*\+\s*0x[0-9a-fA-F]+\b")
+# (char *)p - 0x10, (T *)((char *)p - 4) + i: an address by a raw offset back from p (a derived object from its
+# base's address, an array before the member that holds it; s64o, WeaponManager.cpp's Lego objects)
+CHAR_MINUS = re.compile(CHAR_BASE + r"\s*-\s*(?:0x[0-9a-fA-F]+|\d+)\b(?!\s*[*/])")
 # an int * placeholder (extern int *DAT_0064dc44) indexed by a constant: DAT_0064dc44[2] is a field of the object
 INT_PLACEHOLDER = re.compile(r"\bextern\s+int\s*\*\s*(DAT_\w+)\s*;")
 CHAR_TYPES = {"char", "unsigned char", "signed char", "const char"}
 # a struct's first member a pad: struct PLAYERVIEW { char pad_0000[0x1444]; int State1444; ... }
-VIEW_PAD = re.compile(r"^\s*(?:unsigned\s+)?char\s+(?:pad|unknown)_0+\s*\[\s*(?:0x[0-9a-fA-F]+|\d+)\s*\]\s*;")
+VIEW_PAD = re.compile(r"^\s*(?:unsigned\s+)?char\s+(?:pad|unknown)\w*\s*\[\s*(?:0x[0-9a-fA-F]+|\d+)\s*\]\s*;")
+# what may stand between the struct's open and its first member: an access specifier, a preprocessor line (a pad
+# with an #if per pointer size), as support.cpp's stand-in GUIWindow has (`class GUIWindow { public: char
+# pad[0x54];`: s64o, s64n's construction prompt)
+VIEW_SKIP = re.compile(r"^\s*(?:(?:public|private|protected)\s*:\s*|#.*)$")
 STRUCT_OPEN = re.compile(r"\b(?:struct|class|union)\b[^;()]*\{\s*$")
 RAW_INDEX = re.compile(r"\[\s*0x[0-9a-fA-F]+\s*/\s*(?:4|sizeof\s*\(\s*\w+\s*\))\s*\]")
 RAW_MACRO_DEF = re.compile(r"#\s*define\s+(\w+)\s*\(\s*\w+\s*\)\s*\(?\s*\*\s*\(\s*[\w ]+\*\s*\)\s*\(\s*\(\s*(?:unsigned\s+)?char\s*\*\s*\)")
@@ -126,6 +138,7 @@ SIZE_ARGS = {
     "memset": (2,), "memcpy": (2,), "memmove": (2,), "NuMemMove": (2,), "NuMemSet128": (2,),
     "NuMemBlkSize": (0,), "NuMemBlkCreateEx": (0,), "NuLstCreate": (1,),
     "NuFileRead": (2,), "NuMemFileRead": (2,), "fread": (1, 2),
+    "readcfgAlloc": (0,), "Func_49f790": (0,),
 }
 SIZE_CALL = re.compile(r"\b(" + "|".join(SIZE_ARGS) + r")\s*\(")
 SIZE_INT = re.compile(r"\bsizeof\s*\(\s*(?:(?:unsigned|signed)\s+)?(?:int|long|unsigned|u32|s32|DWORD)\s*\)")
@@ -153,6 +166,7 @@ SIZE32_ALLOW = [
     ("src/game/editor.cpp", r"MemAllocClear\(\(idx \+ 1\) \* 32, 16\)", "the pool's 32-byte size classes (of sizeof sizes)"),
     ("src/game/editor.cpp", r"\(char \*\)EdMem->MemAllocClear\(32, 16\)", "a 32-byte name (char)"),
     ("src/game/frontend.cpp", r"Height \* Width \* 4;", "32-bit pixels"),
+    ("src/game/frontend.cpp", r"Func_49f790\(0xc60, 16\)", "six TOACFGs of 33 TOAUPGRADEINFOs (ints and a float)"),
     ("src/game/gamesys.cpp", r"0x54600", "the pad recording's bytes (PadRecBufferSize)"),
     ("src/game/levelmgr.cpp", r"TempBuffer\.intaddr \+= 2000;", "short RoomList[i] (2000 bytes)"),
     ("src/game/levelmgr.cpp", r"& ~15\) \+ 0x80;|NumAbilityHelpPoints\[i\] \* 16;", "VuVec AbilityHelpPoints[] (floats)"),
@@ -423,7 +437,7 @@ def raw_kind(t, char_names=frozenset()):
     as an int index) or None. Macro definitions are the caller's (raw_macro)."""
     if RAW_INLINE.search(t):
         return "rawoff"
-    for m in list(RAW_INDEXED.finditer(t)) + list(CHAR_PLUS.finditer(t)):
+    for m in list(RAW_INDEXED.finditer(t)) + list(CHAR_PLUS.finditer(t)) + list(CHAR_MINUS.finditer(t)):
         if DEREF_BEFORE.search(t[:m.start()]):
             return "rawoff"
     for m in _var_casts(t, char_names):
@@ -436,7 +450,7 @@ def raw_kind(t, char_names=frozenset()):
     for m in re.finditer(r"\b(DAT_\w+)\s*\[\s*(?:0x[0-9a-fA-F]+|\d+)\s*\]", t):
         if "int:" + m.group(1) in char_names and not re.search(r"\w$", t[:m.start()].rstrip()):
             return "rawoff"
-    if (RAW_ADDR.search(t) or RAW_INDEXED.search(t) or CHAR_PLUS.search(t)) and not CHECK.search(t):
+    if (RAW_ADDR.search(t) or RAW_INDEXED.search(t) or CHAR_PLUS.search(t) or CHAR_MINUS.search(t)) and not CHECK.search(t):
         return "rawaddr"
     for m in _var_casts(t, char_names):
         if m.group(1) not in CHAR_TYPES and not CHECK.search(t):
@@ -462,6 +476,18 @@ def raw_macro(t, char_names=frozenset()):
     return None
 
 
+def views(ls):
+    """The lines (1-based) of a struct's first member that is a pad (VIEW_PAD), past an access specifier or a
+    preprocessor line after the struct's open (VIEW_SKIP)."""
+    out, prev_code = set(), ""
+    for i, t in enumerate(ls, 1):
+        if VIEW_PAD.match(t) and STRUCT_OPEN.search(prev_code):
+            out.add(i)
+        if t.strip() and not (VIEW_SKIP.match(t) and STRUCT_OPEN.search(prev_code)):
+            prev_code = t
+    return out
+
+
 def scan():
     hits = collections.defaultdict(list)  # kind -> [(file, line, text)]
     raw_macros = {}  # name -> (file, line, object-like, cl-only)
@@ -471,14 +497,12 @@ def scan():
         names = char_vars(ls)
         in_union = 0
         union_buf = []
-        prev_code = ""
+        view_at = views(ls)
         for i, t in enumerate(ls, 1):
-            if VIEW_PAD.match(t) and STRUCT_OPEN.search(prev_code):
+            if i in view_at:
                 hits["rawview"].append((rel(p), i, t.strip()))
                 if not cl_only[i - 1]:
                     hits["rawview-port"].append((rel(p), i, t.strip()))
-            if t.strip():
-                prev_code = t
             if ASM.search(t):
                 hits["asm"].append((rel(p), i, t.strip()))
                 if not cl_only[i - 1]:

@@ -475,7 +475,7 @@ struct PUZZLESFROMREF {
     PUZZLE *child[50];
 };
 
-/* The cutscene instances a reference puzzle's segment plays (PS2: PUZZLEREFCUTSCENES, 0x28). */
+/* The cutscene instances a reference puzzle's segment plays (PS2: PUZZLEREFCUTSCENES, 0x28; the PC's, 0x30). */
 struct PUZZLEREFCUTSCENES {
     instNUGCUTSCENE_s *RefCuts[6];
     PUZZLESEGMENT *CurOwner[6]; /* the PC clears six (PS2: [4]) */

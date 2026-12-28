@@ -913,11 +913,15 @@ void CutSceneController::SetCutsceneWait(char *pcCutsceneWait) {
                          : NULL;
 }
 
+/* A preload folder's record: 8 bytes where pointers are 4 (the original's literal). Where they are 8 its Next went
+ * over the first 8 bytes of the folder's name, carved next (docs/64bit.md 13). */
+typedef char check_preLoadCSDir_size[BH_LAYOUT32(sizeof(preLoadCSDir) == 8) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x41ec60
 void CutSceneManager::xfnDir(NUFPAR *fp) {
     preLoadCSDir *curDir;
 
-    curDir = (preLoadCSDir *)Func_49f790(8, 16);
+    curDir = (preLoadCSDir *)Func_49f790(sizeof(preLoadCSDir), 16);
     NuFParGetWord(fp);
     curDir->Dir = readcfgStringAlloc(fp->wbuff);
     curDir->Next = CutsceneDirData;

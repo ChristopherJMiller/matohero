@@ -659,7 +659,9 @@ static void ghg_textures(NUHGOBJ *hgobj, const char *hdr) {
     }
 }
 
-/* NuGHGCreateBuffers, from the file's buffer block into the converted array (the table not written) */
+/* NuGHGCreateBuffers, from the file's buffer block into the converted array (the table not written). As nuhgobj.c's
+ * port branch: a buffer that failed to create (NULL) is skipped, and the copy and the unlock follow only a lock that
+ * succeeded (docs/linux.md 1.31, 1.32; the original locks through either) */
 static void ghg_buffers(NUHGOBJ *hgobj, const char *hdr) {
     const char *vbdesc = hdr + FI(hdr, 0xc);
     const char *ibdesc = hdr + FI(hdr, 0x18);
@@ -678,9 +680,11 @@ static void ghg_buffers(NUHGOBJ *hgobj, const char *hdr) {
             size = FI(vbdesc, BUF_SIZE * i);
             off = FI(vbdesc, BUF_SIZE * i + 8);
             d3dCreateVertexBuffer(size, 0, 0, 1, &hgobj->vertex_buffers[i]);
-            (*(GHGBUFVTBL **)hgobj->vertex_buffers[i])->Lock(hgobj->vertex_buffers[i], 0, 0, &vblock, 0);
-            memcpy(vblock, vbdata + off, size);
-            (*(GHGBUFVTBL **)hgobj->vertex_buffers[i])->Unlock(hgobj->vertex_buffers[i]);
+            if (hgobj->vertex_buffers[i] != NULL &&
+                (*(GHGBUFVTBL **)hgobj->vertex_buffers[i])->Lock(hgobj->vertex_buffers[i], 0, 0, &vblock, 0) >= 0) {
+                memcpy(vblock, vbdata + off, size);
+                (*(GHGBUFVTBL **)hgobj->vertex_buffers[i])->Unlock(hgobj->vertex_buffers[i]);
+            }
         }
         PCFrameUnlock();
     }
@@ -690,9 +694,11 @@ static void ghg_buffers(NUHGOBJ *hgobj, const char *hdr) {
             size = FI(ibdesc, BUF_SIZE * i);
             off = FI(ibdesc, BUF_SIZE * i + 8);
             d3dCreateIndexBuffer(size, 0, 0x65, 1, &hgobj->index_buffer, NULL); /* D3DFMT_INDEX16 */
-            (*(GHGBUFVTBL **)hgobj->index_buffer)->Lock(hgobj->index_buffer, 0, 0, &iblock, 0);
-            memcpy(iblock, ibdata + off, size);
-            (*(GHGBUFVTBL **)hgobj->index_buffer)->Unlock(hgobj->index_buffer);
+            if (hgobj->index_buffer != NULL &&
+                (*(GHGBUFVTBL **)hgobj->index_buffer)->Lock(hgobj->index_buffer, 0, 0, &iblock, 0) >= 0) {
+                memcpy(iblock, ibdata + off, size);
+                (*(GHGBUFVTBL **)hgobj->index_buffer)->Unlock(hgobj->index_buffer);
+            }
         }
         PCFrameUnlock();
     }

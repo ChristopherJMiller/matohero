@@ -573,7 +573,10 @@ LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
   `bh_uintptr_t`. Found by running, beside them: `NuMemAllocFn`'s debug bytes and the shader compiler's arenas (step
   7d, measured in step 8c), `NextFreeMemWatch`'s reserve (step 8b). **Done** as a class (s64m, step 11): every size
   written as a literal or `sizeof(int)` for a record or array with pointers (allocations, pools, clears, copies,
-  carves and strides; 21 lines), and scan64's `size32` kind in the ratchet.
+  carves and strides; 21 lines), and scan64's `size32` kind in the ratchet. **Swept by hand** (s64o, step 13)
+  for the forms scan64 can't see: a size in a variable of another name, an int copy loop over a record with
+  pointers, a buffer declared with a literal extent that holds records with pointers (the frustum stack, a
+  preload folder's record; the rest checked right, each listed there).
 - The eight pools are declared under `__clang__` with tools/pools.py's extents **in bytes**
   (`NURNDRITEM nurndr_items[BH_POOL_BYTES_nurndr_items / sizeof(NURNDRITEM)]`, pools.h): elements
   with pointers grow on x86_64, so the same bytes give fewer elements than the code indexes (0x4000
@@ -859,6 +862,10 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 12a, a level on x86_64: the Dyno pool's size, a puzzle reference's children and the background request's copy by `sizeof`, the heap blocks on 16 bytes, the construction prompt's window, the AI system's buffer, a held target's flag by member | s64n | 39 | 39 | 20 | 6 + 36 | 0 |
 | 12b, the saves against i686's; the reference replays on x86_64 and the debug line's target flags by member | s64n | 39 | 39 | 20 | 6 + 36 | 0 |
 | 12c, the Dyno solver's room as i686's on x86_64 (the pool counts i686's carves by each record's i686 size) | s64n | 39 | 39 | 20 | 6 + 36 | 0 |
+| 13a, a reference segment's cutscene table carved and cleared whole in the port builds (linux.md 1.32) | s64o | 39 | 39 | 20 | 6 + 36 | 0 |
+| 13b, a vertex or index buffer that failed to create skipped by the loaders and its geometry not drawn (linux.md 1.32) | s64o | 39 | 39 | 20 | 6 + 36 | 0 |
+| 13c, the sweep of the forms scan64 can't see: the magnetised velocity and the Lego bullets' objects by member, a preload folder's record by its size, the frustum stack sized for its frustums | s64o | 39 | 39 | 20 | 6 + 36 | 0 |
+| 13d, scan64's patterns for a call's member chain, a back offset, a stand-in class's pad and the CFG pool (rawoff-macro-port 0 to 1, rawoff-macro-use-port 0 to 4, rawview-port 1 to 2: s64n's lines, fixed on its branch) | s64o | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -2554,6 +2561,106 @@ each matches i686 and why it stops).
    used from the rounded start are a multiple of 160 (50,720 is 317 times 160). The count models the exe's start, the
    one fixed point; i686's room is the exe's when its pool starts on 16 bytes too (a decision for the maintainer: it
    changes the i686 object).
+
+**Step 13, a reference segment's cutscene table, the buffers that failed to create, and the sizes scan64 can't
+see** (s64o, 2026-12-28; the maintainer's three decisions of that day: the table carved by its size, a buffer that
+failed to create skipped, and step 11's three follow-up forms swept by hand, with a scan64 pattern for any form a
+pattern can find reliably).
+
+1. **The table** (levelmgr.cpp `FindPuzzleCutscenes`; [linux.md](linux.md) 1.32). The original carves and clears
+   0x28 bytes for a `PUZZLEREFCUTSCENES` of 0x30 under cl (the PS2's table had four owners; the PC's has six). The
+   port builds carve and clear the whole struct. On i686 the next carve rounds up to the same 16-byte boundary,
+   so nothing carved after the table moves. On x86_64 the old carve was 0x50 of 0x60, and `CurOwner[4]` and `[5]`
+   were the next cutscene instance's `next` and `prev`. Now everything carved after a reference segment's table
+   moves by 16 bytes for each table: its cutscene instances, the next segment's table and `FindShootable`'s
+   carves. No replay state line or save holds an address, so neither sees the move (the three replays are
+   identical).
+2. **The buffers that failed to create** (nugscn.c, nuhgobj.c, port/loaders/ghg.c, nurndritem.cpp; linux.md
+   1.32). The loaders skip a NULL buffer (no lock, copy or unlock). The five draws return before they bind
+   anything for a geometry whose stream-0 buffer is NULL, or whose index buffer is NULL where the draw is
+   indexed (`bh_geom_unbuffered`). Every release goes through the NULL-safe `d3dRelease`. port/loaders/ghg.c's
+   loop is the one the port builds run for objects (`NuGHGFixup` returns `bh_ghg_fixup`), so it is in scope
+   (the integrator's reading of the decision: a failed create or lock is never used).
+3. **The sweep** (by hand, with throwaway scripts over src/; build/scratch only). For each of step 11's three
+   forms: what was found wrong on x86_64, and what was checked and found right, with the reason.
+
+   **(a) A size computed into a variable of another name**, or passed through a wrapper that scan64's
+   `SIZE_ARGS` doesn't list. Every assignment of a literal or a count times a literal was followed to its use as
+   a size, carve or allocation argument, and every allocator-like function (`*Alloc*`) was checked for literal
+   size arguments.
+
+   | where | size | verdict |
+   |---|---|---|
+   | cutscn.cpp `CutSceneManager::xfnDir` | `Func_49f790(8, 16)`, a `preLoadCSDir` (two pointers) from the CFG pool | **wrong on x86_64**: its `Next` went over the first 8 bytes of the folder name, which is carved next. Now `sizeof(preLoadCSDir)`, with a `BH_LAYOUT32` check that it is 8 |
+   | frontend.cpp `CShopRoom::ReadShopCFG` | `Func_49f790(0xc60, 16)` | right: six `TOACFG`s of 33 `TOAUPGRADEINFO`s (ints and a float), 528 bytes each on both sizes; in `SIZE32_ALLOW` |
+   | main.cpp:680, the pad recorder | `n * 0x4b0` (inside the alignment's parentheses, which scan64's carve pattern skips) | right: its consumer is a stub (`NuPCEmptyFolded`) and the mode a debug one |
+   | gamesys.cpp `PadRecBufferSize` | 0x54600 | right: file data (Test.Rec's frames) |
+   | debris.c, the debris chunks | `debrischunks * 0x430`, `* 0x1b0` | right: `uv1debdata` and `uv1debdatag` hold ints and floats |
+   | nurndr.c, the dwa pool | `* 0x208` | right: `DEFORMERWEIGHTSARRAY` holds ints and floats (3.5) |
+   | the wrappers' callers: `VFX_Init`, `AIPathCnxControlSysCreate`, `CreateAIMessageSys`, `NuFadeObjSetup`, `NuFrustrumAllocate`, `CreateTimeBar`, `SerialiseBuffer`, the parser's arena, `NuPSFileRead` | counts and byte budgets | right: a count times `sizeof(T)` inside, or bytes |
+   | `DebReAlloc(..., 0x280)` (nurain.c) | 0x280 | right: a count of debris, not bytes |
+   | lev.cpp `PUZZLESFROMREF`, download.cpp's `DOWNLOADINFO` copy | literal sizes | wrong on x86_64; fixed by `sizeof` on s64n's branch (step 12) |
+
+   **(b) A copy loop over ints or other 4-byte words across a record that holds pointers.** Every loop that
+   copies through `int *`, `unsigned int *`, `float *` or `DWORD *` views, and every `*d++ = *s++` over them, was
+   checked against what the record holds. None is wrong. The finds were floats' sign bits as ints (absolute
+   values), matrix and vector copies (vfx_ed.c:1516 and kin: floats), pcapi.cpp's tag copies (already behind a
+   seam), `ai_knows_about` (an `__int64` copied as one) and rtl.c's light-set write, sized by `sizeof`.
+
+   **(c) A buffer declared with a literal size that holds records with pointers.** Each `char`/`unsigned char`
+   array of a literal extent that is carved into records was checked. Where the records hold pointers, the
+   buffer's peak was measured on i686 (an instrumented exe, not committed; the levels by `playgame run --level`,
+   the hub by hub1's replay).
+
+   | buffer | holds | verdict |
+   |---|---|---|
+   | nuportal_gen.c `fstackmem[9182]` | `NUFRUSTRUM`s (0xa0 bytes on i686; 168, aligned to 176, on x86_64) and their planes; unchecked on PC | **wrong on x86_64** in what it holds: 16 bytes fewer per frustum's room, with no check. Peak 2464 bytes (hub1), 1120 (the levels). Now 9182 plus 16 bytes for each of the 57 frustums that fit cl's size (`FSTACKMEM_SIZE`, 9182 on i686), so the same frustums fit |
+   | scenemgr.cpp `PhysicsPool[0x2a800]` | the Dyno scene's bodies, shapes, colliders and pairs, then its constraints in what is left | wrong on x86_64 (peak 111624 of 174080 on i686 in Water1; x86_64 Water1 overruns it at the start, in `AddCollider`); fixed on s64n's branch (`BH_DYNO_POOL_BYTES`, step 12) |
+   | gameai.cpp, the AI system's buffer (0x20000) | paths, areas, locators, creatures | wrong on x86_64; fixed on s64n's branch (`BH_AI_BUFFER_BYTES`, step 12) |
+   | readcfg.cpp `DataPool[0x1b800]` | strings, the shop's `TOACFG`s (no pointers) and the preload folders' records (two pointers, 8 more bytes each on x86_64: (a) above) | right: `readcfgAlloc` checks its end and fails rather than overrun, and the peak (104928 of 112640 in hub1, 92643 in Stronghold2) grows on x86_64 only by those records' 8 bytes |
+   | effectsmgr.cpp's VFX cutscene blocks (`VFX_Init(..., 20, 0x1000, ...)`, a memblk of 0x1000-byte blocks) | one `instNUGCUTSCENE` and its systems each, carved with no end check | right on x86_64 by a bound: VFX.cfg's 42 cutscene keys name 32 cutscenes; the 31 in bionicle.dat are at most 2164 bytes each (the other isn't there, and its key finds nothing). Each in-file rigid, character or locator is at least 0x5c bytes, and each makes an instance record of at most 32 bytes on x86_64 (64 with a look-at), so an instance is at most about 2 KB there (336 for the scene, 24 or less for each system). No VFX cutscene fired in the runs |
+   | pcapi.cpp `pc_scratchpad` (0x4000), shader_parser.cpp's `block[300]`, the system font's buffer, nurndr.c's `nurndr_vtxbuf` (0x2000), the text buffers | floats, matrices, chars, file data | right: no pointers |
+
+   **Found beside the three forms** (raw offsets scan64 missed until 4 below):
+   - creature.cpp `Creature::DefaultMoveMagnetism`: `*(VuVec *)(*(char **)((char *)TERRCHAR(this).Body + 0x10) +
+     0x20)`, the body's rigid mass's linear velocity on i686. On x86_64, 0x10 is the body's `Geometry`. **Wrong
+     on x86_64**: now `Body->MyRigidMass->LinearVelocity`, with `BH_LAYOUT32` checks of both offsets.
+   - WeaponManager.cpp, the Lego bullets: `(NUHSPECIAL *)((char *)TheEffectsManager - 4) + (LegoIndx + Lego * 6)`
+     is `&LegoObj[LegoIndx + (Lego - 1) * 6]` on i686 (`LegoObj` at 0x44, 12 bytes each). **Wrong on x86_64**
+     (0x88 and 24 there): now by `LegoObj` under `__clang__`, with a check.
+   - creature.cpp, twice: `(FPSPlayer *)((char *)Opponent - 0x10)`, the player from its `Creature` base. Right on
+     both sizes (the base is at 16 in both); `static_cast` under `__clang__`.
+
+   The i686 objects are unchanged by all of (a) to (c): the exe's .text, .data and .rodata are byte-identical to
+   13b's.
+4. **scan64's patterns** (tools/scan64.py, tools/scan64_test.py: 16 cases, 160 to 176). Each form that a
+   pattern finds without false hits:
+   - a base that is a call's result with a member chain (`TI(Id)->DamageFnDataParent` in player.cpp's
+     `TARGET_GONE`, s64n's; `TERRCHAR(this).Body` above): `BASE` in the rawoff, rawaddr and indexed forms.
+   - an address back from a pointer (`(char *)p - 0x10`, `(T *)((char *)p - 4) + i`): `CHAR_MINUS`, as rawaddr
+     (rawoff when dereferenced).
+   - a view's first pad named `pad` or `unknown...` past an access specifier or a preprocessor line (support.cpp's
+     stand-in `GUIWindow`, `class GUIWindow { public: char pad[0x54];`, s64n's): `VIEW_SKIP`, `views()`.
+   - the CFG pool's allocators (`readcfgAlloc`, `Func_49f790`) in `SIZE_ARGS`.
+   The ratchet records the rise these patterns find on main: player.cpp's macro (rawoff-macro-port 1, its uses
+   4) and support.cpp's view (rawview-port 2 with nulight.h's). s64n fixes both on its branch, so the counts fall
+   to 0 when it is merged (`--update` then records it). Not a pattern: (a)'s variables and (b)'s loops (a size
+   variable's use, and what a copied record holds, need the types), and (c)'s buffers (whether a `char` array is
+   carved into records with pointers needs its users).
+
+Checked after each step: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and .data the
+same, syntax64 39 of 39); `tools/scan64.py --check` (13d: after the recorded rise); the i686 objects compared with
+main's (13a: levelmgr.cpp.o; 13b: nugscn.c.o, nuhgobj.c.o, nurndritem.cpp.o, ghg.c.o; 13c and 13d: none); the
+x86_64 build compiles and links. 13a and 13b: the i686 build replays hub1, pad1 and whub2 identically (9142, 5859
+and 21870 frames, with `BH_DAT_CHECK` on: none FAIL) and passes tools/smoke_linux.py (18 of 18); with every fifth
+loader buffer failed on purpose (a test exe), pad1 replays identically and nothing faults. The i686 exe of 13c and
+13d is 13b's (.text, .data and .rodata byte-identical), so those runs stand for it. The x86_64 build passes
+tools/smoke_linux.py (18 of 18) and the title check after 13b and after 13d. After the last src/ change the
+clang-cl exe passes tools/smoke.py (18 of 18 on the smoke's own retry; the first run's 05-shop-left was 0.211 by
+colour, against a maximum of 0.20).
+
+Next for x86_64: the saves' byte check (3.6); a run that fires a VFX cutscene, to measure what the bound in (c)
+gives.
 
 ## 6. Risks
 

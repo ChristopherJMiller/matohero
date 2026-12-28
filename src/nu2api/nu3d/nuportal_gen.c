@@ -49,8 +49,14 @@ NUVEC4 cam_plane;
 // GLOBAL: BIONICLE 0x3604fa0
 short rooms_visited[18];
 
+/* The frustum stack (NuFrustrumAllocate, unchecked on PC): 9182 bytes, room for 57 frustums of 0xa0 bytes and
+ * their planes, each 16-byte aligned. Where pointers are 8 bytes a frustum takes 16 bytes more (168, aligned to
+ * 176), so the stack has 16 bytes more for each of those 57: the same frustums fit (docs/64bit.md 13). */
+#define FSTACKMEM_SIZE (9182 + (9182 / 0xa0) * (((sizeof(NUFRUSTRUM) + 15) & ~15) - 0xa0))
+typedef char chk_frustrum[BH_LAYOUT32(sizeof(NUFRUSTRUM) == 0xa0) ? 1 : -1];
+
 // GLOBAL: BIONICLE 0x337a4b0
-static char fstackmem[9182];
+static char fstackmem[FSTACKMEM_SIZE];
 
 // GLOBAL: BIONICLE 0x337a414
 static VARIPTR fstack;
