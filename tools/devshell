@@ -3,8 +3,9 @@
 #
 # `nix develop --command` makes a TMPDIR (nix-shell.XXXXXX) for the shell and leaves it when the command ends;
 # with one per call, an agent's session leaves thousands in /tmp, which is often a small RAM-backed disk. This
-# gives each call its own TMPDIR under this tree's build/tmp/ (nix makes its folder inside it) and removes it
-# when CMD ends, whatever its status, which is CMD's.
+# gives each call its own folder in the TMPDIR it was given (nix makes its folder inside it) and removes it when
+# CMD ends, whatever its status, which is CMD's. (Not in this tree's build/: CMakeLists.txt refuses build folders
+# there, and tools/syntax64.py configures one in TMPDIR.)
 #
 #   BH_DEVSHELL=PATH   a dev shell saved with `nix develop --profile PATH` (quicker; no evaluation, nothing
 #                      fetched); default: this tree's flake
@@ -13,12 +14,11 @@
 #   tools/devshell bash -c 'cmake --build build-linux && python3 tools/smoke_linux.py --wait'
 set -u
 if [ $# -eq 0 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
-    sed -n '2,14s/^# \{0,1\}//p' "$0"
+    sed -n '2,15s/^# \{0,1\}//p' "$0"
     exit 0
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
-mkdir -p "$root/build/tmp"
-tmp=$(mktemp -d "$root/build/tmp/devshell.XXXXXX") || exit 2
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/bh-devshell.XXXXXX") || exit 2
 trap 'rm -rf -- "$tmp"' EXIT
 export TMPDIR="$tmp"
 nix develop "${BH_DEVSHELL:-$root}" --command "$@"
