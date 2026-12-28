@@ -202,6 +202,11 @@ visit on, the level's loading screen compiles them, so the level starts without 
 - **Linux needs a 32-bit Vulkan 1.3 driver;** without one the game stops at start-up and the launcher says so.
 - The camera can sit inside the rock on Piraka Bluff's first slope, and the game spells "Constract" and
   "Brigthness": all three are the original's.
+- **The game's ending is untested the shipped way:** the Outro follows Vezon's Awakening only with the game at
+  100% (below that the Credits follow at once). The Outro, the Credits after it and the hub after them play on the
+  MSVC exe under Wine and on both Linux builds, started with the test aid `--level Outro`; the Credits from Extras
+  too. `--level Intro` is refused: that slot is no level and crashes the original as well; the intro is the
+  start-up movie ([running.md](docs/running.md#test-aids-bhtestcheats-cheat1-2026-12-25)).
 - **The device that takes the title ("Press any button") is player 1:** the keys drive the menus whatever it
   is, but the Toa only when the keyboard took the title; with a pad as player 1 the credits end on the pad's
   buttons, not on Escape. This is the original's own code
@@ -215,11 +220,11 @@ not a claim that it fails. Everything marked as working was tested headless on L
 
 | Platform, build | Builds | Boots | Plays | Sound | Movies | Gamepads | Saves | Plugins | Replays | Status |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Windows, matching MSVC exe (`build/Bionicle.exe`) | yes (MSVC 7.1 under Wine) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights (under Wine) | untested (runs muted in tests) | yes (intro, extras trailer) | untested | untested (tests never save under Wine) | no (compiled out) | no (compiled out) | the decompilation's reference build |
+| Windows, matching MSVC exe (`build/Bionicle.exe`) | yes (MSVC 7.1 under Wine) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights, the Outro and the Credits (under Wine) | untested (runs muted in tests) | yes (intro, extras trailer) | untested | untested (tests never save under Wine) | no (compiled out) | no (compiled out) | the decompilation's reference build |
 | Windows, clang-cl exe (`build-clang/Bionicle.exe`) | yes (CMake, Ninja) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights (under Wine) | untested | yes (boot to the title) | untested | untested | yes, v2 (under Wine) | yes | runs under Wine; Windows itself untested |
-| Linux i686, development build (`build-linux/bionicle`) | yes (dev shell) | yes (smoke route 18/18) | hub, shop, Piraka Bluff fights | yes (compared with the original under Wine, sample by sample) | yes (logo, intro, trailer; FFmpeg) | virtual pads only: XInput and DirectInput paths, hot plug | yes (written and loaded; the original's save loads) | yes, v2 | yes (identical to the clang-cl exe on every frame) | works; needs the dev shell's glibc |
+| Linux i686, development build (`build-linux/bionicle`) | yes (dev shell) | yes (smoke route 18/18) | hub, shop, Piraka Bluff fights, the Outro and the Credits | yes (compared with the original under Wine, sample by sample) | yes (logo, intro, trailer; FFmpeg) | virtual pads only: XInput and DirectInput paths, hot plug | yes (written and loaded; the original's save loads) | yes, v2 | yes (identical to the clang-cl exe on every frame) | works; needs the dev shell's glibc |
 | Linux i686, release package (glibc 2.31+, a 32-bit Vulkan 1.3 driver) | yes (Debian 11 sysroot, Docker) | yes on Debian 13 and Ubuntu 24.04 (containers); Debian 11 and 12 lack a Vulkan 1.3 driver | title, menus, hub (containers); smoke route 18/18 on its exe | untested (silent driver in tests) | yes (logo, in a container) | untested | a save loads (container) | not built in | built in, untested | ready but unpublished: licence questions open |
-| Linux x86_64, build attempt (`build-linux64/bionicle`, `-DBH_TRY_X86_64=ON`) | yes (dev shell, opt-in; `BH_ARCH=x86_64 port/deps/build.sh`) | yes (smoke route 18/18) | hub, shop, Piraka Bluff and its fights (also the ASan build), the other 24 levels' openings (a short route each) | untested (runs muted in tests) | yes (logo, intro, the attract loop's movie) | untested | yes (byte-identical to i686's; each build loads the other's) | yes, v2 (with `-DBH_PLUGINS=ON`; the examples built for x86_64; the plugin replay test on hub1) | hub1, whub2 and pad1 identical to i686 | in progress: [docs/64bit.md](docs/64bit.md) 5, step 16 |
+| Linux x86_64, build attempt (`build-linux64/bionicle`, `-DBH_TRY_X86_64=ON`) | yes (dev shell, opt-in; `BH_ARCH=x86_64 port/deps/build.sh`) | yes (smoke route 18/18) | hub, shop, Piraka Bluff and its fights (also the ASan build), the other 24 levels' openings (a short route each), the Outro and the Credits | untested (runs muted in tests) | yes (logo, intro, the attract loop's movie) | untested | yes (byte-identical to i686's; each build loads the other's) | yes, v2 (with `-DBH_PLUGINS=ON`; the examples built for x86_64; the plugin replay test on hub1) | hub1, whub2 and pad1 identical to i686 | in progress: [docs/64bit.md](docs/64bit.md) 5, step 16 |
 | macOS | no | | | | | | | | | not planned (no DXVK Direct3D 9 on macOS; a second renderer would be needed) |
 
 Sources: [running.md](docs/running.md), [linux.md](docs/linux.md) (sections 1.17, 1.18, 4.5, 7),

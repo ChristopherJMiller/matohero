@@ -122,7 +122,9 @@ so they win where they set the same thing (`--level Water1 -- DISPLAYFPS`); a `L
 must be one of bionicle.cfg's list (LEVELSAVAIL Default in run/game's bionicle.dat, as game.log's `LoadLevel(slot N
 NAME)` prints it, case ignored: Water1, Desert1, Jungle3, BigBad, ...): playgame checks it before the start and refuses
 another name, on which the game would crash. It refuses `Hub` (slot 1) as well: the developers' test area, not the
-hub, which crashes at the end of its load, the original too; the hub is `frontend_hub`. A level that a data mod adds
+hub, which crashes at the end of its load, the original too; the hub is `frontend_hub`. And `Intro` (slot 0): no level
+(no Level.cfg), which crashes at the start of its load, the original too; the intro is the start-up movie (start
+without --level, or wait at the title for its attract loop). A level that a data mod adds
 needs the line by hand:
   -- _noconsole newstatus path '.\\' Hints DFS bionicle.dat mouse music cfgc noambsfx stream_ext .wgt Level NAME
 The game then loads no save. Escape skips a cutscene, Pause > Quit goes to the hub, and the first autosave, in the hub
@@ -1209,7 +1211,8 @@ def apply_level(args):
     developer switch `Level NAME` (main.cpp's SetOverrides: the game starts in that level, past the menus) and then the
     caller's own (-- ARGS), which the game reads last, so they win where they set the same thing. A second `Level`
     among the caller's is refused, and so is a name that isn't in bionicle.cfg's list (the game would crash on it), and
-    `Hub` (slot 1, any case: the developers' test area, which crashes the original too; the hub is frontend_hub)."""
+    `Hub` (slot 1, any case: the developers' test area, which crashes the original too; the hub is frontend_hub) and
+    `Intro` (slot 0, any case: no level, which crashes the original too; the intro is the start-up movie)."""
     name = getattr(args, "level", None)
     if name is None:
         return
@@ -1219,6 +1222,11 @@ def apply_level(args):
         die(f"--level {name}: bionicle.cfg's `Hub` (slot 1) is the developers' test area (Levels/TestArea/FrontEnd), "
             "not the hub: it has no level manager and crashes the game at the end of its load, the original as well "
             "(docs/running.md, \"Test aids\"). The hub is frontend_hub: --level frontend_hub", 2)
+    if name.lower() == "intro":
+        die(f"--level {name}: bionicle.cfg's `Intro` (slot 0) is no level: it names no Level.cfg, so LoadLevel reads "
+            "a NULL level and the game crashes at the start of its load, the original as well (docs/running.md, "
+            "\"Test aids\"). The intro is the start-up movie: start without --level (the boot plays the logo, then "
+            "the intro movie, then the title), or leave the title alone for about 30 s (its attract loop plays it)", 2)
     names = level_names()
     if names is None:
         print(f"--level {name}: bionicle.cfg's level list could not be read from {GAME / 'bionicle.dat'}; "
@@ -1999,8 +2007,9 @@ def cmd_stop(args):
 
 LEVEL_HELP = ("start in this level, past the menus: the game's default command line and the original's switch "
               "`Level NAME` before any -- ARGS; NAME one of bionicle.cfg's list, as LoadLevel prints it (Water1, "
-              "Desert1, BigBad, ...; checked before the start). Hub is refused: it is the developers' test area, "
-              "which crashes the original too; the hub is frontend_hub")
+              "Desert1, BigBad, ...; checked before the start). Hub and Intro are refused: Hub is the developers' test "
+              "area, Intro no level (the intro is the start-up movie), and both crash the original too; the hub is "
+              "frontend_hub")
 
 
 def parser():

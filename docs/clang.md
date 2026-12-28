@@ -224,6 +224,57 @@ Behaviour the source relies on that clang doesn't promise; kept as cl has it whe
 - `#pragma inline_depth`, `#pragma optimize`, `__forceinline` and the like are there for cl's
   code and are ignored (warnings) by clang.
 
+## The smoke route's two flaky checkpoints (endings1, 2026-12-28)
+
+Two of tools/smoke.py's checkpoints failed once each on the clang-cl exe and passed on the smoke's own retry:
+05-shop-left by colour (0.211 against a maximum of 0.20, s64o) and 13-movements by its text (0.055 against 0.05).
+Neither is a difference of the clang-cl build: both are timing, and the MSVC exe has the same exposure.
+
+**The runs.** The smoke with `--no-retry`, on a machine loaded by other work (load average 17-27 on 12 CPUs):
+
+| Run | Title music (s after start) | 05 (s after the title) | 05 colour | 06 colour | 13 text | 15 colour |
+|---|---|---|---|---|---|---|
+| clang-cl 1 | 170.3 | 155.4 | 0.073 | 0.079 | 0.004 | 0.048 |
+| clang-cl 2 | 167.3 | 153.9 | 0.097 | 0.051 | 0.004 | 0.025 |
+| clang-cl 3 | 189.1 | 160.3 | 0.081 | 0.024 | 0.003 | 0.013 |
+| clang-cl 4 | 160.7 | 153.8 | 0.096 | 0.028 | 0.004 | 0.008 |
+| clang-cl 5 | 164.9 | 154.0 | 0.097 | 0.053 | 0.005 | 0.027 |
+| MSVC 1 | 165.5 | 154.0 | 0.093 | 0.060 | 0.004 | 0.025 |
+| MSVC 2 | 170.6 | 159.0 | 0.050 | 0.077 | 0.004 | 0.042 |
+| MSVC 3 | 161.5 | 153.9 | 0.090 | 0.049 | 0.003 | 0.011 |
+
+Every run passed 18 of 18. The route after the boot is fixed: 05 comes 113.2 s after 01-level in every run (the
+Linux build's route too), 15-resumed 144.3 s after 05; only the boot's length varies (01 at 40.3-46.9 s after the
+title music). In seven of the eight runs 05's largest cell is cell 7, darker than the reference.
+
+**05-shop-left is on the day/night's edge.** The hub's cycle (running.md, "The hub's day/night cycle") is
+`DAY_NIGHT 40 10 20 10 40 10 20 10`: day, the fade into sunset, sunset, the fade into night, night, the fade into
+dawn, dawn, the fade into day. Its clock stops only in blocking menus (the save screens, the pause menu), so the
+phase at 05 is the time since the title less the boot's save screens. A Linux i686 run of the smoke's route
+(tools/smoke_linux.py with `smoke.ROUTE` cut after 05, then a 2-s wait and a shot, 90 times: a shot every 6.6 s;
+05 and 85 of them measured, over 561 s) gave 05's colour against its reference over 3.3 cycles:
+
+- The period was 168.3 s of wall time for the 160 s of the cycle: the game clock ran at 0.951 of wall time
+  (`FRAMETIME` leaves out the time in Windows messages and device checks, and the machine was loaded).
+- The shot falls at the end of the 10-s fade from night into dawn, within about 2 s of dawn's start: the
+  reference shows dawn. Relative to the shot: night (from 14 s before back to about 56 s before) 0.200-0.221, the
+  fade 0.166 at 13 s before, 0.107 at 7 s, 0.078-0.086 at 3 s, 0.050-0.061 at the shot; dawn 0.013-0.044 3-7 s
+  after it, 0.048-0.118 until 23 s after; day (30-70 s after) 0.166-0.174; sunset (83-99 s after) 0.254.
+- The colour is under 0.20 from about 14 s before the shot to about 74 s after it. A run whose game clock runs
+  10% slower than this one over the 130 s of clock before 05 (dawn starts 130 s into the cycle) shoots in the
+  night, where the score is 0.200-0.221: most likely the 0.211, whose shot is gone. The eight Wine runs
+  (0.050-0.097) sat where this run did, give or take 4 s.
+
+Moving 05 later isn't free: 06-fought (18 s after 05) and 15-resumed (the pause menu in between stops the clock)
+are shot near dawn's end, so a later 05 moves them toward the fade into day. The options are the maintainer's
+(docs/decisions.md, 2026-12-28); smoke.py is unchanged.
+
+**13-movements caught the Actions page.** The Actions page's reference scores exactly 0.055 against the
+Movements reference (the Controls page 0.072, the pause menu 0.064), so the failed shot most likely showed
+Actions: of the route's `T("Escape"), S(1), T("Down"), T("Return")` after 12-actions a key was lost, most likely
+the Down (pressed before the Controls page took keys again), and Return opened the first item, Actions, again. In every run here it scored 0.003-0.004.
+The pause menu stops the day/night clock, so a longer wait there moves no scene checkpoint's phase.
+
 ## Linux: what is Windows-only (first look, 2026-12-23)
 
 Every TU with `clang --target=i686-linux-gnu -fsyntax-only -fms-extensions`, glibc and libstdc++

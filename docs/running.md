@@ -943,8 +943,9 @@ tools/playgame start --wait --exe build/Bionicle.exe --prefix build/scratch/me/p
   be one of the game's level names (below): playgame reads bionicle.cfg's list from run/game's bionicle.dat
   (`tools/datfile.py`'s reader), ignores case, passes the list's spelling, and refuses any other name, on which the
   game would crash. It refuses `Hub` too (any case, before it starts anything; s64q, 2026-12-28): that slot is the
-  developers' test area, which crashes the original as well (below), and the hub is `frontend_hub`. Where the list
-  can't be read it says so and doesn't check. A level a data mod adds isn't in that
+  developers' test area, which crashes the original as well (below), and the hub is `frontend_hub`. And `Intro`
+  (endings1, 2026-12-28): that slot is no level and crashes the original too (below); the intro is the start-up
+  movie. Where the list can't be read it says so and doesn't check. A level a data mod adds isn't in that
   list: pass the line above by hand after `--` (quote `.\` for the shell; in zsh don't keep the line in one
   variable, which zsh passes as one argument).
 - **Why the default line.** `main` (biomain.cpp) uses its `DefaultArgv` only when there are no arguments at all;
@@ -1003,10 +1004,13 @@ of a hub save:
 | `Jungle3` | `slot 23 Jungle3` | Forgotten Shrine | green | play, Quit to the hub |
 | `Desert1` | `slot 25 Desert1` | Desert Outpost | gold | play, Quit to the hub; `invincible`; also the original under Wine |
 | `BigBad` | `slot 29 BigBad` | Vezon's Awakening | green, with the other five Toa's masks on the HUD | play (no opening cutscene), Quit to the hub; `finish` ("Vezon Unlocked", then the hub and the save screen, not the outro) |
+| `Outro` | `slot 33 Outro` | none (the ending) | none (a cutscene) | the Outro, then the Credits and the hub, the game's own way; also the x86_64 build and the MSVC exe under Wine (below) |
+| `Credits` | `slot 34 Credits` | none | none | the credits; Return nothing, Escape to the title (below) |
 
 The names are the `LEVEL` entries of bionicle.cfg's `LEVELSAVAIL Default`, case ignored (`FindLevelSlotByName`),
 in slot order: Intro, Hub, DemoHub, frontend_hub, pirakabeach, Volcano1-4, Water1-4, Stronghold1-4, Mountain1-4,
-Jungle1-4, Desert1-4, BigBad, Bonus1-3, Outro and Credits (slots 0 to 34). Only the ones in the table were tried.
+Jungle1-4, Desert1-4, BigBad, Bonus1-3, Outro and Credits (slots 0 to 34). Only the ones in the table were tried,
+and `Intro`, which crashes (below).
 A name that isn't in the list (`--level` refuses it) crashes the game a few seconds in, the original as well:
 `FindLevelSlotByName` gives -1, game.log says `LoadLevel(slot -1 ?)`, and the background loader reads a NULL
 level's `CharacterMemSize` in `CharacterResidentManager::LoadLevelData` (download.cpp). On Linux that is a SIGSEGV
@@ -1027,6 +1031,73 @@ with no menu over it (the original under Wine, 3 minutes with no crash; the Linu
 Since s64q (the maintainer's decision of 2026-12-28) playgame refuses `--level Hub` (`start` and `run`, Wine and
 Linux, every exe; any case) before it starts anything, with a message that names the test area and `frontend_hub`.
 The game itself still takes `Level Hub` in its own arguments, and crashes as above.
+
+`Intro` (slot 0) is no level, and it crashes the game at the start of its load, the original as well (endings1,
+2026-12-28). bionicle.cfg's line is `LEVEL Intro NotStarted`, with no Level.cfg, and the dat holds no
+`levels\intro\`, so `LoadLevel` (lev.cpp) gets no level data and reads `Level->GUIScript` through a NULL `Level`.
+Under Wine (`start --level Intro`, the shared prefix's save folder unchanged) the original page-faults reading 0xce4
+at 0x46d29e (`LoadLevel`+0x15e, `mov eax, [ebp+0xce4]` with ebp 0) 40 s in, and the MSVC exe the same at 0x47cdde
+(its `LoadLevel`+0x15e) 44 s in. On Linux the i686 build gets SIGSEGV at 0xce4 and the x86_64 build at 0x11a0 (the
+same field on 8-byte pointers), both at lev.cpp:3556, 4 s in. So this is the original's behaviour, and the port
+doesn't change it. The game's intro is its start-up movies (the Intro, the Outro and the Credits, below). As the
+maintainer decided (2026-12-28), playgame refuses `--level Intro` (`start` and `run`, Wine and Linux, every exe; any
+case) before it starts anything, with a message that the intro is the start-up movie, played by the boot (start
+without `--level`) or by the title's attract loop. Tested: `start --level Intro`, `start --exe build/Bionicle.exe
+--level intro`, `run --linux --level INTRO` and `start --linux --wait --level Intro` were each refused with exit 2
+and no session; `run --linux --level frontend_hub` still went into the hub (`LoadLevel(slot 3 frontend_hub)`, the
+portal room as a Matoran).
+
+**The Intro, the Outro and the Credits** (endings1, 2026-12-28). How the shipped game gets to each, from the
+decompiled code and the levels' own scripts (bionicle.dat's `levels\outro\ai\ai.pak`, `levels\credits\ai\ai.pak`,
+`levels\bigbad\ai\ai.pak`):
+
+- **The intro is the start-up movies,** not the `Intro` slot (above). `StartGame` runs `PlayIntro` (main.cpp) when
+  the command line has `fmv` (the default one does): `Eidos_TT_Logo_PC_0409.bik` (1708 frames, 57 s; its keys are
+  held off by `LogoSkipDelay`, and Escape 8 s in didn't skip it), then `Bionicle_IntroV3_PC_1109.bik` (2658 frames,
+  89 s; Return, Space or Escape skip it), then the legal screen and the title. New Game plays no movie: it goes to
+  the save slots and the hub. Left alone 31-32 s, the title's attract loop (`PlayAttract`) plays the intro movie
+  again. `--level` passes no `fmv`, so a `--level` start plays neither movie.
+- **The Outro** comes only after Vezon's Awakening (BigBad). When Vezon and Fenrahk are beaten (their
+  `DeathThroes` state), the script sets the AI message `GoToCredits` to 2 if `PercentComplete == 100`, else to 1,
+  then `LevelComplete` and the ending cutscene (`AltOutro` if Vezon is hit again within 6 s, else `Outro`). At the
+  level's end `GUI_QuitLevel` (GuiGame.cpp) reads it: 2 goes to `ChangeLevel("Outro", 0)` and sets the profile's
+  `EverPlayedOutro`, 1 goes straight to the Credits, anything else to the hub. So a game finished below 100% gets the
+  Credits without the Outro, and `finish` in BigBad (no boss beaten, `GoToCredits` never set) goes to the hub. The
+  Outro level (`levels/outro`: the scene `outroALT`, one cutscene) has a one-state script: `GoToCredits` 3,
+  `LevelComplete` 1, `PlayCutscene Name=Outro NoHold UntilFinished SFX=Final_Outro`
+  (`Audio\_Cutscenes\Outro\Final_Outro_EN.wgt`, the language's file). When the cutscene ends, `GUI_QuitLevel` sees 3
+  and goes to the Credits with `Game.Field108` set.
+- **The Credits** (`levels/credits`: the Piraka dancing in the cutscene `pirakadj`, which its script loops, the
+  music `Piraka_Playground_1.wgt`, `gui/Bionicle_english_credits.txt` scrolling, 281 lines at 50 pixels a second)
+  come from the main menu's Extras > Credits (`GUI_PlayCredits`) or after the Outro (or after BigBad below 100%).
+  They end when the text has scrolled off (about 4 minutes) or on a button of player 1's (`Credits::Process`; with
+  the keyboard as player 1 Escape ends them and Return does not, play5 above), then the fade and `GUI_QuitLevel`.
+  From Extras (`Field108` clear) the game goes to the title (`QuitFlag3c8`, `ChangeLevel("FrontEnd_Hub", 0)`); after
+  the Outro it clears `Field108` and goes on as after a level, to the hub (`ChangeLevel("FrontEnd_Hub", 2)`).
+
+The tests reached the Outro with `--level Outro`, from where the game goes on its own way (the Outro's script, then
+the Credits, then the hub); the shipped way needs Vezon beaten with the game at 100%, which no test has done. The
+Intro and the Credits were reached the game's own way (the boot; Extras), and the Credits also with `--level
+Credits`. The same points were shot on each build and the shots compared side by side; the music and the movies
+are the files the game opened (inotify on run/game's `Audio\_Music`, `Audio\_Cutscenes\*` and `Movies`, counting
+only the run's own game), with their times from the start:
+
+| What | Linux i686 | Linux x86_64 | MSVC exe under Wine |
+|---|---|---|---|
+| The boot | the logo (+0.6 s), the intro movie (+57.7 s), the legal screen, the title (`Titles.wgt`, +153 s) | the same (+0.6, +58.2, +152.7 s) | the same (+9.6, +66.6, +160.6 s) |
+| Escape in the movies | 8 s into the logo: nothing; 10 s into the intro: skipped, then the legal screen and the title | the same | the intro skipped the same way (the logo test came before the movie under Wine) |
+| Extras > Credits | the credits over the Piraka's dance (`Piraka_Playground_1.wgt`); Return nothing; Escape: the title; the second time to their end (about 4 minutes): the title, then the attract loop's intro movie 31 s later | the same | the same (a loading screen shows for a second before the title) |
+| `--level Outro` | `Final_Outro_EN.wgt` (+5.8 s), the Outro (about 50 s: the Toa on the beach, a white flash, the island), the Credits (+58 s) to their end, the hub as a Matoran (+311 s) | the same (+5.1, +53.9, +295 s; a second run +4.8, +55.3, +306 s and 65 s in the hub, no save screen) | the same after a loading screen (+30.2, +80.4, +343.9 s); 70 s in the hub, no save screen; a copy of the prefix, its save folder unchanged |
+| `--level Credits` | the credits (`Piraka_Playground_1.wgt`, +4.8 s); Return nothing; Escape: the title | the same (+4.3 s) | the same after a loading screen (+23.5 s) |
+
+- After the Outro the Linux builds log `ChangeLevel("Credits" ...) accepted`, then the same call `refused: a level
+  change is under way`: a second call that the game turns down, as it would in any build; the MSVC exe logs
+  nothing to compare.
+- How often a music file is opened differs between runs (the level's music manager against the looping
+  cutscene, by timing), never which file.
+- In one x86_64 boot a Return (held 0.3 s) at the title wasn't taken, and the fixed route went off (into the attract
+  movie, then New Game; a Linux run discards saves). It didn't happen again: a rerun, and a run that pressed the
+  title's Return and 24 menu keys of 0.3 s, took every key. The port latches each key press (port/shim/dinput.c).
 
 ### The port's log file (`BH_LOG_FILE`, winlog1, 2026-12-25)
 

@@ -337,6 +337,22 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## Testing
 
+- **2026-12-28: tools/smoke.py's flaky checkpoints are measured before smoke.py changes,** and the change is
+  the maintainer's pick from the measured options; smoke.py stays as it is until then. *Why:* 05-shop-left
+  (0.211 against 0.20) and 13-movements (0.055 against 0.05) each failed once on the clang-cl exe; a threshold
+  raised without knowing the cause would hide a real difference. *Status:* measured (endings1: both timing, the
+  day/night's phase and a key lost in a menu change, not the clang-cl build); the change is open.
+  [clang.md](clang.md) ("The smoke route's two flaky checkpoints").
+- **2026-12-28: the Intro, the Outro and the Credits are play-tested on the port builds,** against the MSVC exe under
+  Wine, each the game's own way where a test can (the boot, Extras) and with `--level` where it can't (the Outro, which
+  the shipped game plays only after Vezon at 100%). *Why:* they were the only levels of the list nothing had tried,
+  and the availability table claimed nothing about them. *Status:* done (endings1): no difference from the MSVC exe on
+  i686 or x86_64. [running.md](running.md) ("Test aids", the Intro, the Outro and the Credits).
+- **2026-12-28: playgame refuses `--level Intro`** (`start` and `run`, Wine and Linux, every exe; any case) before it
+  starts anything, with a message that slot 0 is no level and that the intro is the start-up movie (the boot, or the
+  title's attract loop). *Why:* bionicle.cfg's `Intro` names no Level.cfg, and the original, the MSVC exe and both
+  Linux builds all crash in `LoadLevel` on its NULL level; the name reads as a way to see the intro. *Status:* built
+  (endings1). [running.md](running.md) ("Test aids", `--level`).
 - **2026-12-28: playgame refuses `--level Hub`** (`start` and `run`, Wine and Linux, every exe) before it starts
   anything, with a message that it is the developers' test area, which crashes the original too, and that the hub
   is `frontend_hub`. *Why:* the name reads as the hub, and every build crashes in it (64bit.md step 14). *Status:*
@@ -458,6 +474,10 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The repository
 
+- **2026-12-28: a unit stops when the shared work disk has under 5 GB free** (10 GB earlier the same day), and keeps its
+  runs small: one copy of the Wine prefix at a time, deleted once its runs are done, screenshots as JPEG, the exe
+  copies removed after use, the free space checked before each run. *Why:* another project's growth took the disk
+  under 10 GB and stopped a unit that wrote little. *Status:* in force.
 - **2026-12-24: the repository is written for people first.** A README for players and modders, an
   availability table that claims only what was tested, CONTRIBUTING.md with the tenets and the planning,
   AGENTS.md for coding agents, this file, and nothing specific to one machine in any of them. Helpers that
