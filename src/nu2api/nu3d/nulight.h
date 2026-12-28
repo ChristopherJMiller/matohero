@@ -6,13 +6,43 @@
 
 #include "numtl.h"
 
-/* A PC light slot (0x9c bytes; only the list links are placed, names ours). The PS2's
- * PLIGHT is 0x90 bytes and has no links. */
+/* The kinds of light (PS2: nulighttype_e). */
+typedef enum nulighttype_e {
+    NULIGHT_DIRECTIONAL = 0,
+    NULIGHT_POINT = 1,
+    NULIGHT_SPOT = 2,
+    NULIGHT_AMBIENT = 3
+} NULIGHTTYPE;
+
+/* A light (the PS2 prototype's NULIGHT, 0x88 bytes; no pointers). */
+typedef struct nulight_s {
+    NULIGHTTYPE type;
+    int flags;
+    NUCOLOUR3 ambient;
+    NUCOLOUR3 diffuse;
+    NUCOLOUR3 specular;
+    float range;
+    float falloff;
+    float attenuation[3];
+    NUMTX mtx;
+    float inner;
+    float outer;
+} NULIGHT;
+
+/* A PC light slot (0x9c bytes): the PS2's PLIGHT (its light, index and assigned flag,
+ * 0x90 bytes), one word more, then the PC's list links (indices into the slots; names
+ * ours). Only NuLightInit touches the slots in the PC exe (it clears and links them):
+ * nothing reads the light, so the extra word's place and meaning are a guess. */
 typedef struct nulightslot_s {
-    unsigned char unknown_00[0x94];
+    NULIGHT l;
+    int ix;
+    int assigned;
+    int unknown_90;
     int next;
     int last;
 } NULIGHTSLOT;
+
+typedef char check_NULIGHTSLOT_size[sizeof(NULIGHTSLOT) == 0x9c && sizeof(NULIGHT) == 0x88 ? 1 : -1];
 
 /* A laser beam to draw this frame (PS2 layout). */
 typedef struct {

@@ -70,6 +70,20 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-28: whose the VFX data mod's crash is** (step 14's lists that add Water1's level-loaded VFX cutscenes to
+  bionicle.cfgc's), checked on both port builds and under Wine on the MSVC exe and the original, and fixed if it is
+  ours. *Status:* the data's (s64q): the list is valid in form, but `MUZZ_BLUE_ELEC`'s scene, muzz_blue_elec.nup, is
+  in an older layout (material records of 176 bytes where the PC reads 0x214), and every build, the original too,
+  faults drawing the material read past its set. Recorded; no code change. [running.md](running.md) ("Data mods
+  without plugins"), [64bit.md](64bit.md) step 13 (c), step 15.
+- **2026-12-28: nulight.h's light slot is its type,** not a view at raw offsets: the PS2 prototype's `PLIGHT`
+  (`NULIGHT`, `ix`, `assigned`), one word more and the PC's links; scan64's baseline lowered (rawview-port 1 to 0).
+  *Status:* built (s64q): the MSVC exe and the i686, x86_64 and clang-cl objects are unchanged. [64bit.md](64bit.md)
+  step 15.
+- **2026-12-28: s64p's two side effects are accepted:** support.cpp reads guimaker.h with `#define CStack GuiCStack`
+  around the include (the editor's headers have a `CStack` of their own), and the clang-cl exe keeps that renamed
+  stack's constructor, unused (lld-link keeps unreferenced sections when it writes debug info). [64bit.md](64bit.md)
+  step 14.
 - **2026-12-28: the Dyno pool starts on 16 bytes in the clang builds,** as the exe's (0x670020): scenemgr.cpp's
   `PhysicsPool` is aligned on 16 under `__clang__` (MSVC unchanged), so i686, clang-cl and x86_64 all give the
   solver the exe's room (771 constraints in the hub, where i686 and clang-cl had 770). The i686 and clang-cl
@@ -317,6 +331,10 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## Testing
 
+- **2026-12-28: playgame refuses `--level Hub`** (`start` and `run`, Wine and Linux, every exe) before it starts
+  anything, with a message that it is the developers' test area, which crashes the original too, and that the hub
+  is `frontend_hub`. *Why:* the name reads as the hub, and every build crashes in it (64bit.md step 14). *Status:*
+  built (s64q). [running.md](running.md) ("Test aids", `--level`).
 - **2026-12-28: a check that the x86_64 title is drawn and not black,** runnable alone (`tools/title_linux.py`: the
   boot to the title, screenshots, their brightness and the logo against the original's title) and a step of
   `tools/verify_merge.py` where build-linux64 is configured (`title64`: the build, then the check; skipped with a

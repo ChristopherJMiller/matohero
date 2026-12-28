@@ -747,6 +747,34 @@ Data mods and the file trace: `BH_FILE_TRACE=1` logs every file the game asks fo
 PATH", and the loose file when a mod's `data/` has it); `tools/datfile.py list [PATTERN]` and `extract --out DIR
 PATH...` list and copy files out of `bionicle.dat` (docs/plugins.md 6).
 
+Data mods without plugins (s64q, 2026-12-28): with its dat open the game reads no loose file (`NuFileOpen` looks
+only in the dat), so a mod's `data/` reaches only a `BH_PLUGINS=ON` exe. For the original and the MSVC exe under
+Wine, or any build without plugins, `tools/datfile.py patch --out DIR/bionicle.dat PATH=FILE...` writes a copy of the
+dat (830 MB: delete it after) in which PATH holds FILE, and the game's own `path` switch, after `--level`, points it
+at DIR, which holds the copy and links to the game folder's `Audio` and `Movies`:
+
+```
+mkdir -p build/scratch/me/g && ln -s "$PWD/run/game/Audio" "$PWD/run/game/Movies" build/scratch/me/g/
+tools/datfile.py patch --out build/scratch/me/g/bionicle.dat bionicle.cfgc=build/scratch/me/bionicle.cfgc
+tools/playgame start --wait --exe build/Bionicle.exe --level Water1 -- path 'Z:\path\to\build\scratch\me\g'
+tools/playgame run --linux --level Water1 -- path /path/to/build/scratch/me/g
+```
+
+The folder must be an absolute path (`NuFileReldirFix` folds a leading `..\` away) of at most 63 characters (the
+game copies it into a 64-byte `app_path`; a longer one overruns it). Under Wine, `WINEDEBUG=-all,trace+file`
+before playgame shows the game opening `...\G\BIONICLE.DAT`.
+
+A cutscene list that names a scene in an older layout crashes the game, the original as well (s64q; docs/64bit.md,
+step 15). 61 of the dat's 251 scenes (.nup) have material records of 176 bytes where the PC reads 0x214 a material:
+51 in `Levels\TestArea\cutscene_assets\` (among them the scenes of five cutscenes VFX keys name: `MUZZ_BLUE_ELEC`,
+`ice_beamflash`, `electric_surround`, `green2_spikes`, `star_green`, and `BROOTAKA_SWORD`'s, whose shipped line
+names no scene); the others are in `Levels\TestArea\`'s other folders, `Levels\MountainTest\`,
+`Levels\Mountain3_All\` and a weapon's `broken_export\`, none of them a level's own folder. A material set whose
+count doesn't fit its block (16 bytes, then 0x214 a material) is one. With two materials the second is read from the
+blocks that follow, and its render list is 0xffffffff from them: `CUTSCENE "MUZZ_BLUE_ELEC" "MUZZ_BLUE_ELEC.cu2" ""
+"MUZZ_BLUE_ELEC.gsc"` in bionicle.cfgc's list faults every build at Water1's loading screen (the port builds in
+`NuRndrItem`, the original and the MSVC exe in `NuTexSetMtl`, drawing that material).
+
 ### Plugins (`BH_PLUGINS=ON`, plugv0, 2026-12-23)
 
 Writing one: the SDK guide, [sdk/README.md](../sdk/README.md).
@@ -914,7 +942,9 @@ tools/playgame start --wait --exe build/Bionicle.exe --prefix build/scratch/me/p
   the same thing (`--level Water1 -- DISPLAYFPS`). A `Level` among them is refused (one level a start). NAME must
   be one of the game's level names (below): playgame reads bionicle.cfg's list from run/game's bionicle.dat
   (`tools/datfile.py`'s reader), ignores case, passes the list's spelling, and refuses any other name, on which the
-  game would crash. Where the list can't be read it says so and doesn't check. A level a data mod adds isn't in that
+  game would crash. It refuses `Hub` too (any case, before it starts anything; s64q, 2026-12-28): that slot is the
+  developers' test area, which crashes the original as well (below), and the hub is `frontend_hub`. Where the list
+  can't be read it says so and doesn't check. A level a data mod adds isn't in that
   list: pass the line above by hand after `--` (quote `.\` for the shell; in zsh don't keep the line in one
   variable, which zsh passes as one argument).
 - **Why the default line.** `main` (biomain.cpp) uses its `DefaultArgv` only when there are no arguments at all;
@@ -994,6 +1024,9 @@ Under Wine (`start --level Hub`, 95 s in) the original page-faults reading 0x970
 `Levels/Hub/frontend_hub/Level.cfg`: `Standard`, `Camera`, `HintCode` and `FrontEndCode`), the level the title
 and a quit from a level go to. `--level frontend_hub` goes into it: the portal room, as a Matoran,
 with no menu over it (the original under Wine, 3 minutes with no crash; the Linux build, where the Matoran walked).
+Since s64q (the maintainer's decision of 2026-12-28) playgame refuses `--level Hub` (`start` and `run`, Wine and
+Linux, every exe; any case) before it starts anything, with a message that names the test area and `frontend_hub`.
+The game itself still takes `Level Hub` in its own arguments, and crashes as above.
 
 ### The port's log file (`BH_LOG_FILE`, winlog1, 2026-12-25)
 

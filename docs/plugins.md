@@ -1302,7 +1302,8 @@ streams (nusound.cpp reads them out of the dat by offset with `NuDatGetFileInfo`
 the game asks for (opens, sizes and loads), and which come from the overlay, to plugins.log: how a modder finds a
 file's path.
 `tools/datfile.py list|extract` lists and copies files out of `bionicle.dat` (unpacked ones; NuPP-packed files are
-listed only). The GUI scripts in the dat are the condensed `.guic` (plain text, no indentation), which
+listed only); `tools/datfile.py patch` writes a copy of the dat with files replaced, to try a data mod on an exe
+without the overlay (the original under Wine; docs/running.md, "Data mods without plugins"). The GUI scripts in the dat are the condensed `.guic` (plain text, no indentation), which
 `GUIMaker::LoadScript` tries before the `.gui`, so a mod replaces the `.guic`.
 
 **The GUI registry.** The game calls an action as `fn(caller, param)` and a query as `fn(caller, destination,

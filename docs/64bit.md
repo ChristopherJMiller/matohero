@@ -870,6 +870,9 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 14b, `--level Hub` recorded as the original's crash (running.md; no code change) | s64p | 39 | 39 | 20 | 6 + 36 | 0 |
 | 14c, a VFX cutscene measured in play (no code change) | s64p | 39 | 39 | 20 | 6 + 36 | 0 |
 | 14d, support.cpp's `GUIWindow` by guimaker.h's class (rawview-port 2 to 1) | s64p | 39 | 39 | 20 | 6 + 36 | 0 |
+| 15a, playgame refuses `--level Hub` (running.md; no game code) | s64q | 39 | 39 | 20 | 6 + 36 | 0 |
+| 15b, the VFX data mod's crash found to be the data's (an older-layout scene; no code change); `tools/datfile.py patch` | s64q | 39 | 39 | 20 | 6 + 36 | 0 |
+| 15c, nulight.h's light slot by the PS2 prototype's types (rawview-port 1 to 0) | s64q | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -2623,7 +2626,7 @@ pattern can find reliably).
    | scenemgr.cpp `PhysicsPool[0x2a800]` | the Dyno scene's bodies, shapes, colliders and pairs, then its constraints in what is left | wrong on x86_64 (peak 111624 of 174080 on i686 in Water1; x86_64 Water1 overruns it at the start, in `AddCollider`); fixed on s64n's branch (`BH_DYNO_POOL_BYTES`, step 12) |
    | gameai.cpp, the AI system's buffer (0x20000) | paths, areas, locators, creatures | wrong on x86_64; fixed on s64n's branch (`BH_AI_BUFFER_BYTES`, step 12) |
    | readcfg.cpp `DataPool[0x1b800]` | strings, the shop's `TOACFG`s (no pointers) and the preload folders' records (two pointers, 8 more bytes each on x86_64: (a) above) | right: `readcfgAlloc` checks its end and fails rather than overrun, and the peak (104928 of 112640 in hub1, 92643 in Stronghold2) grows on x86_64 only by those records' 8 bytes |
-   | effectsmgr.cpp's VFX cutscene blocks (`VFX_Init(..., 20, 0x1000, ...)`, a memblk of 0x1000-byte blocks) | one `instNUGCUTSCENE` and its systems each, carved with no end check | right on x86_64 by a bound: VFX.cfg's 42 cutscene keys name 32 cutscenes; the 31 in bionicle.dat are at most 2164 bytes each (the other isn't there, and its key finds nothing). Each in-file rigid, character or locator is at least 0x5c bytes, and each makes an instance record of at most 32 bytes on x86_64 (64 with a look-at), so an instance is at most about 2 KB there (336 for the scene, 24 or less for each system). No VFX cutscene fired in the runs. **Measured** (step 14): with the shipped data none can fire. The cutscene list the game reads (bionicle.cfgc's, cutscenes.cfg's with its beam lines commented out) has only `BROOTAKA_SWORD`, which no key names, and no level's cutscene has a key's name, so every key's handle stays NULL (Water1: 8 cutscenes asked for, none loaded, no instance). With a test data mod that adds `ringwave_iceblast` and `streak` (the white Toa's `ICEHIT`) to the list, both fired in Water1: 288 bytes of the 4096-byte block on i686, 384 on x86_64 |
+   | effectsmgr.cpp's VFX cutscene blocks (`VFX_Init(..., 20, 0x1000, ...)`, a memblk of 0x1000-byte blocks) | one `instNUGCUTSCENE` and its systems each, carved with no end check | right on x86_64 by a bound: VFX.cfg's 42 cutscene keys name 32 cutscenes; the 31 in bionicle.dat are at most 2164 bytes each (the other isn't there, and its key finds nothing). Each in-file rigid, character or locator is at least 0x5c bytes, and each makes an instance record of at most 32 bytes on x86_64 (64 with a look-at), so an instance is at most about 2 KB there (336 for the scene, 24 or less for each system). No VFX cutscene fired in the runs. **Measured** (step 14): with the shipped data none can fire. The cutscene list the game reads (bionicle.cfgc's, cutscenes.cfg's with its beam lines commented out) has only `BROOTAKA_SWORD`, which no key names, and no level's cutscene has a key's name, so every key's handle stays NULL (Water1: 8 cutscenes asked for, none loaded, no instance). With a test data mod that adds `ringwave_iceblast` and `streak` (the white Toa's `ICEHIT`) to the list, both fired in Water1: 288 bytes of the 4096-byte block on i686, 384 on x86_64. **The mod's crash is the data's** (step 15): with `MUZZ_BLUE_ELEC`'s line too, the original and the MSVC exe under Wine fault as the port builds do, at Water1's loading screen. Its scene, muzz_blue_elec.nup, is in an older layout (material records of 176 bytes; the PC reads 0x214 a material), so the second of its two materials is read from the blocks after the set, and its render list (`rs`) is 0xffffffff from them: the next frame's `NuMtlRenderItems` draws it (the original and the MSVC exe fault one call earlier, in `NuTexSetMtl`). The other four level-loaded scenes are of the PC's layout and load and play |
    | pcapi.cpp `pc_scratchpad` (0x4000), shader_parser.cpp's `block[300]`, the system font's buffer, nurndr.c's `nurndr_vtxbuf` (0x2000), the text buffers | floats, matrices, chars, file data | right: no pointers |
 
    **Found beside the three forms** (raw offsets scan64 missed until 4 below):
@@ -2744,6 +2747,80 @@ exes are 14a's, so those runs stand for them. After the last src/ change the cla
 
 Next for x86_64: nulight.h's view (rawview-port 1); whether the level-loaded VFX cutscenes' crash with a data
 mod's list is ours (it needs a mod on both builds to compare, since the original reads no loose files).
+
+**Step 15, `--level Hub` refused, the VFX data mod's crash found to be the data's, and the light slot by its type**
+(s64q, 2026-12-28; the maintainer's three decisions of that day: playgame refuses `--level Hub`; whose the crash of
+step 14's mod lists with the level-loaded VFX cutscenes is; nulight.h's `NULIGHTSLOT` by its real type).
+
+1. **playgame refuses `--level Hub`** (`start` and `run`, Wine and Linux, every exe, any case) before it starts
+   anything, with a message that names the developers' test area, its crash on the original too, and `frontend_hub`
+   ([running.md](running.md), "Test aids"; its `--help` says so). Nothing else of playgame changes: `--level
+   frontend_hub` (the portal room) and `--level Water1` (played) still start, one Linux run each.
+2. **The data mod's crash is the data's.** Step 14's v3 and v4 lists (not kept; v3 rebuilt as v5's lines plus
+   `red_streak`, `electric_red_centerfan`, `blastsphere`, `ringwavetex` and `MUZZ_BLUE_ELEC`, the five Water1 loads
+   into the level's memory) crashed the i686 build 3 s into Water1's loading screen.
+   - **The list is valid in form.** Each line is `CUTSCENE "X" "X.cu2" "" "X.gsc"`, as the original's own `ICE_BEAM`
+     line (cutscenes.cfg) for a cutscene whose files are a .cu2 and a .nup: `xfnCutscene` takes a word by its
+     extension (.cu2 the cutscene, .gsc the scene, .ghg a character) and `NuGScnRead` loads a .gsc as the .nup of
+     that name. Every name is a VFX key's (the loader's log matched each to a key), every file is in the dat, and
+     every scene is a `NU20` file.
+   - **But one scene is in an older layout.** muzz_blue_elec.nup's material set (`MS00`) says 2 materials in a
+     block of 384 bytes: 16 bytes, then records of 176 bytes. The PC's `ReadMaterialSet` takes 0x214 bytes a
+     material (ringwavetex.nup: 1 in 560 = 16 + 0x214 + 12). The second material is read from the blocks after the
+     set (`OBJ0`, `INST`, `SPEC`), its first 20 bytes are 0xff, and `NuMtlInsert` links it into `smlist[0]` with
+     `rs`, its render list, 0xffffffff. The next frame's `NuMtlRenderItems` draws that list. Found with gdb on the
+     i686 build: the crash under `NOBGLOAD` too (the load in the frame loop: no race), then a watchpoint on the material
+     (`bh_mtl_from_file` copies the file's bytes, `NuMtlInsert` links it). The other four level-loaded scenes are of
+     the PC's layout.
+   - **The same data on every build.** The mod's bionicle.cfgc went into a copy of the dat (`tools/datfile.py
+     patch`, below), read through the game's `path` switch; under Wine `WINEDEBUG=trace+file` showed the copy
+     opened. Water1 with `--level`:
+
+     | exe | list | result |
+     |---|---|---|
+     | i686 (s64p's instrumented `BH_PLUGINS=ON` exe, the mod folder; and this branch's, the dat's copy) | v3 | SIGSEGV at 0x7 (`item` 0xffffffff, `flags` at 8) in `NuRndrItem`, from `NuMtlRenderItems` and `LoadingScreenLoop_MainIntro` |
+     | x86_64 (the same two ways) | v3 | SIGSEGV at 0x10000000b (0xffffffff zero-extended, `flags` at 0xc), the same chain |
+     | the MSVC exe under Wine | v3 | page fault reading 0 at `NuTexSetMtl`+0x12a (0x58ac9a), 78 s in, called from `NuMtlRenderItems`+0x3d with ESI (`rs`) 0xffffffff, ECX (`tid`) 0x8000, EDX (`anim_textures`) 0 |
+     | the original under Wine | v3 | the same at 0x54c09a (its `NuTexSetMtl`+0x12a), the same registers |
+     | i686 (s64p's exe) | v3 without `MUZZ_BLUE_ELEC` | plays: the four `FRAGBOMBEXPLO` scenes load, `ICEHIT` fires (16 instances) |
+     | the MSVC exe under Wine | v3 without `MUZZ_BLUE_ELEC` | plays (3 minutes) |
+     | i686 (s64p's exe) | only `MUZZ_BLUE_ELEC` added to the shipped list | the crash |
+
+     The exes under Wine fault one call before the port builds, on the same material: they read the scene in
+     place, so that record is the bytes of the blocks after it, which the loader goes on working on, and its
+     `anim_textures` is NULL when it is drawn (EDX); the port's loader copies each material out of the file
+     (`bh_gscn_mtl`), so its copy keeps `ReadTextureSet`'s textures and the draw goes on to the item.
+   - **In the dat:** 61 of the 251 scenes have the older records (a material set whose count doesn't fit its
+     block): 51 in `Levels\TestArea\cutscene_assets\`, among them the scenes of five cutscenes VFX keys name
+     (`MUZZ_BLUE_ELEC`, `ice_beamflash`, `electric_surround`, `green2_spikes`, `star_green`) and `BROOTAKA_SWORD`'s,
+     whose shipped line names no scene; the rest in test folders, none a level's own. So the game's behaviour with
+     that data, the original's as well: no code change. Recorded in step 13 (c)'s row and [running.md](running.md)
+     ("Data mods without plugins").
+   - **`tools/datfile.py patch [--dat DAT] --out NEWDAT PATH=FILE...`**, new: a copy of the dat in which PATH holds
+     FILE (FILE appended, a new header, the start pointed at it), never in the dat's folder. For a data mod on an
+     exe without the plugins' overlay: the game takes the copy's folder with `path`, an absolute path of at most 63
+     characters (it is copied into the 64-byte `app_path`; a relative `..\` is folded away by `NuFileReldirFix`).
+3. **The light slot by its type** (nulight.h). `NULIGHTSLOT`'s 0x94-byte pad is now the PS2 prototype's `PLIGHT`
+   (`NULIGHT` `l`, 0x88 bytes: type, flags, ambient, diffuse and specular colours, range, falloff, attenuation, a
+   matrix, inner and outer; then `ix` and `assigned`), one word more (`unknown_90`) and the PC's `next` and `last`:
+   0x9c bytes, held by a size typedef. `NULIGHT` and `NULIGHTTYPE` are the prototype's (stdump's types.h), with no
+   pointers, so every build lays the slot out alike. In the PC exe only `NuLightInit` touches the slots (it clears
+   and links them: no other instruction refers to the array, its two list heads or its count), so where the PC's
+   word sits is a guess, and the header says so. scan64's rawview-port falls from 1 to 0, recorded in
+   tools/scan64-baseline.tsv: every port kind of scan64's ratchet is now 0.
+
+Checked after each step: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293, `.text` and `.data` the
+same, syntax64 39 on 39), `tools/scan64.py --check` OK (lower at (3), recorded), and every i686 and x86_64 object
+the same as main's with debug info stripped (0 of 592, 0 of 594); for (3) the clang-cl objects of nulight.h's four
+users the same with main's header and with this one (debug sections stripped, the time stamp zeroed). On the
+branch's exes: i686 `tools/smoke_linux.py` PASS (18 of 18) and hub1, pad1 and whub2 `IDENTICAL` (9142, 5859 and
+21870 frames), each with `BH_DAT_CHECK` and no failed check; x86_64 `tools/title_linux.py` PASS and
+`tools/smoke_linux.py --exe build-linux64/bionicle` PASS (18 of 18). Not run: the three replays on x86_64 and the
+clang-cl exe's `tools/smoke.py` (the machine's free disk fell under the runs' floor mid-suite, by others' use);
+this step changes no code they run but playgame's `--level` check, which neither passes. `tools/linkcheck.py`
+passes.
+
+Next for x86_64: nothing left from this step; scan64's port kinds are all 0.
 
 ## 6. Risks
 
@@ -2889,6 +2966,12 @@ tools/replay.py play --linux --run --exe DIR/build-linux/bionicle --log LOG test
 # CUTSCENE lines added under the cutscene list's DIR; ROUTE walks, fires and changes Toa (Num 0):
 tools/playgame run --linux --exe DIR/build-linux/bionicle --plugins MODS --cheats invincible,alltoa \
     --level Water1 --route ROUTE --timeout 300
+# Step 15: the same data mod on an exe without the plugins' overlay (the MSVC exe or the original under Wine, a
+# build without BH_PLUGINS): a copy of the dat with the file replaced, in a folder DIR that also links run/game's
+# Audio and Movies, read through the game's `path` (absolute, at most 63 characters; docs/running.md):
+tools/datfile.py patch --out DIR/bionicle.dat bionicle.cfgc=FILE
+WINEDEBUG=-all,trace+file tools/playgame start --wait --exe build/Bionicle.exe --level Water1 -- path 'Z:\...\DIR'
+tools/playgame run --linux --exe build-linux64/bionicle --level Water1 -- path /.../DIR
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

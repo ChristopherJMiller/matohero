@@ -121,7 +121,9 @@ SetOverrides; docs/running.md, "Test aids"). playgame gives the game the default
 so they win where they set the same thing (`--level Water1 -- DISPLAYFPS`); a `Level` among them is refused. NAME
 must be one of bionicle.cfg's list (LEVELSAVAIL Default in run/game's bionicle.dat, as game.log's `LoadLevel(slot N
 NAME)` prints it, case ignored: Water1, Desert1, Jungle3, BigBad, ...): playgame checks it before the start and refuses
-another name, on which the game would crash. A level that a data mod adds needs the line by hand:
+another name, on which the game would crash. It refuses `Hub` (slot 1) as well: the developers' test area, not the
+hub, which crashes at the end of its load, the original too; the hub is `frontend_hub`. A level that a data mod adds
+needs the line by hand:
   -- _noconsole newstatus path '.\\' Hints DFS bionicle.dat mouse music cfgc noambsfx stream_ext .wgt Level NAME
 The game then loads no save. Escape skips a cutscene, Pause > Quit goes to the hub, and the first autosave, in the hub
 after a completed level, asks for a slot: Escape, Up, Return cancels it (Yes on a slot would write this run's new
@@ -1206,12 +1208,17 @@ def apply_level(args):
     """--level NAME (start, run; lvarg1): the game's arguments become the default command line, the original's
     developer switch `Level NAME` (main.cpp's SetOverrides: the game starts in that level, past the menus) and then the
     caller's own (-- ARGS), which the game reads last, so they win where they set the same thing. A second `Level`
-    among the caller's is refused, and so is a name that isn't in bionicle.cfg's list (the game would crash on it)."""
+    among the caller's is refused, and so is a name that isn't in bionicle.cfg's list (the game would crash on it), and
+    `Hub` (slot 1, any case: the developers' test area, which crashes the original too; the hub is frontend_hub)."""
     name = getattr(args, "level", None)
     if name is None:
         return
     if any(a.lower() == "level" for a in args.game_args):
         die("--level NAME and a `Level` among the game's arguments (-- ...): give the level once, with --level", 2)
+    if name.lower() == "hub":
+        die(f"--level {name}: bionicle.cfg's `Hub` (slot 1) is the developers' test area (Levels/TestArea/FrontEnd), "
+            "not the hub: it has no level manager and crashes the game at the end of its load, the original as well "
+            "(docs/running.md, \"Test aids\"). The hub is frontend_hub: --level frontend_hub", 2)
     names = level_names()
     if names is None:
         print(f"--level {name}: bionicle.cfg's level list could not be read from {GAME / 'bionicle.dat'}; "
@@ -1992,7 +1999,8 @@ def cmd_stop(args):
 
 LEVEL_HELP = ("start in this level, past the menus: the game's default command line and the original's switch "
               "`Level NAME` before any -- ARGS; NAME one of bionicle.cfg's list, as LoadLevel prints it (Water1, "
-              "Desert1, BigBad, ...; checked before the start)")
+              "Desert1, BigBad, ...; checked before the start). Hub is refused: it is the developers' test area, "
+              "which crashes the original too; the hub is frontend_hub")
 
 
 def parser():
