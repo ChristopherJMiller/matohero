@@ -5,7 +5,9 @@
 # with one per call, an agent's session leaves thousands in /tmp, which is often a small RAM-backed disk. This
 # gives each call its own folder in the TMPDIR it was given (nix makes its folder inside it) and removes it when
 # CMD ends, whatever its status, which is CMD's. (Not in this tree's build/: CMakeLists.txt refuses build folders
-# there, and tools/syntax64.py configures one in TMPDIR.)
+# there, and tools/syntax64.py configures one in TMPDIR.) CMD runs without a RUSTC_WRAPPER (sccache): a cargo call
+# here would otherwise start a shared sccache server whose TMPDIR this removes, and every Rust compile on the
+# machine that uses that server fails until it times out.
 #
 #   BH_DEVSHELL=PATH   a dev shell saved with `nix develop --profile PATH` (quicker; no evaluation, nothing
 #                      fetched); default: this tree's flake
@@ -14,11 +16,11 @@
 #   tools/devshell bash -c 'cmake --build build-linux && python3 tools/smoke_linux.py --wait'
 set -u
 if [ $# -eq 0 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
-    sed -n '2,15s/^# \{0,1\}//p' "$0"
+    sed -n '2,18s/^# \{0,1\}//p' "$0"
     exit 0
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/bh-devshell.XXXXXX") || exit 2
 trap 'rm -rf -- "$tmp"' EXIT
 export TMPDIR="$tmp"
-nix develop "${BH_DEVSHELL:-$root}" --command "$@"
+env -u RUSTC_WRAPPER -u CARGO_BUILD_RUSTC_WRAPPER nix develop "${BH_DEVSHELL:-$root}" --command "$@"
