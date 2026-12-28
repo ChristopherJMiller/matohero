@@ -982,6 +982,19 @@ A name that isn't in the list (`--level` refuses it) crashes the game a few seco
 level's `CharacterMemSize` in `CharacterResidentManager::LoadLevelData` (download.cpp). On Linux that is a SIGSEGV
 at 0x14c, 7 s in; under Wine the original page-faults on the same instruction (0x42998b).
 
+`Hub` (slot 1) is not the hub but a developers' test area, and it crashes the game at the end of its load, the
+original as well (s64p, 2026-12-28). bionicle.cfg gives it `Levels/TestArea/FrontEnd/Level.cfg`, whose extra things
+are `HubCode` (for which `AddLevelExtraThing` creates nothing) and `Camera`. Without `Standard` no level manager is
+made, so `DAT_006517c0` stays NULL. `PlayLevel`'s `Game.Reset()` then resets the things, and `GameAI::Reset` calls
+`LevelManager::FindColSplineMessages` through that NULL: its first read is `NumEdgeCollisionSplines`, at 0x970.
+Under Wine (`start --level Hub`, 95 s in) the original page-faults reading 0x970 at 0x470294
+(`FindColSplineMessages`+4, `mov eax, [edi+0x970]` with edi 0), and the MSVC exe does the same at 0x47e184 (its
+`FindColSplineMessages`+4). On Linux both builds get SIGSEGV at 0x970 in levelmgr.cpp's `FindColSplineMessages`,
+6 s in. So this is the original's behaviour, and the port doesn't change it. The hub is `frontend_hub` (slot 3,
+`Levels/Hub/frontend_hub/Level.cfg`: `Standard`, `Camera`, `HintCode` and `FrontEndCode`), the level the title
+and a quit from a level go to. `--level frontend_hub` goes into it: the portal room, as a Matoran,
+with no menu over it (the original under Wine, 3 minutes with no crash; the Linux build, where the Matoran walked).
+
 ### The port's log file (`BH_LOG_FILE`, winlog1, 2026-12-25)
 
 The port builds' own lines go to stderr: the level-change lines (`bh-port: level: ...`, docs/linux.md 1.24), the

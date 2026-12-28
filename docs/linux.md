@@ -739,7 +739,9 @@ recordings tried.
   took the same branch to `AlternateFlashGuiWindows(Prompt_ConstractToa, ...)`, yet on Linux the window
   stayed inactive. No other stand-in class has placeholder slots before a call (searched: the other
   `Slot30`s are in real Thing subclasses, which declare the destructor; the other hand-made vtable calls
-  are COM's, which have no destructor slots). The Linux smoke route passes 18/18 with the fix (smoke_linux.py).
+  are COM's, which have no destructor slots). The Linux smoke route passes 18/18 with the fix (smoke_linux.py). Since
+  s64p, support.cpp uses guimaker.h's real `GUIWindow` (64bit.md step 14, item 4), so only `CsmVtable` is a
+  stand-in now.
 
 ### 1.20 Met in the black-screen hunt (wine1)
 
@@ -1529,6 +1531,28 @@ build replays hub1, pad1 and whub2 identically (9142, 5859 and 21870 frames, wit
 and passes `tools/smoke_linux.py` (18 of 18). The x86_64 build compiles and links, and passes
 `tools/smoke_linux.py` and the title check. The clang-cl exe passes `tools/smoke.py` (18 of 18, on the smoke's
 own retry: the first run's 05-shop-left was 0.211 by colour, against a maximum of 0.20).
+
+### 1.33 The Dyno pool on 16 bytes in the clang builds (s64p)
+
+The maintainer's decision of 2026-12-28 ([decisions.md](decisions.md)), behind a `__clang__` seam (the MSVC build unchanged:
+`tools/gate.py --same-exe`). scenemgr.cpp's `PhysicsPool`, the Dyno SDK's pool (0x2a800 bytes on i686), is at
+0x670020 in the exe, on 16 bytes. `Memory`'s carves round each address up to 16, and `Island::Evolve` gives the
+solver `(PoolEnd - bump pointer) / sizeof(Constraint)` constraints, from the pool's end. The clang builds' links put
+the array where they like: i686's at 12 bytes past 16 (0x...3c), the clang-cl exe's at 0x3258fbc. Their first carve
+skipped 4 bytes, so they had 4 bytes less of the pool than the exe, and one constraint less of room whenever the
+bytes used from the rounded start were a multiple of 160 (`sizeof(Constraint)` on i686): in the hub, 50,720 bytes
+(317 times 160), 770 constraints against the exe's 771. `Agent::AddConstraints` stops adding contacts 5 short of
+the room, so the clang builds could drop a contact the exe keeps. Under `__clang__` the array is
+`__attribute__((aligned(16)))` (`BH_DYNO_POOL_ALIGN`): i686's is now at 0x...660, the clang-cl exe's at 0x3258fc0;
+x86_64's was on 16 already (the psABI aligns a global array of 16 bytes or more on 16), and its room follows i686's
+count (64bit.md step 12, item 5). The objects: scenemgr.cpp.o (i686) and scenemgr.cpp.obj (clang-cl) change, their
+`.bss` aligned on 16 and 4 bytes longer; the code is the same.
+
+Checked (s64p): `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and .data the same,
+39 of 39); `tools/scan64.py --check` passes. Step 12's probe of the solver's room, through `tools/replay.py`, gives
+the exe's rooms on both Linux builds (771 in the hub, 390 at Piraka Bluff: 64bit.md step 14), and the replays
+stay identical: hub1, pad1 and whub2 (with `BH_DAT_CHECK` on: none FAIL) on i686 and on x86_64. Both builds pass
+`tools/smoke_linux.py` (18 of 18), and the x86_64 build the title check.
 
 ## 2. Options per subsystem
 

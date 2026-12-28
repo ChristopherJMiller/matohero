@@ -481,10 +481,18 @@ void SceneManager::ProcessBodies() {
 #else
 #define BH_DYNO_POOL_BYTES 0x2a800
 #endif
+/* The exe's pool is at 0x670020, on 16 bytes, and Memory's first carve rounds up to 16; the clang builds' links put
+ * the array where they like (i686's and clang-cl's were 12 bytes past 16), so their pool held 4 bytes less and the
+ * solver's room for contacts was at times one constraint less than the exe's (docs/64bit.md step 14). */
+#ifdef __clang__
+#define BH_DYNO_POOL_ALIGN __attribute__((aligned(16)))
+#else
+#define BH_DYNO_POOL_ALIGN
+#endif
 // GLOBAL: BIONICLE 0x670018
 static DynoVariPtr PoolEnd;
 // GLOBAL: BIONICLE 0x670020
-static char PhysicsPool[BH_DYNO_POOL_BYTES];
+BH_DYNO_POOL_ALIGN static char PhysicsPool[BH_DYNO_POOL_BYTES];
 // GLOBAL: BIONICLE 0x69a824
 static DynoVariPtr PoolBegin;
 

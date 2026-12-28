@@ -866,6 +866,10 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 13b, a vertex or index buffer that failed to create skipped by the loaders and its geometry not drawn (linux.md 1.32) | s64o | 39 | 39 | 20 | 6 + 36 | 0 |
 | 13c, the sweep of the forms scan64 can't see: the magnetised velocity and the Lego bullets' objects by member, a preload folder's record by its size, the frustum stack sized for its frustums | s64o | 39 | 39 | 20 | 6 + 36 | 0 |
 | 13d, scan64's patterns for a call's member chain, a back offset, a stand-in class's pad and the CFG pool (rawoff-macro-port 0 to 1, rawoff-macro-use-port 0 to 4, rawview-port 1 to 2: s64n's lines, fixed on its branch) | s64o | 39 | 39 | 20 | 6 + 36 | 0 |
+| 14a, the Dyno pool on 16 bytes in the clang builds, as the exe's (linux.md 1.33) | s64p | 39 | 39 | 20 | 6 + 36 | 0 |
+| 14b, `--level Hub` recorded as the original's crash (running.md; no code change) | s64p | 39 | 39 | 20 | 6 + 36 | 0 |
+| 14c, a VFX cutscene measured in play (no code change) | s64p | 39 | 39 | 20 | 6 + 36 | 0 |
+| 14d, support.cpp's `GUIWindow` by guimaker.h's class (rawview-port 2 to 1) | s64p | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -2560,7 +2564,8 @@ each matches i686 and why it stops).
    is on 16), so its first carve skips 4 bytes, and its room is one constraint less than the exe's whenever the bytes
    used from the rounded start are a multiple of 160 (50,720 is 317 times 160). The count models the exe's start, the
    one fixed point; i686's room is the exe's when its pool starts on 16 bytes too (a decision for the maintainer: it
-   changes the i686 object).
+   changes the i686 object). **Decided and built** in step 14: every build's pool starts on 16, and the rooms are
+   the exe's.
 
 **Step 13, a reference segment's cutscene table, the buffers that failed to create, and the sizes scan64 can't
 see** (s64o, 2026-12-28; the maintainer's three decisions of that day: the table carved by its size, a buffer that
@@ -2618,7 +2623,7 @@ pattern can find reliably).
    | scenemgr.cpp `PhysicsPool[0x2a800]` | the Dyno scene's bodies, shapes, colliders and pairs, then its constraints in what is left | wrong on x86_64 (peak 111624 of 174080 on i686 in Water1; x86_64 Water1 overruns it at the start, in `AddCollider`); fixed on s64n's branch (`BH_DYNO_POOL_BYTES`, step 12) |
    | gameai.cpp, the AI system's buffer (0x20000) | paths, areas, locators, creatures | wrong on x86_64; fixed on s64n's branch (`BH_AI_BUFFER_BYTES`, step 12) |
    | readcfg.cpp `DataPool[0x1b800]` | strings, the shop's `TOACFG`s (no pointers) and the preload folders' records (two pointers, 8 more bytes each on x86_64: (a) above) | right: `readcfgAlloc` checks its end and fails rather than overrun, and the peak (104928 of 112640 in hub1, 92643 in Stronghold2) grows on x86_64 only by those records' 8 bytes |
-   | effectsmgr.cpp's VFX cutscene blocks (`VFX_Init(..., 20, 0x1000, ...)`, a memblk of 0x1000-byte blocks) | one `instNUGCUTSCENE` and its systems each, carved with no end check | right on x86_64 by a bound: VFX.cfg's 42 cutscene keys name 32 cutscenes; the 31 in bionicle.dat are at most 2164 bytes each (the other isn't there, and its key finds nothing). Each in-file rigid, character or locator is at least 0x5c bytes, and each makes an instance record of at most 32 bytes on x86_64 (64 with a look-at), so an instance is at most about 2 KB there (336 for the scene, 24 or less for each system). No VFX cutscene fired in the runs |
+   | effectsmgr.cpp's VFX cutscene blocks (`VFX_Init(..., 20, 0x1000, ...)`, a memblk of 0x1000-byte blocks) | one `instNUGCUTSCENE` and its systems each, carved with no end check | right on x86_64 by a bound: VFX.cfg's 42 cutscene keys name 32 cutscenes; the 31 in bionicle.dat are at most 2164 bytes each (the other isn't there, and its key finds nothing). Each in-file rigid, character or locator is at least 0x5c bytes, and each makes an instance record of at most 32 bytes on x86_64 (64 with a look-at), so an instance is at most about 2 KB there (336 for the scene, 24 or less for each system). No VFX cutscene fired in the runs. **Measured** (step 14): with the shipped data none can fire. The cutscene list the game reads (bionicle.cfgc's, cutscenes.cfg's with its beam lines commented out) has only `BROOTAKA_SWORD`, which no key names, and no level's cutscene has a key's name, so every key's handle stays NULL (Water1: 8 cutscenes asked for, none loaded, no instance). With a test data mod that adds `ringwave_iceblast` and `streak` (the white Toa's `ICEHIT`) to the list, both fired in Water1: 288 bytes of the 4096-byte block on i686, 384 on x86_64 |
    | pcapi.cpp `pc_scratchpad` (0x4000), shader_parser.cpp's `block[300]`, the system font's buffer, nurndr.c's `nurndr_vtxbuf` (0x2000), the text buffers | floats, matrices, chars, file data | right: no pointers |
 
    **Found beside the three forms** (raw offsets scan64 missed until 4 below):
@@ -2661,6 +2666,84 @@ colour, against a maximum of 0.20).
 
 Next for x86_64: the saves' byte check (3.6); a run that fires a VFX cutscene, to measure what the bound in (c)
 gives.
+
+**Step 14, the Dyno pool on 16 bytes, `--level Hub`, a VFX cutscene measured, and the flash helper's window by its
+type** (s64p, 2026-12-28; the maintainer's four decisions of that day: the pool aligned on 16 bytes in the clang
+builds, with step 12's room probe rerun; the `--level Hub` crash checked against the original; a VFX cutscene made
+to fire and measured; support.cpp's stand-in `GUIWindow` replaced by the real class).
+
+1. **The Dyno pool on 16 bytes** (scenemgr.cpp `PhysicsPool`; [linux.md](linux.md) 1.33). Under `__clang__` the
+   array is `__attribute__((aligned(16)))` (`BH_DYNO_POOL_ALIGN`, empty under cl), as the exe's at 0x670020. i686's
+   pool moved from 12 bytes past 16 to 0x...660, the clang-cl exe's from 0x3258fbc to 0x3258fc0; x86_64's was on
+   16 already (the psABI aligns a global array of 16 bytes or more on 16). The objects: scenemgr.cpp.o on i686 and
+   scenemgr.cpp.obj in the clang-cl build, each with its `.bss` aligned on 16 and 4 bytes longer; the code is the
+   same. Step 12's probe (a gdb Python breakpoint at `DynoScene::SolveConstraints`), run this time through
+   `tools/replay.py` so that each run also gives the replay's verdict:
+
+   | replay, build | frame | room | bytes used from the pool's start | i686 start's misalignment / x86_64's own room |
+   |---|---:|---:|---:|---:|
+   | pad1, i686 | 1800 (the hub) | **771** (770 before) | 50,720 | 0 (4 before) |
+   | pad1, i686 | 3885 (Piraka Bluff) | 390 | 111,616 | 0 |
+   | pad1, x86_64 | 1800 | 771 | 50,720 (i686's count) | 1433 |
+   | pad1, x86_64 | 3885 | 390 | 111,616 | 930 |
+   | hub1, i686 | 2652 / 6505 | 771 / 390 | 50,720 / 111,616 | 0 |
+   | hub1, x86_64 | 2652 / 6505 | 771 / 390 | 50,720 / 111,616 | 1433 / 930 |
+
+   The exe's arithmetic gives the same rooms: (0x2a800 - 50,720) / 160 = 771 and (0x2a800 - 111,616) / 160 = 390
+   (390.4). Each replay calls the solver 241 times, with two rooms. The four replays under the probe are
+   identical to the references (hub1 9142 frames, pad1 5859; i686 with `BH_DAT_CHECK` on, none FAIL), and so is
+   whub2 (21870 frames) on both builds: the hub's one more constraint of room changes nothing they record.
+2. **`--level Hub`** ([running.md](running.md), "Test aids"). The original's behaviour, not ours: bionicle.cfg's
+   `Hub` (slot 1) is the developers' test area `Levels/TestArea/FrontEnd/Level.cfg`, with the extra things
+   `HubCode` (for which `AddLevelExtraThing` creates nothing) and `Camera` but no `Standard`, so no level manager
+   exists and `GameAI::Reset` calls `DAT_006517c0->FindColSplineMessages()` through NULL
+   (`NumEdgeCollisionSplines` is at 0x970). Under Wine the original page-faults reading 0x970 at 0x470294
+   (`FindColSplineMessages`+4, `mov eax, [edi+0x970]`, edi 0), and the MSVC exe on the same instruction (0x47e184).
+   The hub is `frontend_hub` (slot 3): `--level frontend_hub` went into the portal room on the original under Wine
+   and on the i686 build. No code change; whether playgame should refuse `Hub` is the maintainer's call.
+3. **A VFX cutscene measured** (step 13 (c)'s row). With an instrumented exe (not committed: a log line after the
+   `instNuGCutSceneCreate` of `VFX_Process`'s cutscene key, giving the bytes carved from the block's start and the
+   instance's `MemSize`, and lines at the request, the list's parse and each load) through Water1 with `--cheats
+   invincible,alltoa` and a route of walks, fire and Toa changes (Num 0):
+   - **With the shipped data no VFX cutscene can fire.** A key's cutscene is loaded on request by name
+     (`VFX_RequestCutscenes` for a loaded weapon's bullet VFX and a creature's death VFX, then
+     `CutSceneManager::LoadVFXCutscene`), from the cutscene list. The list the game reads is bionicle.cfgc's (the
+     condensed config: `cfgc` in the default line), which is cutscenes.cfg's `CUTSCENELIST` with its eleven beam
+     weapon lines commented out: it has only `BROOTAKA_SWORD`, which no VFX key names. No level's `CUTSCENE` (792
+     names) has a key's name either (`VFX_CutsceneLoaded` is told of every cutscene loaded). Water1 asks for 8
+     (`red_streak`, `electric_red_centerfan`, `blastsphere`, `ringwavetex` of `FRAGBOMBEXPLO`; `MUZZ_BLUE_ELEC`
+     twice; `ringwave_iceblast` and `streak` of `ICEHIT`), finds none in the list, and makes no instance, on both
+     builds. So in a normal game the 20 blocks are never carved.
+   - **Made to fire with a data mod** (a test one, under build/scratch only: a `BH_PLUGINS=ON` exe and a plugin
+     folder whose `data/bionicle.cfgc` adds `CUTSCENE "X" "X.cu2" "" "X.gsc"` for `ringwave_iceblast` and `streak`;
+     both files are in the dat, in `Levels\TestArea\cutscene_assets\`). They are the white Toa's detonation
+     (`White1`'s `DETONATEVFX ICEHIT`) and load into the weapon's buffer. Both fired in Water1: on i686 16
+     instances, each 288 bytes of its 4096-byte block; on x86_64 32 instances, each 384 bytes. The blocks are
+     right on both, as step 13's bound said (at most about 2 KB on x86_64 for the largest file). Adding the
+     level-loaded four of `FRAGBOMBEXPLO` and `MUZZ_BLUE_ELEC` (scenes only) crashed the i686 build 3 s into the
+     loading screen (SIGSEGV in `NuRndrItem` under `LoadingScreenLoop_MainIntro`); not followed, since the
+     shipped game never lists them.
+4. **The flash helper's window by its type** (support.cpp `AlternateFlashGuiWindows`). support.cpp includes
+   gui/guimaker/guimaker.h for the real `GUIWindow`, in place of the stand-in (a pad to `active`, ten placeholder
+   virtuals before `Activate`). guimaker.h's `CStack` and the editor's (edlevel/edbase.h, through edspline.h) are
+   two templates of one name, guimaker.h's with a `this != NULL` test in its constructor, which is why the stand-in
+   existed: guimaker.h's is read in support.cpp under another name (`#define CStack GuiCStack` around the include;
+   support.cpp uses neither). scan64's rawview-port falls from 2 to 1 (nulight.h's view is left), recorded in
+   tools/scan64-baseline.tsv. support.cpp.o is the same on i686 and x86_64 (debug info stripped), and so are both
+   exes. The clang-cl object changes: clang-cl emits guimaker.h's unused inline functions as COMDATs, and the
+   renamed stack's constructor is one no other object has, so lld-link, which doesn't drop unreferenced sections
+   when it writes debug info, keeps it: one dead function in the clang-cl exe.
+
+Checked after each step: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and .data the
+same, syntax64 39 of 39) and `tools/scan64.py --check` (14d: after the recorded fall); the i686 objects compared
+with main's (14a: scenemgr.cpp.o; 14d: none), the clang-cl objects (14a: scenemgr.cpp.obj; 14d: support.cpp.obj).
+On 14a's exes: the three reference replays identical on i686 (with `BH_DAT_CHECK` on: none FAIL) and on x86_64,
+`tools/smoke_linux.py` 18 of 18 on both, the x86_64 title check. 14b and 14c change no code, and 14d's stripped
+exes are 14a's, so those runs stand for them. After the last src/ change the clang-cl exe passes `tools/smoke.py`
+(18 of 18, no retry).
+
+Next for x86_64: nulight.h's view (rawview-port 1); whether the level-loaded VFX cutscenes' crash with a data
+mod's list is ours (it needs a mod on both builds to compare, since the original reads no loose files).
 
 ## 6. Risks
 
@@ -2795,6 +2878,17 @@ ASAN_OPTIONS=halt_on_error=0:detect_leaks=0:log_path=FILE tools/playgame run --l
 # GUI windows in the log when they change, BH_REPLAY_DEBUG=1 adds the debug fields; compare two logs with
 # tools/replay.py compare):
 tools/replay.py play --linux --run --exe build-linux64/bionicle --after -1 --log LOG tests/replays/hub1.bhr.xz
+# Step 14: step 12's room probe through replay.py, which then gives the replay's verdict too: the exe given is a
+# folder of its own, DIR/build-linux/bionicle (build-linux64 for x86_64), a two-line script that runs
+# `exec gdb -nx -batch -x CMDS --args COPY "$@"` on a copy of the exe, beside a DIR/build/deps (deps64) link, so
+# playgame finds the libraries; CMDS sources the probe and arms it at main, and the probe writes its last line
+# from gdb.events.exited, so the game ends as a replay does:
+tools/replay.py play --linux --run --exe DIR/build-linux/bionicle --log LOG tests/replays/pad1.bhr.xz
+# Step 14: a VFX cutscene in play: an instrumented BH_PLUGINS=ON exe, and a plugin folder MODS/NAME with a
+# plugin.toml (id, name, version, abi "0.3") and data/bionicle.cfgc, the dat's (tools/datfile.py extract) with
+# CUTSCENE lines added under the cutscene list's DIR; ROUTE walks, fires and changes Toa (Num 0):
+tools/playgame run --linux --exe DIR/build-linux/bionicle --plugins MODS --cheats invincible,alltoa \
+    --level Water1 --route ROUTE --timeout 300
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

@@ -70,6 +70,25 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-28: the Dyno pool starts on 16 bytes in the clang builds,** as the exe's (0x670020): scenemgr.cpp's
+  `PhysicsPool` is aligned on 16 under `__clang__` (MSVC unchanged), so i686, clang-cl and x86_64 all give the
+  solver the exe's room (771 constraints in the hub, where i686 and clang-cl had 770). The i686 and clang-cl
+  objects change by that alignment. *Status:* built (s64p): the room probe over pad1 and hub1 gives the exe's
+  arithmetic in both Linux builds, and the reference replays stay identical. [linux.md](linux.md) 1.33,
+  [64bit.md](64bit.md) step 14.
+- **2026-12-28: the `--level Hub` crash is checked against the original** under Wine (and the MSVC exe), and fixed
+  at its cause if it is ours, or recorded as the original's behaviour. *Status:* the original's (s64p): `Hub` is
+  bionicle.cfg's test area, with no level manager, and the original faults on the same instruction.
+  [running.md](running.md) ("Test aids", `--level`), [64bit.md](64bit.md) step 14.
+- **2026-12-28: a VFX cutscene is measured in play** on i686 and x86_64, its instance against its 0x1000-byte block,
+  and a block that is too small is fixed. *Status:* measured (s64p): with the shipped data none
+  can fire (the cutscene list the game reads names none of the VFX keys' cutscenes, and no level's cutscene has a
+  key's name), so the blocks are never carved; with a test data mod that lists the white Toa's `ICEHIT` pair, both
+  fired in Water1, 288 bytes of the 4096 on i686 and 384 on x86_64: no block is too small, nothing to fix.
+  [64bit.md](64bit.md) step 13 (c), step 14.
+- **2026-12-28: support.cpp's `GUIWindow` is the real class** (guimaker.h's), not a view at raw offsets; scan64's
+  baseline lowered. *Status:* built (s64p): guimaker.h's `CStack` is read there under another name (the editor's
+  headers have their own); the MSVC exe and the i686 and x86_64 objects are unchanged. [64bit.md](64bit.md) step 14.
 - **2026-12-28: the Dyno solver's room for constraints on x86_64 is i686's.** The Dyno pool stays twice cl's 0x2a800
   bytes there (its records hold pointers), but the room `Island::Evolve` gives the solver, which bounds the contacts
   `Agent::AddConstraints` keeps, is capped at the room i686 would leave: the pool also counts what it would hold
@@ -441,7 +460,3 @@ A decision changes only by a new decision: add the new one here with its date, a
   into the exe, which notices to ship, and how the sources are offered. [release.md](release.md) section 6.
 - **The plugin SDK's licence,** and the template's and the examples' (above).
 - **When the MSVC gate relaxes** (above): asked when a change needs it.
-- **The Dyno pool's start in the clang builds:** on 16 bytes as the exe's (0x670020), or where the link puts it (now
-  4 bytes short of 16 on i686 and in the clang-cl exe, so their solver room is one constraint less than the exe's
-  whenever the pool's use is a multiple of 160 bytes, as in the hub; x86_64's room follows the exe's).
-  [64bit.md](64bit.md) 5, step 12, item 5.

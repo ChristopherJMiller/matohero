@@ -66,39 +66,11 @@ extern SplineEditor theSplineEditor;
 #define DrawDebugSphere ((void (*)(VuVec *, float, int, int, int, float))NuEmptyFolded)
 #define DrawDebugLine ((void (*)(VuVec *, VuVec *, int, int, int, float))NuEmptyFolded)
 
-/* Only what the flash helper touches of the GUI's window (gui/guimaker/guimaker.h has the
- * rest, but its templates clash with the editor's headers): the active flag and the
- * eleventh virtual, Activate. */
-class GUIWindow {
-public:
-#if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
-    /* where pointers are 8 bytes the real class has `active` at 0xa0, not 0x58: after the vtable pointer come
-     * GUINamed's links and name, six styles, the child list and three window pointers (docs/64bit.md step 12) */
-    char pad[0x98];
-#else
-    char pad[0x54];
-#endif
-    unsigned short active : 1;
-
-#if defined(_MSC_VER)
-    virtual void Slot0();
-#else
-    /* The real class's first virtual is its destructor: one slot in MSVC's ABI (the scalar deleting
-     * destructor), two in the Itanium ABI of the Linux build (complete and deleting), where a plain
-     * Slot0 put Activate one slot early, on ContainsRotRectPoint (docs/linux.md 1.19). */
-    virtual ~GUIWindow();
-#endif
-    virtual void Slot1();
-    virtual void Slot2();
-    virtual void Slot3();
-    virtual void Slot4();
-    virtual void Slot5();
-    virtual void Slot6();
-    virtual void Slot7();
-    virtual void Slot8();
-    virtual void Slot9();
-    virtual void Activate(int b);
-};
+/* The GUI's window for the flash helper (its active flag and Activate). guimaker.h's CStack is another template than
+ * the editor's (edlevel/edbase.h, through edspline.h above), so guimaker.h's is read here under another name. */
+#define CStack GuiCStack
+#include "gui/guimaker/guimaker.h"
+#undef CStack
 
 #include "gamesys.h"
 
