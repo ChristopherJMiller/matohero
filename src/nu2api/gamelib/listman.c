@@ -62,12 +62,13 @@ NULSTHDR *NuLstCreateBuff(int elcnt, int elsize, VARIPTR *ptr, VARIPTR end, int 
     NULNKHDR *curr;
     NULNKHDR *next;
 
-    list = (NULSTHDR *)((ptr->intaddr + align - 1) & ~(align - 1));
+    list = NULL;
+    ptr->intaddr = (ptr->intaddr + align - 1) & ~(align - 1);
     eltotsize = (elsize + sizeof(NULNKHDR) - 1 + align) & -align;
     buffsize = elcnt * eltotsize + sizeof(NULSTHDR);
-    ptr->voidptr = list;
-    if (buffsize < end.intaddr - (bh_uintptr_t)list) {
-        ptr->intaddr = (bh_uintptr_t)list + buffsize;
+    if (buffsize < end.intaddr - ptr->intaddr) {
+        list = (NULSTHDR *)ptr->voidptr;
+        ptr->intaddr += buffsize;
 
         list->free = (NULNKHDR *)(list + 1);
         list->head = NULL;
@@ -93,11 +94,9 @@ NULSTHDR *NuLstCreateBuff(int elcnt, int elsize, VARIPTR *ptr, VARIPTR end, int 
         curr->id = n - 1;
         curr->owner = list;
         list->safe_thread = nu_current_thread_id;
-
-        return list;
     }
 
-    return NULL;
+    return list;
 }
 
 // FUNCTION: BIONICLE 0x565600

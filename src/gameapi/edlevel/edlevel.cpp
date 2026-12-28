@@ -584,11 +584,12 @@ int LevelEditor::Load(char *filename, VARIPTR *mem, VARIPTR *end) {
         FileBufferStart.s8 = end->s8 - 0x10000;
     }
     /* The PS2 lists Mem and End (stdump, LevelEditor::Load: v1 and a0). The original keeps the two
-     * addresses in edi and ebx (0x4ff464, 0x4ff46a) and stores, initialises and reads through them
-     * (0x4ff470, 0x4ff476, 0x4ff4e5, 0x4ff4fd); cbEdLevelSave has the same two locals. */
+     * addresses in edi and ebx (0x4ff464, 0x4ff46a) and initialises TempMem with them (0x4ff476); cbEdLevelSave
+     * has the same two locals. The start is stored through the member: the original reads it back for
+     * Remaining (0x4ff484 `sub ecx, [edi]`), which a store through Mem would hand on in a register. */
+    FileBufferPtr = FileBufferStart;
     VARIPTR &Mem = FileBufferPtr;
     VARIPTR &End = FileBufferEnd;
-    Mem = FileBufferStart;
     TempMem.Initialise(&Mem, &End);
     if (filename) {
         NuStrCpy(Filename, filename);
@@ -602,11 +603,11 @@ int LevelEditor::Load(char *filename, VARIPTR *mem, VARIPTR *end) {
     NuStrCat(Streamname, ".job");
     ok = ReadStream(Streamname, &EdMem, &TempMem);
     if (!ok) {
-        void *buff_ptr = Mem.voidptr;
+        void *buff_ptr = FileBufferPtr.voidptr;
         bytes = NuFileLoadBuffer(Filename, buff_ptr, (int)(End.s8 - (char *)buff_ptr));
         if (bytes > 0) {
+            FileBufferPtr.s8 += bytes;
             data_ptr.voidptr = buff_ptr;
-            Mem.s8 += bytes;
             ReadData(&data_ptr);
             return 1;
         }
