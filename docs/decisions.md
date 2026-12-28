@@ -316,6 +316,12 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## Plugins and the SDK
 
+- **2026-12-28: the plugin ABI on x86_64** is among the next units ([64bit.md](64bit.md) section 5 item 8): the
+  ABI's x86_64 layout table, sdk/check.sh for x86_64-unknown-linux-gnu, the x86_64 build with plugins and the
+  editor's reachability. *Status:* built (plug64): the ABI unchanged (i686's plugins load as before); one library
+  per architecture, a library built for the other refused with a message that says what to build; the interactive
+  editor unreachable in the shipped game, so it waits. [64bit.md](64bit.md) step 16, [plugins.md](plugins.md)
+  4.13, [sdk/README.md](../sdk/README.md).
 - **2026-12-24: plugin API v1 (ABI 0.2) as built.** `damage_applied` fires for hits the game ignores too; a
   hit's aggressor is a creature handle, 0 if none; a player's settings for a plugin live in
   `plugin-config/<id>.toml` beside `plugins.log`. A test plugin for the API comes with the next stage (v2).

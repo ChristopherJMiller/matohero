@@ -3,12 +3,16 @@
 #   nix develop --command sdk/check.sh
 # 1. the bindings are current and agree with sdk/tests/abi_layout.c (tools/bindgen-sdk.sh --check);
 # 2. the header compiles as C99 and C++ on its own, and abi_layout.c's asserts hold for clang on
-#    i686-unknown-linux-gnu, i686-w64-windows-gnu and i686-pc-windows-msvc, and for mingw-w64 gcc;
-#    the game host's plugin.toml parser and load order (src/plugin/manifest_test.c);
+#    i686-unknown-linux-gnu, i686-w64-windows-gnu and i686-pc-windows-msvc, and for mingw-w64 gcc (its
+#    i686 table), and on x86_64-unknown-linux-gnu (its x86_64 table); the game host's plugin.toml parser
+#    and load order (src/plugin/manifest_test.c), built for i686 and for x86_64;
 # 3. cargo test on the host (x86_64) and on i686-unknown-linux-gnu (run natively, 32-bit glibc);
-# 4. the plugins cross-built as i686-pc-windows-gnu DLLs: each exports only bh_plugin_entry and imports
+# 4. the plugins built for x86_64-unknown-linux-gnu as the x86_64 game loads them (sdk/stage.sh: the Rust
+#    examples and a plugin made from sdk/template by new-plugin.sh, whose mock-host test runs first): each
+#    library is a 64-bit x86-64 ELF that exports only bh_plugin_entry;
+# 5. the plugins cross-built as i686-pc-windows-gnu DLLs: each exports only bh_plugin_entry and imports
 #    only system DLLs (rustc's layout asserts in bh-sys compile for that target on the way);
-# 5. under Wine (if it is on PATH), tests/wine/loader.exe loads each DLL and drives it (for ABI 0.2: a
+# 6. under Wine (if it is on PATH), tests/wine/loader.exe loads each DLL and drives it (for ABI 0.2: a
 #    level, the player and hits through the damage filter).
 # Wine's prefix is $BH_WINEPREFIX, or sdk/target/wine/prefix (made on first use, about 0.5 GB).
 set -euo pipefail
@@ -31,7 +35,9 @@ for std in c99 c11; do
 done
 "$clang" -x c++ --target=i686-unknown-linux-gnu -ffreestanding -std=c++11 -Wall -Wextra -Werror -pedantic \
   -fsyntax-only -I include target/header-alone.c
-for target in i686-unknown-linux-gnu i686-w64-windows-gnu i686-pc-windows-msvc; do
+"$clang" --target=x86_64-unknown-linux-gnu -ffreestanding -std=c99 -Wall -Wextra -Werror -pedantic \
+  -fsyntax-only -I include target/header-alone.c
+for target in i686-unknown-linux-gnu i686-w64-windows-gnu i686-pc-windows-msvc x86_64-unknown-linux-gnu; do
   "$clang" --target=$target -ffreestanding -std=c11 -Wall -Wextra -Werror -pedantic -fsyntax-only \
     -I include tests/abi_layout.c
   echo "clang $target: ok"
@@ -43,12 +49,31 @@ step "the game host's manifest parser and load order (src/plugin/manifest_test.c
 i686-linux-gnu-clang -std=c99 -Wall -Wextra -Werror -I ../src/plugin ../src/plugin/manifest_test.c \
   ../src/plugin/manifest.c -o target/manifest_test
 target/manifest_test
+# The same for x86_64 with the native compiler (the dev shell's clang has no x86_64 C library of its own).
+cc -std=c99 -Wall -Wextra -Werror -I ../src/plugin ../src/plugin/manifest_test.c ../src/plugin/manifest.c \
+  -o target/manifest_test64
+target/manifest_test64
 
 step "cargo test (host)"
 cargo test --workspace --quiet
 
 step "cargo test (i686-unknown-linux-gnu)"
 cargo test --workspace --quiet --target i686-unknown-linux-gnu
+
+step "Linux libraries (x86_64-unknown-linux-gnu), staged as the x86_64 game loads them"
+rm -rf target/check-template target/stage-x86_64
+./new-plugin.sh check-template target/check-template/check-template >/dev/null
+(cd target/check-template/check-template && cargo test --quiet)
+./stage.sh x86_64-unknown-linux-gnu target/stage-x86_64 hello hello-panic halve-damage event-logger gui-demo \
+  test-api target/check-template/check-template >/dev/null
+for so in target/stage-x86_64/*/*.so; do
+  header=$(llvm-readelf -h "$so")
+  grep -q 'Class: *ELF64' <<<"$header" && grep -q 'Machine: *Advanced Micro Devices X86-64' <<<"$header" ||
+    { echo "$so: not an x86-64 ELF64 library" >&2; exit 1; }
+  exports=$(llvm-nm -D --defined-only "$so" | awk '{print $3}')
+  [ "$exports" = bh_plugin_entry ] || { echo "$so exports: $exports" >&2; exit 1; }
+  echo "${so#target/stage-x86_64/}: ELF64 x86-64, exports bh_plugin_entry"
+done
 
 step "Windows DLLs (i686-pc-windows-gnu)"
 cargo build --quiet --target i686-pc-windows-gnu -p bh-sys -p hello -p hello-panic -p hello-c -p halve-damage \

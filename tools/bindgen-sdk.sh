@@ -8,9 +8,11 @@
 # - bindings_x86.rs serves every i686 target. bindgen must produce it byte for byte for
 #   i686-unknown-linux-gnu, i686-w64-windows-gnu (mingw, the plugins' Windows ABI) and
 #   i686-pc-windows-msvc (clang-cl, the game's ABI), or the header has a target-dependent layout;
-# - bindings_x86_64.rs exists only so the mock-host tests run natively on the x86_64 dev machine;
+# - bindings_x86_64.rs serves x86_64-unknown-linux-gnu: the x86_64 Linux build's plugins
+#   (docs/64bit.md 3.8) and the mock-host tests, which run natively on the x86_64 dev machine;
 # - without layout tests the two must be identical, so no type depends on the pointer size.
-# --check also compares sdk/tests/abi_layout.c's hand-written numbers with bindgen's i686 layout.
+# --check also compares sdk/tests/abi_layout.c's hand-written numbers with bindgen's layout, its i686
+# table with bindings_x86.rs and its x86_64 table with bindings_x86_64.rs.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -60,30 +62,38 @@ if [ "$check" = 1 ]; then
   same "$tmp/x86-linux.rs" "$out/bindings_x86.rs" "sdk/rust/bh-sys/src/bindings_x86.rs is stale: run tools/bindgen-sdk.sh"
   same "$tmp/x86_64.rs" "$out/bindings_x86_64.rs" "sdk/rust/bh-sys/src/bindings_x86_64.rs is stale: run tools/bindgen-sdk.sh"
   # The C asserts and bindgen's must state the same layout.
-  python3 - "$root/sdk/tests/abi_layout.c" "$out/bindings_x86.rs" <<'EOF' || fail=1
+  python3 - "$root/sdk/tests/abi_layout.c" "$out/bindings_x86.rs" "$out/bindings_x86_64.rs" <<'EOF' || fail=1
 import re, sys
 c = open(sys.argv[1]).read()
-rs = open(sys.argv[2]).read()
-want = set()
-for t, size, align in re.findall(r'^BH_CHECK_SIZE\((\w+), (\d+), (\d+)\);', c, re.M):
-    want.add(('size', t, '', int(size)))
-    want.add(('align', t, '', int(align)))
-for t, f, off in re.findall(r'^BH_CHECK_FIELD\((\w+), (\w+), (\d+)\);', c, re.M):
-    want.add(('offset', t, f, int(off)))
-got = set()
-for t, n in re.findall(r'\["Size of (\w+)"\]\[::core::mem::size_of::<\w+>\(\) - (\d+)usize\]', rs):
-    got.add(('size', t, '', int(n)))
-for t, n in re.findall(r'\["Alignment of (\w+)"\]\[::core::mem::align_of::<\w+>\(\) - (\d+)usize\]', rs):
-    got.add(('align', t, '', int(n)))
-for t, f, n in re.findall(r'\["Offset of field: (\w+)::(\w+)"\]\s*\[::core::mem::offset_of!\(\w+, \w+\) - (\d+)usize\]', rs):
-    got.add(('offset', t, f.rstrip('_'), int(n)))
-if want != got:
-    for x in sorted(want - got):
-        print('bindgen-sdk: abi_layout.c has', x, 'but bindgen does not', file=sys.stderr)
-    for x in sorted(got - want):
-        print('bindgen-sdk: bindgen has', x, 'but abi_layout.c does not', file=sys.stderr)
-    sys.exit(1)
-print(f'bindgen-sdk: abi_layout.c and bindgen agree on {len(want)} sizes, alignments and offsets')
+# The two tables: from `#if defined(__i386__)` to `#elif defined(__x86_64__)`, and from there to `#else`.
+m = re.search(r'^#if defined\(__i386__\).*?\n(.*?)^#elif defined\(__x86_64__\)\n(.*?)^#else\n', c, re.M | re.S)
+if not m:
+    sys.exit('bindgen-sdk: abi_layout.c has no i686 and x86_64 tables')
+bad = 0
+for arch, table, path in (('i686', m.group(1), sys.argv[2]), ('x86_64', m.group(2), sys.argv[3])):
+    rs = open(path).read()
+    want = set()
+    for t, size, align in re.findall(r'^BH_CHECK_SIZE\((\w+), (\d+), (\d+)\);', table, re.M):
+        want.add(('size', t, '', int(size)))
+        want.add(('align', t, '', int(align)))
+    for t, f, off in re.findall(r'^BH_CHECK_FIELD\((\w+), (\w+), (\d+)\);', table, re.M):
+        want.add(('offset', t, f, int(off)))
+    got = set()
+    for t, n in re.findall(r'\["Size of (\w+)"\]\[::core::mem::size_of::<\w+>\(\) - (\d+)usize\]', rs):
+        got.add(('size', t, '', int(n)))
+    for t, n in re.findall(r'\["Alignment of (\w+)"\]\[::core::mem::align_of::<\w+>\(\) - (\d+)usize\]', rs):
+        got.add(('align', t, '', int(n)))
+    for t, f, n in re.findall(r'\["Offset of field: (\w+)::(\w+)"\]\s*\[::core::mem::offset_of!\(\w+, \w+\) - (\d+)usize\]', rs):
+        got.add(('offset', t, f.rstrip('_'), int(n)))
+    if want != got:
+        for x in sorted(want - got):
+            print(f'bindgen-sdk: abi_layout.c ({arch}) has', x, 'but bindgen does not', file=sys.stderr)
+        for x in sorted(got - want):
+            print(f'bindgen-sdk: bindgen ({arch}) has', x, 'but abi_layout.c does not', file=sys.stderr)
+        bad = 1
+        continue
+    print(f'bindgen-sdk: abi_layout.c and bindgen agree on {len(want)} {arch} sizes, alignments and offsets')
+sys.exit(bad)
 EOF
   if [ "$fail" = 0 ]; then echo "bindgen-sdk: bindings are current"; fi
   exit "$fail"

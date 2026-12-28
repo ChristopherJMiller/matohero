@@ -383,10 +383,12 @@ static int gui_param(GUIWindow *caller, GUIAction *a, GUINamed *param, int *ival
     if (param == NULL) {
         return BH_GUIP_NONE;
     }
-    /* A number: the parser stores NuAToI's value in the pointer (GuiParser.cpp); no window, icon or string
-     * lives in the lowest or the highest 64 KB, so -65536..65535 are numbers. */
-    if ((unsigned int)param + 0x10000u < 0x20000u) {
-        *ival = (int)param;
+    /* A number: the parser stores NuAToI's value in the pointer (GuiParser.cpp), sign-extended through
+     * bh_intptr_t; no window, icon or string lives in the lowest or the highest 64 KB, so -65536..65535 are
+     * numbers. The whole pointer is compared: on x86_64 a window's address can have low 32 bits that look
+     * like a number. */
+    if ((bh_uintptr_t)param + 0x10000u < 0x20000u) {
+        *ival = (int)(bh_intptr_t)param;
         return BH_GUIP_INT;
     }
     if (caller != NULL && *(void **)param == *(void **)caller) { /* a GUIWindow's vtable */

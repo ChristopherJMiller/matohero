@@ -1619,6 +1619,43 @@ static void report_hooks(void) {
 
 /* ---- loading ---- */
 
+#ifndef _WIN32
+/* The game's own architecture, and the Rust target its plugins are built for (sdk/stage.sh TARGET). */
+#if defined(__x86_64__)
+#define BH_GAME_ARCH "64-bit (x86_64)"
+#define BH_PLUGIN_TARGET "x86_64-unknown-linux-gnu"
+#define BH_ELF_CLASS 2   /* ELFCLASS64 */
+#define BH_ELF_MACHINE 62 /* EM_X86_64 */
+#else
+#define BH_GAME_ARCH "32-bit (i686)"
+#define BH_PLUGIN_TARGET "i686-unknown-linux-gnu"
+#define BH_ELF_CLASS 1   /* ELFCLASS32 */
+#define BH_ELF_MACHINE 3 /* EM_386 */
+#endif
+
+/* After a failed dlopen: what PATH is if it is an ELF file for another architecture than the game's (a
+ * 32-bit plugin offered to the 64-bit game, or the other way round), else NULL (not ELF, unreadable, or
+ * the game's own: dlerror's reason stands). */
+static const char *elf_other_arch(const char *path) {
+    static char what[80];
+    unsigned char hd[20];
+    unsigned int machine;
+    FILE *f = fopen(path, "rb");
+    size_t n;
+    if (f == NULL) return NULL;
+    n = fread(hd, 1, sizeof hd, f);
+    fclose(f);
+    if (n < sizeof hd || memcmp(hd, "\177ELF", 4) != 0) return NULL;
+    machine = hd[5] == 2 ? (unsigned int)hd[18] << 8 | hd[19] : (unsigned int)hd[19] << 8 | hd[18]; /* EI_DATA */
+    if (hd[4] == BH_ELF_CLASS && machine == BH_ELF_MACHINE) return NULL;
+    if (hd[4] == 1 && machine == 3) return "a 32-bit library (i686)";
+    if (hd[4] == 2 && machine == 62) return "a 64-bit library (x86_64)";
+    snprintf(what, sizeof what, "a library for another machine (ELF class %u, machine %u)", (unsigned int)hd[4],
+             machine);
+    return what;
+}
+#endif
+
 static void *open_library(struct bh_host *h, char *err, size_t errcap) {
 #ifdef _WIN32
     wchar_t path[PATHCAP + 160], lib[160];
@@ -1630,11 +1667,24 @@ static void *open_library(struct bh_host *h, char *err, size_t errcap) {
     if (m == NULL) snprintf(err, errcap, "can't load %s%s.dll (error %lu)", h->dir, h->mf.library, GetLastError());
     return (void *)m;
 #else
-    char path[PATHCAP + 160];
+    char path[PATHCAP + 160], why[PATHCAP + 300];
+    const char *e, *lib;
     void *m;
     snprintf(path, sizeof path, "%slib%s.so", h->dir, h->mf.library);
     m = dlopen(path, RTLD_NOW | RTLD_LOCAL);
-    if (m == NULL) snprintf(err, errcap, "can't load %s: %s", path, dlerror());
+    if (m == NULL) {
+        e = dlerror();
+        snprintf(why, sizeof why, "%s", e != NULL ? e : "unknown error");
+        lib = elf_other_arch(path);
+        if (lib != NULL) {
+            /* A plugin built for the other architecture (docs/plugins.md 4.4): glibc says only "wrong ELF
+             * class", so say what it is and what to build. */
+            snprintf(err, errcap, "%s is %s, and this game is %s: build the plugin for %s (sdk/stage.sh %s DIR)",
+                     path, lib, BH_GAME_ARCH, BH_PLUGIN_TARGET, BH_PLUGIN_TARGET);
+        } else {
+            snprintf(err, errcap, "can't load %s: %s", path, why);
+        }
+    }
     return m;
 #endif
 }

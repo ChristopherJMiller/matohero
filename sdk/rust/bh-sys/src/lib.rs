@@ -7,7 +7,8 @@
 //! Every struct comes with bindgen's layout asserts (size, alignment, field offsets), which are checked
 //! at compile time for the target being built. `bindings_x86.rs` is the layout of all three i686 targets
 //! (the script requires bindgen to produce it identically for Linux, mingw and MSVC);
-//! `bindings_x86_64.rs` exists only so host-side tests run natively.
+//! `bindings_x86_64.rs` is `x86_64-unknown-linux-gnu`'s: the x86_64 Linux build's plugins, and the
+//! host-side tests, which run natively.
 //!
 //! bindgen gives every non-negative macro the type `u32`, so [`BH_OK`] is a `u32` while the error codes
 //! are `i32`: compare a status with `0`.
@@ -19,4 +20,4 @@ include!("bindings_x86.rs");
 #[cfg(target_arch = "x86_64")]
 include!("bindings_x86_64.rs");
 #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-compile_error!("bh-sys has bindings for x86 (the game's targets) and x86_64 (host-side tests) only");
+compile_error!("bh-sys has bindings for x86 and x86_64 (the game's targets) only");

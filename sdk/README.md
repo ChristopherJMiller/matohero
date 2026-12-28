@@ -6,9 +6,9 @@ A plugin is a library the game loads at start-up: it gets the game's events (eac
 and ending, creatures arriving and leaving, every hit), can change damage and pad input before the game
 uses them, can set a creature's health, draws text and boxes on the screen, finds the level's named things,
 adds actions and queries the game's GUI scripts can call, and reads a config file. You write it in Rust with
-this SDK (or in C against the header alone); the same source builds for both port builds, the Linux build
-(`libNAME.so`) and the clang-cl Windows exe (`NAME.dll`). A plugin can also carry files that replace the
-game's (a `data/` folder), or be only that: a data mod ([below](#data-mods)).
+this SDK (or in C against the header alone); the same source builds for every port build: the Linux build
+(`libNAME.so`, for i686 or x86_64) and the clang-cl Windows exe (`NAME.dll`). A plugin can also carry files that
+replace the game's (a `data/` folder), or be only that: a data mod ([below](#data-mods)).
 
 This guide goes from nothing to a plugin in the game. The ABI's details (the C structs, versioning, lifetimes,
 threads) are in [docs/plugins.md](../docs/plugins.md); you don't need them to write a plugin.
@@ -16,7 +16,8 @@ threads) are in [docs/plugins.md](../docs/plugins.md); you don't need them to wr
 ## What you need
 
 - The project's dev shell (`nix develop`): Rust 1.100 with the `i686-unknown-linux-gnu` and
-  `i686-pc-windows-gnu` targets, the linker wrappers for both, and mingw-w64 for the Windows DLLs.
+  `i686-pc-windows-gnu` targets (and the host's, `x86_64-unknown-linux-gnu`), the linker wrappers for both,
+  and mingw-w64 for the Windows DLLs.
 - A port build with plugins, from the game files you extracted ([README](../README.md#get-the-game-files)),
   after `port/deps/build.sh` as for the [Linux build](../README.md#linux):
 
@@ -25,7 +26,15 @@ threads) are in [docs/plugins.md](../docs/plugins.md); you don't need them to wr
   ninja -C build-linux-plug             # build-linux-plug/bionicle
   ```
 
-  For Windows, the clang-cl build with `-DBH_PLUGINS=ON`, into `build-clang-plug/`.
+  For Windows, the clang-cl build with `-DBH_PLUGINS=ON`, into `build-clang-plug/`. For the x86_64 Linux build
+  (`build-linux64`, still a build attempt: [docs/64bit.md](../docs/64bit.md)), the same option with its toolchain,
+  after `BH_ARCH=x86_64 port/deps/build.sh`:
+
+  ```sh
+  cmake -S . -B build-linux64-plug -G Ninja --toolchain cmake/clang-linux-x86_64.cmake -DBH_TRY_X86_64=ON \
+      -DBH_PLUGINS=ON
+  ninja -C build-linux64-plug           # build-linux64-plug/bionicle
+  ```
 
 ## A new plugin
 
@@ -47,8 +56,21 @@ with its `plugin.toml`, `config.toml` and library.
 ```sh
 sdk/stage.sh i686-unknown-linux-gnu OUT ../my-plugin          # OUT/my-plugin/: plugin.toml config.toml libmy_plugin.so
 sdk/stage.sh i686-pc-windows-gnu OUT ../my-plugin             # OUT/my-plugin/: plugin.toml config.toml my_plugin.dll
+sdk/stage.sh x86_64-unknown-linux-gnu OUT64 ../my-plugin      # the same for the x86_64 Linux build
 sdk/stage.sh i686-unknown-linux-gnu OUT hello halve-damage    # the examples, by name
 ```
+
+**One library per architecture.** A plugin's library runs inside the game's process, so it must be built for the
+game's architecture: `i686-unknown-linux-gnu` for the i686 Linux build, `x86_64-unknown-linux-gnu` for the x86_64
+one, `i686-pc-windows-gnu` for the clang-cl exe. The source, `plugin.toml` and `config.toml` are the same for all
+of them (the SDK hides the pointer size), so stage each build its own folder. A library built for the other
+architecture is refused, and the game goes on without it; plugins.log says what to build:
+
+```
+host: refused my-plugin: OUT/my-plugin/libmy_plugin.so is a 32-bit library (i686), and this game is 64-bit (x86_64): build the plugin for x86_64-unknown-linux-gnu (sdk/stage.sh x86_64-unknown-linux-gnu DIR)
+```
+
+A data mod (no library) is the same folder for every build.
 
 The game looks for plugin folders, in order:
 
@@ -254,8 +276,10 @@ the same way when its files are the game's with changes: the changes and a scrip
 - **Nothing happens.** Read `plugins.log`. If there is none, the game was built without `-DBH_PLUGINS=ON` or
   `BH_NO_PLUGINS` is set. If your plugin isn't in "load order", its folder lacks `plugin.toml` or isn't where
   the game looks.
-- **"refused" in plugins.log:** the line says why: an `abi` this game doesn't support, a library without the
-  entry point, an `incompatible` plugin present, a `requires` missing, `init` returning an error.
+- **"refused" in plugins.log:** the line says why: an `abi` this game doesn't support, a library built for the
+  other architecture (32-bit for the 64-bit game or the other way round: stage it for the game's target), a
+  library without the entry point, an `incompatible` plugin present, a `requires` missing, `init` returning an
+  error.
 - **"disabled"**, or a red line on the screen: the plugin panicked; the lines before say where.
 - **The Windows DLL won't load:** build it with `sdk/stage.sh i686-pc-windows-gnu`, which links its runtime
   statically so that it imports only system DLLs. Rust's standard library needs Windows 10 or later.
@@ -274,14 +298,16 @@ rust/bh/                    the safe crate plugins use: Plugin, Registrar, Ctx, 
 rust/bh-mock/               the mock host: the game's tables in Rust, recording log lines, draws and misuse
 examples/                   the examples above
 template/                   what sdk/new-plugin.sh copies
-tests/abi_layout.c          every header struct's i686 size, alignment and field offsets, as _Static_asserts
+tests/abi_layout.c          every header struct's size, alignment and field offsets on i686 and on x86_64, as
+                            _Static_asserts
 tests/wine/loader.c         a tiny Windows host, to run the plugin DLLs under Wine
 check.sh                    the whole check (below)
 stage.sh, new-plugin.sh     above
 ```
 
 ```sh
-sdk/check.sh                                   # bindings, header, layout, cargo test (host and i686), DLLs, Wine
+sdk/check.sh                                   # bindings, header, layout, cargo test (host and i686), the
+                                               # x86_64 libraries, DLLs, Wine
 cd sdk && cargo test                           # the host (x86_64)
 cargo test --target i686-unknown-linux-gnu     # the 32-bit build, run natively
 cargo doc -p bh --open                         # the crate's documentation

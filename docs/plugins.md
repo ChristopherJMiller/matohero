@@ -491,13 +491,14 @@ int Creature::GenericDamage(int Damage, int DamageType, TargetInfo *Aggressor, S
   `VEngineServer021`/`022` next to `023`. OpenRCT2's `targetApiVersion` (which keeps an old behaviour per declared
   version) is a good model if a behaviour, not a signature, has to change.
 - The header has a test: `sdk/tests/abi_layout.c` asserts every struct's size and field offsets with
-  `_Static_assert`, for each target. bindgen emits the same checks as Rust layout tests. A layout change that isn't
-  a major bump fails both.
+  `_Static_assert`, for each target (a table for i686 and, since plug64, one for x86_64). bindgen emits the same
+  checks as Rust layout tests. A layout change that isn't a major bump fails both.
 
 ### 3.3 Types allowed across the ABI
 
 These rules exist because the host and plugins are built by different compilers for three targets: clang-cl (MSVC
-ABI), mingw-w64 or rustc's `-gnu` target, and Linux i686.
+ABI), mingw-w64 or rustc's `-gnu` target, and Linux i686. They also keep the header pointer-width clean: on Linux
+x86_64 (4.13) only the layout changes, where a pointer is.
 
 - **Allowed:** `int32_t`/`uint32_t`, `uint8_t` arrays, `float`, data pointers, function pointers with `BH_CALL`
   (`__cdecl`), and the structs below built from these.
@@ -807,9 +808,10 @@ The header is the source of truth (Decision 5), and bindgen turns it into Rust:
   `BH_*` constants become `pub const` and nothing becomes a Rust enum (3.3);
 - run once per target triple, because layout tests are target-specific. As built, `tools/bindgen-sdk.sh` runs it for
   i686-unknown-linux-gnu, i686-w64-windows-gnu and i686-pc-windows-msvc, requires the three outputs to be the same
-  file (`bindings_x86.rs`: every struct follows 3.3), and writes `bindings_x86_64.rs` for host tests, which differs
-  only in its layout asserts. `--check` regenerates both and diffs, and compares bindgen's sizes, alignments and
-  offsets with `sdk/tests/abi_layout.c`'s, so the hand-written numbers can't drift either;
+  file (`bindings_x86.rs`: every struct follows 3.3), and writes `bindings_x86_64.rs`, which differs only in its
+  layout asserts: the host tests' and, since plug64 (4.13), the x86_64 Linux build's plugins'. `--check` regenerates
+  both and diffs, and compares bindgen's sizes, alignments and offsets with `sdk/tests/abi_layout.c`'s, each
+  architecture's with its table, so the hand-written numbers can't drift either;
 - `--default-macro-constant-type unsigned` makes `BH_OK` a `u32` and the negative `BH_ERR_*` `i32`s. Nothing
   depends on `BH_OK`'s Rust type: `bh` compares status codes with 0;
 - the hand-written C plugin (`sdk/examples/hello-c/hello.c`) is the proof that the header is complete.
@@ -847,6 +849,7 @@ and any scripting bridge consume, so it should be the thing that is reviewed.
 |---|---|---|
 | clang-cl, Windows i686 (CMake, unit clang1) | `i686-pc-windows-gnu` (rec) or `i686-pc-windows-msvc` | only the C ABI crosses; each side has its own CRT |
 | clang, Linux i686 (M6) | `i686-unknown-linux-gnu` | the same source; `.so` |
+| clang, Linux x86_64 (the build attempt, [64bit.md](64bit.md); 4.13) | `x86_64-unknown-linux-gnu` | the same source; `.so`; a 32-bit library is refused |
 | MSVC 7.1 matching build | none | hook points compiled out (Decision 2) |
 
 - **Building Windows plugins on this Linux machine.** `i686-pc-windows-msvc` needs the current MSVC CRT and Windows
@@ -1346,6 +1349,50 @@ event-logger libraries built with the 0.2 SDK, not rebuilt, load on the 0.3 Linu
 `tools/replay.py test-plugins` passes with the third replay on hub1, on the Linux build and on the clang-cl exe
 under Wine, and on whub2 on the Linux build (7.4 has the results). The test-api and gui-mod checks pass on both builds.
 
+### 4.13 x86_64 as built (unit plug64, 2026-12-28)
+
+The x86_64 Linux build ([64bit.md](64bit.md), still a build attempt) loads plugins built for
+`x86_64-unknown-linux-gnu`. The ABI is the same (version 0.3, the same header, tables and order); only the
+layout differs where a pointer is (3.3): `bh_str` is 16 bytes, and the tables and descriptors that hold pointers
+are aligned to 8 with 8-byte slots. sdk/tests/abi_layout.c states both layouts, and check.sh checks both (7.4).
+A plugin is one source built once per architecture; the i686 plugins don't change.
+
+```sh
+BH_ARCH=x86_64 port/deps/build.sh
+cmake -S . -B build-linux64-plug -G Ninja --toolchain cmake/clang-linux-x86_64.cmake -DBH_TRY_X86_64=ON -DBH_PLUGINS=ON
+ninja -C build-linux64-plug                                   # build-linux64-plug/bionicle
+sdk/stage.sh x86_64-unknown-linux-gnu OUT64 hello halve-damage   # OUT64/hello/libhello.so, ...
+BH_PLUGIN_DIR=$PWD/OUT64 ...                                  # or playgame's --plugins OUT64
+```
+
+playgame takes the x86_64 libraries (build/deps64) for an exe in a folder named `build-linux64`; for another
+folder, `--deps build/deps64` (`start`, `run`), or, for tools that don't pass it (tools/replay.py), a copy of the
+exe in a folder named build-linux64 beside a `build/deps64` link.
+
+**A library for the other architecture is refused.** `dlopen` can't load a 32-bit library into the 64-bit game (nor
+the other way round); the host then reads the library's ELF header and, if its class and machine aren't the
+game's, says so instead of glibc's "wrong ELF class":
+
+```
+host: refused hello: OUT/hello/libhello.so is a 32-bit library (i686), and this game is 64-bit (x86_64): build the plugin for x86_64-unknown-linux-gnu (sdk/stage.sh x86_64-unknown-linux-gnu DIR)
+```
+
+The game goes on with the other plugins. A data mod has no library and is the same folder for every build.
+The Windows exe is i686 only; there is no 64-bit Windows build, so no Windows 64 plugin target.
+
+**One fix in the host.** `gui_param` (src/plugin/game.cpp) tested whether a GUI action's parameter is a number by
+its low 32 bits; it tests the whole pointer now (64bit.md step 16).
+
+**Checked** (64bit.md step 16). `sdk/check.sh` passes with its x86_64 steps. On the x86_64 plugin build the
+seven examples built for x86_64 load at the boot (hello, hello-panic, halve-damage, event-logger, test-api,
+gui-demo, gui-mod's data), and `tools/replay.py test-plugins --linux --run` on tests/replays/hub1.bhr.xz passes with
+i686's numbers (7.4): "5 hits on the player, damage 50 -> 25 (50%)", the first hit at frame 8511, health differing
+on 632 frames and nothing else, test-api's "4 ok lines, 1 creature handles stale after removal, 2 hits cancelled,
+the panic disabled it", and gui-mod's script calling gui-demo with the number 7. Its replay without plugins is
+identical to the recording, and its three replays are identical to the i686 plugin build's, state and debug lines,
+every frame (the third replay's plugins.log the same but for its folders). Two i686 libraries offered to the x86_64 game, and an x86_64 one to the i686 game, are
+refused with the line above while the others load.
+
 ## 5. Other languages
 
 - **C and C++** work from the header alone: `sdk/examples/hello-c/hello.c` proves it. A header-only C++ wrapper
@@ -1493,9 +1540,11 @@ changes the game. Factorio's lesson (Appendix A): document which plugin actions 
   mismatches refused by the host and by the SDK, deferred writes, a host without `bh.creature`, and a `bh_ctx` kept
   past its callback. Each example's `tests/load.rs` loads the real library (Rust `.so`, C `.so`) through `dlopen`.
   All of it runs on x86_64 and natively on i686-linux.
-- **ABI tests:** `sdk/tests/abi_layout.c` compiled by clang for the three i686 targets and by mingw-w64 gcc,
-  bindgen's layout asserts compiled by rustc for each Rust target, and `tools/bindgen-sdk.sh --check` comparing the
-  two sets of numbers (3.2); the C hello plugin built against the header for each target.
+- **ABI tests:** `sdk/tests/abi_layout.c` compiled by clang for the three i686 targets and by mingw-w64 gcc, and
+  for x86_64-unknown-linux-gnu (its x86_64 table, 4.13), bindgen's layout asserts compiled by rustc for each Rust
+  target, and `tools/bindgen-sdk.sh --check` comparing the two sets of numbers (3.2); the C hello plugin built
+  against the header for each target. check.sh also stages the Rust examples and a plugin made from the template
+  for x86_64-unknown-linux-gnu and checks each library's ELF class, machine and exports.
 - **Windows DLLs without Windows:** check.sh checks each plugin DLL's exports and imports with llvm-objdump, and
   runs it under Wine in `sdk/tests/wine/loader.c`, a stub host that also checks that no plugin call changes the x87
   control word or MXCSR (3.9). None does.
@@ -1553,7 +1602,9 @@ changes the game. Factorio's lesson (Appendix A): document which plugin actions 
   tests/replays/whub2.bhr.xz (21870 frames), Linux plugin build: "TEST-PLUGINS PASS", with "5 hits on the player,
   damage 55 -> 27 (50%)", the first hit at frame 21223, "4 ok lines, 1 creature handles stale after removal, 2 hits
   cancelled, the panic disabled it", and gui-mod calling gui-demo. Its replay without plugins is identical to the
-  recording. whub2 was not run under Wine.
+  recording. whub2 was not run under Wine. *x86_64 (plug64, 2026-12-28; 4.13):* hub1 on the x86_64 plugin build with
+  the examples built for `x86_64-unknown-linux-gnu`: "TEST-PLUGINS PASS", every summary line as on i686, and each
+  of its three replays identical to the i686 build's, every frame.
 
 ### 7.5 The matching gate
 

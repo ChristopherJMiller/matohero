@@ -637,14 +637,19 @@ files are raw `PC_INPUT_CONFIG` (pcapi.h:149, 0xdc bytes, no pointers): compatib
 sdk/include/bh_plugin.h is pointer-width clean by design (docs/plugins.md 3.3): fixed-size integers,
 `float`, data and function pointers, handles as `uint32_t` (`bh_creature`), no `long`, `size_t`,
 `bool` or enums. What depends on the pointer size is only the layout: `bh_str` (`ptr`, `len`) is 8
-bytes on i686 and 16 on x86_64 (`len` at 8), and the tables (`bh_core` 28 → 48 bytes, `bh_game_v0`,
-`bh_render2d_v0`, `bh_creature_v0`, `bh_plugin_desc`) double their pointer slots. The tables carry
+bytes on i686 and 16 on x86_64 (`len` at 8), and the tables (`bh_core` 32 → 56 bytes as of ABI 0.3,
+`bh_game_v0`, `bh_render2d_v0`, `bh_creature_v0`, `bh_level_v0`, `bh_gui_v0`, `bh_plugin_desc` 28 → 48,
+and the GUI payloads that hold a `bh_str`) double their pointer slots and align to 8. The tables carry
 their own `size`, so `BH_HAS` works on both. tools/bindgen-sdk.sh already generates
 bindings_x86_64.rs (for the mock host) and checks that the two bindings differ only in layout tests.
 For a 64-bit host: an x86_64 table in sdk/tests/abi_layout.c (it `#error`s on anything but i686),
 sdk/check.sh for x86_64-unknown-linux-gnu (and x86_64-pc-windows-* if Windows 64 ever matters),
 and plugins built per architecture (a 32-bit plugin can't load into a 64-bit game). `bh_str` by
 value is fine: each target's C compiler and Rust's `extern "C"` agree with themselves. **Small.**
+**Done** (plug64, step 16): the x86_64 table and check.sh's x86_64 steps; the x86_64 build with
+`-DBH_PLUGINS=ON` loads the examples built for x86_64 and passes `tools/replay.py test-plugins` as i686 does,
+after one fix in the host (a GUI parameter's number test cut the pointer to 32 bits); a 32-bit plugin is
+refused by name and architecture. The ABI itself is unchanged.
 
 ### 3.9 Vtables and pointers to members
 
@@ -759,8 +764,10 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    for contacts is i686's.
 8. **The rest**: a check that x86_64 saves are byte-identical (3.6; **done**, s64n, step 12 below: the same bytes
    as i686's at New Game and at a level's end, and each build loads the other's), the plugin ABI's x86_64
-   table, the editor (src/gameapi/edlevel, edtools and editor.cpp hold 136 of the lines; if it is
-   unreachable in the shipped game it can wait, not checked).
+   table (**done**, plug64, step 16 below: the table, the plugin build on x86_64 and its replay test), the editor
+   (src/gameapi/edlevel, edtools and editor.cpp held 136 of the lines at step 1, 1 today; **checked**, step 16:
+   its load-time half runs in every level and is played on x86_64 already; the interactive editor is reachable
+   only from a GUI action no shipped script calls, so it can wait).
 
 **The ratchet** (s64a, step 1). `tools/syntax64.py --check` runs the pass (lp64, with build/deps) and
 compares the diagnostics in code, and the lines they are on, with `tools/syntax64-baseline.tsv`; it
@@ -873,6 +880,9 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 15a, playgame refuses `--level Hub` (running.md; no game code) | s64q | 39 | 39 | 20 | 6 + 36 | 0 |
 | 15b, the VFX data mod's crash found to be the data's (an older-layout scene; no code change); `tools/datfile.py patch` | s64q | 39 | 39 | 20 | 6 + 36 | 0 |
 | 15c, nulight.h's light slot by the PS2 prototype's types (rawview-port 1 to 0) | s64q | 39 | 39 | 20 | 6 + 36 | 0 |
+| 16a, the plugin ABI's x86_64 layout table; sdk/check.sh for x86_64-unknown-linux-gnu | plug64 | 39 | 39 | 20 | 6 + 36 | 0 |
+| 16b, the plugin host on x86_64 (a GUI parameter's number test on the whole pointer, a library for the other architecture refused by name); the x86_64 plugin build's replay test (the plugin build's pass: 39 lines, as the baseline) | plug64 | 39 | 39 | 20 | 6 + 36 | 0 |
+| 16c, the editor's reach in the shipped game (no code change) | plug64 | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -2822,6 +2832,96 @@ passes.
 
 Next for x86_64: nothing left from this step; scan64's port kinds are all 0.
 
+**Step 16, the plugin ABI on x86_64, and the editor checked** (plug64, 2026-12-28; the maintainer's decision of
+that day: the next units include the plugin ABI on x86_64, section 5 item 8).
+
+1. **The ABI's x86_64 table.** sdk/tests/abi_layout.c states the x86_64 layout beside the i686 one, which is
+   unchanged: each struct's size, alignment and member offsets as clang computes them for x86_64-unknown-linux-gnu
+   (145 numbers, as i686's). Where a pointer is, they double and align to 8: `bh_str` 16 bytes (`len` at 8),
+   `bh_core` 56, `bh_plugin_desc` 48, `bh_gui_action` 64, `bh_gui_query` 80; the structs without pointers
+   (`bh_vec3`, `bh_damage`, `bh_pad`, `bh_input`, the shootable and puzzle payloads) are i686's. tools/bindgen-sdk.sh
+   --check compares each table with bindgen's layout for its architecture (bindings_x86.rs, bindings_x86_64.rs).
+   sdk/check.sh compiles the header and abi_layout.c for x86_64-unknown-linux-gnu, runs the manifest test built for
+   x86_64, and stages the Rust examples (hello, hello-panic, halve-damage, event-logger, gui-demo, test-api) and a
+   plugin made by sdk/new-plugin.sh from the template (its mock-host test first) for x86_64-unknown-linux-gnu, each
+   library checked as an x86-64 ELF64 that exports only `bh_plugin_entry`. The ABI itself is unchanged: no table,
+   order or size of i686's moved, so plugins built for i686 load as before.
+2. **The x86_64 game with plugins.** The x86_64 toolchain with `-DBH_PLUGINS=ON` (a folder of its own,
+   build-linux64-plug) builds. Its compile showed two pointer-to-int casts in the host, src/plugin/game.cpp's
+   `gui_param`: the test that a GUI action's parameter is a number (the parser stores `NuAToI`'s value in the
+   pointer, sign-extended through `bh_intptr_t`) cut the pointer to 32 bits, so on x86_64 a window, an icon or a
+   string whose address has its low 32 bits within 64 KB of 0 or of 4 GB would have been taken for a number. It
+   now tests the whole pointer (`bh_uintptr_t`) and reads the number back through `bh_intptr_t`. On i686 the
+   object's code is the same (`.text` byte for byte; the clang-cl build's types are cl's). No run can show the
+   difference (it needs such an address), so it was found by the compiler alone. syntax64's ratchet configures the
+   build without plugins and never saw these lines: its pass over the plugin build's compile commands
+   (`tools/syntax64.py --compdb build-linux-plug/compile_commands.json`) now counts 39 lines in code, the baseline's
+   39 in the same files, so the host and the game's hook points add none.
+   - **Loading.** The examples built for x86_64 (`sdk/stage.sh x86_64-unknown-linux-gnu DIR hello hello-panic
+     halve-damage event-logger test-api gui-demo gui-mod`) load at the boot, all seven, with their configs, their
+     subscriptions, gui-demo's actions and query and gui-mod's file overlay, and shut down cleanly.
+   - **`tools/replay.py test-plugins --linux --run --exe X --plugins DIR tests/replays/hub1.bhr.xz`** on x86_64
+     (X the plugin exe in a folder named build-linux64 beside a build/deps64 link, so playgame takes the x86_64
+     libraries): **TEST-PLUGINS PASS**, with i686's numbers (docs/plugins.md 7.4): "5 hits on the player, damage
+     50 -> 25 (50%); events: creature_removed 2, creature_spawned 8, damage_applied 12, level_exit 1, level_start
+     2"; "9142 frames; the first hit at frame 8511; health differs on 632 frames, nothing else; the rand() state
+     compared on 9142 frames"; test-api's "4 ok lines, 1 creature handles stale after removal, 2 hits cancelled,
+     the panic disabled it", and gui-mod's script calling gui-demo's action "with the number 7". Its replay without
+     plugins (`BH_NO_PLUGINS=1`) is identical to the recording, 9142 frames. The same test on the i686 plugin
+     build, after the host's changes, passes with the same lines, and the two builds' replays are identical, state
+     and debug lines (the `rand()` state among them), every frame of all three (`tools/replay.py compare`); the
+     third replay's plugins.log is the same line for line but for its folders. So the plugins see and change the
+     same things on the same frames in the 64-bit game.
+   - **A 32-bit plugin offered to the 64-bit game** was refused already: `dlopen` fails and the host logs
+     glibc's reason, "wrong ELF class: ELFCLASS32", and goes on without it, no crash. The reason now names the
+     architectures and what to build (src/plugin/loader.c: after a failed `dlopen`, the library's ELF header's
+     class and machine, if they aren't the game's):
+     `host: refused hello: DIR/hello/libhello.so is a 32-bit library (i686), and this game is 64-bit (x86_64):
+     build the plugin for x86_64-unknown-linux-gnu (sdk/stage.sh x86_64-unknown-linux-gnu DIR)`. The i686 game
+     offered an x86_64 library says the same the other way round. Any other failure keeps `dlerror`'s text.
+     Both ways run (playgame run, 15 s each): two i686 libraries in the x86_64 game and an x86_64 one in the i686
+     game, each refused with that line while an event-logger of the game's own architecture beside them loads; a
+     file that isn't ELF still gets glibc's "file too short".
+3. **The editor.** Two halves:
+   - **The load-time half runs in every game.** `NuMain` initialises the level editor and registers its classes at
+     the boot (main.cpp:1043, `theLevelEditor.Initalise`, `InitEditorClasses`), and every level's load reads the
+     level's `.job` file through it (main.cpp:1134, `LevelEditor::Load`: the "Editors" stream, whose classes make
+     the level's shootables, `EdShootable`, editor.cpp). So edlevel's stream, registry and class code and
+     editor.cpp's helpers are on the play path, and x86_64 has played them since step 12: the 25 levels' openings,
+     the reference replays identical to i686's, test-api's shootable checks (Water1's 259, on x86_64 as well: item 2). Its one syntax64 line
+     is editor.h:38, `EdShootable`'s `operator new(size_t)` passing the size to `PoolAlloc(unsigned int)`: a
+     struct's size, which fits.
+   - **The interactive editor is unreachable in the shipped game.** Its frame (`edmainProcess`, `edmainRender`:
+     edtools' menus, cursor and camera, edlevel's tools, the Game Flags, Game Changes and Timings menus, vfx_ed.c's
+     effect editor, the `.job` save) runs only while `gui_input_blocked_65251c` is set (main.cpp:1443, 1334). Only
+     `GUIMaker::Process` sets it, when `editor_launched` is, and only the GUI action `StartEditor`
+     (`GUI_StartEditor`, GuiActions.cpp) sets that. No shipped GUI script calls it (the four `.guic` files in
+     bionicle.dat, extracted with tools/datfile.py; strings_bio.csv has an `EDITOR` string, "Editor (dbg)", that no
+     script uses), and nothing else reaches those flags: no key, switch or config line. A data mod's script could
+     (a plugin build overlays `.guic` files), which nobody has tried. One edtools piece runs without it: the debug
+     camera (`DbugCamera2`, and the player put where it is) moves with edcam.c from the second pad, once one of the
+     debug switches (`DEBUG`, `DBUG`, `DBUGDRAW`, `STEP@`, `loz`, `lozcd`) sets `GameDebug.Enabled` and pad 2
+     turns it on. **So the interactive editor can wait.** Its x86_64 risks, for when it matters: syntax64's rows
+     are editor.h's one line in those files (above) and two in vfx_ed.c, the effect editor it opens (an effect
+     key's handle passed as an `int`, a `strlen` into an `int`); scan64's kinds in those files: no asm the port
+     builds compile (edspline.cpp's 20 asm lines are cl's), no raw offsets or views, no `size32-port` line (24
+     `size32` lines, all on its allow list), 10 layout checks (gated by `BH_LAYOUT32` where they hold pointers),
+     one union of a pointer and an int (edbase.h:239), 11 `fnptr_int` matches (`(int)` casts of font metrics, not
+     pointers) and 5 `memfn` keepers (ordinary C++).
+
+Checked: `tools/gate.py --same-exe --syntax64` GATE PASS after the host's change (exact 6293, `.text` and `.data`
+the same, syntax64 39 on 39), `tools/scan64.py --check` OK, `sdk/check.sh` all passed (its i686 steps as before, its
+x86_64 steps new). The builds without plugins compile none of the changed files (src/plugin/ is in the plugin builds
+only), so their objects are main's; on the branch's i686 exe hub1, pad1 and whub2 replay `IDENTICAL` (9142, 5859 and
+21870 frames) with `BH_DAT_CHECK` (1565 checks OK, none bad), and test-plugins passes on the i686 plugin build (above).
+`tools/linkcheck.py` passes. **Not run:** `tools/smoke_linux.py` (i686 and x86_64), `tools/title_linux.py` and the
+clang-cl plugin exe's smoke under Wine: the machine's free disk fell under the runs' 10 GB floor (by others' use) as
+the i686 smoke started, so it was stopped. None of them runs a changed line but the clang-cl exe's host, whose
+changed code there is the same (`bh_uintptr_t` is cl's `unsigned int`; the loader's change is outside `_WIN32`); it
+was built (build-clang-plug) but not run.
+
+Next for x86_64: the interactive editor if it ever matters (above); Windows 64 plugins only with a Windows 64 game.
+
 ## 6. Risks
 
 - **What the compiler can't see.** Pointers kept in `int` without a cast (memcpy, VARIPTR,
@@ -2972,6 +3072,18 @@ tools/playgame run --linux --exe DIR/build-linux/bionicle --plugins MODS --cheat
 tools/datfile.py patch --out DIR/bionicle.dat bionicle.cfgc=FILE
 WINEDEBUG=-all,trace+file tools/playgame start --wait --exe build/Bionicle.exe --level Water1 -- path 'Z:\...\DIR'
 tools/playgame run --linux --exe build-linux64/bionicle --level Water1 -- path /.../DIR
+# Step 16: the plugin ABI on x86_64: the SDK's check (the x86_64 table, the x86_64 libraries), the x86_64 plugin
+# build, the examples staged for it, and the replay test, the exe copied into DIR/build-linux64/ beside a
+# DIR/build/deps64 link (replay.py has no --deps); the plugin build's own syntax64 pass:
+sdk/check.sh
+cmake -S . -B build-linux64-plug -G Ninja --toolchain cmake/clang-linux-x86_64.cmake -DBH_TRY_X86_64=ON -DBH_PLUGINS=ON
+ninja -C build-linux64-plug -j2
+sdk/stage.sh x86_64-unknown-linux-gnu OUT64 halve-damage event-logger test-api gui-demo gui-mod
+tools/replay.py test-plugins --linux --run --exe DIR/build-linux64/bionicle --plugins OUT64 tests/replays/hub1.bhr.xz
+tools/playgame run --linux --exe build-linux64-plug/bionicle --deps build/deps64 --plugins OUT32 --timeout 60
+tools/syntax64.py --compdb build-linux-plug/compile_commands.json --out DIR
+# Step 16: the editor's GUI action in the game's scripts:
+tools/datfile.py extract --out DIR gui/frontend.guic gui/game_global.guic gui/game_credits.guic gui/game_language.guic
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

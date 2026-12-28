@@ -45,3 +45,4 @@ run/
 # Plugin builds of the port (docs/plugins.md 4.10), configured with -DBH_PLUGINS=ON
 /build-linux-plug/
 /build-clang-plug/
+/build-linux64-plug/
