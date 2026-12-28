@@ -8,6 +8,7 @@
 #include "nustring.h"
 #include "nuthread.h"
 
+#include <stddef.h> /* offsetof */
 #include <string.h>
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -577,6 +578,11 @@ int nutexanim_usepakfile = 1;
 // GLOBAL: BIONICLE 0x616d64
 int nutexanim_onlyusepakfile = 0;
 
+/* A program assembled without a buffer gets cl's 0x400 bytes: its header (0x1ba bytes to the code) and the code.
+ * Where pointers are 8 bytes the header is larger, and the code keeps cl's room (docs/64bit.md 5, step 11). */
+#define NTA_PROG_ALLOC (0x400 - 0x1ba + (int)offsetof(NUTEXANIMPROG, code))
+typedef char check_texanimprog_code[BH_LAYOUT32(offsetof(NUTEXANIMPROG, code) == 0x1ba) ? 1 : -1];
+
 /* Assembles one script file into a program and adds it to the list. */
 // FUNCTION: BIONICLE 0x54e850
 NUTEXANIMPROG *NuTexAnimProgParseFile(int fh, VARIPTR *buff, VARIPTR end, int framerate) {
@@ -589,7 +595,7 @@ NUTEXANIMPROG *NuTexAnimProgParseFile(int fh, VARIPTR *buff, VARIPTR end, int fr
     if (buff != NULL) {
         p = (NUTEXANIMPROG *)((buff->intaddr + 3) & ~3);
     } else {
-        p = NuMemAllocAt(0x400, 915);
+        p = NuMemAllocAt(NTA_PROG_ALLOC, 915);
     }
     memset(labtab, 0, sizeof(labtab));
     labtabcnt = 0;

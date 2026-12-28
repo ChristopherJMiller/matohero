@@ -53,7 +53,9 @@ reason.
   [docs/linux.md](docs/linux.md) or [docs/clang.md](docs/clang.md).
 - **The 64-bit ratchet.** `tools/syntax64.py --check` counts the 64-bit problems in the code; the count may fall
   and never rise without a recorded decision ([docs/64bit.md](docs/64bit.md) section 5). `tools/scan64.py --check`
-  does the same for the raw offsets (fields read by byte offset) the port builds compile. The merge gate runs both.
+  does the same for the raw offsets (fields read by byte offset) and the sizes written for 4-byte pointers (a cl
+  struct size as a literal, `sizeof(int)` for an array of pointers) the port builds compile. The merge gate runs
+  both.
 
 ### Tests
 
@@ -148,10 +150,11 @@ Run them in the dev shell. Long output goes to a file; read the summary.
 |---|---|---|
 | The gate | `tools/gate.py save` before you start, `tools/gate.py` after (add `--same-exe` for port-only changes, `--syntax64` for the ratchet) | `GATE PASS`: no drop in `tools/regress.py`, and the exe's code and data unchanged with `--same-exe` |
 | The 64-bit ratchet | `tools/syntax64.py --check` | the count in code is not above `tools/syntax64-baseline.tsv` |
-| The raw-offset ratchet | `tools/scan64.py --check` | no raw-offset kind above `tools/scan64-baseline.tsv` |
+| The raw-offset ratchet | `tools/scan64.py --check` | no raw-offset kind, and no `size32-port` (sizes written for 4-byte pointers), above `tools/scan64-baseline.tsv` |
 | Inline asm against its C | `tools/asmeq.py` (a few seconds; after a change to an `__asm` seam or the C beside it, [64bit.md 3.1](docs/64bit.md#31-inline-asm)) | `ASMEQ PASS` |
 | Smoke route under Wine | `tools/smoke.py --exe build/Bionicle.exe` (or `build-clang/Bionicle.exe`); `--quick` is the boot and the hub (about 3.5 minutes) | all 18 checkpoints pass against `build/smoke-ref` |
 | Smoke route on Linux | `BH_PLAY_DIR=DIR tools/smoke_linux.py --exe build-linux/bionicle` (about 10 minutes) | all 18 checkpoints pass |
+| The x86_64 title | `BH_PLAY_DIR=DIR tools/title_linux.py --exe build-linux64/bionicle` ([running.md](docs/running.md#the-title-check-toolstitlelinuxpy-s64m-2026-12-28)) | `TITLE-LINUX PASS`: the title drawn, not black |
 | Replays | `BH_PLAY_DIR=DIR tools/replay.py play --linux tests/replays/whub2.bhr.xz` ([tests/replays](tests/replays/README.md)) | `IDENTICAL` on every frame |
 | Plugins in the game | `tools/replay.py test-plugins --linux --exe build-linux-plug/bionicle --plugins DIR REC` ([running.md](docs/running.md#replays-toolsreplaypy-replay1-2026-12-24)) | `TEST-PLUGINS PASS` |
 | The SDK | `sdk/check.sh` (about a minute once built) | it ends without an error |
@@ -197,8 +200,9 @@ A worker commits only on its own branch. The integrator merges each branch into 
 `tools/workspace.py merge` (which refuses a drop unless the address is named in `BH_ALLOW_DROP` after review),
 moves `main` up with `git merge --ff-only staging`, and checks the result in the main tree:
 `tools/verify_merge.py save` before, `tools/verify_merge.py` after (the MSVC exe's code and data against the
-pre-merge exe, the Linux build, the two 64-bit ratchets (syntax64, scan64), `tools/smoke_linux.py` and the
-reference replays, each of which must be `IDENTICAL`). Review a hand-back's whole file list
+pre-merge exe, the Linux build, the two 64-bit ratchets (syntax64, scan64), `tools/smoke_linux.py`, the x86_64
+title where build-linux64 is configured (`tools/title_linux.py`) and the reference replays, each of which must be
+`IDENTICAL`). Review a hand-back's whole file list
 (`git diff --stat staging worker/NAME`), not only the source diff: `build/` is ignored, but a forced add gets
 past that.
 

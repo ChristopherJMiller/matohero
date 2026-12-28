@@ -1413,7 +1413,7 @@ Checked: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .t
 the Linux build replays hub1, pad1 and whub2 identically (9142, 5859 and 21870 frames); `tools/smoke_linux.py` and
 the clang-cl exe's smoke pass; the x86_64 build compiles and links.
 
-### 1.31 The hit normal of a cast that hits nothing, and the render queue's lock (drift2)
+### 1.31 The hit normal of a cast that hits nothing, and the render queue's and the loaders' locks (drift2, s64m)
 
 The two places 1.30 listed. The maintainer's decisions (2026-12-27, docs/decisions.md): where `SimpleTerrCast`
 finds nothing the port builds set the unset hit normal to up, (0,1,0); `NuRndrQueueDrawList` checks its lock as
@@ -1449,14 +1449,33 @@ finds nothing the port builds set the unset hit normal to up, (0,1,0); `NuRndrQu
   `NuRndrFlushPrims` (1.30); the draws after it are unchanged, so a failed lock draws the buffer as it was. Like
   that check it can't see the ASan build's failure in hub1, a lock that reports success with `MAP_FAILED` as its
   pointer: that is the ASan process's address space, which the ASan recipe now leaves room in (64bit.md step 9h and
-  section 7, the maintainer's third decision of 2026-12-27). The other unchecked locks in the game's code are the
-  scenes' and the objects' load-time copies (nugscn.c, nuhgobj.c), left as the original.
+  section 7, the maintainer's third decision of 2026-12-27). The other unchecked locks in the game's code were the
+  scenes' and the objects' load-time copies (nugscn.c, nuhgobj.c), left as the original until s64m (below).
+- **The scenes' and the objects' load-time copies** (s64m, 2026-12-28; the maintainer's third decision of that day).
+  `ReadVertexBuffers` (nugscn.c, a scene's vertex and index buffers) and `NuGHGCreateBuffers` (nuhgobj.c, an
+  object's) create each buffer, lock it, copy the file's bytes in and unlock it, without looking at the lock's
+  result: where a lock fails, the copy goes through what the local holds, the uninitialised local's garbage for
+  the first buffer or the previous buffer's pointer, no longer locked, after it (a write through a stale or wild
+  pointer, undefined behaviour), and the unlock is of a buffer that isn't locked. Under `__clang__` each of the four
+  loops copies, and unlocks, only after a lock that succeeded (`>= 0`), as `NuRndrFlushPrims` and
+  `NuRndrQueueDrawList`; a buffer whose lock fails is left as created (its contents undefined, as D3D9 leaves a new
+  buffer), so it draws wrong where the original would have written over memory. Every lock that succeeds runs as
+  before: the i686 objects of the two files change (the check), every other object is identical, and the
+  recordings replay identically. A buffer whose creation fails (D3D9's create leaves it `NULL`) is still
+  locked through its null pointer in both, as in the original; that is a separate question (not met: the D3D9
+  layer's creates haven't failed in any run).
 
 Checked: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and .data the same, 39 of 39);
 `tools/scan64.py --check` passes; the Linux build replays hub1, pad1 and whub2 identically with both seams (9142,
 5859 and 21870 frames); `tools/smoke_linux.py` and the clang-cl exe's smoke pass; the x86_64 build compiles and
 links; the ASan build, with 64bit.md section 7's options, replays all three identically to their ends and reports
 nothing.
+
+Checked (s64m, the loaders' locks): `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and
+.data the same, 39 of 39); of the i686 objects only nugscn.c.o and nuhgobj.c.o differ from the build before;
+the Linux build replays hub1, pad1 and whub2 identically with the checks (9142, 5859 and 21870 frames, with
+`BH_DAT_CHECK` on) and passes `tools/smoke_linux.py`; the x86_64 build passes it too, and the clang-cl exe
+`tools/smoke.py`.
 
 ## 2. Options per subsystem
 

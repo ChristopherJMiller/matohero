@@ -104,7 +104,7 @@ VARIPTR *NuDisplayListLinkItem(NUDISPLAYLIST *dl, unsigned char type, void *call
     buff->item[1].id = 1;
     buff->item[1].next = dl->dyn_geom + 1;
     dl->mtl_last = buff->item + 1;
-    buff->intaddr = buff->intaddr + 0x20;
+    buff->intaddr = buff->intaddr + 2 * sizeof(NUDISPLAYLISTITEM);
     return call_addr != NULL ? NULL : buff;
 }
 
@@ -123,7 +123,7 @@ VARIPTR *NuDisplayListLinkItems(NUDISPLAYLIST *dlist, int n) {
     buff->item->id = 1;
     buff->item->next = dlist->dyn_geom + 1;
     dlist->mtl_last = buff->item;
-    buff->intaddr += 0x10;
+    buff->intaddr += sizeof(NUDISPLAYLISTITEM);
     return buff;
 }
 

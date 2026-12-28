@@ -3295,7 +3295,7 @@ void LevelManager::ShootableDamage(SHOOTABLE *Shootable, int DamageAmount, int D
 
 /* GameProgress's constructor, inlined. */
 static __forceinline GameProgress *GameProgressInit(GameProgress *g) {
-    memset(g, 0, 0x10);
+    memset(g, 0, sizeof(GameProgress));
     return g;
 }
 
@@ -5511,6 +5511,11 @@ void LevelManager::ResetPuzzleSegmentLocators(PUZZLESEGMENT *seg) {
 }
 
 typedef char chk_rate[BH_LAYOUT32((int)&((instNUGCUTSCENE_s *)0)->rate == 0x98) ? 1 : -1];
+/* A reference segment's cutscenes get cl's 0x28 bytes, up to CurOwner[4] (the PS2's struct; the PC reads six owners,
+ * the last two past the carve as in the original), sized by member where pointers are 8 bytes (docs/64bit.md 5,
+ * step 11). */
+#define REFCUTS_CARVE (offsetof(PUZZLEREFCUTSCENES, CurOwner) + 4 * sizeof(PUZZLESEGMENT *))
+typedef char chk_refcuts[BH_LAYOUT32(REFCUTS_CARVE == 0x28) ? 1 : -1];
 
 // FUNCTION: BIONICLE 0x478640
 void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
@@ -5527,8 +5532,8 @@ void LevelManager::FindPuzzleCutscenes(VARIPTR *Buffer, VARIPTR *BufferEnd) {
                 seg->ICut = theCutSceneManager->FindCutSceneInst(seg->CutsceneName);
             } else {
                 seg->InstCutScenes = (PUZZLEREFCUTSCENES *)((Buffer->intaddr + 15) & ~15);
-                Buffer->intaddr = ((Buffer->intaddr + 15) & ~15) + 0x28;
-                memset(seg->InstCutScenes, 0, 0x28);
+                Buffer->intaddr = ((Buffer->intaddr + 15) & ~15) + REFCUTS_CARVE;
+                memset(seg->InstCutScenes, 0, REFCUTS_CARVE);
                 seg->InstCutScenes->RefCuts[0] = theCutSceneManager->FindCutSceneInst(seg->CutsceneName);
                 if (seg->InstCutScenes->RefCuts[0] == NULL && puzz->RefCutScene != NULL) {
                     puzz->PuzzleSegment->InstCutScenes->RefCuts[0] = instNuGCutSceneCreate(puzz->RefCutScene, NULL, NULL, puzz->PuzzleSegment->CutsceneName, Buffer, 0);
@@ -5862,6 +5867,12 @@ static __forceinline void NuMtxCopyInl(NUMTX *dst, NUMTX *src) {
     dst->_33 = src->_33;
 }
 
+/* A trigger's target is carved and cleared by sizeof: cl's 0x58 (docs/64bit.md 5, step 11). */
+typedef char chk_trigger_target[BH_LAYOUT32(sizeof(TargetInfo) == 0x58) ? 1 : -1];
+/* FrontEnd::InitSlots (frontend.cpp) carves three FENDMEMSLOTs by sizeof, cl's 0x3c bytes. The check is here: a
+ * typedef in frontend.cpp moves two loads in cl's MapRoomStuff::Initialise (docs/matching.md's header hazard). */
+typedef char chk_fend_memslot[BH_LAYOUT32(sizeof(FENDMEMSLOT) == 0x14) ? 1 : -1];
+
 // GLOBAL: BIONICLE 0x604ac8
 static float AbilityTargetExtraWidth = 0.1f;
 
@@ -6016,8 +6027,8 @@ void LevelManager::FindAbilityTrigger(VARIPTR *Buffer, VARIPTR *BufferEnd) {
             }
             if (Trigger->Type == 3) {
                 Trigger->Target = (TargetInfo *)((Buffer->intaddr + 3) & ~3);
-                Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + 0x58;
-                memset(Trigger->Target, 0, 0x58);
+                Buffer->intaddr = ((Buffer->intaddr + 3) & ~3) + sizeof(TargetInfo);
+                memset(Trigger->Target, 0, sizeof(TargetInfo));
                 Trigger->Target->Radius = 1.0f;
                 Trigger->Target->RadiusSqr = 1.0f;
                 Trigger->Target->RadiusYScale = 1.0f;

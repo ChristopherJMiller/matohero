@@ -8,6 +8,10 @@
 
 /* The game's sound layer (PS2: gamelib/audio.c). */
 
+/* A sound's revert copy is sizeof(SoundInfo): cl's 0x40, more where pointers are 8 bytes (its fname; docs/64bit.md 5,
+ * step 11). */
+typedef char check_SoundInfo_size[BH_LAYOUT32(sizeof(SoundInfo) == 0x40) ? 1 : -1];
+
 // GLOBAL: BIONICLE 0x6c1490
 static int NumSfx;
 
@@ -573,7 +577,7 @@ static void fnAudioSample(NUFPAR *f) {
     }
     g_soundInfo[NumSfxInst].dirty = 0;
     g_soundInfo[NumSfxInst].revertable = 1;
-    NuMemMove(&g_revertSoundInfo[NumSfxInst], &g_soundInfo[NumSfxInst], 0x40);
+    NuMemMove(&g_revertSoundInfo[NumSfxInst], &g_soundInfo[NumSfxInst], sizeof(SoundInfo));
     NumSfxInst++;
 }
 

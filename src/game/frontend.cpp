@@ -47,6 +47,7 @@ typedef char SizeCheck_BossRoom[BH_LAYOUT32(sizeof(BossRoomStuff) == 0x8c0) ? 1 
 typedef char SizeCheck_ButtonWall[BH_LAYOUT32(sizeof(ButtonWall) == 0x360) ? 1 : -1];
 typedef char SizeCheck_UnlockRoom[BH_LAYOUT32(sizeof(UnlockRoomStuff) == 0xa50) ? 1 : -1];
 typedef char SizeCheck_Shop[BH_LAYOUT32(sizeof(CShopRoom) == 0x3c0) ? 1 : -1];
+/* InitSlots carves three FENDMEMSLOTs, cl's 0x3c bytes: its check is levelmgr.cpp's (step 11). */
 
 /* Placeholder globals of other game files. */
 extern char *DAT_006509e8;
@@ -3365,7 +3366,7 @@ __forceinline void FrontEnd::InitSlot(FENDMEMSLOT *Slot, float SizeK, VARIPTR *B
 // FUNCTION: BIONICLE 0x432f50
 void FrontEnd::InitSlots(VARIPTR *Buffer, VARIPTR *BufferEnd) {
     MemSlots = (FENDMEMSLOT *)((Buffer->intaddr + 15) & ~(bh_uintptr_t)0xf);
-    Buffer->intaddr = ((Buffer->intaddr + 15) & ~(bh_uintptr_t)0xf) + 0x3c;
+    Buffer->intaddr = ((Buffer->intaddr + 15) & ~(bh_uintptr_t)0xf) + 3 * sizeof(FENDMEMSLOT);
     NumMemSlots = 3;
     if (MainHub != 0) {
         InitSlot(&MemSlots[0], HubSlotSizesK[0], Buffer, BufferEnd);

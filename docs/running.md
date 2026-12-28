@@ -641,6 +641,26 @@ if any is missing, starts nothing and exits 2 with what is missing and how to ge
 tree's build/smoke-ref (named in the message), which `tools/workspace.py create` links into each new workspace
 and `tools/workspace.py link-ref` into an older one (docs/parallel.md).
 
+### The title check (`tools/title_linux.py`, s64m, 2026-12-28)
+
+`tools/title_linux.py [--exe build-linux64/bionicle] [--out build/title-linux] [--ref DIR] [--wait] [--movies]`
+boots a Linux exe (default the x86_64 build's) to the title in one `playgame start --linux` session and checks that
+the title draws, and not black: the x86_64 title once drew black (docs/64bit.md 5, steps 9b and 10; a fade that read the
+front end at cl's offsets). The game gets its default command line less `fmv attractfmv`, as `--level` does, so the
+intro movies don't play (`--movies`: the full boot). The title's music is the anchor, as for the smoke route's boot
+(a `MusicWatch` on run/game's music folder); 6, 7 and 8 s after it three screenshots, then the session stops. A
+screenshot passes if its mean gray is at least 0.06 and its standard deviation at least 0.02 (lit, not flat) and the
+logo's region ("BIONICLE HEROES", the top of the 320x240 reduction) matches the reference's by normalised
+cross-correlation, which ignores brightness and contrast (ImageMagick's NCC distortion at most 0.3: the title over
+the hub at other times of day and camera angles scores 0.02 to 0.20, the intro movie's frames and a black screen
+0.38 to 0.50). The check passes if one of the three does. The reference is smoke.py's `17-title.png` in --ref
+(default this tree's build/smoke-ref, the original under Wine; missing: refused, exit 2). OUT gets the screenshots,
+cmp.png (the best left, the reference right), steps.log, music.log and results.txt; exit 0 pass, 1 fail (or no title
+music in time), 2 refused. Set `PLAYGAME_OWNER` and `BH_PLAY_DIR` as for any Linux session; `--wait` queues for the
+Linux lock. About 15 s once the lock is free (about 160 s with `--movies`, the music 150 s after the start). `tools/verify_merge.py` runs it on
+build-linux64/bionicle (`title64`, after building it) when build-linux64 is configured, and says it skipped it
+otherwise.
+
 ### Key table and package (L5)
 
 - `tools/diktable.py [--nuconfig FILE] [--mappings FILE]` checks port/shim/dinput.c's SDL-to-DIK

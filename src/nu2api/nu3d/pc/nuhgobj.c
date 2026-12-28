@@ -267,9 +267,19 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
         if (vbdesc[i].size != 0) {
             desc = vbdesc[i];
             d3dCreateVertexBuffer(desc.size, 0, 0, 1, &hgobj->vertex_buffers[i]);
+#ifdef __clang__
+            /* The original copies through vblock whatever the lock returns: where it fails, vblock is the uninitialised
+             * local's garbage (or the last buffer's). The port builds copy, and unlock, only after a lock that
+             * succeeded, as NuRndrQueueDrawList and NuRndrFlushPrims do (docs/linux.md 1.31) */
+            if (((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Lock(hgobj->vertex_buffers[i], 0, 0, &vblock, 0) >= 0) {
+                memcpy(vblock, vbdata + desc.offset, desc.size);
+                ((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Unlock(hgobj->vertex_buffers[i]);
+            }
+#else
             ((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Lock(hgobj->vertex_buffers[i], 0, 0, &vblock, 0);
             memcpy(vblock, vbdata + desc.offset, desc.size);
             ((NUGHGBUFOBJ *)hgobj->vertex_buffers[i])->lpVtbl->Unlock(hgobj->vertex_buffers[i]);
+#endif
         }
         PCFrameUnlock();
     }
@@ -278,9 +288,19 @@ void NuGHGCreateBuffers(NUHGOBJ *hgobj, VARIPTR *pptr, VARIPTR *ptr, VARIPTR end
         if (0 != ibdesc[i].size) {
             desc = ibdesc[i];
             d3dCreateIndexBuffer(desc.size, 0, 0x65, 1, &hgobj->index_buffer, NULL); /* D3DFMT_INDEX16 */
+#ifdef __clang__
+            /* The original copies through iblock whatever the lock returns: where it fails, iblock is the uninitialised
+             * local's garbage (or the last buffer's). The port builds copy, and unlock, only after a lock that
+             * succeeded, as NuRndrQueueDrawList and NuRndrFlushPrims do (docs/linux.md 1.31) */
+            if (((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Lock(hgobj->index_buffer, 0, 0, &iblock, 0) >= 0) {
+                memcpy(iblock, ibdata + desc.offset, desc.size);
+                ((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Unlock(hgobj->index_buffer);
+            }
+#else
             ((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Lock(hgobj->index_buffer, 0, 0, &iblock, 0);
             memcpy(iblock, ibdata + desc.offset, desc.size);
             ((NUGHGBUFOBJ *)hgobj->index_buffer)->lpVtbl->Unlock(hgobj->index_buffer);
+#endif
         }
         PCFrameUnlock();
     }

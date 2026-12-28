@@ -14,11 +14,22 @@
 #include "nurndr.h"
 
 #include <stdio.h>
+#include <stddef.h> /* offsetof */
 #include <string.h>
 
 /* Display lists (PS2: nu3d/nudlist.c). Names, types and locals from the PS2 prototype; the
  * PC keeps the PS2's manager layout but has its own item format and an HTML debug dump.
  * In PC order. */
+
+/* The manager's buffers, sized by their elements where cl writes literals (docs/64bit.md 5, step 11): 0x40 new and
+ * deleted materials (cl's 0x100 bytes each), and 0x40 material display lists of the 8 items
+ * NuDisplayListCreateMtlDlist writes (cl's 0x80 bytes each, 0x2000 in all). */
+#define DLM_NMTLS 0x40
+#define DLM_MTLBUFF_STRIDE ((int)(8 * sizeof(NUDISPLAYLISTITEM)))
+typedef char check_dlist_item_size[BH_LAYOUT32(sizeof(NUDISPLAYLISTITEM) == 0x10) ? 1 : -1];
+/* A removed sort priority's successors move up by their first four fields, the sort key, the items and the global
+ * links: cl's 16 bytes. */
+typedef char check_sortpri_links[BH_LAYOUT32(offsetof(NUSORTPRI, dlist_next) == 0x10) ? 1 : -1];
 
 // GLOBAL: BIONICLE 0x34928bc
 static int capture_dlist;
@@ -320,7 +331,7 @@ static __forceinline void DisplayListDelDynamicMtl(NUMTL *mtl) {
         }
     }
     for (j = 0; j < (int)dlist->nmtls; j++) {
-        if (dlm->mtl_buffers_used[j] && item == (NUDISPLAYLISTITEM *)(dlm->mtlbuff.intaddr + j * 0x80)) {
+        if (dlm->mtl_buffers_used[j] && item == (NUDISPLAYLISTITEM *)(dlm->mtlbuff.intaddr + j * DLM_MTLBUFF_STRIDE)) {
             dlm->mtl_buffers_used[j] = 0;
             break;
         }
@@ -331,7 +342,7 @@ static __forceinline void DisplayListDelDynamicMtl(NUMTL *mtl) {
         for (j = sp; j < dlist->nsort_pris - 1; j++) {
             /* Only the first 16 bytes move up: the sort key, the items and the global
              * links (four dword moves in the original). */
-            memcpy(&dlist->sort_pris[j], &dlist->sort_pris[j + 1], 16);
+            memcpy(&dlist->sort_pris[j], &dlist->sort_pris[j + 1], offsetof(NUSORTPRI, dlist_next));
         }
         dlist->nsort_pris--;
     }
@@ -437,7 +448,7 @@ static __forceinline void DisplayListAddDynamicMtl(NUMTL *mtl) {
     dlm->material_used[insert] = 1;
     mtl->dlist_mtl = dlist->dlist_mtls[insert];
     item = mtl->dlist_mtl->mtl_item;
-    mtlbuff.intaddr = dlm->mtlbuff.intaddr + buffidx * 0x80;
+    mtlbuff.intaddr = dlm->mtlbuff.intaddr + buffidx * DLM_MTLBUFF_STRIDE;
     item = NuDisplayListCreateMtlDlist(item, mtl, &mtlbuff, dlm->mtlbuffend);
     dlist->mtls[insert] = mtl;
     mtl->dlist_mtl->mtl_item = item;
@@ -1180,10 +1191,10 @@ void DisplayListCreateDynMtlList(VARIPTR *buff, VARIPTR buffend) {
     buff->intaddr = (buff->intaddr + 15) & ~15;
     global_dlist_manager.nnew_materials = 0;
     global_dlist_manager.new_materials = (NUMTL **)buff->voidptr;
-    buff->intaddr += 0x100;
+    buff->intaddr += DLM_NMTLS * sizeof(NUMTL *);
     global_dlist_manager.ndel_materials = 0;
     global_dlist_manager.del_materials = (NUMTL **)buff->voidptr;
-    buff->intaddr += 0x100;
+    buff->intaddr += DLM_NMTLS * sizeof(NUMTL *);
     global_dlist_manager.material_used = buff->u8;
     buff->intaddr += 0x40;
     global_dlist_manager.mtl_buffers_used = buff->u8;
@@ -1191,7 +1202,7 @@ void DisplayListCreateDynMtlList(VARIPTR *buff, VARIPTR buffend) {
     memset(global_dlist_manager.material_used, 0, 0x40);
     memset(global_dlist_manager.mtl_buffers_used, 0, 0x40);
     global_dlist_manager.mtlbuff.intaddr = (buff->intaddr + 15) & ~15;
-    buff->intaddr = ((buff->intaddr + 15) & ~15) + 0x2000;
+    buff->intaddr = ((buff->intaddr + 15) & ~15) + DLM_NMTLS * DLM_MTLBUFF_STRIDE;
     global_dlist_manager.mtlbuffend = *buff;
     rs = &global_dlist_manager.dlist_2d;
     item = rs->first;

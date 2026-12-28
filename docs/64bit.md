@@ -571,7 +571,9 @@ LP64 makes `long` 8 bytes; Windows (and the i686 builds) 4.
   (debris_pc.c:585). **Done** (s64i, step 8a): the carves of pointer arrays (`sizeof(T *)`; stride4 28 to 4, and
   the `4 * n` and `n * 0xc` forms the pattern misses, step 8b) and soundmgr.cpp's copy (`sizeof`); `DAT_0064eccc` is a
   `bh_uintptr_t`. Found by running, beside them: `NuMemAllocFn`'s debug bytes and the shader compiler's arenas (step
-  7d, measured in step 8c), `NextFreeMemWatch`'s reserve (step 8b).
+  7d, measured in step 8c), `NextFreeMemWatch`'s reserve (step 8b). **Done** as a class (s64m, step 11): every size
+  written as a literal or `sizeof(int)` for a record or array with pointers (allocations, pools, clears, copies,
+  carves and strides; 21 lines), and scan64's `size32` kind in the ratchet.
 - The eight pools are declared under `__clang__` with tools/pools.py's extents **in bytes**
   (`NURNDRITEM nurndr_items[BH_POOL_BYTES_nurndr_items / sizeof(NURNDRITEM)]`, pools.h): elements
   with pointers grow on x86_64, so the same bytes give fewer elements than the code indexes (0x4000
@@ -768,6 +770,8 @@ port builds compile (outside cl-only branches), five of scan64's kinds: `rawoff-
 `tools/scan64-baseline.tsv`, one row per kind and file, and fails if any kind's total went up, naming the files
 that rose. `--update` records a lower count and `--force` a rise that was decided, as syntax64's. It reads only
 the source (no build, no dev shell, under a second). `tools/workspace.py merge` runs it after syntax64's check.
+Since step 11 (s64m, 2026-12-28) a sixth kind, `size32-port`, holds the sizes written for 4-byte pointers the same
+way; the lines right on both sizes are its allow list's, each with its reason.
 
 Each step 2 change is a typedef that is the same type under `_MSC_VER` (the MSVC and clang-cl
 exes keep their `.text` and `.data` byte for byte; only the debug directory differs) and the same
@@ -842,6 +846,10 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 10a, the last raw offsets by member or as file data's structs; scan64's bases with subscripts (rawoff-port 14, 24 with them, to 0; rawaddr-port 8, 11 with them, to 0) | s64l | 39 | 39 | 20 | 6 + 36 | 0 |
 | 10b, the time bars' text pointers by `sizeof(char *)` (the shutdown's heap error) | s64l | 39 | 39 | 20 | 6 + 36 | 0 |
 | 10c, the memory pools' elements by `sizeof`; the particle chunks' DMA chain with whole addresses (New Game to the hub) | s64l | 39 | 39 | 20 | 6 + 36 | 0 |
+| 11a, scan64's `size32` kind (sizes written for 4-byte pointers) in the ratchet (size32-port 21) | s64m | 39 | 39 | 20 | 6 + 36 | 0 |
+| 11b, the 21 sizes by `sizeof` or the member's offset (size32-port 21 to 0) | s64m | 39 | 39 | 20 | 6 + 36 | 0 |
+| 11c, the x86_64 title check (tools/title_linux.py; verify_merge's `title64`) | s64m | 39 | 39 | 20 | 6 + 36 | 0 |
+| 11d, the scenes' and objects' load-time locks checked in the port builds | s64m | 39 | 39 | 20 | 6 + 36 | 0 |
 
 Step 3 changes no count: the pass doesn't see inline asm (1.1), so its measure is scan64's `asm-port`
 (asm the clang builds compile), 146 lines in 22 files before and 0 after. (The `long` lines in .c
@@ -2273,6 +2281,95 @@ Game to the hub; the raw-offset class finished).
    AddressSanitizer build; the other allocations sized by a literal element size where pointers grow (the class of
    this step's pools: an array of records with pointers, allocated as `n * 0x..`); the saves' byte check (3.6).
 
+**Step 11, sizes written for 4-byte pointers, a title check, and the load-time locks** (s64m, 2026-12-28; the
+maintainer's decisions of that day: sweep the sizes as a class, with a scan64 kind that keeps them found; a check
+that the x86_64 title draws and isn't black, in the merge's checks; the scenes' and objects' load-time locks
+checked like the render queue's).
+
+1. **The kind** (tools/scan64.py `size32`; tools/scan64_test.py, 34 lines and the allow list's cases). A size
+   written for cl's layout: the size of an allocation, a clear, a copy, a pool's element or a file read (the size
+   arguments of `NuMemAlloc*`, `malloc`/`calloc`/`realloc`, `memset`, `memcpy`, `memmove`, `NuMemMove`,
+   `NuMemSet128`, `NuMemBlkSize`/`NuMemBlkCreateEx`, `NuLstCreate`, `NuFileRead`, `NuMemFileRead`, `fread`, the
+   AI and scene buffers' allocators and the GUI's and editor's: `SIZE_ARGS`), a buffer carve or stride
+   (`intaddr += 0x1400`, `intaddr + j * 0x80`, `intaddr = (...) + 0x58`, `ptr->s8 += 0x10`, not the alignment's
+   `(intaddr + 15) & ~15`) or a size variable (`datasize = n * 0x48`), written as a literal of 4 or more, a count
+   times one (`n * 0x34`, `n * 4`, `n << 2`) or `sizeof(int)`, `sizeof(unsigned int)`, `sizeof(long)`. A count
+   times `sizeof(T)` for another T, and literals added (a string's `+ 1`, slack), are not. It finds step 10's
+   pools and time bars as they were (the selftest's first cases). In src/ it lists 163 lines: 3 in cl-only
+   branches, 139 checked right on both sizes, each in `SIZE32_ALLOW` with its reason (char arrays and strings,
+   ints, floats, vectors and matrices, vertex and pixel bytes, the file data's own records and headers, byte
+   budgets and slack, the character modules' handles, which hold no pointer), and **21 lines in 8 files that were
+   wrong on x86_64**. `size32-port` (not allowed, outside cl-only branches) joins the ratchet's kinds
+   (tools/scan64-baseline.tsv: 21 recorded as a decided rise, then 0). The selftest also fails on a stale allow
+   entry (one that no longer matches a size32 line of its file), so a fixed line leaves the list.
+2. **The sizes**, each now `sizeof(T)` or the member's offset (the same constant under cl: the MSVC exe and every
+   i686 object of src/ identical), with a `BH_LAYOUT32` check of cl's value. The x86_64 sizes are gdb's on
+   build-linux64/bionicle.
+
+   | where | what | cl | x86_64 | on x86_64 |
+   |---|---|---:|---:|---|
+   | cutscn.cpp `xfnCutsceneList` | the cutscene table, 0x100 `preLoadCSInfo` (five pointers) | 0x1400 | 10240 | room for 128; the shipped cutscenes.cfg lists one, so only a mod with more ran over |
+   | cutscn.cpp (the magnet's timer) | `memset(AIMagnetCreature, 0, 16)`, four `Creature *` | 16 | 32 | the last two pointers survived the clear: stale creatures |
+   | frontend.cpp `InitSlots` | three `FENDMEMSLOT`s (three `VARIPTR`s each) | 0x3c | 120 | the second and third slots lay over the first slot's buffer, carved next |
+   | lev.cpp `xPuzzleReference` | a reference puzzle's `PUZZLESFROMREF` (`PUZZLE *child[50]`), carved and cleared | 0xc8 | 400 | children 25 to 49 over the next carve, uncleared |
+   | levelmgr.cpp `GameProgressInit` | `GameProgress`'s clear (its pool was fixed in step 10) | 0x10 | 32 | half of each record left as the pool had it |
+   | levelmgr.cpp `FindPuzzleCutscenes` | a segment's `PUZZLEREFCUTSCENES`, up to `CurOwner[4]` (as the original, which reads `CurOwner[4]` and `[5]` past its carve) | 0x28 | 80 | `RefCuts[5]` and every `CurOwner` past the carve |
+   | levelmgr.cpp (a type 3 trigger) | the trigger's `TargetInfo`, carved and cleared | 0x58 | 144 | the target's last 56 bytes (`Shootable`, `Parent` ...) over the next carve, uncleared |
+   | audio.c (an edited sound) | the revert copy of a `SoundInfo` (ends with `char *fname`) | 0x40 | 72 | the copy lost `fname`'s upper half |
+   | nudlist.c (a sort priority removed) | the four fields that move up (`sort_pri`, `items`, `sys_next`, `sys_last`): `offsetof(NUSORTPRI, dlist_next)` | 16 | 32 | the global links stayed behind |
+   | nudlist.c `NuDisplayListManagerInit` | the new and deleted materials, 0x40 `NUMTL *` each | 0x100 | 512 | the two arrays overlapped, and the second the flags after it |
+   | nudlist.c (dynamic materials) | each material's display list, the 8 items `NuDisplayListCreateMtlDlist` writes (its own carve was `sizeof` already), and the 0x40 of them | 0x80, 0x2000 | 192, 12288 | each list over the next slot's, the last 4 KB past the buffer |
+   | nudlist_pc.c `NuDisplayListLinkItem`, `LinkItems` | the buffer's advance past the items written (two, one) | 0x20, 0x10 | 48, 24 | the next item over the jump item's tail |
+   | nutexanm.c `NuTexAnimProgParseFile` | a program assembled without a buffer: cl's 0x1ba bytes of header, the rest code | 0x400 | 0x408 | the code's room 8 bytes short |
+
+   None of them was seen to break the smoke route (step 10 passed it without them); they are the class step 10's
+   two crashes came from, on paths the route doesn't take or doesn't notice. Two forms needed care under cl: the
+   member offsets in C files take `<stddef.h>` (nutypes.h includes it only for the other compilers), and cl 7.1's
+   C++ doesn't fold `offsetof(T, a[4])` in a constant expression, so the reference cutscenes' size is
+   `offsetof(PUZZLEREFCUTSCENES, CurOwner) + 4 * sizeof(PUZZLESEGMENT *)`. And `FENDMEMSLOT`'s check is in
+   levelmgr.cpp: as a typedef in frontend.cpp it moved two loads in cl's `MapRoomStuff::Initialise` (the header
+   hazard of step 10, docs/matching.md), and the gate caught it.
+
+   scan64 (the ratchet's kinds; `size32` in all of src/ in brackets):
+
+   | kind | before | after |
+   |---|---:|---:|
+   | size32-port | 21 (163, 139 allowed) | 0 (142, 139 allowed) |
+   | rawoff-port, rawaddr-port, rawoff-macro-port, rawoff-macro-use-port | 0 | 0 |
+   | rawview-port | 1 | 1 |
+
+3. **The title check** (tools/title_linux.py, docs/running.md "The title check"; `title64` in
+   tools/verify_merge.py). The x86_64 title had drawn black once (steps 9b and 10: a fade that read the front end
+   at cl's offsets), and nothing in the merge's checks would have seen it come back: the smoke route runs the i686
+   build. The check boots the x86_64 exe to the title without the intro movies (the title's music 3 to 4 s after
+   the start), takes three screenshots 6 to 8 s after the music and passes if one is lit (mean gray at least 0.06,
+   standard deviation at least 0.02) and shows the logo (its region against the original's title by normalised
+   cross-correlation, at most 0.3; brightness doesn't move that measure, so the mean is the black test and the
+   logo the drawing test). About 15 s, the build aside. Measured: the x86_64 build PASS (mean 0.32, logo 0.18 to
+   0.19), the i686 build PASS (0.32, 0.18 to 0.19), the black-title commit 947b1f0e built for x86_64 (section 7's
+   recipe) FAIL (mean 0.000, logo 0.500: the whole screen black), the full boot with the movies (`--movies`)
+   PASS (the music 152 s after the start, 163 s in all). In tools/verify_merge.py, `title64` builds build-linux64 (ninja) and runs the check where
+   build-linux64 is configured, after the smoke run; elsewhere it prints `title64   skipped: build-linux64 is not
+   configured (...)`.
+4. **The load-time locks** (docs/linux.md 1.31): `ReadVertexBuffers`' vertex and index buffers (nugscn.c, a
+   scene's) and `NuGHGCreateBuffers`' (nuhgobj.c, an object's) copy, and unlock, only after a lock that succeeded,
+   under `__clang__`. The original copies through whatever the lock left in the local: garbage before the first
+   lock, the last buffer's (unlocked) memory after it. The i686 objects of the two files change (the decided
+   checks; every lock that succeeds runs as before), the rest are identical.
+
+Checked after each step: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and .data the
+same, syntax64 39 of 39), `tools/scan64.py --check` (size32-port 21, then 10, then 0), tools/scan64_test.py (160
+cases); the i686 objects of src/ compared section by section with main's (the sizes: 0 of 592 differ; the locks:
+nugscn.c.o and nuhgobj.c.o); the x86_64 build compiles and links, and passes tools/smoke_linux.py with the sizes
+(18 of 18). After the last change: the i686 build passes tools/smoke_linux.py (18 of 18) and replays hub1, pad1
+and whub2 identically (9142, 5859 and 21870 frames) with `BH_DAT_CHECK` on (every check OK, none FAIL); the
+x86_64 build passes tools/smoke_linux.py (18 of 18) and the title check; the clang-cl exe passes tools/smoke.py
+(18 of 18).
+
+Next for x86_64 (section 5, items 7 and 8): a level beyond the hub with the AddressSanitizer build (s64n's); the
+sizes scan64 can't see (a size computed into a variable of another name, a copy loop in ints over a record with
+pointers, a buffer declared with a literal extent that holds records); the saves' byte check (3.6).
+
 ## 6. Risks
 
 - **What the compiler can't see.** Pointers kept in `int` without a cast (memcpy, VARIPTR,
@@ -2321,7 +2418,9 @@ python3 tools/scan64.py --list rawoff      # every match of one kind
 python3 tools/scan64.py --list rawoff-port # those the clang builds compile (outside cl-only branches)
 python3 tools/scan64.py --list rawaddr-port # raw-offset addresses, (T *)((char *)p + 0x..), likewise
 python3 tools/scan64.py --list asm-port    # asm the clang builds compile (0 since step 3)
-python3 tools/scan64_test.py              # the raw-offset patterns' and the ratchet's cases (steps 9c, 9f)
+python3 tools/scan64_test.py              # the raw-offset and size32 patterns' and the ratchet's cases (9c, 9f, 11)
+python3 tools/scan64.py --list size32-port    # sizes written for 4-byte pointers the clang builds compile (step 11)
+python3 tools/scan64.py --list size32-allowed # those checked right on both sizes, each with its reason
 # The raw-offset ratchet (section 5): the port builds' raw-offset kinds against tools/scan64-baseline.tsv;
 # --update records a fall, --update --force a decided rise
 python3 tools/scan64.py --check
@@ -2383,6 +2482,8 @@ cmake -S DIR -B DIR/build-linux64 -G Ninja --toolchain cmake/clang-linux-x86_64.
 ninja -C DIR/build-linux64 -j2
 # Step 10: New Game to the hub and the smoke route on x86_64 (one checkpoint after another, as on i686):
 tools/smoke_linux.py --exe build-linux64/bionicle --wait
+# Step 11: the x86_64 title drawn and not black (about 15 s; tools/verify_merge.py's title64 runs it):
+tools/title_linux.py --exe build-linux64/bionicle --wait
 ```
 
 The numbers above are from main at 1bb3d1fb with clang 21.1.8.

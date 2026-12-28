@@ -800,9 +800,19 @@ void ReadVertexBuffers(NUFILE fh) {
         PCFrameLock();
         if (vbdesc[i].size != 0) {
             d3dCreateVertexBuffer(vbdesc[i].size, 0, 0, 1, &gscene->vbs[i]);
+#ifdef __clang__
+            /* The original copies through vblock whatever the lock returns: where it fails, vblock is the uninitialised
+             * local's garbage (or the last buffer's). The port builds copy, and unlock, only after a lock that
+             * succeeded, as NuRndrQueueDrawList and NuRndrFlushPrims do (docs/linux.md 1.31) */
+            if (((NUGSCNBUFOBJ *)gscene->vbs[i])->lpVtbl->Lock(gscene->vbs[i], 0, 0, &vblock, 0) >= 0) {
+                memcpy(vblock, vbdata + vbdesc[i].offset, vbdesc[i].size);
+                ((NUGSCNBUFOBJ *)gscene->vbs[i])->lpVtbl->Unlock(gscene->vbs[i]);
+            }
+#else
             ((NUGSCNBUFOBJ *)gscene->vbs[i])->lpVtbl->Lock(gscene->vbs[i], 0, 0, &vblock, 0);
             memcpy(vblock, vbdata + vbdesc[i].offset, vbdesc[i].size);
             ((NUGSCNBUFOBJ *)gscene->vbs[i])->lpVtbl->Unlock(gscene->vbs[i]);
+#endif
         }
         PCFrameUnlock();
     }
@@ -812,9 +822,19 @@ void ReadVertexBuffers(NUFILE fh) {
         PCFrameLock();
         if (ibdesc[i].size != 0) {
             d3dCreateIndexBuffer(ibdesc[i].size, 0, 0x65, 1, &gscene->ibs[i], NULL); /* D3DFMT_INDEX16 */
+#ifdef __clang__
+            /* The original copies through iblock whatever the lock returns: where it fails, iblock is the uninitialised
+             * local's garbage (or the last buffer's). The port builds copy, and unlock, only after a lock that
+             * succeeded, as NuRndrQueueDrawList and NuRndrFlushPrims do (docs/linux.md 1.31) */
+            if (((NUGSCNBUFOBJ *)gscene->ibs[i])->lpVtbl->Lock(gscene->ibs[i], 0, 0, &iblock, 0) >= 0) {
+                memcpy(iblock, ibdata + ibdesc[i].offset, ibdesc[i].size);
+                ((NUGSCNBUFOBJ *)gscene->ibs[i])->lpVtbl->Unlock(gscene->ibs[i]);
+            }
+#else
             ((NUGSCNBUFOBJ *)gscene->ibs[i])->lpVtbl->Lock(gscene->ibs[i], 0, 0, &iblock, 0);
             memcpy(iblock, ibdata + ibdesc[i].offset, ibdesc[i].size);
             ((NUGSCNBUFOBJ *)gscene->ibs[i])->lpVtbl->Unlock(gscene->ibs[i]);
+#endif
         }
         PCFrameUnlock();
     }

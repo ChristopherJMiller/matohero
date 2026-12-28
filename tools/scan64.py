@@ -3,7 +3,7 @@
 see. Reads src/ (and port/, sdk/ where said); writes nothing unless --out (or --update, the baseline).
 
   tools/scan64.py [--list KIND] [--out FILE]
-  tools/scan64.py --check | --update [--force]     the raw-offset ratchet (docs/64bit.md 5)
+  tools/scan64.py --check | --update [--force]     the raw-offset and 4-byte-size ratchet (docs/64bit.md 5)
 
 Kinds (each a regex over the source text, comments included unless said; see KINDS below):
   asm          __asm blocks and statements, by file, and which are the VuVec magnitude sequence;
@@ -28,14 +28,20 @@ Kinds (each a regex over the source text, comments included unless said; see KIN
   stride4      buffer carves of N * 4 bytes (intaddr += n * 4): pointer arrays among them
   mask32       `& 0xfffffff0`-style masks, which clear a 64-bit address's upper half
   memfn        pointer-to-member copies and casts (MEMFN, `int MoveFn[4]`, (void *&) tricks)
---list KIND prints every match (file:line: text) of one kind. The raw-offset patterns have selftests:
+  size32       sizes written for 4-byte pointers: the size of an allocation, a clear, a copy, a pool's element or a
+               file read (SIZE_ARGS), a buffer carve or stride (intaddr += 0x1400, intaddr + j * 0x80, ptr->s8 +=
+               0x10) or a size variable, written as a literal of 4 or more (a cl struct size), a count times one
+               (n * 0x34, n * 4, n << 2) or sizeof(int)/sizeof(unsigned int)/sizeof(long); size32-port: those
+               outside cl-only branches and not in SIZE32_ALLOW, the lines checked right on both sizes (records
+               without pointers, bytes, file data), each with its reason (size32-allowed lists them)
+--list KIND prints every match (file:line: text) of one kind. The raw-offset and size32 patterns have selftests:
 tools/scan64_test.py.
 
-The ratchet (as tools/syntax64.py's): --check compares the raw-offset kinds the port builds compile (RATCHET:
-rawoff-port, rawaddr-port, rawoff-macro-port, rawoff-macro-use-port, rawview-port) with the baseline recorded in
-tools/scan64-baseline.tsv, one row per kind and file, and fails (exit 1) if any kind's total went up, naming the
-files that rose. --update records the current counts there, if no total went up (--force records a rise that was
-decided). It reads only the source: no build, no dev shell.
+The ratchet (as tools/syntax64.py's): --check compares the raw-offset kinds the port builds compile and size32-port
+(RATCHET: rawoff-port, rawaddr-port, rawoff-macro-port, rawoff-macro-use-port, rawview-port, size32-port) with the
+baseline recorded in tools/scan64-baseline.tsv, one row per kind and file, and fails (exit 1) if any kind's total
+went up, naming the files that rose. --update records the current counts there, if no total went up (--force
+records a rise that was decided). It reads only the source: no build, no dev shell.
 """
 import argparse
 import collections
@@ -46,8 +52,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 BASELINE = ROOT / "tools" / "scan64-baseline.tsv"
-# The kinds the ratchet holds: the raw offsets the port builds compile (outside cl-only branches).
-RATCHET = ("rawoff-port", "rawaddr-port", "rawoff-macro-port", "rawoff-macro-use-port", "rawview-port")
+# The kinds the ratchet holds: the raw offsets and the sizes written for 4-byte pointers the port builds compile
+# (outside cl-only branches).
+RATCHET = ("rawoff-port", "rawaddr-port", "rawoff-macro-port", "rawoff-macro-use-port", "rawview-port", "size32-port")
 
 ASM = re.compile(r"\b_{1,2}asm\b")
 MAGNITUDE = re.compile(r"mulps\s+xmm0\s*,\s*xmm0")
@@ -104,6 +111,239 @@ FNPTR_INT = re.compile(r"\(\s*(?:unsigned\s+)?int\s*\)\s*&?\s*\w*(?:CB|Callback|
 STRIDE4 = re.compile(r"intaddr\s*\+=\s*[^;]*\*\s*4\s*;|\.\s*intaddr\s*\+\s*[^;]*\*\s*4\s*;")
 MASK32 = re.compile(r"&\s*0x(?:[fF]{7}[08cC]|[fF]{6}[cCeE]0|[fF]{6}80)\b")
 MEMFN = re.compile(r"MEMFN|\(void\s*\*\s*&\)|\bint\s+\w*Fn\w*\s*\[\s*4\s*\]|::\*")
+
+# Sizes written for 4-byte pointers (s64m, docs/64bit.md 5 step 11): the size of an allocation, a clear, a copy, a
+# pool's element or a file read, a buffer carve (intaddr +=) or a size variable, written as a literal (a cl struct
+# size: 0x1d4, 400), a count times a literal (n * 0x34, n * 52, n * 4, n << 2) or sizeof(int) and kin. Right only
+# for records and arrays without pointers: a Creature pool of 0xf40-byte elements overlapped on x86_64 (step 10).
+# The function -> the indexes of its size arguments:
+SIZE_ARGS = {
+    "NuMemAlloc": (0,), "NuMemAllocAt": (0,), "NuMemAllocFn": (0,), "malloc": (0,), "calloc": (0, 1), "realloc": (1,),
+    "MemAlloc": (0,), "MemAllocClear": (0,), "MemAllocCall": (0,), "PoolAlloc": (0,), "Alloc": (0,), "AllocLarge": (0,),
+    "AISysBufferAlloc": (2,), "AIScriptAlloc": (2,), "AIScriptAllocInl": (2,), "NuGScnBufferAllocAligned": (0,),
+    "NuHeapAllocAligned": (1,), "NuHeapAllocAlignedNamed": (1,), "NuScratchAlloc32": (0,), "NuScratchAlloc64": (0,),
+    "VirtualStackAllocator": (0,),
+    "memset": (2,), "memcpy": (2,), "memmove": (2,), "NuMemMove": (2,), "NuMemSet128": (2,),
+    "NuMemBlkSize": (0,), "NuMemBlkCreateEx": (0,), "NuLstCreate": (1,),
+    "NuFileRead": (2,), "NuMemFileRead": (2,), "fread": (1, 2),
+}
+SIZE_CALL = re.compile(r"\b(" + "|".join(SIZE_ARGS) + r")\s*\(")
+SIZE_INT = re.compile(r"\bsizeof\s*\(\s*(?:(?:unsigned|signed)\s+)?(?:int|long|unsigned|u32|s32|DWORD)\s*\)")
+SIZE_OF = re.compile(r"\bsizeof\s*(?:\((?:[^()]|\([^()]*\))*\)|[A-Za-z_][\w>.\-]*(?:\[[^\[\]]*\])*)")
+NUM = r"(?:0x[0-9a-fA-F]+|\d+)[uUlL]*"
+SIZE_MUL = re.compile(r"(?<![\w.])(" + NUM + r")\s*\*(?!\s*\()|\*\s*\(?\s*(" + NUM + r")(?![\w.])|<<\s*(\d+)\b")
+SIZE_LONE = re.compile(r"\(?\s*(" + NUM + r")\s*\)?")
+# A carve or a stride on a buffer's address: intaddr += 0x1400, intaddr + n * 0x80, intaddr = (...) + 0x58 (not the
+# alignment's (intaddr + 15) & ~15), the same on a VARIPTR's byte pointer (ptr->s8 += 0x10); a size variable =
+# n * 0x48 (charvfx.cpp's datasize)
+SIZE_CARVE = re.compile(r"(?:\bintaddr|(?:->|\.)\s*[su]8)\s*(\+=|\+|=(?!=))\s*")
+SIZE_VAR = re.compile(r"\b\w*(?:size|Size|SIZE|bytes|Bytes)\w*\s*[+]?=\s*([^;=][^;]*);")
+# The lines checked right on both sizes (records and arrays without pointers, byte budgets, strings): (file, a
+# regex the line's text matches, why). They are listed (size32-allowed) but not counted.
+SIZE32_ALLOW = [
+    # game/
+    ("src/game/GuiGame.cpp", r"memset\(ControlTaken, 0, 23\)", "char ControlTaken[23]"),
+    ("src/game/creature.cpp", r"NuMemMove\(dirs, RTLD->dirs, 0x24\)", "NUVEC dirs[3] (floats)"),
+    ("src/game/creature.cpp", r"memcpy\(CharInst, &RenderMtx, 0x40\)", "CHARINST's first member, a NUMTX (floats)"),
+    ("src/game/creaturedata.cpp", r"ParseBufferPtr->intaddr \+= 4;", "the attack's float list"),
+    ("src/game/creaturemgr.cpp", r"Mem->intaddr \+= NumSounds \* 4;", "short Sounds[] (4 bytes reserved a sound)"),
+    ("src/game/credits.cpp", r"MAX_CREDITS \* 4;", "int m_CreditStyle[]"),
+    ("src/game/cutscn.h", r"memset\(mc(?:Message|UniqueName), 0, 16\)", "char [16]"),
+    ("src/game/debug.cpp", r"DebDrawData|\+ 4;$", "DebDrawData's 4 bytes (char)"),
+    ("src/game/editor.cpp", r"MemAllocClear\(\(idx \+ 1\) \* 32, 16\)", "the pool's 32-byte size classes (of sizeof sizes)"),
+    ("src/game/editor.cpp", r"\(char \*\)EdMem->MemAllocClear\(32, 16\)", "a 32-byte name (char)"),
+    ("src/game/frontend.cpp", r"Height \* Width \* 4;", "32-bit pixels"),
+    ("src/game/gamesys.cpp", r"0x54600", "the pad recording's bytes (PadRecBufferSize)"),
+    ("src/game/levelmgr.cpp", r"TempBuffer\.intaddr \+= 2000;", "short RoomList[i] (2000 bytes)"),
+    ("src/game/levelmgr.cpp", r"& ~15\) \+ 0x80;|NumAbilityHelpPoints\[i\] \* 16;", "VuVec AbilityHelpPoints[] (floats)"),
+    ("src/game/levelmgr.cpp", r"memset\(&TheProfile\.ToolTips\[2\], 0, 8\)", "two of int ToolTips[53]"),
+    ("src/game/main.cpp", r"NuMemAllocFn\(0x400000,", "a byte budget (docs/64bit.md 3.5's budgets), not a record"),
+    ("src/game/pickup.cpp", r"& ~0x3f\) \+ 0x40;", "the halo's VuMtx (floats)"),
+    ("src/game/profile.cpp", r"memset\(&DAT_006517c0->CollCannisters, 0, 8\)", "CollCannisters, CollBonCannisters (ints)"),
+    ("src/game/profile.cpp", r"memset\(SavedPuzzle\[i\], 0, 12\)", "char SavedPuzzle[2][12]"),
+    ("src/game/support.cpp", r"NuMemMove\(Point, .*, 16\)", "a VuVec (floats)"),
+    ("src/game/support.cpp", r"MemSize = ", "a spline's points and segment data (floats, bytes); its header is "
+     "BIOSPLINE_HEAD/COLLSPLINE_HEAD, sizeof where pointers are 8 bytes"),
+    # gameapi/
+    ("src/gameapi/DynoSDK/Engine/Island.cpp", r"NuScratchAlloc64\(0x3200\)", "VuMtx scratch (floats)"),
+    ("src/gameapi/charsys/charptl.cpp", r"datasize = n \* 8;", "CHARPTLHNDL (8 bytes, no pointers)"),
+    ("src/gameapi/charsys/charsfx.cpp", r"datasize = n << 4;", "CHARSFXHNDL (0x10 bytes, no pointers)"),
+    ("src/gameapi/charsys/charvfx.cpp", r"datasize = n \* 0x48;", "CHARVFXHNDL (0x48 bytes: a NUMTX and ints)"),
+    ("src/gameapi/edlevel/edlevel.cpp", r"0x10000", "the editor's file buffer (bytes)"),
+    ("src/gameapi/edlevel/edlevel.cpp", r"ptr->s8 \+= 0x10;", "a file block's header (file data, ints)"),
+    ("src/gameapi/edlevel/edregistary.cpp", r"Mtx\.m\[3\]\[0\].*0x10\)", "a matrix row (floats)"),
+    ("src/gameapi/edlevel/edspline.cpp", r"ptr->s8 \+= (?:numPnts \* )?0x10;", "file data: a block's header and the "
+     "file's point records (no pointers)"),
+    ("src/gameapi/edtools/edfile.c", r"edfile_buffer, (?:0, )?4096\)", "char edfile_buffer[4096]"),
+    ("src/gameapi/effects/objects/edpart.c", r"memset\(empty, 0, 16\)", "char empty[16]"),
+    ("src/gameapi/effects/objects/part.c", r"NuMemMove\(part, &m, 0x30\)", "PART's first member, a NUMTX: three rows "
+     "(floats)"),
+    ("src/gameapi/gamelib/audio.c", r"ptr->intaddr \+= 0x200;", "short g_soundMap[256]"),
+    ("src/gameapi/gamelib/audio.c", r"NuMemMove\(SfxBits, GlobalSfxBits, 0x80\)", "unsigned short SfxBits[64]"),
+    ("src/gameapi/gamelib/debris.c", r"maxdebkeys \* 8;", "particlecollisiondata {int, unsigned int}"),
+    ("src/gameapi/gamelib/edgra.c", r"EDGRA_MAX_INDIVIDUAL_CLUMPS \* sizeof\(int\);", "int IndGrassClumpsUsed[]"),
+    ("src/gameapi/gamelib/edgra.c", r"0x40080|0xc000", "the matrix and vector stacks (floats)"),
+    ("src/gameapi/gui/gamemenu/nuconfig.c", r"NuMemMove\(PcInputMap, PcInputDefaults, 0x180\)",
+     "int PcInputMap[6][24]: four devices' rows"),
+    ("src/gameapi/gui/guimaker/GuiMaker.cpp", r"ptr\.intaddr \+ 0x400;", "slack bytes after a pak"),
+    ("src/gameapi/vfx/vfx_sys.c", r"buff->intaddr \+= 0x2800;", "notfound_buffer (char)"),
+    # nu2api/
+    ("src/nu2api/gamelib/gcutscn.c", r"buffer_size \+ 0x400;", "slack bytes after a stream buffer"),
+    ("src/nu2api/gamelib/pc/saveload.c", r"fread\(&code, 4, 1, fp\)", "an int of the file"),
+    ("src/nu2api/nu3d/nuanim.c", r"data\.constant, &fc\[i\], 4\)", "a float"),
+    ("src/nu2api/nu3d/nudlist.c", r"^nbytes = ", "bit masks (bytes)"),
+    ("src/nu2api/nu3d/nudlist.c", r"^buff->intaddr \+= 0x40;$|memset\(global_dlist_manager\.(?:material_used|"
+     r"mtl_buffers_used), 0, 0x40\)", "unsigned char flags[0x40]"),
+    ("src/nu2api/nu3d/nuqfnt.c", r"size = \(int\)t \+ 4 \+ 4 \*", "file data: the font block's offset and count"),
+    ("src/nu2api/nu3d/nutimebar.c", r"maxslots \* sizeof\(unsigned int\)", "the time bars' unsigned int and int arrays"),
+    ("src/nu2api/nu3d/pc/nudlist_pc.c", r"^buff->intaddr \+= 4;$", "the skin header's int"),
+    ("src/nu2api/nu3d/pc/nulight.c", r"NuScratchAlloc32\(0x[c8]0\)", "NUVEC4 pnts (floats)"),
+    ("src/nu2api/nu3d/pc/nurndr.c", r"int size = 0x204 \+ nweights \* 4;", "DEFORMERWEIGHTSARRAY (ints and floats)"),
+    ("src/nu2api/nu3d/pc/nurndr.c", r"nurndr_vtxcount \* 36\)", "vertices (floats)"),
+    ("src/nu2api/nu3d/pc/nurndritem.cpp", r"memset\(data, 0, 6000 \* 4\)", "vertex buffer bytes"),
+    ("src/nu2api/nu3d/pc/nurndrstencil.cpp", r"size = nverts \* 16;", "vertices (floats)"),
+    ("src/nu2api/nu3d/pc/nushadermanager.cpp", r"sem->unknown_04 \* 16\)", "float4 shader constants"),
+    ("src/nu2api/nucore/nufile.c", r"NuFileRead\(fh, (?:&data|prehdr), [48]\)", "file data (an int, the header)"),
+    ("src/nu2api/nucore/nufpar.c", r"memset\(fpars\[n\]\.fbuff, 0, 0x1000\)", "char fbuff[0x1000]"),
+    ("src/nu2api/nucore/numem.c", r"->mark, blk_(?:hdr|end), 12\)", "char mark[12]"),
+    ("src/nu2api/nucore/numem.c", r"memset\(dest, value, count \* 16\)", "NuMemSet128's 16-byte units"),
+    ("src/nu2api/nucore/nuptrblock.c", r"start\.intaddr = buff\.intaddr \+ 4;", "file data: the block's count (int)"),
+    ("src/nu2api/nuwin32/d3dCalls.cpp", r"memcpy\(&v, pc_quality_after .*, 4\)", "a float"),
+    ("src/nu2api/nuwin32/pcapi.cpp", r"fread\(&[lg], 4, 1, s\)", "an int of the file"),
+    ("src/nu2api/nuwin32/pcapi.cpp", r"(?:\(void \*\)name|\.name, 0), 127\)", "char name[128]"),
+    ("src/nu2api/nuwin32/pcapi.cpp", r"memset\(config, 0, 128\)", "PC_INPUT_CONFIG's char name[128]"),
+    ("src/nu2api/nuwin32/pcapi.cpp", r"memset\(mouse\.buttons(?:_old)?, 0, 8\)", "unsigned char buttons[8]"),
+    ("src/nu2api/nuwin32/pcapi.cpp", r"bindings, 0x80\)", "PC_INPUT_BINDING bindings[32] (4 bytes, no pointers)"),
+    ("src/nu2api/nuwin32/pcapi.cpp", r"ptr\.intaddr \+= 16;", "a PC_QWORD (four u32)"),
+    ("src/nu2api/nuwin32/pcapi.cpp", r"0x4000000", "the 64 MB heap (a byte budget, docs/64bit.md 3.5)"),
+    # src/plugin/
+    ("src/plugin/manifest.c", r"\(int \*\)calloc\(.*sizeof\(int\)\)", "int arrays"),
+]
+
+
+def _num(s):
+    return int(s.rstrip("uUlL"), 0)
+
+
+def _args(t, j):
+    """The arguments of the call whose '(' ends at t[j - 1]: [text], split at its top-level commas."""
+    depth, cur, out = 1, "", []
+    for c in t[j:]:
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+            if not depth:
+                break
+        if depth == 1 and c == ",":
+            out.append(cur)
+            cur = ""
+        else:
+            cur += c
+    out.append(cur)
+    return out
+
+
+def _term(t, j):
+    """The term of a sum that starts at t[j]: up to a top-level +, -, ;, comma or closing bracket; and the rest."""
+    depth = 0
+    for k in range(j, len(t)):
+        c = t[k]
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            if not depth:
+                return t[j:k], t[k:]
+            depth -= 1
+        elif not depth and c in "+-;,?:":
+            return t[j:k], t[k:]
+    return t[j:], ""
+
+
+def _terms(e):
+    """The top-level terms of a sum."""
+    out, depth, cur = [], 0, ""
+    for c in e:
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+        if not depth and c in "+-":
+            out.append(cur)
+            cur = ""
+        else:
+            cur += c
+    return out + [cur]
+
+
+def carve_terms(t):
+    """The sizes added to a buffer's address on a line: the term after intaddr += or intaddr + (not an alignment's
+    (intaddr + 15) & ~15), and the last term of intaddr = ... + TERM."""
+    for m in SIZE_CARVE.finditer(t):
+        if m.group(1) == "=":
+            rhs = t[m.end():].split(";")[0]
+            terms = _terms(rhs)
+            if len(terms) > 1 and "intaddr" not in terms[-1]:
+                yield terms[-1]
+            continue
+        term, rest = _term(t, m.end())
+        if not re.match(r"\s*\)\s*&", rest):
+            yield term
+
+
+def size_form(a):
+    """How a size expression is written for 4-byte layouts, or None: "sizeof-int" (sizeof(int) and kin), "x-lit" (a
+    count times a literal of 4 or more, n << 2 or more) or "lit" (a literal of 4 or more alone). A count times
+    sizeof(T) for another T, and literals added or subtracted, are not."""
+    a = a.strip()
+    if SIZE_INT.search(a):
+        return "sizeof-int"
+    b = SIZE_OF.sub("S", a)
+    for m in SIZE_MUL.finditer(b):
+        if m.group(3) is not None:
+            if int(m.group(3)) >= 2:
+                return "x-lit"
+            continue
+        if "S" in re.findall(r"\b\w+\b", b) or (m.group(1) and b[:m.start()].rstrip().endswith("/")):
+            continue  # n * 4 * sizeof(T): the count's factor; (n + 7) / 8 * 2
+        if _num(m.group(1) or m.group(2)) >= 4:
+            return "x-lit"
+    m = SIZE_LONE.fullmatch(b)
+    if m and _num(m.group(1)) >= 4:
+        return "lit"
+    return None
+
+
+def size32(t):
+    """A line's size written for 4-byte layouts: "CALL:FORM" (the size argument of SIZE_ARGS's CALL), "carve:FORM",
+    "var:FORM" or None (size_form's FORMs)."""
+    for m in SIZE_CALL.finditer(t):
+        if re.search(r"(?:\b(?:void|int|NUMEMBLK|NULSTHDR|size_t)\s*\*?\s*|::|\bdefine\s+)$", t[:m.start()]):
+            continue  # a declaration
+        args = _args(t, m.end())
+        for i in SIZE_ARGS[m.group(1)]:
+            if i < len(args):
+                f = size_form(args[i])
+                if f:
+                    return f"{m.group(1)}:{f}"
+    for term in carve_terms(t):
+        f = size_form(term)
+        if f:
+            return f"carve:{f}"
+    m = SIZE_VAR.search(t)
+    if m and not re.search(r"\b(?:sizeof|offsetof)\b", t[:m.start()]):
+        f = size_form(m.group(1))
+        if f == "x-lit" or f == "sizeof-int":
+            return f"var:{f}"
+    return None
+
+
+def size32_allowed(f, t, allow=None):
+    """The reason SIZE32_ALLOW (or allow) gives for this line of file f, or None."""
+    for af, rx, why in SIZE32_ALLOW if allow is None else allow:
+        if af == f and re.search(rx, t):
+            return why
+    return None
 
 
 def sources(exts=(".c", ".cpp", ".h", ".hpp", ".inl")):
@@ -274,6 +514,14 @@ def scan():
                 hits["mask32"].append((rel(p), i, t.strip()))
             if MEMFN.search(t):
                 hits["memfn"].append((rel(p), i, t.strip()))
+            form = size32(t)
+            if form:
+                hits["size32"].append((rel(p), i, t.strip()))
+                why = size32_allowed(rel(p), t.strip())
+                if why:
+                    hits["size32-allowed"].append((rel(p), i, f"{t.strip()}  [{form}; allowed: {why}]"))
+                elif not cl_only[i - 1]:
+                    hits["size32-port"].append((rel(p), i, f"{t.strip()}  [{form}]"))
             # unions: collect members until the closing brace at the same depth
             if re.search(r"\bunion\b[^;()]*\{", t) and not in_union:
                 in_union, union_buf, start = 1, [], i
@@ -361,8 +609,9 @@ def ratchet(update, force, counts, path=BASELINE, out=print):
     if up and not force:
         out("not recorded: the count went up (--force records it)")
         return 1
-    head = ["# tools/scan64.py --check's baseline (docs/64bit.md 5): the raw-offset lines the port builds compile,",
-            "# by kind and file. Written by tools/scan64.py --update.", "# kind\tfile\tlines"]
+    head = ["# tools/scan64.py --check's baseline (docs/64bit.md 5): the raw-offset lines and the sizes written for",
+            "# 4-byte pointers (size32-port) the port builds compile, by kind and file. Written by tools/scan64.py",
+            "# --update.", "# kind\tfile\tlines"]
     path.write_text("\n".join(head + [f"{k}\t{f}\t{n}" for (k, f), n in
                                       sorted(counts.items(), key=lambda kv: (RATCHET.index(kv[0][0]), kv[0][1]))]) + "\n")
     out(f"recorded in {name}")
@@ -373,8 +622,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", help="print every match of this kind")
     ap.add_argument("--out", type=Path, help="write the summary here too")
-    ap.add_argument("--check", action="store_true", help="fail if a raw-offset kind's count is above the baseline's")
-    ap.add_argument("--update", action="store_true", help="record the raw-offset counts as the baseline")
+    ap.add_argument("--check", action="store_true", help="fail if a ratchet kind's count is above the baseline's")
+    ap.add_argument("--update", action="store_true", help="record the ratchet kinds' counts as the baseline")
     ap.add_argument("--force", action="store_true", help="--update: record them even if a count went up")
     args = ap.parse_args()
     if args.force and not args.update:
@@ -418,7 +667,10 @@ def main():
                      ("fnptr_int", "function pointers cast to int (heuristic)"),
                      ("stride4", "buffer carves of N * 4 bytes (pointer arrays among them)"),
                      ("mask32", "32-bit address masks (& 0xfffffff0)"),
-                     ("memfn", "pointer-to-member tricks")]:
+                     ("memfn", "pointer-to-member tricks"),
+                     ("size32", "sizes written as literals or sizeof(int) (allocations, clears, copies, carves)"),
+                     ("size32-allowed", "of them checked right on both sizes (SIZE32_ALLOW)"),
+                     ("size32-port", "of them the clang builds compile, not allowed (the ratchet's)")]:
         rows = hits[k]
         fc = files(rows)
         out.append(f"{k}: {len(rows)} {title} in {len(fc)} files")

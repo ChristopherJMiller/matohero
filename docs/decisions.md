@@ -70,6 +70,16 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-28: sizes written for 4-byte pointers are swept as a class.** Every allocation, pool, clear, copy, carve,
+  stride or file read whose size is a literal (a cl struct size, `n * 0x..`) or `sizeof(int)` and kin, where the
+  record or array holds pointers, becomes `sizeof(T)` (or the member's offset), the same constant under cl, with a
+  `BH_LAYOUT32` check where cl's literal stays meaningful; scan64's `size32` kind keeps them found and joins the
+  ratchet (`size32-port`), and a literal right on both sizes (no pointers, bytes, file data) goes in its allow list
+  with the reason. *Why:* two of step 10's crashes were such sizes, and more remained. *Status:* built (s64m): 21
+  lines in 8 files fixed, 139 allowed, `size32-port` 0. [64bit.md](64bit.md) 5, step 11.
+- **2026-12-28: the scenes' and the objects' load-time vertex and index buffer locks are checked in the port
+  builds** (nugscn.c, nuhgobj.c), as `NuRndrFlushPrims` and `NuRndrQueueDrawList` do: the copy and the unlock only
+  after a lock that succeeded. *Status:* built (s64m). [linux.md](linux.md) 1.31.
 - **2026-12-27: the raw-offset kinds are a ratchet,** as syntax64's: `tools/scan64.py --check` against
   `tools/scan64-baseline.tsv` (rawoff, rawaddr, rawoff-macro, rawoff-macro-use, rawview, in the port builds) runs in
   `tools/workspace.py merge` and in `tools/verify_merge.py`; a count may fall, never rise without a decision. The
@@ -255,6 +265,11 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## Testing
 
+- **2026-12-28: a check that the x86_64 title is drawn and not black,** runnable alone (`tools/title_linux.py`: the
+  boot to the title, screenshots, their brightness and the logo against the original's title) and a step of
+  `tools/verify_merge.py` where build-linux64 is configured (`title64`: the build, then the check; skipped with a
+  line saying so elsewhere). *Why:* the x86_64 title once drew black (64bit.md step 9b) and nothing would have
+  noticed it coming back. *Status:* built (s64m). [running.md](running.md) ("The title check").
 - **2026-12-27: the Linux test runs share one persistent DXVK and Mesa shader cache** (`run/shader-cache/`),
   in place of an empty one per run; `--cold-cache` gives a run empty ones for the cold case. *Why:* on lavapipe
   a level's first frame on a cold cache takes seconds, which changes what timed cutscenes do. *Status:* built

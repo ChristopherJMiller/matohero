@@ -12,6 +12,10 @@
       scan64     tools/scan64.py --check (the raw-offset ratchet, docs/64bit.md 5)
       smoke      tools/smoke_linux.py --wait on the new Linux build (about 10 minutes; the Linux game lock,
                  queued) unless --no-smoke
+      title64    where build-linux64 is configured (the x86_64 build, docs/64bit.md): ninja -C build-linux64, then
+                 tools/title_linux.py --wait on build-linux64/bionicle, the title drawn and not black (about 15 s
+                 once built; the Linux game lock, queued) unless --no-title64; skipped, with a line saying so,
+                 where it isn't
       replays    each reference replay, tests/replays/*.bhr.xz, on the new Linux build (tools/replay.py play
                  --linux --run: one `playgame run --linux` each, on a private Xvfb, with no Linux lock, so the
                  check doesn't queue behind a tester's Linux session; their files in --dir's replays/; 10 to 30
@@ -21,11 +25,12 @@
   --msvc-changes    report the MSVC exe's differences without failing on them
   --no-smoke        skip tools/smoke_linux.py
   --no-replays      skip the reference replays
+  --no-title64      skip the x86_64 title check
   -j N              build jobs (default 2)
 
 Run it in the dev shell, in the tree whose build/ the merge should leave as it was (the main tree). The
-smoke run and the replays need BH_PLAY_DIR and PLAYGAME_OWNER set as for any game run. Exit status: 0 every
-step passed, 1 a check failed, 2 a step could not run.
+smoke run, the title check and the replays need BH_PLAY_DIR and PLAYGAME_OWNER set as for any game run. Exit
+status: 0 every step passed, 1 a check failed, 2 a step could not run.
 """
 import argparse
 import os
@@ -90,6 +95,32 @@ def replays(out, failed, broken):
             broken.append(f"the replay of {rec.name} (exit {rc})")
 
 
+def title64(out, jobs, failed, broken):
+    """The x86_64 build's title (docs/64bit.md 5, step 11): where build-linux64 is configured, build it and run
+    tools/title_linux.py on it (the title drawn, not black); else a line saying it was skipped."""
+    lin64 = ROOT / "build-linux64"
+    if not (lin64 / "build.ninja").exists():
+        print("title64   skipped: build-linux64 is not configured (cmake -S . -B build-linux64 -G Ninja --toolchain "
+              "cmake/clang-linux-x86_64.cmake -DBH_TRY_X86_64=ON)")
+        return
+    if step("linux64", ["ninja", "-C", "build-linux64", f"-j{jobs}"], out / "linux64-build.log"):
+        print("\n".join(tail(out / "linux64-build.log", 10)))
+        failed.append("the x86_64 build (build-linux64)")
+        return
+    if not os.environ.get("PLAYGAME_OWNER") or not os.environ.get("BH_PLAY_DIR"):
+        print("title64   skipped: set PLAYGAME_OWNER and BH_PLAY_DIR for the Linux session")
+        broken.append("title64 (no PLAYGAME_OWNER/BH_PLAY_DIR)")
+        return
+    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    rc = step("title64", [sys.executable, "tools/title_linux.py", "--exe", "build-linux64/bionicle", "--out",
+                          str(out / "title-linux64"), "--wait"], out / "title-linux64.log", env=env)
+    print("\n".join(f"  {line}" for line in tail(out / "title-linux64.log", 6) if not line.startswith("output in")))
+    if rc == 1:
+        failed.append("the x86_64 title (tools/title_linux.py)")
+    elif rc:
+        broken.append(f"tools/title_linux.py (exit {rc})")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="tools/verify_merge.py", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -98,6 +129,7 @@ def main():
     ap.add_argument("--msvc-changes", action="store_true", help="don't fail on a changed MSVC exe")
     ap.add_argument("--no-smoke", action="store_true", help="skip tools/smoke_linux.py")
     ap.add_argument("--no-replays", action="store_true", help="skip the reference replays (tests/replays)")
+    ap.add_argument("--no-title64", action="store_true", help="skip the x86_64 title check (tools/title_linux.py)")
     ap.add_argument("-j", "--jobs", type=int, default=2)
     args = ap.parse_args()
     out = Path(args.dir).resolve()
@@ -157,6 +189,8 @@ def main():
             print("\n".join(f"  {line}" for line in tail(out / "smoke-linux.log", 3)))
             if rc:
                 failed.append("tools/smoke_linux.py")
+    if not args.no_title64:
+        title64(out, args.jobs, failed, broken)
     if ok_linux and not args.no_replays:
         replays(out, failed, broken)
     if failed or broken:

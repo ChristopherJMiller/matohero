@@ -951,13 +951,16 @@ void CutSceneManager::xfnCutscene(NUFPAR *fp) {
     nTotalCutscenes++;
 }
 
+/* The table holds 0x100 cutscenes: cl's 0x1400 bytes, more where pointers are 8 bytes (docs/64bit.md 5, step 11). */
+typedef char check_preLoadCSInfo_size[BH_LAYOUT32(sizeof(preLoadCSInfo) == 0x14) ? 1 : -1];
+
 // FUNCTION: BIONICLE 0x41edb0
 void CutSceneManager::xfnCutsceneList(NUFPAR *fp) {
     if (CutsceneArrayData == NULL) {
         CutsceneArrayData = (preLoadCSInfo *)((ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf);
         ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 0xf) & ~(bh_uintptr_t)0xf;
-        ParseBufferPtr->intaddr += 0x1400;
-        memset(CutsceneArrayData, 0, 0x1400);
+        ParseBufferPtr->intaddr += 0x100 * sizeof(preLoadCSInfo);
+        memset(CutsceneArrayData, 0, 0x100 * sizeof(preLoadCSInfo));
         nTotalCutscenes = 0;
         NuFParPushCom(fp, CutList_com);
     }
@@ -1235,7 +1238,7 @@ void CutSceneController::Process() {
     if (mfTimer != 0.0f) {
         mfTimer = mfTimer - FRAMETIME > 0.0f ? mfTimer - FRAMETIME : 0.0f;
         if (mfTimer <= 0.0f) {
-            memset(AIMagnetCreature, 0, 16);
+            memset(AIMagnetCreature, 0, sizeof(AIMagnetCreature));
             if (NuStrLen(mcMessage) != 0) {
                 SetAIMessage(AIMESSAGES, mcMessage, mfMessageVal, NULL);
             }

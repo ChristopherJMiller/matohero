@@ -31,6 +31,8 @@ typedef char SizeCheck_puzzle[BH_LAYOUT32(sizeof(PUZZLE) == 0xa0) ? 1 : -1];
 typedef char SizeCheck_shoot[BH_LAYOUT32(sizeof(SHOOTABLEINIT) == 0x190) ? 1 : -1];
 typedef char SizeCheck_ff[BH_LAYOUT32(sizeof(FORCEFIELDINIT) == 0x28) ? 1 : -1];
 typedef char SizeCheck_TintSpline[BH_LAYOUT32(sizeof(TINTSPLINE) == 0x50) ? 1 : -1];
+/* xPuzzleReference carves one: cl's 0xc8 bytes (docs/64bit.md 5, step 11). */
+typedef char SizeCheck_FromRef[BH_LAYOUT32(sizeof(PUZZLESFROMREF) == 0xc8) ? 1 : -1];
 
 /* Placeholder globals of other game files. */
 extern char *DAT_006509e8;
@@ -1421,8 +1423,8 @@ void xPuzzleReference(NUFPAR *Fp) {
     PuzzleInit->Ref = 1;
     PuzzleInit->Child = (PUZZLESFROMREF *)((ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf);
     ParseBufferPtr->intaddr = (ParseBufferPtr->intaddr + 15) & ~(bh_uintptr_t)0xf;
-    ParseBufferPtr->intaddr += 0xc8;
-    memset(PuzzleInit->Child, 0, 0xc8);
+    ParseBufferPtr->intaddr += sizeof(PUZZLESFROMREF);
+    memset(PuzzleInit->Child, 0, sizeof(PUZZLESFROMREF));
 }
 
 // FUNCTION: BIONICLE 0x46ab40

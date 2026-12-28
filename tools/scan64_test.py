@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Selftests for tools/scan64.py's raw-offset patterns: lines through raw_kind(), raw_macro() and char_vars().
+"""Selftests for tools/scan64.py's raw-offset and size32 patterns: lines through raw_kind(), raw_macro(), char_vars()
+and size32().
 
   tools/scan64_test.py
 
 No build is needed. Each case is a line of the source as it was (or as it is), the char pointer names its file
 declares, and the kind scan64 must give it: "rawoff" (a field read or written by raw offset), "rawaddr" (a field's
 address by raw offset), "rawoff-index" (a byte offset as an int index) or None. The lines that scan64's first
-patterns missed (docs/64bit.md 5, step 9b) come first. Then the ratchet (--check, --update, --force) on a baseline
-in a temporary directory.
+patterns missed (docs/64bit.md 5, step 9b) come first. size32's cases (step 11) are lines and the form size32() must
+give them (None: not a size written for 4-byte layouts); then each SIZE32_ALLOW entry must still match a size32 line
+of its file (an entry whose line was fixed or moved away is stale). Then the ratchet (--check, --update, --force) on
+a baseline in a temporary directory.
 """
 import sys
 import tempfile
@@ -89,6 +92,75 @@ DECL_CASES = [
 ]
 
 
+# size32 (s64m): the line and the form size32() gives it. The sizes s64l and s64m found wrong on x86_64 come first.
+SIZE_CASES = [
+    ("size = NuMemBlkSize(0xf40, 0x30, 0xf);", "NuMemBlkSize:lit"),
+    ("CreatureList::memblk = NuMemBlkCreateEx(0xf40, 0x30, 0xf, Buffer->voidptr);", "NuMemBlkCreateEx:lit"),
+    ("tbset->txt = NuMemAllocAt(maxslots * sizeof(unsigned int), 206);", "NuMemAllocAt:sizeof-int"),
+    ("buff->intaddr = ((buff->intaddr + 3) & ~3) + maxslots * sizeof(unsigned int);", "carve:sizeof-int"),
+    ("memset(AIMagnetCreature, 0, 16);", "memset:lit"),
+    ("ParseBufferPtr->intaddr += 0x1400;", "carve:lit"),
+    ("Buffer->intaddr = ((Buffer->intaddr + 15) & ~(bh_uintptr_t)0xf) + 0x3c;", "carve:lit"),
+    ("mtlbuff.intaddr = dlm->mtlbuff.intaddr + buffidx * 0x80;", "carve:x-lit"),
+    ("if (used[j] && item == (NUDISPLAYLISTITEM *)(dlm->mtlbuff.intaddr + j * 0x80)) {", "carve:x-lit"),
+    ("buff->intaddr = buff->intaddr + 0x20;", "carve:lit"),
+    ("NuMemMove(&g_revertSoundInfo[n], &g_soundInfo[n], 0x40);", "NuMemMove:lit"),
+    ("CharModuleVfx.datasize = n * 0x48;", "var:x-lit"),
+    ("CharModuleC.datasize = n << 4;", "var:x-lit"),
+    ("ptr->s8 += numPnts * 0x10;", "carve:x-lit"),
+    ("Mem->intaddr += NumSounds * 4;", "carve:x-lit"),
+    ("p = (T **)NuMemAlloc(n << 2);", "NuMemAlloc:x-lit"),
+    ("fread(&code, 4, 1, fp);", "fread:lit"),
+    # sizes by sizeof(T), alignments, small literals, other arguments, declarations: not
+    ("size = NuMemBlkSize(sizeof(Creature), 0x30, 0xf);", None),
+    ("ParseBufferPtr->intaddr += 0x100 * sizeof(preLoadCSInfo);", None),
+    ("Pntr->intaddr += MAX_CREDITS * (int)sizeof(NUWCHAR *);", None),
+    ("NuMemMove(rtl_undo + rtl_undo_ix * 128, curr_set->rtls, sizeof(RTL) * 128);", None),
+    ("memset(dlist, 0, sizeof(NUDISPLAYLIST) * 4);", None),
+    ("buff->intaddr = (buff->intaddr + 15) & ~15;", None),
+    ("p = (int *)((buff->intaddr + 3) & ~3);", None),
+    ("TempBuffer.intaddr += NumObj * 2;", None),
+    ("nbytes = (ds->nclip_objects + 7) / 8 * 2;", None),
+    ("SaveSlotBackup = NuMemAllocAt(size + 4, 0x13a);", None),
+    ("copystr = AIScriptAlloc(buff, endbuff, size + 1);", None),
+    ("logtable = (float *)NuMemAllocAt(9000 * sizeof(float), 868);", None),
+    ("memset(x, 0, 2);", None),
+    ("void *NuMemAllocFn(int size, char *file, int line);", None),
+    ("changegenratemenu = eduiMenuCreate(70, 70, 250, 250, ed_fnt, cb, \"Particles per Second\");", None),
+    ("start.intaddr = buff.intaddr;", None),
+]
+# size32_allowed: an entry's file and regex (the reasons are the caller's)
+ALLOW = [("src/a.c", r"memset\(name, 0, 16\)", "char name[16]")]
+ALLOW_CASES = [("src/a.c", "memset(name, 0, 16);", "char name[16]"), ("src/b.c", "memset(name, 0, 16);", None),
+               ("src/a.c", "memset(ptrs, 0, 16);", None)]
+
+
+def size_cases():
+    n, fails = 0, 0
+    for line, want in SIZE_CASES:
+        n += 1
+        got = scan64.size32(line)
+        if got != want:
+            fails += 1
+            print(f"FAIL size32: {line!r}: {got!r}, want {want!r}")
+    for f, line, want in ALLOW_CASES:
+        n += 1
+        got = scan64.size32_allowed(f, line, ALLOW)
+        if got != want:
+            fails += 1
+            print(f"FAIL size32_allowed: {f}: {line!r}: {got!r}, want {want!r}")
+    # every entry of the tree's allow list still matches a size32 line of its file
+    for f, rx, why in scan64.SIZE32_ALLOW:
+        n += 1
+        path = scan64.ROOT / f
+        ls = scan64.lines(path) if path.exists() else []
+        if not any(scan64.size32(t) and scan64.size32_allowed(f, t.strip(), [(f, rx, why)]) for t in ls):
+            fails += 1
+            print(f"FAIL SIZE32_ALLOW: {f}: {rx!r} matches no size32 line (stale: remove it)")
+    return n, fails
+
+
+
 A, B = "src/a.cpp", "src/b.cpp"
 BASE = {("rawoff-port", A): 3, ("rawoff-port", B): 1, ("rawview-port", A): 2}
 # (counts now, update, force): the exit status and whether the baseline is rewritten
@@ -125,6 +197,8 @@ def ratchet_cases():
 
 def main():
     n, fails = ratchet_cases()
+    n2, fails2 = size_cases()
+    n, fails = n + n2, fails + fails2
     for line, names, want in KIND_CASES:
         n += 1
         got = scan64.raw_kind(line, names)
