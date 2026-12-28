@@ -75,7 +75,7 @@ extern int DAT_006517c4;
 extern int DAT_00604a70;
 extern float DAT_00604a74;
 extern float DAT_00604a98;
-extern DynoScene *DAT_0069a830; /* the game's Dyno scene */
+extern DynoScene *GlobalDynoScene; /* the game's Dyno scene */
 extern NUPAD *jpad[2];
 // GLOBAL: BIONICLE 0x6517c8
 static int DAT_006517c8;
@@ -3374,7 +3374,7 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
             if (Obj->Type == 3) {
                 Body = ((Rigid *)Obj)->Body;
                 if (Body->InScene) {
-                    DAT_0069a830->RemoveBody(Body);
+                    GlobalDynoScene->RemoveBody(Body);
                 }
             }
         }
@@ -3388,7 +3388,7 @@ void LevelManager::TriggerShootable(SHOOTABLE *Shootable, TargetInfo *Agressor) 
             if (Obj->Type == 3) {
                 Body = ((Rigid *)Obj)->Body;
                 if (!Body->InScene) {
-                    DAT_0069a830->AddBody(Body);
+                    GlobalDynoScene->AddBody(Body);
                 }
             }
         }
@@ -6627,7 +6627,7 @@ void LevelManager::RegisterShootableSingle(SHOOTABLEINIT *Init, char *MatchName,
                 if (1 == Obj->Type) {
                     if (Init->DynoMass > 0.0f && DAT_00604b14 != 0) {
                         r = GenerateRigidObject(Obj, Init->DynoMass);
-                        DAT_0069a830->AddBody(r->Body);
+                        GlobalDynoScene->AddBody(r->Body);
                         OriginalObj[Data->NumOriginalObj] = r;
                         Obj->SetVisibility(0);
                         Obj->SetCollision(0);

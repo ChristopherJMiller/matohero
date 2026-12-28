@@ -63,7 +63,7 @@ int SceneManager::MAXBOXES = 50;
 // GLOBAL: BIONICLE 0x605c14
 int SceneManager::MAXELLIPSES = 100;
 // GLOBAL: BIONICLE 0x69a834
-int SceneManager::MAXSPHERES;
+int SceneManager::MAXSPHERES = 0;
 
 /* Whether the terrain gets the PARTTERRAIN setting at level start. */
 // GLOBAL: BIONICLE 0x605c18
@@ -475,7 +475,7 @@ void SceneManager::ProcessBodies() {
 
 /* The Dyno SDK's pool (0x2a800 bytes) and the two bump pointers handed to Memory::Initialise. Its bodies, shapes,
  * colliders and pairs hold pointers, so where pointers are 8 bytes the same scene needs more room; Memory's bump
- * allocator has no end check, and past the end it carved PoolBegin itself (docs/64bit.md step 12). */
+ * allocator has no end check, and past the end it carved physic_mem itself (docs/64bit.md step 12). */
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ != 4
 #define BH_DYNO_POOL_BYTES (DYNO_POOL32_BYTES * 2)
 #else
@@ -489,16 +489,19 @@ void SceneManager::ProcessBodies() {
 #else
 #define BH_DYNO_POOL_ALIGN
 #endif
+/* The PS2's names and linkage (physic_mem_buffer external, the two bump pointers static): MSVC lays a file's
+ * uninitialised globals out by a hash of their names, the decorated ones for externals, so these, and SceneManager's
+ * statics being protected, give the original's order (the pool's end is m_ShockWaveDescs's address, 0x4a06ae). */
 // GLOBAL: BIONICLE 0x670018
-static DynoVariPtr PoolEnd;
+static DynoVariPtr physic_memend;
 // GLOBAL: BIONICLE 0x670020
-BH_DYNO_POOL_ALIGN static char PhysicsPool[BH_DYNO_POOL_BYTES];
+BH_DYNO_POOL_ALIGN unsigned char physic_mem_buffer[BH_DYNO_POOL_BYTES];
 // GLOBAL: BIONICLE 0x69a824
-static DynoVariPtr PoolBegin;
+static DynoVariPtr physic_mem;
 
 /* The game's Dyno scene (SceneMgr->Scene). */
 // GLOBAL: BIONICLE 0x69a830
-DynoScene *DAT_0069a830;
+DynoScene *GlobalDynoScene = NULL;
 
 // FUNCTION: BIONICLE 0x49fc40
 void SceneManager::SetCollisioGroups() {
@@ -555,11 +558,11 @@ void SceneManager::Initialise() {
     VARIPTR *Buffer;
     int size;
 
-    PoolBegin.addr = (bh_uintptr_t)PhysicsPool;
-    PoolEnd.addr = PoolBegin.addr + sizeof(PhysicsPool);
-    Memory::Initialise(PoolBegin, PoolEnd);
+    physic_mem.addr = (bh_uintptr_t)physic_mem_buffer;
+    physic_memend.addr = physic_mem.addr + sizeof(physic_mem_buffer);
+    Memory::Initialise(physic_mem, physic_memend);
     Scene = new DynoScene(MAXBODIES, MAXPAIRS);
-    DAT_0069a830 = Scene;
+    GlobalDynoScene = Scene;
     theRigidHelper.Scene = Scene;
     Scene->SetTimeStep(1.0f / 30.0f);
     Scene->SetSolverAccuracy(4);

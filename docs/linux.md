@@ -1535,7 +1535,7 @@ own retry: the first run's 05-shop-left was 0.211 by colour, against a maximum o
 ### 1.33 The Dyno pool on 16 bytes in the clang builds (s64p)
 
 The maintainer's decision of 2026-12-28 ([decisions.md](decisions.md)), behind a `__clang__` seam (the MSVC build unchanged:
-`tools/gate.py --same-exe`). scenemgr.cpp's `PhysicsPool`, the Dyno SDK's pool (0x2a800 bytes on i686), is at
+`tools/gate.py --same-exe`). scenemgr.cpp's `physic_mem_buffer`, the Dyno SDK's pool (0x2a800 bytes on i686), is at
 0x670020 in the exe, on 16 bytes. `Memory`'s carves round each address up to 16, and `Island::Evolve` gives the
 solver `(PoolEnd - bump pointer) / sizeof(Constraint)` constraints, from the pool's end. The clang builds' links put
 the array where they like: i686's at 12 bytes past 16 (0x...3c), the clang-cl exe's at 0x3258fbc. Their first carve

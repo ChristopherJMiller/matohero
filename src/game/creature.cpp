@@ -65,7 +65,7 @@ extern char *DAT_006509e8;
 extern LevelManager *DAT_006517c0;
 extern FPSPlayer *DAT_00652cbc;
 extern float FRAMETIME;
-extern DynoScene *DAT_0069a830; /* the game's Dyno scene (SceneMgr->Dyno) */
+extern DynoScene *GlobalDynoScene; /* the game's Dyno scene (SceneMgr->Dyno) */
 
 extern "C" int AIScriptSetBaseScriptStateByName(void *processor, char *name);
 extern "C" void AIScriptProcess(void *aisys, void *apiobj, void *ai, void *processor, float dt);
@@ -314,7 +314,7 @@ void Creature::CreatePhysicsShadow() {
             Body->SetKeyFramed(true);
             Body->Geometry->Castable = 0;
             Body->Geometry->Terrainable = 0;
-            DAT_0069a830->AddBody(Body);
+            GlobalDynoScene->AddBody(Body);
         }
     }
 }
@@ -396,7 +396,7 @@ Creature::~Creature() {
     }
     TERRCHAR(this).Destroy();
     if (Body != NULL) {
-        DAT_0069a830->RemoveBody(Body);
+        GlobalDynoScene->RemoveBody(Body);
         delete Body;
         Body = NULL;
     }

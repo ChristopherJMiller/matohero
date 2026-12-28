@@ -24,10 +24,8 @@ extern float FRAMETIME;
 // FUNCTION: BIONICLE 0x4010c0
 void AmbSfxMgr::Display() {
     char Text[64];
-    char Text2[64];
-    int i;
-    int j;
 
+    /* The PS2's scopes: each loop has its own i (and j), and each print inside a loop its own Text. */
     if (GF(0x56) != 0) {
         // STRING: BIONICLE 0x5c7310
         sprintf(Text, "Active Areas: ");
@@ -40,17 +38,18 @@ void AmbSfxMgr::Display() {
         NuQFntPrintU(NULL, Text);
         NuQFntPopCoordinateSystem();
         NuQFntPopPrintMode();
-        for (i = 0; i < 7; i++) {
+        for (int i = 0; i < 7; i++) {
             if (LEV->AmbArea[i].Active) {
+                char Text[64];
                 // STRING: BIONICLE 0x5c7300
-                sprintf(Text2, "Area %i:- %s", i, LEV->AmbArea[i].Name);
+                sprintf(Text, "Area %i:- %s", i, LEV->AmbArea[i].Name);
                 NuQFntPushPrintMode(2);
                 NuQFntPushCoordinateSystem((NUQFNT_CSMODE)3);
                 NuQFntSet(NULL);
                 NuQFntSetScale(NULL, 1.0f, 1.0f);
                 NuQFntSetColour(NULL, 0x80808080);
                 NuQFntMove(NULL, -0.8f, 0.8f - (float)i * 0.08f, 0.0f);
-                NuQFntPrintU(NULL, Text2);
+                NuQFntPrintU(NULL, Text);
                 NuQFntPopCoordinateSystem();
                 NuQFntPopPrintMode();
             }
@@ -66,18 +65,19 @@ void AmbSfxMgr::Display() {
         NuQFntPrintU(NULL, Text);
         NuQFntPopCoordinateSystem();
         NuQFntPopPrintMode();
-        for (i = 0; i < 7; i++) {
+        for (int i = 0; i < 7; i++) {
             if (LEV->AmbArea[i].Active) {
-                for (j = 0; j < 4; j++) {
+                for (int j = 0; j < 4; j++) {
                     if (LEV->AmbArea[i].Sfx[j] != NULL && LEV->AmbArea[i].Sfx[j]->Playing != -1.0f) {
-                        sprintf(Text2, "%s", LEV->AmbArea[i].Sfx[j]->Name);
+                        char Text[64];
+                        sprintf(Text, "%s", LEV->AmbArea[i].Sfx[j]->Name);
                         NuQFntPushPrintMode(2);
                         NuQFntPushCoordinateSystem((NUQFNT_CSMODE)3);
                         NuQFntSet(NULL);
                         NuQFntSetScale(NULL, 1.0f, 1.0f);
                         NuQFntSetColour(NULL, 0x80808080);
                         NuQFntMove(NULL, (float)j * 0.25f - 0.3f, 0.8f - (float)i * 0.08f, 0.0f);
-                        NuQFntPrintU(NULL, Text2);
+                        NuQFntPrintU(NULL, Text);
                         NuQFntPopCoordinateSystem();
                         NuQFntPopPrintMode();
                     }

@@ -77,6 +77,9 @@ struct SceneManager : Thing {
     /* 0x0c */ ShockWaveList m_ShockWaves;
     /* 0x18 */ Material PlayerMaterial;
 
+    /* Protected, as the PS2 declares them: the access is part of each one's decorated name, and MSVC lays a file's
+     * uninitialised globals out by a hash of those names (scenemgr.cpp, at physic_mem_buffer). */
+protected:
     static int MAXPAIRS;
     static int MAXCONTACTS;
     static int MAXCONSTRAINTS;
@@ -87,6 +90,7 @@ struct SceneManager : Thing {
     static ShockWaveDesc **m_ShockWaveDescs;
     static int m_MaxShockWaveDescs;
     static int m_NumShockWaveDescs;
+public:
 
     SceneManager();
     virtual ~SceneManager();

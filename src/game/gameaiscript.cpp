@@ -4804,7 +4804,6 @@ GAMEACT(JumpAttack) {
 GAMEACT(VisorakAttackLong) {
     Creature *cr;
     Creature *opponent;
-    AIPATHINFO pathinfo;
     char *c;
     int i;
 
@@ -4856,6 +4855,8 @@ GAMEACT(VisorakAttackLong) {
             }
             processor->action_timer = delaytime;
             if (CREATURE_AI(cr)->pathinfo.onpath) {
+                /* pathinfo, dir and pos are this block's, in the PS2's order (it lists them after flags and delaytime). */
+                AIPATHINFO pathinfo;
                 VuVec dir;
                 dir.x = 0.0f;
                 dir.y = 0.0f;

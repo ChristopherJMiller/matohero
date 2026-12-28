@@ -85,7 +85,7 @@ A decision changes only by a new decision: add the new one here with its date, a
   stack's constructor, unused (lld-link keeps unreferenced sections when it writes debug info). [64bit.md](64bit.md)
   step 14.
 - **2026-12-28: the Dyno pool starts on 16 bytes in the clang builds,** as the exe's (0x670020): scenemgr.cpp's
-  `PhysicsPool` is aligned on 16 under `__clang__` (MSVC unchanged), so i686, clang-cl and x86_64 all give the
+  `physic_mem_buffer` is aligned on 16 under `__clang__` (MSVC unchanged), so i686, clang-cl and x86_64 all give the
   solver the exe's room (771 constraints in the hub, where i686 and clang-cl had 770). The i686 and clang-cl
   objects change by that alignment. *Status:* built (s64p): the room probe over pad1 and hub1 gives the exe's
   arithmetic in both Linux builds, and the reference replays stay identical. [linux.md](linux.md) 1.33,

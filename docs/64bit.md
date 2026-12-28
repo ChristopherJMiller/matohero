@@ -2413,8 +2413,8 @@ each matches i686 and why it stops).
    step 8); then the hub1 replay (4 below) for what a crash doesn't show. Five causes, each fixed in its own commit:
    - **The Dyno pool.** 4 s into the load, a fault in `BroadPhase::AddCollider` (a collider pointer from the list
      was garbage). The Dyno SDK carves its scenes, bodies, shapes, colliders and broad-phase pairs, all with
-     pointers, from `PhysicsPool` (scenemgr.cpp, 0x2a800 = 174,080 bytes) with a bump allocator that has no end
-     check; past the end it carved `PoolBegin`, the static after the pool, and the collider list over it. Measured
+     pointers, from `physic_mem_buffer` (scenemgr.cpp, 0x2a800 = 174,080 bytes) with a bump allocator that has no end
+     check; past the end it carved `physic_mem`, the bump pointer after the pool, and the collider list over it. Measured
      from the bump pointer (`Memory_MemPool`, read from /proc/PID/mem every half second through the load and the
      fights), Piraka Bluff's scene takes 111,620 bytes on i686 and 184,352 on x86_64 (a `RigidBody` is 96 bytes on
      i686 and 128 on x86_64, a `Collider` 24 and 32, a `Constraint` 160 and 176). **Fixed:** the pool is twice the
@@ -2633,7 +2633,7 @@ pattern can find reliably).
    | buffer | holds | verdict |
    |---|---|---|
    | nuportal_gen.c `fstackmem[9182]` | `NUFRUSTRUM`s (0xa0 bytes on i686; 168, aligned to 176, on x86_64) and their planes; unchecked on PC | **wrong on x86_64** in what it holds: 16 bytes fewer per frustum's room, with no check. Peak 2464 bytes (hub1), 1120 (the levels). Now 9182 plus 16 bytes for each of the 57 frustums that fit cl's size (`FSTACKMEM_SIZE`, 9182 on i686), so the same frustums fit |
-   | scenemgr.cpp `PhysicsPool[0x2a800]` | the Dyno scene's bodies, shapes, colliders and pairs, then its constraints in what is left | wrong on x86_64 (peak 111624 of 174080 on i686 in Water1; x86_64 Water1 overruns it at the start, in `AddCollider`); fixed on s64n's branch (`BH_DYNO_POOL_BYTES`, step 12) |
+   | scenemgr.cpp `physic_mem_buffer[0x2a800]` | the Dyno scene's bodies, shapes, colliders and pairs, then its constraints in what is left | wrong on x86_64 (peak 111624 of 174080 on i686 in Water1; x86_64 Water1 overruns it at the start, in `AddCollider`); fixed on s64n's branch (`BH_DYNO_POOL_BYTES`, step 12) |
    | gameai.cpp, the AI system's buffer (0x20000) | paths, areas, locators, creatures | wrong on x86_64; fixed on s64n's branch (`BH_AI_BUFFER_BYTES`, step 12) |
    | readcfg.cpp `DataPool[0x1b800]` | strings, the shop's `TOACFG`s (no pointers) and the preload folders' records (two pointers, 8 more bytes each on x86_64: (a) above) | right: `readcfgAlloc` checks its end and fails rather than overrun, and the peak (104928 of 112640 in hub1, 92643 in Stronghold2) grows on x86_64 only by those records' 8 bytes |
    | effectsmgr.cpp's VFX cutscene blocks (`VFX_Init(..., 20, 0x1000, ...)`, a memblk of 0x1000-byte blocks) | one `instNUGCUTSCENE` and its systems each, carved with no end check | right on x86_64 by a bound: VFX.cfg's 42 cutscene keys name 32 cutscenes; the 31 in bionicle.dat are at most 2164 bytes each (the other isn't there, and its key finds nothing). Each in-file rigid, character or locator is at least 0x5c bytes, and each makes an instance record of at most 32 bytes on x86_64 (64 with a look-at), so an instance is at most about 2 KB there (336 for the scene, 24 or less for each system). No VFX cutscene fired in the runs. **Measured** (step 14): with the shipped data none can fire. The cutscene list the game reads (bionicle.cfgc's, cutscenes.cfg's with its beam lines commented out) has only `BROOTAKA_SWORD`, which no key names, and no level's cutscene has a key's name, so every key's handle stays NULL (Water1: 8 cutscenes asked for, none loaded, no instance). With a test data mod that adds `ringwave_iceblast` and `streak` (the white Toa's `ICEHIT`) to the list, both fired in Water1: 288 bytes of the 4096-byte block on i686, 384 on x86_64. **The mod's crash is the data's** (step 15): with `MUZZ_BLUE_ELEC`'s line too, the original and the MSVC exe under Wine fault as the port builds do, at Water1's loading screen. Its scene, muzz_blue_elec.nup, is in an older layout (material records of 176 bytes; the PC reads 0x214 a material), so the second of its two materials is read from the blocks after the set, and its render list (`rs`) is 0xffffffff from them: the next frame's `NuMtlRenderItems` draws it (the original and the MSVC exe fault one call earlier, in `NuTexSetMtl`). The other four level-loaded scenes are of the PC's layout and load and play |
@@ -2685,7 +2685,7 @@ type** (s64p, 2026-12-28; the maintainer's four decisions of that day: the pool 
 builds, with step 12's room probe rerun; the `--level Hub` crash checked against the original; a VFX cutscene made
 to fire and measured; support.cpp's stand-in `GUIWindow` replaced by the real class).
 
-1. **The Dyno pool on 16 bytes** (scenemgr.cpp `PhysicsPool`; [linux.md](linux.md) 1.33). Under `__clang__` the
+1. **The Dyno pool on 16 bytes** (scenemgr.cpp `physic_mem_buffer`; [linux.md](linux.md) 1.33). Under `__clang__` the
    array is `__attribute__((aligned(16)))` (`BH_DYNO_POOL_ALIGN`, empty under cl), as the exe's at 0x670020. i686's
    pool moved from 12 bytes past 16 to 0x...660, the clang-cl exe's from 0x3258fbc to 0x3258fc0; x86_64's was on
    16 already (the psABI aligns a global array of 16 bytes or more on 16). The objects: scenemgr.cpp.o on i686 and
@@ -3049,7 +3049,7 @@ ASAN_OPTIONS=halt_on_error=0:detect_leaks=0:log_path=FILE tools/playgame run --l
 # Step 12: the solver's room against i686's: a gdb Python breakpoint at DynoScene::SolveConstraints's first
 # instruction (its address from gdb.lookup_global_symbol, set once main is reached: the exe is position-independent)
 # that logs the frame ('replay.c'::frame), the scene's MaxConstraints and Memory_MemPool->addr less the pool's start
-# rounded up to 16 ('scenemgr.cpp'::PhysicsPool) on i686, Memory_Pool32.addr on x86_64, each time they change, run
+# rounded up to 16 ('scenemgr.cpp'::physic_mem_buffer) on i686, Memory_Pool32.addr on x86_64, each time they change, run
 # in both builds over the same replay (the exe given to playgame run is a script that starts gdb on it)
 # Step 12: the reference replays on x86_64 (--after -1 plays on past a first difference; BH_REPLAY_GUI=1 names the
 # GUI windows in the log when they change, BH_REPLAY_DEBUG=1 adds the debug fields; compare two logs with
