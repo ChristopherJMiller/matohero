@@ -838,6 +838,7 @@ Counts per step (syntax64: lp64, in code; scan64: its lines):
 | 9e, the out-of-bounds reads ASan found, fixed in the port builds (linux.md 1.29) | s64k | 39 | 39 | 21 | 6 + 36 | 0 |
 | 9f, the raw-offset ratchet (`tools/scan64.py --check`); the AI system's types in the game files; the shader compiler's and the shader key's description reads, the game pad's word, the cutscene menus by member (rawoff-port 29 to 14, rawview-port 14 to 1, rawoff-macro-port 7 to 0) | typed4 | 39 | 39 | 20 | 6 + 36 | 0 |
 | 9g, the ASan build's drift (a double square root's libm call) and the debris lock checked | drift1 | 39 | 39 | 20 | 6 + 36 | 0 |
+| 9h, the hit normal of a cast that finds nothing and the render queue's lock, in the port builds; the i686 ASan recipe's options measured | drift2 | 39 | 39 | 20 | 6 + 36 | 0 |
 | 10a, the last raw offsets by member or as file data's structs; scan64's bases with subscripts (rawoff-port 14, 24 with them, to 0; rawaddr-port 8, 11 with them, to 0) | s64l | 39 | 39 | 20 | 6 + 36 | 0 |
 | 10b, the time bars' text pointers by `sizeof(char *)` (the shutdown's heap error) | s64l | 39 | 39 | 20 | 6 + 36 | 0 |
 | 10c, the memory pools' elements by `sizeof`; the particle chunks' DMA chain with whole addresses (New Game to the hub) | s64l | 39 | 39 | 20 | 6 + 36 | 0 |
@@ -2097,6 +2098,63 @@ lock that succeeded. With them the ASan build replays pad1 and whub2 identically
 7841, where its 32-bit address space runs out below a vertex-buffer lock that reports success (linux.md 1.30); with
 ASan's quarantine and fake stack off (section 7) it replays all three identically to their ends, with no report.
 
+**Step 9h, the hit normal and the queue's lock in the port builds; the i686 ASan recipe's options measured** (drift2,
+2026-12-28; [linux.md](linux.md) 1.31). `SimpleTerrCast`'s local hit normal starts as up where its first cast finds
+nothing, and `NuRndrQueueDrawList` copies only after a lock that succeeded; the Linux build replays the three
+recordings identically with both. The maintainer's decision for the recipe: the largest quarantine that still runs the
+three replays to their ends, with the fake stack on and off. What runs out is the largest free range of the 32-bit
+address space, not its 4 GiB: the ASan allocator takes memory in aligned 1 MiB regions with holes of 1 to 8 MiB
+between them (midway through pad1 with the recipe's options, 2613 MiB in 1762 mappings left 1482 MiB free, 938 MiB of
+it in such holes and 389 MiB in one range at the bottom), so a large mapping fails once that range is gone (most
+likely the mapping below D3D9's lock that step 9g's run saw fail). Its two big users are the quarantine and the fake
+stack. hub1 with each set of options (the ASan build of step 9e; every run identical to its end, 9142 frames, and no
+report; VmPeak and VmHWM from /proc, the address space and the resident memory at their peaks; CPU the process's user
+and system time, for the runs that sampled it; the normal Linux build for comparison):
+
+| options added | quarantine | fake stack | VmPeak | VmHWM | CPU |
+|---|---:|---|---:|---:|---:|
+| none: ASan's defaults | 256 MB | 11 MB a thread | 3155 MiB | 1458 MiB | 1449 s |
+| `quarantine_size_mb=192` | 192 MB | 11 MB a thread | 2965 MiB | 1380 MiB | 1479 s |
+| `quarantine_size_mb=128` | 128 MB | 11 MB a thread | 2792 MiB | 1180 MiB | |
+| `quarantine_size_mb=64` | 64 MB | 11 MB a thread | 2574 MiB | 943 MiB | |
+| `quarantine_size_mb=0` | none | 11 MB a thread | 2345 MiB | 693 MiB | |
+| `max_uar_stack_size_log=16` | 256 MB | 710 KB a thread | 2680 MiB | 1448 MiB | 1461 s |
+| `detect_stack_use_after_return=0` | 256 MB | none | 2649 MiB | 1556 MiB | 1441 s |
+| `quarantine_size_mb=128:detect_stack_use_after_return=0` | 128 MB | none | 2299 MiB | 1109 MiB | |
+| `quarantine_size_mb=64:detect_stack_use_after_return=0` | 64 MB | none | 2071 MiB | 932 MiB | |
+| `quarantine_size_mb=0:detect_stack_use_after_return=0` | none | none | 1839 MiB | 635 MiB | |
+| the normal Linux build, no ASan | | | 1186 MiB | 529 MiB | 1391 s |
+
+The fake stack costs 506 MiB of address space wherever it is on: on Linux the runtime makes it for every thread at the
+thread's start (`max_uar_stack_size_log=20`, 11300 KB each), DXVK's and lavapipe's threads included, which never run
+instrumented code. The quarantine costs about 3.5 MiB of address space for each MB it holds (232, 460 and 810 MiB for
+64, 128 and 256 MB, the fake stack off), most likely because it counts the bytes asked for, not the blocks' redzones
+and size classes, and the 32-bit allocator doesn't give one size class's memory to another. CPU differs by a few
+percent at most, and the ASan build takes only 4 to 6 % more than the normal build: most of it is lavapipe's drawing,
+which isn't instrumented (other units' games ran alongside; the wall times, 170 to 350 s, followed their load).
+What each finds:
+
+- **The quarantine** (`quarantine_size_mb`) keeps freed heap blocks poisoned until that many MB more have been
+  freed: a read or write through a pointer to a block in it is a heap-use-after-free, with the stacks of the
+  allocation and the free. Smaller, a use long after its free finds the block handed out again and is not seen; at
+  0 a freed block goes back to the allocator at once, and a use is seen only until the next allocation of its size.
+- **The fake stack** (`detect_stack_use_after_return`) gives each instrumented function's frame a slot of its own,
+  poisoned after the function returns until the slot comes round again: a use of a returned function's local through
+  a pointer is a stack-use-after-return. Off, such a read sees whatever the real stack holds there. At
+  `max_uar_stack_size_log=16` each thread has 16 times fewer slots, so a slot comes round 16 times sooner, and a
+  frame that finds its size class full runs on the real stack, unchecked.
+- Neither changes the rest: the heap, stack and global overflows (the redzones), use after scope (the compiler's
+  `-fsanitize-address-use-after-scope`, on by default), double and invalid frees, the interceptors' checks.
+
+The largest free range through hub1 (sampled every 30 s, the stack's gap left out) shows the margin: with ASan's
+defaults it is 1 to 18 MiB from frame 2236 on, so any larger mapping fails from then (two runs of three got through:
+3155 and 3129 MiB at the peak; step 9g's stopped at 7841); with `quarantine_size_mb=192` it falls to 171 MiB; with
+`quarantine_size_mb=256:max_uar_stack_size_log=16` to 326 MiB. The recipe (section 7) takes that: the whole
+quarantine, the largest, and the use-after-return checks with a shorter memory, 475 MiB below the defaults' peak. pad1
+and whub2 with it: identical to their ends too (5859 and 21870 frames; 2661 and 2674 MiB at the peak), with no report.
+With the fake stack off instead (`detect_stack_use_after_return=0`) the quarantine is the same and the address space
+31 MiB less; with the full fake stack the largest quarantine that left room is 192 MB.
+
 **Step 10, the x86_64 title, the last raw offsets, the shutdown and New Game to the hub** (s64l, 2026-12-27; the
 maintainer's decisions of that day: why the title draws nothing, fixed at the cause; the shutdown heap error; then New
 Game to the hub; the raw-offset class finished).
@@ -2299,9 +2357,12 @@ CFLAGS="$F" CXXFLAGS="$F" LDFLAGS="-fsanitize=address -shared-libsan -Wl,-rpath,
   cmake -S . -B build-linux-asan -G Ninja --toolchain cmake/clang-linux-i686.cmake
 ninja -C build-linux-asan -j2
 # then the replays and the smoke route on it, with ASAN_OPTIONS=detect_leaks=0:alloc_dealloc_mismatch=0:
-# halt_on_error=0:log_path=FILE (and ASAN_SYMBOLIZER_PATH, the dev shell's llvm-symbolizer); for a replay to its end
-# add quarantine_size_mb=0:detect_stack_use_after_return=0, or the 32-bit address space runs out in hub1 (step 9g;
-# no use-after-free found past the free, then); --after -1 plays a replay on past a first difference:
+# halt_on_error=0:quarantine_size_mb=256:max_uar_stack_size_log=16:log_path=FILE (and ASAN_SYMBOLIZER_PATH, the dev
+# shell's llvm-symbolizer). ASan's defaults (a 256 MB quarantine, and an 11 MB fake stack for each of the game's 46
+# threads) take hub1 to the edge of the 32-bit process's room: one run of three stopped at frame 7841 (step 9g).
+# max_uar_stack_size_log=16 makes each fake stack 710 KB, about 500 MiB less, and keeps the whole quarantine and the
+# use-after-return checks (step 9h: what each option costs and what it finds; step 9g's quarantine_size_mb=0:
+# detect_stack_use_after_return=0 leaves both checks out). --after -1 plays a replay on past a first difference:
 tools/replay.py play --linux --run --after -1 --exe build-linux-asan/bionicle tests/replays/hub1.bhr.xz
 tools/smoke_linux.py --exe build-linux-asan/bionicle --wait
 # Step 9d: the display scene's converter on made-up scenes, without game data (i686, and x86_64 if build-linux64 is

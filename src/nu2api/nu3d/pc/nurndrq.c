@@ -398,9 +398,19 @@ void NuRndrQueueDrawList(NURNDRQCMD *head, NURNDRQCMD *last, int stream) {
         return;
     }
     size = nverts * nurndrq_vb[stream].stride;
+#ifdef __clang__
+    /* The original copies through `data` whatever the lock returns: where it fails, `data` is the uninitialised
+     * local's garbage. The port builds copy only after a lock that succeeded (and unlock only then), as
+     * NuRndrFlushPrims does (debris_d3d.cpp); the draws below are the same either way (docs/linux.md 1.31) */
+    if (((NURNDRQVBOBJ *)nurndrq_vb[stream].vb[nurndrq_frame])->lpVtbl->Lock(nurndrq_vb[stream].vb[nurndrq_frame], nurndrq_vb[stream].stride * nurndrq_vb[stream].start, size, &data, 0x2000) >= 0) {
+        memcpy(data, nurndrq_vb[stream].base, size);
+        ((NURNDRQVBOBJ *)nurndrq_vb[stream].vb[nurndrq_frame])->lpVtbl->Unlock(nurndrq_vb[stream].vb[nurndrq_frame]);
+    }
+#else
     ((NURNDRQVBOBJ *)nurndrq_vb[stream].vb[nurndrq_frame])->lpVtbl->Lock(nurndrq_vb[stream].vb[nurndrq_frame], nurndrq_vb[stream].stride * nurndrq_vb[stream].start, size, &data, 0x2000);
     memcpy(data, nurndrq_vb[stream].base, size);
     ((NURNDRQVBOBJ *)nurndrq_vb[stream].vb[nurndrq_frame])->lpVtbl->Unlock(nurndrq_vb[stream].vb[nurndrq_frame]);
+#endif
     nurndrq_vb[stream].ptr = nurndrq_vb[stream].base;
     if (head == last) {
         return;

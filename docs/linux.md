@@ -1386,7 +1386,8 @@ behind `__clang__` seams (the MSVC build unchanged: `tools/gate.py --same-exe`).
   from frame 3453 on, in the edge (capsule) cases; the two builds' code for `RayCastCapsule` differs in the call.
   `-fno-math-errno` on the ASan build also replays hub1 identically, but it changes more than the root (`sin` and
   `cos` of one angle become one `sincos`), so the seam rather than the flag.
-- **An uninitialised read seen on the way** (not fixed: listed). `SimpleTerrCast` (terrchar.cpp) casts into a local
+- **An uninitialised read seen on the way** (listed here; the port builds start it as up since drift2, 1.31).
+  `SimpleTerrCast` (terrchar.cpp) casts into a local
   `RayResult`, whose `HitNormal` nothing writes when nothing is hit; `DynoScene::BionicleCast` normalises it anyway,
   and `SimpleTerrCast` stores it in the terrain character's `HitNormal` after each cast (the trace shows the garbage,
   different in each build). The player doesn't read it. Two AI actions (gameaiscript.cpp, the pincer attack's landing
@@ -1396,21 +1397,66 @@ behind `__clang__` seams (the MSVC build unchanged: `tools/gate.py --same-exe`).
   it. With every local initialised (`-ftrivial-auto-var-init=pattern`) the Linux build replays all three
   recordings identically, so they don't depend on it.
 - **`NuRndrFlushPrims`** (debris_d3d.cpp, 1.29): under `__clang__` the vertices are copied, and the buffer unlocked,
-  only after a lock that succeeded; the draw after it is unchanged. A failed lock leaves the buffer as it was. But
-  the ASan build's failure is not a failed lock: with the drift fixed, hub1 under ASan replays identically to frame
-  7841 and then stops in the same `memcpy`, inside the check, with `data` 0xffffffff; a run that logged these locks
-  saw none fail (all `D3D_OK`), and stopped at frame 8185 on a fault at 0xa7 in `NuRndrQueueDrawList`'s copy
-  (nurndrq.c, the same unchecked lock and copy). 0xffffffff is `(void *)-1`, `MAP_FAILED`, and 0xa7 that pointer
-  wrapped past the top of the address space: most likely a mapping that failed below D3D9's `Lock` (DXVK 3.2.1 or
-  lavapipe) and was handed on as a pointer, once the ASan process's 32-bit address space runs out (its shadow alone
-  takes 512 MB; 2.1's note on 32-bit D3D9 games). The Linux build has that much more room and never got there in
-  the tests; no HRESULT check can see it. With ASan's quarantine and fake stack off (64bit.md section 7:
-  `quarantine_size_mb=0:detect_stack_use_after_return=0`) the ASan build has the room: it replays all three
-  recordings identically to their ends, and reports nothing.
+  only after a lock that succeeded; the draw after it is unchanged. A failed lock leaves the buffer as it was. But the
+  ASan build's failure is not a failed lock: with the drift fixed, hub1 under ASan replays identically to frame 7841
+  and then stops in the same `memcpy`, inside the check, with `data` 0xffffffff; a run that logged these locks saw
+  none fail (all `D3D_OK`), and stopped at frame 8185 on a fault at 0xa7 in `NuRndrQueueDrawList`'s copy (nurndrq.c,
+  the same unchecked lock and copy; checked since drift2, 1.31). 0xffffffff is `(void *)-1`, `MAP_FAILED`, and 0xa7
+  that pointer wrapped past the top of the address space: most likely a mapping that failed below D3D9's `Lock` (DXVK
+  3.2.1 or lavapipe) and was handed on as a pointer, once the ASan process's 32-bit address space runs out (its shadow
+  alone takes 512 MB; 2.1's note on 32-bit D3D9 games). The Linux build has that much more room and never got there in
+  the tests; no HRESULT check can see it. With ASan's quarantine and fake stack off
+  (`quarantine_size_mb=0:detect_stack_use_after_return=0`) the ASan build has the room: it replays all three
+  recordings identically to their ends, and reports nothing (64bit.md section 7 has the options since drift2, 1.31).
 
 Checked: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and .data the same, 39 of 39);
 the Linux build replays hub1, pad1 and whub2 identically (9142, 5859 and 21870 frames); `tools/smoke_linux.py` and
 the clang-cl exe's smoke pass; the x86_64 build compiles and links.
+
+### 1.31 The hit normal of a cast that hits nothing, and the render queue's lock (drift2)
+
+The two places 1.30 listed. The maintainer's decisions (2026-12-27, docs/decisions.md): where `SimpleTerrCast`
+finds nothing the port builds set the unset hit normal to up, (0,1,0); `NuRndrQueueDrawList` checks its lock as
+`NuRndrFlushPrims` does. Both behind `__clang__` seams (the MSVC build unchanged: `tools/gate.py --same-exe`).
+
+- **`SimpleTerrCast`'s hit normal** (terrchar.cpp). Its local `RayResult` gets a `HitNormal` only from a hit: on a
+  miss `DynoScene::BionicleCast` normalises whatever is there (and sets w to 1), and the loop stores it in the
+  terrain character's `HitNormal` after every cast. Where a call's first cast misses, that is the uninitialised
+  local's garbage (a later cast's miss keeps the hit before it). Under `__clang__` the local starts as `v010`,
+  (0,1,0,1), so a first miss stores up; everything else is as before. Up is the game's own normal for a miss
+  elsewhere: `WeaponManager::Update`'s bullet reflection takes `V010` where nothing was hit. The readers are the
+  AI's pincer landing (gameaiscript.cpp, `pincer_attack_land`: the normal against the velocity) and its bounce
+  (`bounce=`, the velocity reflected on the normal), both only when `HitFlags` is set. `TerrainCharacter::Move`'s
+  ground path sets it from its step up, its move and its step down, and `HitNormal` is then the step down's: a
+  creature whose step up or move hits something and whose step down then finds no floor read the garbage, and now
+  reads up. The player reads neither. An uninitialised read, whose result depends on what the build leaves on the
+  stack (undefined behaviour); the recordings don't depend on it (the Linux build replays them identically with the
+  seam, as with every local initialised in 1.30).
+- **Where else a cast leaves the hit normal unset** (checked, none needs a change). Every `DynoScene` cast
+  (`RayCast`, `SphereCast`, `BionicleCast` and their `Old` forms) normalises `Result.HitNormal` on a miss without
+  writing it, and the geoms' and the terrain's casts write it only on a hit (or a touch at the ray's end, which the
+  scene then doesn't count), so every caller's fresh `RayResult` has its garbage normalised on a miss; that matters
+  only where the normal is then stored or read, and only `SimpleTerrCast` stores it. The others: the
+  `SceneManager` wrappers' own locals (`RayCast`'s and both `SphereCast`s'), terrchar.cpp's floor sense (through
+  its two inline casts), creaturemgr.cpp's two, target.cpp's, creature.cpp's, levelmgr.cpp's ability trigger,
+  `WeaponManager::FireBullet`'s and edterr.cpp's don't read the normal; pickup.cpp's bounce,
+  `WeaponManager::BulletComplexMove` (its bounces, and the ground test after one of them), `Update`'s reflection
+  (`C` set) and its ground hugging (a hit), `DebugSimpleTerrCast` (which doesn't store the normal) and partterr.cpp's
+  `PartRayCast` (into NewTerrain.cpp's static result, zero at the start) read the normal only after a hit; inside
+  DynoSDK the scene's and the geoms' `TempResult`s are copied out only on a hit.
+- **`NuRndrQueueDrawList`** (nurndrq.c, the 2D and 3D queues' draw): under `__clang__` the queue's vertices are
+  copied into the frame's vertex buffer, and the buffer unlocked, only after a lock that succeeded, as
+  `NuRndrFlushPrims` (1.30); the draws after it are unchanged, so a failed lock draws the buffer as it was. Like
+  that check it can't see the ASan build's failure in hub1, a lock that reports success with `MAP_FAILED` as its
+  pointer: that is the ASan process's address space, which the ASan recipe now leaves room in (64bit.md step 9h and
+  section 7, the maintainer's third decision of 2026-12-27). The other unchecked locks in the game's code are the
+  scenes' and the objects' load-time copies (nugscn.c, nuhgobj.c), left as the original.
+
+Checked: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6293 to 6293, .text and .data the same, 39 of 39);
+`tools/scan64.py --check` passes; the Linux build replays hub1, pad1 and whub2 identically with both seams (9142,
+5859 and 21870 frames); `tools/smoke_linux.py` and the clang-cl exe's smoke pass; the x86_64 build compiles and
+links; the ASan build, with 64bit.md section 7's options, replays all three identically to their ends and reports
+nothing.
 
 ## 2. Options per subsystem
 

@@ -837,6 +837,13 @@ int TerrainCharacter::SimpleTerrCast(VuVec *Pos, VuVec *FinalMove, VuVec *MoveDi
     }
     FloorNormal = Upwards;
     TerrainType = 0;
+#ifdef __clang__
+    /* A cast that hits nothing leaves Result.HitNormal as it was (DynoScene::BionicleCast only normalises it), and
+     * the loop stores it in HitNormal, which the AI's landing and bounce read (gameaiscript.cpp): where the first
+     * cast misses, the original stores the uninitialised local's garbage. The port builds start it as up, (0,1,0),
+     * so a miss stores up; a later cast's miss keeps the hit before it, as in the original (docs/linux.md 1.31) */
+    Result.HitNormal = V010;
+#endif
     while (1) {
         ToFi = RemainingToMoveDist;
         C = SceneMgr->SphereCast(TempPos, TempDir, Radius, ScaleY, ToFi, &Result);

@@ -133,6 +133,20 @@ A decision changes only by a new decision: add the new one here with its date, a
   drift was no read but a square root the ASan build left to glibc's x87 code (`RayCastCapsule`), now the
   instruction in every port build; the lock's result checked (the ASan build's failure there was its address space
   running out below a lock that reports success). [linux.md](linux.md) 1.30, [64bit.md](64bit.md) step 9g.
+- **2026-12-27: where `SimpleTerrCast` finds nothing, the port builds set the unset hit normal to up, (0,1,0),**
+  at its cause (the cast's local starts as up, behind a seam), rather than leave it listed. *Why:* the AI's landing
+  and bounce read it, and an uninitialised local's value depends on the build's stack. *Status:* built (drift2);
+  no other cast's miss leaves an unset normal that is read (checked). [linux.md](linux.md) 1.31.
+- **2026-12-27: `NuRndrQueueDrawList` checks its vertex-buffer lock in the port builds,** as `NuRndrFlushPrims` does:
+  the copy and the unlock only after a lock that succeeded. *Status:* built (drift2). [linux.md](linux.md) 1.31.
+- **2026-12-27: the i686 ASan recipe takes the largest quarantine that still runs the three reference replays to
+  their ends,** measured with the fake stack on and off, rather than none. *Why:* the quarantine is what finds a
+  use after free, and the fake stack a use after return; the 32-bit address space limits them. *Status:* built
+  (drift2): `quarantine_size_mb=256:max_uar_stack_size_log=16`, ASan's whole quarantine with its fake stack made 16
+  times smaller (710 KB a thread, about 500 MiB less): all three replays identical to their ends, no report. ASan's
+  defaults are at the edge (one hub1 run of three stopped; the largest free range falls to a few MiB); with the full
+  fake stack 192 MB was the largest quarantine that left room, with it off 256 MB. The smaller fake stack is a third
+  choice besides on and off, to be confirmed. [64bit.md](64bit.md) section 7, step 9h.
 - **2026-12-27: gdb is in the dev shell** (flake.nix, from the pinned nixpkgs): watchpoints and a heap walk at a
   crash found the x86_64 boot's overflows. *Status:* built (s64i). [64bit.md](64bit.md) 5, step 8.
 - **2026-12-27: the pointer-to-int casts are changed as a class.** The 240 lines the compiler pass listed take
