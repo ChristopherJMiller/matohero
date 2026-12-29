@@ -20,7 +20,8 @@ in build/smoke-ref/ (made by `--original --update-ref`, the unhooked exe, in the
 build/smoke-ref is a symlink, as in a workspace) by mean absolute
 pixel difference on a 64x48 reduction, and against simple conditions (a level frame
 is not blank; the HUD hearts are there); scene frames also by colour (4x3 cells, COLOUR_MAX:
-the hub's day/night cycle makes the boot timing matter, see TITLE_MUSIC).  Exit status 0 = all
+the hub's day/night cycle makes the boot timing matter, see TITLE_MUSIC), and 02-hub-shop-back by
+Jaller's red (HUE_CHECKS: the share of red pixels where he stands, against the reference's).  Exit status 0 = all
 pass.  `--exe PATH` runs another exe (our build/Bionicle.exe) unhooked the same way: every mode
 plays the same route at the same times (boot_by_screens; no trace waits).
 
@@ -785,6 +786,15 @@ COLOUR_MAX = 0.2
 COLOUR_MAX_AT = {"05-shop-left": 0.25}
 COLOUR_SKIP = set()
 COLOUR_ENFORCED = os.environ.get("BH_SMOKE_COLOUR", "1") != "0"
+# Hue check (s64r, the maintainer's decision of 2026-12-29): where a character stands in a scene checkpoint, the share
+# of the pixels in its hue (an -fx test on each pixel of a region at the game's resolution) must be at least HUE_MIN
+# of the reference's share. The x86_64 build drew every character with the wrong lights, Jaller dark grey instead of
+# red (docs/64bit.md 5, step 17), and the 4x3 colour check passed it (02: 0.070). Jaller's helmet and body in 02, red
+# where r - g > 0.12 (the hub's warm tint keeps r - g near 0.09 on the grey Toa): measured 0.850-0.861 of the region
+# on the original, the MSVC and clang-cl exes and the Linux builds (the reference 0.850), 0.005 on x86_64 before
+# the fix. BH_SMOKE_COLOUR=0 makes it report-only, as the colour check.
+HUE_CHECKS = {"02-hub-shop-back": ("140x380+90+360", "r-g>0.12", "Jaller red")}
+HUE_MIN = 0.5
 
 
 # The boot's screens (boot_by_screens): the save screens are text on black, compared whole with the
@@ -867,6 +877,27 @@ def colour_distance(a, b):
     return d[i], i
 
 
+def hue_share(png, crop, test):
+    """The share (0..1) of the pixels of `crop` (at the game's resolution) for which the -fx `test` holds."""
+    r = im(png, "-resize", "%dx%d!" % (GAME_W, GAME_H), "-crop", crop, "+repage", "-fx", "%s?1:0" % test,
+           "-colorspace", "gray", "-format", "%[fx:mean]", "info:")
+    try:
+        return float(r.split()[0])
+    except (ValueError, IndexError):
+        return 0.0
+
+
+def hue_check(name, png, ref):
+    """(ok, detail) of HUE_CHECKS' check of a scene checkpoint, or None if it has none (or no reference)."""
+    if name not in HUE_CHECKS or not os.path.exists(ref):
+        return None
+    crop, test, what = HUE_CHECKS[name]
+    share, rshare = hue_share(png, crop, test), hue_share(ref, crop, test)
+    ok = share >= HUE_MIN * rshare
+    return ok, ", %s %.3f (reference %.3f, min %.3f%s)" % (
+        what, share, rshare, HUE_MIN * rshare, "" if COLOUR_ENFORCED or ok else "; UNDER, report-only")
+
+
 def check(out):
     """Evaluate the checkpoints of a finished run: list of (name, ok, detail)."""
     res = []
@@ -890,6 +921,10 @@ def check(out):
                         ok = ok and cd <= cmax
                     detail += ", colour %.3f (max %.2f; cell %d%s)" % (
                         cd, cmax, cell, "" if COLOUR_ENFORCED or cd <= cmax else "; OVER, report-only")
+                hue = hue_check(name, png, ref)
+                if hue:
+                    ok = ok and (hue[0] or not COLOUR_ENFORCED)
+                    detail += hue[1]
             res.append((name, ok, detail))
         else:
             ref = os.path.join(REFDIR, name + ".png")

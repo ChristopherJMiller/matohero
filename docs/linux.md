@@ -2206,7 +2206,7 @@ screen, Up for Yes, Return): the movies, title, main menu, New Game, the save sc
 | Distribution | glibc | Mesa (lavapipe) | i686 package | x86_64 package |
 |---|---|---|---|---|
 | Debian 12 | 2.36 | 22.3.6 | refused (`shaderSampledImageArrayDynamicIndexing`), the launcher says "no usable 32-bit Vulkan 1.3 driver" | the same, "64-bit" |
-| Debian 13 | 2.41 | 25.0.7 | the hub | the hub (Jaller dark grey: below) |
+| Debian 13 | 2.41 | 25.0.7 | the hub | the hub |
 | Ubuntu 24.04 | 2.39 | 25.2.8 | the hub, installed from the "No DRM" .iso by the launcher (176 files) | the hub |
 | Fedora 45 | 2.44 | 26.3.2 | the hub | the hub, installed from the "No DRM" .iso by the launcher |
 
@@ -2215,11 +2215,6 @@ libX11.i686, libXext.i686, libXi.i686 and what dnf brought with them, 30 i686 pa
 same without .i686 (on Debian and Ubuntu: libc6, libvulkan1, mesa-vulkan-drivers, libx11-6, libxext6, libxi6).
 The Nix-built x86_64 package (build/package-rel/bionicle-heroes-linux-x86_64, 4.5's commands through `tools/bh
 package --arch x86_64 --via nix`) the same way: the hub on Debian 13 and on Fedora 45.
-
-**Jaller is dark grey in the x86_64 packages**, where i686 draws him red: in every x86_64 run above (both
-packages, Nix-built and container-built), and as the x86_64 dev build draws him in its smoke runs (the hub's
-checkpoint 02 of 2026-12-28, beside the reference); the smoke route's checks pass it. It is the x86_64 build's,
-not the release build's; not looked into here.
 
 **The whole smoke route on the release build**: tools/smoke_linux.py passes 18/18 with the release exe on this
 machine (a copy given the store's loader with patchelf, its libraries build/deps-rel through its run path, the

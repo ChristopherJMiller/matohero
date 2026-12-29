@@ -131,6 +131,10 @@ SIZE_CASES = [
     ("Mem->intaddr += NumSounds * 4;", "carve:x-lit"),
     ("p = (T **)NuMemAlloc(n << 2);", "NuMemAlloc:x-lit"),
     ("fread(&code, 4, 1, fp);", "fread:lit"),
+    # a VARIPTR's 4-byte pointer stepped by a count (s64r): the light index's cells' pointers, n * 4 bytes
+    ("ptr->u32 += index->cnt_x * index->cnt_z;", "carve:word"),
+    ("hdr.s32 += 2;", "carve:word"),
+    ("buff->f32 -= n;", "carve:word"),
     # the CFG pool's allocator (s64o): a preload folder's two pointers as 8 bytes
     ("curDir = (preLoadCSDir *)Func_49f790(8, 16);", "Func_49f790:lit"),
     # sizes by sizeof(T), alignments, small literals, other arguments, declarations: not
@@ -151,6 +155,10 @@ SIZE_CASES = [
     ("changegenratemenu = eduiMenuCreate(70, 70, 250, 250, ed_fnt, cb, \"Particles per Second\");", None),
     ("start.intaddr = buff.intaddr;", None),
     ("curDir = (preLoadCSDir *)Func_49f790(sizeof(preLoadCSDir), 16);", None),
+    ("ptr->u8 += index->cnt_z * index->cnt_x * sizeof(*index->buckets);", None),
+    ("buff.u32++;", None),
+    ("npointers = *buff.s32++;", None),
+    ("*buff.u32++ = giftag[0].u32[0];", None),
 ]
 # size32_allowed: an entry's file and regex (the reasons are the caller's)
 ALLOW = [("src/a.c", r"memset\(name, 0, 16\)", "char name[16]")]

@@ -648,7 +648,10 @@ void IndexLights(RTLSET *set, VARIPTR *ptr, VARIPTR end) {
     }
     index->buckets = (unsigned char **)((ptr->intaddr + 3) & ~3);
     ptr->intaddr = (ptr->intaddr + 3) & ~3;
-    ptr->u32 += index->cnt_x * index->cnt_z;
+    /* Past the cells' list pointers: cl's `ptr->u32 += cnt_x * cnt_z`, 4 bytes a pointer. By their size, the same
+     * code under cl and room for 8-byte pointers, where the u32 step laid the first cells' lists over the last
+     * cells' pointers (docs/64bit.md 5, step 17). */
+    ptr->u8 += index->cnt_z * index->cnt_x * sizeof(*index->buckets);
     for (z = 0; z < index->cnt_z; z++) {
         min_z = (float)z / index->scale - index->offset_z;
         max_z = (float)(z + 1) / index->scale - index->offset_z;

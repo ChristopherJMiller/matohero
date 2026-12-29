@@ -628,7 +628,7 @@ build/smoke-ref, as smoke.py; the original under Wine). Since route1 (2026-12-23
 `boot_by_screens` (the movies play out, the keys at fixed times after the title music, which a
 `MusicWatch` on run/game's music folder sees this session's game open, each key checked from a
 screenshot) and the route keeps smoke.py's schedule, so the checkpoints meet the day/night cycle in the
-references' phase and the colour check applies as under Wine. Set `BH_PLAY_DIR` to a folder of your
+references' phase and the colour and hue checks apply as under Wine. Set `BH_PLAY_DIR` to a folder of your
 own (the session's files). OUT gets the screenshots, steps.log, music.log, results.txt (pass, fail or
 not reached per checkpoint, and the phase line) and cmp/NAME.png (Linux left, reference right). About
 10 minutes. The port's mouse turns differ from Wine's for the same moves (the half turn before the shop
@@ -1382,6 +1382,18 @@ game clock slowed by load puts it in the night, 0.200-0.221; docs/clang.md). The
 main menu are also drawn over the hub, so their text check (`MENU_CROP`) looks only at the band with
 their text.
 
+**Hue check (s64r, 2026-12-29; the maintainer's decision of that day).** The colour check passed the x86_64 build
+when it drew every character with the wrong lights, Jaller dark grey instead of red (02: 0.070; docs/64bit.md 5, step
+17): a Toa fills too little of a 4x3 cell. So 02-hub-shop-back also checks Jaller's hue where he stands
+(`HUE_CHECKS`, `hue_check`): in a 140 x 380 region at 90,360 of the frame at the game's resolution (his helmet and
+body), the share of the pixels with r - g > 0.12 must be at least `HUE_MIN` (half) of the reference's share, 0.850.
+The hub's warm tint keeps r - g near 0.09 on a grey Toa, and a red one above 0.12. Measured: 0.848-0.861 in 17 runs
+of the original, the MSVC and clang-cl exes under Wine, the i686 Linux build and its release exe and the fixed x86_64
+build, 0.005 in the three of the x86_64 build before its fix, which fails the route there and only there; Jaller 60
+px off his place still gives 0.495 or more, and the same region in the other checkpoints' light (day, dawn) 0.73-0.79
+on the reference (docs/64bit.md 5, step 17, has the table).
+`BH_SMOKE_COLOUR=0` makes it report-only too.
+
 **`--exe PATH` (2026-12-23):** runs another exe unhooked through the same route and fixed
 timeline as the references (our standalone build: `tools/smoke.py --exe build/Bionicle.exe`;
 smoke.py runs a copy, next to OUT). Like a hooked run it ends with SMOKE PASS/FAIL, without the
@@ -1437,7 +1449,8 @@ screens. Hooked functions outside the default set (below 100%) are only called w
 
 It installs the hook with `--trace` (`--also` and `--skip` pass through), runs under
 `tools/gamelock --wait`, checks the checkpoints (a 3D frame must not be blank and must be within
-`COLOUR_MAX` of the reference's colours; menu screens must match references in `build/smoke-ref/`),
+`COLOUR_MAX` of the reference's colours, and 02's Jaller red, the hue check; menu screens must match references in
+`build/smoke-ref/`),
 prints PASS or FAIL for each plus the coverage count, and exits non-zero on failure (it retries once
 with longer waits). The route drives the game through a shim `xdotool` on PATH (rungame stays the
 launcher): it holds keys and mouse buttons for chosen times on the schedule above. Controls: arrow

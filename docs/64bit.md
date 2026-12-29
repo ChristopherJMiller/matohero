@@ -761,7 +761,9 @@ types under `_MSC_VER`, 7.1 has no `<stdint.h>`) and the i686 Linux build passin
    blocks' 16-byte alignment that the hub's AI pak needs, a stand-in class's field offset); the other 24 levels load
    and play a short route after a sixth (the AI system's buffer); the saves are byte-identical (item 8); the three
    reference replays are identical to i686's after a seventh (a target's flag read at cl's offset); the solver's room
-   for contacts is i686's.
+   for contacts is i686's. **Continued** (s64r, step 17 below): every character was drawn with the wrong lights (the
+   light set's index stepped past its pointers 4 bytes each), which the route's checks passed; fixed, and the route
+   now checks Jaller's red.
 8. **The rest**: a check that x86_64 saves are byte-identical (3.6; **done**, s64n, step 12 below: the same bytes
    as i686's at New Game and at a level's end, and each build loads the other's), the plugin ABI's x86_64
    table (**done**, plug64, step 16 below: the table, the plugin build on x86_64 and its replay test), the editor
@@ -2921,6 +2923,81 @@ changed code there is the same (`bh_uintptr_t` is cl's `unsigned int`; the loade
 was built (build-clang-plug) but not run.
 
 Next for x86_64: the interactive editor if it ever matters (above); Windows 64 plugins only with a Windows 64 game.
+
+**Step 17, the characters' lights: the light set's index on 8-byte pointers, and a hue check in the smoke route**
+(s64r, 2026-12-29; the maintainer's decision of that day: the smoke route must catch it).
+
+1. **What x86_64 drew.** Every character dark, the scenery, the HUD and the menus as on i686: Jaller (the player, a
+   red Toa) dark grey in each scene checkpoint of the smoke route (01, 02, 03, 05, 06, 15), the shop's keeper (red,
+   behind the counter) black in 04-shop and dark in 05, 06 and 15. Nothing else differed (item 5). The route passed: its
+   4x3 colour check scored the x86_64 frames 0.056-0.152 (02: 0.070, under 0.2), where the fixed build scores
+   0.006-0.047. The game's state doesn't depend on the lights, so the replays, which compare it, were identical.
+2. **The cause.** A character is lit by the level's real-time light set (gameapi/rtl, the level's `.rtl`):
+   `rtlApplySetScale` picks the strongest lights of the set at the character's position into an `RTLDATA` (the
+   player's `ToyResidentManager::RtlLights`, a creature's `RtlDataMem`), whose colours and directions
+   `RenderCharInst` hands to `LevelManager::SetLights`, `NuRndrSetDirectionalLights` and the render items'
+   `light_col` (the shader's constants). Pickups, weapons and a few level objects ask the set the same way; the
+   scenery drew as on i686. The set's lights near a position come from its index, which `IndexLights` builds after
+   the set at the level's load: a grid of at most 16 x 16 cells, an array of `unsigned char *` (one a cell), then
+   each cell's byte list (a count, then the lights' indices). It stepped the buffer past the array with `ptr->u32 += cnt_x * cnt_z`, 4 bytes a pointer. With 8-byte
+   pointers the lists began halfway through the array: the later cells' pointers were written over the first
+   cells' lists, and lists over some of those pointers. Measured with a print after the index was built (not kept),
+   frontend_hub's set (65 lights, 16 x 16 cells): on x86_64 152 of the 256 lists bad (a count past the lights, or an
+   index past them) and 15 pointers outside the index; on i686 none. A bad list gives a character no light (a count
+   read as negative ends the walk at once) or the wrong ones, so it drew with what was left. The loader
+   (`RtlLoadFile`, step 5) and the set were right; the index is built in memory, so no check of the file's
+   conversion (`BH_DAT_CHECK`) could see it.
+3. **The fix** (rtl.c): `ptr->u8 += index->cnt_z * index->cnt_x * sizeof(*index->buckets)`, the pointers' size.
+   The MSVC exe is byte-identical (`tools/gate.py --same-exe`), the i686 object of rtl.c too (debug info stripped,
+   before and after), and the clang-cl object's code and data (`llvm-objdump -s` of its sections; the COFF time
+   stamp differs). With `cnt_x` first, clang's i686 code swapped `imul`'s operands (the same product), hence the
+   factors' order. The array still starts on 4 bytes, as cl's code puts it: x86-64 loads a pointer from any address.
+4. **scan64** (tools/scan64.py, the `size32` kind of step 11): a new form, `carve:word`, a VARIPTR's 4-byte pointer
+   stepped by a count (`ptr->u32 += n`, `.s32`, `.f32`, `+=` or `-=`): n 4-byte slots, whatever they hold. Step 11's
+   forms took a carve's size from a literal or `sizeof(int)` and missed this one. It finds IndexLights's line as it
+   was (a selftest case) and one other in src/, nufile.c's `hdr.s32 += 2` past the dat header's version and file
+   count (ints of the file: allowed). A lone `++` steps over the one int read or written there and isn't counted.
+   `size32-port` stays 0.
+5. **The other shots** (both builds' smoke runs of the same day, each checkpoint against the other's, as the route
+   compares them with the references). Before the fix the only differences were the two characters: Jaller in every
+   scene checkpoint (the share of red pixels where he stands, item 6's measure, 0.005-0.110 on x86_64 against
+   0.71-0.85 on i686 at 01, 02, 03, 05, 06 and 15) and the shop's keeper (04, and in the background of 05, 06 and
+   15). After it: colour distances 0.005-0.048 at 01 to 05, the red share within 0.05 of i686's at every scene
+   checkpoint, the menus' text distances 0.004-0.039; 06 (0.126) and 15 (0.068) differ by the hub's dawn haze, thicker
+   in the i686 run (the game clock's phase under load: another unit's replay ran beside it), and 15 by a slightly
+   other view. No other material, colour or character differs.
+6. **The check** (tools/smoke.py `HUE_CHECKS`, `hue_check`; [running.md](running.md), "Hue check"). In
+   02-hub-shop-back, the share of the pixels of Jaller's helmet and body (a 140 x 380 region at 90,360 of the 1024 x
+   768 frame) where r - g > 0.12 must be at least half the reference's (0.850). The hub's warm tint keeps r - g
+   near 0.09 on the grey Toa, so the threshold sits above it. The share in each run's 02 (the fix changes no code
+   of the MSVC, clang-cl and i686 builds, item 3, so their runs before it and after it are of the same code):
+
+   | build | runs | Jaller red | the route |
+   |---|---|---|---|
+   | the original under Wine (the reference, 2026-12-23) | 1 | 0.850 | |
+   | MSVC exe under Wine | main's of 12-28 (smoke47), this branch's, two | 0.850; 0.852, 0.851 | the second 18 of 18; the first failed 16-quit-prompt's text check, 0.050 of 0.05 (the hub behind the prompt seen from another spot) |
+   | clang-cl exe under Wine | main's plugin exe of 12-28 (smoke47), this branch's | 0.853, 0.852 | pass, 18 of 18 |
+   | i686 Linux | six of main's, 12-23 to 12-28; this branch's | 0.850-0.857; 0.851 | pass |
+   | i686 release exe (easy1's Nix and container builds, 12-29) | 2 | 0.853, 0.861 | |
+   | x86_64 before the fix | main's of 12-28 (x64check, smoke47), main's code built here | 0.005, 0.005, 0.005 | **fails at 02** (here; the other 17 pass) |
+   | x86_64 after the fix | this branch's, two | 0.848, 0.850 | pass, 18 of 18 (both) |
+
+   The good runs keep 0.848-0.861, the broken 0.005; the threshold is 0.425. Moved over the frame, the region keeps
+   Jaller enough: on the reference, 60 px left or right of him still 0.495-0.66 (0.85 in place), and the broken frame
+   stays under 0.04 anywhere near. In the route's other light (the day at 01, the shop's dawn at 05, 06, 15) the same
+   region holds 0.73-0.79 on the reference and 0.08-0.11 on the broken build, so a phase moved by load (05-shop-left's
+   case) leaves the check far from its threshold.
+
+Checked: `tools/gate.py --same-exe --syntax64` GATE PASS (exact 6298 on 6298, `.text` and `.data` the same, syntax64
+39 on 39); `tools/scan64.py --check` OK and tools/scan64_test.py 184 of 184; rtl.c's i686 object the same, the
+clang-cl object's code and data the same (item 3). On the branch's exes: `tools/smoke_linux.py` PASS on i686 (18 of
+18) and on x86_64 (18 of 18, twice), and the x86_64 exe of main's code FAIL at 02 alone; hub1, pad1 and whub2
+`IDENTICAL` on both (9142, 5859 and 21870 frames); `tools/title_linux.py` on x86_64 PASS; `tools/smoke.py` on the
+clang-cl exe PASS (18 of 18) and on build/Bionicle.exe PASS (18 of 18; an earlier run failed 16-quit-prompt alone, by
+0.050 of 0.05, the item 6 table). `tools/linkcheck.py` passes.
+
+Next for x86_64: nothing left from this step. The route checks one character's hue; the shop's keeper (04-shop)
+could have a check of its own if another character's look ever needs one.
 
 ## 6. Risks
 

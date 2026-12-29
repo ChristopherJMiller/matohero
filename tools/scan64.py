@@ -33,7 +33,8 @@ Kinds (each a regex over the source text, comments included unless said; see KIN
   size32       sizes written for 4-byte pointers: the size of an allocation, a clear, a copy, a pool's element or a
                file read (SIZE_ARGS), a buffer carve or stride (intaddr += 0x1400, intaddr + j * 0x80, ptr->s8 +=
                0x10) or a size variable, written as a literal of 4 or more (a cl struct size), a count times one
-               (n * 0x34, n * 4, n << 2) or sizeof(int)/sizeof(unsigned int)/sizeof(long); size32-port: those
+               (n * 0x34, n * 4, n << 2) or sizeof(int)/sizeof(unsigned int)/sizeof(long), and a VARIPTR's 4-byte
+               pointer stepped by a count (ptr->u32 += n: n 4-byte slots); size32-port: those
                outside cl-only branches and not in SIZE32_ALLOW, the lines checked right on both sizes (records
                without pointers, bytes, file data), each with its reason (size32-allowed lists them)
 --list KIND prints every match (file:line: text) of one kind. The raw-offset and size32 patterns have selftests:
@@ -151,6 +152,10 @@ SIZE_LONE = re.compile(r"\(?\s*(" + NUM + r")\s*\)?")
 # n * 0x48 (charvfx.cpp's datasize)
 SIZE_CARVE = re.compile(r"(?:\bintaddr|(?:->|\.)\s*[su]8)\s*(\+=|\+|=(?!=))\s*")
 SIZE_VAR = re.compile(r"\b\w*(?:size|Size|SIZE|bytes|Bytes)\w*\s*[+]?=\s*([^;=][^;]*);")
+# A VARIPTR's 4-byte pointer stepped by a count (ptr->u32 += n): n * 4 bytes whatever the count is of, as a carve of
+# n 4-byte slots (s64r, step 17: IndexLights stepped past its cells' list pointers so, and the lists lay over them on
+# x86_64). A lone ++ steps over the one int read or written there: not counted.
+WORD_STEP = re.compile(r"(?:->|\.)\s*[suf]32\s*(?:\+=|-=)")
 # The lines checked right on both sizes (records and arrays without pointers, byte budgets, strings): (file, a
 # regex the line's text matches, why). They are listed (size32-allowed) but not counted.
 SIZE32_ALLOW = [
@@ -218,6 +223,7 @@ SIZE32_ALLOW = [
     ("src/nu2api/nu3d/pc/nurndrstencil.cpp", r"size = nverts \* 16;", "vertices (floats)"),
     ("src/nu2api/nu3d/pc/nushadermanager.cpp", r"sem->unknown_04 \* 16\)", "float4 shader constants"),
     ("src/nu2api/nucore/nufile.c", r"NuFileRead\(fh, (?:&data|prehdr), [48]\)", "file data (an int, the header)"),
+    ("src/nu2api/nucore/nufile.c", r"^hdr\.s32 \+= 2;$", "file data: the dat header's version and file count (ints)"),
     ("src/nu2api/nucore/nufpar.c", r"memset\(fpars\[n\]\.fbuff, 0, 0x1000\)", "char fbuff[0x1000]"),
     ("src/nu2api/nucore/numem.c", r"->mark, blk_(?:hdr|end), 12\)", "char mark[12]"),
     ("src/nu2api/nucore/numem.c", r"memset\(dest, value, count \* 16\)", "NuMemSet128's 16-byte units"),
@@ -330,7 +336,8 @@ def size_form(a):
 
 def size32(t):
     """A line's size written for 4-byte layouts: "CALL:FORM" (the size argument of SIZE_ARGS's CALL), "carve:FORM",
-    "var:FORM" or None (size_form's FORMs)."""
+    "var:FORM" (size_form's FORMs), "carve:word" (a VARIPTR's 4-byte pointer stepped by a count: WORD_STEP) or
+    None."""
     for m in SIZE_CALL.finditer(t):
         if re.search(r"(?:\b(?:void|int|NUMEMBLK|NULSTHDR|size_t)\s*\*?\s*|::|\bdefine\s+)$", t[:m.start()]):
             continue  # a declaration
@@ -344,6 +351,8 @@ def size32(t):
         f = size_form(term)
         if f:
             return f"carve:{f}"
+    if WORD_STEP.search(t):
+        return "carve:word"
     m = SIZE_VAR.search(t)
     if m and not re.search(r"\b(?:sizeof|offsetof)\b", t[:m.start()]):
         f = size_form(m.group(1))
