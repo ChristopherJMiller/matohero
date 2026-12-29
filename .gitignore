@@ -41,6 +41,10 @@ run/
 /build-linux-rel/
 # The 64-bit build attempt (cmake/clang-linux-x86_64.cmake, docs/64bit.md 5, step 6d)
 /build-linux64/
+# The x86_64 release build (cmake/clang-linux-x86_64-release.cmake)
+/build-linux64-rel/
+# The release build without Nix (port/container/release.sh, tools/bh)
+/build-release/
 
 # Plugin builds of the port (docs/plugins.md 4.10), configured with -DBH_PLUGINS=ON
 /build-linux-plug/

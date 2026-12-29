@@ -17,7 +17,8 @@
 #              perl, the SPIR-V and Vulkan headers from DXVK's clone
 #
 # Run it in the dev shell (i686-linux-gnu-clang, cmake, ninja): port/deps/build.sh [step...], steps nix sdl3 dxvk
-# ffmpeg vkd3d licenses (default: all; a step whose result is installed is skipped, delete its folder to redo it).
+# ffmpeg vkd3d licenses (default: all; a step whose result is installed is skipped, delete its folder to redo it),
+# and src and nonix (below; never by default).
 # BH_DEPS sets the folder (default build/deps), BH_JOBS the parallelism (default 2). cmake/linux.cmake finds the
 # libraries there; port/deps/run.sh runs the game with them.
 #
@@ -35,9 +36,25 @@
 # store's (SDL3 wants PipeWire 0.3.44 or later; Debian 11 has 0.3.19).
 #   BH_DEPS=build/deps-rel BH_SYSROOT=build/sysroot/debian11-i386 port/deps/build.sh
 #
+# The x86_64 release package: BH_ARCH=x86_64 with BH_SYSROOT (sysroot.sh --arch amd64's) and BH_DEPS=build/deps64-rel,
+# the same with D/bin/x86_64-linux-gnu-clang and -clang++ and /lib64/ld-linux-x86-64.so.2 as the loader.
+#   BH_ARCH=x86_64 BH_DEPS=build/deps64-rel BH_SYSROOT=build/sysroot/debian11-amd64 port/deps/build.sh
+#
+# Without Nix (the container build, port/container/, and tools/bh's native build; docs/linux.md 4.6): two more steps.
+#   src     D/src: the DXVK and vkd3d clones (as the dxvk and vkd3d steps make them) and the SDL3 and FFmpeg release
+#           tarballs of the versions nixpkgs pins, unpacked (SDL3-3.4.16, ffmpeg-9.0.1; sha256 checked below; the
+#           same files as nixpkgs' sources but SDL's generated SDL_revision.h, REVISION.txt and .git-hash and
+#           FFmpeg's VERSION). Needs the network; the container image runs it once.
+#   nonix   D/nix as the nix step lays it out, but links to the system's tools (meson, glslang, pkg-config, bison,
+#           flex, perl with JSON) and D/src's SDL3 and FFmpeg, and D/nix/audio a copy of the system's ALSA, PulseAudio
+#           and PipeWire headers (BH_AUDIO_INCLUDE, default /usr/include) with their .pc files; with BH_SYSROOT only
+#           (no Mesa, Vulkan loader or X11 libraries: the sysroot has the X11 ones). The clang and lld come from
+#           i686-linux-gnu-clang on PATH, a script of the dev shell's form (`exec .../clang ... --ld-path=.../ld.lld`).
+#   BH_DEPS=DIR BH_SYSROOT=SYSROOT port/deps/build.sh src nonix sdl3 dxvk ffmpeg vkd3d licenses
+#
 # The 64-bit build attempt (docs/64bit.md 5, step 7): BH_ARCH=x86_64 (default i686) builds the same libraries from
-# the same sources for x86_64 into build/deps64 (BH_DEPS sets another folder; not with BH_SYSROOT), with nixpkgs'
-# x86_64 Mesa, Vulkan loader and X11 libraries (nix/linux-deps.nix's arch). Its compilers, D/bin/x86_64-linux-gnu-clang
+# the same sources for x86_64 into build/deps64 (BH_DEPS sets another folder), with nixpkgs' x86_64 Mesa, Vulkan
+# loader and X11 libraries (nix/linux-deps.nix's arch). Its compilers, D/bin/x86_64-linux-gnu-clang
 # and -clang++, are written here: the clang and lld the dev shell's i686-linux-gnu-clang runs, with the headers, C
 # runtime, libgcc and libstdc++ of the shell's native compiler (cc, c++), as cmake/clang-linux-x86_64.cmake has them.
 #   BH_ARCH=x86_64 port/deps/build.sh
@@ -46,9 +63,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 A=${BH_ARCH:-i686}
 case $A in
 i686) D=${BH_DEPS:-$root/build/deps} ;;
-x86_64)
-    D=${BH_DEPS:-$root/build/deps64}
-    [ -z "$BH_SYSROOT" ] || { echo "port/deps/build.sh: BH_SYSROOT is for i686 only" >&2; exit 1; } ;;
+x86_64) D=${BH_DEPS:-$root/build/deps64} ;;
 *) echo "port/deps/build.sh: BH_ARCH is i686 or x86_64, not $A" >&2; exit 1 ;;
 esac
 bhcc=$A-linux-gnu-clang
@@ -62,6 +77,13 @@ dxvk_tag=v3.2.1
 dxvk_commit=83247ae03db742faee609d31619a86dcdbfe0a3e
 vkd3d_tag=vkd3d-2.1
 vkd3d_commit=fb7f9ff3c1f8d972ee6f1b8c6a92caf6c8ba1e10
+# The src step's tarballs (nixpkgs' versions, flake.lock), from their upstream releases.
+sdl3_version=3.4.16
+sdl3_url=https://github.com/libsdl-org/SDL/releases/download/release-$sdl3_version/SDL3-$sdl3_version.tar.gz
+sdl3_sha256=7322236cd12090c3eb40b9728be4d49c76f66ad17d04369584d4ecad5cf77c68
+ffmpeg_version=9.0.1
+ffmpeg_url=https://ffmpeg.org/releases/ffmpeg-$ffmpeg_version.tar.xz
+ffmpeg_sha256=cf38e0e28c7e5605942c4a77755349b0145804a397af37eb1fb4c77cb237f635
 
 step_nix() {
     [ -e "$D/nix/bison" ] && return
@@ -75,23 +97,25 @@ step_nix() {
 }
 
 # The release compilers (BH_SYSROOT): the dev shell's clang and lld, taken from its i686-linux-gnu-clang, against
-# the sysroot.
+# the sysroot (i686, or with BH_ARCH=x86_64 the amd64 sysroot's x86_64).
 release_compilers() {
+    case $(command -v $bhcc) in "$D/bin/"*) return ;; esac
     dev=$(command -v i686-linux-gnu-clang)
-    case $dev in "$D/bin/"*) return ;; esac
     clang=$(sed -n 's/^exec \([^ ]*\/clang\) .*/\1/p' "$dev")
     lld=$(sed -n 's/.*--ld-path=\([^ ]*\).*/\1/p' "$dev")
-    [ -x "$clang" ] && [ -x "$lld" ] && [ -e "$S/usr/lib/i386-linux-gnu/libc.so" ] ||
+    multiarch=i386-linux-gnu loader=/lib/ld-linux.so.2
+    [ "$A" = x86_64 ] && multiarch=x86_64-linux-gnu loader=/lib64/ld-linux-x86-64.so.2
+    [ -x "$clang" ] && [ -x "$lld" ] && [ -e "$S/usr/lib/$multiarch/libc.so" ] ||
         { echo "port/deps/build.sh: no clang, lld or sysroot ($dev, $S)" >&2; exit 1; }
     mkdir -p "$D/bin"
     # The tree's and the sysroot's paths out of the binaries (assert's __FILE__) and the debug information: the
     # tree's files as relative paths, the sysroot's as the system's (the last matching map wins).
-    flags="--target=i686-linux-gnu --sysroot=$S --ld-path=$lld -Qunused-arguments -static-libgcc \
-  -Wl,--exclude-libs,ALL -Wl,--build-id -Wl,--dynamic-linker=/lib/ld-linux.so.2 \
+    flags="--target=$A-linux-gnu --sysroot=$S --ld-path=$lld -Qunused-arguments -static-libgcc \
+  -Wl,--exclude-libs,ALL -Wl,--build-id -Wl,--dynamic-linker=$loader \
   -ffile-prefix-map=$root/= -ffile-prefix-map=$S="
-    printf '#!/bin/sh\nexec %s %s "$@"\n' "$clang" "$flags" > "$D/bin/i686-linux-gnu-clang"
-    printf '#!/bin/sh\nexec %s++ %s -static-libstdc++ "$@"\n' "$clang" "$flags" > "$D/bin/i686-linux-gnu-clang++"
-    chmod +x "$D/bin/i686-linux-gnu-clang" "$D/bin/i686-linux-gnu-clang++"
+    printf '#!/bin/sh\nexec %s %s "$@"\n' "$clang" "$flags" > "$D/bin/$bhcc"
+    printf '#!/bin/sh\nexec %s++ %s -static-libstdc++ "$@"\n' "$clang" "$flags" > "$D/bin/$bhcc++"
+    chmod +x "$D/bin/$bhcc" "$D/bin/$bhcc++"
     PATH=$D/bin:$PATH
 }
 
@@ -125,8 +149,11 @@ native64_compilers() {
 # The dev shell's i686 compilers for cmake and meson (with BH_SYSROOT, the release ones; with BH_ARCH=x86_64, the
 # x86_64 ones).
 toolchains() {
-    [ -n "$S" ] && release_compilers
-    [ "$A" = x86_64 ] && native64_compilers
+    if [ -n "$S" ]; then
+        release_compilers
+    elif [ "$A" = x86_64 ]; then
+        native64_compilers
+    fi
     cpu_family=x86
     [ "$A" = x86_64 ] && cpu_family=x86_64
     cat > "$D/$A-toolchain.cmake" <<EOF
@@ -163,6 +190,7 @@ step_sdl3() {
         x11=$S/usr
         x11inc=$S/usr/include
         x11lib=$S/usr/lib/i386-linux-gnu
+        [ "$A" = x86_64 ] && x11lib=$S/usr/lib/x86_64-linux-gnu
     fi
     audio=$D/nix/audio
     # The audio libraries are loaded at run time by soname: SDL's configure takes the soname from a library's
@@ -204,13 +232,82 @@ step_sdl3() {
     ninja -C "$D/sdl3-build" install
 }
 
-step_dxvk() {
-    [ -e "$D/dxvk/lib/libdxvk_d3d9.so" ] && return
+clone_dxvk() {
     if [ ! -d "$D/src/dxvk" ]; then
         git clone --depth 1 --branch "$dxvk_tag" --recurse-submodules --shallow-submodules \
             https://github.com/doitsujin/dxvk "$D/src/dxvk"
     fi
     test "$(git -C "$D/src/dxvk" rev-parse HEAD)" = "$dxvk_commit"
+}
+
+clone_vkd3d() {
+    if [ ! -d "$D/src/vkd3d" ]; then
+        git clone --depth 1 --branch "$vkd3d_tag" https://gitlab.winehq.org/wine/vkd3d.git "$D/src/vkd3d"
+    fi
+    test "$(git -C "$D/src/vkd3d" rev-parse HEAD)" = "$vkd3d_commit"
+}
+
+# D/src/NAME from the tarball URL, which must have the hash SHA256.
+tarball() { # URL SHA256 NAME
+    [ -d "$D/src/$3" ] && return
+    mkdir -p "$D/src"
+    curl -fsSL -o "$D/src/$3.part" "$1"
+    if ! echo "$2  $D/src/$3.part" | sha256sum -c --status -; then
+        rm -f "$D/src/$3.part"
+        echo "port/deps/build.sh: $1 is not the pinned file (sha256 differs)" >&2
+        exit 1
+    fi
+    tar -C "$D/src" -xf "$D/src/$3.part"
+    rm -f "$D/src/$3.part"
+    [ -d "$D/src/$3" ]
+}
+
+step_src() {
+    clone_dxvk
+    clone_vkd3d
+    tarball "$sdl3_url" "$sdl3_sha256" "SDL3-$sdl3_version"
+    tarball "$ffmpeg_url" "$ffmpeg_sha256" "ffmpeg-$ffmpeg_version"
+}
+
+# D/nix without Nix: links to the system's tools and D/src's sources, in the nix step's layout.
+step_nonix() {
+    [ -e "$D/nix/bison" ] && return
+    [ -n "$S" ] || { echo "port/deps/build.sh: the nonix step is for the release build (BH_SYSROOT)" >&2; exit 1; }
+    for d in "SDL3-$sdl3_version" "ffmpeg-$ffmpeg_version"; do
+        [ -d "$D/src/$d" ] || { echo "port/deps/build.sh: no $D/src/$d (the src step)" >&2; exit 1; }
+    done
+    perl -MJSON -e 1 || { echo "port/deps/build.sh: perl has no JSON module" >&2; exit 1; }
+    n=$D/nix.new
+    rm -rf "$n"
+    for t in meson:meson glslang:glslangValidator pkg-config:pkg-config bison:bison flex:flex perl:perl; do
+        dir=${t%%:*} tool=${t#*:}
+        path=$(command -v "$tool") || { echo "port/deps/build.sh: no $tool" >&2; exit 1; }
+        mkdir -p "$n/$dir/bin"
+        ln -s "$path" "$n/$dir/bin/$tool"
+    done
+    ln -s "../src/SDL3-$sdl3_version" "$n/sdl3-src"
+    ln -s "../src/ffmpeg-$ffmpeg_version" "$n/ffmpeg-src"
+    # The audio headers in a prefix of their own (as nix/linux-deps.nix's audio): never the system's include folder
+    # itself on the cross build's include path.
+    inc=${BH_AUDIO_INCLUDE:-/usr/include}
+    mkdir -p "$n/audio/include" "$n/audio/lib/pkgconfig"
+    for h in alsa pulse pipewire-0.3 spa-0.2; do
+        [ -d "$inc/$h" ] || { echo "port/deps/build.sh: no $inc/$h (the ALSA, PulseAudio and PipeWire headers)" >&2; exit 1; }
+        cp -a "$inc/$h" "$n/audio/include/"
+    done
+    for pc in alsa libpulse libpulse-simple libpipewire-0.3 libspa-0.2; do
+        f=$(pkg-config --variable=pcfiledir "$pc")/$pc.pc || { echo "port/deps/build.sh: no $pc.pc" >&2; exit 1; }
+        sed -e "s|^prefix=.*|prefix=$n/audio|" -e "s|^exec_prefix=.*|exec_prefix=\${prefix}|" \
+            -e "s|^libdir=.*|libdir=\${prefix}/lib|" -e "s|^includedir=.*|includedir=\${prefix}/include|" \
+            -e "s|$inc|\${prefix}/include|g" "$f" > "$n/audio/lib/pkgconfig/$pc.pc"
+    done
+    sed -i "s|$n|$D/nix|g" "$n"/audio/lib/pkgconfig/*.pc
+    mv "$n" "$D/nix"
+}
+
+step_dxvk() {
+    [ -e "$D/dxvk/lib/libdxvk_d3d9.so" ] && return
+    clone_dxvk
     patch=$root/port/deps/dxvk-pipeline-wait.patch
     git -C "$D/src/dxvk" apply -R --check "$patch" 2>/dev/null || git -C "$D/src/dxvk" apply "$patch"
     (
@@ -251,10 +348,7 @@ step_ffmpeg() {
 
 step_vkd3d() {
     [ -e "$D/vkd3d/lib/libvkd3d-shader.so" ] && return
-    if [ ! -d "$D/src/vkd3d" ]; then
-        git clone --depth 1 --branch "$vkd3d_tag" https://gitlab.winehq.org/wine/vkd3d.git "$D/src/vkd3d"
-    fi
-    test "$(git -C "$D/src/vkd3d" rev-parse HEAD)" = "$vkd3d_commit"
+    clone_vkd3d
     [ -d "$D/src/dxvk/include/spirv/include/spirv/unified1" ] || step_dxvk
     S=$D/src/vkd3d
     B=$D/vkd3d-build
@@ -321,6 +415,8 @@ step_licenses() {
 for s in $steps; do
     case $s in
     nix) step_nix ;;
+    src) step_src ;;
+    nonix) step_nonix ;;
     licenses | licences) step_licenses ;;
     sdl3 | dxvk | ffmpeg | vkd3d) toolchains; "step_$s" ;;
     *) echo "port/deps/build.sh: unknown step $s" >&2; exit 1 ;;

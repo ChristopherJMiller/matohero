@@ -14,6 +14,10 @@
 get_filename_component(_bh_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(BH_DEPS_DIR "${_bh_root}/build/deps-rel" CACHE PATH "The release build's libraries and compilers (port/deps/build.sh, BH_SYSROOT)")
 
+# The compiler checks' projects read this file again: they get BH_DEPS_DIR too (a -DBH_DEPS_DIR elsewhere than the
+# default: port/container/release.sh's).
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES BH_DEPS_DIR)
+
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR i686)
 

@@ -70,6 +70,32 @@ A decision changes only by a new decision: add the new one here with its date, a
 
 ## The port
 
+- **2026-12-29: the container's image builds on the engine's default network;** the host's network is opt-in:
+  `tools/bh image --host-network` (also on setup, build and package) or BH_HOST_NETWORK=1, which port/deps/sysroot.sh's
+  download container and port/package/distrotest.sh's image build take too. *Why:* `--network host` by default
+  would impose one machine's workaround (a Docker bridge without DNS) on everyone. It is for a machine whose
+  container network can't resolve deb.debian.org; the build itself always runs without network. *Status:* built
+  (easy1); `tools/bh image --dry-run` shows the command line; tested both ways. [linux.md](linux.md) 4.6.
+- **2026-12-29: Debian's clang 21.1.8 stays in the container build,** though it is not nixpkgs' build of the same
+  release: 6 of the game's 592 i686 objects and 7 of the x86_64 ones differ in code from the Nix release builds',
+  and the three reference replays play `IDENTICAL` on both container-built exes. *Status:* accepted.
+  [linux.md](linux.md) 4.6.
+- **2026-12-29: the container build is checked by hand before each release:** the image rebuilt without the cache,
+  both packages from a fresh clone, hub1 on each package's exe; nothing scheduled and nothing in
+  tools/verify_merge.py. The launcher's disc install needing python3 is fine (the package's README and the README
+  say so). *Status:* the command list is in [linux.md](linux.md) 4.6.
+- **2026-12-28: the player's package builds without Nix,** and has an x86_64 twin. One unit (easy1) makes: a
+  pinned container build of the release package (port/container/Containerfile: Podman or Docker; its base images
+  pinned by digest, its Debian packages by snapshot.debian.org's date, clang 21.1.8 from Debian's own archive, the
+  libraries' sources checked by hash or commit); `tools/bh` (Python's standard library only: doctor, setup, build,
+  package, image), which drives the existing scripts through Nix if it is installed, else the container, else the
+  system's own tools (best effort); the launcher taking a disc image as well as a game folder (the game's data
+  only: no program, nothing of the copy protection); and an x86_64 player package beside the i686 one, with
+  64-bit libraries only, tested on clean Debian, Ubuntu and Fedora. *Why:* a player shouldn't need Nix (or 32-bit
+  Vulkan) to build and play. Contributors stay on Nix: the gate, reccmp, syntax64 and the replays keep their pinned
+  tools, and `BH_TRY_X86_64` stays opt-in for the dev build (the x86_64 release toolchain turns it on for itself).
+  *Status:* built and tested (linux.md 4.5, 4.6); open: the x86_64 build draws Jaller dark grey (linux.md 4.5).
+  [README](../README.md#without-nix).
 - **2026-12-28: whose the VFX data mod's crash is** (step 14's lists that add Water1's level-loaded VFX cutscenes to
   bionicle.cfgc's), checked on both port builds and under Wine on the MSVC exe and the original, and fixed if it is
   ours. *Status:* the data's (s64q): the list is valid in form, but `MUZZ_BLUE_ELEC`'s scene, muzz_blue_elec.nup, is

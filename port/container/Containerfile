@@ -1,0 +1,60 @@
+# The release build's tools without Nix (docs/linux.md 4.6): an image with what the player's package needs and
+# nothing of the game. tools/bh builds it and runs port/container/release.sh in it, with the clone mounted:
+#
+#   docker build -t bh-build:1 -f port/container/Containerfile port      (or podman build)
+#
+# (with --network host where the engine's network has no DNS: tools/bh image --host-network)
+#
+# The context is port/ (port/deps/sysroot.sh, build.sh and the pinned package lists). Every input is pinned:
+# - debian:bullseye by digest: the sysroots' .debs (port/deps/sysroot.sh --download, i386 and amd64; bullseye is
+#   frozen at 11.11), checked against port/deps/sysroot-ARCH.txt when they are unpacked below.
+# - debian:trixie by digest, its packages from snapshot.debian.org at the image's own date (SNAPSHOT), so every
+#   version is fixed: clang, lld and LLVM 21.1.8 from trixie-backports (the dev shell's clang is 21.1.8), cmake,
+#   ninja, meson, glslang, pkg-config, make, bison, flex, perl with JSON, widl (mingw-w64-tools), git, curl,
+#   patchelf, binutils, xz, Python 3; the ALSA, PulseAudio and PipeWire headers (the nonix step copies them); and
+#   for `bh setup` (tools/extract_orig.py) 7-Zip, msitools and unar.
+# - the libraries' sources, port/deps/build.sh's src step: the DXVK and vkd3d clones (commits checked) and the SDL3
+#   and FFmpeg release tarballs (sha256 checked), in /opt/bh/src.
+FROM debian:bullseye@sha256:6f519a81440354a85eb592c5f32109ab80605f6b892455983a6f618bf87fabe9 AS debs
+COPY deps/sysroot.sh /bh/port/deps/sysroot.sh
+RUN sh /bh/port/deps/sysroot.sh --download /debs/i386 --arch i386 && \
+    sh /bh/port/deps/sysroot.sh --download /debs/amd64 --arch amd64
+
+FROM debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+ARG SNAPSHOT=20261218T000000Z
+ARG LLVM=1:21.1.8-3~bpo13+2
+RUN printf '%s\n' 'Types: deb' "URIs: http://snapshot.debian.org/archive/debian/$SNAPSHOT" \
+        'Suites: trixie trixie-updates trixie-backports' 'Components: main' \
+        'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' 'Check-Valid-Until: no' '' \
+        'Types: deb' "URIs: http://snapshot.debian.org/archive/debian-security/$SNAPSHOT" \
+        'Suites: trixie-security' 'Components: main' \
+        'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' 'Check-Valid-Until: no' \
+        > /etc/apt/sources.list.d/debian.sources && \
+    apt-get update -q && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+        clang-21=$LLVM lld-21=$LLVM llvm-21=$LLVM \
+        cmake ninja-build meson glslang-tools pkg-config make bison flex perl libjson-perl mingw-w64-tools \
+        git curl ca-certificates patchelf binutils xz-utils python3 \
+        libasound2-dev libpulse-dev libpipewire-0.3-dev \
+        7zip p7zip-full msitools unar && \
+    dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' > /opt-packages.txt && \
+    apt-get clean && find /var/lib/apt/lists -type f -delete
+# i686-linux-gnu-clang in the dev shell's form (build.sh takes clang and lld from it), cc and gcc as clang (FFmpeg's
+# configure checks the build machine's compiler, gcc by default; it builds nothing with it), widl by its plain name.
+RUN printf '#!/bin/sh\nexec /usr/lib/llvm-21/bin/clang --ld-path=/usr/lib/llvm-21/bin/ld.lld "$@"\n' \
+        > /usr/local/bin/i686-linux-gnu-clang && chmod +x /usr/local/bin/i686-linux-gnu-clang && \
+    ln -s /usr/lib/llvm-21/bin/clang /usr/local/bin/cc && ln -s /usr/lib/llvm-21/bin/clang /usr/local/bin/gcc && \
+    ln -s /usr/bin/x86_64-w64-mingw32-widl /usr/local/bin/widl && \
+    7z i > /dev/null && msiextract --version > /dev/null && command -v unar msiinfo > /dev/null
+ENV PATH=/usr/lib/llvm-21/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+COPY deps/sysroot.sh deps/sysroot-i386.txt deps/sysroot-amd64.txt deps/build.sh /opt/bh/port/deps/
+COPY --from=debs /debs /opt/bh/debs
+RUN sh /opt/bh/port/deps/sysroot.sh --from-debs /opt/bh/debs/i386 --arch i386 /opt/bh/sysroot/debian11-i386 && \
+    sh /opt/bh/port/deps/sysroot.sh --from-debs /opt/bh/debs/amd64 --arch amd64 /opt/bh/sysroot/debian11-amd64 && \
+    find /opt/bh/debs -type f -delete
+# The sources, writable by the user the build runs as (build.sh applies DXVK's patch in the container's layer).
+RUN BH_DEPS=/opt/bh sh /opt/bh/port/deps/build.sh src && chmod -R a+rwX /opt/bh/src && \
+    git config --system --add safe.directory '*' && \
+    mv /opt-packages.txt /opt/bh/PACKAGES.txt
+LABEL org.opencontainers.image.title="bh-build" \
+      org.opencontainers.image.description="BIONICLE Heroes source port: the release build's tools (port/container)"

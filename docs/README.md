@@ -14,7 +14,7 @@ tree the work was done in, not part of the repository; the results that matter a
 | Doc | What is in it |
 |---|---|
 | [running.md](running.md) | Running the game under Wine and natively, headless: `tools/rungame`, `tools/playgame` (both builds), the video settings, the smoke routes, the x86_64 title check (`tools/title_linux.py`), replays, plugins in the game, the test aids (`BH_TEST_CHEATS`) and `playgame --level` (straight into a level), the hook DLL, known issues |
-| [linux.md](linux.md) | The Linux platform layer: its plan and decisions, what each stage met and fixed, the build, the release build, testing |
+| [linux.md](linux.md) | The Linux platform layer: its plan and decisions, what each stage met and fixed, the build, the release build (i686 and x86_64 packages), the build without Nix (`tools/bh`, the container: 4.6), the launcher's install from a disc image, testing |
 | [clang.md](clang.md) | The clang-cl Windows build: flags, the standalone exe's build-time pieces, source changes, known differences from the MSVC build |
 | [replay.md](replay.md) | The replay harness: recording, replaying, the state line, results across the builds |
 | [release.md](release.md) | The Linux release package: its files, their licences, the sources a release must offer, open questions |

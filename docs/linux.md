@@ -2074,6 +2074,39 @@ ninja -C build-linux-rel -j2
 port/package/package.sh --release                          # build/package-rel/
 ```
 
+**The x86_64 package** (easy1) is the same source built for x86_64 (docs/64bit.md: the 64-bit build plays the
+reference replays `IDENTICAL`), against Debian 11's amd64 sysroot, with only 64-bit libraries in it, so a system
+needs no 32-bit libraries for it:
+
+```sh
+port/deps/sysroot.sh --arch amd64                          # build/sysroot/debian11-amd64 (79 MB)
+BH_ARCH=x86_64 BH_DEPS=build/deps64-rel BH_SYSROOT=build/sysroot/debian11-amd64 port/deps/build.sh
+cmake -S . -B build-linux64-rel -G Ninja --toolchain cmake/clang-linux-x86_64-release.cmake
+ninja -C build-linux64-rel -j2
+port/package/package.sh --release --arch x86_64            # build/package-rel/bionicle-heroes-linux-x86_64/
+```
+
+The toolchain file sets `BH_TRY_X86_64` for its own build (the dev build's x86_64 attempt stays opt-in), build.sh
+writes x86_64-linux-gnu-clang(++) with `/lib64/ld-linux-x86-64.so.2`, and package.sh `--arch x86_64` takes
+build-linux64-rel and build/deps64-rel and sets that loader. sysroot.sh's lists are pinned in the tree
+(port/deps/sysroot-i386.txt, sysroot-amd64.txt: package, version, architecture, .deb sha256); a sysroot whose
+PACKAGES.txt differs is refused. The x86_64 package is 16 MB (4.7 MB as .tar.xz), its highest GLIBC_ 2.30, as
+i686's.
+
+**From a disc image** (easy1): the launcher takes the PC disc's image as well as a game folder
+(`bionicle-heroes /path/to/disc.iso`). The package's install-disc.py (Python's standard library only) reads the
+image (an .iso with 2048-byte sectors, a raw MODE1/2352 .bin or its .cue, or a .zip holding one), its ISO 9660
+file system (the disc's 8.3 names), the installer's database (BIONICLE.MSI: its File, Component, Directory, Media
+and MsiFileHash tables) and Main.cab (MSZIP, inflated with zlib and the 32 KB window carried between blocks), and
+writes what the port reads where an install puts it, into `$XDG_DATA_HOME/bionicle-heroes/game` (BH_GAME_DIR from
+then on): bionicle.dat, Audio/*.ogg (170; the port decodes them itself, so the installer's conversion to .wgt is
+not needed), Movies/*.bik (4) and nuconfig.txt (the same file in every language's folder), 176 files, 1,030 MB,
+each checked against the File table's size and MsiFileHash's MD5. Nothing else is taken: no program, no DLL,
+nothing of the copy protection. It writes DEST.partial and renames it when complete, and checks the free space
+first. Tested on the "No DRM" .iso (3.8 s here) and on a MODE1/2352 .bin, its .cue and a .zip of each made from
+it (no other image of the disc was at hand): the same 176 files, byte for byte those of the main tree's
+orig/game; and through the launcher in clean containers (the table below).
+
 - **Sysroot** (port/deps/sysroot.sh): 25 Debian 11 packages, i386, from deb.debian.org's bullseye suite (11.11)
   through `apt-get download` in a debian:bullseye container pinned by digest, unpacked into
   build/sysroot/debian11-i386 with absolute symlinks made relative, their versions and .deb hashes in its
@@ -2163,6 +2196,31 @@ hardware, were not tried). openSUSE Leap 15.6 was looked at for a glibc 2.31 sys
 glibc 2.38 and no 32-bit lavapipe. Without a usable driver DXVK throws out of `Direct3DCreate9` and the game
 aborts with no message of its own; the launcher now prints one when DXVK's log says so.
 
+**Both packages on other distributions** (easy1): the container-built packages (4.6), i686 and x86_64, in
+distrotest.sh's containers as above, now also Fedora 45 (fedora:45, pinned by digest, dnf) and an x86_64 variant
+of each image (DIST-x86_64: the 64-bit libraries only, no i386 architecture); every image also has python3, for
+the launcher's install from a disc image. Each run is the launcher's own, driven from the title to the hub with a
+screenshot before each key (smoke.py's screen recognition on the game's 640x480 window; Escape on the save
+screen, Up for Yes, Return): the movies, title, main menu, New Game, the save screen's Escape, Yes, the hub.
+
+| Distribution | glibc | Mesa (lavapipe) | i686 package | x86_64 package |
+|---|---|---|---|---|
+| Debian 12 | 2.36 | 22.3.6 | refused (`shaderSampledImageArrayDynamicIndexing`), the launcher says "no usable 32-bit Vulkan 1.3 driver" | the same, "64-bit" |
+| Debian 13 | 2.41 | 25.0.7 | the hub | the hub (Jaller dark grey: below) |
+| Ubuntu 24.04 | 2.39 | 25.2.8 | the hub, installed from the "No DRM" .iso by the launcher (176 files) | the hub |
+| Fedora 45 | 2.44 | 26.3.2 | the hub | the hub, installed from the "No DRM" .iso by the launcher |
+
+What Fedora 45 needed for the i686 package: glibc.i686, vulkan-loader.i686, mesa-vulkan-drivers.i686 (26.3.2),
+libX11.i686, libXext.i686, libXi.i686 and what dnf brought with them, 30 i686 packages; for the x86_64 package the
+same without .i686 (on Debian and Ubuntu: libc6, libvulkan1, mesa-vulkan-drivers, libx11-6, libxext6, libxi6).
+The Nix-built x86_64 package (build/package-rel/bionicle-heroes-linux-x86_64, 4.5's commands through `tools/bh
+package --arch x86_64 --via nix`) the same way: the hub on Debian 13 and on Fedora 45.
+
+**Jaller is dark grey in the x86_64 packages**, where i686 draws him red: in every x86_64 run above (both
+packages, Nix-built and container-built), and as the x86_64 dev build draws him in its smoke runs (the hub's
+checkpoint 02 of 2026-12-28, beside the reference); the smoke route's checks pass it. It is the x86_64 build's,
+not the release build's; not looked into here.
+
 **The whole smoke route on the release build**: tools/smoke_linux.py passes 18/18 with the release exe on this
 machine (a copy given the store's loader with patchelf, its libraries build/deps-rel through its run path, the
 store's lavapipe, as playgame runs the dev build: build/scratch/rel1/relrun/bin/bionicle beside a build/deps link
@@ -2176,6 +2234,109 @@ afterwards. savegame.bin is a field stream (1.6, 2.7), so no layout differs. The
 original under Wine, needs a save in the Wine prefix's save folder, which must hold only nuconfig.txt: it would
 take a prefix of its own (WINEPREFIX in a scratch folder, the original installed or run/game copied into it,
 the Linux savegame_0 copied into its `AppData/Local/EIDOS/BIONICLE Heroes/`), under the game lock; not done.
+
+### 4.6 Without Nix: the container build (easy1)
+
+A player builds the release package without Nix: `tools/bh package [--arch x86_64]` (README, "Without Nix")
+builds a container image from port/container/Containerfile once (Podman or Docker) and runs
+port/container/release.sh in it, the clone mounted at /src and build-release/ at /out, without network, as the
+caller's user. release.sh runs the same scripts as 4.5 (`build.sh`, the release toolchain file, `package.sh
+--release`) into build-release/: deps-ARCH, cmake-ARCH, package/bionicle-heroes-linux-ARCH (and .tar.xz, .debug).
+`tools/bh build linux` stops before the package; `tools/bh setup DISC` runs tools/extract_orig.py (in the image if
+the system lacks 7z, msiextract or unar); `tools/bh doctor` says what each way of building needs and lacks, with
+the package names of Debian and Ubuntu, Fedora and Arch. With Nix installed bh uses the dev shell (4.5's
+commands); with neither Nix nor a container engine it runs release.sh with the system's own tools, best effort.
+
+**The image** (2.2 GB on disk; its package list in /opt/bh/PACKAGES.txt):
+
+- debian:trixie, pinned by digest, its packages from snapshot.debian.org at the image's own date (20261218T000000Z)
+  through the apt sources and `Check-Valid-Until: no`, so every version is fixed: **clang, lld and LLVM 21.1.8**
+  (`1:21.1.8-3~bpo13+2`, trixie-backports), cmake 3.31.6, ninja 1.12.1, meson 1.7.0, glslang 15.1.0, pkg-config,
+  bison, flex, perl with JSON (FFmpeg and vkd3d's build), widl (mingw-w64-tools; Wine 9.8's), patchelf 0.18.0,
+  binutils, Python 3.13 (tools/blobs.py, extract_orig.py), 7-Zip, msitools and unar (extract_orig.py's), and the
+  ALSA, PulseAudio and PipeWire headers SDL3 is built against (1.2.14, 17.0, 1.4.2).
+- The sysroots (4.5), from a debian:bullseye stage pinned by digest (`sysroot.sh --download`; bullseye is frozen
+  at 11.11), checked against the pinned lists when they are unpacked into /opt/bh/sysroot.
+- The libraries' sources (`build.sh src`): DXVK and vkd3d cloned at build.sh's tags and checked at its commits
+  (as for the dev build), SDL3 3.4.16 and FFmpeg 9.0.1 from their upstream release tarballs (GitHub's release
+  asset, ffmpeg.org) checked by sha256: the versions nixpkgs pins in flake.lock. Compared with the store's
+  sources (`diff -r`): the same files but for the tarballs' generated ones (SDL's SDL_revision.h and
+  REVISION.txt, FFmpeg's VERSION) and the git files (.github, .gitignore) the store's copy has.
+- `build.sh nonix` makes D/nix as the dev build's nix build would (D/nix/TOOL/bin links to the system's
+  meson, glslang, pkg-config, bison, flex and perl; sdl3-src and ffmpeg-src; the audio headers and their .pc
+  files), so the rest of build.sh is unchanged.
+
+**Why clang 21.1.8 from Debian:** the dev shell's is clang 21.1.8 (nixpkgs' llvmPackages_21), and the same
+release from an official source with signed archive metadata and a fixed date (snapshot.debian.org) keeps the
+container's output closest to the Nix build's; trixie's own clang is 19, and apt.llvm.org's packages aren't kept
+by snapshot.debian.org. **It is not the same compiler** (accepted, 2026-12-29: decisions.md): Debian's build of
+LLVM (its patches and options) isn't nixpkgs', and 6 of the game's 592 i686 objects differ in code from the Nix
+release build's (creature.cpp, GuiGame.cpp, pickup.cpp, main.cpp's MainProcessFrame, debris.c's
+DebFreeChunksInstantly: the same instructions in another order or another choice, `setne`/`sete`, `cmovne`), and
+replay.c by its compiler string; on x86_64, 7 of 592 (the same five and ContactBoxBox.cpp, and replay.c's string)
+against the Nix x86_64 release build's. libavutil's code is the same, SDL3 differs by the
+audio headers and SDL_REVISION, DXVK and vkd3d by the container's paths in their strings (/opt/bh/src, /out).
+The three reference replays play `IDENTICAL` on the container's i686 exe (hub1 9,142 frames, pad1 5,859, whub2
+21,870) and on its x86_64 exe (the same three, the same counts), and tools/smoke_linux.py passes 18 of 18 on the
+i686 exe (colour distances 0.004-0.060), so the difference doesn't show in play. (Both run as 4.5's release exe
+was: a copy given the store's loader with patchelf and the package's lib/ as its run path.)
+
+**Measured** (two jobs, with four other builds running): the image from scratch 2 min 35 s with the base
+images already pulled, about 0.4 GB downloaded (the two base images about 100 MB, trixie's packages 238 MB, the
+sysroots' .debs and indexes about 50 MB, the sources 37 MB); then `tools/bh package` on a fresh clone 3 min 46 s
+for i686 and as long for x86_64 (most of it the four libraries), about 6.5 minutes from nothing to the
+first package. **It reproduces:** the two builds of each package (the working tree's and the fresh clone's) are
+the same, file for file, with the same .debug (the container's paths are the same each time); only the .tar.xz
+differs, by the files' times. Through Nix (`tools/bh package --arch x86_64 --via nix`, which builds the x86_64
+libraries too) 5 min 26 s; with the system's own tools (`--via native`, tried in a Debian 13 container with the
+image's packages, the sysroot's .debs downloaded and checked by bh, the sources cloned and downloaded by build.sh)
+3 min 54 s: a package of the same size and glibc table, not byte for byte the container's, since its build
+paths differ and so does the layout (not played).
+
+**Keeping it working:** everything the image takes is pinned, so it rots only where a source goes away or
+changes: snapshot.debian.org and Debian's archive (bullseye moves to archive.debian.org one day: tools/bh's own
+download of the .debs already falls back to it and to snapshot.debian.org, sysroot.sh's apt line would need the
+same change), the two base images' digests (a registry that stops serving an old digest breaks the build: then
+the pin moves to the tag's current one), GitHub, GitLab (WineHQ) and ffmpeg.org for the sources. A failed download
+or a changed hash fails the build at once, which is the signal to move a pin.
+
+**The check before each release** (by hand, 2026-12-29: decisions.md; nothing scheduled, not in
+tools/verify_merge.py), about 20 minutes, in the dev shell on a machine with the game's data (run/game) for the
+replays, as the game runs (headless, PLAYGAME_OWNER set):
+
+```sh
+C=build/scratch/NAME/clone; P=$C/build-release/package
+git clone . $C && ln -s "$PWD/orig" $C/orig
+(cd $C && tools/bh image --rebuild &&                      # every download again, no cache
+    tools/bh package --via container && tools/bh package --via container --arch x86_64)
+# each package's exe as the development tree runs it (as 4.5's relrun): a copy with the dev build's loader and the
+# package's lib/ as its run path, beside a link to the dev libraries (playgame takes build/deps, or build/deps64
+# for an exe in a folder named build-linux64; build-linux and build-linux64 must be built, for their loaders)
+R=build/scratch/NAME/r32; mkdir -p $R/bin $R/build; ln -sfn "$PWD/build/deps" $R/build/deps
+cp $P/bionicle-heroes-linux-i686/bionicle $R/bin/ && chmod u+w $R/bin/bionicle
+patchelf --set-interpreter "$(patchelf --print-interpreter build-linux/bionicle)" \
+    --set-rpath "$PWD/$P/bionicle-heroes-linux-i686/lib" $R/bin/bionicle
+tools/replay.py play --linux --run --exe $R/bin/bionicle --work $R/work tests/replays/hub1.bhr.xz
+R=build/scratch/NAME/r64; mkdir -p $R/build-linux64 $R/build; ln -sfn "$PWD/build/deps64" $R/build/deps64
+cp $P/bionicle-heroes-linux-x86_64/bionicle $R/build-linux64/ && chmod u+w $R/build-linux64/bionicle
+patchelf --set-interpreter "$(patchelf --print-interpreter build-linux64/bionicle)" \
+    --set-rpath "$PWD/$P/bionicle-heroes-linux-x86_64/lib" $R/build-linux64/bionicle
+tools/replay.py play --linux --run --exe $R/build-linux64/bionicle --work $R/work tests/replays/hub1.bhr.xz
+```
+
+Each replay must end `IDENTICAL`; add `--host-network` to the bh commands where the engine's network has no DNS
+(below). Remove the images afterwards (`tools/bh image --remove`). Run as written for i686 on 2026-12-29 (with
+`--host-network`, the image just rebuilt): the package in 3 min 37 s, the same files and .debug as the first
+image's, and hub1 `IDENTICAL` on its exe.
+
+**The host's network, opt-in** (2026-12-29: decisions.md): the image builds on the engine's default network.
+Where that network has no DNS (the image build stops at the sysroot step with "Temporary failure resolving
+'deb.debian.org'" and "Unable to locate package"; bh then suggests the flag), `tools/bh image --host-network` (or
+`--host-network` on setup, build or package, or BH_HOST_NETWORK=1 in the environment) builds it on the host's
+network; port/deps/sysroot.sh's download container and port/package/distrotest.sh's image build take
+BH_HOST_NETWORK=1 the same way. `tools/bh image --dry-run` prints the engine's command line without running it.
+The build itself always runs with `--network none`. Tested both ways on a machine whose default network has no DNS:
+the image build without the flag fails as described, and with it builds (the same image).
 
 ## 5. Testing on Linux
 

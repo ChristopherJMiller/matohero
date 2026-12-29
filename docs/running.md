@@ -682,17 +682,25 @@ otherwise.
 The release build needs glibc 2.31 at most (docs/linux.md 4.5; its licences: docs/release.md):
 
 ```sh
-port/deps/sysroot.sh                                       # build/sysroot/debian11-i386 (Docker)
+port/deps/sysroot.sh                                       # build/sysroot/debian11-i386 (Docker; BH_HOST_NETWORK=1: host network)
 BH_DEPS=build/deps-rel BH_SYSROOT=build/sysroot/debian11-i386 port/deps/build.sh
 cmake -S . -B build-linux-rel -G Ninja --toolchain cmake/clang-linux-i686-release.cmake
 ninja -C build-linux-rel -j2
 port/package/package.sh --release                          # build/package-rel/; fails above glibc 2.31
 ```
 
+The x86_64 package: `port/deps/sysroot.sh --arch amd64`, `BH_ARCH=x86_64 BH_DEPS=build/deps64-rel
+BH_SYSROOT=build/sysroot/debian11-amd64 port/deps/build.sh`, `cmake/clang-linux-x86_64-release.cmake` into
+build-linux64-rel, `port/package/package.sh --release --arch x86_64`. Without Nix, `tools/bh package [--arch
+x86_64]` makes either in a container (docs/linux.md 4.6).
+
 `port/package/distrotest.sh` runs a package on another distribution in Docker (no network, the
-distribution's own i386 libraries, a private Xvfb from the store, the game folder read only, a scratch
-HOME): `image DIST` once (debian11, debian12, debian13, ubuntu2404), then `start DIST PKG GAME OUT`, `shot DIST
-NAME` (OUT/NAME.png), `key DIST KEY`, `stop DIST`. The game runs windowed with SDL's dummy audio and
+distribution's own libraries of the package's architecture, a private Xvfb from the store, the game folder read
+only, a scratch HOME): `image DIST` once (debian11, debian12, debian13, ubuntu2404, fedora45 for the i686 package;
+the same with `-x86_64`, debian13-x86_64 and so on, for the x86_64 one; on Docker's default network, or with
+BH_HOST_NETWORK=1 the host's, where the default one has no DNS, as for sysroot.sh), then `start DIST PKG GAME OUT` (GAME a game
+folder, or a disc image: the launcher installs from it), `shot DIST NAME` (OUT/NAME.png), `key DIST KEY`, `stop
+DIST`. The game runs windowed with SDL's dummy audio and
 lavapipe, its window in the 1024x768 screen's top left corner. From the title: Return
 (main menu), Return (New Game: the save screen), Escape (the cancel prompt), Up (Yes: the chosen item
 blinks), Return (the hub). OUT is the container's HOME, so saves made there stay in OUT; a save copied into

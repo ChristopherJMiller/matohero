@@ -48,7 +48,7 @@ published.
 
 Everything is built and run in the project's Nix dev shell: install [Nix](https://nixos.org/download/) with
 flakes, then run `nix develop` (or `direnv allow`) in the repository. It brings the compilers, Wine, Python
-and the tools below.
+and the tools below. To build only the Linux package, Nix isn't needed: see [Without Nix](#without-nix).
 
 From your own disc or disc image (the retail disc as a .bin/.cue in a .zip, a .bin or .iso, or the "No
 DRM" .iso):
@@ -61,7 +61,7 @@ This fills `orig/` (ignored by git): `orig/Bionicle.exe`, the reference executab
 and `orig/game/`, the installed game (data, movies, music, DLLs). Then `tools/rungame setup` copies the game
 into `run/game` and finishes the install as the installer would (the music conversion, the controller
 settings). An existing install of the game works as a game folder too: the Linux launcher takes its folder,
-and the Windows exe goes into it.
+and the Windows exe goes into it. The Linux launcher also takes the disc image itself (below).
 
 ## Build and run
 
@@ -104,11 +104,52 @@ Give the launcher your game folder the first time (it remembers it):
 build/package-rel/bionicle-heroes-linux-i686/bionicle-heroes "/path/to/BIONICLE Heroes"
 ```
 
+Or give it the PC disc's image (the .iso, a raw .bin or its .cue, or a .zip of one): it copies the game's data
+(bionicle.dat, Audio, Movies, nuconfig.txt; about 1 GB, no program) into `~/.local/share/bionicle-heroes/game` once,
+checked against the installer's sizes and MD5s, and plays from there. That needs `python3`.
+
+```sh
+build/package-rel/bionicle-heroes-linux-i686/bionicle-heroes /path/to/disc.iso
+```
+
 It needs, in 32-bit versions: glibc 2.31 or later, the Vulkan loader with a **32-bit Vulkan 1.3 driver**
 (NVIDIA's, Mesa's radv or anv, or Mesa 25's lavapipe; Debian 11 and 12 and Ubuntu 20.04 have none that
 DXVK accepts), libX11, libXext and libXi, and PipeWire, PulseAudio or ALSA for sound. A 64-bit system with
 Steam installed usually has them. The package's README has the details; `BH_WINDOWED=1` gives a window
 instead of full screen.
+
+**The x86_64 package** is the same game built for 64-bit (docs/64bit.md), with 64-bit libraries only: it needs the
+64-bit Vulkan driver and libraries a desktop system has anyway, no 32-bit ones. Its sysroot is Debian 11's amd64
+one:
+
+```sh
+port/deps/sysroot.sh --arch amd64                          # build/sysroot/debian11-amd64
+BH_ARCH=x86_64 BH_DEPS=build/deps64-rel BH_SYSROOT=build/sysroot/debian11-amd64 port/deps/build.sh
+cmake -S . -B build-linux64-rel -G Ninja --toolchain cmake/clang-linux-x86_64-release.cmake
+ninja -C build-linux64-rel
+port/package/package.sh --release --arch x86_64           # build/package-rel/bionicle-heroes-linux-x86_64/
+```
+
+### Without Nix
+
+The player's package can be built without Nix, in a container, by `tools/bh` (Python 3, nothing else). Install
+**Podman** (or Docker) and **Python 3**, clone the repository, then:
+
+```sh
+tools/bh doctor                       # what is installed and what is missing, with package names
+tools/bh setup path/to/your-disc.iso  # orig/ from your disc (tools/extract_orig.py; in the container if need be)
+tools/bh package                      # build-release/package/bionicle-heroes-linux-i686/ and its .tar.xz
+tools/bh package --arch x86_64        # build-release/package/bionicle-heroes-linux-x86_64/
+build-release/package/bionicle-heroes-linux-x86_64/bionicle-heroes path/to/your-disc.iso   # needs python3
+```
+
+The first `bh package` builds the container image (port/container/Containerfile: Debian 13 with clang 21.1.8 from
+its backports, every package and source pinned; about 0.4 GB to download, 2.2 GB on disk) and then the package in
+it, without network (docs/linux.md 4.6 has the times). If the image build stops with "Temporary failure resolving
+'deb.debian.org'", the container engine's network has no DNS on that machine: add `--host-network` (or set
+`BH_HOST_NETWORK=1`) to build the image on the host's network. With Nix installed, `tools/bh` uses the dev shell instead (as
+above); with neither Nix nor a container engine, it tries this system's own tools (best effort: `tools/bh doctor`
+lists them). [docs/linux.md](docs/linux.md) 4.6 has the details.
 
 ### Windows: the clang-cl exe
 
@@ -223,11 +264,12 @@ not a claim that it fails. Everything marked as working was tested headless on L
 | Windows, matching MSVC exe (`build/Bionicle.exe`) | yes (MSVC 7.1 under Wine) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights, the Outro and the Credits (under Wine) | untested (runs muted in tests) | yes (intro, extras trailer) | untested | untested (tests never save under Wine) | no (compiled out) | no (compiled out) | the decompilation's reference build |
 | Windows, clang-cl exe (`build-clang/Bionicle.exe`) | yes (CMake, Ninja) | yes, under Wine (smoke route 18/18) | hub, shop, Piraka Bluff fights (under Wine) | untested | yes (boot to the title) | untested | untested | yes, v2 (under Wine) | yes | runs under Wine; Windows itself untested |
 | Linux i686, development build (`build-linux/bionicle`) | yes (dev shell) | yes (smoke route 18/18) | hub, shop, Piraka Bluff fights, the Outro and the Credits | yes (compared with the original under Wine, sample by sample) | yes (logo, intro, trailer; FFmpeg) | virtual pads only: XInput and DirectInput paths, hot plug | yes (written and loaded; the original's save loads) | yes, v2 | yes (identical to the clang-cl exe on every frame) | works; needs the dev shell's glibc |
-| Linux i686, release package (glibc 2.31+, a 32-bit Vulkan 1.3 driver) | yes (Debian 11 sysroot, Docker) | yes on Debian 13 and Ubuntu 24.04 (containers); Debian 11 and 12 lack a Vulkan 1.3 driver | title, menus, hub (containers); smoke route 18/18 on its exe | untested (silent driver in tests) | yes (logo, in a container) | untested | a save loads (container) | not built in | built in, untested | ready but unpublished: licence questions open |
-| Linux x86_64, build attempt (`build-linux64/bionicle`, `-DBH_TRY_X86_64=ON`) | yes (dev shell, opt-in; `BH_ARCH=x86_64 port/deps/build.sh`) | yes (smoke route 18/18) | hub, shop, Piraka Bluff and its fights (also the ASan build), the other 24 levels' openings (a short route each), the Outro and the Credits | untested (runs muted in tests) | yes (logo, intro, the attract loop's movie) | untested | yes (byte-identical to i686's; each build loads the other's) | yes, v2 (with `-DBH_PLUGINS=ON`; the examples built for x86_64; the plugin replay test on hub1) | hub1, whub2 and pad1 identical to i686 | in progress: [docs/64bit.md](docs/64bit.md) 5, step 16 |
+| Linux i686, release package (glibc 2.31+, a 32-bit Vulkan 1.3 driver) | yes (Debian 11 sysroot: Nix and Docker, or `tools/bh package` without Nix) | yes on Debian 13, Ubuntu 24.04 and Fedora 45 (containers); Debian 11 and 12 lack a Vulkan 1.3 driver | title, menus, hub (containers; on Ubuntu 24.04 installed from the disc image by the launcher); smoke route 18/18 on its exe (Nix-built and container-built) | untested (silent driver in tests) | yes (logo, in a container) | untested | a save loads (container) | not built in | the three reference replays `IDENTICAL` (the container-built exe) | ready but unpublished: licence questions open |
+| Linux x86_64, release package (glibc 2.31+, a 64-bit Vulkan 1.3 driver) | yes (Debian 11 amd64 sysroot: Nix and Docker, or `tools/bh package --arch x86_64` without Nix) | yes on Debian 13, Ubuntu 24.04 and Fedora 45 (containers); Debian 12 lacks a Vulkan 1.3 driver | title, menus, hub (containers; on Fedora 45 installed from the disc image by the launcher); Jaller is drawn dark grey, not red (the x86_64 build's, docs/linux.md 4.5) | untested (silent driver in tests) | yes (logo, in a container) | untested | untested | not built in | the three reference replays `IDENTICAL` (the container-built exe) | ready but unpublished: licence questions open |
+| Linux x86_64, build attempt (`build-linux64/bionicle`, `-DBH_TRY_X86_64=ON`) | yes (dev shell, opt-in; `BH_ARCH=x86_64 port/deps/build.sh`) | yes (smoke route 18/18) | hub, shop, Piraka Bluff and its fights (also the ASan build), the other 24 levels' openings (a short route each), the Outro and the Credits; Jaller is drawn dark grey, not red (docs/linux.md 4.5) | untested (runs muted in tests) | yes (logo, intro, the attract loop's movie) | untested | yes (byte-identical to i686's; each build loads the other's) | yes, v2 (with `-DBH_PLUGINS=ON`; the examples built for x86_64; the plugin replay test on hub1) | hub1, whub2 and pad1 identical to i686 | in progress: [docs/64bit.md](docs/64bit.md) 5, step 16 |
 | macOS | no | | | | | | | | | not planned (no DXVK Direct3D 9 on macOS; a second renderer would be needed) |
 
-Sources: [running.md](docs/running.md), [linux.md](docs/linux.md) (sections 1.17, 1.18, 4.5, 7),
+Sources: [running.md](docs/running.md), [linux.md](docs/linux.md) (sections 1.17, 1.18, 4.5, 4.6, 7),
 [clang.md](docs/clang.md), [plugins.md](docs/plugins.md) (4.10-4.12), [replay.md](docs/replay.md),
 [release.md](docs/release.md).
 

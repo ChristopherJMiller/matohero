@@ -1,0 +1,483 @@
+#!/usr/bin/env python3
+"""tools/bh: the player's build without the dev environment (docs/linux.md 4.6, the README's "Without Nix").
+Python 3's standard library only, so it runs before anything else is installed. It drives the project's own
+scripts (tools/extract_orig.py, port/deps/sysroot.sh and build.sh, port/container/release.sh,
+port/package/package.sh) and replaces none of them.
+
+  tools/bh doctor
+      What is installed and what is missing for each way to build, with the package names for Debian and Ubuntu,
+      Fedora and Arch, and what the package needs to play.
+  tools/bh setup [--host-network] DISC...
+      tools/extract_orig.py DISC... (orig/Bionicle.exe and orig/game/ from your disc or its image): on this system
+      if it has 7z, msiextract and msiinfo (and unar for a .rar), else in the build container.
+  tools/bh build linux [--arch i686|x86_64] [--via nix|container|native] [--jobs N] [--host-network]
+      The release build (docs/linux.md 4.5): the libraries against Debian 11's glibc 2.31, then the game.
+  tools/bh package [--arch i686|x86_64] [--via nix|container|native] [--jobs N] [--host-network]
+      The same, then the player's package (a folder that runs where it is copied, and its .tar.xz); prints where.
+  tools/bh image [--rebuild | --remove] [--host-network] [--dry-run]
+      The build container's image (bh-build:HASH, from port/container/Containerfile): build it if it is missing,
+      build it again without the cache (--rebuild: the pinned downloads, again), or remove every bh-build image.
+      --dry-run prints the engine's command line and runs nothing.
+
+--via: nix if Nix is installed (the dev shell, as docs/linux.md 4.5: build/deps-rel, build-linux-rel,
+build/package-rel/; x86_64 build/deps64-rel, build-linux64-rel), else container if Podman or Docker is (the image,
+then port/container/release.sh in it, without network: build-release/), else native: release.sh with this
+system's own tools, best effort, if `bh doctor` finds them all (also build-release/). The sysroot (Debian 11's
+glibc 2.31) comes from port/deps/sysroot.sh with Docker, or else is downloaded here from Debian's archive, each
+.deb checked against port/deps/sysroot-ARCH.txt. All three need orig/Bionicle.exe (bh setup).
+
+--host-network (or BH_HOST_NETWORK=1 in the environment): the image is built, and port/deps/sysroot.sh's download
+container runs, on the host's network instead of the engine's default one. Only for a machine whose container
+network has no DNS (an image build that fails to resolve deb.debian.org or snapshot.debian.org). The build itself
+always runs without network.
+"""
+import argparse
+import hashlib
+import lzma
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "build-release"
+IMAGE = "bh-build"
+DEBIAN = ["http://deb.debian.org/debian", "http://archive.debian.org/debian",
+          "http://snapshot.debian.org/archive/debian/20261218T000000Z"]
+
+
+def die(msg, code=1):
+    print(f"bh: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def say(msg):
+    print(f"bh: {msg}", flush=True)
+
+
+def run(cmd, **kw):
+    print("+ " + " ".join(str(c) for c in cmd), flush=True)
+    r = subprocess.run([str(c) for c in cmd], **kw)
+    if r.returncode:
+        die(f"{Path(str(cmd[0])).name} failed (status {r.returncode})", r.returncode)
+    return r
+
+
+# --- What each build needs: (name, how to check, Debian/Ubuntu, Fedora, Arch package).
+
+def have(tool):
+    return shutil.which(tool) is not None
+
+
+def version(cmd, pattern):
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(pattern, out)
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def cmake_ok():
+    v = version(["cmake", "--version"], r"version (\d+)\.(\d+)")
+    return v is not None and v >= (3, 25)
+
+
+def perl_json():
+    return have("perl") and subprocess.run(["perl", "-MJSON", "-e", "1"], capture_output=True).returncode == 0
+
+
+def headers(*names):
+    # where port/deps/build.sh's nonix step takes them from (BH_AUDIO_INCLUDE, default /usr/include)
+    return lambda: all((Path(os.environ.get("BH_AUDIO_INCLUDE", "/usr/include")) / n).is_dir() for n in names)
+
+
+def engine_runs(e):
+    return have(e) and subprocess.run([e, "info"], capture_output=True, timeout=60).returncode == 0
+
+
+NATIVE = [
+    ("clang", lambda: have("clang"), "clang", "clang", "clang"),
+    ("ld.lld", lambda: have("ld.lld"), "lld", "lld", "lld"),
+    ("llvm-ar, llvm-nm, llvm-ranlib, llvm-strip, llvm-objcopy",
+     lambda: all(have(t) for t in ("llvm-ar", "llvm-nm", "llvm-ranlib", "llvm-strip", "llvm-objcopy")),
+     "llvm", "llvm", "llvm"),
+    ("cmake 3.25 or later", cmake_ok, "cmake", "cmake", "cmake"),
+    ("ninja", lambda: have("ninja"), "ninja-build", "ninja-build", "ninja"),
+    ("meson", lambda: have("meson"), "meson", "meson", "meson"),
+    ("glslangValidator", lambda: have("glslangValidator"), "glslang-tools", "glslang", "glslang"),
+    ("pkg-config", lambda: have("pkg-config"), "pkgconf", "pkgconf-pkg-config", "pkgconf"),
+    ("make", lambda: have("make"), "make", "make", "make"),
+    ("bison", lambda: have("bison"), "bison", "bison", "bison"),
+    ("flex", lambda: have("flex"), "flex", "flex", "flex"),
+    ("perl with JSON", perl_json, "libjson-perl", "perl-JSON", "perl-json"),
+    ("widl", lambda: have("widl") or have("x86_64-w64-mingw32-widl") or have("i686-w64-mingw32-widl"),
+     "mingw-w64-tools", "wine-devel", "wine"),
+    ("git", lambda: have("git"), "git", "git", "git"),
+    ("curl", lambda: have("curl"), "curl", "curl", "curl"),
+    ("patchelf", lambda: have("patchelf"), "patchelf", "patchelf", "patchelf"),
+    ("readelf, objdump", lambda: have("readelf") and have("objdump"), "binutils", "binutils", "binutils"),
+    ("xz", lambda: have("xz"), "xz-utils", "xz", "xz"),
+    ("ALSA headers", headers("alsa"), "libasound2-dev", "alsa-lib-devel", "alsa-lib"),
+    ("PulseAudio headers", headers("pulse"), "libpulse-dev", "pulseaudio-libs-devel", "libpulse"),
+    ("PipeWire headers", headers("pipewire-0.3", "spa-0.2"), "libpipewire-0.3-dev", "pipewire-devel", "libpipewire"),
+]
+SETUP = [
+    ("7z", lambda: have("7z"), "7zip", "7zip", "7zip"),
+    ("msiextract, msiinfo", lambda: have("msiextract") and have("msiinfo"), "msitools", "msitools", "msitools"),
+    ("unar (a .rar only: the PS2 prototype)", lambda: have("unar"), "unar", "unar", "unarchiver"),
+]
+
+
+def ldconfig_has(lib, bits):
+    try:
+        out = subprocess.run(["ldconfig", "-p"], capture_output=True, text=True).stdout
+    except OSError:
+        out = ""
+    for line in out.splitlines():
+        if line.strip().startswith(lib + " "):
+            is64 = "x86-64" in line
+            if (bits == 64) == is64:
+                return True
+    return False
+
+
+def report(title, items):
+    print(f"\n{title}")
+    missing = []
+    for name, check, deb, fed, arch in items:
+        ok = check()
+        print(f"  {'ok     ' if ok else 'MISSING'}  {name}")
+        if not ok:
+            missing.append((deb, fed, arch))
+    if missing:
+        print("  install: Debian/Ubuntu: apt install " + " ".join(sorted({m[0] for m in missing})))
+        print("           Fedora:        dnf install " + " ".join(sorted({m[1] for m in missing})))
+        print("           Arch:          pacman -S " + " ".join(sorted({m[2] for m in missing})))
+    return not missing
+
+
+def engine():
+    """podman or docker (the first that runs), or None."""
+    for e in ("podman", "docker"):
+        if have(e) and engine_runs(e):
+            return e
+    return None
+
+
+def native_ok():
+    return all(item[1]() for item in NATIVE) and have("python3")
+
+
+def cmd_doctor(args):
+    print(f"tools/bh doctor: {ROOT}")
+    print(f"\norig/Bionicle.exe (bh setup DISC): {'ok' if (ROOT / 'orig' / 'Bionicle.exe').exists() else 'MISSING'}")
+    nix = have("nix")
+    print(f"\nNix (the dev shell; what contributors use, CONTRIBUTING.md): {'ok' if nix else 'not installed'}"
+          + ("" if nix else " (https://nixos.org/download/, with flakes)"))
+    e = engine()
+    print(f"\nPodman or Docker (the build container, port/container/): {e or 'MISSING'}")
+    if not e:
+        for name in ("podman", "docker"):
+            if have(name):
+                print(f"  {name} is installed but `{name} info` fails: is its service running, may you use it?")
+        print("  install: Debian/Ubuntu: apt install podman (or docker.io)  Fedora: dnf install podman  "
+              "Arch: pacman -S podman (or docker)")
+    report("Setup on this system (tools/extract_orig.py; else bh setup uses the container):", SETUP)
+    ok = report("Native build (best effort: without Nix and the container; the sysroot is downloaded):", NATIVE)
+    via = "nix" if nix else "container" if e else "native" if ok else None
+    print(f"\nbh build and bh package would use: {via or 'nothing yet: install Podman (or Docker), or the above'}")
+    print("\nTo play the package (README.txt), the system needs:")
+    for bits, arch in ((32, "i686"), (64, "x86_64")):
+        print(f"  the {arch} package: libvulkan.so.1 ({bits}-bit) "
+              f"{'ok' if ldconfig_has('libvulkan.so.1', bits) else 'MISSING'}, libX11.so.6 ({bits}-bit) "
+              f"{'ok' if ldconfig_has('libX11.so.6', bits) else 'MISSING'}, and a {bits}-bit Vulkan 1.3 driver")
+    return 0
+
+
+# --- The container image.
+
+def image_tag():
+    h = hashlib.sha256()
+    for f in ("port/container/Containerfile", "port/deps/sysroot.sh", "port/deps/sysroot-i386.txt",
+              "port/deps/sysroot-amd64.txt", "port/deps/build.sh"):
+        h.update((ROOT / f).read_bytes())
+    return f"{IMAGE}:{h.hexdigest()[:12]}"
+
+
+def image_exists(e, tag):
+    return subprocess.run([e, "image", "inspect", tag], capture_output=True).returncode == 0
+
+
+def host_network():
+    """--host-network or BH_HOST_NETWORK=1: the host's network for the image's downloads (and sysroot.sh's)."""
+    return os.environ.get("BH_HOST_NETWORK") == "1"
+
+
+def build_image(e, tag, no_cache=False, dry_run=False):
+    env = dict(os.environ)
+    if e == "docker" and subprocess.run(["docker", "buildx", "version"], capture_output=True).returncode:
+        env["DOCKER_BUILDKIT"] = "0"  # no BuildKit here: the classic builder (the Containerfile needs nothing more)
+    # The engine's default network for the downloads, the host's only when asked (none when the build runs).
+    cmd = [e, "build", *(["--network", "host"] if host_network() else []), "-t", tag, "-f",
+           ROOT / "port/container/Containerfile"] + (["--no-cache"] if no_cache else []) + [ROOT / "port"]
+    if dry_run:
+        print("+ " + " ".join(str(c) for c in cmd) + "   (dry run: not run)", flush=True)
+        return
+    say(f"building the image {tag} (the tools and the libraries' sources: about 0.4 GB to download, 2.2 GB on disk)")
+    print("+ " + " ".join(str(c) for c in cmd), flush=True)
+    r = subprocess.run([str(c) for c in cmd], env=env)
+    if r.returncode:
+        hint = "" if host_network() else (" If it could not resolve deb.debian.org or snapshot.debian.org, the "
+                                          "engine's network may have no DNS: try again with --host-network.")
+        die(f"the image build failed (status {r.returncode}).{hint}", r.returncode)
+
+
+def ensure_image(e):
+    tag = image_tag()
+    if not image_exists(e, tag):
+        build_image(e, tag)
+    return tag
+
+
+def mounts(e):
+    """The clone at /src, OUT at /out, and orig/'s target where it points if it is a link (a workspace's)."""
+    OUT.mkdir(exist_ok=True)
+    z = ""
+    try:
+        if Path("/sys/fs/selinux/enforce").read_text().strip() == "1":
+            z = ":z"
+    except OSError:
+        pass
+    m = ["-v", f"{ROOT}:/src{z}", "-v", f"{OUT}:/out{z}"]
+    # orig/ as a link (a workspace's, or a clone's to another tree's orig/, itself maybe a link): the real folder
+    # mounted where each absolute link in the chain points, so that the chain resolves in the container too
+    orig, real, seen = ROOT / "orig", (ROOT / "orig").resolve(), set()
+    while orig.is_symlink() and orig not in seen:
+        seen.add(orig)
+        target = Path(os.readlink(orig))
+        if not target.is_absolute():
+            target = orig.parent / target
+        elif str(target) not in seen:
+            m += ["-v", f"{real}:{target}:ro{z.replace(':', ',')}"]
+            seen.add(str(target))
+        orig = target
+    return m
+
+
+def user(e):
+    return ["--userns=keep-id"] if e == "podman" else ["--user", f"{os.getuid()}:{os.getgid()}"]
+
+
+def in_container(e, cmd, extra=()):
+    tag = ensure_image(e)
+    run([e, "run", "--rm", "--network", "none", *user(e), *mounts(e), *extra, "-e", "HOME=/tmp",
+         "-e", "BH_RELEASE_OUT=/out", "-e", "BH_RELEASE_TOOLS=/opt/bh", "-e", f"BH_JOBS={JOBS}", tag, *cmd])
+
+
+def cmd_image(args):
+    e = engine() or die("no Podman or Docker that runs (bh doctor)")
+    if args.remove:
+        out = subprocess.run([e, "images", "--format", "{{.Repository}}:{{.Tag}}", IMAGE], capture_output=True,
+                             text=True).stdout.split()
+        for t in out:
+            run([e, "rmi", t])
+        return 0
+    tag = image_tag()
+    if args.dry_run:
+        build_image(e, tag, no_cache=args.rebuild, dry_run=True)
+        return 0
+    if args.rebuild or not image_exists(e, tag):
+        build_image(e, tag, no_cache=args.rebuild)
+    say(f"image {tag} is there")
+    return 0
+
+
+# --- setup
+
+def cmd_setup(args):
+    discs = [Path(d).resolve() for d in args.discs]
+    for d in discs:
+        if not d.is_file():
+            die(f"{d}: no such file")
+    rar = any(d.suffix.lower() == ".rar" for d in discs)
+    if have("7z") and have("msiextract") and have("msiinfo") and (have("unar") or not rar):
+        run([sys.executable, ROOT / "tools/extract_orig.py", *discs])
+        return 0
+    e = engine() or die("tools/extract_orig.py needs 7z, msiextract and msiinfo (bh doctor), or Podman or Docker")
+    say("this system lacks 7z, msiextract or msiinfo: extracting in the build container")
+    extra, inside = [], []
+    for i, d in enumerate(discs):
+        extra += ["-v", f"{d}:/disc/{i}/{d.name}:ro"]
+        inside.append(f"/disc/{i}/{d.name}")
+    in_container(e, ["python3", "/src/tools/extract_orig.py", *inside], extra)
+    return 0
+
+
+# --- The sysroot without Docker: Debian 11's .debs, checked against port/deps/sysroot-ARCH.txt.
+
+def fetch(url):
+    with urllib.request.urlopen(url, timeout=120) as r:
+        return r.read()
+
+
+def download_sysroot_debs(deb, dest):
+    pinned = [line.split() for line in (ROOT / f"port/deps/sysroot-{deb}.txt").read_text().splitlines() if line]
+    dest.mkdir(parents=True, exist_ok=True)
+    for base in DEBIAN:
+        try:
+            index = lzma.decompress(fetch(f"{base}/dists/bullseye/main/binary-{deb}/Packages.xz")).decode()
+        except OSError as err:
+            say(f"{base}: {err}")
+            continue
+        where = {}
+        for stanza in index.split("\n\n"):
+            f = dict(re.findall(r"^([A-Za-z0-9-]+): (.*)$", stanza, re.M))
+            if "Package" in f:
+                where[(f["Package"], f["Version"], f.get("Architecture"))] = f["Filename"]
+        if not all((p, v, a) in where for p, v, a, _ in pinned):
+            say(f"{base}: not every pinned package is there")
+            continue
+        for p, v, a, sha in pinned:
+            out = dest / Path(where[(p, v, a)]).name
+            if out.exists() and hashlib.sha256(out.read_bytes()).hexdigest() == sha:
+                continue
+            data = fetch(f"{base}/{where[(p, v, a)]}")
+            if hashlib.sha256(data).hexdigest() != sha:
+                die(f"{p} {v}: not the pinned .deb (sha256 differs; port/deps/sysroot-{deb}.txt)")
+            out.write_bytes(data)
+        say(f"{len(pinned)} Debian 11 packages ({deb}) from {base}, each checked")
+        return
+    die("could not download the sysroot's packages from Debian's archive")
+
+
+def sysroot(deb, runner):
+    s = ROOT / "build" / "sysroot" / f"debian11-{deb}"
+    if (s / "PACKAGES.txt").exists():
+        return s
+    if have("docker") and engine_runs("docker"):
+        runner(["sh", ROOT / "port/deps/sysroot.sh", "--arch", deb, s])
+    else:
+        debs = Path(f"{s}.debs")
+        download_sysroot_debs(deb, debs)
+        runner(["sh", ROOT / "port/deps/sysroot.sh", "--from-debs", debs, "--arch", deb, s])
+    return s
+
+
+# --- build and package
+
+def via_nix(arch, steps):
+    inshell = bool(os.environ.get("IN_NIX_SHELL"))
+
+    def runner(cmd, env=None):
+        run(cmd if inshell else [ROOT / "tools/devshell", *cmd], cwd=ROOT, env=env)
+
+    deb = "i386" if arch == "i686" else "amd64"
+    s = sysroot(deb, runner)
+    d = ROOT / "build" / ("deps-rel" if arch == "i686" else "deps64-rel")
+    b = ROOT / ("build-linux-rel" if arch == "i686" else "build-linux64-rel")
+    env = dict(os.environ, BH_ARCH=arch, BH_DEPS=str(d), BH_SYSROOT=str(s), BH_JOBS=str(JOBS))
+    runner(["sh", ROOT / "port/deps/build.sh"], env=env)
+    runner(["cmake", "-S", ROOT, "-B", b, "-G", "Ninja", "--toolchain", ROOT / f"cmake/clang-linux-{arch}-release.cmake"])
+    runner(["ninja", "-C", b, f"-j{JOBS}"])
+    if "package" in steps:
+        runner(["sh", ROOT / "port/package/package.sh", "--release", "--arch", arch])
+        return ROOT / "build" / "package-rel" / f"bionicle-heroes-linux-{arch}"
+    return b / "bionicle"
+
+
+def native_env():
+    """PATH with build-release/bin first: i686-linux-gnu-clang in the dev shell's form (build.sh takes clang and lld
+    from it) and widl under its plain name if the system has only a prefixed one."""
+    b = OUT / "bin"
+    (b / "llvm").mkdir(parents=True, exist_ok=True)
+    clang = Path(shutil.which("clang")).resolve()
+    for name, real in (("clang", clang), ("clang++", Path(shutil.which("clang++") or clang.parent / "clang++"))):
+        link = b / "llvm" / name
+        link.unlink(missing_ok=True)
+        link.symlink_to(real)
+    # lld picks its flavour by the name it is run as: a link named ld.lld (the system's may be one to plain lld)
+    lld = b / "llvm" / "ld.lld"
+    lld.unlink(missing_ok=True)
+    lld.symlink_to(Path(shutil.which("ld.lld")).resolve())
+    (b / "i686-linux-gnu-clang").write_text(f'#!/bin/sh\nexec {b / "llvm" / "clang"} --ld-path={lld} "$@"\n')
+    (b / "i686-linux-gnu-clang").chmod(0o755)
+    if not have("widl"):
+        w = shutil.which("x86_64-w64-mingw32-widl") or shutil.which("i686-w64-mingw32-widl")
+        (b / "widl").unlink(missing_ok=True)
+        (b / "widl").symlink_to(w)
+    return dict(os.environ, PATH=f"{b}:{os.environ['PATH']}", BH_JOBS=str(JOBS))
+
+
+def cmd_build(args, steps):
+    arch = args.arch
+    if not (ROOT / "orig" / "Bionicle.exe").exists():
+        die("no orig/Bionicle.exe: run tools/bh setup DISC first (the build reads the original's data blobs)")
+    via = args.via or ("nix" if have("nix") else "container" if engine() else "native")
+    say(f"the {arch} release build via {via}{' (best effort)' if via == 'native' else ''}")
+    if via == "nix":
+        out = via_nix(arch, steps)
+    elif via == "container":
+        e = engine() or die("no Podman or Docker that runs (bh doctor)")
+        in_container(e, ["sh", "/src/port/container/release.sh", "--arch", arch, *steps])
+        out = OUT / "package" / f"bionicle-heroes-linux-{arch}" if "package" in steps else OUT / f"cmake-{arch}" / "bionicle"
+    else:
+        if not native_ok():
+            die("the native build needs the tools bh doctor lists as missing")
+        env = native_env()
+        deb = "i386" if arch == "i686" else "amd64"
+        s = sysroot(deb, lambda cmd: run(cmd, env=env))
+        env.update(BH_SYSROOT=str(s), BH_RELEASE_OUT=str(OUT))
+        run(["sh", ROOT / "port/container/release.sh", "--arch", arch, *steps], env=env)
+        out = OUT / "package" / f"bionicle-heroes-linux-{arch}" if "package" in steps else OUT / f"cmake-{arch}" / "bionicle"
+    say(f"done: {out}" + (f" (and {out}.tar.xz); run it with `{out}/bionicle-heroes /path/to/disc.iso` or the "
+                          f"game's folder (README.txt)" if "package" in steps else ""))
+    return 0
+
+
+JOBS = 2
+
+
+def main():
+    global JOBS
+    ap = argparse.ArgumentParser(prog="tools/bh", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("doctor", help="what is installed and what is missing")
+    hn = dict(action="store_true", help="build the image (and run sysroot.sh's download) on the host's network: "
+              "only where the engine's network has no DNS (also BH_HOST_NETWORK=1)")
+    p = sub.add_parser("setup", help="orig/ from your disc or its image (tools/extract_orig.py)")
+    p.add_argument("discs", nargs="+", metavar="DISC")
+    p.add_argument("--host-network", **hn)
+    for name in ("build", "package"):
+        p = sub.add_parser(name, help="the release build" + (" and its package" if name == "package" else ""))
+        if name == "build":
+            p.add_argument("target", choices=["linux"])
+        p.add_argument("--arch", choices=["i686", "x86_64"], default="i686")
+        p.add_argument("--via", choices=["nix", "container", "native"])
+        p.add_argument("--jobs", type=int, default=2, help="parallel jobs (default 2)")
+        p.add_argument("--host-network", **hn)
+    p = sub.add_parser("image", help="the build container's image")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--rebuild", action="store_true", help="build it again without the cache")
+    g.add_argument("--remove", action="store_true", help="remove every bh-build image")
+    p.add_argument("--host-network", **hn)
+    p.add_argument("--dry-run", action="store_true", help="print the image build's command line, run nothing")
+    args = ap.parse_args()
+    JOBS = getattr(args, "jobs", 2)
+    if getattr(args, "host_network", False):
+        os.environ["BH_HOST_NETWORK"] = "1"  # for build_image and for port/deps/sysroot.sh, which bh may run
+    if args.cmd == "doctor":
+        return cmd_doctor(args)
+    if args.cmd == "setup":
+        return cmd_setup(args)
+    if args.cmd == "image":
+        return cmd_image(args)
+    return cmd_build(args, ["deps", "build"] if args.cmd == "build" else ["deps", "build", "package"])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

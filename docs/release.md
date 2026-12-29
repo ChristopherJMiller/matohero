@@ -8,6 +8,13 @@ nothing, changes no licence and adds no notice. The open questions are at the en
 `port/package/package.sh --release` makes build/package-rel/bionicle-heroes-linux-i686/ and its .tar.xz (17 MB,
 4.9 MB packed). The dev build's package (`package.sh` without `--release`) differs only in lib/ (2, last rows).
 
+Since easy1 (2026-12-28): `package.sh --release --arch x86_64` makes bionicle-heroes-linux-x86_64/ (16 MB, 4.7 MB
+packed), the same files built for x86_64 under the same licences; both packages also hold `install-disc.py`
+(port/package/install-disc.py, the launcher's install from a disc image: ours, the repository's GPL-3.0, Python's
+standard library only, nothing third-party). The container build (docs/linux.md 4.6) takes SDL3 3.4.16 and FFmpeg
+9.0.1 from their upstream release tarballs instead of nixpkgs' copies: the same releases, the same files but for
+generated version files (SDL_revision.h, REVISION.txt; FFmpeg's VERSION).
+
 ## 1. The files
 
 | File | What it is | Licence | Source, version |
@@ -122,10 +129,12 @@ To meet GPL-3.0 and LGPL-2.1 together, a release would carry or offer:
   Bionicle.exe to build (orig/): see question 2;
 - SDL 3.4.16's source (nixpkgs' copy: build/deps/nix/sdl3-src), DXVK 3.2.1 with its submodules (dxbc-spirv,
   libdisplay-info, SPIR-V and Vulkan headers), FFmpeg 9.0.1's source (build/deps/nix/ffmpeg-src) and vkd3d 2.1's,
-  as port/deps/build.sh fetched them; none is changed;
+  as port/deps/build.sh fetched them (the container build: SDL3-3.4.16.tar.gz and ffmpeg-9.0.1.tar.xz, the
+  upstream releases, sha256 in build.sh); none is changed;
 - for the dev package only, GCC 16.2.0's source (libstdc++.so.6, libgcc_s.so.1);
 - not needed: Debian 11's packages in the sysroot (glibc's parts are under the exception; GCC's runtime under the
-  Runtime Library Exception), though their versions are recorded (build/sysroot/debian11-i386/PACKAGES.txt).
+  Runtime Library Exception), though their versions are recorded (port/deps/sysroot-i386.txt and
+  sysroot-amd64.txt, which the sysroots must match).
 SOURCES.txt names each source and version but holds no written offer; whether to ship source archives beside
 the tarball or an offer is Chris's call (question 4).
 

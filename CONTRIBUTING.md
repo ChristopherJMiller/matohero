@@ -26,11 +26,17 @@ files and a first build.
 | matching MSVC | `tools/build.py` (MSVC 7.1 SP1 under Wine) | `build/Bionicle.exe` | the decompilation: reccmp compares it with the original, function by function |
 | clang-cl | CMake, `cmake/clang-cl-i686.cmake` | `build-clang/Bionicle.exe` | the Windows port; plugins and replays |
 | Linux | CMake, `cmake/clang-linux-i686.cmake` | `build-linux/bionicle` | the native port |
-| Linux release | CMake, `cmake/clang-linux-i686-release.cmake` | `build-linux-rel/bionicle` | the package for glibc 2.31 and later |
+| Linux release | CMake, `cmake/clang-linux-i686-release.cmake` (x86_64: `cmake/clang-linux-x86_64-release.cmake`) | `build-linux-rel/bionicle` (`build-linux64-rel/bionicle`) | the package for glibc 2.31 and later (`tools/bh package` without Nix) |
 
 `-DBH_PLUGINS=ON` adds the plugin host to either clang build; configure it into a folder of its own
 (`build-linux-plug/`, `build-clang-plug/`; CMake refuses folders under `build/`, which belongs to
 `tools/build.py`). The commands are in the [README](README.md#build-and-run).
+
+**Contributors use Nix:** the dev shell (`flake.nix`, `nix develop`, or `tools/devshell CMD`) pins every tool the
+checks need, and the gate, reccmp, `tools/syntax64.py` and the replays are measured with them. The container build
+(`tools/bh`, `port/container/`; the README's [Without Nix](README.md#without-nix)) is for players: it makes the
+Linux release package (i686 or x86_64) and nothing else, with Debian's clang 21.1.8 rather than the dev shell's
+(docs/linux.md 4.6 says what differs).
 
 ## Design tenets
 

@@ -1,11 +1,15 @@
 #!/bin/sh
 # BIONICLE Heroes on Linux (port/package/package.sh puts this next to the exe): the game's data come from a
-# Windows install of the game (its folder, with bionicle.dat, Audio and Movies), which is only read.
+# Windows install of the game (its folder, with bionicle.dat, Audio and Movies), which is only read, or from the PC
+# disc's image, which they are installed from once.
 #
-#   bionicle-heroes [GAME_FOLDER] [-- GAME_ARGS...]
+#   bionicle-heroes [GAME_FOLDER | DISC_IMAGE] [-- GAME_ARGS...]
 #
 # The game folder: GAME_FOLDER, else $BH_GAME_DIR, else the one remembered from the last run
 # ($XDG_CONFIG_HOME/bionicle-heroes/game-folder), else a folder or link named "game" next to this script.
+# DISC_IMAGE (a file: the disc's .iso, .bin, .cue, or a .zip of one): install-disc.py (beside this script; it needs
+# python3) copies the game's data from it (bionicle.dat, Audio, Movies, nuconfig.txt; no program) into
+# $XDG_DATA_HOME/bionicle-heroes/game (~/.local/share), unless they are there already, and that is the game folder.
 # The user's files (saves, nuconfig.txt, Mappings.dat) go to $XDG_DATA_HOME/EIDOS/BIONICLE Heroes/
 # (~/.local/share; BH_USER_DIR overrides), as Windows keeps them in %LOCALAPPDATA%\EIDOS\BIONICLE Heroes\, so
 # saves copied from there load here. DXVK's shader cache and log go to $XDG_CACHE_HOME/bionicle-heroes.
@@ -18,6 +22,19 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/bionicle-heroes
 if [ $# -gt 0 ] && [ "$1" != "--" ]; then
     BH_GAME_DIR=$1
     shift
+    if [ -f "$BH_GAME_DIR" ]; then
+        data=${XDG_DATA_HOME:-$HOME/.local/share}/bionicle-heroes/game
+        if [ -e "$data/bionicle.dat" ]; then
+            echo "bionicle-heroes: the game's data are installed already, in \"$data\" (delete it to install again)"
+        elif ! command -v python3 > /dev/null; then
+            echo "bionicle-heroes: installing from a disc image needs Python 3 (python3); or give the folder of an" \
+                 "installed copy of the game" >&2
+            exit 1
+        else
+            python3 "$here/install-disc.py" "$BH_GAME_DIR" "$data" || exit 1
+        fi
+        BH_GAME_DIR=$data
+    fi
 fi
 [ "$1" = "--" ] && shift
 if [ -z "$BH_GAME_DIR" ] && [ -r "$config/game-folder" ]; then
@@ -27,7 +44,8 @@ fi
 # Any case: the installer's names vary, and the game looks its files up case-insensitively (port/shim/path.c).
 if ! ls "$BH_GAME_DIR" 2>/dev/null | grep -qix 'bionicle\.dat'; then
     echo "bionicle-heroes: no bionicle.dat in \"$BH_GAME_DIR\"." >&2
-    echo "Give the folder of a Windows install of BIONICLE Heroes: bionicle-heroes /path/to/BIONICLE\\ Heroes" >&2
+    echo "Give the folder of a Windows install of BIONICLE Heroes, or the PC disc's image:" \
+         "bionicle-heroes /path/to/BIONICLE\\ Heroes, or bionicle-heroes /path/to/disc.iso" >&2
     exit 1
 fi
 BH_GAME_DIR=$(cd "$BH_GAME_DIR" && pwd)
@@ -41,9 +59,12 @@ cd "$state"
 status=0
 "$here/bionicle" "$@" || status=$?
 # DXVK 3.2 needs a Vulkan 1.3 driver with the features it lists; without one the game aborts at start-up with no
-# message of its own (docs/linux.md 4.5).
+# message of its own (docs/linux.md 4.5). The driver must be the exe's kind: 32-bit for i686, 64-bit for x86_64
+# (the ELF class, the exe's fifth byte).
 if [ "$status" -ne 0 ] && grep -qs 'A Vulkan 1.3 capable setup is required' "$DXVK_LOG_PATH/bionicle_d3d9.log"; then
-    echo "bionicle-heroes: no usable 32-bit Vulkan 1.3 driver (see README.txt; DXVK's log:" \
+    bits=32
+    [ "$(od -An -j4 -N1 -tu1 "$here/bionicle" | tr -d ' ')" = 2 ] && bits=64
+    echo "bionicle-heroes: no usable $bits-bit Vulkan 1.3 driver (see README.txt; DXVK's log:" \
          "$DXVK_LOG_PATH/bionicle_d3d9.log)." >&2
 fi
 exit "$status"
