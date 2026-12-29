@@ -90,6 +90,58 @@ C7_table_bound_barriers (every barrier kind decode() makes) and C7_table_bound_b
 index table must be read-only). AUD8_table_guard_past_end (a check looser than its table) shows the
 assumption P (Chris's decision, 2026-12-27: a switch's bounds check lets through no more indices than its
 table has): main() reports it as ASSUMES, counted neither passed nor failed.
+Round 8 (unit chk2, 2026-12-28), B, a push whose value nothing reads (dead_push): B8_dead_push_renamed
+(GetManifoldEllipseEllipse's shape: two materials renamed and pushed in the same order, then `push ecx;
+fstp dword ptr [esp]`, which pushes another material on each side) and B8_dead_push_esi (the slot made by
+pushing esi, holding a different value on each side and no save on either): safe, rejected before; the
+negatives B8_pushes_swapped (the two materials pushed the other way round), B8_slot_not_overwritten (the
+store goes to [esp + 4]: the pushed value stays an argument), B8_store_not_next (the push's next line is
+no store: `fstp st(0)`, the two-byte store after it), B8_slot_read_first (`fld dword ptr [esp]` before the
+store), B8_rename_past_restore (a renaming across a callee-saved register's restore), B8_save_overwritten
+(a save whose slot is overwritten, so its pop gives the register another value, renamed between the sides:
+a guard on mode "save", which comes before "dead") and B8_dead_push_popped (the same with no save, so the
+push is dead: the ret still needs the callee-saved registers in place): rejected.
+The audit of round 8, B (unit aud2, 2026-12-29): AUDB8_masked_store and AUDB8_xsave_store are
+counterexamples: the store after the push writes its slot only on a condition (an AVX-512 writemask;
+xsave's EDX:EAX bit 0), the slot is read back, and chk2's code called them safe, main's not.
+AUDB8_xsave_extent (xsave's four-byte extent lets a load of [esp + 8] move past it) was wrong on main
+too. AUDB8_store_reads_pushed_reg (the store reads the pushed register itself), AUDB8_half_written_next
+(the two-byte store as the push's next line; B8_store_not_next's next line is `fstp st(0)`) and
+AUDB8_line_between (a line between the push and its store on one side, a relocation): rejected;
+AUDB8_whole_store_read_back (a whole four-byte store, the slot read back): safe. chk2's fixes after the
+audit: dead_push takes only the stores in DEAD_PUSH_STORES with no writemask (U_dead_push_stores), and
+decode() makes xsave and xrstor barriers, an instruction that names a ymm, zmm or k register a barrier
+(AVX code), a masked store also a read, a VSIB index an access anywhere, and the VEX compares flag
+writers (U_decode_avx), bt/bts/btr/btc with a register bit offset an access anywhere (U_decode_bitstring),
+and lists a read-modify-write's read before its write (U_decode_read_first), which frame_walk needs to see
+a saved slot read: R8_rmw_saved_slot and R8_masked_saved_slot, called safe before, on main too. The three
+expected failures pass (xsave and the masked store now barriers, every register in place there: rejected
+earlier, at the renaming).
+The audit of those fixes (aud2, 2026-12-29): AUDB8F_bitstring_param is a counterexample on the fixes and
+on main: frame_walk places an "any" access (a bit string's, a VSIB one) with an esp base at its operand,
+so a callee's `bt dword ptr [esp + 4], eax` gives it four bytes of arguments where it reads eight, and a
+caller's renamed argument push is taken for a save (AUDB8F_plain_param, its control: rejected);
+AUDB8F_vldmxcsr_moved (vldmxcsr is no barrier) and AUDB8F_stmxcsr_sticky (SSE arithmetic writes MXCSR's
+flags) are wrong on main too: XFAIL. AUDB8F_unlisted_store (movbe after the push: dead_push's list, end to
+end) and U_AUDB8F_dead_push_list (the list with decode()'s barriers taken away) check the list itself,
+which the B tests no longer reach. chk2's fixes after it: the frame walk takes an "any" access like an
+indexed one (frame objects, arguments unknown), vldmxcsr is a barrier, and SSE instructions write MXCSR's
+sticky flags (which stmxcsr reads; two writes commute: R8_sse_commute, safe): the three pass. End to end
+through the frame walk, a callee with each kind decode() makes anywhere or a barrier (R8_vsib_param,
+R8_kmask_param, R8_xrstor_param, R8_vldmxcsr_param, each called safe on main): rejected.
+The audit of those (aud2): AUDB8G_cvt_stmxcsr, a conversion from memory to a general register (it names
+no xmm register, so decode() takes it for no SSE instruction) moved past stmxcsr: called safe, on main
+too; XFAIL. chk2's fix: decode() knows the scalar conversions to a general register by mnemonic and
+the other SSE and AVX instructions by capstone's groups (U_decode_mx_convert): it passes.
+Chris's decision (2026-12-29): the SSE exceptions are not assumed masked, so all SSE and AVX code is a
+barrier: R8_sse_commute (two SSE instructions exchanged) and R8_sse_past_store (an addss moved past a
+store) are rejected, R8_stores_beside_sse (two stores exchanged beside SSE code) stays safe; E_xmm,
+R8_masked_saved_slot, U_decode_avx and U_decode_mx_convert now see the barrier.
+The check of that (aud2): a load must not pass SSE code either (with an exception unmasked, orig may
+trap before a load ours has already run), nor may the SSE instruction's own memory operand pass one:
+AUDB8H_sse_past_load and AUDB8H_sse_mem_past_load, safe on 8714908c, rejected; U_AUDB8H_simd_barriers:
+the SIMD forms that name no xmm register (MXCSR's loads and stores, MMX, 3DNow!, a k-register move, a
+ymm-only broadcast, vzeroupper, movnti, prefetchnta, the conversions to a general register) are barriers.
 """
 import sys
 from pathlib import Path
@@ -793,7 +845,7 @@ EXPECT = {
     "C_ebp_index": (False, "memory: load frame"),
     "D_call_esi": (False, "register esi"),
     "D_icall_esi": (False, "register esi"),
-    "E_xmm": (False, "register xmm0"),
+    "E_xmm": (False, "SSE code (movaps)"),  # a barrier since 2026-12-29 (was: register xmm0)
     "F_ijmp": (False, "no jump table listed"),
     "G_chain": (False, "register eax/ecx"),
     "G_swap_ptrs": (False, "orig's esi is not in our edi"),
@@ -994,11 +1046,322 @@ CALLEE_CODE['A7_aligned_between_push'] = _g([(0, '55'), (1, '56'), (2, '8bec'), 
 NO_RELOC.add('A7_aligned_between_push')
 RET_LIVE['A7_aligned_between_push'] = {'eax'}
 EXPECT['A7_aligned_between_push'] = (False, None)
+
+
+# Round 8 (unit chk2, 2026-12-28), B: a push whose slot the next instruction overwrites reads
+# nothing (dead_push). GetManifoldEllipseEllipse (0x5a4a60) holds its two materials in ecx and esi
+# (orig) and in edx and ecx (ours), pushes them in the same order, and then makes the slot of a
+# float argument with `push ecx; fstp dword ptr [esp]`, which pushes material A in the original
+# and B in ours. _B8 lays out F at 0x401000 / 0x501000 calling G (CALLEE_CODE, a bare ret).
+def _b8(rows, base, g):
+    """rows [(text, hex)] at consecutive addresses from base; `call G` gets its rel32 to g."""
+    out = []
+    for t, b in rows:
+        if t == 'call G (FUNCTION)':
+            b = 'e8' + ((g - (base + 5)) & 0xFFFFFFFF).to_bytes(4, 'little').hex()
+        out.append((base, t, b))
+        base += len(b) // 2
+    return out
+
+
+def _b8_case(orig, ours):
+    return _b8(orig, 0x401000, 0x401800), _b8(ours, 0x501000, 0x501800)
+
+
+_B8_O = [('push esi', '56'), ('mov esi, dword ptr [esp + 8]', '8b742408'), ('mov ecx, dword ptr [esi + 4]', '8b4e04'),
+         ('fld dword ptr [esi + 8]', 'd94608'), ('mov esi, dword ptr [esi + 0xc]', '8b760c'), ('push ecx', '51'),
+         ('push esi', '56'), ('push ecx', '51'), ('fstp dword ptr [esp]', 'd91c24'), ('call G (FUNCTION)', ''),
+         ('add esp, 0xc', '83c40c'), ('pop esi', '5e'), ('ret', 'c3')]
+_B8_R = [('push esi', '56'), ('mov esi, dword ptr [esp + 8]', '8b742408'), ('mov edx, dword ptr [esi + 4]', '8b5604'),
+         ('fld dword ptr [esi + 8]', 'd94608'), ('mov ecx, dword ptr [esi + 0xc]', '8b4e0c'), ('push edx', '52'),
+         ('push ecx', '51'), ('push ecx', '51'), ('fstp dword ptr [esp]', 'd91c24'), ('call G (FUNCTION)', ''),
+         ('add esp, 0xc', '83c40c'), ('pop esi', '5e'), ('ret', 'c3')]
+
+
+def _b8_with(rows, k, *new):
+    """rows with line k replaced by the lines new [(text, hex)]."""
+    return rows[:k] + list(new) + rows[k + 1:]
+
+
+CASES['B8_dead_push_renamed'] = _b8_case(_B8_O, _B8_R)
+# negatives: ours pushes the two materials the other way round (B, then A: reccmp excuses the
+# moved push; with the registers renamed as well it does not call the function effective); the
+# slot is written at [esp + 4] instead, so the pushed value stays an argument; the push's next
+# line is no store (`fstp st(0)`, the two-byte store after it: AUDB8_half_written_next puts that
+# store next); the next line reads the slot first (`fld dword ptr [esp]`, the pushed bits into
+# the x87 stack)
+CASES['B8_pushes_swapped'] = _b8_case(_B8_O, _B8_O[:5] + [_B8_O[6], _B8_O[5]] + _B8_O[7:])
+CASES['B8_slot_not_overwritten'] = _b8_case(*(_b8_with(s, 8, ('fstp dword ptr [esp + 4]', 'd95c2404'))
+                                              for s in (_B8_O, _B8_R)))
+CASES['B8_store_not_next'] = _b8_case(*(_b8_with(s, 8, ('fstp st(0)', 'ddd8'), ('mov word ptr [esp], ax', '66890424'))
+                                        for s in (_B8_O, _B8_R)))
+CASES['B8_slot_read_first'] = _b8_case(*(_b8_with(s, 8, ('fld dword ptr [esp]', 'd90424'), ('fstp dword ptr [esp]', 'd91c24'),
+                                                  ('fstp st(0)', 'ddd8')) for s in (_B8_O, _B8_R)))
+# a renaming across a callee-saved register's restore: after `pop esi` the original returns esi's
+# entry value, ours the second material it still holds in ecx
+CASES['B8_rename_past_restore'] = _b8_case(_b8_with(_B8_O, 11, ('pop esi', '5e'), ('mov eax, esi', '89f0')),
+                                           _b8_with(_B8_R, 11, ('pop esi', '5e'), ('mov eax, ecx', '89c8')))
+# a callee-saved register's save whose slot is overwritten at once, so its pop gives the register
+# another value: orig pushes esi and pops eax's value into it, ours does that to edi and leaves esi
+# alone. The frame walk takes each push for a save (nothing reads its value) and neither pop for a
+# restore, so the ret needs esi and edi in place, which they are not: rejected. It never reaches
+# mode "dead" (mode "save" comes first; the audit of round 8): a guard on the save mode. Its
+# variant that does reach it, B8_dead_push_popped: each side copies an argument into the register
+# first, so the push saves no entry value (no save), and dead_push takes it; the ret still needs
+# esi and edi in place.
+CASES['B8_save_overwritten'] = _b8_case(
+    [('push esi', '56'), ('mov dword ptr [esp], eax', '890424'), ('pop esi', '5e'), ('ret', 'c3')],
+    [('push edi', '57'), ('mov dword ptr [esp], eax', '890424'), ('pop edi', '5f'), ('ret', 'c3')])
+CASES['B8_dead_push_popped'] = _b8_case(
+    [('mov esi, dword ptr [esp + 4]', '8b742404'), ('push esi', '56'), ('mov dword ptr [esp], eax', '890424'),
+     ('pop esi', '5e'), ('ret', 'c3')],
+    [('mov edi, dword ptr [esp + 4]', '8b7c2404'), ('push edi', '57'), ('mov dword ptr [esp], eax', '890424'),
+     ('pop edi', '5f'), ('ret', 'c3')])
+# its control: the float argument's slot made by pushing esi, which holds the second material in
+# the original and the argument pointer in ours (not its entry value: no save on either side)
+CASES['B8_dead_push_esi'] = _b8_case(*(_b8_with(s, 7, ('push esi', '56')) for s in (_B8_O, _B8_R)))
+for _n in [n for n in CASES if n.startswith('B8_')]:
+    CALLEE_CODE[_n] = _g([(0, 'c3')])
+    RET_LIVE[_n] = {'eax'}
+NO_RELOC |= {n for n in CASES if n.startswith('B8_')} - {'B8_pushes_swapped'}
+EXPECT.update({
+    'B8_dead_push_renamed': (True, None),
+    'B8_pushes_swapped': (False, 'change order'),
+    'B8_slot_not_overwritten': (False, "orig's ecx is not in our ecx"),
+    'B8_store_not_next': (False, "orig's ecx is not in our ecx"),
+    'B8_slot_read_first': (False, "orig's ecx is not in our ecx"),
+    'B8_rename_past_restore': (False, "orig's esi is not in our ecx"),
+    'B8_save_overwritten': (False, 'is overwritten in ours'),
+    'B8_dead_push_popped': (False, 'is overwritten in ours'),
+    'B8_dead_push_esi': (True, None),
+})
+
+
+# The audit of round 8, B (unit aud2, 2026-12-29). dead_push takes decode()'s one write access of
+# [esp, esp + 4) for a store that certainly rewrites the slot; two kinds of instruction decode() gives
+# such an access write the slot only on a condition, and then the pushed value is read back (the
+# `mov eax, dword ptr [esp]` after the store: the function's return value). AUDB8_masked_store: an
+# AVX-512 down-converting store under a writemask (`vpmovdb dword ptr [esp] {k1}, xmm1` writes the
+# bytes whose bits of k1 are set, none when k1 is 0). AUDB8_xsave_store: `xsave` writes the x87
+# region's first bytes (FCW, FSW) only when bit 0 of EDX:EAX (and XCR0) is set, and capstone gives it
+# a four-byte extent and no read of eax or edx. With the slot left alone, the original returns the
+# first material (ecx) and ours the second (its ecx): not the same code. Neither instruction is in
+# either image (the audit's scan); both were expected failures on chk2's code until its fixes.
+_OBS = ('mov eax, dword ptr [esp]', '8b0424')
+_POP = ('fstp st(0)', 'ddd8')
+CASES['AUDB8_masked_store'] = _b8_case(*(_b8_with(s, 8, ('vpmovdb dword ptr [esp] {k1}, xmm1', '62f27e09310c24'),
+                                                  _OBS, _POP) for s in (_B8_O, _B8_R)))
+CASES['AUDB8_xsave_store'] = _b8_case(*(_b8_with(s, 8, ('xsave ptr [esp]', '0fae2424'), _OBS, _POP)
+                                        for s in (_B8_O, _B8_R)))
+# controls, refused and right on chk2's code: the store after the push reads the pushed register
+# itself (`mov dword ptr [esp], ecx`, A in the original and B in ours: the store is checked as
+# usual); the two-byte store as the push's next instruction (B8_slot_half_written puts `fstp st(0)`
+# there, so its store is not the next line); a line between the push and its store on one side only
+# (the original's static load, which ours has after the store: a relocation)
+CASES['AUDB8_store_reads_pushed_reg'] = _b8_case(*(_b8_with(s, 8, ('mov dword ptr [esp], ecx', '890c24'), _POP)
+                                                   for s in (_B8_O, _B8_R)))
+CASES['AUDB8_half_written_next'] = _b8_case(*(_b8_with(s, 8, ('mov word ptr [esp], ax', '66890424'), _POP)
+                                              for s in (_B8_O, _B8_R)))
+_LDS = ('mov eax, dword ptr [0x600000]', 'a100006000')
+CASES['AUDB8_line_between'] = _b8_case(_b8_with(_B8_O, 7, _B8_O[7], _LDS),
+                                       _b8_with(_B8_R, 8, _B8_R[8], _LDS))
+# and a whole four-byte store whose slot is read back: safe (the slot holds the same value after it)
+CASES['AUDB8_whole_store_read_back'] = _b8_case(*(_b8_with(s, 8, ('mov dword ptr [esp], ebx', '891c24'), _OBS, _POP)
+                                                  for s in (_B8_O, _B8_R)))
+# Not B's: xsave's four-byte extent also lets a load of [esp + 8] (the FPU instruction pointer xsave
+# writes there) move past it, on main too (check_moves: the two accesses disjoint)
+CASES['AUDB8_xsave_extent'] = (
+    [(0x401000, 'sub esp, 0x20', '83ec20'), (0x401003, 'xsave ptr [esp]', '0fae2424'),
+     (0x401007, 'mov eax, dword ptr [esp + 8]', '8b442408'), (0x40100b, 'add esp, 0x20', '83c420'),
+     (0x40100e, 'ret', 'c3')],
+    [(0x501000, 'sub esp, 0x20', '83ec20'), (0x501003, 'mov eax, dword ptr [esp + 8]', '8b442408'),
+     (0x501007, 'xsave ptr [esp]', '0fae2424'), (0x50100b, 'add esp, 0x20', '83c420'),
+     (0x50100e, 'ret', 'c3')])
+for _n in [n for n in CASES if n.startswith('AUDB8_')]:
+    CALLEE_CODE[_n] = _g([(0, 'c3')])
+    RET_LIVE[_n] = {'eax'}
+NO_RELOC |= {n for n in CASES if n.startswith('AUDB8_')} - {'AUDB8_line_between', 'AUDB8_xsave_extent'}
+EXPECT.update({
+    'AUDB8_masked_store': (False, 'is overwritten in ours'),
+    'AUDB8_xsave_store': (False, 'is overwritten in ours'),
+    'AUDB8_store_reads_pushed_reg': (False, "orig's ecx is not in our ecx"),
+    'AUDB8_half_written_next': (False, "orig's ecx is not in our ecx"),
+    'AUDB8_line_between': (False, "orig's ecx is not in our ecx"),
+    'AUDB8_whole_store_read_back': (True, None),
+    'AUDB8_xsave_extent': (False, 'change order'),
+})
+# chk2's fixes after the audit of round 8, found while making them (on main too): frame_walk takes a
+# line's accesses in decode()'s order, which listed a read-modify-write's write first, so the write
+# forgot a saved register's slot (an exact clobber) before the read could mark its push used, and
+# the push stayed a save. R8_rmw_saved_slot: the original saves esi, then edi, ours edi, then esi;
+# each adds 1 to the last slot and returns it (orig edi + 1, ours esi + 1): called safe before.
+# R8_masked_saved_slot: the same through vmaskmovps, a masked store (its read is the fix above).
+CASES['R8_rmw_saved_slot'] = _b8_case(
+    [('push esi', '56'), ('push edi', '57'), ('add dword ptr [esp], 1', '83042401'), ('mov eax, dword ptr [esp]', '8b0424'),
+     ('add esp, 4', '83c404'), ('pop esi', '5e'), ('ret', 'c3')],
+    [('push edi', '57'), ('push esi', '56'), ('add dword ptr [esp], 1', '83042401'), ('mov eax, dword ptr [esp]', '8b0424'),
+     ('add esp, 4', '83c404'), ('pop edi', '5f'), ('ret', 'c3')])
+CASES['R8_masked_saved_slot'] = _b8_case(
+    [('push esi', '56'), ('push edi', '57'), ('push edi', '57'), ('push edi', '57'), ('push edi', '57'),
+     ('vmaskmovps xmmword ptr [esp], xmm1, xmm2', 'c4e2712e1424'), ('mov eax, dword ptr [esp + 0xc]', '8b44240c'),
+     ('add esp, 0x10', '83c410'), ('pop esi', '5e'), ('ret', 'c3')],
+    [('push edi', '57'), ('push esi', '56'), ('push esi', '56'), ('push esi', '56'), ('push esi', '56'),
+     ('vmaskmovps xmmword ptr [esp], xmm1, xmm2', 'c4e2712e1424'), ('mov eax, dword ptr [esp + 0xc]', '8b44240c'),
+     ('add esp, 0x10', '83c410'), ('pop edi', '5f'), ('ret', 'c3')])
+for _n in ('R8_rmw_saved_slot', 'R8_masked_saved_slot'):
+    CALLEE_CODE[_n] = _g([(0, 'c3')])
+    RET_LIVE[_n] = {'eax'}
+NO_RELOC |= {'R8_masked_saved_slot'}
+EXPECT.update({
+    'R8_rmw_saved_slot': (False, "orig's edi is not in our esi"),
+    # since 2026-12-29 vmaskmovps is SSE code, a barrier, so its read no longer decides: the barrier needs
+    # every register in place, and the renamed saves fail first
+    'R8_masked_saved_slot': (False, "orig's esi is not in our edi"),
+})
+
+
+# The audit of chk2's fixes after the audit of round 8 (unit aud2, 2026-12-29). decode() now gives a
+# bit string with a register offset (and a VSIB access) kind "any", which may_alias takes for an
+# access anywhere; frame_walk does not: its access() places an "any" access with an esp base at
+# [esp + disp, + size) like any other, so a callee's params still come from bt's four bytes.
+# AUDB8F_bitstring_param: G(struct {int lo, hi;} s) returns bit 32 of s, s.hi's bit 0 (`bt dword
+# ptr [esp + 4], eax` with eax 32: `_bittest((long *)&s, 32)`, inside its argument); F, a fastcall
+# with x in ecx, calls G((struct S){5, x}): `push ecx; push 5; call G; add esp, 8`. Ours pushes edx
+# instead. The frame walk gives G four bytes of arguments, so F's `push ecx` is a save nobody reads
+# (each side's), and the two calls pass different s.hi: called safe, on main too. The rule's own
+# assumption allows G its eight bytes (the `add esp, 8` after the call). Expected failure. (Taking
+# the access like an indexed one, frame objects and params unknown, rejects it.)
+CASES['AUDB8F_bitstring_param'] = _b8_case(
+    [('push ecx', '51'), ('push 5', '6a05'), ('call G (FUNCTION)', ''), ('add esp, 8', '83c408'), ('mov ecx, eax', '89c1'),
+     ('ret', 'c3')],
+    [('push edx', '52'), ('push 5', '6a05'), ('call G (FUNCTION)', ''), ('add esp, 8', '83c408'), ('mov edx, eax', '89c2'),
+     ('ret', 'c3')])
+CALLEE_CODE['AUDB8F_bitstring_param'] = _g([(0, 'b820000000'), (5, '0fa3442404'), (10, '0f92c0'), (13, '0fb6c0'),
+                                           (16, 'c3')])
+# its control: G reads s.hi with a plain load (`mov eax, dword ptr [esp + 8]; and eax, 1`): rejected
+CASES['AUDB8F_plain_param'] = CASES['AUDB8F_bitstring_param']
+CALLEE_CODE['AUDB8F_plain_param'] = _g([(0, '8b442408'), (4, '83e001'), (7, 'c3')])
+# MXCSR, not B's and on main too (decode()): `vldmxcsr` (the VEX form of ldmxcsr, a barrier) is no
+# barrier, so an addss moves past the rounding mode it loads (AUDB8F_vldmxcsr_moved); and SSE
+# arithmetic is not taken to write MXCSR's sticky exception flags, so stmxcsr moves past the addss
+# that sets them (AUDB8F_stmxcsr_sticky; the x87 analogue, fnstsw past fadd, is rejected). Expected
+# failures. Neither image has vldmxcsr or ldmxcsr; stmxcsr only in the C runtime.
+_ADDSS, _STSS = ('addss xmm0, xmm1', 'f30f58c1'), ('movss dword ptr [0x600000], xmm0', 'f30f110500006000')
+_VLDM, _STM = ('vldmxcsr dword ptr [esp + 4]', 'c5f8ae542404'), ('stmxcsr dword ptr [esp + 4]', '0fae5c2404')
+CASES['AUDB8F_vldmxcsr_moved'] = _b8_case([_VLDM, _ADDSS, _STSS, ('ret', 'c3')], [_ADDSS, _VLDM, _STSS, ('ret', 'c3')])
+CASES['AUDB8F_stmxcsr_sticky'] = _b8_case(
+    [_ADDSS, _STM, ('mov eax, dword ptr [esp + 4]', '8b442404'), ('ret', 'c3')],
+    [_STM, _ADDSS, ('mov eax, dword ptr [esp + 4]', '8b442404'), ('ret', 'c3')])
+# dead_push's list reached end to end: movbe, a whole store decode() gives one plain write, is not in
+# DEAD_PUSH_STORES, so the push is checked as a read (conservative, not a soundness test: every store
+# that writes on a condition is now a barrier or a read in decode() first; U_AUDB8F_dead_push_list
+# checks the list alone)
+CASES['AUDB8F_unlisted_store'] = _b8_case(*(_b8_with(s, 8, ('movbe dword ptr [esp], ebx', '0f38f11c24'), _OBS, _POP)
+                                            for s in (_B8_O, _B8_R)))
+for _n in ('AUDB8F_vldmxcsr_moved', 'AUDB8F_stmxcsr_sticky', 'AUDB8F_unlisted_store'):
+    CALLEE_CODE[_n] = _g([(0, 'c3')])
+RET_LIVE.update({'AUDB8F_bitstring_param': {'eax'}, 'AUDB8F_plain_param': {'eax'}, 'AUDB8F_vldmxcsr_moved': set(),
+                 'AUDB8F_stmxcsr_sticky': {'eax'}, 'AUDB8F_unlisted_store': {'eax'}})
+NO_RELOC |= {'AUDB8F_bitstring_param', 'AUDB8F_plain_param', 'AUDB8F_unlisted_store'}
+EXPECT.update({
+    'AUDB8F_bitstring_param': (False, "orig's ecx is not in our edx"),
+    'AUDB8F_plain_param': (False, "orig's ecx is not in our edx"),
+    'AUDB8F_vldmxcsr_moved': (False, 'change order'),
+    'AUDB8F_stmxcsr_sticky': (False, 'change order'),
+    'AUDB8F_unlisted_store': (False, "orig's ecx is not in our ecx"),
+})
 # Expected failures (main() reports them as XFAIL, and as XPASS once fixed): none. The audit's four
 # (AUD7_aligned_stale_entry_slot, AUD7_aligned_stale_aligned_slot, AUD7_inner_site_table_overread,
 # AUD7_table_overread_drops_site) were, until chk1's fixes after the audit, and the second audit's
 # AUD8_table_false_fixpoint and AUD8_table_bound_barrier until chk1's fixes after it.
 XFAIL = set()
+# The audit of round 8 (aud2): AUDB8_masked_store and AUDB8_xsave_store were wrong on chk2's code
+# (main right), AUDB8_xsave_extent on main too (decode(): xsave's extent), until chk2's fixes after
+# the audit (dead_push's DEAD_PUSH_STORES; decode(): xsave and AVX code barriers). Each is now
+# rejected earlier than the audit's phrase said: at a barrier every register must be in place, so
+# the renamed material is live there.
+# The audit of chk2's fixes (aud2): AUDB8F_bitstring_param (frame_walk places a bit string's access
+# at its operand) and AUDB8F_vldmxcsr_moved, AUDB8F_stmxcsr_sticky (MXCSR) were wrong on chk2's code
+# and on main, until chk2's fixes after this audit (frame_walk takes an "any" access like an indexed
+# one; vldmxcsr a barrier; SSE instructions write MXCSR's sticky flags, which stmxcsr reads).
+
+# chk2's fixes after the second audit, end to end through the frame walk: each kind decode() makes
+# an access anywhere or a barrier, in a callee G whose code decides how many bytes of arguments F
+# passes it (AUDB8F_bitstring_param's F: `push ecx` renamed to `push edx`, then `push 5`). R8_vsib_param:
+# G gathers from [esp + xmm0*4 - 0xc] (an "any" access; at its operand it would give G no
+# arguments, while a lane of 5 reads s.hi); R8_kmask_param: the same gather under a writemask (a k
+# register: AVX code, a barrier); R8_xrstor_param: G's xrstor loads its state from [esp + 4] on
+# (576 bytes, s.hi among them; capstone's extent is four bytes: a barrier); R8_vldmxcsr_param: G
+# loads MXCSR from its argument (a barrier). Each makes G's arguments unknown, so F's renamed push is
+# an argument, not a save: rejected. And R8_sse_commute: two SSE instructions exchanged (their
+# sticky-flag writes commuted: safe until SSE code became a barrier, below).
+_F8 = CASES['AUDB8F_bitstring_param']
+for _n, _code in (('R8_vsib_param', [(0, 'c4e269904c84f4'), (7, 'c5f97ec8'), (11, 'c3')]),
+                  ('R8_kmask_param', [(0, '62f27d09904c84fd'), (8, 'c5f97ec8'), (12, 'c3')]),
+                  ('R8_xrstor_param', [(0, '0fae6c2404'), (5, 'c3')]),
+                  ('R8_vldmxcsr_param', [(0, 'c5f8ae542404'), (6, 'c3')])):
+    CASES[_n] = _F8
+    CALLEE_CODE[_n] = _g(_code)
+    RET_LIVE[_n] = {'eax'}
+    NO_RELOC.add(_n)
+    EXPECT[_n] = (False, "orig's ecx is not in our edx")
+_MULSS = ('mulss xmm2, xmm3', 'f30f59d3')
+CASES['R8_sse_commute'] = _b8_case([_ADDSS, _MULSS, _STSS, ('ret', 'c3')], [_MULSS, _ADDSS, _STSS, ('ret', 'c3')])
+CALLEE_CODE['R8_sse_commute'] = _g([(0, 'c3')])
+RET_LIVE['R8_sse_commute'] = set()
+# Chris's decision (2026-12-29): the SSE exceptions are not assumed masked, so SSE code is a barrier and
+# two SSE instructions keep their order: with an exception unmasked the first to raise one traps, and
+# exchanged, another instruction traps, or with another state before it. Was safe (two writes of the
+# sticky flags commuted).
+EXPECT['R8_sse_commute'] = (False, 'SSE code (addss)')
+# Nor does an SSE instruction move past a store (with an exception unmasked, the trap sees the store
+# done or not): rejected; safe on 8714908c and on main.
+_STORE_A = ('mov dword ptr [0x600010], eax', 'a310006000')
+_STORE_C = ('mov dword ptr [0x600014], ecx', '890d14006000')
+CASES['R8_sse_past_store'] = _b8_case([_ADDSS, _STORE_A, _STSS, ('ret', 'c3')], [_STORE_A, _ADDSS, _STSS, ('ret', 'c3')])
+CALLEE_CODE['R8_sse_past_store'] = _g([(0, 'c3')])
+RET_LIVE['R8_sse_past_store'] = set()
+EXPECT['R8_sse_past_store'] = (False, 'SSE code (addss)')
+# Two plain stores beside SSE code still change order where neither crosses an SSE line: safe.
+CASES['R8_stores_beside_sse'] = _b8_case([_STORE_A, _STORE_C, _ADDSS, _STSS, ('ret', 'c3')],
+                                         [_STORE_C, _STORE_A, _ADDSS, _STSS, ('ret', 'c3')])
+CALLEE_CODE['R8_stores_beside_sse'] = _g([(0, 'c3')])
+RET_LIVE['R8_stores_beside_sse'] = set()
+EXPECT['R8_stores_beside_sse'] = (True, None)
+
+# The audit of chk2's fixes after the second audit (aud2, 2026-12-29): decode() knows an SSE
+# instruction by an xmm register among its operands, and a conversion from memory to a general
+# register names none: `cvtss2si eax, dword ptr [esp + 8]` (and cvttss2si, cvtsd2si, cvttsd2si,
+# their VEX forms, EVEX's vcvtss2usi) sets MXCSR's sticky flags (precision, invalid) yet is not
+# taken to write mxflags, so stmxcsr moves past it and the flags it stores differ (orig's include
+# the conversion's, ours' not). Expected failure, on main too. Neither image has such an
+# instruction (one cvtsd2si in the C runtime, from xmm3).
+CASES['AUDB8G_cvt_stmxcsr'] = _b8_case(
+    [('cvtss2si eax, dword ptr [esp + 8]', 'f30f2d442408'), _STM, ('mov ecx, dword ptr [esp + 4]', '8b4c2404'),
+     ('ret', 'c3')],
+    [_STM, ('cvtss2si eax, dword ptr [esp + 8]', 'f30f2d442408'), ('mov ecx, dword ptr [esp + 4]', '8b4c2404'),
+     ('ret', 'c3')])
+CALLEE_CODE['AUDB8G_cvt_stmxcsr'] = _g([(0, 'c3')])
+RET_LIVE['AUDB8G_cvt_stmxcsr'] = {'eax', 'ecx'}
+EXPECT['AUDB8G_cvt_stmxcsr'] = (False, 'change order')
+# Fixed by chk2 after the final check: decode() knows these conversions by mnemonic (MX_CONVERT) and
+# the SSE and AVX instructions by capstone's groups (U_decode_mx_convert).
+
+# The check of SSE code as a barrier (aud2, 2026-12-29): with the SSE exceptions not assumed
+# masked, a load must not move past SSE code either. Orig runs the addss first: if it traps and
+# the handler unwinds, the load never runs; ours has run it, and it may fault where orig did not.
+# The barrier covers that, and the SSE instruction's own memory operand too (a fault of its own).
+# Each was called safe on 8714908c (only a store's order was checked there): rejected.
+_LD_STATIC = ('mov ecx, dword ptr [0x600010]', '8b0d10006000')
+CASES['AUDB8H_sse_past_load'] = _b8_case([_ADDSS, _LD_STATIC, _STSS, ('ret', 'c3')],
+                                         [_LD_STATIC, _ADDSS, _STSS, ('ret', 'c3')])
+_ADDSS_M, _LD_PTR = ('addss xmm0, dword ptr [eax]', 'f30f5800'), ('mov ecx, dword ptr [ebx]', '8b0b')
+CASES['AUDB8H_sse_mem_past_load'] = _b8_case([_ADDSS_M, _LD_PTR, _STSS, ('ret', 'c3')],
+                                             [_LD_PTR, _ADDSS_M, _STSS, ('ret', 'c3')])
+for _n in ('AUDB8H_sse_past_load', 'AUDB8H_sse_mem_past_load'):
+    CALLEE_CODE[_n] = _g([(0, 'c3')])
+    RET_LIVE[_n] = {'ecx'}
+    EXPECT[_n] = (False, 'SSE code (addss)')
 # Cases that show an assumption, not a bug: code relocsafe gets wrong only where one of its stated
 # assumptions (relocsafe.py's docstring, "Assumptions") says compiled code never goes. main() reports
 # each as ASSUMES, with the assumption, and counts it neither passed nor failed; one whose test holds
@@ -1528,7 +1891,56 @@ def decode_cases():
     loop_zf = after_call([call, ("dec esi", "4e"), ("jne 0x401000", "75f8"), ("ret", "c3")])
     loop_cf = after_call([call, ("dec esi", "4e"), ("jb 0x401000", "72f8"), ("ret", "c3")])
     movs = after_call([call, ("rep movsd dword ptr es:[edi], dword ptr [esi]", "f3a5"), ("ret", "c3")])
+
+    def dead(text, hexbytes):
+        """dead_push on `push ecx` followed by the line (text, bytes)."""
+        code = b"\x51" + bytes.fromhex(hexbytes)
+        side = relocsafe.Side([(0x401000, "push ecx"), (0x401001, text)],
+                              lambda a, n: code[a - 0x401000:].ljust(n, b"\0"))
+        return relocsafe.dead_push(side, 0)
+    dead_ok = [dead("fstp dword ptr [esp]", "d91c24"), dead("mov dword ptr [esp], eax", "890424"),
+               dead("mov dword ptr [esp], 0", "c7042400000000"), dead("fistp dword ptr [esp]", "db1c24")]
+    dead_no = [dead("movbe dword ptr [esp], eax", "0f38f10424"), dead("xsave ptr [esp]", "0fae2424"),
+               dead("vpmovdb dword ptr [esp] {k1}, xmm1", "62f27e09310c24"), dead("add dword ptr [esp], eax", "010424"),
+               dead("vmaskmovps xmmword ptr [esp], xmm1, xmm2", "c4e2712e1424"),
+               dead("mov dword ptr [esp] {k1}, eax", "890424")]
+    xs = [dec(h, t) for h, t in (("0fae2424", "xsave ptr [esp]"), ("0fae2c24", "xrstor ptr [esp]"),
+                                 ("0fc72424", "xsavec ptr [esp]"), ("0fae3424", "xsaveopt ptr [esp]"),
+                                 ("0fc72c24", "xsaves ptr [esp]"), ("0fc71c24", "xrstors ptr [esp]"))]
+    ymm, kst = dec("c5fc28ca", "vmovaps ymm1, ymm2"), dec("62f27e09310c24", "vpmovdb dword ptr [esp] {k1}, xmm1")
+    mask = dec("c4e2712e1424", "vmaskmovps xmmword ptr [esp], xmm1, xmm2")
+    gather = dec("c4e269900c84", "vpgatherdd xmm1, dword ptr [esp + xmm0*4], xmm2")
+    vcom = dec("c5f82fc1", "vcomiss xmm0, xmm1")
+    bts_r, bts_i = dec("0fab0424", "bts dword ptr [esp], eax"), dec("0fba2c2401", "bts dword ptr [esp], 1")
+    bt_r = dec("0fa30424", "bt dword ptr [esp], eax")
+    add_m = dec("83042401", "add dword ptr [esp], 1")
+    cvts = [dec(h, t) for h, t in (("f30f2d442408", "cvtss2si eax, dword ptr [esp + 8]"),
+                                   ("f30f2c442408", "cvttss2si eax, dword ptr [esp + 8]"),
+                                   ("f20f2d442408", "cvtsd2si eax, qword ptr [esp + 8]"),
+                                   ("f20f2c442408", "cvttsd2si eax, qword ptr [esp + 8]"),
+                                   ("c5fa2d442408", "vcvtss2si eax, dword ptr [esp + 8]"),
+                                   ("62f17e0878442402", "vcvttss2usi eax, dword ptr [esp + 8]"))]
+    stm = dec("0fae5c2404", "stmxcsr dword ptr [esp + 4]")
     return [
+        ("U_decode_mx_convert", lambda: all(i.barrier and i.why_barrier.startswith("SSE code") for i in cvts + [stm]),
+         "the final check of round 8: the scalar conversions to a general register (no xmm register named; SSE, "
+         "VEX and EVEX forms) and stmxcsr are SSE code, a barrier (Chris's decision, 2026-12-29: the SSE "
+         "exceptions are not assumed masked)"),
+        ("U_decode_bitstring", lambda: {a.kind for a in bts_r.mem} == {"any"} and {a.kind for a in bt_r.mem} == {"any"}
+         and {a.kind for a in bts_i.mem} == {"ptr"},
+         "the audit of round 8: bt, bts, btr and btc on memory with a register bit offset may reach any byte; with "
+         "an immediate one, only their operand"),
+        ("U_decode_read_first", lambda: [a.write for a in add_m.mem] == [False, True],
+         "the audit of round 8: a read-modify-write lists its read before its write (frame_walk takes them in "
+         "that order: R8_rmw_saved_slot)"),
+        ("U_dead_push_stores", lambda: all(dead_ok) and not any(dead_no),
+         "round 8, B, after its audit: dead_push takes mov and the x87 stores of [esp]'s four bytes, not movbe, "
+         "xsave, a masked store (`{k1}`, vmaskmov) or a read-modify-write"),
+        ("U_decode_avx", lambda: all(i.barrier for i in xs) and ymm.barrier and kst.barrier
+         and all(i.barrier and i.why_barrier.startswith("SSE code") for i in (mask, gather, vcom)),
+         "the audit of round 8: xsave and xrstor are barriers, an instruction naming a ymm or k register is one "
+         "(AVX code); since 2026-12-29 also every instruction naming an xmm register (SSE code: vmaskmovps, a "
+         "VSIB gather, vcomiss), so the masked-store read and the VSIB access anywhere no longer reach the walk"),
         ("U_flags_after_call_dec", lambda: loop_zf is None and loop_cf == (0, 2) and movs is None,
          "after a call, `dec; jne` reads only ZF, which dec writes; `dec; jb` reads the call's CF (rejected); "
          "rep movs reads only DF"),
@@ -1542,6 +1954,54 @@ def decode_cases():
          and any(not a.write and a.base == "ebx" and a.hi - a.lo == 256 for a in xlat.mem),
          "xlatb reads al and ebx, writes al, loads from [ebx, ebx + 256)"),
     ]
+
+
+def audit_fix_cases():
+    """The audit of chk2's fixes after the audit of round 8 (aud2): dead_push's list on its own. The
+    stores the audit found (xsave, a writemasked store) are barriers in decode() now, so the B tests
+    stop there; here each next line is given decode()'s old answer (one plain write of [esp]'s four
+    bytes, no barrier) and dead_push must still refuse it, while fstp so given passes."""
+    import relocsafe
+
+    def dead_plain(text, hexbytes):
+        code = b"\x51" + bytes.fromhex(hexbytes)
+        side = relocsafe.Side([(0x401000, "push ecx"), (0x401001, text)],
+                              lambda a, n: code[a - 0x401000:].ljust(n, b"\0"))
+        nxt = side.insns[1]
+        nxt.barrier, nxt.why_barrier = False, ""
+        nxt.mem = [relocsafe.Acc("frame", True, "esp", None, 1, 0, 4)]
+        return relocsafe.dead_push(side, 0)
+    no = [dead_plain("xsave ptr [esp]", "0fae2424"), dead_plain("xsaveopt ptr [esp]", "0fae3424"),
+          dead_plain("vpmovdb dword ptr [esp] {k1}, xmm1", "62f27e09310c24")]
+    yes = dead_plain("fstp dword ptr [esp]", "d91c24")
+    # The check of SSE code as a barrier (aud2, after Chris's decision of 2026-12-29): the forms that
+    # name no xmm register, or name only a ymm, k or mm one, are barriers too. A sweep of every
+    # legacy 0F/0F38/0F3A, VEX, EVEX and XOP form (build/scratch, not kept) found only integer and
+    # system instructions left (BMI, TBM, movbe, movdiri, prefetch and prefetchw, the cache hints).
+    def dec(hexbytes):
+        code = bytes.fromhex(hexbytes)
+        return relocsafe.decode(0x401000, "x", lambda a, n: code[a - 0x401000:].ljust(n, b"\0"))
+    simd = {name: dec(h) for name, h in (
+        ("ldmxcsr", "0fae1424"), ("vldmxcsr", "c5f8ae542404"), ("stmxcsr", "0fae1c24"), ("emms", "0f77"),
+        ("movq mm0, [esp]", "0f6f0424"), ("cvtpi2ps", "0f2a0424"), ("cvtps2pi", "0f2d0424"),
+        ("maskmovq", "0ff7c1"), ("prefetchnta", "0f180424"), ("kmovw k1, eax", "c5f892c8"),
+        ("movntps", "0f2b0424"), ("vbroadcastss ymm0, [esp]", "c4e27d180424"), ("vzeroupper", "c5f877"),
+        ("movnti", "0fc30424"), ("pfadd mm0, [esp]", "0f0f04249e"), ("femms", "0f0e"), ("fxsave", "0fae0424"),
+        ("cvttss2si eax, [esp]", "f30f2c0424"), ("vcvttss2usi eax, [esp + 8]", "62f17e0878442402"))}
+    return [("U_AUDB8F_dead_push_list", lambda: yes and not any(no),
+             "the audit of chk2's fixes: with decode()'s barriers taken away, dead_push's list alone still refuses "
+             "xsave, xsaveopt and a writemasked store after the push, and takes fstp"),
+            ("U_AUDB8H_simd_barriers", lambda: all(i.barrier and i.flow is None for i in simd.values()),
+             "the check of SSE code as a barrier: MXCSR's loads and stores, MMX and 3DNow!, cvtpi2ps/cvtps2pi, "
+             "maskmovq, prefetchnta, a k-register move, movntps, a ymm-only broadcast, vzeroupper, movnti, fxsave "
+             "and the conversions to a general register are all barriers")]
+
+
+_round8_decode_cases = decode_cases
+
+
+def decode_cases():  # noqa: F811 (the audit's cases appended)
+    return _round8_decode_cases() + audit_fix_cases()
 
 
 def main():

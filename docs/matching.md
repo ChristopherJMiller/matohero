@@ -7472,6 +7472,115 @@ New tools:
     indirect call whose argument size nothing gives, which the rule takes as reading every slot above
     esp; proving it needs a new assumption (a callee never reads its caller's saved-register slots),
     left to Chris. No new assumption here.
+  **Round 8** (unit chk2, 2026-12-28: the three questions round 85's workers raised about the check;
+  what it adds counts only after a second, independent worker has audited it; the argument in full is
+  in tools/relocsafe.py's docstring):
+  - **B. A push whose value nothing reads.** `GetManifoldEllipseEllipse` holds its two materials in ecx
+    and esi in the original and in edx and ecx in ours and pushes them in the same order. The pairing by
+    text sees a reorder, but the line-by-line pairing proves those pushes renamed (and esi's prologue push
+    a save); what stopped it is the push after the next, `push ecx; fstp dword ptr [esp]` at 0x5a4bbf,
+    MSVC's way of making the slot of a float argument, which pushes the first material in the original and
+    the second in ours. Such a push now reads no register when, on both sides, the next instruction (at
+    the next byte, paired with the other's) is a plain store (`mov`, `movd`, or an x87 store: `fst`,
+    `fstp`, `fist`, `fistp`, `fisttp`; no writemask) whose one access, by `decode()`, writes the four
+    bytes at [esp], and it reads no memory: nothing can read the value pushed, so each side computes what
+    `sub esp, 4` would. What the store writes and reads comes from `decode()`'s access list; that it
+    writes the four bytes whole and on no condition comes from that list of mnemonics, as `decode()` gives
+    a store that writes only on a condition (an AVX-512 writemask, `xsave`) the same one access (the audit
+    aud2). A slot rewritten in part or elsewhere, read first, or rewritten later is refused, and so are
+    pushes in another order and a callee-saved register's save made dead (its pop then restores another
+    value, which the ret sees). An x87 store writes its slot whole only with the x87 exceptions masked:
+    with overflow or underflow unmasked, `fstp` stores nothing and the fault comes only at the next x87
+    instruction, which can be after the callee has read the slot (`ContactPoint2` stores it to the object
+    first), and a double too small for a float is a defined C conversion. So B relies on the x87
+    exceptions being masked, as round 5's exact clobber in the frame walk already did without saying so;
+    that is now an assumption of the check, stated in `tools/relocsafe.py` with where it was checked
+    (Chris's decision, 2026-12-29, in [decisions.md](decisions.md)).
+  - **After the audit of B** (aud2, 2026-12-29: unsound in principle, nothing counted wrong). Besides the
+    list of stores above, `decode()` changed, on what main has too but neither image contains:
+    `xsave` and `xrstor` (all forms) are barriers, as `fxsave` is (capstone gives them a four-byte
+    extent); an instruction that names a ymm, zmm or k register is a barrier (AVX code; the xmm
+    registers are the only vector registers modelled); a masked store (`{k}`, `vmaskmov`) also reads
+    its operand; a gather's or scatter's VSIB index makes an access anywhere, and so does `bt`, `bts`,
+    `btr` or `btc` on memory with a register bit offset; the VEX compares write EFLAGS. And one hole
+    that could matter: `decode()` listed a read-modify-write's write before its read, and the frame walk
+    takes accesses in that order, so `add dword ptr [esp], 1` on a saved register's slot forgot the slot
+    before its read was seen, and the push stayed a save (a test with two saves swapped returns `edi + 1`
+    in one and `esi + 1` in the other, and was called safe). The read now comes first. The count does not
+    move.
+  - **After the second audit** (aud2, 2026-12-29; on main too, nothing counted affected). The frame walk
+    placed those "anywhere" accesses at their operand when the base is esp: a callee's `bt dword ptr
+    [esp + 4], eax`, which with eax = 32 reads the second word of a struct argument, gave it four bytes
+    of arguments, so its caller's renamed push was taken for a save and called safe. Such an access now
+    goes the way of an indexed one (Chris's choice): it reaches frame objects only, not the saved
+    registers' slots or the return address, and the function's argument size is not known. The
+    assumption that indexed frame accesses reach only frame objects now names bit-string operations
+    with a register offset and VSIB accesses ([decisions.md](decisions.md)). In the images this reaches
+    only the C runtime's `_strcspn` and `_strpbrk` (`bts` and `bt dword ptr [esp], eax` on their
+    bitmap): their argument size becomes unknown, their saves are kept, and the count does not move.
+    MXCSR: `vldmxcsr` is a barrier, as `ldmxcsr` is, and every SSE instruction writes MXCSR's sticky
+    exception flags, which `stmxcsr` reads (two such writes commute), so `stmxcsr` no longer moves past
+    an `addss`. Each kind of access anywhere or barrier is now also tested end to end, in a callee whose
+    frame walk decides its caller's verdict (each of those called safe on main).
+  - **After the final check** (aud2, 2026-12-29; on main too, nothing counted affected). `decode()` knew
+    an SSE instruction only by an xmm operand, so a conversion from memory to a general register
+    (`cvtss2si eax, dword ptr [esp + 8]`; `cvttss2si`, `cvtsd2si`, `cvttsd2si`, their VEX forms and EVEX
+    `vcvtss2usi`) read no MXCSR and wrote no sticky flags, and `stmxcsr` moved past it. It now knows these
+    conversions by mnemonic (capstone 5 puts most of them in no instruction group) and the other SSE and
+    AVX instructions by capstone's groups. The only such conversion in either image, `cvtsd2si eax, xmm3`
+    in the C runtime, names its xmm register, and a sweep of both images finds no other instruction the
+    groups add: the count does not move.
+  - **SSE code is a barrier** (Chris's decision, 2026-12-29, after the DLLs were checked: the SSE
+    exceptions are not assumed masked, [decisions.md](decisions.md)). With one unmasked, an SSE
+    instruction may trap, and two of them, or one and a store, in another order trap elsewhere or leave
+    other sticky flags, so the commute rule above is gone and every instruction `decode()` knows as SSE or
+    AVX keeps its place: the same text on both sides, every register in place, nothing moved past it. Two
+    SSE instructions exchanged and an `addss` moved past a store are now rejected (both safe before); two
+    stores exchanged beside SSE code, neither crossing it, stay safe. The evidence the maintainer weighed:
+    neither image loads MXCSR; of the DLLs the game ships only the DirectX 9.0c redistributable's
+    `d3d9.dll` does, in its software vertex pipeline, always with every exception masked and restoring the
+    caller's value on return; the `d3d9.dll` later Windows load instead, the display driver and the system
+    DLLs cannot be checked. The count does not move: 6539 with every SSE instruction a barrier, callees
+    included, measured before the decision and again after it. `tools/dfequiv.py` (not changed here)
+    models SSE arithmetic as pure values, so it does not order SSE instructions against each other or
+    against the stores of their block (across a call it moves none: the xmm registers written since the
+    last call are the call's arguments, one read after a call with no write since is unproven, and loads
+    are versioned at calls); with an ordering marker per SSE instruction, ordered against every effect (a
+    measurement, 3908 markers), its proofs and the count stay the same: none moves an SSE instruction.
+  - **A. A call through a pointer (not built; Chris's decision, 2026-12-29: it stays unproven).**
+    `DrawMenu` holds the MenuInfo index in edx (original) and ecx (ours) up to `call eax`. Three rules
+    reject it, each alone: it ends in `jmp eax` (a tail call through a pointer), so every line counts as a
+    possible target with every register in place (round 6); the call through `MenuInfo[i].drawfn` reads
+    ecx and edx (round 3's convention); and three of its call sites are in no known function's code (a
+    jump table with no proved bound in `LoadingScreenLoop_NewStatus`, and sites the decoding of two other
+    loading-screen loops does not reach), so its live-out is every register. The first can be proved from
+    the code (a jump reaches a line of its own function only where the image holds that line's address as
+    a value, and none of DrawMenu's is held), though alone it proves none of the rejected functions, so it
+    is not built; the second cannot: the live-ins of the address-taken functions, from their code,
+    together hold every register (ecx for every virtual method's `this`), and which functions the table
+    holds is set at run time (`MenuInitialise` copies a caller's table into it), so only the pointer's
+    declared type says what the callee reads, a new assumption, which Chris declined: a call through a
+    pointer keeps round 3's convention, and its declared type is not taken as an assumption. Measured with
+    "a call through a pointer reads no register" over the 32 rejections: `GUIText::Draw` (a `GUIQUERYFN`,
+    cdecl) and `BinkTexturesDrawTiled` (`IDirect3DDevice9::SetTexture`, a COM method: stdcall, `this` on
+    the stack) would count, as their declared types allow; `DrawMenu` (`void (*drawfn)(MENU *)`) needs the
+    other two fixes as well.
+  - **C. dfequiv's "effect differs" (no change here; being built in round 9).** `tools/progress.py`
+    already gives every partial function to dfequiv, reccmp-effective or not (130 of the 140 functions it
+    proves are ones reccmp scores partial), so `CreatureManager::ProcessLocatorLOS` and
+    `Action_FollowSpline` are checked today. In both, a store to a frame slot is exchanged with a load
+    through a pointer that was itself loaded after the frame's address went to a callee
+    (`Creature::GetFootPos(&footpos)` before `fsub dword ptr [eax + 8]`, eax a spline point;
+    `DynoScene::RayCast(&ray, &hit)` in the loop's previous pass before `mov ecx, dword ptr [ecx + 8]`,
+    ecx the scene manager). Under C's object model the callee may have kept the frame's address where that
+    pointer is loaded from, so the load may read the slot and the two orders may differ: an alias the
+    rules can't separate, not a gap in them. Separating it needs an analysis that the callees keep no copy
+    of the address (from their code; RayCast is unlikely to pass) or the assumption that a callee keeps no
+    pointer into its caller's frame. Chris's decision (2026-12-29): build the sound analysis, that the
+    callees keep no copy of the frame's address, in dfequiv (round 9, unit esc1); the assumption is not
+    taken. An upper bound, measured with a rule stronger than that assumption (no pointer not derived from
+    esp aliases a frame slot) over the 247 partial functions not counted: 5 would count, these two,
+    `BoxGeom::SqrDistance`, `BoxGeom::Clone` and `ClipQuadToBoxFace`.
   **The hook DLL hooks only what is counted** (Chris's decision, 2026-12-23, "Align with the rule";
   unit h01). Every `progress.py` run writes `build/counted.json`, the counted functions stamped with
   the report it counted (its sha256 without reccmp's per-run timestamp); `tools/hook.py` hooks a

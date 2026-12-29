@@ -25,6 +25,51 @@ A decision changes only by a new decision: add the new one here with its date, a
   `tools/dfequiv.py`); whatever stays unproven stops counting, even at a cost to the total. Changes to the
   counting tools need an independent audit before they merge. *Status:* in force. [roadmap.md](roadmap.md)
   ("Decisions", 2026-12-22 and 2026-12-23), [progress.md](progress.md).
+- **2026-12-29: a call through a pointer stays unproven** (round 8's question A). `tools/relocsafe.py` keeps round
+  3's convention for an indirect call, and the pointer's declared type is not taken as an assumption about what
+  the callee reads. The code cannot prove it (the address-taken functions together read every register, and
+  which ones a table holds is set at run time), so it would have been a new assumption. *Status:* in force.
+  [matching.md](matching.md) (round 8).
+- **2026-12-29: frame aliasing through a callee is proved, not assumed** (round 8's question C). dfequiv gets a
+  sound analysis that a callee keeps no copy of its caller's frame address; the assumption "a callee keeps no
+  pointer into its caller's frame" is not taken. *Status:* being built (round 9). [matching.md](matching.md)
+  (round 8).
+- **2026-12-29: an access anywhere reaches frame objects only.** `tools/relocsafe.py`'s frame walk takes an
+  access that `decode()` cannot place (`bt`, `bts`, `btr` or `btc` on memory with a register bit offset, a VSIB
+  access) as it takes an indexed frame access: it may reach any frame object, not a saved register's slot nor
+  the return address, and the function's argument size is not known. The existing premise about indexed frame
+  accesses (C's object model; MSVC puts no C object in a saved register's slot) now names them. *Why:* placed
+  at its operand, such an access gave a callee too few bytes of arguments (the second audit of round 8). In
+  the images only the C runtime's `_strcspn` and `_strpbrk` have one; the count does not move. *Status:* in
+  force; listed among relocsafe's assumptions. [matching.md](matching.md) (round 8).
+- **2026-12-29: the x87 exceptions are masked, a stated premise of the counting check.** `tools/relocsafe.py`
+  takes an x87 instruction as never raising a floating-point exception and an x87 store as always writing its
+  operand whole, as the frame walk's exact clobber (round 5) and round 8's dead push rely on: with overflow or
+  underflow unmasked, `fstp` to memory stores nothing and the fault comes later, and a double too small for a
+  float is a defined C conversion, so the premise that a fault is undefined behaviour does not cover it. *Why:*
+  it holds for this game: `src/` never changes the control word (only the plugin loader's `fp_restore`, which
+  puts back the word a plugin call found), every instruction in either image that loads one is in the C runtime
+  and keeps the exceptions masked, Windows starts a process with them masked, and the game creates its Direct3D 9
+  device without `D3DCREATE_FPU_PRESERVE`, so Direct3D sets the control word and assumes them masked. *Status:*
+  in force; listed among relocsafe's assumptions with where it was checked. [matching.md](matching.md) (round 8).
+- **2026-12-29: the SSE exceptions are not assumed masked; SSE code is a barrier.** `tools/relocsafe.py` takes
+  every SSE and AVX instruction (one naming an xmm register, `stmxcsr`, a scalar conversion to a general
+  register, capstone's SSE and AVX groups) as a barrier: the same text on both sides, every register in place,
+  nothing moved past it. With an SSE exception unmasked, an SSE instruction may trap, and two of them, or one and
+  a store, in another order trap elsewhere or leave other sticky flags. The rule that let two SSE instructions
+  exchange (their sticky-flag writes commuting) is gone. *Why:* the premise could not be checked far enough.
+  Neither image loads MXCSR (`ldmxcsr`, `vldmxcsr`, `fxrstor`, `xrstor`, at any offset), and Windows starts a
+  thread with every SSE exception masked. Of the DLLs the game ships (the DirectX 9.0c redistributable,
+  `binkw32.dll`, `BH_GameExplorerHelper.dll`), only `d3d9.dll` 5.3.1.904 loads MXCSR: 59 sites, all in its
+  software vertex pipeline, each loading 0x1f80, a flush-to-zero value (0x9fbf, 0x9fff) with every exception
+  masked, or the caller's value saved on entry, so MXCSR on return is MXCSR on entry. `d3dx9_30`, `xinput1_1`,
+  `dinput8`, `dsound` and the shipped DLLs load none. Microsoft documents `D3DCREATE_FPU_PRESERVE` for the x87
+  control word only. Not checked, and not checkable from the repository: the `d3d9.dll` that Windows XP SP2 and
+  later load in place of the redistributable's, the display driver's user-mode DLL (it runs on the game's thread
+  inside Direct3D calls) and the system DLLs; Wine's d3d9 is not the original's. Nothing counted needs the
+  premise: with every SSE instruction a barrier the count stays 6539, and `tools/dfequiv.py`, which does not
+  order SSE instructions, keeps every proof when made to (measured, not changed). *Status:* in force.
+  [matching.md](matching.md) (round 8).
 - **2026-12-27: one stated premise for jump tables (P).** `tools/relocsafe.py` takes a switch's bounds check
   as letting through no more indices than its jump table has: MSVC emits the check against the case range and
   one table entry per value, and every bounded table in both images ends where the layout says it should (the

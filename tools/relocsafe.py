@@ -278,8 +278,9 @@ counts before a second, independent worker has audited them):
       bounds only grow; every walk lies within f's code, so every check it sees is one P speaks
       of); and decode() gives a barrier no registers, so the walk back passed `rdtsc` as writing
       nothing (AUD8_table_bound_barrier), now any barrier that is no jump ends it with no bound
-      (C7_table_bound_barriers: each kind). A byte index table must lie in a read-only section. A table with no proved bound leaves the function with no
-      body (every site in its range UNKNOWN, as for a function the walk cannot decode): orig
+      (C7_table_bound_barriers: each kind). A byte index table must lie in a read-only section. A
+      table with no proved bound leaves the function with no body
+      (every site in its range UNKNOWN, as for a function the walk cannot decode): orig
       0x45a5d0, 0x4841e0 and 0x5b85fe, ours 0x4069b0, 0x419cc0 and 0x5bbc8d (an equality, a copy
       made before the compare, `push 7; pop ecx; cmp eax, ecx`). The assumptions: the decoding's
       own (a function is entered only at its entry, and its code is what its flow reaches), and P,
@@ -375,6 +376,118 @@ counts before a second, independent worker has audited them):
       the saved esi included: proving it needs a new assumption (a callee never reads its
       caller's saved-register slots even where its arguments' extent is not known), which this
       round does not make (put to Chris).
+Round 8 (unit chk2, 2026-12-28: the three questions round 85's workers raised; what it adds counts
+only after a second, independent worker has audited it):
+  B.  A push whose value nothing reads (dead_push). GetManifoldEllipseEllipse (0x5a4a60) holds its
+      two materials in ecx and esi (orig) and in edx and ecx (ours) and pushes them in the same
+      order. reccmp's relocation pairs the pushes by text (orig `push ecx` with our second push), a
+      reorder; the line-by-line pairing proves them renamed, and esi's prologue push and its two
+      pops a save and restores (so esi's value in the body is free). It stopped at the next push but
+      one, 0x5a4bbf `push ecx; fstp dword ptr [esp]`, MSVC's way of making the slot of a float
+      argument: the push stores material A in the original and B in ours, which the relation took
+      for a use of ecx. A paired push now reads only esp (line_sem's mode "dead", as a save does)
+      when on each side it is the one-byte `push r32` and the next instruction, at the next
+      address and paired with the other side's next line, is a store in DEAD_PUSH_STORES (mov,
+      movd and the x87 stores fst, fstp, fist, fistp, fisttp; no writemask, no `{` in its text)
+      whose one memory access, by decode(), writes the four bytes at [esp] (its whole slot), and
+      it reads no memory, does not write esp, and is no call, branch or barrier. Why it is sound:
+      the push writes esp - 4 and the four bytes at it, and on the path through it the next
+      instruction runs next (a push is no branch; another path entering there does not matter) and
+      rewrites those four bytes without reading memory (what it writes and reads is decode()'s
+      access list; that it writes them whole and on no condition is the mnemonic list, as decode()
+      gives a store that writes on a condition the same single access: the audit aud2), so nothing
+      reads the value pushed, on either side: each side computes what it would with any value
+      pushed there, as `sub esp, 4` would with the bytes left unknown. The relation and the
+      liveness take the push so (esp read and written, no other register read). The two sides'
+      memory differs in that slot only while the next instruction runs, which reads no memory, and
+      agrees after it, as that instruction is checked as usual (the other side's with registers
+      renamed: the same value to the same address). An x87 store writes its slot whole only with
+      the x87 exceptions masked: with overflow or underflow unmasked, fstp to memory stores nothing
+      and the fault comes at the next waiting x87 instruction, which can be after the callee has
+      read the slot (ContactPoint2 stores it to the object first), and a double too small for a
+      float is a defined C conversion, so no existing assumption covers it; the assumption below
+      that the x87 exceptions are masked does (round 5's exact clobber in frame_walk needs it too).
+      Refused: a slot the next instruction rewrites in part (`mov word ptr [esp], ax`) or
+      elsewhere ([esp + 4]), or reads first (`fld dword ptr [esp]`), or a store that is not the
+      next instruction; a store that may write on a condition (an AVX-512 writemask, xsave, which
+      writes what EDX:EAX selects, vmaskmov) or another store (movbe), and a read-modify-write; a
+      memory or immediate push; pushes in another order (a dead push changes nothing about the
+      others); a callee-saved register's save made dead by a store into its slot, whose pop then
+      gives the register another value (each side's ret still needs the register's entry value,
+      or the two to agree). No new assumption but the masked x87 exceptions, which round 5's exact
+      clobber already relied on unstated. Tests: B8_* and AUDB8_* in tools/relocsafe_test.py.
+      After the audit aud2 (2026-12-29), also in decode() (on main, not B's; neither image has
+      any of these instructions, so no count moves): xsave, xsavec, xsaveopt, xsaves, xrstor and
+      xrstors are barriers, as fxsave and fxrstor are (capstone gives them a four-byte extent and
+      no read of EDX:EAX, so a load of [esp + 8] could move past xsave: AUDB8_xsave_extent); an
+      instruction that names a ymm, zmm or k register is a barrier (AVX code: decode() models the
+      xmm registers only, by name, and not the k masks); a masked store (`{k}`, vmaskmov,
+      vpmaskmov) also reads its memory operand, which keeps the bytes the mask leaves out; a
+      memory operand whose index (a gather's or scatter's VSIB) or base is no general register
+      may access anything; and the VEX compares (vcomiss, vucomiss, vcomisd, vucomisd, vptest,
+      vtestps, vtestpd) write EFLAGS. Found while making them, and also on main: bt, bts, btr and
+      btc on memory with a register bit offset reach any byte (a bit string), not only their
+      operand's four; and decode() listed a read-modify-write's write before its read, which
+      frame_walk takes in that order, so `add dword ptr [esp], 1` on a saved register's slot
+      forgot the slot (an exact clobber) before the read could mark its push used, and the push
+      stayed a save whose value the function then returned (R8_rmw_saved_slot, called safe; the
+      read now comes first). Tests: U_dead_push_stores, U_decode_avx, U_decode_bitstring,
+      U_decode_read_first, R8_rmw_saved_slot, R8_masked_saved_slot. After the second audit (aud2,
+      2026-12-29; on main too, nothing counted affected): frame_walk placed decode()'s "any"
+      accesses at their operand when the base is esp, so a callee's `bt dword ptr [esp + 4], eax`,
+      which with eax = 32 reads the second word of a struct argument, gave it four bytes of
+      arguments, and its caller's renamed push was taken for a save (AUDB8F_bitstring_param,
+      called safe). Such an access now goes the indexed way (Chris's choice): frame objects only,
+      the arguments' size not known (the assumption below names it). In the images it reaches only
+      the C runtime's _strcspn and _strpbrk (`bts` and `bt dword ptr [esp], eax` on their bitmap):
+      their arguments' size is now unknown, their saves are kept, and the count does not move.
+      MXCSR: vldmxcsr is a barrier, as ldmxcsr is (AUDB8F_vldmxcsr_moved), and every SSE
+      instruction writes MXCSR's sticky exception flags, which stmxcsr reads, two such writes
+      commuting (AUDB8F_stmxcsr_sticky; R8_sse_commute, safe). Through the frame walk, a callee
+      with each kind decode() makes anywhere or a barrier (R8_vsib_param, R8_kmask_param,
+      R8_xrstor_param, R8_vldmxcsr_param: each called safe on main).
+      After the final check (aud2, 2026-12-29; on main too, nothing counted affected): decode()
+      knew SSE only by an xmm operand, so a conversion from memory to a general register
+      (`cvtss2si eax, dword ptr [esp + 8]`; cvttss2si, cvtsd2si, cvttsd2si, their VEX forms,
+      EVEX vcvtss2usi) read no MXCSR and wrote no sticky flags, and stmxcsr moved past it
+      (AUDB8G_cvt_stmxcsr, called safe). decode() now knows these by mnemonic (MX_CONVERT:
+      capstone 5 puts most of them in no group) and the other SSE and AVX instructions by
+      capstone's groups (U_decode_mx_convert); the conversions write no EFLAGS. The only one in
+      either image is `cvtsd2si eax, xmm3`, in the C runtime, which names its xmm register: the
+      count does not move.
+      SSE code is a barrier (Chris's decision, 2026-12-29, after the DLLs were checked): the SSE
+      exceptions are not assumed masked (Assumptions), so every instruction decode() knows as
+      SSE or AVX (an xmm register, stmxcsr, MX_CONVERT, capstone's SSE and AVX groups) keeps its
+      place: the same text on both sides, every register in place, nothing moving past it; the
+      mxflags resource and its commute rule in dependence() are gone. R8_sse_commute is now
+      rejected, as is R8_sse_past_store (an addss moved past a store: safe before);
+      R8_stores_beside_sse (two stores exchanged next to SSE code, neither crossing it) stays
+      safe. The count does not move: measured before the decision with every SSE instruction a
+      barrier, callees included, and again after it.
+  A.  (Not built.) DrawMenu (0x523060) holds the MenuInfo index in edx (orig) and ecx (ours) up to
+      `call eax`. Three rules reject it, each on its own: (1) the function ends in `jmp eax`, a tail
+      call through the pointer apisave_6c95f4, so round 6's F1 takes every line as a possible
+      target with every register in place, and the renamed lines fail first; (2) the indirect
+      `call eax` (MenuInfo[i].drawfn) reads ecx and edx (round 3's convention for a call through a
+      pointer); (3) DrawMenu's live-out is every register, as three of its call sites (in
+      LoadingScreenLoop_NewStatus 0x4841e0, a jump table with no proved bound, and in 0x47faa0 and
+      0x484e60, sites their decoding does not reach) are in no known function's code. With all
+      three lifted (an experiment) it is proved; with any one left, not. (1)
+      can be proved from the code under the existing assumptions (an indirect jump reaches a line
+      of its own function only where that line's address is held in the image as a value, which
+      code_values shows; none of DrawMenu's is), but it proves none of the rejected functions
+      alone, so it is not built; (2) cannot: the union of callee_live_in over the address-taken
+      functions (2699 entries in the original) holds every register (ecx in 734: every virtual
+      method reads this; edx in 400; the callee-saved ones where a function's own calls through
+      pointers or unproved saves make its live-in everything), and which functions the MenuInfo
+      table holds is set at run time (MenuInitialise copies a caller's table into it), so what the
+      callee reads comes only from the pointer's declared type: a new assumption about the
+      compiler and about the original's declaration. Measured with "a call through a pointer
+      reads no register" over the 32 rejections: GUIText::Draw 0x4bbd80 (GUIQUERYFN, cdecl) and
+      BinkTexturesDrawTiled 0x55d160 (IDirect3DDevice9::SetTexture, a COM method: stdcall, this on
+      the stack) would be proved, as their declared types allow; DrawMenu (`void (*drawfn)(MENU *)`)
+      needs (1) and (3) as well. Chris's decision (2026-12-29): not built; a call through a
+      pointer keeps round 3's convention, and its declared type is not taken as an assumption.
 Assumptions: C's object model (no code reaches a frame through a pointer it did not get from that
 frame's own address: no dangling pointer into a dead or unallocated stack, rules c and d; a callee
 reads and writes only its own stack arguments, [esp, esp + n) at the call, n from its code: the
@@ -382,8 +495,11 @@ bytes it pops, or for a caller-cleans call the `add esp, n` right after it, else
 esp; in particular a callee does not read above the arguments pushed for it, where the caller's
 saved registers are, which differ between two sides that save renamed registers: its live-in and
 must-write sets describe its effect only then); the saved-slot exemption is keyed on the slot's
-value: an indexed frame access, or a pointer into an escaped frame, is taken not to reach any
-slot holding a callee-saved register's entry value (ebx, esi, edi, ebp; frame_walk's saved), as
+value: an indexed frame access (through an index register, or an access decode() makes
+anywhere: bt, bts, btr or btc on memory with a register bit offset, a VSIB access; Chris's
+decision, 2026-12-29, after the second audit of round 8), or a pointer into an escaped frame, is
+taken to reach frame objects only, not the return address nor any slot holding a callee-saved
+register's entry value (ebx, esi, edi, ebp; frame_walk's saved), as
 no C object lives in one (MSVC allocates frame space by sub esp or by pushing eax, ecx or edx),
 so such a slot is read only by the pops that restore it and the frame accesses frame_walk sees
 (esp, or a register holding a frame address, plus a constant); the stack below esp is dead
@@ -420,7 +536,28 @@ in .data with data after it (`and eax, 0x3f`: 64 entries of 64 read), library co
 counted; a fault (a divide error, an access violation) is undefined behaviour in
 C, so stores are not ordered against an instruction that may fault (an SEH handler that reads
 what a block stored before a fault in it may see another order; the audit's S2, a store moved
-past an idiv, passes; one moved past a load through a pointer in a frame that escapes does not).
+past an idiv, passes; one moved past a load through a pointer in a frame that escapes does not);
+the x87 exceptions are masked (Chris's decision, 2026-12-29, after the audit of round 8): an x87
+instruction never raises a floating-point exception, and a store (fst, fstp, fist, fistp,
+fisttp) always writes its operand whole (the indefinite, an infinity or a denormal where an
+exception would be), as round 5's exact clobber in frame_walk and round 8's dead_push take it.
+It holds for this game: src/ never changes the control word (grep for _controlfp, _control87,
+fldcw: only src/plugin/loader.c's fp_restore, which restores the word a plugin call found); in
+both images every fldcw, fldenv and frstor is in the statically linked C runtime (pow, the fmod
+helpers, _control87 and _controlfp, _ctrlfp): they load the word they saved or that word with
+exceptions masked (`or eax, 0x33f`), _controlfp is called once, by the startup's
+_setdefaultprecision (`_controlfp(_PC_53, _MCW_PC)`: the precision only), _ctrlfp only by the
+math error handlers (the word saved at their entry, or the runtime's constant: 0x1b3f at
+0x6393a4 in the original, 0x173f at 0x63d244 in ours, each read once and never written; both
+mask every exception, only the rounding field differs), none of the three is address-taken (ours
+has the same 33 sites and an fninit, which masks every exception); Windows starts a process with
+every exception masked; and PCDISPLAY::CreateOrResetDevice never passes D3DCREATE_FPU_PRESERVE,
+so Direct3D 9 sets the control word itself, and it assumes the exceptions masked.
+Not assumed: that the SSE exceptions are masked (Chris's decision, 2026-12-29). Neither image
+loads MXCSR, and the DirectX 9.0c redistributable's d3d9.dll the game ships loads only masked
+values and restores the caller's on return, but the d3d9.dll a later Windows loads, the display
+driver and the system DLLs cannot be checked here; so SSE code is a barrier (round 8), and this
+check moves no SSE instruction.
 """
 import argparse
 import json
@@ -456,6 +593,10 @@ X87_STACK_READ_ONLY = {"fst", "fist", "fcom", "fucom", "ftst", "fxam"}
 X87_MEM_WRITES = re.compile(r"^(fst|fstp|fist|fistp|fisttp|fbstp|fnstsw|fstsw|fnstcw|fstcw)$")
 X87_BARRIERS = {"wait", "fwait", "fnclex", "fclex", "fninit", "finit", "fnsave", "fsave", "frstor", "fnstenv",
                 "fstenv", "fldenv", "fxsave", "fxrstor"}
+# xsave, xsavec, xsaveopt, xsaves, xrstor, xrstors: like fxsave and fxrstor, barriers (the audit of
+# round 8, aud2: capstone gives them a four-byte extent and no read of EDX:EAX, the mask of what
+# they write or load)
+XSAVE = re.compile(r"^x(save|rstor)\w*$")
 
 STRING_OP = re.compile(r"^(rep\w* )?(movs|stos|lods|cmps|scas)\w*$")
 
@@ -477,7 +618,21 @@ SSE_REG = re.compile(r"^xmm[0-7]$")
 MMX_REG = re.compile(r"^mm[0-7]$")
 SSE_FLAG_WRITERS = {"comiss", "ucomiss", "comisd", "ucomisd", "ptest"}
 SSE_BARRIERS = {"emms", "femms", "maskmovq", "maskmovdqu", "sfence", "lfence", "mfence", "clflush",
-                "pcmpestri", "pcmpestrm", "pcmpistri", "pcmpistrm", "ldmxcsr", "fxrstor"}
+                "pcmpestri", "pcmpestrm", "pcmpistri", "pcmpistrm", "ldmxcsr", "vldmxcsr", "fxrstor", "vmaskmovdqu"}
+# AVX's registers, which decode() does not model (ymm and zmm hold the xmm registers; the k
+# registers are AVX-512's masks): an instruction that names one is a barrier, as MMX code is; and
+# the VEX forms of the SSE compares write EFLAGS (the audit of round 8)
+AVX_REG = re.compile(r"^([yz]mm\d+|k[0-7])$")
+SSE_FLAG_WRITERS |= {"vcomiss", "vucomiss", "vcomisd", "vucomisd", "vptest", "vtestps", "vtestpd"}
+# A store that writes only the elements a mask selects (an AVX-512 writemask `{k}`, vmaskmov,
+# vpmaskmov) leaves the others as they were: it also reads its memory operand (the audit of round 8)
+MASKED_STORE = re.compile(r"^vp?maskmov\w*$")  # unreached while SSE and AVX code are barriers
+# SSE and AVX by mnemonic where no xmm register is named: the scalar conversions to a general
+# register (cvtss2si, cvttsd2si, vcvtss2usi...), which capstone 5 puts in no group or in SSE1
+MX_CONVERT = re.compile(r"^v?cvtt?s[sdh]2u?si$")
+SSE_GROUP_NAMES = ("X86_GRP_SSE1", "X86_GRP_SSE2", "X86_GRP_SSE3", "X86_GRP_SSSE3", "X86_GRP_SSE41",
+                   "X86_GRP_SSE42", "X86_GRP_SSE4A", "X86_GRP_AVX", "X86_GRP_AVX2", "X86_GRP_AVX512",
+                   "X86_GRP_FMA", "X86_GRP_FMA4", "X86_GRP_F16C")
 
 # A call: the callee may take arguments in any register (this exe has statics that take them in
 # ebx, esi, edi and eax: docs/matching.md) and is not trusted to preserve any.
@@ -583,7 +738,7 @@ def decode(addr, text, read):
                 ins.dispatch = mo.disp & 0xFFFFFFFF  # round 6, the final audit's F1
     if jump or x86.X86_GRP_RET in groups or x86.X86_GRP_INT in groups \
             or x86.X86_GRP_IRET in groups or m in BARRIER_MNEMONICS \
-            or m in X87_BARRIERS or (cs.prefix and cs.prefix[0] == 0xF0):
+            or m in X87_BARRIERS or XSAVE.match(m) or (cs.prefix and cs.prefix[0] == 0xF0):
         ins.barrier, ins.why_barrier = True, f"a branch ({m})" if jump else m
         return ins
     rr, ww = cs.regs_access()
@@ -592,15 +747,22 @@ def decode(addr, text, read):
     if m in SSE_BARRIERS or any(MMX_REG.match(n) for n in all_regs):
         ins.barrier, ins.why_barrier = True, f"MMX or ordering SSE code ({m})"
         return ins
-    sse = any(SSE_REG.match(n) for n in all_regs) or m == "stmxcsr"
-    if sse:
-        # Every xmm register it names is read and written (an over-approximation); MXCSR's
-        # rounding mode is read (only ldmxcsr, a barrier, writes it).
-        for n in all_regs:
-            if SSE_REG.match(n):
-                ins.r.add(n)
-                ins.w.add(n)
-        ins.r.add("mxcsr")
+    if any(AVX_REG.match(n) for n in all_regs):
+        ins.barrier, ins.why_barrier = True, f"AVX code ({m})"
+        return ins
+    # SSE and AVX code is a barrier (Chris's decision, 2026-12-29): the SSE exceptions are not
+    # assumed masked, and with one unmasked an SSE instruction may trap, and two of them, or one
+    # and a store, in another order leave another state at the trap or other sticky flags in
+    # MXCSR. SSE code is known by an xmm register among its operands, stmxcsr, a scalar conversion
+    # to a general register (`cvtss2si eax, dword ptr [esp + 8]`, which names none; MX_CONVERT, as
+    # capstone 5 puts most of them in no group: the final check of round 8, aud2) or capstone's
+    # SSE and AVX groups (movnti, crc32, prefetchnta...). As every barrier: the same text on both
+    # sides, every register in place, and nothing moves past it.
+    sse_groups = {getattr(x86, g) for g in SSE_GROUP_NAMES if hasattr(x86, g)}
+    if any(SSE_REG.match(n) for n in all_regs) or m in ("stmxcsr", "vstmxcsr") or MX_CONVERT.match(m) \
+            or groups & sse_groups:
+        ins.barrier, ins.why_barrier = True, f"SSE code ({m})"
+        return ins
     x87 = m.startswith("f")
     for reg in rr:
         n = cs.reg_name(reg)
@@ -632,7 +794,7 @@ def decode(addr, text, read):
     # flags
     if FLAG_READERS.match(m):
         ins.r.add("flags")
-    if not x87 and m not in NO_FLAGS and not NO_FLAGS_RE.match(m) and (not sse or m in SSE_FLAG_WRITERS):
+    if not x87 and m not in NO_FLAGS and not NO_FLAGS_RE.match(m):
         ins.w.add("flags")
     if m in ("fcomi", "fcomip", "fucomi", "fucomip"):
         ins.w.add("flags")
@@ -669,6 +831,8 @@ def decode(addr, text, read):
             write = bool(op.access & capstone.CS_AC_WRITE) or \
                 (n_op == 0 and m not in FIRST_MEM_READ_ONLY and not FIRST_MEM_READ_ONLY_RE.match(m))
             read = bool(op.access & capstone.CS_AC_READ) or not op.access
+            if write and ("{k" in cs.op_str or MASKED_STORE.match(m)):
+                read = True  # a masked store keeps the bytes its mask leaves out
         mm = op.mem
         seg = cs.reg_name(mm.segment) if mm.segment else None
         base = GPR.get(cs.reg_name(mm.base)) if mm.base else None
@@ -685,7 +849,16 @@ def decode(addr, text, read):
             kind = "static"
         else:
             kind = "ptr"  # 'frame' is decided per side (Side), which knows the frame pointer
-        for w in ((True,) if write else ()) + ((False,) if read else ()):
+        if (mm.index and index is None) or (mm.base and base is None):
+            kind = "any"  # a VSIB index (a gather's or scatter's vector of offsets): anywhere
+        if m in ("bt", "bts", "btr", "btc") and n_op == 0 and len(cs.operands) == 2 \
+                and cs.operands[1].type == x86.X86_OP_REG:
+            kind = "any"  # a bit string: the register's bit offset reaches any byte (the audit of round 8)
+        # the read before the write (a read-modify-write reads the old bytes first): frame_walk
+        # takes the accesses in this order, and a write first would forget the slot's pushes
+        # before the read could mark them used (the audit of round 8: `add dword ptr [esp], 1`
+        # on a saved register's slot left the push a save)
+        for w in ((False,) if read else ()) + ((True,) if write else ()):
             ins.mem.append(Acc(kind, w, base, index, mm.scale, lo, hi))
     if m in ("xlatb", "xlat"):
         # al = [ebx + al]: capstone decodes no register and no memory operand (the fourth
@@ -704,7 +877,7 @@ def decode(addr, text, read):
     if x86.X86_GRP_CALL in groups:
         ins.call = True
         ins.mem += [Acc("fresh", True), Acc("callee", False), Acc("callee", True)]
-        ins.r.update(CALL_REGS + ("esp", "fpst", "fcw", "fsw", "mxcsr"))
+        ins.r.update(CALL_REGS + ("esp", "fpst", "fcw", "fsw"))
         ins.w.update(CALL_REGS + ("esp", "flags", "fpst", "fsw"))
         ins.w.update(f"xmm{n}" for n in range(8))
         ins.r.update(f"xmm{n}" for n in range(8))
@@ -2145,8 +2318,10 @@ def frame_walk(entry, insn_at, succ_of, read, depth=0):
     reach clobbers the slot; a read of it other than a pop that restores the pushed register
     marks the pushes used. What may reach a slot:
       - a frame access (esp, or a register holding a frame address, plus a constant): its bytes;
-        with an index register (an element of a frame array), every slot but a saved
-        callee-saved register's (a compiler's slot, no C object: C's object model); with esp not
+        with an index register (an element of a frame array), or decode()'s access anywhere (a
+        bit string with a register offset, a VSIB access), every slot but a saved callee-saved
+        register's (a compiler's slot, no C object: C's object model), its arguments' size not
+        known; with esp not
         known, every slot;
       - a pointer that is not a frame address, and a callee: the slots at or above the lowest
         frame address that escaped (a frame address pushed, stored, passed in a register the
@@ -2358,7 +2533,9 @@ def _frame_insn(ins, n, st, ctx, read, esp_after, depth):
             framed = [r for r in (acc.base, acc.index) if r and (r == "esp" or _sp(regs.get(r)))]
         objects = exact = False
         if framed:
-            base = frame_of(acc.base) if acc.base and not acc.index and acc.kind != "str" else None
+            # an access anywhere (a bit string with a register offset, a VSIB index: decode()'s
+            # "any") is taken like an indexed one, not at its operand (the second audit of round 8)
+            base = frame_of(acc.base) if acc.base and not acc.index and acc.kind not in ("str", "any") else None
             if base is not None:
                 lo, hi, exact = base + acc.lo, base + acc.hi, True
                 if not (region_ok(lo) and region_ok(hi - 1) and (hi <= ALIGNED + 0 or lo > ALIGNED)):
@@ -2915,7 +3092,8 @@ def line_sem(oi, ri, ot, rt, j, mode=None):
     sides compute the same operation of the same values. mode: "identity" (a swap pattern
     verify_pattern proved, given every register in place), "save" (both lines push a
     register's entry value into a slot only its restore reads: no read), "restore" (both pop
-    it back: the register's entry value, the same only if it is the same register)."""
+    it back: the register's entry value, the same only if it is the same register), "dead"
+    (round 8, B: both push a value the next line overwrites unread, dead_push: no read)."""
     if mode == "identity":
         if oi.w & GPRSET != ri.w & GPRSET or oi.pw != ri.pw:
             return None
@@ -2926,11 +3104,11 @@ def line_sem(oi, ri, ot, rt, j, mode=None):
         return None
     if oi.r - GPRSET != ri.r - GPRSET or oi.w - GPRSET != ri.w - GPRSET:
         return None
-    if mode in ("save", "restore"):
+    if mode in ("save", "restore", "dead"):
         mo, ro = ot.split(" ", 1)[1].strip(), rt.split(" ", 1)[1].strip()
         esp = [([("esp", "esp", (0, 1, 2))], False)]
         imp = {x: ("res", (j, "imp", x)) for x in whole(("esp",))}
-        if mode == "save":
+        if mode in ("save", "dead"):
             return esp, dict(imp), dict(imp)
         return (esp, {**imp, **{(mo, q): ("res", ("restore", mo, q)) for q in (0, 1, 2)}},
                 {**imp, **{(ro, q): ("res", ("restore", ro, q)) for q in (0, 1, 2)}})
@@ -3053,6 +3231,36 @@ def line_sem(oi, ri, ot, rt, j, mode=None):
     return groups, wo, wr
 
 
+PUSH_R32 = re.compile(r"^push (eax|ebx|ecx|edx|esi|edi|ebp)$")
+# The stores dead_push takes for a certain, whole write of their memory operand: a plain move and
+# the x87 stores (with the x87 exceptions masked, an assumption below: masked, an invalid
+# operation, an overflow or an underflow still stores a result, the indefinite, an infinity or a
+# denormal). Not a store that writes on a condition (an AVX-512 writemask, `{k}`; xsave's
+# EDX:EAX mask; vmaskmov) nor a read-modify-write (the audit of round 8, aud2). movd names an xmm or
+# mm register, SSE or MMX code, so decode() makes it a barrier and dead_push never takes it.
+DEAD_PUSH_STORES = {"mov", "fst", "fstp", "fist", "fistp", "fisttp", "movd"}
+
+
+def dead_push(side, k):
+    """Round 8, B: is line k a `push r32` whose value nothing can read? The next instruction
+    (line k + 1, at the next byte: the one-byte push falls through to it) is a store in
+    DEAD_PUSH_STORES (no writemask) whose one access, by decode(), writes the four bytes at
+    [esp], the slot the push wrote, and reads no memory: MSVC's `push ecx; fstp dword ptr
+    [esp]`, which makes the slot of a float argument. The push then has the effect of `sub esp,
+    4`; the value it stored is overwritten, unread, by the next instruction."""
+    if k + 1 >= len(side.insns) or not PUSH_R32.match(side.text[k] or ""):
+        return False
+    ins, nxt = side.insns[k], side.insns[k + 1]
+    if ins.addr is None or nxt.addr != ins.addr + 1 or ins.why_barrier or ins.flow or ins.call:
+        return False
+    if nxt.call or nxt.barrier or nxt.flow is not None or "esp" in nxt.w:
+        return False
+    if nxt.mnemonic not in DEAD_PUSH_STORES or "{" in (side.text[k + 1] or ""):
+        return False
+    return len(nxt.mem) == 1 and all(a.write and a.kind == "frame" and a.base == "esp" and a.index is None
+                                     and a.lo == 0 and a.hi == 4 for a in nxt.mem)
+
+
 def ret_need(j, O, R, p, ret_live):
     """The registers that must be in place (orig's value in the same register of ours) at the
     exit our line j: the registers the caller may read after it (ret_live: the return value's,
@@ -3098,6 +3306,8 @@ def check_texts(v, O, R, p):
                 mode = "save"
             elif p[j] in fo.restores and j in fr.restores and ins.mnemonic == rins.mnemonic == "pop":
                 mode = "restore"
+        if mode is None and j + 1 < n and p[j + 1] == p[j] + 1 and dead_push(O, p[j]) and dead_push(R, j):
+            mode = "dead"  # round 8, B: a push whose slot the next line overwrites (MSVC's slot for an argument)
         sem = line_sem(ins, rins, O.text[p[j]], R.text[j], j, mode)
         if sem is None:
             v.rejects.append(f"orig {where(O, p[j])} `{O.text[p[j]]}` and ours {where(R, j)} `{R.text[j]}`: "
