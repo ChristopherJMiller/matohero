@@ -19,8 +19,33 @@ tools/progress.py are untouched and do not import this); a reviewer audits it fi
   tools/dfequiv.py --selftest-dforder      r3-dforder: the probe leaves no trace, synthetic cases, mutants, forced id collisions
   tools/dfequiv.py --selftest-new N        mutants for the 2026-12-04 constructs (see below)
   tools/dfequiv.py --selftest-preesc N     the pre-escape alias rule: synthetic pairs, mutants of real functions (see below)
+  tools/dfequiv.py --selftest-nocap N      the callee-capture rule: synthetic pairs, mutants with the rule on and off (see below)
+  tools/dfequiv.py --selftest-calleejt N   jump tables in callees: synthetic callees, mutants of N real ones (see below)
+  tools/dfequiv.py --selftest-calleestack  the stack checks on every callee: synthetic callees and callers, aligned ones (see below)
   tools/dfequiv.py --selftest-bisim N      layout mutants for the product-graph proof (see below)
-  options: --no-preesc (the alias rule before 2026-12-15), --id-orders N (try N id orders, see "Verdicts independent of the check order"), -v (print the bijections of every proven function), --same-code (tag proven
+  options: --no-preesc (the alias rule before 2026-12-15), --no-nocap (the alias rule before 2026-12-29), --no-callee-jt (callees with a table jump
+  unanalysed, as before 2026-12-29), --no-callee-stack (the stack checks on callees with tables only, as before 2026-12-29),
+  --no-argreads (a callee's loads through its arguments never clean, as before 2026-12-29), --no-argvals (a callee's
+  argument values known in its entry block only), --no-nonnull (a callee's null test of a frame address refused), --no-implicit
+  (no control dependence in the function being proved, as before 2026-12-29: see "Control dependence"), --no-own-esp (a callee
+  given nothing not checked for an address of its caller's frame made from its own esp: see "A callee's own esp"),
+  --no-oe-ret, --no-oe-flow (OWN_ESP's return-cell check and its value flow off, unit fx4), --flags-left (FLAGS_LEFT
+  on, off by default: "Flags a callee left"), --no-pop-shown, --no-pop-inferred, --no-guess-returns, --no-flags-call, --no-flags-ret, --no-call-ecx,
+  --no-seh-handler, --no-seh-restore, --no-code-ro, --no-fault-ctx (unit fx13's: "Handlers the code installs", "Code
+  outside a read-only executable section", "Faults handled outside the code read"), --no-fpstat, --no-fpstat-ret,
+  --seh-outside, --no-seh-deep, --no-fault-deep (unit fx14's: FPSTAT or its ret half off, SEH_OUTSIDE on, SEH_DEEP or
+  FAULT_DEEP off, the maintainer's decisions 176 to 179: "Instruction effects, the x87 status, a callee's faults",
+  "Handlers the code installs"; --seh-deep and --fault-deep, their switches while they were off, are kept for older
+  command lines), --no-fpstat-fop, --no-fpstat-call, --no-fpstat-mask (unit fx15's: FPSTAT's FOP, its calls' state and
+  the status a callee reads, as unit fx14 had them), --no-fpstat-undef (FPSTAT_UNDEF off: the assumption the
+  maintainer's decision 181 accepted not made, for the audit comparisons; --fpstat-undef, its switch while it was off,
+  is kept for older command lines; "The x87 status"), --no-fpstat-fip (unit fx16's: FIP not compared by its place,
+  "The x87 status"), --no-fpstat-push (unit fx17's: a push onto a register that may be valid taken as loading its
+  value, "The x87 status"), --seh-scope, --seh-scope-abi (unit fx16's: the scope-table check on, off since unit fx17,
+  or its assumption made; --no-seh-scope, kept; "The scope-table check"), --no-callee-saved (the checks of 2026-12-29 and 2026-12-30
+  off, for comparisons: see "A pop read from a callee", "A call that may not return", "Flags at a call, a tail jump
+  and a ret", "Callee-saved registers"; --callee-saved, CALLEE_SAVED's switch while it was off, is kept for older
+  command lines), --id-orders N (try N id orders, see "Verdicts independent of the check order"), -v (print the bijections of every proven function), --same-code (tag proven
   functions with same_code, same_code_paired and same_code_layout), --per/--seed (selftests), --no-bisim (the
   index pairing only), --bisim-only (the product graph only)
 
@@ -44,7 +69,10 @@ hash-consed expression nodes (one shared table, so structural equality is id equ
     their reversed forms, fchs, fabs, fcom*, fnstsw are plain nodes. NO float re-association.
     A float load/store carries its width, a store rounds through an `fst` node.
   * flags: the last flag-setting operation (cmp/test/alu) is a node; a conditional branch is
-    (condition, flag node). cmp a,b + jl and cmp b,a + jg are the same branch.
+    (condition, flag node). cmp a,b + jl and cmp b,a + jg are the same branch. Flags an instruction
+    may leave as they were are a kid of its node: inc/dec (CF), adc/sbb (they read CF), a shift by a
+    count that may be 0 (every flag; see "Flags after a shift"). `sub esp, imm` sets them in every frame,
+    and the flags a call or a division left are a leaf no read may see (see "Flags after sub esp").
   * memory: loads are `ld(width, address, version)`, where the version is the set of earlier
     stores in the block that MAY alias the address (back to the last call or rep-string
     instruction, a barrier that aliases everything), or the block-entry memory. Stores, calls
@@ -55,8 +83,9 @@ hash-consed expression nodes (one shared table, so structural equality is id equ
     compared in a canonical topological order of that dependence graph, so a store/call order
     difference that is not provably independent is UNPROVEN.
   * calls: effect with target, the seven registers and the x87 stack (masked by what the callee
-    observes, see the audit fixes), and the callee's `ret N` (offsetmatch.callee_pop)
-    for the stack adjustment; eax/ecx/edx afterwards are fresh values; ebx/esi/edi/ebp survive.
+    observes, see the audit fixes), and the callee's `ret N` (offsetmatch.callee_pop; since unit fx3
+    only as far as the callee's own code shows it, see "A pop read from a callee") for the stack
+    adjustment; eax/ecx/edx afterwards are fresh values; ebx/esi/edi/ebp survive.
     Arguments are stores (push) and so effects too.
 Register renaming: at every block entry both sides start from the same symbols; at a block exit
 every register LIVE into a successor (liveness on the original, capstone's regs_access) must
@@ -78,13 +107,43 @@ Proof discipline and assumptions (read these when auditing)
     mismatching pair of leaves; the second re-runs the entire proof with both frozen, so a pair learned
     late must also hold for everything compared earlier (a mutation test found that hole).
   * Flags are carried across a block boundary only when the successor reads them before writing
-    them (liveness); the two exits' flag nodes must then be equal. Branch conditions are compared as
-    (cc, flag node), allowing the operand swap of a cmp.
+    them (liveness: inc/dec keep CF, a shift by a count that may be 0, a rotate or a double shift
+    writes them on no path the liveness relies on); the two exits' flag nodes must then be equal, and
+    hold no flag the successor reads that a call or a division left or that the instruction which wrote
+    it leaves undefined (flags_undef, by Func.flags_live_mask; the undefined ones checked since unit fx2,
+    see "Flags after sub esp"). Branch conditions are compared as (cc, flag node), allowing the operand
+    swap of a cmp. At a call, a tail jump and a ret the flags are compared too, all but AF (unit fx3's
+    model, on since the maintainer's decision of 2026-12-29), with one assumption stated: no callee
+    reads an AF it is given (see "Flags at a call, a tail jump and a ret").
   * Calls read ecx/edx/eax only as far as BOTH callees read them (liveness at the callee's entry on its
     own decoded code, a call inside it reading all three unless its own callee is known); an indirect
     call is assumed to read ecx only (assumption: no __fastcall edx through a pointer). A callee whose `ret N`
-    can't be found is assumed cdecl (0); the check at `ret` (esp equals the entry esp on both sides) catches a
-    wrong guess.
+    can't be found, or whose code does not show it (unit fx3, pop_shown: __chkstk, which lowers esp and
+    returns by a plain `ret`, among them; see "A pop read from a callee"), is assumed cdecl (0) in a plain
+    frame (an unknown pop in an aligned one); the check at `ret` (esp equals the entry esp on both sides) catches a
+    wrong guess, as long as esp carries it: after a guessed pop esp is written in the block only as itself
+    plus a constant, or from an ebp copied from esp after the call (Exec.guess_esp_check; unit fx2, after
+    unit aud4b's G: `mov esp, ebp`, `lea esp, [ebp + k]`, `xchg esp, ebp`, `mov esp, ebx` or `add esp, ecx`
+    with ebp, ebx or ecx computed before the call set esp to a value the guess is not in), and as long as
+    the execution gets to the ret: no loop after the guess (below) and nothing on the way that may end it, a
+    call that may not return, a trap, a division, an SSE instruction that may raise. The last is checked
+    with GUESS_RETURNS (unit fx3; on since the maintainer's decision of 2026-12-29: see "A call that may not
+    return").
+    A guessed pop in the function proved (unit fx2 found it, unit fx3 closed it by the maintainer's
+    decision of 2026-12-29): the check at `ret` sees only the executions that reach a ret. One that
+    stays in a loop after the guess makes calls and stores at addresses the model did not see
+    (tools/dfequiv_audit_test.py, S_proved_untaken_path). Prover.run applies the callees' rule
+    (guess_may_loop: no cycle reachable from a guessed call, guessed_calls; see "Stack depths of
+    every callee") to both sides; it costs 7 counted functions, 6538 -> 6531 (FrontEnd::ProcessZones,
+    AIScriptFindRefScripts, GenDebIndexImprovedRadial, GenDebIndexRadialStar, DebrisProcessGeneration,
+    APIMenuDrawMemCardSlots, CompoundGeom::Clone: each a loop after such a call), a loss the
+    maintainer accepted (a later unit may win them back by modelling a guessed pop as a symbol).
+  * A call returns behind itself, read narrowly (the maintainer's decision, 2026-12-29): if a call returns,
+    it returns to the instruction after it (a function that executes its ret returns behind the call that
+    entered it); a call need not return (exit, abort, a throw, longjmp). With GUESS_RETURNS every check that
+    takes a ret as seeing a guessed pop also shows that the execution gets there (see "A call that may not
+    return"); it is off (two counted functions), so a call that does not return between a wrong guess and
+    the ret is the open gap the maintainer decides on.
   * Incoming-argument cells ([esp+4..] at entry) are not touched by calls and need no ordering against
     them, PROVIDED no pointer into the frame reaches them (no lea of the frame at an offset >= 0, no
     esp/ebp-frame tricks); this assumes the caller never leaks the address of its outgoing arguments.
@@ -99,8 +158,113 @@ Proof discipline and assumptions (read these when auditing)
     .rdata with equal text (counted as "string literals by content"); function pointers in .text
     equal when same_target/equal accept them.
   * An effect is a store, a call (with its register arguments as a separate `callargs` effect), a tail
-    jump, or a rep string instruction. Effects stay in order when they may conflict; a block's effect multiset
-    and its dependence order must agree after the learned renaming.
+    jump, or a rep string instruction; also, as a marker, an SSE instruction that may raise and (unit
+    fx2) a division that may fault (see "A division's fault"). Effects stay in order when they may
+    conflict; a block's effect multiset and its dependence order must agree after the learned renaming.
+    The direction flag is never written in a proof (std, cld, popfd unsupported), so rep strings compare
+    as nodes whichever way it points (see "The direction flag").
+  * ACCEPTED (the maintainer, decision 157, 2026-12-30): the direction flag is clear at every call and at every
+    ret, as the ABI has it, the ret half included: after a call to code the check cannot read (an import, a call
+    through a pointer) DF is clear. NOCAP's nc_rep rests on both halves, OWN_ESP's _oe_flow on the call half (DF
+    clear at a callee's entry); where a callee's code is read, _oe_flow follows DF and refuses a call, ret or tail
+    jump while it is not known to be clear, so the ret half is shown there (see "The direction flag").
+  * ACCEPTED (the maintainer, decision 160, 2026-12-31): the game runs normally, not single-stepped and not under
+    hardware breakpoints (no #DB from EFLAGS.TF or DR7), with EFLAGS.AC clear (no #AC on a misaligned access): no
+    debug or alignment-check handler is entered. Nothing the check reads can set them: popfd, popf and iretd are
+    refused (the stack-depth prover's unmodelled stack operations, never_ends, OE_FORMS, OE_KERNEL), and DR7 is
+    privileged. With it,
+    "no handler is entered at a point other than a call" (the no-fault assumption's second half, "A call that may
+    not return") holds in its broad reading: the faults left are the ones the check models where a handler would
+    see esp (FAULT_ESP: #DE, the SSE exceptions and, unit fx8's FAULT_ALIGN, the #GP of an SSE memory operand that
+    must be aligned) and a memory access's own fault, the existing assumption.
+  * ACCEPTED (the maintainer, decision 162, 2026-12-31): code reaches the TIB only through fs: operands and the self
+    pointer read from fs:[0x18] (compiled code learns the TEB's linear address no other way: it differs per thread).
+    It extends "fs: operands (SEH)" below: a flat pointer not made from fs: (a constant, one loaded from a table, a
+    global or a callee's result) reaches no TIB field. So in the function proved, where Exec takes fs:[0] for an
+    address space of its own (FSB) and refuses fs:[0x18], no ordinary load or store reaches the TIB, and in a callee
+    the value flow's flat loads read no fs: cell it did not see stored (TIB_STRICT's flat_tib, which gives them the
+    cells it stored, is not needed under it: kept, as it costs nothing, see unit fx9 under "A callee's own esp").
+    The harness's cases resting on it (dfequiv_nocap_test.py reports them ASSUMES): unit aud12a's AUD12A_ASSUMED
+    (N_teb_flat_base, N_teb_flat_base_load, A_teb_flat_base_self: the stack's base read through such a pointer, in a
+    callee or in the function proved) and unit aud7a's N_teb_const_seh (refused anyway with TIB_STRICT on: flat_tib).
+    TIB_SELF (unit fx9) does not rest on it: unit aud12a's five N_tib_self_flat* are refused (ASSUMES with
+    --no-tib-self).
+  * ACCEPTED (the maintainer, decision 168, 2026-12-31): no code is written while it runs. Every walk reads an
+    instruction from the image's bytes (Func's decoding, callee_pop_walk, stack_pop_read, entry_fate, relocsafe's frame
+    walk), where the CPU decodes it from memory, so a store into code between the two would make them differ (unit
+    aud15a's G_selfmod_pop: a callee that patches its `ret 4` into `ret 8` before it runs it, read as a pop of 4). It is
+    backed by a check, tools/progress.py's (unit rs8): .text is not writable in either image, so such a store faults,
+    and the no-fault assumption rules the fault out (a memory access's own fault: "A call that may not return"); src/
+    calls no VirtualProtect.
+    The harness's case resting on it: G_selfmod_pop (dfequiv_nocap_test.py's D168_CASES, reported ASSUMES).
+  * ACCEPTED (the maintainer, decision 175, 2026-12-31): no exception handler outside the code read (a caller's, the
+    C runtime's, the system's) resumes the code read. Decision 172's check (FAULT_CTX, on: the maintainer chose to pay
+    its two) makes what such a handler is handed the same on both sides; a handler that resumed the code with a
+    CONTEXT it changed would enter it where no proof starts a block (unit fx13's G_de_resume_ctx). The handler may end
+    the program or unwind past the code read (a call need not return). The harness's case resting on it:
+    G_de_resume_ctx (dfequiv_nocap_test.py's D175_CASES, reported ASSUMES).
+  * ACCEPTED (the maintainer, decision 181, 2027-01-01; narrow, the x87 twin of decision 151 on AF): no code reads an
+    x87 condition code (C0, C2, C3) that an instruction left undefined. FPSTAT_UNDEF (on; --no-fpstat-undef,
+    DFEQUIV_NO_FPSTAT_UNDEF=1 for the audit comparisons) takes the C0, C2 and C3 an instruction leaves undefined (the
+    SDM: every non-control x87 instruction but a compare) for one symbol, the same on both sides ("The x87 status"):
+    it wins back 34 counted functions (6460 -> 6494, docs/matching.md round 12). The harness's case resting on it:
+    X_fs_cc (dfequiv_nocap_test.py's D181_CASES, reported ASSUMES).
+  * ACCEPTED (the maintainer, decision 186, 2027-01-01; the ABI's empty x87 stack, of a kind with decision 157, DF
+    clear at a call): at a function's entry the x87 stack holds only its own x87 arguments (empty for every ordinary
+    function): the registers its code reads before it writes them (as _ftol2's st0). FPSTAT_PUSH is on by default from
+    that entry state (FPSTAT_ENTRY, on; --no-fpstat-entry, DFEQUIV_NO_FPSTAT_ENTRY=1 for the comparisons): fp_tags
+    walks each side's own code over the eight registers' tags, the entry's valid ones its arguments, and a push onto a
+    register empty on every path loads its value; the model still tracks the function's own pushes (an overflow it
+    can make in a block, fs_slot's span, is refused; one across blocks is the indefinite, fpv) and a callee's from the
+    state it is handed (fp_ret: the tags a callee leaves, relative to the state it is handed, its walk fp_tags' own;
+    FPSTAT_CALL's fcall for the values): after a kernel entry, an instruction fp_tags does not know or a call fp_ret
+    has no summary of, every tag is not known, and a read of a register not known may be an argument's first read, so
+    a register still the entry's is then taken as valid at every push ("The x87 status"). The harness's case resting
+    on it: X_fs_push_full (dfequiv_nocap_test.py's D186_CASES, reported ASSUMES); refused, the overflow the function's
+    own or its callee's: X_fs_slot_wrap, X_fs_arg_full, X_fs_callee_full, X_fs_handed_full.
+  * ACCEPTED (the maintainer, decision 187, 2027-01-01; the mirror of decision 178 for what comes in, of a kind with
+    decision 162): the code proved reaches an SEH registration record it did not make only through fs:[0], which the
+    check follows: no argument or memory it reads holds a record's address, and it writes into no record through the
+    caller's stack above its own arguments. seh_why reads it as written (the maintainer's decision 189, 2027-01-01;
+    unit fx19; "Handlers the code installs"): unit fx18's wider reading, that no callee reads or writes the record
+    fs:[0] holds, is gone. A callee's argument cells are read and written whole, a registered record among them
+    refused, as is one it may reach through a frame address it is handed or through fs:[0] where its own check does
+    not follow what it does there; what it reads is taken at its class (the chain's value where it may read it
+    refused); what it leaves below esp through fs:[0] (its own record's next) is the chain's value whatever this
+    frame's records (seh_rtib's "below": its callers' walks follow it). The last clause covers the code proved only,
+    not a callee OWN_ESP's walk refuses or does not follow (the integrator's ruling on unit fx19's point, a narrowing,
+    free in the count: 6490, the same list): such a callee, taken with SEH_CALLEE_FRAME as writing any cell of the
+    frame, may write a registered record too, so the call is refused while a record of the frame may be registered
+    (reccall; unit fx19's Z_rec_callee_above, refused). The harness's cases resting on it: Z_chain_arg (aud19a's: the
+    caller hands F its live record's address) and Z_rec_caller_esp (aud18a's note: F writes its caller's record
+    through esp above its arguments), dfequiv_nocap_test.py's D187_CASES, reported ASSUMES.
+  * The instruction is the one capstone decodes, checked against its bytes (unit fx10, after unit aud13a's `lock rep
+    xor eax, eax` proved the same as `xor eax, eax`): capstone keeps one prefix of each group and drops one it takes for
+    no part of the instruction, so Func refuses an instruction with a legacy prefix whose removal leaves the decoding
+    the same, two prefixes of a group, or a LOCK on an instruction that does not take it (prefix_hidden: a hidden LOCK
+    or REP, a repeat, a segment on no memory operand, a branch hint, 0x66 on a ret or a rel8 branch, 0x67 on loop), and
+    every reader of a prefix reads the bytes (raw_prefixes: OE_FORMS's check, op16, oe_tib_prefix, xlatb's, F4's
+    16-bit checks). A prefix the decoding shows that no handler reads is refused where it would be lost: Exec refuses
+    0x67 (16-bit addressing: its addr took [bx + si] for [ebx + esi]) and a segment on a rep string instruction's
+    implicit source. (Unit fx11, after unit aud14a's AUD14A_OPEN: fx10's "0x66 on a near branch or ret" held for the
+    rel8 forms and ret only, where removing it leaves the decoding; `66 e8 rel16` decodes as a call to the untruncated
+    target, and capstone names `f2 eb` `bnd jmp`, no branch to a reader of names.) The kind of an instruction, a branch,
+    a call, a ret, a string instruction or a stack operation, is read from its opcode bytes (ikind) wherever an analysis
+    decides it, and prefix_hidden refuses an instruction whose bytes and capstone's name disagree (kind_why: a prefix
+    capstone reads into the name, `bnd jmp`, `notrack jmp`, `repz ret`; a far call named `call`; a jcc, loop or string
+    instruction named other than its opcode and prefixes say), every transfer with 0x66 or 0x67 (the 16-bit forms: EIP
+    truncated, a 2-byte push or pop, a word read from a table) and an indirect one through a memory operand not of 4
+    bytes, in Func, entry_fate and the walks outside Func (callee_pop_walk, offsetmatch's callee_pop before, and
+    stack_pop_read); the tables kept by name (NEVER_ENDS, END_TRAPS, OE_FORMS, OE_READS_MEM0, FULL_WRITE, Exec's
+    handlers) see only instructions whose name is their bytes' kind. (Unit fx12, after unit aud15a's G_retf_pop and
+    G_xbegin_pop: a far return fell through, a kind no walk tested for) every walk that decides by kind names every
+    kind (kind_table: an action or REFUSE, no default; unit fx12's paragraph under "Callees that keep no copy"), and a
+    kind it refuses never reaches its body; a far transfer, xbegin and a trap (FAR_FLOW) are refused by Func's decoding
+    and by the walks outside it, as no walk follows where they go. What is left is trust in capstone's decoding of what
+    it shows, as before: its operands, its registers and the mnemonic of an instruction of no kind (an `add`). A function
+    reccmp finds exact is counted on reccmp's word alone: reccmp 0.1.7 compares capstone's mnemonic and op_str, a call
+    by its target's name, so it sees no prefix prefix_hidden refuses and no `66 e8` to a named function; such functions
+    rest on the byte check unit rs6 added to tools/progress.py's exact count (worker/rs6), not on this one.
 
 Audit fixes (2026-11-30, mutation tests in --selftest): the x87 stack at a call is part of the
 compared call arguments (the CRT's __ftol2/_CIsqrt/... take st0); every call pushes a phantom
@@ -116,9 +280,17 @@ ebx, esi, edi, ebp, masked by the registers the original's callee may OBSERVE: a
 symbolic run of the callee (observable_inputs) in which a value reaching a store, a call, a
 branch, a rep string or eax/edx/x87 at ret is observed, with frame cells tracked along the CFG so
 a prologue `push ebx` restored by `pop ebx` is not an observation but `push ebx` into a callee's
-argument area is. Assumptions kept: callee-saved registers survive a call (no clobbering custom
-convention), a call through a pointer reads ecx at most (no __fastcall pointers; the source's
-only __fastcall uses are casts on direct calls).
+argument area is. Assumptions kept: callee-saved registers survive a call where the check cannot
+read the callee, that is a call through a pointer (an import's among them; no clobbering custom
+convention: MSVC gives one only to a static whose address is never taken, which is never called
+indirectly; tools/relocsafe.py's convention too). A direct callee keeps ebx, esi, edi or ebp only
+where its code shows it (CALLEE_SAVED, on since the maintainer's decision of 2026-12-30: saved_kept,
+by relocsafe's frame walk, nothing when the walk fails), one it may change being its result, and ecx
+after a call names the values it may come from: see "Callee-saved registers and ecx after a call";
+so __SEH_prolog, which sets ebp, needs no exception named. (--no-callee-saved, for comparisons, takes
+the assumption for every call, as before.) A call through a
+pointer reads ecx at most (no __fastcall pointers; the source's only __fastcall uses are casts on
+direct calls).
 
 Aligned frames (MSVC 7.1 `and esp`, 2026-12-03)
 ----------------------------------------------------
@@ -156,7 +328,9 @@ pointer at the `and`) is UNPROVEN.
   * Stack depth. `mov esp, ebp` hides a wrong depth from the check at `ret`, so no stack effect
     is guessed in an aligned frame. A direct callee's `ret N` comes from stack_pop (every
     direct branch followed; ASSUMED: the rets behind a jump table pop the same as the ones
-    seen). A call through a pointer, or a callee without a readable `ret N` (__alloca_probe),
+    seen, unless the callee's tables are proved, see "Jump tables in callees"; since unit fx3
+    only when the callee's code shows it, see "A pop read from a callee"). A call through a
+    pointer, or a callee without a readable or shown `ret N` (__alloca_probe),
     pops the symbol upop(block, call number), shared by both sides because the two calls are
     compared as effects (same target and observed arguments, hence the same callee and stack
     effect). The proof then holds for every value of the symbol: cells `A + c + upop` are exact
@@ -164,7 +338,9 @@ pointer at the `and`) is UNPROVEN.
     solves a symbol only where the ORIGINAL's joins force it (ASSUMED: the original's esp is
     path-independent at every join, as compiler output addressing locals through esp must be);
     our side is run with the original's solution and its joins are checked, not assumed.
-  * A callee with an aligned frame is not analysed (all its registers count as observed).
+  * A callee with an aligned frame is not analysed for its live-ins (observable_inputs: all its
+    registers count as observed); the callee-capture rule analyses it (nc_aligned_entries), once its
+    stack passes the checks of "Stack depths of every callee".
 
 Audit of the aligned frames (2026-12-03, splice mutants: instructions inserted/removed on our
 side, the function re-linked). Fixes, for plain frames too where noted:
@@ -222,8 +398,8 @@ Jump tables (2026-12-04)
 ----------------------------
 MSVC's switch: `cmp x, N-1 ; ja default ; jmp [x*4 + T]`, and the two-level form
 `... ; movzx r, byte ptr [x + B] ; jmp [r*4 + T]` (also `xor r, r ; mov rl, [x + B]`).
-  * The CFG. Func.find_table (only for the two functions under proof; a callee with an indirect
-    jump stays unanalysed, all its registers observed) GUESSES the tables from the instructions
+  * The CFG. Func.find_table (for the two functions under proof; for callees since 2026-12-29,
+    see "Jump tables in callees") GUESSES the tables from the instructions
     falling through to the jump: T from the jump, N from the nearest `ja` and the `cmp` before
     it, B from a byte load between the `ja` and the jump. It reads the N targets from the image
     (T[i], or T[B[i]]); T and B must lie in .text/.rdata (never written), every target inside
@@ -245,8 +421,324 @@ MSVC's switch: `cmp x, N-1 ; ja default ; jmp [x*4 + T]`, and the two-level form
   * Not recognised (UNPROVEN): an index re-loaded from memory after the guard (`cmp [ebp-4],
     N ; ja ; mov r, [ebp-4] ; jmp`), a guard other than `ja` after a compare with a constant,
     a table jump with several predecessors, tail jumps through a pointer (`jmp [r + n]`,
-    `jmp [import]`), a callee containing a table jump (not analysed; and stack_pop still
-    ASSUMES the rets behind its table pop the same).
+    `jmp [import]`), a table bounded by a mask (memcpy's `and edx, 3 ; jmp [edx*4 + T]`).
+    Until 2026-12-29 also a callee containing a table jump (not analysed; and stack_pop
+    ASSUMED the rets behind its table pop the same).
+
+Jump tables in callees (2026-12-29, unit jt2; --no-callee-jt or DFEQUIV_NO_CALLEE_JT=1 switch it off)
+--------------------------------------------------------------------------------------------------
+Before: the analyses of a callee decoded it without its tables (Func(..., jtab=False)), so a callee
+with a table jump was not analysed: every register it may get counted as observed
+(observable_inputs), its `ret N` was unknown (om.callee_pop: the caller then assumes 0, and the
+check at `ret` catches a wrong guess), its nocap summary was "may keep", and stack_pop ASSUMED the
+rets behind the table pop the same as the ones its walk saw. Now (CALLEE_JT) every analysis of a
+callee decodes it through callee_func: Func(..., jtab=True), the guess the two functions under
+proof get (Func.find_table), then a PROOF of every table guessed, on the callee's own code
+(jt_single). A table not proved raises Unproven there, so that callee stays unanalysed, as before.
+  * The proof is jt_prove: the checks Prover.jt_side has made since 2026-12-04, moved out of it
+    unchanged (jt_side now calls it with the proof's entry registers and its predecessor's run). For a
+    callee, one side: the table jump's block b and its only predecessor P each run once from fresh
+    entry symbols (in(b, r), in(P, r): for every machine state at their entries), so what is checked
+    holds on every execution. The jump reads 4*idx + T (two-level: idx = zx(jtbyte(B, i)), the byte
+    B[i] by the table's content, and B read with no other index); i is the entry value at b of a
+    register r; P ends in `ja`, b is its fall-through and its taken target is not, and nothing else
+    enters b (nor does the call: b falls through from P, so it is not the entry block, the decoding
+    region starting at the entry; a call or jump from elsewhere to b's address is analysed as a function
+    entered there, whose own decoding must then prove the table); P's flags at its exit are cmp(x, K) on 32 bits, K constant; r holds x at P's exit. So
+    whenever the jump runs, i = x <= K unsigned, i < N = K + 1 (N the bound the tables were decoded
+    with), and the target is the entry T[i] (T[B[i]]) the decoding read from the image. T and B
+    lie in .text/.rdata (find_table: never written, the existing assumption of the .rdata
+    constants), and every target inside the decoding region (find_table; build_blocks refuses a
+    target it did not decode).
+  * One side is enough: a callee's analyses are facts about that function's executions, made in its
+    own image on its own code (Exec.i_call, observable_inputs, callee_pop and nocap_facts each take
+    the image of the side that calls it); nothing pairs the original's callee with ours, so neither
+    does the table proof. The two functions under proof keep their paired proof (Prover.jumptable:
+    the same bound and, entry by entry, the same target block on both sides).
+  * Every path is decoded. Func decodes all the code reachable from the callee's entry inside its
+    region (Ghidra's extent, then 0x400 bytes), through direct branches and now the proved tables'
+    targets; any other indirect jump still raises (a tail jump through a pointer, an import thunk, a
+    mask-bounded table). Control leaves a decoded callee only by ret, a tail jump (analysed as the
+    tail-called function) or a call (which, if it returns, returns behind itself: the existing
+    assumption, read narrowly since unit fx3), so an execution from the entry reaches b only through P. The decoded CFG then holds every path, as for
+    a callee without a table, and each analysis that walks it is as sound as before:
+      - observable_inputs (the live-ins) and args_exact (the exact argument extent): their fixpoints
+        run over f.succ, the table edges included; the jump's operand is observed (res.jaddr).
+        args_exact refused any f.jt; a callee's tables are proved now, so it refuses them only with
+        the rule off.
+      - callee_pop: om.callee_pop's walk (callee_pop_walk since unit fx11) stops at an indirect jump (None). For a
+        callee whose decoding has proved tables: the `ret N` of every ret block of the decoding, a tail jump's
+        target by callee_pop again, when they all agree; else None, as before. Every om.callee_pop of the proof
+        goes through it (Func.depths, Exec.i_call, known_args, observable_inputs' windows,
+        check_calls, check_frame).
+      - stack_pop (aligned frames): when its walk steps over an indirect jump and the callee's
+        decoding proves its tables, the answer is the decoding's (stack_pop_decoded: the walk's esp
+        rules over every decoded instruction, tail jumps by stack_pop again), not the assumption; a
+        table not proved keeps the walk and its assumption, as before.
+      - nocap_analyse: nocap_solve runs over the decoded CFG; a table jump on a value that is not
+        clean is refused like a branch on one (nc_block_end; P's `ja` on cmp(x, K) is refused first
+        when x is not clean, and the index is x).
+    entry_fate (the /GS cookie's search for a callee that overwrites r) still answers "read" at an
+    indirect jump: the conservative answer (the idiom is then not recognised).
+  * The stack (jt_stack_check; the checks the nocap analysis makes since unit aud3's audit, a ret
+    at the entry esp and the depths agreeing on every edge, built in here, with more, for every
+    analysis of a callee decoded through tables): an exact walk of esp over the decoded
+    CFG, ebp's depth followed for `mov ebp, esp`, `mov esp, ebp`, `leave` and `lea esp, [ebp + k]`,
+    a call's pop taken as Func.depths and Exec.i_call take it (callee_pop, else 0). Every write of
+    esp is modelled (esp); the depths agree at every join, the table's edges included (join); each
+    block's entry depth is the one Func.depths gives (fdepth: observable_inputs and args_exact start
+    every block from it, and Func.depths keeps the first depth it meets; it did not follow ebp
+    before unit fx2, see "Stack depths of every callee");
+    esp equals the entry esp at every ret and tail jump (ret0: what the `ret N` that callee_pop and
+    stack_pop_decoded read means; a pop guessed 0 that is not shows there, the real depth at a ret
+    being 0 under the existing assumption that a callee returns behind its call, and no pop being
+    negative, the existing guess's own argument); a block with a guessed pop reaches a ret or a tail
+    jump, so the check at the ret sees the guess (reach). ESCAPE_ARGS is the
+    callee's own (f.escape_args) while jt_single runs its blocks, as in observable_inputs. A callee
+    failing any of them stays unanalysed. Since unit dfs1 the same checks run on every callee, with
+    aligned frames and a guess hidden by a restore from ebp (see "Stack depths of every callee").
+  * No new assumption: the ones used are the existing ones (code and .rdata never written, a call
+    returns behind itself, the callee-saved registers survive a call, Exec's model of the
+    instructions in b and P).
+  * Not decoded (the callee stays unanalysed): everything jt_prove or find_table refuses (the forms
+    under "Not recognised" above: an index reloaded from memory, PC_INPUT_RUNTIME::TranslateBindings
+    0x576d20; a mask-bounded table, memmove 0x5b7780) and every other indirect jump.
+  * Tests: --selftest-calleejt N. (a) synthetic callees: a one-level and a two-level table,
+    bounded, proved with the rule (the code behind the table reaches the live-ins: a register read
+    only there is observed) and unanalysed without it; and the negatives, unanalysed, each decoded
+    once the checks it names are left out (JT_SKIP: so each needs its checks): no guard on one path
+    (pred), the guard on another register or another value (same), the `ja` after a `test` (cmp,
+    bound; `mov ecx, eax ; shr ecx, 2`, the flags of an operation on the index and the guard's
+    constant: cmp alone), a 16-bit guard (cmp, same),
+    a `jb` the wrong way behind a `ja` the guess takes (ja), the index reloaded from memory (entry,
+    same), the table in writable data (readonly), the byte table read through another index
+    (byteidx), the guard more than one block back (ja, cmp, same, bound); a target outside the
+    callee stays unanalysed with find_table's check left out too (build_blocks); jt_stack_check's: an
+    ebp frame (`mov esp, ebp ; pop ebp ; ret` behind the table) proved, a target returning with a
+    push left on the stack (ret0), the depths differing at a join that `mov esp, ebp` evens (join),
+    `mov esp, ebp` ending a block (fdepth; decoded since unit fx2, Func.depths follows it), `mov esp,
+    ecx` with ecx 4 below (esp), a call through a
+    pointer followed by a loop that never returns (reach). No case needs
+    entry, table or bound alone: same implies entry (the entry registers are in(b, r)), and the
+    guess reads T and K from the same instructions the proof runs, so table and bound check that
+    the two agree (the mutants of (c) move both together).
+    (b) synthetic caller pairs whose proof needs the code behind a callee's table: live-ins (ecx
+    differs at the call), callee_pop (`ret 4` behind the table; rets that differ), nocap (no copy
+    kept; a copy stored to a global behind the table; a table index derived from &local). (c) N real
+    callees with tables, proved, and their mutants: those that break the guard (ja -> jae/jb/jg, the
+    guard dropped, the guard on another register, the jump's index register changed, movzx ->
+    movsx) all unanalysed; the consistent ones (the bound +-1, the table addresses moved) may be
+    decoded, and are what the code reads.
+
+Stack depths of every callee (2026-12-29, unit dfs1; --no-callee-stack or DFEQUIV_NO_CALLEE_STACK=1 switch it off)
+-----------------------------------------------------------------------------------------------------------------
+Every analysis of a callee that walks its code (observable_inputs and args_exact, find_escape on its
+decoding, nocap_analyse) starts each block from a stack depth: Func.depths for a plain frame, which
+takes 0 for a pop it cannot read (a call through a pointer, a callee whose `ret N` is not found) and
+keeps the first depth it meets at a join, without following ebp. Unit jt2 checked that guess on the
+callees decoded through tables only (jt_stack_check); a callee without one was taken as Func.depths
+says. Now callee_func runs jt_stack_check on every callee it decodes (memoised, _CALLEE_STACK): a
+callee that fails it raises Unproven, so it is unanalysed, as a callee Func cannot decode was before
+(observable_inputs: every register observed; nocap: may keep; args_exact and the live-in windows:
+unknown; callee_pop and stack_pop do not use the decoding of a callee without tables).
+  * The walk is exact: esp and ebp are depths below a base, the entry esp or the aligned base A that
+    `and esp, -2^n` makes (A = esp & mask: below A the depths are exact, A against the entry esp is
+    not, so a ret, a tail jump or a join must compare like with like). `mov ebp, esp` gives ebp esp's
+    base and depth; `mov esp, ebp`, `leave` and `lea esp, [ebp + k]` give them back. An aligned
+    frame passes when every join agrees, base and depth, and every ret is at the entry esp: what
+    MSVC 7.1's `push ebp ; mov ebp, esp ; and esp, -16 ; ... ; mov esp, ebp ; pop ebp ; ret`
+    gives, VuVec::operator*(float) (0x405690) for one. Before, the walk took `and esp` as an
+    unmodelled write of esp. Its pops are stack_pop's, as Exec.i_call takes them in an aligned frame,
+    and Func.depths is not compared in an aligned callee (fdepth): no analysis starts its blocks from
+    it (observable_inputs and args_exact refuse an aligned callee, nocap_analyse takes esp and ebp from
+    Prover.frame_scan, whose Exec models the same instructions). frame_scan solves an unknown pop where
+    a join forces it, which for the function proved is an assumption about the original; in a callee
+    that passed the walk no join needs solving (a guess in the aligned part is refused, below), so the
+    walk proves what frame_scan's solution takes.
+  * A guess hidden by a restore (new, for callees with tables too): `mov esp, ebp` sets esp from ebp's
+    depth, so a pop guessed 0 after ebp got its value (an ebp frame's `call [eax + 8]` with stack
+    arguments, a stdcall method through its vtable) never reaches the check at the ret, and every
+    depth between the call and the restore is off by the real pop. jt2's reach check let such a callee
+    through; now a restore from ebp after a guess since `mov ebp, esp` is refused (hidden). A guess
+    before `mov ebp, esp` is in ebp's depth as well and reaches the ret. In an aligned frame this is
+    the rule the function proved already has: no stack effect is guessed there.
+  * A ret on a path not taken (unit fx2, after unit aud4b's S_reach_untaken_path): the reach check
+    took a guess as checked when some path from the call reaches a ret, but the check at a ret sees
+    only the executions that get there. A callee that returns only along a path written for the guess
+    and otherwise loops, passing [esp + k] (another cell in the model than really) to a callee that
+    stores it, was decoded with the guess wrong, and its caller's esi was not observed. Now the blocks
+    reachable from a guessed call must hold no cycle (guess_may_loop): every execution from the call
+    then ends at a ret or a tail jump among them, where the depth is checked. Measured (progress.py,
+    the merged base of round 11 against the check): 6538 of 6808 both, the lists identical. The
+    function proved had the same hole (its ret check, Prover.ret, sees only the executions that
+    reach a ret), closed by unit fx3 with the same rule (see "Proof discipline", the guessed pop).
+  * Func.depths between block entries (unit fx2, step 3 of round 11): fdepth compares it at block
+    entries only, but find_escape reads it at every lea (an lea of an argument cell, at an offset >= 0
+    from the entry esp, lets pointers reach the arguments) and cookie_xors at the cookie's store, in
+    the function proved too, and preesc and nocap_facts start the function proved's blocks from it.
+    It did not follow `lea esp, [esp + k]`, `lea esp, [ebp + k]`, `mov esp, ebp` or `leave`, so the
+    depths after them were the ones before: `sub esp, 0x20; lea esp, [esp + 0x20]; lea eax, [esp +
+    4]` took &arg0 for a local's address, and a callee writing through it was not ordered against a
+    load of arg0 (dfequiv_audit_test.py, D_lea_esp_depth and D_lea_esp_ebp_depth: PROVEN before).
+    Now Func.depths follows them, ebp's depth from `mov ebp, esp` or `lea ebp, [esp + k]` (kept at a
+    join only when every path gives the same), and any other write of esp makes the depth unknown
+    (pushad, `pop esp`, `and esp`, `mov esp, r`, ...: find_escape then takes every lea after it as
+    reaching the arguments, preesc and NOCAP are off for the function). The two jt cases where
+    `mov esp, ebp` ends a block (fdepth) are decoded now, rightly. Measured: see docs/matching.md,
+    round 11.
+  * No new assumption: the ones used are jt_stack_check's (a callee returns behind its call, pops are
+    not negative, stack_pop's for an aligned callee, as Exec.i_call has them). The acyclic rule read
+    the first as every call returning, to the instruction after it, as the reach check did: a call
+    after the guess that never returns ends the execution before the ret as a loop does. Since unit
+    fx3 it is read narrowly (a call that returns, returns there; it may not return); that gap is closed
+    with GUESS_RETURNS, on since 2026-12-29 (see "A call that may not return").
+  * Tests: --selftest-calleestack. (a) synthetic callees without tables: a plain frame, an ebp frame,
+    a guessed pop checked at the ret (before `mov ebp, esp` too) and an aligned frame decoded (the
+    aligned one not with `and esp` unmodelled, JT_SKIP align); the negatives unanalysed and each
+    decoded once its checks are left out, and with --no-callee-stack: the depths differing at a join,
+    a push left at a ret, `mov esp, ecx`, a guessed pop before a loop
+    that never returns, the guess hidden by `mov esp, ebp` and by `leave`, an aligned frame's join, a
+    guess inside an aligned frame, a ret below the aligned base, a second `and esp`. (b) caller pairs:
+    esi differing at a call whose callee stores its saved esi on the arm Func.depths does not take
+    (PROVEN with --no-callee-stack, wrongly: the callee stores esi; UNPROVEN with the checks); its
+    control; an aligned callee keeping no copy of &local (PROVEN; UNPROVEN with `and esp` unmodelled)
+    and one storing it (UNPROVEN). (c) the original's aligned functions as callees, by verdict.
+  * Measured (docs/matching.md, round 11; IMPLICIT on): progress.py counts 6537 with the checks and
+    with --no-callee-stack, the lists identical: no counted verdict rests on a callee's guessed depths.
+
+A pop read from a callee (2026-12-29, unit fx3, after unit aud4b's re-check; --no-pop-shown or DFEQUIV_NO_POP_SHOWN=1)
+-------------------------------------------------------------------------------------------------------------------
+A direct callee's pop was its `ret N` as read (om.callee_pop in plain frames, stack_pop in aligned ones), which is
+its stack effect only when esp is the entry esp at the ret. Five callees in each exe set esp some other way and end
+in a plain `ret` (__chkstk 0x5b5980, ours 0x5b8ce0, lowers esp by eax and returns by a copy of the return address;
+__SEH_prolog, __SEH_epilog and two CRT functions with one caller each), so they were read as popping 0. That pop is
+not a guess, so guess_esp_check did not run, and the epilogue's `mov esp, ebp` hid the error from the check at the
+ret (tools/dfequiv_audit_test.py, G_chkstk_known_pop: aud4b's case, PROVEN on main too); jt_stack_check decoded a
+callee calling one of them with wrong depths after the call. stack_pop refused all five, but not every neighbour.
+  * The rule (pop_shown, behind callee_pop and stack_pop): a callee's `ret N` is its pop only when its own code shows
+    it: its decoding (callee_decoded: every path from its entry, its tables proved) passes jt_stack_check (an exact
+    walk of esp, every write of esp modelled, esp the entry esp at every ret and every tail jump, its own calls'
+    pops by this rule again, or guessed and checked there), all its rets are the same `ret N`, and every tail-jump
+    target shows the same N. Then, if it returns behind its call by a ret ("a call returns behind itself"), esp is
+    the call's esp plus 4 + N. Otherwise the pop is guessed (plain frames: 0, with the checks of a guessed pop) or
+    unknown (aligned frames: the upop symbol). A cycle in the call graph (a call back into a function being shown)
+    is not shown; memoised per target.
+  * Neighbours, each PROVEN before, closed by the rule: a callee popping more than its plain `ret` (`pop ecx; add
+    esp, 8; push ecx; ret`, which stack_pop reads as 0: G_pop_more_than_ret, and in an aligned frame
+    G_aligned_pop_more), a tail jump to a __chkstk-like target (om.callee_pop follows the jump and reads its `ret`:
+    G_tail_to_chkstk), a callee whose nested callee's pop was read wrongly (its depths after the call:
+    K_nested_chkstk_frame, now unanalysed). `call $+5` (a "callee" that pops its own return address) is not
+    shown either.
+  * Found, not fixed then (an existing stated assumption, for the maintainer; closed since): a callee may write a
+    callee-saved register; the model took ebx, esi, edi and ebp as surviving every call, and __SEH_prolog sets ebp
+    (G_callee_sets_ebp: a callee whose pop is shown leaves ebp at the caller's esp; PROVEN, an expected failure).
+    Its callers are unproven today (a scope table's address). Unit int1 closed it behind CALLEE_SAVED, on since the
+    maintainer's decision of 2026-12-30 at a cost of 5 counted functions (16 before unit cs1's more precise walk;
+    see "Callee-saved registers and ecx after a call").
+  * No new assumption. Measured (progress.py --no-write --list, against 6531 with items 2 and 3 off): 6528, on by
+    default (the fix of a pop read wrongly, as the standing rule asks; --no-pop-shown for comparisons). Lost:
+    SetOverrides (printf in a loop: printf calls __SEH_prolog, which lowers esp by `sub esp, eax`, so their
+    pops are guessed, and a loop after a guess is refused), CutSceneController::Process (sprintf, whose `leave`
+    follows a guessed call, and CutSceneManager::Play, whose callee GUIMaker::CloseAllWindowsImmediately joins
+    a path through a call through a pointer with one without at different depths) and
+    CutSceneManager::LoadLevelData (its callees down to NuThreadCriticalSectionBegin, whose `call
+    [__imp_EnterCriticalSection]` on one path makes the depths differ at the ret: an import's pop is not in the
+    image). A first measurement without the bound up to the next known
+    function start lost five more (GUIMaker::DrawBox 0x4ba3a0, whose `je` reaches the epilogue at the end of
+    Ghidra's extent). aud4b's simulated fix (a guess where stack_pop refuses) cost nothing but missed the
+    neighbours.
+  * Tests (tools/dfequiv_audit_test.py): the G_* cases above, G0_pop_shown_control (a shown `ret 8`: PROVEN),
+    K_nested_chkstk_frame, POP_CASES (pop_shown on its own); --mutants takes the rule out of callee_pop, stack_pop
+    and the tail jumps in turn.
+  * A pop the ret shows (unit cs1, POP_INFERRED; --no-pop-inferred or DFEQUIV_NO_POP_INFERRED=1): a function whose
+    stack check fails only by one call whose pop is guessed (0x573f00: `push edx; push eax; call [ecx + 0x3c]`, a
+    COM method, stdcall, then `ret 4`: esp at the ret 8 below the entry esp) shows its pop through pop_inferred: the
+    depth k at the rets after the call, with that pop 0, is the call's pop, under ret0's own argument (the existing
+    assumption that a callee returns behind its call, its real depth at a ret 0; the call runs at most once, as
+    reach refuses a cycle after it), and jt_stack_check passes with the pop k there. Only pop_shown uses that
+    decoding: the function's own analyses still refuse it. No new assumption. 0x572a30 (its call to 0x573f00:
+    the depths differed at a join) now decodes, which GUESS_RETURNS's PlayMusic needed. Tests: POP_CASES'
+    P_inferred_* (shown 4; two such calls, a restore from ebp after it, a loop, rets after it at two depths: not
+    shown); --mutants leaves the stack check out (P_inferred_join). POP_INFERRED and ret0 (here and in every stack
+    check) rest on the written assumption (tools/relocsafe.py's) that a function returns through its own return
+    address, with esp at its entry value: `push dword ptr [esp]; call ecx; ret` with a cdecl callee (unit aud6b's
+    X_ret_copy: shown 0, its real depth at the ret -4, returning through the copy) is excluded by it, not by the
+    code (the maintainer's decision of 2026-12-30, 156).
+
+A call that may not return (2026-12-29, unit fx3; on: DFEQUIV_NO_GUESS_RETURNS=1 or --no-guess-returns switch it off)
+-------------------------------------------------------------------------------------------------------------------
+The written assumption "a call returns behind itself" is read narrowly (the maintainer's decision, 2026-12-29):
+if a call returns, it returns to the instruction after it (a callee that executes its ret returns there: the
+stack discipline every ret0 argument already uses); a call need not return (exit, abort, a throw, longjmp leave
+without a ret). A pop guessed 0 (a call through a pointer, a `ret N` not read) is checked where the depth is
+compared, at a ret or a tail jump (Prover.ret; jt_stack_check's ret0 in a callee): only on the executions that get
+there. Since unit fx2 none may stay in a loop (guess_may_loop; in the function proved since unit fx3, see "Proof
+discipline"). One may also end on the way: a later call that never returns, given an argument from a cell the
+wrong guess misplaces, or after a store through one, does what the model did not see, and the check at the ret
+never runs (tools/dfequiv_audit_test.py, S_proved_noreturn: `call ecx` popping 4, `[esp] = arg1` and a load of
+the local exchanged, the local stored to a global, then a call that loops: PROVEN before, the global 0x5678 / 0).
+  * The check (may_end, in Prover.run on both sides and in jt_stack_check for every callee analysed): from the
+    first guessed call of each block, every instruction that may run before a ret or a tail jump (the rest of
+    the block and every block reachable from it, a region without a cycle) must not end the execution
+    (ins_may_end), and a tail jump's target must be shown to return (else the check at the jump is passed as
+    well: a target that does not return reads its stack arguments from the misplaced esp). Ending it: a call
+    whose callee is not shown to return (callee_returns; a call through a pointer is not), a trap or a far
+    transfer (END_TRAPS: int, int3, ud2, hlt, bound, into, syscall, retf, ...), a division (#DE is not
+    maskable; see "A division's fault") and an SSE instruction that may raise (SSE_RAISES: the exceptions are
+    not assumed masked, see "SSE ordering"), and (unit fx8, END_ALIGN) a memory operand that must be aligned (#GP:
+    oe_align_fault, movaps and the rest). A memory access's fault stays the existing assumption (the effects
+    before a faulting access are not ordered against it; no handler is entered at a point other than a call: no #DB
+    and no #AC, the maintainer's decision 160), and x87 exceptions are masked (relocsafe's premise). The check relies on it: between a guessed pop and its
+    ret a memory access is taken not to fault, which is not checked (the maintainer's decision of 2026-12-29: it
+    is written under the existing no-fault assumption).
+  * callee_returns: a callee is shown to return from its own code: decoded whole (callee_func at the bounds
+    callee_decoded tries: every path from its entry, its tables proved, its stack checks), its CFG without a
+    cycle (so it ends), and from its entry nothing that may end it (may_end again: its own calls shown the same
+    way, nested at most RET_DEPTH = 6 deep, its tail jumps' targets too, no trap, division or SSE instruction
+    that may raise). Its ret is then the return behind the call, by the assumption above. Memoised per target;
+    a call back into a function being checked (recursion) may not return; an answer the depth cap gave holds
+    only from that depth on.
+  * No new assumption: the narrow reading is weaker than the old one; what the check needs beyond it is shown
+    from the code.
+  * Measured (progress.py --no-write --list, on unit fx3's first commit, 6531): 6529 with the check, two
+    counted functions lost, so it was off until the maintainer decided (2026-12-29) to turn it on, accepting
+    them: charbaseEvalInst (0x4caf40:
+    after `call 0x553070`, NuAnimBuffEvaluate_3, whose `ret N` is not read, a `call eax`, which may not
+    return) and GenDebIndexBounceXZ (0x4e8620: after a `call eax`, `call 0x533720`, GenericDebinfoDmaTypeUpdate,
+    not decoded at Ghidra's extent, which stops inside the `add esp, 0x48` before its last ret, and holding a
+    loop at a larger bound, which callee_returns does not follow).
+    The relocsafe and fragment lists are identical. On (unit int1, on the integration of units fx3, nc2 and
+    wb1, with every other switch of 2026-12-29 on) it costs three more (seven in all; the maintainer confirmed it
+    on at that cost, 2026-12-29), which unit fx3 measured before its
+    pop_shown: MainRender3d 0x4888a0, PlayMusic 0x4c3540 and RadarMap::BGLoadMapSegment 0x596a30, each with a
+    call whose pop pop_shown does not show (MainRender3d's `call 0x5af030`) before a call to a callee not decoded
+    (0x486550, whose ret is 4 bytes below its entry esp; 0x572a30, whose depths differ at a join; sprintf 0x5b4c0e,
+    whose `leave` follows a guessed call); each is proven with either switch off. Two that OWN_ESP loses are lost
+    to it as well, the other way round: CutSceneManager::LoadCharacters 0x41f200 and FileLoadSingleEffectType
+    0x517f00 (a callee not decoded with the check, so its pop is guessed, and a loop follows).
+  * Tests (tools/dfequiv_audit_test.py, run with the switch on): S_proved_noreturn (a direct callee that
+    loops), S_proved_noreturn_tail (a tail jump to it), S_proved_noreturn_nested (its callee loops),
+    S_proved_noreturn_pointer (through a pointer), S_proved_div_fault (a division by the global 0: both sides
+    fault, the global stored before differs), S_reach_noreturn (a callee's analysis: the misplaced cell is the
+    saved esi, passed to a callee that never returns, so the caller's esi is observed only with the check;
+    unit aud4b's S_nested_callee_loops is the same pair on the default, an expected failure while the switch
+    is off); the controls S0_noreturn_shown_returns_control
+    and S0_reach_returns_control (the callee after the guess shown to return: PROVEN); RET_CASES, callee_returns
+    on its own (a ret, a call to a returning callee, branches; a loop, a call through a pointer, a nested loop, a
+    tail jump to a loop, div, addss, ud2, recursion); --mutants takes each piece out in turn.
+  * Fixed by unit int1, after unit aud5b's audit with the switches on (both PROVEN or shown to return before):
+    (1) may_end took "the rest of the block" after a guessed call in index order; a view's block (the product
+    graph) is a chain whose indices go down after a `jmp` back, so a call that may not return, placed behind
+    it, was never checked (S_view_noreturn_backjump). Now the rest in the block's own order (the whole block
+    for a start of -1). (2) ins_may_end was a deny list (END_TRAPS, div, SSE_RAISES' single-precision forms):
+    SSE2's double forms, `aam 0` (#DE), a privileged instruction (#GP) and a segment load passed
+    (R_addsd_raises, R_aam0_faults, R_cli_faults). Now an allow-list (never_ends, NEVER_ENDS): the integer,
+    string, x87 (masked: relocsafe's premise), MMX and the SSE and SSE2 instructions without SIMD
+    floating-point exceptions; every other instruction may end the execution, cpuid (#UD where there is none)
+    and popf/popfd (it may set TF) among them. On every path Func decodes in both images only call, div, idiv,
+    the SSE and SSE2 arithmetic, compares and conversions, cpuid and popfd fall outside it.
+    Measured (progress.py --no-write --list, with every switch of the day as set, the three fixes together): 6517
+    before and after, the counted, relocsafe and fragment lists identical (unit aud5b's simulation found the same).
 
 Call argument windows (2026-12-04)
 --------------------------------------
@@ -457,8 +949,9 @@ PRE-ESCAPE (Exec.alias, Exec.preq). The terms are atoms of the linear form; cons
     the same load again after the escape (the model hash-conses it to the same node) takes the node
     off the pre-escape list for the rest of the block (Exec.load), so a reload is never pre-escape.
     A call result is pre-escape when no escape may have happened before the call; eax/ecx/edx after
-    it are new nodes, ebx/esi/edi/ebp keep their node (and so their status: the existing
-    callee-saved assumption).
+    it are new nodes, ebx/esi/edi/ebp keep their node (and so their status) where the callee is
+    shown to keep them, or the call is through a pointer (the callee-saved assumption, narrowed by
+    CALLEE_SAVED: one a direct callee may change is a new node, the call's result).
   * Each side uses its OWN facts for its own memory versions; if one side has no facts (the guard
     below) it keeps today's answer, and a verdict that rests on the two sides judging a pair of
     accesses differently simply fails to compare equal (versions differ). Nothing else moves: the
@@ -480,6 +973,1596 @@ PRE-ESCAPE (Exec.alias, Exec.preq). The terms are atoms of the linear form; cons
   * Tests: --selftest-preesc (synthetic pairs with and without the rule; mutants of real functions
     that move a store across a pointer load, classified independently of the analysis; an escape at the
     entry of both sides; synthetic pairs inserted into real hosts, aligned frames included).
+
+Callees that keep no copy of the frame's address (2026-12-29, unit esc1; --no-nocap or DFEQUIV_NO_NOCAP=1 switch it off)
+-----------------------------------------------------------------------------------------------------------------------
+Chris chose (2026-12-29, case C of unit chk2) an analysis over an assumption. Before: a frame address
+CREATED (a lea of the frame, esp read as a value, an aligned frame's leak) was the escape point, so
+every load after `Creature::GetFootPos(&footpos)` could alias the frame. Now (NOCAP, when PREESC is on
+and preesc_guard admits the function) the escape point is where a frame-derived value reaches what
+the rule does not follow, and the facts the pre-escape rule uses (esc_in, pre_in) come from a finer
+analysis, nocap_facts, one side at a time on its own CFG (a view of the product graph too).
+  * Values. clean(n): n can be neither a frame address nor derived from one: constants, entry
+    symbols the facts name, loads and call results the rules below judged clean, and any node all
+    of whose operands are clean (data flow through EVERY operation, x87, SSE, flags, setcc, adc/sbb
+    included); esp0, the aligned base, an unknown stack effect, a dead register and any other leaf
+    are not. Memory carries an address two more ways, which the load and store rules below close: a
+    value read through a frame-derived address may be a function of it (a table indexed by its bits),
+    and a value stored through one lands where the address says (constants stored at addresses built
+    from its bits can be read back). Control flow carries it too: see the branch rule for callees, and
+    for the function being proved "Control dependence" below (IMPLICIT; a gap with --no-implicit). clean
+    replaces preq in Exec.alias, so the alias rule itself is the pre-escape rule's.
+  * State per program point: esc (MAY), the clean registers (MUST), tc: the frame bytes that may
+    hold a frame-derived value (MAY, byte by byte per frame base, or every cell), below: a callee may
+    have left such values below esp (MAY), and whether the x87 stack, the xmm registers and the flags
+    at the block's entry are clean (MUST). nocap_solve iterates one Exec run per block with these
+    facts at its entry to the maximal fixed point (nc_meet: OR for the MAY facts, AND for the MUST
+    ones); every solution of those equations is sound by induction on the path from the entry.
+  * Invariant, while not esc: no memory outside tc holds a frame-derived value; frame addresses are
+    only in registers that are not clean, the x87/xmm/flags, tc, and dead cells below esp.
+  * Stores (Exec.nc_store): a value that is not clean, stored to a plain frame cell, joins tc (a clean
+    value there removes it: a strong update); to an indexed frame address, tc becomes every cell; to
+    anything else (a pointer, a global, fs:[0]: the SEH chain is readable by anyone) it is an escape.
+    Any value, clean or not, stored through an address made from a frame-derived value (no plain frame
+    cell) is an escape too, unless the address is an indexed frame cell (every cell tainted) or, in a
+    callee's analysis, an argument's object (the caller tracks the cell it reaches; the callee knows no
+    cell, and from then on takes every cell of its own view of the frame, [esp0 + 4, ...), as deep: see
+    "The callee's own view of the frame" below; until unit nc2 its tc missed the store, unit aud4a's W).
+    rep stos/movs (nc_rep): what they copy is clean when eax is, or when no byte of tc lies in the
+    source (upwards without end for an unknown count: the direction flag is clear at every call and
+    ret, as the ABI has it); a tainted copy follows the store rule for its destination. Every store
+    through an argument's pointer, any value, is recorded (cw, "Argument values in a callee") for the
+    caller to check where it lands (Exec.nc_argvals_call): a rep string's too, and with --no-argvals
+    too, since unit fx4 (until then a clean one went unchecked: unit aud5a's C_ret_redirect_rep, a
+    rep stosd through the caller's esp - 4, the callee's own return address cell, and with
+    --no-argvals C_ret_redirect_store, a plain store there); a rep string through any other
+    frame-derived pointer, or through an argument's of unknown length, is not followed (may keep).
+  * Loads (nc_load_clean): clean when not esc and neither the memory read can hold one nor the
+    address is one: a plain frame cell outside tc; an indexed frame cell with a clean index while tc
+    is empty; through a clean pointer (not derived from a frame address: by the object model it reaches
+    no frame); fs:[0] (it holds one only after a store of one, an escape); a constant inside the image.
+    Through any other frame-derived address: not clean (rep movs sources alike); but in a callee's
+    analysis, a load at an argument's entry value plus a constant (see "A callee's reads through its
+    arguments").
+  * Lowering esp while below holds (a callee got something tainted, or a tainted byte of tc lies below
+    esp): the bytes allocated hold what callees left (copies of what they got, the caller's ebp they
+    saved) and this function's popped pushes, so they join tc until written, whatever lowers esp
+    (Exec.nc_esp: sub, add of a negative number, lea, mov, push, `and esp`'s padding; every cell when
+    the new esp is not known).
+  * Calls (Exec.nc_call). What reaches the callee: the registers that are not clean, the bytes of tc in
+    its argument area (from esp up, same base), the x87 stack, the xmm registers written, the flags
+    when the callee may read them (flags_read; see "Flags after sub esp"); deep, the cells of its view
+    of the frame that may hold one tc does not show (Exec.nc_callee_deep, see below). Nothing tainted,
+    no deep cell, and no cell
+    below esp that may hold a frame-derived value (below: not after a callee that got one, no tainted
+    byte of tc below esp, such as an argument pushed and popped): the callee cannot obtain a frame
+    address (memory outside tc holds none, its uninitialised locals none; a callee reads no further than
+    its own arguments, the existing assumption; that it builds none from its own esp is an assumption too, which
+    OWN_ESP checks: "A callee's own esp" below), so no analysis: its results are clean. With below set,
+    even a callee given nothing else is analysed, since it may read such a cell as an uninitialised
+    local (VuVec::operator* copies its uninitialised w into its result). Otherwise a call through
+    a pointer (a virtual call, an import through the IAT) is an escape; a direct callee is summarised
+    by nocap_callee from ITS OWN CODE in the image: ok with the registers eax/ecx/edx/x87 that may hold a
+    frame-derived value at its rets (the caller's cr/cf nodes for them are not clean), the argument
+    bytes it leaves holding one (which the caller adds to tc: exact cells, every cell when esp is not
+    known) and the stores of one it makes into an argument's object (exact cells when the argument is a
+    plain frame address at or above esp, Exec.nc_write_target_ok: below it lies the callee's own frame,
+    which its analysis does not take a write through an argument's pointer to reach; a write of the
+    caller's own when the argument is its own argument's entry value; an escape otherwise);
+    or "may keep": an escape. Aligned frames: ebp, the frame pointer, is handed to every callee as a
+    callee-saved register; as before (Exec.i_call), it counts as reaching the callee only when the
+    callee was analysed and observes ebp; a callee given ebp is then proved from its code or escapes,
+    whatever its code is (until aud3, code the analysis could not follow or a store of ebp it saw was
+    taken as keeping nothing when only ebp was tainted: an assumption, gone). A callee that does not
+    observe ebp keeps the existing assumption (it keeps ebp as callee-saved, never as a pointer).
+  * The callee's analysis (nocap_analyse) is the caller's run on the callee: its entry facts are the
+    taint it is given (tc = its argument bytes, below, deep), its own frame tracked cell by cell (plain
+    and aligned frames: nc_aligned_entries walks esp and ebp as Prover.frame_scan does), with three
+    checks of its own: every ret at the entry esp (`push x; ret` is a jump) and no store that may
+    write its return address cell [esp0, esp0 + 4) (Exec.nc_ret_hit: a plain cell over it, an
+    aligned cell that may reach it, an indexed frame address, a rep string that may run over it; a
+    nested callee's store through an argument's pointer there, nc_argvals_call; a call with esp
+    above the entry esp, nc_call), so that a ret is a return (until unit fx4 only esp was checked:
+    unit aud5a's C_own_ret_overwrite, `mov dword [esp], K; ret`, C_nested_ret_overwrite, a nested
+    callee given the cell's address, and C_ret_redirect_rep went to K with esp at the entry esp; until
+    unit fx5 only the callee's own writes and the ones through an argument's pointer: unit aud6a's
+    C_nested_arg_area_ret, a nested callee writing its [esp+4], which is the cell when it is called at
+    the entry esp, and C_guessed_pop_ret, a nested call whose pop was a guess, Func.depths' 0, checked at
+    the ret only under "the callee returns behind its call". Now the cells of the callee and of every
+    caller above it go down to each nested callee, analysed (nocap_callee's rets, Exec.nc_ret_hit) or not
+    (own_esp_check's, oe_summary's rets), a tail-called target too, with a bound past an aligned base or an
+    unknown depth (OE_CHAIN), and a plain frame may make no call whose pop its callee's code does not show
+    (guessed_calls, OE_GUESS)),
+    the same depth on every
+    edge of a plain frame (Func.depths() takes the first path's), and its own arguments reachable
+    through pointers (ESCAPE_ARGS True: the function being proved has its own value), in every block
+    (Func.pre_args, the blocks before an instruction taking an argument's address, is not used: a pointer
+    the caller gave reaches them there too; until unit nc2, 2026-12-29, Exec.version took it, unit aud4a's
+    I_own_arg_pre_args, I_own_arg_pre_args_nested and nc2's I_own_arg_pre_args_rep). A copy in its
+    own frame (below its entry esp) dies with it: after the ret those cells are below the caller's esp,
+    where nothing reads (no red zone) until esp is lowered over them again, which puts them in tc
+    (below). "May keep" (NoCapFail, or anything Func/Exec cannot model): any escape as above (a store to
+    a global or through any pointer other than an argument's entry value plus a constant in the entry
+    block, when no edge enters it (with ARGVALS in any block, see "Argument values in a callee"; until
+    unit dfs1, 2026-12-29, also when a loop does: the entry block's
+    in(0, r) was taken as the argument's value on every pass, and a callee stepping its pointer stored
+    into cells the caller did not taint; dfequiv_nocap_test.py's I_entry_loop; Exec.entry_once, which
+    the frame-pointer test of ebp_fp uses too); fs:, an EH handler, an ebp it never sets: preesc_guard);
+    a call through a pointer or an
+    import with anything tainted; a jump through a pointer, a jump table not proved (see "Jump tables
+    in callees"), code the decoding does not reach (Func refuses them); a branch on a frame-derived value (a value rebuilt from branch outcomes
+    is not followed, so the branch is refused); a callee-saved register left holding one it did not
+    get; a tail jump whose target may keep (a tail jump is a call whose summary becomes the function's);
+    recursion and cycles (a summary still being computed answers "may keep"); callees nested deeper
+    than NC_DEPTH. fnstenv/fsave (they store the FPU's last data pointer, which may be a frame address)
+    are unmodelled instructions: may keep. `ret n` (stdcall) pops the arguments; their bytes are the
+    caller's window, mapped back as above. Callee-saved registers: the caller keeps their values across
+    the call (the existing assumption); a callee that changes one is outside it whatever this rule says.
+    A callee that gets nothing tainted may still make addresses from its own esp (of its own arguments,
+    in the caller's outgoing area; above them lies the caller's frame: "A callee's own esp"): those are its objects,
+    dead after its ret (no stale pointers to dead
+    activations, the existing assumption), as under the pre-escape rule. The x87 stack below st0 and the
+    xmm registers: the ABI's (x87 empty but for a float result, xmm caller-saved: unknown, not clean).
+  * The callee's own view of the frame (unit nc2, 2026-12-29, after unit aud4a's audit of unit dfs1's
+    branch). A callee sees its caller's frame twice: through the pointers it is given, and through its
+    own esp, where [esp0 + 4, ...) are its argument cells and the caller's frame above them (on the
+    caller's esp's base: its tc there starts as the caller's tc from esp up). A store through an
+    argument's pointer lands at a cell the caller knows (it maps the write onto it) and the callee does
+    not. Until nc2 the callee's tc missed it, so a reload of that cell through esp, a nested callee's or
+    a tail-called target's read of it, a rep movs from it and an indexed load took it as clean
+    (aud4a's W_ptr_own_arg, W_ptr_own_arg_ret, W_ptr_caller_local, W_ptr_nested and, ARGREADS's form,
+    R_nested_own_view; nc2's W_nested_unanalysed, W_tail_target, W_rep_source, W_rep_source_count and
+    W_indexed_load in dfequiv_nocap_test.py). Now `deep`, None or an offset d, says that every cell of
+    [esp0 + d, ...) may hold a frame-derived value tc does not show: Exec.tc_hit has each such cell and
+    tc_empty is false, so loads from them, indexed frame loads and rep movs from them are not clean,
+    and ARGREADS's check at a nested call (nc_read_cell) refuses them; the meet takes the least d.
+      - A write of a frame-derived value into an argument's object (the callee's own, a nested callee's
+        mapped to it, Exec.nc_argw) makes d = 4: the pointer may reach any cell of the caller's frame at
+        or above the caller's esp, and none lower, since the caller refuses a write below its esp
+        (nc_write_target_ok; there lies the callee's own frame, its locals and pushes: nc2's
+        W_ptr_below_esp; in an aligned frame, a cell of the entry region must lie at or above the esp the
+        `and` started from, which until units wb1 and nc2 it need not: D_aligned_below_entry, and aud4a's
+        re-check's A_write_below_esp_aligned and A_write_below_esp_aligned_callee). A write is recognised in
+        the entry block only (nc_argptr; with ARGVALS in any
+        block, and d is part of the block's exit facts), so deep holds on every path after it. A strong
+        update of a deep cell does not make it clean again.
+      - At a call (nc_callee_deep) the callee gets its view of the same cells, d + 4 + (esp0 - esp) while
+        esp is on the entry esp's base, and is analysed whatever else it gets (it may read them as its
+        own arguments); a tail-called target gets d.
+      - An aligned frame's entry region while esp is in the aligned region: the callee's tc names the
+        cells from esp up on esp's base, and the entry region lies above the aligned base A at an
+        offset the alignment decides, so a tainted byte there gives the callee d = 4 + (A - esp)
+        (nc2's D_aligned_entry_region). Bytes below esp, stale or (after `mov esp, ebp`) the aligned
+        region, lie where the callee's frame will be: below, as before.
+      - Aligned frames (unit nc2's second round, after unit aud4a's re-check): an entry-esp cell esp0 + o below the
+        pre-alignment esp esp0 - d lies in the aligned region or its padding, at A + delta + o + d for the one delta
+        in [0, alignment) the entry esp gives. The prover refuses an entry-esp access below esp0 - d while esp is
+        aligned, and an access of A's at or above A, so this function never meets one cell under both names; but tc
+        held a byte under one, and a callee or a later access reached it under the other. Exec.nc_write_target_ok
+        takes a callee's write at esp0 + o while esp = A + e only when o + d >= max(0, e) (until then every entry-esp
+        cell: aud4a's A_write_below_esp_aligned and A_write_below_esp_aligned_callee, nc2's
+        A_write_below_esp_aligned_offset, a negative offset from an entry-region pointer). Where esp's base changes,
+        Exec.nc_rebase gives tc's bytes every name they may have under the new one: at `and esp` the bytes below the
+        old esp (aud4a's A_stale_below_align and A_stale_below_align_read, a copy at esp0 - 8 popped before the
+        prologue), at `mov esp, ebp` (Exec.i_mov) and `lea esp, [ebp + k]` the aligned region's and the padding's,
+        below esp0 - d only (nc2's A_stale_after_restore; the padding renamed at or above esp0 - d too tainted the
+        saved ebp of an aligned callee and lost BoxGeom::SqrDistance: A0_restore_padding_control). `and esp`'s padding
+        is the alignment's width, not 16 bytes (A_padding_wide, `and esp, -64`). aud4a's sketch (every cell at a call
+        while esp is aligned) was coarser.
+      - Until nc2, `deep` was a flag, computed (a write into an argument's object, a byte of tc off the
+        callee's argument area) and part of nocap_callee's key, but never consulted: since aud3 A nothing
+        read through a frame-derived pointer is clean but ARGREADS's reads, which the caller checks cell
+        by cell, and no rule looked at the callee's view through esp. Now it is that view's taint.
+      - The summary is as before: the caller maps a write onto the cell its pointer reaches. Measured
+        (docs/matching.md, round 11): progress.py's count unchanged.
+  * Assumptions. Until aud3's audit (2026-12-29) the rule had two it did not state: the ebp fallback
+    above, and argx, which let a callee's loads through a pointer ignore its own argument bytes in tc
+    and so took the caller's locals above the outgoing arguments as unreachable from a pointer into
+    the caller's frame (object extents). Both are gone (argx with the load rule: nothing read through
+    a frame-derived address is clean; aud3's X0_control, a callee reading L2 through &L2 while the local
+    L beside it holds &L2, so lost its proof, rightly: without extents nothing in the code keeps the
+    read off L); what remains are the existing assumptions named above (the
+    object model for clean pointers, callees reading no further than their arguments and, OWN_ESP off,
+    building no address of the caller's frame from their own esp, callee-saved
+    registers, the ABI's direction flag, x87 and xmm, the aligned frames' ebp for a callee that does
+    not observe it), no new one.
+  * A callee's own esp (OWN_ESP; unit nc2's second round, 2026-12-29, after unit aud4a's N_given_nothing_esp_ret; on
+    since the maintainer's decision of 2026-12-29, --no-own-esp or DFEQUIV_NO_OWN_ESP=1 turn it off). A callee given nothing frame-derived is not analysed and
+    its results count as clean, and the base rule takes the frame of a function that makes no address of it as
+    reached by no pointer (Func.find_escape): both assume the callee builds no address of its caller's frame from its
+    own esp, where [esp0 + 4, ...) are its argument cells and, above them, the caller's frame. aud4a's
+    N_given_nothing_esp_ret (`lea eax, [esp+0x14]; ret`, the caller's &L) is PROVEN under every rule. With OWN_ESP on,
+    own_esp_check reads the callee's code: every lea of esp, or of its frame's ebp, at a known depth must lie below
+    the top of its argument cells, the highest [esp0 + 4 + k] it reads or writes through esp or ebp (or its `ret n`);
+    an lea with an index or at an unknown depth (an aligned frame's after its `and esp`), esp or its frame's ebp read
+    as a value, pushed (the frame pointer, after `mov ebp, esp`) or exchanged (but `mov ebp, esp`, the writes of esp
+    and ebp themselves, `mov fs:[0], esp` and the /GS cookie's xor), a call or jump through a pointer (an import, a
+    virtual call), a callee or tail-called target that may, code Func cannot decode, a cycle and nesting deeper than
+    NC_DEPTH all may. So may (unit fx4's F4, after unit aud5a's N_ret_gadget: a callee given nothing rewrote its return
+    address with a gadget's, which built &L from esp after the ret) a write of its own return address cell [esp0, esp0
+    + 4): a push or a call with esp above the entry esp, or at a depth neither Func.depths() nor a lower bound knows;
+    a write (oe_mem_written: by mnemonic, as capstone's access flags miss fstp's, fistp's and others') through esp or
+    its frame's ebp over the cell, or at an offset not known, unless the lower bound on esp's depth (oe_min_depth:
+    after `and esp, -m` the depth before it, as a negative mask only lowers esp) puts the whole write below the entry
+    esp, _ftol2's `fst [esp+0x18]` after `sub esp, 0x20; and esp, -16` (unit aud5a's sketch, refusing every write at an
+    unknown offset, lost five functions to it). Its ret is then a return, to its caller, when no nested callee writes
+    the cell either and the depths are not a guess (unit fx5, after unit aud6a's N_nested_arg_area_ret and
+    N_guessed_pop_ret): the return address cells of the callee and of its callers (rets) go down to every callee and
+    tail-called target whatever it is given (oe_rets_down; a bound, ("ge", r), past an aligned base or at a depth
+    only a lower bound knows), and a write through esp or its frame's ebp onto one is refused (F4 and _oe_flow;
+    OE_CHAIN, DFEQUIV_NO_OE_CHAIN=1 turns it off); a call whose pop its callee's code does not show (Func.depths and
+    oe_min_depth take it as 0) is refused (OE_GUESS, DFEQUIV_NO_OE_GUESS=1). The extent of a write comes from one
+    table (oe_mem_written: OE_WRITE_SIZE, fnsave 108 bytes, fxsave 512, xsave not known, where capstone gives 4;
+    OE_WRITE_EDI, maskmovq's and maskmovdqu's [edi], an operand capstone does not list: N_fnsave_ret, N_maskmov_ret,
+    N_fxsave_ret; and a bit string, bts, btr or btc with a register bit offset, at an offset not known: oe_bit_string,
+    N_bts_ret); only fs: and gs: operands are the TIB's (oe_tib: `mov ss:[esp], K` was skipped as one,
+    N_ss_prefix_ret); enter's write of esp, which capstone does not list, is unmodelled (ESP_UNLISTED, N_enter_ret).
+    relocsafe's decode() makes these writers and enter barriers. DFEQUIV_NO_OE_RET=1 turns F4 off (for comparisons).
+    The value flow (OE_FLOW, unit fx4's F5, after unit aud5a's N_own_local_plus_const and N_own_arg_plus_const:
+    `lea eax, [esp-4]; add eax, 0x18; ret`, an lea below top, then the caller's &L by adding a
+    constant): the lea check bounds where an address starts, not where it goes. _oe_flow follows every address made
+    from esp (and every one its callers handed down) through the registers and the cells of the frame to a fixed
+    point: a constant added or subtracted moves its offset, other arithmetic makes it an unknown function of esp (the
+    difference of two such addresses is none, when both registers hold one on every path: unit fx5, after unit
+    aud6a's N_may_address_diff, as a value set says only what a register may hold), a load of a cell gives what was
+    stored there (and a load of a dead cell below esp what a callee may have left there; a pop and a leave read as a
+    load does, N_pop_stale). Since unit fx5 (after unit aud6a's N_mul_flags, N_known_count_subreg, N_scan_count and
+    their neighbours in dfequiv_nocap_test.py's FX5_G2) an instruction's operands are the implicit ones too (oe_regs,
+    OE_IMPLICIT: mul's eax, div's edx, cmpxchg's eax, sahf's ah, xlatb's ebx and al), a register written in part keeps
+    the rest (lahf, cwd, mul r/m8, lodsb), a register written in any way the handler does not set loses its known
+    constant, the flags it may write are all made from them (oe_flags_may: the undefined ones, the ones a count of 0
+    keeps after a shift by cl or a rep compare, as the flags model has them since unit fx2), after a rep compare the
+    count left and the pointers are a function of what it compared, every register comes back from a callee as it
+    leaves it (OE_RV: a value given may come back in ebx), and the direction flag is followed (clear at the entry,
+    std and cld set it; pushfd and popfd the stack-depth prover refuses): no string instruction on an address, call,
+    ret or tail jump while
+    it is not known to be clear (the offsets are taken upwards; N_std_ret, N_std_call: a callee's stosd steps down
+    onto its return address). The fs: and gs: cells are followed (N_seh_reload): a store there is kept by
+    displacement, a load reads it, a nested callee is given them (the SEH record a callee installs is its callees' to
+    read, N_seh_nested), and its ret may leave there only what it was given or found (unit fx6: oe_tib_absent); the
+    TIB's own linear address, through which a flat load reads the record (N_teb_alias), is followed as a value since
+    unit fx6 (OE_TIBP, below). Where it leaves the
+    function it must be an address at a known offset below its bound (top for its own; for one handed down, its
+    caller's bound in its terms): in any register at
+    a ret (N_callee_leaves_ebp is refused with CALLEE_SAVED off too), stored outside the frame (fs:/gs:, the SEH record,
+    followed as above), or given to a callee, which is checked with it as its input (oe_summary's given: its
+    registers, its argument cells, the dead cells below its esp it may read uninitialised); what that callee returns
+    of it comes
+    back. A callee may not store an address handed down into its caller's frame (one called by a callee no address made
+    from esp, its own neither: its caller's flow does not see the cells it writes there, N_nested_store_arg; the
+    function proved's callee may, the object model's boundary below), nor write through one at an offset
+    not known, over a return address cell of any frame between, or beyond its bound. A branch on flags made from such
+    an address is refused (control flow carries its bits: N_branch_rebuild_own rebuilds &L from them), but not a
+    compare of two addresses on the same esp (their difference) nor je/jne after testing one against 0 (an address
+    in a frame is never 0, the object model; unit fx6: only one at an offset inside a frame, OE_FRAME0 below); the
+    flags a callee leaves made from its esp (`add esp, 8; ret`) are not clean for its caller (own_esp_flags; NOCAP's
+    nc_call). Any other instruction that takes such an address (x87, SSE, the rest) is refused. An address a callee
+    returns of its own dead frame is its caller's too (made from its esp, through the call: oe_unmap), so the caller's
+    flow follows it (N_nested_own_plus_const: one level down, adding a constant to it gives the caller's caller's &L);
+    the function proved is where the following stops (the object model, as stated below). DFEQUIV_NO_OE_FLOW=1 turns
+    it off (for comparisons; the callees and tail-called targets are then checked with nothing given, as before). A
+    call whose callee may is an escape: NOCAP's nc_call escapes (eax, ecx, edx and x87 not clean after it; in a
+    callee's analysis, "may keep"), and Func.find_escape counts it as an escape point (anyesc and argesc, as the
+    address may reach the incoming arguments too). Assumed with it on as well: a cell a callee reads through esp is
+    its argument (the existing assumption that a callee reads no further than its arguments; dfequiv_nocap_test.py's
+    N_read_as_argument, an expected failure until DEAD_FRAME, which follows the address of the argument cell it
+    returns). That premise is tools/relocsafe.py's written assumption, which the counting check rests on
+    already (its docstring's "Assumptions": "a callee reads and writes only its own stack arguments, [esp, esp + n)
+    at the call, n from its code: the bytes it pops, or for a caller-cleans call the `add esp, n` right after it,
+    else every slot above esp"); own_esp_check takes it as stated there and adds none. Also assumed: the function
+    proved's own frame's and arguments' addresses are its objects, dead after its ret (what its caller does with one
+    it returns is not followed); ebp is its frame pointer only where it sets it from esp (N0_ebp_register_control).
+    A callee's dead frame (unit fx5, DEAD_FRAME, after unit aud6a's AUD6A_ASSUMED): until 2026-12-30 the same was
+    assumed of a callee given nothing, so the function proved could add a constant to the address of its callee's dead
+    local that the callee returned, or left in its outgoing argument cell, and reach its own frame unseen
+    (N_dead_frame_plus_const, N_dead_frame_arg_plus_const), while one level down OE_FLOW followed the same pattern.
+    Now such an address in eax, ecx or edx at the callee's ret (oe_summary's rv_out, tag 0) makes the register not
+    clean in NOCAP's nc_call, one in another register is an escape, and an outgoing argument cell the callee left one
+    in is tainted; Func.find_escape counts the call as an escape point (own_esp_dead). Its cost in the harness is
+    incompleteness only: the controls in which the function proved stores such an address in a global
+    (N0_own_frame_control and eight more, DEAD_FRAME_COST) are no longer proved, and N_read_as_argument (a callee
+    returning its argument cell's address) is refused. Measured (progress.py, 2026-12-30, on 9be8d9df's build): 6517
+    of 6808 off and on, the lists, .relocsafe and .fragments identical; so it is on. DFEQUIV_NO_DEAD_FRAME=1 or
+    --no-dead-frame turn it off.
+    Measured (progress.py, 2026-12-29, on bdc1d4a7's build): off, 6538 of 6808 (unchanged); on, 6532: six lost, none
+    gained, each to a callee the check cannot read rather than one that builds such an address: FrontEnd::ProcessZones
+    0x432cb0 (two calls through eax), RefreshUI 0x4ee7e0 (its callee eduiItemSliderSetValEx calls through ecx),
+    rtlDynamicAlloc 0x4ebde0 (its callee 0x565680 calls an import), CutSceneManager::LoadCharacters 0x41f200
+    (NuGHGCheckHeader calls NuFileOpen, whose stack depths Func does not prove), FileLoadSingleEffectType 0x517f00
+    (EdFileRead -> NuFileRead -> AquireFileBuffer -> NuPSFileLSeek reaches CRT code at 0x5b6f0b whose ret is 8 bytes
+    below its entry esp), GUI_DrawGoldModeBar 0x458490 (GUIMaker::DrawBox 0x4ba3a0 jumps out of itself, which Func does
+    not decode). So it was off, the assumption stated here, until the maintainer decided (2026-12-29) to turn it on,
+    accepting the six (ProcessZones is among the seven of "a guessed pop in the function proved" as well). (A first
+    measurement, 6533, had _OWN_ESP not cleared where _check_once makes a new image, which may reuse an old one's id.)
+    On the integration (unit int1, every switch of 2026-12-29 on) it costs the five besides ProcessZones, the same
+    functions for the same callees; LoadCharacters and FileLoadSingleEffectType are lost to GUESS_RETURNS as well
+    (see "A call that may not return"), so they need both switches off.
+    Unit fx6 (2026-12-30, after unit aud7a's audit of unit fx5's round: AUD7A_OPEN, AUD7A_ASSUMED and its points;
+    dfequiv_nocap_test.py's FX6_FIXED, each a case PROVEN on worker/aud7a or a pin that fails with its check taken
+    out, py/mutate6.py's text mutants in its notes) closed:
+      - the true extent of a read (oe_read_size, OE_READ_SIZE: fxrstor 512 bytes, frstor 108, fldenv 28, les and its
+        kin 6, xrstor not known), where capstone gives 4: N_fxrstor_launder, N_frstor_launder;
+      - a store of fewer than 4 bytes keeps the rest of its cell, the old value or what bytes no store covered hold, a
+        stosb's too (store(), exact for a stosd's eax): N_partial_store_cell, N_partial_store_stale, N_stosb_partial;
+      - the hole: the cells a caller allocated above its callee's entry esp and did not write hold what its dead
+        cells may (its stale, and its own hole), given down as ("hole", hi) and read by loads (oe_gap), joins
+        (oe_absent) and string reads: N_stale_above_esp, N_hole_join, N_hole_string_move, N_hole_scan;
+      - every part of esp, and of the frame's ebp, is an address part: F4 refuses sp, spl and bp as it refuses esp
+        and ebp (by Func.reg32), and `mov ebp, esp` is exempt with both 32-bit registers only (N_sp_low_bits; rd()
+        takes a part of esp as a function of it, a model F4 keeps unreached); a 16-bit push or pop (0x66) moves esp
+        by 2, which the stack-depth prover and Exec took as 4 and now refuse (op16; N_push16, a hole in the function
+        proved itself);
+      - the x87 data pointer, FDP, holds the address of the last x87 memory operand, the caller's or a callee's: kc's
+        "fdp" follows it (0 after fninit, fnsave or an x87 access through no frame address; not known at the entry,
+        after a call, after fldenv, frstor, fxrstor or xrstor and after an access through an address made from
+        esp), and fnstenv, fnsave, fxsave and xsave are refused while it is not known to be 0: N_fdp_launder,
+        N_fdp_from_caller, N_fdp_after_call, N_fdp_after_clear;
+      - the kernel and the handlers are code the check cannot read: int, int3, into, sysenter, syscall, ud2, the
+        I/O and the privileged instructions are refused in a callee (OE_KERNEL; N_kernel_esp, int 0x2e's
+        NtGetContextThread writing esp to memory; unit fx7: not all of them were, as unit aud9a found, see below);
+      - DEAD_STALE: an address a callee given nothing leaves in its dead frame (oe_summary's fourth) makes the cells
+        below its caller's esp frame-derived (NOCAP's below: a later callee's uninitialised local, a pop after
+        `sub esp`) and its call an escape point (own_esp_dead): N_dead_frame_stale, N_dead_frame_next_callee;
+        DFEQUIV_NO_DEAD_STALE=1 or --no-dead-stale turn it off;
+      - COOKIE_FLOW: the /GS prologue's `xor r, esp` makes a function of esp, which the cookie cell then holds and a
+        callee given the cell may xor back (N_cookie_read_back; N_cookie_dead, the cell left in a dead frame); the
+        epilogue's xor gives the secret back, no address; DFEQUIV_NO_COOKIE_FLOW=1 or --no-cookie-flow turn it off;
+      - OE_TIBP: the TIB's own linear address, loaded from fs:[0x18] (or from any field OE_TIB_NOSELF does not list
+        as holding no pointer into the TIB), is a value: a flat load through it reads the fs: cells as they stand,
+        the record installed after the address was loaded too (N_teb_before_seh), a store through it writes them
+        (N_teb_store), a call keeps its offset (oe_map), and a callee given nothing that may leave it is an escape
+        (N_teb_from_callee, N_teb_given_down); a field one path did not store holds at a join what the TIB held
+        (oe_tib_absent: N_teb_join). Unit fx5's refusal of a load of a TIB cell it did not store, while one held an
+        address, is gone: OE_TIBP follows what it guarded, and no case needed it;
+      - OE_FRAME0: "an address in a frame is never 0" holds for an offset inside a frame only (esp - 0x1fff94 is 0 at
+        one esp): _oe_flow's test or cmp against 0 takes it for its own addresses between the lowest esp it reaches
+        and its bound, for one handed down from 4 to its bound; NONNULL (Exec.nc_in_frame) for esp0 offsets between
+        the lowest known depth and the arguments' end, on an aligned base from esp at the call up (A + k is at most
+        esp0 - d + k): N_never0_out_of_frame, N_never0_cmp_out_of_frame, N_nonnull_out_of_frame,
+        N_nonnull_aligned_out_of_frame (the aligned base's upper bound is not pinned: an offset past it is 0 only on a
+        stack above 2 GB, which the harness's stack is not); DFEQUIV_NO_FRAME0=1 or --no-frame0 turn it off. `test r,
+        r` on a frame address never took the rule (it read r as both operands, so the clause was dead): it does now,
+        N0_never0_control.
+    Checked and left: aud7a's point that the difference rule lets esp0's low bits out of an OE_ADD after `and esp`.
+    No OE_ADD made from esp at an unknown depth reaches the rule: F4 refuses an address of esp at an unknown depth
+    (N_diff_aligned), `mov r, esp` is refused but into ebp, and the stack-depth prover refuses a restore of esp from
+    an ebp set at an unknown depth (so a callee that would need it cannot return); the OE_ADD it sees are offsets
+    plus clean values or path constants, whose difference is clean. popfd's drop of the direction flag in _oe_flow
+    was dead code (the stack-depth prover refuses pushfd and popfd as unmodelled stack operations): removed.
+    TIB_STRICT (AUD7A_ASSUMED's sound check; on, as measured free; DFEQUIV_NO_TIB_STRICT=1 or --no-tib-strict,
+    dfequiv.py's and dfequiv_nocap_test.py's, turn it off): the two boundaries aud7a named, both of a callee.
+    N_teb_const_seh: the TIB reached through an address that is not fs:[0x18] (a constant, a copy kept in a global):
+    with it, every flat load while an fs: cell holds an address of a frame may read that cell (flat_tib).
+    N_teb_stack_base: the stack's base, fs:[4], minus a constant is the caller's &L: with it, a TIB field the callee
+    has not stored that may hold a stack address (any not in OE_TIB_NOSTACK: the SEH record at fs:[0] at its entry,
+    the stack's base and limit, the rest) gives OE_UP, an address of its callers' frames at an offset not known, which
+    is frame-derived for the function proved (own_esp_dead, oe_dead_left, NOCAP's nc_call: oe_framey); OE_UP at fs:[0]
+    at its ret is the record it found restored. Its cost in the harness: the controls TIB_STRICT_COST, each returning
+    or storing what it found at fs:[0] or fs:[4] plus a constant. With it on, it refuses first where tib_given,
+    tib_store's displacement, OE_TIBP's weak and mixed stores, nc_call's TIB escape and oe_map's TIB step would: each
+    of those is pinned with it off (DFEQUIV_NO_TIB_STRICT=1), where it is the only guard. Measured (progress.py
+    --no-write --list, 2026-12-30): on the group 2 build 6515 of 6808 off and on, the final build 6516 off and on, the
+    lists, .relocsafe and .fragments identical; so it is on. Unit fx6's round as a whole: 6516 of 6808 after rs1's
+    merge, after group 1 and on the final build, the three lists identical to the merge's, nothing lost or gained (a
+    first cut of OE_FRAME0 lost LevelManager::FindFinalBossPositions 0x4778c0, an address on its aligned frame passed
+    as a non-null argument; nc_in_frame takes the aligned base since).
+    Unit fx7 (2026-12-31, after unit aud9a's audit of unit fx6's round: AUD9A_OPEN, AUD9A_NO_STRICT and its points;
+    dfequiv_nocap_test.py's FX7_FIXED, FX7_F4 and FX7_TABLE_FLOW, each a case PROVEN on the merge of worker/aud9a
+    whose two sides differ, failing on the commit before its fix or with its line taken out, a control each) closed:
+      - OE_TABLE, by construction: in a callee the value flow reads (OWN_ESP's check, F4 and _oe_flow, and NOCAP's
+        callee analysis, nocap_analyse) every instruction must be on OE_FORMS, one explicit table of mnemonics and
+        operand forms (r1, r2, r4, m1 to m512 with their segment, i, x, st: oe_form) whose every effect the flow models,
+        the registers and memory each reads and writes, explicit and implicit, at their true sizes; and on its prefix
+        rules (oe_form_why: 0x66 only with a 16-bit operand, fs: only on the forms that name it, 0xF3 only on a rep
+        mnemonic, 0x67 and the rest never). Any other instruction, form or prefix is refused: an effect the flow does
+        not model is a refusal, not a hole. The table holds what the callees of the counted functions use (441 forms,
+        taken from a progress run's callees, all on it). It is checked first; the flow's own models stay and are
+        pinned with it off (DFEQUIV_NO_OE_TABLE=1, --no-oe-table), where oe_kernel refuses the kernel's and the
+        privileged instructions (OE_KERNEL, now with what aud9a found accepted: mov to or from cr0 and dr7, xsetbv,
+        invpcid, monitor, mwait, umonitor, rdpmc and the rest of the CPL-0 and VMX ones), every segment load (lfs, lgs,
+        les, lds, lss, a mov or pop to a segment register) and every control or debug register operand; F4 refuses
+        0x67 (a 16-bit address) and 0x66 on a stack operation, a call, ret, jump or loop; xlatb loads [ebx + al], with
+        flat_tib; and maskmovq, maskmovdqu, fxsave, xsave, fnstenv and fnsave are weak stores (the bytes they do not
+        write keep their old values). Unit fx6's line above that the privileged instructions were refused was wrong:
+        OE_KERNEL held int, sysenter, the I/O and a few privileged ones only. Closed: N_seg_lfs, N_seg_lgs (`mov fs, r`
+        reached only Exec.wr_reg's KeyError before; refused now), N_stos_addr16, N_teb_xlat_const, N_maskmov_keeps,
+        N_fxsave_keeps. Its cost in the harness: the controls OE_TABLE_COST, each using an instruction off the table.
+      - FAULT_ESP: after a fault the kernel hands the SEH handlers a CONTEXT holding esp, as `int 0x2e` writes it
+        (N_kernel_esp). The privileged instructions are the table's and OE_KERNEL's; under the stated assumptions
+        (memory accesses do not fault, x87 exceptions masked) the arithmetic ones remain: a callee with div, idiv or
+        aam (#DE) or an SSE instruction never_ends does not list (its arithmetic, compares and conversions: SSE
+        exceptions are not assumed masked) is refused (oe_may_fault). DFEQUIV_NO_FAULT_ESP=1 or --no-fault-esp turn it
+        off. Its cost in the harness: N0_div_edx_control.
+      - COOKIE_EXACT (aud9a's option b): the /GS epilogue's xor gives the secret back only where its register must hold
+        exactly the prologue's value, at the same depth (kc's ("ck", r) and ("ckc", offset), set by the prologue's
+        xor, moved by mov, killed by any write of the register or the cell, by a callee's writes to its argument cells
+        and at a call for its result registers); any other value xor esp is a function of esp. The rule is monotone,
+        and sound whatever the check function does on a mismatch (aud9a's K9K returns): N_cookie_join,
+        N_cookie_callee_clears, both PROVEN with --no-cookie-flow too before. DFEQUIV_NO_COOKIE_EXACT=1 or
+        --no-cookie-exact give unit fx6's rule.
+      - offsets mod 2^32 (oe_wrap, in oe_shift, oe_map, oe_unmap and addr): N_offset_wrap;
+      - OE_UP's and OE_TIBP's tags step up no lower than OE_UP_TAG and OE_TIB_TAG (oe_unmap):
+        N_teb_stack_base_nested, N_teb_from_callee_nested;
+      - the fs: cells on the TIB's 4-byte fields (tib_write): a store of fewer than 4 bytes keeps the field's other
+        bytes, one with a base or index register is at a displacement not known (any field, in part), and a read of a
+        field a store covered in part or may have covered is no longer the field's whole value (tib_at):
+        N_tib_partial_store, N_tib_partial_base, N_tib_unknown_self;
+      - at a call the caller's cells below its esp become stale, the callee's frame lying there
+        (N_below_cells_after_call), and the callee's writes to its argument cells are applied (oe_summary's fifth,
+        argw: each cell at or above its esp0 + 4 its stores may write, with their values; at a tail jump the target's,
+        as the jumping callee's own): N_arg_byte_exact, N_arg_byte_tail;
+      - a clean store at an offset not known (through esp at a depth not known, which F4 bounds below the entry esp)
+        makes every cell it may write a function of its old value: N_unknown_offset_byte, a hole unit fx6 left;
+      - a string instruction's read from the TIB's address reads the fs: cells (N_teb_rep_movs), and a read from an
+        address made from esp at an offset not known (OE_ANY, a function of esp) is a function of esp too, in the
+        string read and in load_at (N_table_launder);
+      - a store through a register that holds a frame address on some path only (not in must: a value set never
+        says "no address", so a clean pointer on the other path is implicit) stores no address and writes weakly:
+        N_may_join_store, unit fx7's own, a hole on the merge. The TIB's address loaded from fs:[0x18] is one on
+        every path, and a caller gives a callee its must registers (given ("must", r)).
+    Measured (progress.py --no-write --list, 2026-12-31): 6516 of 6808 after the merge, after the table and the
+    first fixes (2021e995) and on the build with every fix (98119fe2), the lists, .relocsafe and .fragments identical
+    to unit rs2's: every fix free, so all are on. (Unit fx8: the table is applied to the callees the value flow and
+    NOCAP's callee analysis read, not to the function proved, which NOCAP reads through Exec, refusing what it does
+    not model (Unsupported: fldcw, fninit, a segment other than fs:[0], ...), and through preesc_guard; saved_kept reads
+    a callee through tools/relocsafe.py's frame walk, under relocsafe's own model, not the table. FAULT_ESP's "under
+    the stated assumptions" needed one more, and a fault more: see unit fx8 below.)
+    Unit fx8 (2026-12-31, after unit aud10a's audit of unit fx7's round: AUD10A_OPEN, AUD10A_REFUSE and its points;
+    dfequiv_nocap_test.py's FX8_EBP, FX8_TIB_GIVEN and FX8_ALIGN, each case PROVEN on worker/aud10a, or with the check
+    that closed it taken out, its two sides differing, a control each) closed both root causes as families:
+      - CALL_EBP (a frame pointer across a direct call, N_ebp_callee_ret): Func.depths kept ebp's depth across every
+        call, F4's OE_RET check of a write through ebp used it, and _oe_flow, which knows what its callees left in ebp,
+        left the own return address cell to F4. Now ebp's depth survives a direct call only where saved_kept shows the
+        callee keeps ebp (ebp_kept: relocsafe's walk counts every write of ebp, P_saved_kept_ebp), in Func.depths
+        and jt_stack_check (so pop_shown shows no pop through such a restore: P_ebp_callee_leave_pop); the flow checks
+        its own return address cell too (a write through esp or the frame's ebp at a known offset over [esp0, esp0 +
+        4)), and refuses esp restored from ebp (leave, mov esp, ebp, lea esp, [ebp + k]) where its own model of ebp is
+        not the frame pointer at the depth Func.depths takes (aud10a's variant, N_ebp_callee_leave and
+        N_ebp_callee_mov_esp, which saved_kept's check of a callee setting ebp from esp refuses first: its walk does not
+        see ebp restored). The other places that keep a register's depth or value across a call: oe_min_depth and
+        F4's offsets take ebp's from Func.depths; Exec's callee-saved values are CALLEE_SAVED's; the flow takes every
+        register from its callee's summary. DFEQUIV_NO_CALL_EBP=1 or --no-call-ebp turn CALL_EBP off; with
+        CALLEE_SAVED off it is off (the stated assumption).
+      - TIB_GIVEN (the fs: cells across a call, N_tib_self_stale, N_tib_self_stale_store, N_tib_self_given): a load of
+        fs:[0x18] is the TIB's address on every path (must) while the function has not stored fs:[0x18], but a
+        callee's clean store there did not come back and a caller's clean store was not handed down. Now a caller hands
+        its callee every fs: cell its flow has, clean ones too (so the callee's ret may leave there only what it was
+        given: N_tib_clean_given, a clean fs:[0] left holding the stack's base), a callee's summary gives back every
+        fs: cell its exits have with what it may hold there (oe_summary's sixth; an exit that did not store a field
+        gives what the field held, oe_tib_absent: N_tib_absent_join), which the caller's flow takes at the call or the
+        tail jump (an OE_UP back with its bound stepped up, oe_unmap, is what the field held, the same kind: tib_left,
+        N0_tib_absent_join_control), a tail jump's exit is checked as a ret's (N_tib_tail_leaves; the clean cells it
+        hands its target refuse N_tib_clean_tail_own, which its own exit check does not see), and a callee of the
+        function proved, whose caller follows no fs: cell, may leave no store at fs:[0x18] or at a displacement not
+        known (N_tib_self_sibling: the function proved's next callee, given nothing, takes fs:[0x18] for the TIB's
+        address). The other state the flow keeps outside the frame across a call was checked for the same gap: the
+        registers, their constants, must marks and cookie marks come from the summary or are dropped; the cells below
+        esp become stale, the ones above take the callee's argument writes (argw), the flags join; the direction flag
+        is the callee's own check; no x87 or xmm register holds an address (unit fx9, after unit aud12a: the flow
+        refuses any instruction it does not follow, fld and movss among them, that reads a register or a cell holding
+        one, so none is loaded there; the x87 data pointer, FDP, which an x87 access through such an address sets, is
+        followed on its own, kc's "fdp"). Its cost in the harness: TIB_GIVEN_COST,
+        controls whose callee stores at fs:[0x18] or at a displacement not known. DFEQUIV_NO_TIB_GIVEN=1 or
+        --no-tib-given turn it off.
+      - FAULT_ALIGN (AUD10A_REFUSE): a legacy SSE instruction with a 16-byte memory operand (movaps, movapd, movdqa,
+        movntps, andps, xorps, shufps, unpcklps, pshufd and the rest, but movups, movupd, movdqu and lddqu), fxsave,
+        fxrstor and xsave's kin raise #GP on an operand not aligned, which "a memory access does not fault" does not
+        cover: oe_may_fault takes them (oe_align_fault), so FAULT_ESP refuses such a callee; END_ALIGN: ins_may_end
+        takes them as ending the execution (NEVER_ENDS listed the moves under the no-fault assumption).
+        DFEQUIV_NO_FAULT_ALIGN=1 / --no-fault-align and DFEQUIV_NO_END_ALIGN=1 / --no-end-align turn them off.
+      - The maintainer's decision 160 (no #DB, no #AC: "Proof discipline and assumptions") is the assumption FAULT_ESP
+        names besides the no-fault one; the x87 masks concern the callers only (fldcw is off the table and Exec refuses
+        it).
+      - argw's None (callee_wrote's branch for a callee's write at an offset not known, aud10a's argw_none mutant) is
+        unreachable with OE_RET and the stack checks on: F4 refuses every write at an offset not known but one through
+        esp that oe_min_depth's bound puts below the entry esp (the flow's hi is then at most 0, so no None), the flow
+        refuses a write through any other register at an offset not known that may hold an address made from esp
+        (a clean one reaches no frame), and a call at a depth not known (after `and esp`, the only way left to one) is
+        refused while a register, a cell, stale or the TIB's cells hold such an address, as one does on every path from
+        the `and` to a ret: esp's depth comes back there only from ebp (Func.depths, jt_stack_check), whose frame
+        address must be kept somewhere across the call (a push at a depth not known is refused too); a callee's None
+        comes from the same places. With OE_RET off (a comparison mode) it is reachable; no harness case reaches it
+        there either.
+    Unit fx9 (2026-12-31, after unit aud12a's audit of unit fx8's round: AUD12A_OPEN, AUD12A_ASSUMED and its points;
+    dfequiv_nocap_test.py's FX9_TIB_EXACT, FX9_TIB_EXACT_GIVEN, FX9_TIB_SELF and FX9_TIB_UNSEEN, each case PROVEN on
+    worker/aud12a, or with the check that closed it taken out, its two sides differing, a control each) closed both
+    root causes as families:
+      - TIB_EXACT (an address of the callers' frames left at fs:[0]: N_tib_up_left, N_tib_rec_left,
+        N_tib_overlap_left): tib_left let any OE_UP stay at a field the callee did not store, taken for the record it
+        found restored: a kind taken for one value, so a callee could leave there fs:[4] - 0x58, the record minus 0x58
+        or a partial store's mix, the function proved's &L, which NOCAP's Exec reads back as clean. Now the value each
+        4-byte field held at the function's entry is an element of its own (oe_fs, given by oe_tib_absent), and only
+        that element passes there; arithmetic on it gives the kind (oe_shift by a constant: OE_ANY; oe_kind), and so
+        does a read after a store that may have covered the field in part (tib_at's mix, P_tib_mixed_read: unit fx7's
+        check, which no case reached in one mode). It covers every field, not the stack's base alone (N_tib_base_left:
+        fs:[4] left at fs:[0]; N_tib_base_left_tibp: the same through the TIB's address), and a displacement not known
+        with TIB_GIVEN off (N_tib_unknown_up_left: there no field's value is known). The other places a kind stands for
+        a value were checked: unit fx8's rule for an OE_UP a callee's summary brings back (now the element itself, its
+        bound stepped by oe_unmap, its offset kept), fs:[0x18]'s value (OE_TIBP at offset 0, a value already), must
+        (fs:[0x18]'s, TIB_SELF below; the others are the function's own esp, copies and constant offsets of it), the
+        difference rule (two must registers: never an OE_UP or the TIB's address) and COOKIE_EXACT's marks (the value
+        copied whole): no other. Its cost in the harness, TIB_EXACT_COST: two controls whose callee leaves a field
+        holding another field's value shifted or its own with a byte stored over it, which passed as of the same kind.
+        DFEQUIV_NO_TIB_EXACT=1 or --no-tib-exact turn it off.
+      - TIB_SELF (the TIB's self pointer changed by a flat store: N_tib_self_flat, N_tib_self_flat_reg,
+        N_tib_self_flat_callee, N_tib_self_flat_load, N_tib_self_flat_sibling): unit fx7's must at fs:[0x18] held
+        while no fs: store reached the field, but a flat store the flow cannot place (through a clean pointer, in the
+        function proved, the callee or a sibling) may have. The must is dropped, so a store through the address read
+        there is weak (what it reaches keeps its old value as well, and it may store no address): the orders' cheap
+        fix, free in the count. It does not rest on decision 162 (under which no such store reaches the TIB); with it
+        off the five are reported as resting on it. It refuses unit aud10a's and unit fx8's stale self pointer cases
+        and N_tib_base_left_tibp too, with the check that closed each off (FX9_SELF_CLOSES). Its cost in the harness,
+        TIB_SELF_COST: ten controls whose callee stores a clean value at fs:[0] through the TIB's address.
+        DFEQUIV_NO_TIB_SELF=1 or --no-tib-self turn it off.
+      - The TIB's cells reached unseen (FX9_TIB_UNSEEN, holes off the table only: OE_FORMS refuses each first): a weak
+        store (maskmovdqu, fnstenv and the rest: the bytes it may not write keep their values) through the TIB's
+        address or at an fs: operand was a strong one there (N_tib_maskmov_keeps; fnsave's at an fs: operand,
+        P_tib_weak_seg); an fs: or gs: segment on an
+        implicit operand, a string instruction's or maskmovdqu's, was taken as flat (N_tib_lods_fs, N_tib_maskmov_fs:
+        fs:[0]'s low bytes written by maskmovdqu): refused now, as xlatb's is (oe_tib_prefix).
+      - oe_may_fault (unit aud12a's point, off the table): OE_FAULT_NOXMM, the instructions that may raise with no
+        xmm register operand (the conversions of a memory operand to an MMX or a general register, cvtps2pi and its
+        kin; ldmxcsr, #GP on a reserved MXCSR bit; fxrstor and xrstor's kin, the same, whatever FAULT_ALIGN), and a
+        ymm or zmm operand as an xmm one (P_may_fault). FAULT_ALIGN's fxsave is pinned (P_fxsave_align), as its fxrstor
+        case is refused here first.
+      - oe_unmap_at's branch for a callee called at a depth not known (unit aud12a: its mutants missed) is unreachable:
+        such a call is refused while a register, a cell, the stale cells, the hole or an fs: cell holds any address,
+        so the callee is given only clean values, and at its exits tib_left lets an fs: cell hold only what it was
+        given or what the field held (OE_UP's and the TIB's tags): its summary's fs: cells hold no element below
+        OE_UP_TAG, v - up is empty. Pinned directly (P_unmap_at_unknown).
+      - Decision 162 (the maintainer's, "Proof discipline and assumptions") is written as an assumption; the cases
+        resting on it are reported so. flat_tib is not needed under it and is kept: with it taken out the count is the
+        same (6516 of 6808, the lists identical).
+    Measured (progress.py --no-write --list): 6516 of 6808 on the base (aud12a's c94c48a8) and with every fix, the
+    lists, .relocsafe and .fragments identical: every fix free, so all are on.
+    Unit fx10 (2026-12-31, after unit aud13a's audit of unit fx9's round: AUD13A_OPEN, AUD13A_REFUSE and its points;
+    dfequiv_nocap_test.py's AUD13A_CLOSED, AUD13A_REFUSE, fx10_pins and FX10_STALE, each failing on worker/aud13a)
+    closed both roots as families:
+      - One reader of cells (AUD13A_OPEN: N_tib_up_rep, N_tib_up_add_rep, N_tib_up_rep_ret). A rep string read had a
+        reader of its own in seen(), which gave the kinds of the frame's cells, stale, the hole, the fs: cells and the
+        pointer's OE_ANY elements, but no OE_UP for a pointer into its callers' frames, as load_at does; since TIB_EXACT
+        fs:[0]'s value is oe_fs(0), at no OE_ANY, so `rep movsd` from the caller's SEH record copied the next record's
+        address as clean. Now seen() is load_at's read of the bytes it reads (a rep's count times its unit, every byte
+        upwards for a count not known) plus flat_tib, and a pop at a depth not known is load_at's at an offset not known
+        (the hole too, which it missed). The other places that decide what a read of the frame gives were checked:
+        leave (load_at), the "anything else" branch, bt's bit string and xlatb (load), store's partial cells, the join
+        and the exits (oe_gap, oe_absent: the absent bytes' primitives load_at uses), the call and tail-jump hand-down
+        (the values themselves, the callee reads them with its own load_at): no other. oe_fs's docstring says what
+        holds. N_hole_rep_count pins the count (a read of one unit's bytes misses the hole in its second cell).
+      - Prefixes from the bytes (AUD13A_REFUSE: R_lock_rep_movsd, R_lock_rep_stosb, R_lock_rep_mov, R_lock_repne_xor;
+        P_prefix_main, P_prefix_table, P_prefix_hidden). Capstone's ins.prefix keeps one byte of each group, the last,
+        and its decoding drops a prefix it takes for no part of the instruction: `f0 f3 a5` is `rep movsd`, `f3 31 c0`
+        `xor eax, eax`, `f2 a5` `movsd` (the CPU repeats it), `66 c3` `ret`, `67 e2` `loop` (cx's), `64 66 0f f7`
+        maskmovdqu with no segment. Func refuses an instruction with such a prefix (prefix_hidden: one whose removal
+        leaves the decoding the same, two of a group, a LOCK on an instruction LOCKABLE does not list), which covers the
+        main proof (it proved `lock rep xor eax, eax; ret` the same as `xor eax, eax; ret`, #UD on the CPU, and a REP on
+        xor or mov, reserved, the same as none; a second segment, `66 66` and `66 90` it refuses now too, at no cost,
+        though they change nothing or the SDM calls them unpredictable) and every callee analysis; entry_fate takes one
+        as code not decoded. Every reader of a prefix reads the bytes (raw_prefixes): OE_FORMS's check (a repeat
+        refused; the F3 of movss, addss and sqrtss, OE_F3, which capstone's list did not show), op16, oe_tib_prefix (`64
+        3e ad` had ds: in capstone's list), xlatb's and F4's 16-bit checks. A prefix the decoding shows that a handler
+        did not read: Exec refuses 0x67 (its addr took [bx + si] for [ebx + esi]: `mov eax, [ebx + esi]` and `67 mov
+        eax, [bx + si]` were PROVEN the same) and any prefix but the rep on a rep string instruction (`fs: rep movsd`'s
+        source in the TIB was read as flat), and the flow a 0x67 on a string instruction (OE_FORMS refuses it first).
+        Capstone decodes unit fx6's N_push16, `66 6a 01`, as `push 1`, so prefix_hidden refuses it first; N_push16_imm
+        (`66 68 imm16`) pins op16 now.
+      - oe_may_fault (aud13a's points, off the table): every VEX-, EVEX- or XOP-encoded instruction (oe_vex; AVX-512's
+        vcvtss2usi, vcvttss2usi, vcvtsd2usi and vcvttsd2usi with a memory source have no SIMD register operand), and
+        fldcw, fldenv and frstor (OE_UNMASK), which may unmask an x87 exception a later instruction raises, so
+        FAULT_ESP's "no code the check reads unmasks one" holds with the table off too (P_may_fault_vex). Its cost in
+        the harness, off the table: N0_frstor_control (FX10_UNMASK_COST).
+      - STALE_ANY (aud13a's point: N_stale_mix_left, N_stale_mix_esp and N_stale_mix_join, the copy read at a join, each
+        PROVEN with --no-dead-stale): stale and the hole are sets of values with no place, so 4 bytes no cell covers
+        need not be one value whole (a cell moved there at a call that a callee wrote over in part, at any alignment, or
+        two of its caller's cells straddled); oe_absent and oe_span give their elements at an offset not known, for
+        every read, store's partial cells and the join. Before, exactness rested on DEAD_STALE refusing, at the function
+        proved, every callee whose dead frame may hold an address. Its cost in the harness: the pairs' controls
+        (FX10_STALE_COST; DEAD_STALE refuses them too) and, with DEAD_FRAME off, N0_stale_below_control and
+        N0_pop_stale_control (FX10_STALE_COST_NODEAD): each reads back a value kept below its esp across a call, which
+        MSVC's code does not. DFEQUIV_NO_STALE_ANY=1, --no-stale-any or the harness's --no-stale-any turn it off.
+    Measured (progress.py --no-write --list): 6516 of 6808 on the base (aud13a's a73ba7a0) and with every fix, the
+    lists, .relocsafe and .fragments identical: every fix free, so all are on.
+    Unit fx11 (2026-12-31, after unit aud14a's audit of unit fx10's round: AUD14A_OPEN, AUD14A_TABLE_OFF and its
+    points; dfequiv_nocap_test.py's AUD14A_CLOSED, AUD14A_CLOSED_TABLE_OFF and fx11_pins, each failing on the code
+    before its commit) closed the family both roots were of, an instruction read as capstone names it while its bytes
+    say more, by construction (unit fx12's correction, after unit aud15a's audit: what it shows by construction is that
+    an instruction's name and its kind agree, kind_why, and that the kinds come from the bytes; not that every walk
+    handles every kind: a walk that tested for some kinds took any other for one of no kind, so a far return fell
+    through. That is unit fx12's dispatch, below):
+      - The kinds from the bytes. ikind reads, from the opcode bytes after the legacy prefixes (raw_prefixes), whether
+        an instruction is a ret, a far transfer, a call, a jump, a jcc, jecxz, a loop, a string instruction, I/O or a
+        stack operation (push, pop, pusha, popa, pushf, popf, enter, leave), and every place that decided one of these
+        from capstone's mnemonic text asks it: jt_stack_check, guessed_calls, ins_may_end (and END_TRAPS' far
+        transfers), never_ends (a rep string, a jump), pop_inferred, pop_shown's "pop-tail" mutant, callee_pop_read,
+        stack_pop_decoded, stack_pop_read, entry_fate, args_exact, observable_inputs, Func's decoding (its far-transfer
+        check too), find_table's `ja`, build_blocks, find_escape, cookie_xors, Func.depths, frame_hi, liveness,
+        flags_live_in, flags_live_mask, Exec.step, guess_esp_check, the EH-stub scan, oe_kernel, oe_form_why's F3,
+        oe_min_depth, _oe_flow (leave, call, push, pop, a string instruction's kind, unit and rep, ret, the tail and
+        table jumps), _own_esp_check's F4 (its 16-bit check by kind: XFER_KINDS and STACK_KINDS, OE_STACK_OPS's names
+        gone), ins_flags, flags_walk, flags_kept and the counting rules' shape_norm, pair_shapes and layout_shapes. The
+        selftests' generators and helpers (selftest*, mutants, rw, independent, the lay_* layout mutants, preesc_*)
+        still read names: they choose what to mutate, they decide no proof.
+      - A name its bytes do not bear out is refused (kind_why, in prefix_hidden, so in Func, entry_fate and the walks
+        outside Func): a prefix capstone reads into the name (name_kind 'renamed': `bnd jmp`, `bnd je`, `notrack jmp`,
+        `repz ret`, `bnd call`, `notrack call`, `rep insb`; aud14a's G_bnd_jmp_pop, G_bnd_jcc_pop, G_notrack_jmp_pop,
+        N_bnd_jmp_flow), a kind other than the bytes' (`call` for a far call, ff /3), and a jcc, loop or string
+        instruction named other than its opcode and prefixes make it (a string instruction's unit from 0x66, its rep
+        word from f3 or f2). So the tables still read by name (NEVER_ENDS, END_TRAPS, OE_FORMS, OE_READS_MEM0,
+        OE_WRITE_SIZE, FULL_WRITE, Exec's handlers i_call, i_push, i_pop, i_rep_*) see only names that are their bytes'
+        kind; oe_form_why asks kind_why itself too, a backup (a callee's decoding, Func's, refuses first).
+      - Every transfer with 0x66 or 0x67 is refused (kind_why): the CPU makes a near call, jmp, jcc, loop or jecxz
+        with 0x66 16-bit (EIP truncated to 16 bits, a call's push and a ret's pop of 2 bytes, `jmp word ptr [eax*4 +
+        T]` a word of the table), and capstone gives the rel16 target untruncated, so removing the 0x66 changed the
+        size and fx10's check passed it (aud14a's M_call16, M_jmp16, M_jcc16, M_jtab16); 0x67 makes an indirect
+        transfer's address 16-bit, a loop's or jecxz's count cx. An indirect call or jump through a memory operand not
+        of 4 bytes is refused too: M_jtab16's `jmp word ptr` by both rules (each alone refuses it); no other form has
+        one but the far ones, which the names' check refuses first. F4's 16-bit check on a transfer is a backup now: a
+        callee's is refused when Func decodes it (R_call16's reason; unit fx7's mutant f4_op16, caught by R_call16
+        before, is equivalent).
+      - The walks outside Func: offsetmatch's callee_pop walk (it read `bnd jmp` as no branch and gave the `ret 4`
+        behind it) is replaced by callee_pop_walk, the same walk with the kinds from the bytes, decoding through
+        decode_checked (prefix_hidden's answer with each instruction), its cache cleared with the others
+        (clear_image_caches; offsetmatch's was never cleared); stack_pop_read decodes through decode_checked too.
+      - aud14a's points: unit fx10's notes' "no harness shape reaches a pop at a depth not known" was false (an aligned
+        callee with a frame pointer reaches one, N_hole_pop_unknown; its pop_dnone mutant is equivalent for another
+        reason, the hole being made from stale); the flow's 0x67 check on a string instruction is dead code while F4's
+        0x67 check stands (_oe_flow's only caller runs F4's loop over every instruction first), kept as a backup; a
+        function reccmp finds exact rests on unit rs6's byte check in progress.py, not on this one (above, under "The
+        instruction is the one capstone decodes").
+    Measured (progress.py --no-write --list): 6516 of 6808 on the base (aud14a's d45e8c8d) and with the kinds from the
+    bytes, the lists, .relocsafe and .fragments identical: free, so on, with no switch.
+    Unit fx12 (2026-12-31, after unit aud15a's audit of unit fx11's round: AUD15A_OPEN, AUD15A_TABLE_OFF, P_far_walks
+    and its points; dfequiv_nocap_test.py's AUD15A_CLOSED, AUD15A_CLOSED_TABLE_OFF and fx12_pins, each failing on the
+    code before its commit) closed aud15a's root, a kind a walk did not test for taken for an instruction of no kind (a
+    far return a 'fall' block into the `ret 8` behind it, xbegin's fallback no branch), by construction:
+      - Every kind, and every walk's dispatch over all of them. IKINDS lists the kinds ikind gives (xbegin, c7 f8, and
+        'trap' are kinds now; ikind raises on a kind not in it). Every walk that decides by kind has a table
+        (kind_table; KIND_WALKS lists them: Func's decoding, build_blocks, find_table, find_escape, cookie_xors,
+        Func.depths, frame_hi, liveness, flags_live_in, flags_live_mask, never_ends, ins_may_end, jt_stack_check,
+        guessed_calls, pop_inferred, pop_shown, callee_pop_walk, callee_pop_read, stack_pop_decoded, stack_pop_read,
+        entry_fate, args_exact, observable_inputs, Exec.step, guess_esp_check, the EH-stub scan (preesc_guard),
+        oe_kernel, oe_min_depth, _oe_flow, _own_esp_check's F4, ins_flags, flags_walk, flags_kept, shape_norm,
+        pair_shapes, oe_form_why, layout_shapes) naming each kind once, with no default: an action its body takes
+        (the kind itself where the body tests for it by name, "other" where it handles it as of no kind, a walk's own
+        such as "ret", "jump", "branch") or REFUSE. A table that leaves a kind out fails at import, so a new kind is a
+        decision in every walk; each walk asks its table for every instruction it reads (kact, kdo) and refuses a
+        REFUSE kind before its body sees it (kdo raises; the walks that give "not known" in their own way, a pop not
+        read, entry_fate's "read", never_ends' False, test kact's answer). What this shows: each walk names how it
+        takes each kind, and a kind it refuses never reaches its body; that the body does what its table names for a
+        kind it handles is read, not checked (dfequiv_nocap_test.py's P_kind_dispatch checks the tables, each one's
+        action for each FAR_FLOW kind, an opcode sweep of ikind, and that every function reading a kind, ikind, _iform
+        or rep_string, asks a table).
+      - FAR_FLOW, the kinds whose control flow no walk follows: a far transfer (retf, iret, callf, jmpf), xbegin (a
+        branch to its fallback on an abort) and a trap (int3, int n, into, int1, hlt, ud0-2, syscall, sysenter,
+        sysexit, sysret, bound: the kernel or a handler goes on where it chooses; aud15a's point: no assumption covered
+        a system call as falling through). Func's decoding refuses each (G_retf_pop, G_xbegin_pop, N_xbegin_flow,
+        P_walk_trap), so no walk over a decoding sees one (their refusal a backup), and the walks outside Func refuse
+        them themselves (callee_pop_walk, stack_pop_read; entry_fate "read"; P_far_walks, P_kind_dispatch); never_ends
+        and ins_may_end take them as ending, oe_kernel as entering the kernel. Exec no longer takes int3 for a nop (a
+        dead branch: Func refused the byte 0xcc).
+      - The pop walks are one walk (pop_walk): every path through the direct branches, esp's depth followed as
+        jt_stack_check follows it (pop_walk_esp; a call's pop as callee_pop gives it, or 0, a guess), each path on its
+        own (an address walked once per state a path brings: a merge at joins refused 0x558670, a path through a
+        guessed call joining one without at two depths, so the exact NuGobjDestroyAll left the cookie selftest's
+        sample). At a ret the depth is 0 when no pop was guessed on the path, so `push dword ptr [esp]; ret 4`
+        (aud15a's point: proved with --no-pop-shown) is refused in the walks themselves (P_walk_depth); after a guess
+        it is 0 or more, the guessed pops' sum under the written assumption (decision 156) that esp is the entry esp
+        at the ret, pop_inferred's argument (0x573f00's `push edx; push eax; call [ecx + 0x3c]; ret 4`, depth 8: a
+        first version wanting 0 there lost PlayMusic, whose callee 0x572a30 calls it); pusha, popa, pushf, popf,
+        enter and I/O refused. A walk cut short refuses (POP_WALK_CAP, 30000 instruction visits, for both;
+        callee_pop_walk stopped at 400 and answered, aud15a's `je LONG; ret 4; LONG: 500 nops; ret 8` read as 4), and
+        so does stack_pop_read when it stepped over an indirect jump, unless the decoding with its tables proved
+        answers (P_walk_cut).
+      - Exec refuses a register it has no value of (rd_reg, wr_reg: Unsupported), where `mov ecx, cs` in a callee
+        raised KeyError out of call_inputs, an internal error (P_rd_seg).
+      - The maintainer's decision 168, no code is written while it runs (aud15a's G_selfmod_pop), is written above
+        ("Proof discipline and assumptions"), backed by progress.py's check that .text is not writable.
+    Measured (progress.py --no-write --list): 6516 of 6808 before (worker/aud15a) and after, the lists, the relocsafe
+    and fragment lists identical (fx11's too), so every fix is on with no switch. (The first pop_walk, depth 0 at a ret
+    after a guess too: 6515, PlayMusic lost, see the pop walks above.) The selftests as fx11's but for the walk's cap
+    (30000 for callee_pop_walk too, where it gave up at 400): --exact 200 proves 132 exact functions, not 123 (callees
+    such as 0x4c8650 whose walk passed 400 visits now give their pop), --selftest-dforder walks 14336 nodes, not 14218;
+    with the cap at 400 both are fx11's.
+  * Measured (2026-12-29, progress.py on 44047adf's build, the rule off and on): 6538 -> 6539 of 6808,
+    BoxGeom::SqrDistance 0x59f4d0 gained, nothing lost (NuVecInvMtxRotate and VuVec::operator*(float)
+    keep nothing; operator* returns the result's address in eax and copies its uninitialised w into
+    the result, a store into an argument's object, tracked). dfequiv over the 247 uncounted partials:
+    120 s -> 146 s. Not proven: Action_FollowSpline (its callee chain AIParamToFloatEx -> NuRDPFVar
+    -> get_tok reaches a two-level jump table: get_tok may read ebp, the frame pointer, and gets
+    NuRDPFVar's frame address), ProcessLocatorLOS (RayCast hands &ray on to OldRayCast, which branches
+    on what it reads through it while the caller's frame holds addresses of its own locals: no object
+    extents), ClipQuadToBoxFace (stores through pointers kept in its frame that may point into its own
+    vertex buffer, beside the cells holding them: no object extents), BoxGeom::Clone (an SEH frame:
+    preesc_guard). A callee's own frame addresses count as frame-derived like the caller's (a pointer
+    to its frame reaches the copies it keeps there): a finer analysis would tell the two apart.
+  * Tests: --selftest-nocap N (synthetic pairs, one negative for every way of keeping a copy above
+    and the caller's own escapes; the pre-escape selftest's pairs with a callee that keeps the address;
+    mutants of the new rule's functions and of N pre-escape ones with the rule on and off, every
+    difference printed to be read). --selftest-preesc tests the rule of 2026-12-15 and runs with this
+    one off (its escapes, a callee that is `ret` and a lea into a dead register, keep no copy).
+    DFEQUIV_NC_TRACE=1 prints every escape the rule finds and why (stderr), callees' included.
+
+Control dependence (IMPLICIT; 2026-12-29, units esc1b and dfs1; --no-implicit or DFEQUIV_NO_IMPLICIT=1 switch it off)
+-----------------------------------------------------------------------------------------------------------------------
+Neither alias rule follows control dependence in the function being proved: a value built of
+constants only, under branches on a frame address, counts as clean (pre-escape), and so does a
+constant stored under such a branch, or what a callee called under one stores. aud3's
+B_branch_rebuild rebuilds the address in eax bit by bit (`test edx, bit; je`, `or eax, 1`) and loads
+through eax: PROVEN with the rule of 2026-12-15 (main) and with NOCAP. The maintainer's decision of
+2026-12-29: measure the sound fix first, fix after; then (the same day, unit dfs1) on by default. The fix:
+  * A branch on a frame-derived value: a jcc whose flags, or a table jump whose cell address, are not
+    clean (NOCAP) or not pre-escape (the 2026-12-15 rule, and there only once a frame address may have
+    been created by the block's end: before that no value holds one, that rule's own premise; the flags
+    of a compare are pre-escape when its operands are, "_fl" carries the flags across blocks). The
+    condition is a function of the flags' operands, with two cases of flags an instruction may leave as
+    they were (branch_cond, flags_clean): inc/dec keep CF, so a condition that reads no CF needs only
+    their operand and one that reads CF the older flags too; a shift by a count that may be 0 (cl, or
+    an immediate 0) leaves every flag as it was (x86), so its flags take the older ones along (the
+    flags model has them as a kid since unit dfs1: see "Flags after a shift" below).
+  * Its region (branch_regions): the blocks reachable from its successors without passing its
+    immediate post-dominator (with a virtual exit after every ret and tail jump; every block reachable
+    from its successors when that is the exit, or when the branch cannot reach the exit). From the
+    branch, an execution runs only blocks of the region until it first reaches the post-dominator,
+    where the two outcomes' paths rejoin: the state there differs between them only by what blocks
+    of the region did.
+  * In a block of a region (Exec.impl): every register whose exit value is not its entry symbol, the
+    flags unless untouched, the x87 stack unless untouched, xmm registers written: not clean (not
+    pre-escape) at its exit; inside the block values keep their status (a value computed there from
+    clean ones is no frame address: only whether, and how often, it is computed depends on the branch).
+    NOCAP also: any store, clean value or not, makes its plain frame cell tainted (tc; no strong
+    update), an indexed frame cell every cell, and is an escape anywhere else; a rep string the same;
+    a call is an escape (whether the callee runs carries the bits, and it may store a constant
+    anywhere). The 2026-12-15 rule needs only the exit registers: after a possible escape no load or
+    call result is pre-escape anyway.
+  * The regions are found by iteration: solve, take the regions of the branches whose condition is
+    not clean at the fixed point, solve again with them, until no block is added (the set only grows).
+    The proof runs read the set from the facts ("implicit"). Callees need nothing: their analysis
+    refuses a branch on a frame-derived value (Exec.nc_block_end).
+  * Termination (stated by unit nc2 after unit aud4a's audit): the rule does not ask whether an arm of
+    the branch terminates. After `cmp edx, X; jne HANG; mov eax, X`, with edx the address of the local
+    L, X a constant and HANG a loop that never exits, a store to L and a load through eax swapped are
+    PROVEN the same (aud4a's synthetic H_hang_arm, not in dfequiv_nocap_test.py, whose interpreter takes
+    a run that does not return for an error), and they differ at the one entry esp where &L is X: only
+    there does the jne fall through, and every other run hangs. That is no new hole: the object model
+    already takes a clean value never to be a frame address, so the same swap after `mov eax, X` with
+    no branch at all is PROVEN as well (aud4a's H0_const_ptr), and differs at the same esp. A hang only
+    selects the runs on which such a constant coincides with the address; it carries no bit of the
+    address that a constant does not.
+  * Measured: see docs/matching.md, round 9 (Part 2), and round 11: on the merged code of rounds 9 and
+    10, 6540 -> 6537 of 6808 (FindFinalBossPositions, PCStencilBuild and BoxGeom::SqrDistance lost);
+    ARGREADS (see "A callee's reads through its arguments") wins SqrDistance back: 6538; ARGVALS and
+    NONNULL (round 12, see "Argument values in a callee") win FindFinalBossPositions back: 6539.
+  * Flags after a shift (found here by esc1b; fixed in the flags model by unit dfs1, with or without
+    the switch). Exec.shift set the flags to fl(shift, value, count) whatever the count; x86 leaves them
+    unchanged for a count of 0 (mod 32, whatever the operand's width). So `cmp eax, 1; shl ebx, cl; je`
+    and `cmp eax, 2; shl ebx, cl; je` were PROVEN the same though they branch differently when cl is
+    0, and NOCAP's clean() took a setcc after such a shift as a function of the shift's operands alone.
+    Now a shift whose count may be 0 (shift_may_keep: not a constant, or a constant 0 mod 32) has the
+    flags before it as a third kid, fl(shift, value, count, old): the flags after it are a function of
+    the three (the shift's when the count is not 0, the old ones when it is), so two sides' flags are
+    equal only when their old flags are too, and clean(), the pre-escape requirement (preesc_branch)
+    and branch_cond follow the old flags as any operand (Exec.flkeep, IMPLICIT's side table for this,
+    is gone). The flags liveness (Func.flags_live_in) takes such a shift as not killing the flags
+    (ins_may_keep_flags), so flags live through it into a block are compared at the predecessors'
+    exits; before, `cmp ; jmp X ; X: shl ebx, cl ; je` started X from the same flags symbol on both
+    sides. rol, ror, rcl, rcr, shld and shrd keep flags too (rol/ror SF, ZF, AF and PF whatever the
+    count; all five every flag for a count of 0): Exec does not model them (Unsupported: a block with
+    one is UNPROVEN, a callee with one unanalysed), and the liveness takes them as not killing the
+    flags. No function of the original reads the flags of a shift by cl before another instruction
+    writes them (197 such shifts, esc1b), so no count was expected to move (none did: docs/matching.md,
+    round 11). Tests (tools/dfequiv_nocap_test.py): F_shift0_flags (one block), F_shift0_flags_block
+    (across a block: the liveness), B_setcc_shift0 (NOCAP: eax rebuilt from `setne` after `test edx,
+    bit; shl esi, cl`); --mutants drops the kid and the liveness rule in turn.
+  * Tests: tools/dfequiv_nocap_test.py: B_branch_rebuild, B_branch_store (a constant stored under the
+    branch, read back from a constant address), B_branch_call (a callee storing a constant, called under
+    it), B_branch_shift0 and B_branch_dec_cf UNPROVEN with either rule; the controls still proven:
+    B0_counter_control (a loop whose counter is not frame-derived reloads the pointer), B0_array_control
+    and B0_join_control (the pointer loaded at the post-dominator, used after it). With --no-implicit the
+    five are XFAIL; the default run fails when the switch is off.
+
+Flags after sub esp, and the flags a call or a division left (2026-12-29, unit flg1)
+-------------------------------------------------------------------------------------
+Found by unit dfs1: Exec.i_sub set the flags of `sub esp, imm` only in an aligned frame; in a plain one
+the model kept the older flags, so `cmp eax, 0x1234; sub esp, 8; je` was PROVEN the same as `sub esp, 8;
+cmp eax, 0x1234; je`, though the first branches on sub's ZF (1 of the original's 1815 `sub esp, imm`
+has its flags read before another instruction writes them: 0x5840e0's `pushfd`, the CPUID check, not
+counted through dfequiv).
+  * The fix: fl(sub, esp, imm) in every frame, a function of esp's value, as `add esp, imm` (through
+    alu) and the aligned frame's `and esp` already had it. The other instructions Exec accepts that
+    write esp: mov, movzx, movsx, lea, xchg, push, pop and cvttss2si write no flags (none in the
+    model); add, or, xor, adc, sbb, `sub esp, reg`, neg, inc, dec, shl, shr, sar and imul with esp as
+    destination go through alu, incdec, shift and i_imul, whose flags are of esp's value as of any
+    register's; `and esp` outside the modelled aligned shape is Unsupported; a call's pop leaves the
+    flags as the call does.
+  * NOCAP. Those flags are frame-derived (esp0 is no clean leaf), so the call rule handed them to the
+    first callee called after `sub esp` before another flag write (368 direct calls and 31 through a
+    pointer in the original): such a callee had to be analysed, and one the analysis cannot follow
+    was an escape. The flags reach a callee only when it reads them, which flags_read decides from its
+    own code (callee_func's decoding and stack checks: every ret at the entry esp; that the ret is
+    then a return, to the instruction after the call, NOCAP checks for the callees it analyses, no
+    store over the return address cell, and OWN_ESP's OE_RET for a callee given nothing, unit fx4;
+    for any other callee it is tools/relocsafe.py's written assumption that a function returns
+    through its own return address): a walk of the entry flags not yet defined along every path (flags_walk), what each
+    instruction reads and defines taken from the SDM's tables (ins_flags: a flag the SDM calls
+    undefined after an instruction is taken as possibly kept; an instruction in no table reads every
+    flag; capstone's regs_access is not used, it misses reads); a call or a tail jump given some of
+    them asks the same of its target (flags_read again, memoised; a cycle, a call through a pointer or
+    a callee not decoded: they may be read). A callee that reads none of the flags it is given can
+    keep none of their bits, whatever it leaves in them (below). A call through a pointer still gets
+    them (31 such calls in the original: an escape there when the flags are those of `sub esp`).
+  * Neighbours fixed (the sweep): (1) a callee's tail jump gave its target the flags as clean
+    (nc_block_end passed fl_t False): now Exec.nc_tail_flags, the same question. (2) NOCAP took the
+    flags a call or a division left (Exec.flags None) as clean at the next call, at a tail jump and at a
+    block's exit ("fl"): a callee that leaves the flags it is given as they are (one that reads none of
+    them, `ret`) or that makes them from a frame-derived input passed them to one that reads them. Now
+    Exec.flt: after a call they may be frame-derived when the flags it was given may be or it was given
+    anything frame-derived (then it was analysed, and its summary says nothing of the flags), after a
+    division when the older flags or its operands may be. (3) inc/dec (they keep CF) and a shift by a
+    count that may be 0 (every flag) after a call or a division took the block's entry flags,
+    flin(block), as their older flags, in the equivalence model and in NOCAP alike: `cmp eax, K; call
+    f; inc ecx; jb` was PROVEN the same for two K, though f (`ret 4`) leaves the cmp's CF. Now the older
+    flags are Exec.fold's leaf flu (clean for NOCAP unless Exec.flt), and a read that may see one of its
+    flags is refused (flags_undef: a jcc, setcc, adc and sbb by the flags their condition reads, and
+    the flags at a block's exit when the successor reads them, whichever); a condition on flags inc/dec
+    define is not (`call f; dec ecx; jne`). The branch rule of a callee's analysis (nc_block_end) now
+    goes through branch_cond, as IMPLICIT's does: after inc/dec a condition that reads no CF needs
+    only their operand, so a loop's `call f; dec esi; jne` is no branch on a frame-derived value when
+    the call left flags that may be.
+  * Listed, not changed (docs/matching.md, round 11): the equivalence model compares no flags at a call,
+    a tail jump or a ret (an implicit assumption: no callee reads the flags it is given, no caller the
+    ones a callee leaves; relocsafe states the same; still open after unit fx3, see "Flags at a call, a
+    tail jump and a ret"); the flags an instruction leaves undefined (closed by unit fx2,
+    below); an integer division's fault (#DE, closed by unit fx2, see "A division's fault").
+  * The flags an instruction leaves undefined (unit fx2, after unit aud4b's audit): the fl nodes made
+    them a function of the operands (imul's SF, ZF, AF and PF, a shift's OF past a count of 1 and AF,
+    shl's and shr's CF at or past the width, AF after and, or, xor and test), which the SDM does not
+    promise: two sides whose earlier flags differ read different values there on a CPU that keeps
+    them. flags_undef now takes such a flag as undefined too (FL_UNDEF, shift_undef), so need_flags,
+    Prover.branch and Prover.exit_to refuse a read of it, and Prover.exit_to asks only about the flags
+    the successor may read before defining them (Func.flags_live_mask, by ins_flags; it asked about
+    every flag before, so a successor reading ZF after `call; inc` was refused for the inc's kept CF).
+    In NOCAP's flags_walk a flag the SDM calls undefined was already taken as possibly kept. Measured:
+    see docs/matching.md, round 11. Tests: tools/dfequiv_audit_test.py, U_*.
+  * A division's flags (unit int1, after unit aud5b's F_div_flags_callee_ret, _ret2 and _block, PROVEN with
+    FLAGS_CALL and FLAGS_RET): Exec.divide left the flags None, so in a callee's analysis nothing made the flags
+    at its ret (observable_inputs) or at a block's exit (exit_flags), and the dividend dropped out of the inputs
+    its callers compare, while flags_kept takes a division's undefined flags as kept and cfl the rest as the
+    call's result: callers whose dividends differ got equal flags after the call, which differ on a CPU that
+    sets CF and ZF from the quotient (the SDM leaves them undefined; the audit's interpreter, divflags
+    "quotient"). Now the flags after a division are a node, fl(div or idiv, 4; the dividend's two halves, the
+    divisor, the older flags), every flag undefined in it (FL_UNDEF), so every read is refused as before
+    (need_flags, Prover.branch and exit_to, a callee given them, the ret) and the callee's analysis observes
+    what made them. NOCAP's clean() of the node is what Exec.flt said (the operands and the older flags).
+    Measured with the other two fixes of unit aud5b's findings: see "A call that may not return".
+  * Measured: see docs/matching.md, round 11.
+  * Tests (tools/dfequiv_nocap_test.py): F_sub_esp_flags (dfs1's reproduction); F_call_inc_cf, across a
+    block F_call_inc_cf_block, after a division F_div_dec_cf, a shift by cl F_call_shift0, and the
+    control F0_call_dec_zf_control; NOCAP: C_flags_callee (a callee reading its flags: still
+    analysed), C_flags_passthrough (KFN leaves them, KFL reads them), C_flags_tail (a tail jump's),
+    and the control C0_flags_unread_control (a callee the analysis cannot follow, reading no flags,
+    called after `sub esp`: UNPROVEN with the naive fix); --mutants takes each piece out in turn.
+
+Flags at a call, a tail jump and a ret (2026-12-29, unit fx2's open item; unit fx3's model, on by the maintainer's decision)
+------------------------------------------------------------------------------------------------------------------------
+Since the maintainer's decision of 2026-12-29 (unit int1) FLAGS_CALL and FLAGS_RET are on, for every flag but AF, with
+one assumption stated (below, "AF across a call"); --no-flags-call and --no-flags-ret (DFEQUIV_NO_FLAGS_CALL=1,
+DFEQUIV_NO_FLAGS_RET=1) turn them off for comparisons. Without them the equivalence model compares no flags at a
+call, a tail jump or a ret, and takes the flags after a call as unknown (Exec.flags None, Exec.fold's flu). That
+relies on two things the code is not checked for: no callee reads the flags it is given
+(tools/dfequiv_audit_test.py, F_callee_reads_entry_cf: the callee's `adc ecx, 0` at its entry stores the callers'
+CF, which their compares set differently; PROVEN without FLAGS_CALL, an expected failure there), and no caller
+reads the flags a callee leaves (the function proved's flags at its ret are not compared). relocsafe states both
+as assumptions. The maintainer decided (2026-12-29) not to state them here but to build a finer model first and
+measure its checks, behind switches, off unless they cost nothing. Unit fx2 had measured the plain checks (6538
+then): 23 counted functions lost at the calls and tail jumps, 51 with the rets. Unit fx3's model:
+  * FLAGS_CALL (on; DFEQUIV_NO_FLAGS_CALL=1, --no-flags-call turn it off, and FLAGS_RET with it):
+    - (a) the flags after a call are its result, as eax is (Exec.call_result_flags): cfl((kept,), (the call node,
+      the flags before it)), kept being the flags the callee may leave as its caller gave them (flags_kept, from
+      its code: on some path from its entry to a ret no instruction defines them; through a pointer, not
+      decoded: every flag), so two calls equal as effects leave equal flags, and a kept flag is the older one.
+      AF is undefined in it (flags_undef): FL_RET, the flags compared at a ret, leave AF out, since AF is
+      undefined after and, or, xor and test and refusing it at every ret would cost what the rest gains.
+    - (b) the flags given to a callee are one more kid of its callargs (Exec.call_flags), kept by mask_calls
+      when the ORIGINAL's callee may read them (flags_read_mask: flags_read one flag at a time, AF never; through
+      a pointer, or not decoded: all but AF, FL_GIVEN), as it keeps registers; our callee's code is not taken for the original's.
+      The original's flags there may not be undefined where its callee may read them (flags_undef: a division
+      left them, the instruction that wrote them leaves them undefined, AF after a call), so equal kids have the
+      same flags on our side. With FLAGS_RET a tail jump also gives the flags its target may keep (but AF):
+      they become this function's at its ret. In a callee's analysis the kid is given only when its callee may
+      read them (observable_inputs observes what made them, and the flags at its rets, a result now), a tail
+      jump's kept ones too; cfl is not clean (clean(): NOCAP's call rule).
+    - (c) `xor r, r` and `sub r, r` make one flags node, fl("zero") (Exec.alu): CF, OF and SF 0, ZF and PF 1 for
+      both; AF undefined (FL_UNDEF: xor leaves it undefined; sub's 0 is not used).
+    - Liveness: a call whose callee may read the flags uses them and one that defines some kills those
+      (Func.flags_live_in, flags_live_mask); a tail jump uses what its target reads (Func.flags_end_use), so
+      Prover.exit_to compares the flags at a block's exit before such a call.
+  * FLAGS_RET (on; DFEQUIV_NO_FLAGS_RET=1, --no-flags-ret turn it off; it needs FLAGS_CALL): the flags at a ret but AF (FL_RET) are
+    compared (Prover.ret: none undefined, the two nodes unified), as any caller may read them; a ret uses them in
+    the liveness (Func.flags_end_use).
+  * Measured (progress.py --no-write --list, on unit fx3's first commit, 6531 of 6808): FLAGS_CALL 6507, 24 lost;
+    FLAGS_CALL and FLAGS_RET 6505, those 24 and two more. Every one of the 24 is AF: undefined (after test, or,
+    shr, or a call) where a callee through a pointer or one not decoded, which may read every flag, is given it,
+    directly or in the next block (Creature::DefaultAttack, CutSceneController::Process,
+    ButtonWall::ProcessLinkUpWindow, CShopRoom::ProcessLinkUpWindow, Action_MoveToLocator,
+    GUI_DrawVorticesCount, LevelManager::CollideWithContextCamera, SetOverrides, PickupManager::PickBlock,
+    FPSPlayer::Terrain, WaterArc::Process, GUIIcon::Draw, PlayMusic, charbaseEvalInst, RefreshUI,
+    MenuSmartTextEx, MenuText3DEx, DrawMenuEntryEx, ReadTexAnimSet, ReadTexAnimSet2, RadarMap::BGLoadMapSegment,
+    ConvexMesh::Render and the two ConvexMesh constructors). The two at the rets: GUI_DrawMaskBounce (the flags
+    after a call: the original's callee 0x4ba3a0 is not decoded, so it may keep every flag, and ours defines
+    them: the two cfl nodes differ) and WavReader::SeekTime (a division's flags at the ret). Against unit fx2's
+    plain checks (less item 1's seven): of its 20 lost at the calls 5 are kept (4 with FLAGS_RET: the flags a
+    call left, (a); `xor` against `sub`, (c)), of its 27 more at the rets none is lost; 9 are lost that its
+    measurement kept: it was taken before its own fix of the undefined flags at a block's exit
+    (Func.flags_live_mask), so AF left undefined in the block before such a call was not refused there.
+    Both switches stayed off for the maintainer, with two open choices: AF, and the original's kept mask for both
+    sides at a callee only one side decodes.
+  * The maintainer's decision (2026-12-29): both on for every flag but AF, with the assumption below stated; the two
+    at the rets accepted; GUI_DrawMaskBounce to be won back by the original's kept mask only where that is shown
+    sound (the mask from code, not our callee standing in for the original's). Done so (unit int1): flags_kept
+    decodes a callee as pop_shown does (callee_decoded_far: up to the next known function start where Ghidra's
+    extent stops short), so the original's GUIMaker::DrawBox 0x4ba3a0 shows its own mask (it defines every flag
+    before each ret), each side's mask from its own callee's code, as before. And Prover.branch compares inc's and
+    dec's flags under a condition that reads no CF without their older flags (cc_view): inc and dec keep CF, so
+    their node holds the flags before them, which after a call are the call's result (cfl) and differ where the
+    flags given to it did, though the condition cannot tell them apart (dfequiv_nocap_test.py's
+    F0_call_dec_zf_control, which FLAGS_RET also refuses at its ret: run without it).
+  * AF across a call (the assumption, narrow; restated by the maintainer's decision of 2026-12-29): no code reads
+    AF across a call, in either direction. No callee reads the AF its caller gives it, and no caller reads the AF
+    a callee leaves (FL_RET leaves AF out of the flags compared at a ret), callers that reccmp counts as exact or
+    tools/relocsafe.py counts included, whose code dfequiv does not check; the scan below is the evidence for
+    both directions, as it looks for every instruction that reads AF. flags_read_mask never
+    counts AF among the flags a callee reads (FL_GIVEN for a call through a pointer or one not decoded), so a caller
+    may give one AF where the original gives another (after and, or, xor, test, where it is undefined, or after a
+    call). AF is the half-carry of the BCD arithmetic; what reads it (the SDM's EFLAGS cross-reference, Vol. 1
+    appendix A): aaa, aas, daa and das test it; lahf and pushf/pushfd copy it into a register or memory; int n,
+    int3, int1 and into push EFLAGS for a handler, as a fault does (the exception's CONTEXT record, which an SEH
+    handler may read, holds EFlags); a far call or jump through a task gate saves it in the TSS. Evidence, both
+    images (unit int1's scan on its integration, three passes: each function's extent decoded linearly, Func's
+    decoding of it, a linear sweep of the code sections; scripts in build/scratch/int1/py/, not committed):
+      - On every path Func decodes, in the original's 7468 functions (7388 decoded) and our 8463 (8227 decoded): four
+        pushfd, two in each image's CPU detection, CpuDetectFeatures (0x5840e0; ours 0x5a4730, the instance known)
+        and a CRT CPUID check (0x5ba11e; ours 0x5bdd19). Each copies EFLAGS, flips the ID bit (bit 21), pops it back
+        and copies EFLAGS again, then compares the two copies: AF is the same in both (popfd put back the one it
+        read), so the result does not depend on it; the CRT's then puts the old flags back (`push ecx; popfd`).
+      - Off those paths, in the extents of functions Func decodes: 2 hits in the original, 43 in ours; in the
+        functions it does not decode: none in the original, 16 `int 6` in ours, in the CRT's FDIV helpers behind a
+        64-way table jump (0x5c9cd7: a trap either way, no read of a caller's AF).
+      - Linear sweeps of both images' code sections (int3 left out: the 0xCC padding between functions): every
+        other hit (54 in the original, 68 in ours) lies in bytes no decoded path covers, in runs at 4-byte steps
+        (jump tables, whose entries read as aaa, aas, daa, das, lahf, an ljmp or lcall over the addresses) or in
+        the original's FDIV helpers (0x5c228d...).
+      - Not scanned, and so covered by the assumption alone: code outside the images (imports: the OS, Direct3D,
+        Bink), reached through pointers.
+    So no instruction on a decoded path reads an AF its caller set as a value it uses. Not shown by the scan, and
+    covered by the assumption: an exception handler may read EFlags in the CONTEXT record it is given (a fault in
+    the callee hands it the AF of that moment), and code outside the images. AF is the only flag left out: the CF,
+    PF, ZF, SF and OF a callee may read are compared.
+  * Flags a callee left (unit fx4, after unit aud5b's audit): FLAGS_CALL takes the flags after a call as its result, so two equal calls leave equal flags. That
+    holds for a callee whose flags at its ret are shown equal: one reccmp finds exact (the same instructions), or
+    one dfequiv proves with FLAGS_RET. A callee counted by tools/relocsafe.py alone was never compared for them
+    (relocsafe took the flags as dead at a ret, so an instruction it let move could change which one defines them
+    last before the ret). Two ways were built and measured (matching.md, round 12): relocsafe now takes a ret as
+    reading the flags (its FLAGS_AT_RET; RELOCSAFE_NO_FLAGS_RET=1 for comparisons), so every counted function's
+    flags at its rets are shown equal, as its eax is: free, so taken. FLAGS_LEFT (off; DFEQUIV_FLAGS_LEFT=1 or
+    --flags-left turn it on) refuses the read instead: in the proof a call whose original callee is not in FLAGS_SHOWN (the original's
+    functions reccmp finds exact, from Ctx's report; a call through a pointer is in none) leaves cfl((kept,
+    "left", callee), ...), and no read may see it (flags_left_check): not an instruction reading flags
+    (need_flags), a branch, the flags read in the next block (Prover.exit_to, by flags_live_mask without the
+    ends' uses), the flags given to a callee that may read them (call_flags) — not even a flag the callee may
+    keep, which it keeps on some path only. A ret (or a tail jump, for what its target keeps) may still hand them
+    on as they are, compared as nodes: its function is then itself not exact, so no caller of it reads them
+    either. A callee not exact whose flags a read wanted is proved on its own (check(): FLAGS_PROVEN, PROVEN with
+    FLAGS_RET and no ret or tail jump of it handing on flags not shown, then the function is tried again): unit
+    fx4's first measurement lost ConvexMesh's two constructors to ConvexMesh::Initialise's flags (relocsafe's,
+    given to a call through a pointer), which this wins back. A call through a pointer leaves flags never shown:
+    with it on, ConvexMesh::Render 0x5ac1a0 is lost (an indirect call's flags given to the next indirect call,
+    which may read them), one counted function, so it is off. Tests (tools/dfequiv_audit_test.py, option "shown", with a callee that differs between
+    the sides in its CF at its ret only): F_left_flags_read, F_left_flags_branch, F_left_flags_block; controls
+    F0_left_flags_unread, F0_left_flags_shown.
+  * Tests (tools/dfequiv_audit_test.py, run with the switches): F_callee_reads_cf_checked (fx2's
+    F_callee_reads_entry_cf under FLAGS_CALL), F_pointer_reads_cf, F_tail_reads_cf, F_div_given_to_reader,
+    F_callee_reads_cf_block, F_call_flags_read (a callee keeping CF, read after the call), F_ret_flags,
+    F_ret_flags_block, F_call_keeps_flags; the controls F0_zero_given_control, F0_unread_given_control,
+    F0_ret_zero_control, F0_call_result_control; --mutants takes each piece out in turn.
+
+Callee-saved registers and ecx after a call (2026-12-29, unit int1, after unit fx3's G_callee_sets_ebp; CALL_ECX on,
+--no-call-ecx or DFEQUIV_NO_CALL_ECX=1 turn it off; CALLEE_SAVED on since 2026-12-30, --no-callee-saved or
+DFEQUIV_NO_CALLEE_SAVED=1 turn it off)
+---------------------------------------------------------------------------------------------------------------------
+The model took ebx, esi, edi and ebp as surviving every call (the stated assumption, "Assumptions kept" above), and
+ecx after a call as the call's result alone, cr((B, "ecx"), (call node,)), the call node's registers kept only as far
+as the original's callee may observe them (observable_inputs: a value reaching a store, a call, a branch, a rep
+string, eax, edx or x87 at a ret; ecx at a ret is not observed). Each part has a hole, PROVEN on a pair that differs
+when run (tools/dfequiv_audit_test.py):
+  * ecx: CS_ecx_kept, a callee that leaves ecx as it got it (`xor eax, eax; ret`), callers that give it 1 and 2 and
+    store ecx after the call. The callee observes no ecx, so the call nodes are equal and so are the results.
+  * the callee-saved registers: unit fx3's G_callee_sets_ebp (a __SEH_prolog-like callee whose pop is shown leaves
+    ebp at its caller's esp), CS_callee_sets_ebx (`mov ebx, 7; ret`; the original stores ebx after the call, ours esi,
+    a copy of ebx made before it), and through a nested callee, a tail jump, a saved slot overwritten before its pop.
+A register a callee may change is its result, as eax is, and its value at the callee's rets may be a value the
+caller gave it in some register, which the call node does not hold: so the result node names them. For a direct
+call, Exec.i_call makes cr((B, r, deps...), (call node, the caller's values of deps)), deps being the entry registers
+r's value at the callee's rets may come from: observable_inputs' D-sets at its ret blocks (at a tail jump, every
+register it gives), stored by call_inputs beside the observed inputs (_RETDEPS), each side's from its own callee's
+code. Equal result nodes then come from equal callers' values. A callee not decoded observes every register (its
+call node holds them all), a call through a pointer reads ecx (the stated assumption), so neither needs deps.
+  * CALL_ECX: ecx so, for every direct call. Measured (progress.py --no-write --list, on the integration with every
+    other switch of the day on): 6517 with it and without, the counted, relocsafe and fragment lists identical, so
+    it is on.
+  * CALLEE_SAVED: ebx, esi, edi and ebp survive a direct call only where saved_kept shows it from the callee's code:
+    tools/relocsafe.py's frame_walk (finfo's FrameInfo.preserved, the registers holding their entry values at every
+    ret; a callee's own callees by their FrameInfo; nothing kept when its walk fails), under relocsafe's written
+    assumptions, which the counting check rests on already. One not shown kept is a result as above. A call through
+    a pointer keeps the four: the stated assumption, narrowly, and relocsafe's own convention (call_effects: MSVC
+    gives a custom convention only to a static whose address is never taken, which is never called indirectly).
+    With it, OWN_ESP's check (own_esp_check) takes `mov ebp, esp` for the callee's own frame pointer only where
+    saved_kept shows it restores ebp: dfequiv_nocap_test.py's N_callee_leaves_ebp (`lea ebp, [esp+0x14]; ret`, the
+    caller's &L left in ebp, stored to a global) is PROVEN under every NOCAP rule without it; in a callee's NOCAP
+    analysis a callee-saved register given frame-derived may come back so (Exec.nc_call).
+    Measured: 6501 against 6517, 16 counted functions lost, none gained, so it is off and the assumption stays.
+    Each is lost to a callee relocsafe's walk does not show keeping a register the caller keeps a value in
+    (tools/relocsafe.py's precision, not a callee that changes one): Creature::DefaultAttack 0x407840 and
+    Creature::UpdateWeapon 0x40d0c0 (0x4074b0, whose walk fails), FaceResidentManager::LookAt 0x4246a0,
+    ToyResidentManager::RenderCharInst 0x42a480, ButtonWall::ProcessLinkUpWindow 0x4365c0,
+    CShopRoom::ProcessLinkUpWindow 0x438040, Action_SpinAround 0x446780, GUI_DrawVorticesCount 0x458a70,
+    GUI_DrawMaskBounce 0x458b20, LevelManager::CollideWithContextCamera 0x4717b0, FPSPlayer::Terrain 0x48ff30,
+    FaceInfo::Process 0x498de0, WaterArc::Process 0x4aeab0, GUIIcon::Draw 0x4bb890, DebrisWrapPosition 0x5335c0 and
+    RigidMass::ApplyContactImpulse 0x5a1610. In the chains of fourteen: _ftol2 0x5b4d0c (`push ebp; mov ebp, esp; ...;
+    and esp, -16; ...; leave; ret`), whose saved ebp the walk does not see restored across the aligned frame, so
+    neither do its callers' walks (DefaultAttack's 0x4b3640, GUIMaker::DrawBox 0x4ba3a0, ...); the others: walks that
+    fail (0x4074b0, 0x425f80, 0x4a4510, 0x4aaea0, 0x4ae5a0, VuVec::Magnitude 0x401000) and walks that do not show a
+    push/pop pair (LevelManager::SetLights 0x46faa0 esi, FaceInfo::stateIdle 0x4975c0 esi,
+    FaceInfo::ManagePipWindow 0x497520, TargetManager::CollideContactDamageTargets 0x4a63f0, Geom::OverlapsAABB
+    0x597290, MtxMul3 0x5aafe0, 0x5a1070). GUIMaker::DrawBox is also decoded on our side only, so the two result
+    nodes differ in their deps as well. A more precise walk (relocsafe's, or one of dfequiv's own) would win them.
+    Unit cs1 (the maintainer's decision: the walk made more precise first) sharpened relocsafe's walk soundly, with
+    no new assumption (tools/relocsafe.py's "Round 9": SSE code decoded in the walk, _ftol2's aligned frame, `and
+    esp, -8`, a string instruction's access through its own register, a caller-cleans callee bounded by the `add
+    esp` right after the call, an indexed access below the aligned origin; and POP_INFERRED): 6516 against 6521, 5
+    lost, each to what the walk cannot show without a new assumption or more modelling:
+    ToyResidentManager::RenderCharInst
+    0x42a480 (0x553070's two `call ecx` in an aligned frame, their pops unknown: _infer_esp cannot see past `mov
+    esp, ebp`), Action_SpinAround 0x446780 (a recursive cycle, 0x56ce00, 0x56cdb0, 0x56cd30, and in it 0x56ca30's
+    indexed store into a local buffer, which bounds no argument in a plain frame),
+    LevelManager::CollideWithContextCamera 0x4717b0 (Geom::OverlapsAABB 0x597290 and 0x597410: `call [eax + 0x10]`,
+    a method, its pop unknown in an aligned frame), FPSPlayer::Terrain 0x48ff30
+    (TargetManager::CollideContactDamageTargets 0x4a63f0: `call eax; add esp, 0x1c` in an aligned frame; 0x5a1070:
+    its `add esp, 8` two instructions after the call) and WaterArc::Process 0x4aeab0 (__SEH_prolog4 and
+    __SEH_epilog4 under 0x4b34f0; 0x4e5cd0: `call [ebp + 0x180]`, its `add esp, 0xc` one instruction after). The
+    maintainer's decision of 2026-12-30: CALLEE_SAVED on, the five accepted (symbolic pops, a fixpoint over recursive
+    call cycles and a model of __SEH_prolog4 and __SEH_epilog4 are to win them back, with no new assumption); so the
+    callee-saved assumption is needed only where the check cannot read the callee, a call through a pointer
+    ("Assumptions kept", above). Measured on the merge of units fx4 and cs1 (unit mg1; progress.py --no-write
+    --list): 6517 on against 6522 off, the five and no other, the relocsafe and fragment lists identical. The
+    positive controls (exact functions, which dfequiv does not count) lose more: --exact 200 128 to 123 proven,
+    --exact-aligned 285 to 206 of 315, and --selftest-lincross's 0x4788b0 (LevelManager::RenderShootable: the
+    original's callee NuGCutRigidCalcMtx 0x55f020 is not shown keeping esi, ours is), whose mutants then do not run
+    ("FAILED: 4").
+    Not yet independent of the check order (unit mg1): relocsafe's finfo walks the members of a recursive cycle
+    with the member the walk entered the cycle by taken as unknown, so what it caches for each depends on which
+    member the process walked first. Walking every function in ascending against descending order changes the
+    sets of five functions of the original (ShaderCompilerParser::LoadSourceLines, ::Parse and ::ProcessDirective,
+    basic_string(char const *), atol) and two of ours (0x591690, 0x5ccdd7); their callers (two levels, fourteen)
+    get the same verdicts after either order, two of them with another reason. The fixpoint over recursive cycles
+    removes it.
+  * Tests (tools/dfequiv_audit_test.py; its --no-callee-saved turns the switch off, the cases then expected
+    failures): G_callee_sets_ebp, CS_callee_sets_ebx, CS_nested_sets_ebx, CS_tail_sets_ebx, CS_swap_deps (a callee
+    exchanging ebx and esi, given 2 and 3 in esi), CS_frame_restore_lost (`push ebx; mov [esp], 7; pop ebx`),
+    CS_ecx_kept (CALL_ECX's); the neighbours CS_ebx_from_arg and CS_ecx_from_arg (a result loaded from a stack
+    argument: the argument bytes a callee reads compare as read, refused either way); the controls
+    CS0_saved_control (`push ebx; mov ebx, 7; pop ebx`), CS0_pointer_control, CS0_swap_control; --mutants takes
+    saved_kept and the deps out in turn. tools/dfequiv_nocap_test.py (CALLEE_SAVED on; --no-callee-saved off):
+    N_callee_leaves_ebp (and, caught by OWN_ESP alone, N_callee_leaves_ebx, N_callee_leaves_ebx_nested),
+    N0_callee_saved_constant_control.
+
+A division's fault (#DE; 2026-12-29, unit fx2, after unit aud4b's audit)
+-------------------------------------------------------------------------
+div and idiv fault when the divisor is 0 or the quotient does not fit (idiv of -2^31 by -1 among them), and an
+integer fault is not maskable. The model took a division as a value only (divq, divr): one whose results are dead
+could be missing on one side, and a store could move across it, where the fault leaves the code (to the first
+handler of the SEH chain; unit fx13, after unit aud16a: it need not end the execution there, as this section said: a
+handler may resume the code, see "Handlers the code installs" and "Faults handled outside the code read"). Now
+Exec.divide adds a marker as an SSE instruction that may raise does (Exec.sse_mark,
+see "SSE ordering": conflict() orders it against every effect, every later load of the block holds it in its
+version, cmp_effects proposes it last), with the dividend and the divisor as its kids, so the same marker means
+the same fault condition. No marker when the model shows the division cannot fault (div_safe): div by a constant
+other than 0 with edx a constant below it (`xor edx, edx`), idiv by a constant other than 0 and -1 with edx eax's
+sign (`cdq`). In a callee's analysis the marker is observed as any effect (its operands' registers count as
+read). Measured: see docs/matching.md, round 11. Tests: tools/dfequiv_audit_test.py, DE_* (a division with dead
+results on one side, a store moved past a division; the controls divide by a constant).
+
+Handlers the code installs (SEH_HANDLER, SEH_RESTORE; 2026-12-31, unit fx13, after unit aud16a)
+-----------------------------------------------------------------------------------------------
+A fault (a division's #DE, an SSE exception, an alignment #GP) and an exception raised in a callee hand the thread to the
+first handler of the SEH chain at fs:[0], with the CONTEXT of the fault; a handler that answers
+ExceptionContinueExecution resumes it at the CONTEXT's eip and esp, which it may have changed, and MSVC's __except goes
+on in the function by _except_handler3's own jump. Func's decoding and every walk follow direct branches only, so the
+code a handler resumes is read by none: unit aud16a's G_de_seh_pop (a callee's own handler resumes it at a `ret 8`, its
+pop read as 4), G_de_seh_self (the function proved's own handler, behind its ret, after its own #DE), G_seh_call_resume
+(the same after a callee's #DE: the shape of `__try { f(); } __except (1) { ... }`). The integrator's ruling (no new
+assumption; conservative): refuse code that may install a handler that resumes it. One predicate, seh_why, asked of
+every decoding: Func.__init__ (the function proved on both sides, every callee_func and callee_decoded, so every
+Func-based walk, the EH funclets), and seh_gate, which the walks that decode a callee on their own ask at its entry
+(pop_walk: callee_pop_walk, stack_pop_read; entry_fate; saved_kept, before relocsafe's walk) and at every direct call
+whose pop may be guessed (Exec.i_call, pop_walk_esp, jt_stack_check: a callee that may leave a resuming handler
+installed, as __SEH_prolog does, is refused, not passed over). seh_gate walks the callee's direct paths (seh_fs_free)
+and, where it meets an fs: prefix, asks seh_why of a Func decoding from the entry that must reach every address the
+walk read. seh_why (no fs: operand and no callee returning a value of the class: nothing, decision 162) takes as fs:
+forms the chain's load and store only, `mov r32, fs:[0]`, `mov fs:[0], r32`, `push fs:[0]` and `pop fs:[0]` (unit fx14:
+any other fs: operand is refused, the TIB's other fields and its self pointer fs:[0x18] included, so no TIB address is
+read), follows the registers and the stack cells forward over the blocks (constants, the chain's value read from
+fs:[0] and the values computed from it, frame positions from the entry esp or an `and esp`'s aligned base and the
+values computed from them, the load of a frame cell, what fs:[0] holds; a call whose pop callee_pop does not give
+leaves esp's position not known; every instruction's effects ins_eff's, "Instruction effects"), and requires of every
+store to fs:[0]:
+  - SEH_HANDLER: a registration (a frame address at a known position) whose record holds the chain as its next and, as
+    its handler, a C++ EH stub eh_stub_why accepts: `mov eax, FuncInfo ; jmp ___CxxFrameHandler` in code, a VC7.1
+    FuncInfo with no try blocks and no IP-to-state map, it and its unwind map in a section that is not writable (with
+    no try block __CxxFrameHandler runs the unwind funclets as an exception leaves the frame and never resumes it; the
+    one-sided half of Prover.eh_handler's check); no constant and no TIB address set there; no store to the TIB's self
+    pointer, fs:[0x18], through which the dispatcher finds the chain (NtCurrentTeb); no store through a pointer
+    read from the chain (a record's next or handler), at an fs: offset not known, or through the TIB's address at an
+    offset not known;
+  - SEH_RESTORE: any other store must be a restore: the chain's value, or the load of a registered record's next cell;
+    and no frame store (but the registration's pushes) may write a registered record's next or handler cell, and none
+    at a position not known in a function that registers one. Off (--no-seh-restore), such a store is taken for a
+    restore; SEH_HANDLER's half stays.
+The 16-bit stack operations are refused by Func.depths and oe_min_depth themselves now (aud16a's other point: they took a
+16-bit push for 4 bytes, guarded by the refusals upstream only).
+The chain's value is followed through what the code does with it (unit fx14, after unit aud17a: the value class
+followed everywhere, in memory, across calls, at every level): a value computed from it (arithmetic, a join of paths
+that disagree, a frame cell holding one) is a derived address, and a store through it at any offset is refused; one
+stored where no known frame cell is (a global, memory through a pointer, a frame cell not known) makes every later
+load of memory one; one in a register a callee may read or in a frame cell at a call (but a registered record's next
+cell), or in a register at a tail jump, is refused (the callee may store through it); so is a frame address there while
+fs:[0] may hold a record of this frame (the callee may write the record through it). A value computed from a frame
+address is frame-derived: a store through it is a frame store at a position not known, against a registered record's
+cells. What fs:[0] holds is followed: a record freed (esp moved above it) while fs:[0] may still hold it is refused,
+and a call's push of its return address is a frame store against the record's cells (aud17a's G_seh_freed_call). One a
+direct callee returns (seh_rtib: the registers its own seh_why finds at its rets, whatever its verdict, _SEH_HELD) is
+followed in its caller, whose seh_why then runs though it has no fs: prefix, at every level (seh_rtib asks seh_why of a
+callee that calls one; seh_fs_free counts such a call as not free). esp set from one is refused. Where a call's pop is
+not shown, esp's depth is taken from the end
+(decision 156: the function returns through its own return address with esp at its entry value, so the depth before
+a ret or a tail jump is 0; back over known deltas, where every successor of a block agrees), as POP_INFERRED does: the
+restore after a virtual call (`call [edx + 0xc]; mov ecx, [esp + 0x14]; ... mov fs:[0], ecx`) is shown so.
+(Unit fx17, the integrator's ruling on unit aud18a's Y_chain_ctrl: the class followed data flow only, so fs:[0]'s
+bits copied into ecx by `test edx, ebx; je; or ecx, ebx` reached a store through ecx to the caller's record.) A value
+that may hold the chain's value is only moved (unit fx18, root 2 below: one of the chain's class or the TIB's, a
+callee's return seh_rtib shows, one rebuilt from memory under root 1; unit fx17's rule looked at the chain's class
+only): `mov` of 32 bits into a register, fs:[0] or a frame cell at a known position, from
+those or from a memory operand whose address is not computed from the chain, `push` and `pop` with esp's position known (the
+registration's next cell, fs:[0]'s restore and the copies between); any other instruction reading one (a compare, a
+test, arithmetic, a load or store through it, a jump through it) is refused (seh_why: chain_read, chain_moved); a
+call's and a tail jump's inputs are checked as before, a ret's registers are its callers' (seh_rtib). Free in the count
+(unit fx17: 6474, the same list; docs/matching.md, round 12); its cost in the harness: FX17_CHAIN_COST
+(Y0_chain_ctrl_control and the TIB cases' controls that load through fs:[0]'s value, subtract from it or copy memory
+from it), and it refuses aud17a's N cases that use fs:[0]'s value so where OE_FLOW is off (FX17_CHAIN_CLOSES; unit
+fx18: whatever FAULT_CTX, unit fx17's XPASS with FAULT_CTX on) and G_seh_callee_callee whatever SEH_RESTORE. Tests: Y_chain_ctrl, Y_chain_ctrl_mem.
+(Unit fx18, after unit aud19a's Z cases: the chain's value or a record's address reloaded through an alias or in
+parts lost its class.) Root 1, one memory model for the frame cells. seh_why kept a value at its cell's exact key
+only: a load at another offset or width, or through a frame-derived copy of esp (`mov ecx, esp; add ecx, 0; mov ecx,
+[ecx]`), gave a value of no class (Z_chain_alias, Z_chain_split, Z_rec_split, Z_rec_split_call: rebuilt from two
+unaligned dwords), and `pop dword ptr [m]` recorded its store without updating the cells (Z_chain_popmem,
+Z_rec_popmem). Now every store updates every cell it may touch (put): four bytes at a known position set their cell
+and weaken every other they overlap (weak: the stricter class of the two, cjoin: TIB > chain > frame address); a
+narrower store, a run (a string instruction's from edi) or a store at a position the walk can't place ('framex': an
+address computed from a frame address, esp's position not known) weakens every cell it may touch, the last every cell
+and @ucls (the class a cell not seen written may hold). The stores: a mov, a push (pushfd, pushal and enter's too),
+a pop to memory, a string instruction's run, an x87 or SSE store (fistp's, movd's: @vec is the class of the x87, MMX
+and SSE registers, what their loads and operands read), and a callee's (below). A load reads a known cell whole at
+its exact position as its value; one that overlaps a cell otherwise, or whose address the walk can't place, gives the
+class of every cell it may read and ucls's (@tmem, @ucls, @below: what a callee may have left below esp); one that
+overlaps no known cell, the cell's entry content (ld) or ucls's. Positions at an `and esp` base and the entry's are
+compared by the bounds of their distance (koff, may_touch); `add`/`sub` of a constant keeps a frame address's position;
+leave, popal and popfd read their cells; at a join a cell one side did not write is the other's load there. A callee's
+stores: its argument cells (OWN_ESP's summary's offsets where its walk follows it, all of them where an offset is not
+known; where the walk refuses it or it is outside the code read, the cells its code reaches through its esp or ebp,
+oe_top's extent, 64 bytes where that is not known; SEH_CALLEE_FRAME below), every cell where it is handed a frame
+address in a register, in its argument cells, in memory (@fmem) or in a cell not seen written (framey), and the cells
+below esp, its own stack (@below). What it may write there: what it may read (its input registers, its argument
+cells, every cell where framey, at their classes: unit fx19, decision 189), a frame address where OWN_ESP's facts show
+it may leave one (in a register, its arguments, its dead frame: DEAD_FRAME's, DEAD_STALE's) or framey; in its
+argument cells also the classes its own walk finds there at its rets (seh_rtib's "arg"); below esp the chain's value
+where it may read fs:[0] (its own record's next: the check follows the callee's access through fs:[0], decision 189),
+and what its own walk leaves below its esp (seh_rtib's "below": a callee whose walk leaves the chain's value there
+makes its callers' walks run, as a callee returning it does). Its registers: seh_rtib's, else what it may read where
+framey, px where it may leave one. Refused at a call (unit fx19, decision 189: decision 187 read as written, fx18's
+reading that no callee reads or writes the record fs:[0] holds gone): a registered record's cell among the callee's
+argument cells, where it is handed a frame address, or where it may read fs:[0] and its own check does not follow it
+(SEH_DEEP off, or code outside the code read with SEH_OUTSIDE; reccall), and the chain's or the TIB's value it may
+read through a frame address it is handed (chainframe: fx18 took what a callee reads of the chain's class as a frame
+address). SEH_CALLEE_FRAME (on by decision 189; --no-seh-callee-frame, DFEQUIV_NO_SEH_CALLEE_FRAME=1 for the
+comparisons only): a callee OWN_ESP's walk refuses or does not follow may build an address of this frame from its own
+esp and write any cell, a registered record's too (decision 187's last clause covers the code proved only: the
+integrator's ruling, free), so such a call is refused while a record of the frame may be registered (reccall), and
+leave a frame address anywhere; off, the stated gap: such a callee writes its argument cells only. Root 2, the move-only
+rule: unit fx17's chain_read asked the chain's class, so the chain's value a callee returns (`mov eax, fs:[0]; ret`,
+seh_rtib: the TIB's class in F, tibt) was copied bit by bit past it (Z_chain_ret). chain_read asks whether a value
+may hold the chain's value: one of the chain's class or the TIB's (fs:[0]'s own load, a load through the TIB's flat
+address or a record's next, a callee's return seh_rtib shows, code outside the code read's with SEH_OUTSIDE, a value
+a load under root 1 rebuilds), in a register, in a memory operand's load (load's model, at its width), in an address
+computed from one, or in the x87, MMX and SSE registers (@vec). Free in the count (6494, the base's list); decision
+189 (SEH_CALLEE_FRAME on, 187 as written) costs four, paid (6490: 0x4238e0, DebugSupport::Process, the chain's value
+a callee's callee left below esp read back and used as an address; 0x599620, 0x5acec0, 0x5acf70, DynoScene's and
+ConvexMesh's constructors, the chain's value a callee the walk refuses may write into the frame, read back and used
+as an address or handed to a callee in a register; with --no-seh-callee-frame the ConvexMesh ones refused still, a
+virtual call's 64 argument bytes holding the registered record; docs/matching.md, round 12); its cost in the harness:
+the controls of aud19a's cases and of fx18's own (FX18_CELL_COST, FX18_NEW_COST:
+the same code on both sides, the rebuilt value used). Tests: aud19a's Z cases (FX18_CLOSED), Z_rec_x87 and
+Z_chain_callee_arg (FX18_NEW: holes of the old model, proved on fx17's code), and for fx18's own mutants of the model
+Z_chain_qword (a load of another width), Z_rec_halves (narrower stores), Z_chain_callee_frame and Z_chain_callee_cell
+(a callee handed the frame), Z_chain_alias_or (a load through an address not placed), Z_chain_pop_unknown and
+Z_rec_pop_unknown (a pop at a position not known), Z_rec_below (a callee's stack), Z_chain_ret_mem (a memory operand
+of the TIB's class), Z_chain_vec (the SSE registers; it and the two pop cases refused by the main proof too, so they
+do not isolate seh_why: the harness's FX18_MAIN); P_seh_real. Unit fx19's (decision 189): SEH_CALLEE_FRAME's two
+halves, Z_cframe_write (a callee the walk refuses writes fs:[0]'s value into a cell above its reach) and
+Z_cframe_leave (one leaves the registered record's address there), expected failures with --no-seh-callee-frame
+(FX19_CFRAME); the cases fx18's reading proved, refused now (FX19_REFUSED): Z_rec_callee_read, Z_rec_callee_arg (the
+registered record among a callee's argument cells, read, written), Z_chain_below (the chain's value a callee leaves
+below esp, no record of F's registered), Z_chain_below_handed (the same read by a callee handed the frame),
+Z_rec_callee_global (the record written through a frame address left in a global); their controls the cost
+(FX19_CFRAME_COST, FX19_COST); Z_rec_callee_above (a callee the walk refuses writes F's registered record through an
+address it builds above its own arguments: refused since the integrator's ruling, no longer ASSUMES; its control
+the cost). Its cost outside the count, accepted while SEH_SCOPE is off (the integrator): with SEH_SCOPE the SSE2
+frame 0x5ba0e9 is refused, __SEH_prolog leaving fs:[0]'s value below its entry esp in cells the call does not place,
+so each cell of the frame it leaves may hold it (seh_rtib's "below"); the unit that rebuilds SEH_SCOPE places
+__SEH_prolog's frame (its record's cells, the rest not of the chain's class) and wins it back.
+Unit fx14's two switches, each costing counted functions, and the maintainer's decisions on them (2027-01-01,
+docs/decisions.md): a value of the class from code outside the code read, what a call or a tail jump through a pointer
+or an import returns, is not followed, the maintainer's decision 178, which accepted the assumption "code outside the
+code read returns no address of the TIB or of the SEH chain" (SEH_OUTSIDE, off; --seh-outside, DFEQUIV_SEH_OUTSIDE=1
+for the audit comparisons: such a call's eax, ecx and edx taken as values of the class, and _seh_plain refusing a
+function with one; aud17a's G_tib_indirect, reported ASSUMES, D178_CASES; it costs fifteen). A direct callee's callee
+leaving a registration installed where the walks take the callee's pop as guessed, the callee's effects an opaque call
+(the integrator's ruling: "outside the code read" is code the check can't read, so a direct callee's callee is not;
+aud17a's G_seh_callee_callee) is refused by SEH_DEEP, on by the maintainer's decision 177 (--no-seh-deep,
+DFEQUIV_NO_SEH_DEEP=1 for the audit comparisons; seh_gate asks seh_deep, _seh_plain's verdict over the direct callees
+to POP_WALK_CAP, of every direct callee): it costs six counted functions (one beyond FAULT_DEEP's), each reaching
+the C runtime's __SEH_prolog (0x5b8f6c, _except_handler3's frames) through a callee (docs/matching.md, round 12); the
+maintainer's decision 183 (2027-01-01) keeps it on at that cost, to be won back by reading _except_handler3's scope
+tables (SEH_SCOPE, below). A callee's stores are its own decoding's (seh_why of the callee,
+asked when a walk reads it).
+Measured (docs/matching.md, round 12): CpuDetectFeatures (_except_handler3, __try/__except) is refused, as it was by
+pushfd before; the five functions only dfequiv proves that store to fs:[0] (ButtonWall::InitTargetHolder,
+DynoScene::DynoScene, SphereGeom::Clone, the two ConvexMesh constructors: C++ EH frames) stay proved. Tests:
+dfequiv_nocap_test.py's FX13_SEH (aud16a's three, each refused, an expected failure with --no-seh-handler),
+SEH_HANDLER_COST and SEH_RESTORE_COST (controls whose handler resumes or whose fs:[0] store no rule shows), the pins
+P_seh_rules, P_seh_gates and P_seh_walks.
+
+The scope-table check (SEH_SCOPE; 2027-01-01, unit fx16, the maintainer's decision 183)
+--------------------------------------------------------------------------------------
+The C runtime's _except_handler3 frames (`__try`/`__except` and `__try`/`__finally` in LIBCMT's C code: `push size;
+push table; call __SEH_prolog` ... `call __SEH_epilog; ret`) register a record in the function's own frame, which
+SEH_HANDLER refuses and SEH_DEEP takes up from any callee (decision 183: the six it costs each reach __SEH_prolog).
+SEH_SCOPE (off since the integrator's ruling of 2027-01-01, unit fx17, below; --seh-scope, DFEQUIV_SEH_SCOPE=1 turn it
+on, for the audits and a later unit's rebuild) accepts such a frame where it is shown to
+resume only its own code, at its own rets, and then passes over the frame's calls of the pinned routines (seh_deep, and
+Func's SEH_DEEP loop, through seh_scope_acc: every call of __SEH_prolog one seh_scope_why accepts, every call of
+__SEH_epilog and __local_unwind2 one such a frame makes), walking the code its table names instead:
+- The routines pinned by their bytes (_SEH_PIN, seh_pin: __SEH_prolog, __SEH_epilog, _except_handler3,
+  __local_unwind2, __unwind_handler, __global_unwind2, the RtlUnwind thunk, _NLG_Notify, __ValidateEH3RN; read by hand
+  with llvm-objdump, the same in both exes: the sha256 of the bytes with their 4-byte address fields zeroed, each
+  masked call or address itself the pinned routine it names, recursively, an IAT slot the import the exe's import
+  table names there: RtlUnwind, __ValidateEH3RN's VirtualQuery and InterlockedExchange; its other data fields, its own
+  cache's cells, masked as data). No bytes of the exe are in the
+  repository, only the hashes. What the pins give: __SEH_prolog builds the record ([ebp - 4] the try level, -1;
+  [ebp - 8] the table; [ebp - 0xc] _except_handler3; [ebp - 0x10] the chain's next, fs:[0] the record; [ebp - 0x14]
+  the exception pointers; [ebp - 0x18] the saved esp) and returns with ebp the frame; __SEH_epilog unlinks it (fs:[0]
+  its next), pops the saved edi, esi, ebx, then `leave` and returns to the frame's return; _except_handler3 calls a
+  filter with ebp the frame and answers its sign (negative: EXCEPTION_CONTINUE_EXECUTION, the fault resumed), unwinds
+  and calls the handler with ebp the frame, eax the handler and the other registers 0 at the entry's enclosing level;
+  __local_unwind2 calls the __finally blocks of the levels it leaves.
+- The frame (_seh_scope): the pushed table (a `push imm32` before the call, the size's push before it: 8 or more, a
+  multiple of 4); every path from the prolog walked with its esp's depth, the registers' constants and whether the
+  record is registered: the epilog before every ret, at the prolog's depth (with the saved registers where the prolog
+  left them); after it only a ret, every ret popping the same N; no ret, branch or jump but direct ones; no write of
+  ebp, no use of ebp as a value (the /GS cookie's `xor r32, ebp` followed as a value made from the frame's address: it
+  may reach only a local, and a second xor undoes it, before any call or branch), no lea of the record's cells but
+  `lea eax, [ebp - 0x10]` handed to __local_unwind2 (`push -1` or a level, the early return's pattern), no store to the
+  record's cells but the try level's, set only to a constant (or a register's known constant) that is a level of the
+  table or -1, and the saved esp's store of an alloca (`mov [ebp - 0x18], esp`: the handlers then resume at that depth,
+  not known, SEH_SCOPE_ABI only); no esp-relative store above the frame's locals, no fs: or gs: operand; a second call
+  of __SEH_prolog refused. A callee must be shown to keep ebp and its pop shown (saved_kept, callee_pop; a call through
+  a pointer: the ABI's, as everywhere), the ExitProcess paths (SEH_SCOPE_ABI) ending their path.
+- The table (read from the image, data_ro: every entry in a section that is not writable): for each level the walk
+  sets, its enclosing level (-1 or below it, SEH_LEVELS at most), its filter and its handler in code (code_ok: a
+  section executable and not writable). A __finally entry (filter 0): its block is a callee (__local_unwind2 calls
+  it). A __try/__except entry: its filter walked (_seh_filter: every path to a plain `ret` at depth 0 with eax a
+  known constant 0 or more, so never EXCEPTION_CONTINUE_EXECUTION; no store to the record's cells, no write of ebp,
+  its callees' pops shown), its handler begins `mov esp, [ebp - 0x18]` and is walked as the frame's own code from the
+  state _except_handler3 gives it, so its paths reach the frame's own rets with the same pop and the epilog (a
+  handler's paths are the function's facts: its pop, its saved registers, FAULT_CTX's points in it).
+SEH_SCOPE_ABI (off, an assumption for the maintainer: DFEQUIV_SEH_SCOPE_ABI=1, --seh-scope-abi): where no walk shows
+a callee's pop or that it keeps ebx, esi, edi and ebp, the ABI's (`ret N` as its bytes say; callee_pop_read), as a call
+through a pointer is taken, so a depth not known (after a call through a pointer, an alloca's saved esp) is allowed:
+no push reaches the record; and a call of code that ends in `call [ExitProcess]` (the Win32 contract) does not
+return. (The walks show no pop and no saved register for a function that makes such a frame: pop_walk and saved_kept
+do not follow __SEH_prolog's stack, so a frame whose callee makes another is refused without it.)
+Measured (unit fx16, docs/matching.md round 12): of the original's 54 frames (ours: 77) it accepts one (one), the
+CRT's SSE2 test, which calls nothing, and none of the six of decision 183: every frame they reach calls a function
+that makes another frame (__lock's __mtinitlocknum, __security_error_handler, the heap's), whose pop and saved
+registers no walk shows (pop_walk and saved_kept do not follow __SEH_prolog's stack), so 6474 as without it. With
+SEH_SCOPE_ABI it accepts 40 of 54 (57 of 77), every frame the six reach among them, and wins back 0x58e9f0 (6474 ->
+6475); the other five stay refused by FAULT_DEEP (decision 182: the flags at a call whose callee may fault). It
+refuses the rest: an alloca's `lea esp, [ebp - n]` (six), a filter whose result is not a constant (three: one reads
+the exception code), a filter's call whose pop is not shown (two), a second frame in one function (two), a try level
+from a register not known (one). Teaching pop_walk and saved_kept the pinned frame (its pop the `ret N` after the
+epilog, ebp, ebx, esi and edi restored by it at the prolog's depth) may win the assumption's one back soundly.
+Tests: dfequiv_nocap_test.py's P_seh_scope (fx16_real_pin, on the original exe in a process of its own): the CRT's
+SSE2 test frame 0x5ba0e9 (`__try { movapd xmm0, xmm1 } __except (1) { }`) accepted, and its mutants (Patched images)
+refused: its handler pointed at padding that resumes at a `ret 4` (the rets' pops differ), its filter returning -1,
+its table's address moved to .data (a written section), its epilog nopped (a ret with the record registered), a byte
+of __SEH_prolog changed (no pin); an expected failure with SEH_SCOPE off.
+Off by default (the integrator's ruling of 2027-01-01, unit fx17, after unit aud18a's audit): it wins no counted
+function (unit fx16: none of decision 183's six soundly), and aud18a found ten ways past it, each pinned on a Patched
+image of 0x5ba0e9 (dfequiv_nocap_test.py's P_aud18a_scope_*, expected failures with --seh-scope): rec_indexed (`mov
+[ebp + ecx - 0xc], edx`: the walk's store check covers [ebp + disp] without an index only), rec_lea (`lea eax, [ebp -
+0x1c]; mov [eax + 0x10], edx`: through a local's address), rec_pop (`push edx; pop dword ptr [esp + 0x10]`: pop's
+address is taken after its increment, the saved esp), rec_callee (a callee writing [ebp - 0xc] through its caller's
+ebp: a callee is asked for its pop and ebp kept only), filter_copy (`mov ecx, ebp; mov [ecx - 0xc], imm` in a filter:
+_seh_filter checks plain [ebp + disp] stores only), filter_indexed, filter_esp (`mov [esp + 8], 5` in a filter:
+_except_handler3's pushed esi, the try level it then runs), finally_writes (a __finally block is walked as a callee
+only, its stores to the record not checked), finally_resumes_ret (a __finally block that jumps to the frame's ret, not
+back to __local_unwind2), table_by_jump (the table read from the push before the call of __SEH_prolog, where code that
+pushes another table jumps to the call); and a latent gap: the walk computes the __except handlers' entries and drops
+them, so no proof compares a handler's code between the two sides (today every way into a handler from the try body
+is refused first, after __SEH_prolog's guessed pop). A later unit rebuilds it together with the walk of the pinned
+frame (callee_pop and saved_kept through __SEH_prolog's frame) that would win 0x58e9f0.
+
+Faults handled outside the code read (FAULT_CTX; 2026-12-31, unit fx13, the maintainer's decision 172)
+-------------------------------------------------------------------------------------------------------
+A handler the code read does not install (the caller's, the CRT's, the system's) is handed the CONTEXT of a fault in
+the function proved: every register, the flags, esp (the frame's address). Unit aud16a's G_de_ctx_dead (a caller's
+handler reads ebx, dead in the function proved, 7 on one side, 8 on the other, at its division by 0) and
+N_de_handler_esp (NOCAP's pair: the handler keeps CONTEXT.Esp + 0x10, the frame's address, which no instruction hands
+on). Decision 172 (2026-12-31): at every point that may fault (oe_may_fault's table: #DE from div, idiv and aam, the
+SSE exceptions, an alignment #GP, the rest it marks; in Exec the points that keep a marker: a division div_safe does not
+clear, SSE_RAISES' instructions, an aligned operand align16 does not show aligned) the two sides must agree on every
+register and the flags, and the frame counts as escaped. Exec.fault_ctx gives the marker (sse_mark) the eight registers
+by name (not renamed: the CONTEXT names them; a register the original does not carry is a different symbol on each
+side), the flags (all of them, AF too), the x87 stack and the xmm registers written; Func.liveness, flags_live_in and
+flags_live_mask take the point as reading every register and flag, so the values carried into its block are the same
+symbols (fault_point: oe_may_fault's instructions but a division its own block shows cannot fault, div_safe's rule on
+the block's constants: `mov edi, 3; cdq; idiv edi`); find_escape makes the point an escape (the slot map the
+identity, pointers may reach every frame cell), and
+NOCAP escapes there (nc_escape; in a callee's analysis NoCapFail: the handler may keep the frame's address). In a
+callee's analysis the marker is observed as any effect, so its every register counts as read. DFEQUIV_NO_FAULT_CTX=1 or
+--no-fault-ctx turn it off. Measured (docs/matching.md, round 12). Tests: FX13_CTX (aud16a's two, each refused, an
+expected failure with --no-fault-ctx), FAULT_CTX_COST (G0_de_ctx_dead_control: ebx 7 / 8 at a division that may
+fault), G0_de_ctx_same_control (ebx the same: proved).
+Accepted (decision 175, 2026-12-31: the maintainer kept the check, paying its two, and accepted only "no handler
+outside the code read resumes the code read"; formerly FX13_OPEN): the check makes what the handler sees the same; it
+does not cover a handler that resumes the code read with a CONTEXT it changed. G_de_resume_ctx: ebx 0 on both sides at a division by 0,
+the original then returns 0 and ours ebx; the caller's handler sets ebx and ecx to 1 and resumes at the division: PROVEN,
+the sides differ (0 / 1). A resumption at any eip with any registers is code entered where no proof starts a block; it
+needs the assumption that a handler outside the code read either ends the program or leaves the code read (unwinds to
+its own frame: a call need not return), never resuming it with a CONTEXT it changed, or, as decision 172 names it, that
+such a fault ends the program.
+
+Instruction effects, the x87 status, a callee's faults (EFFECTS, FPSTAT, FAULT_DEEP; 2027-01-01, unit fx14)
+------------------------------------------------------------------------------------------------------------
+Unit aud17a's audit of unit fx13's fixes found fifteen holes in four families (tools/dfequiv_nocap_test.py's
+AUD17A_OPEN): the SEH value class not followed everywhere (nine, "Handlers the code installs"), capstone's access
+read as an instruction's effects (two), what a fault point reads (two) and the x87 status (two).
+EFFECTS: one function, ins_eff, gives every walk an instruction's effects from its mnemonic and dfequiv's own tables,
+never from capstone's access or regs_access (aud17a's G_seh_fistp: capstone shows fistp's memory operand as read,
+not written; G_seh_xlat: xlatb's reads of ebx and al missing): EFF_OPS (the explicit operands, read, written or both),
+EFF_IMPL (the implicit general registers: OWN_ESP's OE_IMPLICIT, completed), EFF_STACK and EFF_STRING. It gives the
+registers read (with the bytes read), written whole and written in part or maybe; the memory read and written (each
+with its width and operand); the status flags read, defined, maybe written and known written; a call maybe writes
+every register (none whole but esp: the callee's effects are its walks'). An instruction with no row, or of a kind
+K_EFF refuses (a far transfer, a trap, in and out), is refused. Its readers, each formerly capstone's: the K_STACK
+walk (jt_stack_check), pop_walk_esp, entry_fate, args_exact, known_args, cookie_xors, Func.depths, Func.liveness,
+flags_live_in, guess_esp_check, preesc_guard, oe_min_depth, oe_regs, oe_flags_may, oe_mem_written, seh_why and
+fault_point's scan; the mutant generators (rw, independent, the selftests, preesc_store_moves) keep capstone's, and
+the pin P_fx14_access refuses any other reader. Func.liveness took `xor al, al` (sub, sbb) for a write of the whole
+register; only a 32-bit one is now (three functions gained in the count, docs/matching.md round 12).
+A fault point's reads (FAULT_CTX, decision 172): fault_point's div_safe scan, the block's constants that show a
+division cannot fault, ends at any instruction ins_eff shows writing the divisor's register, a call included (aud17a's
+G_de_call_slots: the callee changes the register between the constant and the division). A fault in a callee hands
+the handler the flags the callee has not written, its caller's (aud17a's G_de_flags_callee): FAULT_DEEP (on by the
+maintainer's decision 179; --no-fault-deep, DFEQUIV_NO_FAULT_DEEP=1 for the audit comparisons) takes a direct call
+whose callee may fault before it writes a flag (flags_walk with FL_FAULTQ) as reading the flags there, AF too
+(flags_read_mask). It costs thirteen counted functions alone (the flags undefined where such a callee is called),
+eight beyond SEH_DEEP's six, five of which both refuse (docs/matching.md, round 12); the maintainer's decision 182
+(2027-01-01) keeps it on at that real cost, consistent with decisions 175 and 179.
+The x87 status (FPSTAT; the integrator's ruling, then the maintainer's decision 176: on in full, its ret half, calls,
+edges and fault points, with no assumption about the x87 status; --no-fpstat, DFEQUIV_NO_FPSTAT=1 for the audit
+comparisons): the x87 status word (C0 to C3, the sticky exception flags, the stack top), the rest of FSAVE's
+environment (the tag word, FOP, FIP, FDP), the registers' contents (an empty register's too) and MXCSR's flags are
+state code reads across a call or in a handler (aud17a's G_fsw_callee: a callee's `fnstsw ax` reads the caller's dead
+compare; G_de_fsw: a caller's handler reads the CONTEXT's FloatSave.StatusWord at a #DE). It is compared where code
+outside the function proved may read it: at a call or a tail jump whose callee may (fp_reads: FP_SAVE's instructions,
+or an fnstsw outside the compare idiom, fp_idiom, in the callee or its direct callees and tail jumps; a call through a
+pointer may; mask_calls keeps it, FPSTAT_MASK: unit fx14's masked it with the flags the callee does not read, so a
+status a callee reads was compared only through the ret, a hole its harness did not show; --no-fpstat-mask,
+DFEQUIV_NO_FPSTAT_MASK=1 for the audit comparisons), in every fault point's marker (ctxfp), in fnstsw's result (ax
+holds the whole status word: the compare's C0, C2, C3 and the state; `test ah, imm` with imm within 0x45 while ah
+holds it reads the compare's bits only; fnstsw whose compare is not the last x87 instruction before it, or has a call
+between, is refused, fp_cmp_last), and, the ret half (FPSTAT_RET; --no-fpstat-ret, DFEQUIV_NO_FPSTAT_RET=1), at the
+ret and every tail jump, where the caller may read what the function left; at a block's entry it is the caller's
+where neither side may have changed it on a path there (fp_dirty_in; a call may), else, where it may be read from the
+block on (fsh_live), one symbol on both sides (fshin), the two exits' states unified on every edge into the block,
+else each side's own (fshx).
+Its model (unit fx15, the maintainer's decision 176: a canonical status, so two sides agree where the values agree
+whatever the order of the instructions): Exec keeps the x87 state as the values of its fields over a base (the
+caller's at the entry, fsh0; a block's entry symbol, fshin or fshx; what a call left, fcall, a function of the call
+and the state before it, FPSTAT_CALL, since the callee may run any x87 code: --no-fpstat-call, DFEQUIV_NO_FPSTAT_CALL=1
+for the audit comparisons), one node, fstat, equal nodes equal states (fs_reset, fstat, fs_done). The fields, from the
+SDM (volume 1, chapter 8; volume 2, each instruction's "FPU flags affected"):
+- C0, C2, C3: a compare's result (fcom, fucom and their pops: fcmp(kind, st0, the other), the operands' order kept),
+  else what an instruction left undefined (every other non-control instruction): a function of the instruction, its
+  operands and the whole state before it (fs_undef: fund), since a CPU may leave the old bits or compute others from
+  anything it holds; so two orders that leave the compare's bits behind agree, two that end in an instruction leaving
+  them undefined agree only where the states before it do (aud17a's G0_de_fsw_control stays refused, in
+  FX14_FPSTAT_RET_COST: one side's dead compare). FPSTAT_UNDEF (on since the maintainer's decision 181, which accepted
+  its assumption "no code reads an x87 condition code (C0, C2, C3) an instruction left undefined"; --no-fpstat-undef,
+  DFEQUIV_NO_FPSTAT_UNDEF=1 for the audit comparisons) takes the undefined bits for one symbol, the same on both sides
+  (it wins back 34 counted functions, docs/matching.md, round 12; "Proof discipline and assumptions").
+- C1, FOP, FIP: the last non-control instruction's (flast: its FOP, its operands and results, the push's overflow
+  atom): C1 is a function of them (the rounding's direction, a stack fault's push or pop); FOP its opcode's low three
+  bits and its ModR/M byte (fpu_opcode, FPSTAT_FOP: `fstp dword [eax]` and `fstp dword [eax + 0]` leave different
+  FOPs, which fnstenv, fnsave and a CONTEXT's FloatSave hand on, X_fs_fop, a hole of unit fx14's history, which had the
+  mnemonic; --no-fpstat-fop, DFEQUIV_NO_FPSTAT_FOP=1 for the audit comparisons); FIP the instruction's address,
+  compared by its place (FPSTAT_FIP, unit fx16, the integrator's ruling, as the maintainer's decision 180 has
+  relocsafe compare it): the instruction's offset in the function proved (fs_done: fip, in fstat beside flast), so two
+  sides whose last x87 instructions are the same instruction at different offsets (reordered code, a different
+  encoding before it) differ; (unit fx17, FPSTAT_FIP_PAIR, the maintainer's decision 185, on: FIP by place stays on
+  at its cost, and the place is the proof's paired instruction, as a paired call's return address is taken as the
+  same place although its offset differs: fs_done's fip is the product graph's block, the same index on both sides,
+  the instruction as flast has it, its FOP and its operands and results, with its memory operand, and its order among
+  the block's instructions with that node, so the same x87 instruction of the two sides' paired code is the same
+  place whatever its offset, and anything else, another instruction, another block or another order, refuses;
+  --no-fpstat-fip-pair, DFEQUIV_NO_FPSTAT_FIP_PAIR=1 for the audit comparisons: the offset, as unit fx16 had it);
+  after a call, the callee's, a function of the call (the paired callee) and the state before it (fcall,
+  FPSTAT_CALL; the maintainer's decision 184: the FIP a paired callee leaves is a callee result, the same on both
+  sides as its return value is, so no place inside it is compared). fnstsw's word holds no FIP (the status word only: fstat(fip=False)); a ret, a
+  callee that may read the status (fp_reads), a fault's FloatSave (the marker's ctxfp, its ErrorOffset), fnstenv and
+  fnsave (the state they store) and an edge into a block where the status may be read (fsh_live) compare it. unit
+  fx15 did not compare it ("as a call's return address isn't"), which held only for paired calls: the last x87
+  instruction may be a different one on each side. By the offset it cost 20 counted functions (docs/matching.md,
+  round 12: the last x87 instruction before an edge that reaches a call, or before a ret, at another offset; an edge
+  liveness of FIP alone, dead after an x87 memory instruction, won none back: every such edge reaches a call first);
+  by the paired instruction (decision 185) none: unit fx17 measured the twenty won back, fx16's list exactly, 6474 ->
+  6494 (docs/matching.md, round 12: 0x5ab540's `fstp dword [eax + 0x18]` at +0x89 and +0x95, 0x547840's fstp
+  after the call before or after `add esp, 0xc`, each the block's one such instruction); --no-fpstat-fip,
+  DFEQUIV_NO_FPSTAT_FIP=1 turn it off (for the audit comparisons). Tests (unit fx17): X_fip_pair_order (the last compare the block's first
+  such on one side, its second on the other: refused), X_fip_pair_moved and unit fx16's X_fip_ret, X_fip_call,
+  X_fip_fault, aud18a's X_fip_fault_only (the same compare at other offsets: proved by decision 185's reading,
+  D185_CASES, reported ASSUMES; refused with --no-fpstat-fip-pair).
+- FDP: the last memory operand's address (a constant as any address, gamma's pairing; a constant in .rdata by its
+  bytes, fdpc of the operand's width, as "Float constants loaded from .rdata" compares what it loads: the two pools'
+  cells are one place where their bytes are one value), else undefined (an instruction with none: the SDM, 8.1.8),
+  fund as C0..C3's, FPSTAT_UNDEF leaving it so. The integrator accepted this (2027-01-01) as the existing relocation
+  rule, not a new assumption: an .rdata constant compared by its bytes as float constants loaded from .rdata are
+  compared by value, every other address through the constant pairing. (A CPU that keeps FDP only at an unmasked exception, CPUID's
+  FDP_EXCPTN_ONLY, keeps it through the function with every exception masked: the two sides agree there too.)
+- The sticky exception flags (IE, DE, ZE, OE, UE, PE, SF; ES and B follow, every exception masked: the model takes
+  the control word as the runtime sets it, and refuses fninit, fldcw and fnstcw): a set, fxset, of atoms, each what
+  one instruction may raise, a function of its operands' values, the union whatever the order: fxa(cv, a loaded float)
+  (#IA of an SNaN, #D), fxa(ar, a result or a stored value: the operation's #IA, #Z, #D, #O, #U, #P; fadd's and
+  fmul's operands unordered as their values are), fxa(cmp, kind, the two operands in one order: a compare raises the
+  same whichever comes first), fxa(ov, slot, base: a push onto a register the base may hold, #IS), fxa(emp, value: a
+  read of an entry value or a call's phantom, which may be an empty register, #IS), fxa(sse, mnemonic, operands:
+  MXCSR's flags, an atom for each SSE instruction that may raise one, at its fault marker, sse_mark).
+- TOP: the x87 stack's net and depth, compared at every call, edge and ret as before; the tag word follows from each
+  register's value (valid, zero, special) and the popped slots (empty).
+- The popped slots: a register popped keeps its value (fnsave, fxsave and a CONTEXT's FloatSave store it): fstale, a
+  slot (ST(i) of the block's entry at slot i) to its value, a push into it taking it out. The slots used since the
+  base may span no more than eight registers (fs_slot: a slot would be another's, the stack wraps; refused).
+Tests: FX14_SEH, FX14_CTX, FX14_FPSTAT (each an expected failure with its switch off), FX14_OUTSIDE (D178_CASES,
+ASSUMES), FX14_DEEP, FX14_FAULT_DEEP, the FX14_*_COST sets, fx14_pins(); FX15_CASES (unit fx15: each field's pair, two
+orders that leave different states refused, two that leave the same proved, the harness's Emu computing the status as
+the SDM has it; FX15_UNDEF, D181_CASES, ASSUMES; FX15_FOP, FX15_CALL_COST); FX16_CASES (unit fx16, FIP by place:
+X_fip_ret, X_fip_call, X_fip_fault, the last x87 instruction at another offset before a ret, a callee's fnstenv and a
+fault's FloatSave, refused; their X0_ controls, the same offset, and X0_fip_fsw_control, fnstsw's word, proved; the
+Emu's FIP the SDM's, CASE_RETFIP comparing it at the ret; FX16_FIP an expected failure with --no-fpstat-fip).
+Unit fx17's fixes (2027-01-01, after unit aud18a's audit of units fx14 to fx16, each family by construction):
+- The x87 instructions' effects (aud18a's Y_fnstsw_mem: Exec's fnstsw wrote ax whatever its operand, so `fnstsw word
+  ptr [esp]` stored nothing): X87_FORMS, one table of every x87 instruction's effects operand form by operand form
+  (what Exec models, what stores its memory operand, what reads x87 state beyond its register operands, what changes
+  none of it, the control instructions), for every instruction x87_kind finds by its bytes (an escape opcode d8-df,
+  wait, fxsave and its kin, ldmxcsr, stmxcsr, an MMX instruction: emms, femms or an mm register operand). Exec runs an
+  x87 instruction only in a form the table marks as its own (fnstsw's m2 form the store of the status word, fstat
+  without its FIP, at its operand); any other (fnstcw, fnstenv, fnsave, fxsave, fisttp, fbstp, an 80-bit load or
+  store, an MMX instruction, a control instruction but fnstsw) is refused; fp_changes, fp_cmp_last and FP_SAVE and
+  FP_KEEP are the table's. Tests: Y_fnstsw_mem closed (Y0_fnstsw_mem_control proved), P_fx17_x87_forms.
+- The tag of a register the model's value does not show (aud18a's Y_fs_empty_copy: `fld st(0)` of a register that may
+  be empty pushed the register's own value node, which `fstp st(1)` wrote back, "unchanged", while the CPU pushed the
+  QNaN indefinite and the register is now valid): a read of a register whose value may be an empty register's (an
+  entry value fin, a call's cf) writes into another register a node of it (Exec.fs_val: femp, the value if valid,
+  else the indefinite; fld st(i), fst and fstp st(i), fxch), so a register written back from a copy of itself is
+  changed. Its other half, a push onto a register that may be valid (X_fs_push_full, unit fx17's: eight registers
+  valid at the entry, the CPU's overflow loads the indefinite, not the value, so a push after a dead push and pop
+  stores the value where the other order's first push stores the indefinite): FPSTAT_PUSH, the value pushed onto a
+  register not popped since the base a node of the value, its register and the base (Exec.fpush: fpv). Without an
+  entry state it costs eighteen counted functions (unit fx17: 6494 -> 6476, none won; the list in docs/matching.md,
+  round 12): their sides push the same values in another order, with commuted operands or onto another depth, so a
+  value lands in another register on each side, rightly refused where the caller left that register valid. On since
+  unit fx18 from the maintainer's decision 186's entry state (FPSTAT_ENTRY; "Proof discipline and assumptions"): at
+  the entry only the function's own x87 arguments are valid, the registers its code reads before it writes them, so
+  fp_tags (a walk of each side's own code over the eight registers' tags: valid, known, still the entry's, TOP's moves)
+  shows each push's register empty on every path or not, and Exec.fpush takes a push onto an empty one as its value,
+  any other as fpv. A call applies fp_ret's summary of its callee (the tags it leaves relative to the state it is
+  handed, its walk fp_tags' own, to FP_RET_DEPTH callees deep; a callee it cannot summarise, a kernel entry or an
+  instruction fp_tags does not know leaves every tag not known, and a later read of a register not known may be an
+  argument's first read, so a register still the entry's is then taken as valid at every push). Free: all eighteen
+  back, 6494, the base's list (docs/matching.md, round 12; without fp_ret's summaries six stay lost, 0x458b20,
+  0x5399b0, 0x53fd30, 0x59f4d0, 0x5ac5a0 and 0x5ad2d0, each pushing after a call, 0x5ad2d0's to `lea eax, [ecx +
+  0x20]; ret`). The harness: X_fs_push_full ASSUMES (D186_CASES); an overflow of the function's own or a callee's
+  refused (X_fs_slot_wrap, X_fs_arg_full, X_fs_callee_full, X_fs_handed_full); --no-fpstat-entry (DFEQUIV_NO_FPSTAT_
+  ENTRY=1) is unit fx17's FPSTAT_PUSH, --no-fpstat-push (DFEQUIV_NO_FPSTAT_PUSH=1) neither.
+- Where the x87 state may be read (aud18a's Y_fs_callee_fault: fp_reads asked for no fault point, fsh_live did, so a
+  callee's #DE handed the caller's handler a status not compared at the call; Y_fs_idiom_call: fp_idiom's scan after
+  a callee's `fnstsw ax` took a call for eax written whole, so the callee's callee was handed the whole status word):
+  fp_read_why, the one source for the function proved (fsh_live) and a callee's code at any depth (fp_reads): an x87
+  or MMX instruction X87_FORMS marks as reading the state or does not list (fnstsw but, in a callee, fp_idiom's;
+  fnstenv, fnsave, fxsave, xsave, stmxcsr, fincstp, fdecstp; an MMX instruction, which reads the x87 registers'
+  bits), a point that may fault, a trap, a far transfer or I/O (its walk's kind table, K_FPREAD), a call or a tail jump
+  whose callee may read it, and the function proved's ret and tail jumps (FPSTAT_RET). fp_idiom's scan ends at a call
+  or any transfer as not the idiom. Tests: Y_fs_callee_fault and Y_fs_idiom_call closed (Y0_fs_callee_fault_ret
+  refused), P_fx17_fp_reads.
+- C1 after a control instruction (aud18a's point 1: the SDM leaves C0, C1, C2 and C3 undefined after fnstsw, fstcw,
+  fldcw, fwait, fnclex and fstenv, where Exec kept C1, flast's, across fnstsw; decision 181 covers C0, C2, C3 read
+  after one, not C1): FPSTAT_CTL (the integrator's ruling, on; --no-fpstat-ctl, DFEQUIV_NO_FPSTAT_CTL=1 for the audit
+  comparisons) models each undefined code as the rule for undefined results does (Exec.fs_ctl, after the one control
+  instruction Exec runs, fnstsw, either form): C1 a function of the instruction and the state before it (fc1, in
+  fstat; a non-control instruction's C1 is flast's again), C0, C2 and C3 fs_undef's (FPSTAT_UNDEF's one symbol);
+  fp_changes takes a control instruction as a change with it on. Not runnable (the CPU and the Emu keep C1): the
+  state before the fnstsw is in fc1 whole, so two sides agree after the same fnstsw exactly where they agreed before
+  it: measured free (unit fx17: 6474 with it, the same list as without; docs/matching.md, round 12). Test:
+  P_fx17_ctl.
+- The kernel's entries as fault points (unit fx17's own, of the family of aud18a's Y_fs_callee_fault): a callee's
+  privileged or I/O instruction, a move to or from a control or debug register, a segment load (`cli`, `in al, dx`,
+  `mov eax, cr0`, `mov ds, ax`: #GP at CPL 3) enters a handler with the CONTEXT as a #DE does, but neither fp_reads nor
+  fault_point (FAULT_DEEP's walk: the flags a callee is given) asked oe_kernel, so the x87 status and the flags F
+  gave such a callee went to the caller's handler uncompared (proved with F looping after the call). fp_read_why
+  takes oe_kernel's instructions as reads; fault_point takes them as points that may fault (FAULT_KERNEL, on;
+  --no-fault-kernel, DFEQUIV_NO_FAULT_KERNEL=1 for the comparisons). Tests: P_fx17_fp_reads, P_fx17_fault_kernel (not
+  runnable: the Emu raises no #GP). (Unit fx18, the integrator's ruling on unit aud19a's P_aud19a_fault_cpuid: cpuid
+  and rdtsc fault at CPL 3 by the system's setting, CPUID faulting and CR4.TSD, as ins_may_end already took cpuid, so
+  FAULT_KERNEL's list holds them, fault_kernel: fault_point and fp_read_why take them as points that may fault, a
+  callee's cpuid reading the flags and the x87 status it is handed. FAULT_CPUID, on, free in the count;
+  --no-fault-cpuid, DFEQUIV_NO_FAULT_CPUID=1 for the comparisons. Test: P_aud19a_fault_cpuid, run since, fx18_pins.)
+- Smaller points (aud18a's): fs_slot's span check has a case (X_fs_slot_wrap: eight pushes wrap onto the entry st0's
+  register); fp_read_why's and fp_idiom's MMX reads are X87_FORMS' (an MMX instruction refused in the function proved,
+  a read in a callee); SEH_SCOPE off (below); FIP by the paired instruction (decision 185, "The x87 status"); the
+  harness's usage lists every switch; N0_fxsave_keeps_control with the table and FAULT_ESP off is refused by
+  DEAD_STALE, rightly (its callee's dead frame keeps the frame's address where fxsave does not write: an expected
+  failure there). Tests for fx17's own mutants: X_fip_pair_block, X0_fs_dirty_control, Y_chain_ctrl_mem.
+
+Code outside a read-only executable section (CODE_RO; 2026-12-31, unit fx13, after unit aud16b's point and aud16a)
+------------------------------------------------------------------------------------------------------------------
+Neither image is marked NX_COMPAT, so under Windows' default DEP setting (OptIn) every writable section executes, and
+decision 168's backing check (tools/progress.py: no executable section is writable) covers only sections marked
+executable: unit aud16a's G_data_selfmod_pop puts G_selfmod_pop's callee in .data, its `ret 4` patched to `ret 8` as it
+runs, every walk reading 4. The integrator's ruling (conservative): every walk and decoder refuses an address outside a
+section that is executable and not writable, in either image (code_ok: Func's decoding, decode_checked, so pop_walk,
+entry_fate, seh_fs_free, the cookie idiom's check-function head, is_eh_stub, and saved_kept before relocsafe's walk;
+relocsafe.py and offsetmatch.py: unit rs9). .bss is writable (an image read there returns no file bytes): refused by the
+same rule. A C++ EH stub's FuncInfo and unwind map must lie in a section that is not writable (data_ro).
+DFEQUIV_NO_CODE_RO=1 or --no-code-ro turn it off. Tests: FX13_DATA (G_data_selfmod_pop, refused; an expected failure with
+--no-code-ro), CODE_RO_COST (its control, the callee in .data), P_code_ro.
+
+The direction flag (DF; 2026-12-29, unit fx2, round 11)
+--------------------------------------------------------
+Exec models no instruction that writes DF (std, cld and popfd are Unsupported) and of the string instructions only
+rep movsb/movsd and rep stosb/stosd, each a rep node of esi, edi, ecx (and eax) compared as an effect against a rep
+node only. So within a proof DF never changes; it is the same on both sides at the entry (the same caller) and
+after a call (the same callee results), and two equal rep nodes do the same whichever way it points: no string
+instruction is matched against other code, the one case where DF would need modelling. The images (every
+function scanned, unit fx2): std in one function of the original (the CRT's memmove) and in three of ours, cld in
+three and five, pushfd/popfd in two and four (CPUID checks), none proved. DF's direction is used by NOCAP alone:
+nc_rep takes the cells a rep reads and writes as upwards from esi and edi, by the ABI's DF clear at every call and
+ret, an existing assumption NOCAP's section lists. Nothing changed.
+Accepted (the maintainer, decision 157, 2026-12-30): DF is clear at every call and at every ret, the ABI's rule,
+both halves: at a call (a callee starts with DF clear: _oe_flow's state at a callee's entry, kc's "df" 0) and at a
+ret (after a call returns DF is clear, also when the callee is code the check cannot read: an import, a call through
+a pointer; NOCAP's nc_rep after any call). Where the callee's code is read the half is checked, not assumed:
+_oe_flow keeps DF clear across a call because the callee's own analysis refuses a ret, a call or a tail jump with DF
+set or not known (unit fx5's N_std_ret, N_std_call; unit aud7a's pins N_std_callee_ret, N_std_tail), and it refuses
+a call it cannot read. It is in the list of "Proof discipline and assumptions".
 
 Incoming-argument cells: the 2026-12-04 rules and their audit
 ----------------------------------------------------------------
@@ -503,6 +2586,162 @@ local, or an indexed [esp+r*k+c] access, reaches neither the cookie cell nor an 
 argument: two synthetic pairs that break this are PROVEN, with these rules and, with a call
 in place of the store, without them); the caller leaks no address of its outgoing arguments
 (so `*p = x` through an argument's VALUE is not a store to an argument cell).
+
+A callee's reads through its arguments (ARGREADS; 2026-12-29, unit dfs1; --no-argreads or DFEQUIV_NO_ARGREADS=1 switch it off)
+---------------------------------------------------------------------------------------------------------------------------------
+Its premise, that a callee reads and writes only its own stack arguments (the cells it reads through esp above its
+entry esp are its arguments, the caller's outgoing area), is tools/relocsafe.py's written assumption (its
+docstring's "Assumptions": "a callee reads and writes only its own stack arguments, [esp, esp + n) at the call, n
+from its code"), which the counting check rests on already and the maintainer has accepted; ARGREADS adds none
+(unit fx6, after unit aud7a's point).
+In a callee's analysis (NOCAP) a value loaded through a frame-derived address that is no plain cell of
+its own frame was never clean (aud3 A: it may be a function of the address). Most such loads read the
+caller's locals through a pointer the caller passed: NuVecInvMtxRotate(&out, &in, m) reads in's three
+floats, and stores what it computes from them into out; under IMPLICIT, BoxGeom::SqrDistance then
+branches on out (0x59f545) and calls VuVec::operator* under the branch: lost (round 9, Part 2). Such a
+load reads one cell of the caller's frame, as it was at the call when nothing has stored there since;
+it holds a frame-derived value exactly when that cell does, which the caller's tc says. So:
+  * The read (Exec.nc_argread): a load at an argument's entry value plus a constant (nc_argptr: in the
+    entry block, which no edge enters; with ARGVALS in any block, see "Argument values in a callee") is
+    taken as clean and recorded, (source, offset, width), in the summary's fourth part, while
+    nc_argread_ok: the analysis runs with argreads (part of nocap_callee's key), nothing frame-derived has been stored into an argument's object yet (writes empty; a clean
+    store leaves the cell clean), and no byte of the callee's own incoming-argument area is tainted but
+    those its caller gave (nc_own_args_given: a pointer into the caller's outgoing area points at them).
+  * The caller (Exec.nc_reads, at the call, before the callee's results are applied): each read's
+    pointer is resolved as a write's is (nc_argval: the register, or the last whole store over the
+    argument cell); the cell read must be a plain cell of the caller's frame, on esp's base, at or above
+    esp (below lies the callee's own frame, its pushes and locals), outside tc (nc_read_cell); or, in a
+    callee's analysis while nc_argread_ok, at an entry value of its own argument plus a constant: a read
+    of its own, which its caller checks. A tail jump passes the target's reads on so when the target's
+    arguments are still the jumping function's entry values (nc_same_arg, as for its writes). When a
+    read fails, the callee is analysed again without argreads, so ARGREADS moves a verdict only by taking
+    such reads as clean. That summary is not --no-argreads's: the callee's own nc_reads still checks its
+    nested callees' reads of its own frame cells, which may count as clean (unit aud4a's
+    F0_fallback_nested_control: KFB's read through its argument is refused, and its analysis without
+    argreads still takes KR's read of KFB's own local as clean; with --no-argreads it is not); sound, as
+    those reads are checked as any nested read is.
+  * Why that is sound: between the call and the read nothing can have put a frame-derived value into
+    the cell: not a store into an argument's object (it would be in writes), not one into the callee's
+    own frame (below the caller's esp: refused; its incoming-argument area: nc_own_args_given), not one
+    through an argument's pointer into the callee's view of the frame (writes is not empty: refused; and
+    a nested callee's read of such a cell fails nc_read_cell, the cell being deep: unit aud4a's W and
+    R_nested_own_view, see "The callee's own view of the frame"; before unit nc2 the argument named
+    nc_own_args_given, which sees tc only), not one
+    through any other frame-derived address (an escape: the analysis fails), not one through a clean
+    pointer (the object model: it reaches no frame), not a nested callee's (its writes are the callee's,
+    its argument bytes enter the callee's tc); and at the call the caller's tc says whether the cell
+    holds one. The value read is that cell's content, not a function of the address beyond which cell
+    it is (a table indexed by the address's bits is no argument value plus a constant).
+  * Tests: dfequiv_nocap_test.py's R cases, each a callee that stores &L in a global through such a
+    read, one per check (R_read_tainted_cell, R_read_below_esp, R_read_after_write, R_read_own_arg,
+    R_nested_after_write, R_tail_after_write); --mutants takes each check out, and its case is then
+    PROVEN. The controls R0_nested_control and R0_tail_control (a clean cell read through a nested call
+    and a tail jump) and X0_control prove with ARGREADS only. --selftest-nocap: "K0: pointer = the
+    call's ecx" proves with it (K0 returns L's value). BoxGeom::SqrDistance (0x59f4d0) is PROVEN with
+    IMPLICIT and ARGREADS, UNPROVEN with --no-argreads. Measured (docs/matching.md, round 11):
+    progress.py 6537 -> 6538 of 6808, SqrDistance gained, nothing else moved.
+
+Argument values in a callee (ARGVALS; 2026-12-29, unit wb1; --no-argvals or DFEQUIV_NO_ARGVALS=1 switch it off)
+-------------------------------------------------------------------------------------------------------------------
+The maintainer decided (2026-12-29) to win back the two functions IMPLICIT stopped counting, soundly. Before, a
+callee's analysis knew an argument's value in its entry block only, and only while that block still held it
+(nc_argptr with entry_once: in(0, r), or a load of an own argument cell at version 0). Among the callees of
+LevelManager::FindFinalBossPositions (0x4778c0) given &local, 0x4a24a0 reloads its third argument after a call and
+stores through it in later blocks, 0x570740 loads through its second argument in its fourth block, and 0x4a2070
+loads through its first after a null test of it (see "Null tests of an argument"). Each "may keep", so the branch
+on 0x4a24a0's result is on a frame-derived value, and IMPLICIT makes the two loops under it a region (unit aud4a's
+analysis). aud4a's other way, an IMPLICIT that taints only where a branch's outcomes merge, does not win it back
+soundly: the second loop's own exit (0x477a5c) tests a counter reloaded from the frame after the escape. The rule:
+  * Facts (nocap_solve's nc facts, in a callee's analysis only): av, the argument (source) and constant each
+    register holds on EVERY path to the block (MUST: the meet keeps what all predecessors agree on); ak, the bytes
+    of the callee's own incoming-argument area, [esp0 + 4, ...), a store may have written on SOME path (MAY;
+    NC_TOP: every byte); aw, a frame-derived value stored into an argument's object on some path; cwb, a store of
+    any value into an argument's object on some path. At the entry av has every register's own entry value and
+    ak is empty.
+  * nc_argptr in a callee is Exec.nc_argsrc: a register av names at the block's entry (in(B, r)), or a 4-byte load
+    of an aligned own argument cell [esp0 + 4 + k] none of whose bytes is in ak (Exec.nc_argload, argld): the value
+    the caller left there. What follows from it is as before: a store through it is into that argument's object
+    (writes, which the caller maps), a load through it is ARGREADS's read. entry_once no longer guards it: a loop
+    that enters block 0 meets its values with the entry's (dfs1's I_entry_loop is refused by the meet).
+  * What a store may write of ak (Exec.nc_akill): a plain cell of the own area, its bytes; an aligned cell A + o
+    that may reach esp0 + 4 (o + w > d, since A <= esp0 - d), an indexed frame store, a rep string through a
+    frame-derived pointer other than a plain cell's with a known count: every byte. A nested callee: its stores into
+    argument objects that land in this frame (cw, below) and its writes of its own incoming-argument area (aa, any
+    value, the summary's eighth part, taken from its code: its ak at its returns), mapped onto this frame from esp
+    up; a call that is not analysed (nothing frame-derived reaches it): every byte; a tail-called target's aa is
+    this function's. A store through a clean pointer reaches no frame (the object model).
+  * cw, the summary's fifth part: every store into an argument's object, any value, (source, offset, width). The
+    caller checks it (Exec.nc_argvals_call): it resolves each pointer as it does a write's (nc_argval). A clean one
+    reaches no frame. A plain cell of the caller's frame must lie at or above its esp (nc_write_target_ok: below
+    lies the callee's own frame), must not overlap a cell of rel (below; on another base than esp's at all: the
+    distance is not known), nor, when the caller is itself a callee being analysed, its own return address cell
+    (nc_ret_hit, unit fx4), and kills the caller's own ak bytes it covers. (A rep string's store is recorded with its
+    length; cw is recorded with --no-argvals too since unit fx4, see the store rule in "Callees that keep no copy of
+    the frame's address".) One through the caller's own argument
+    is the caller's cw. Any other pointer (not known, or frame-derived but no plain cell): "may keep".
+  * rel, the summary's sixth part: an own argument cell reloaded as intact after a store into an argument's
+    object (cwb) and used as the argument's value (nc_argsrc's use). ak does not see a store through an argument's
+    pointer (where it lands is the caller's to know): the caller refuses one in cw over a cell of rel, and a cell
+    of rel where a store through its own argument may land, at or above its esp0 + 4 (on an aligned base A, past
+    A + d), which no caller of its checks against it.
+  * A nested callee's arguments (nc_argval): a store through an argument's pointer lands at or above esp0 + 4 (the
+    caller checks every target in cw, above), so it does not void a cell this callee pushed below that
+    (Exec.nc_below_own_args).
+  * ARGREADS's reads may now be in any block: nc_argread_ok asks too that no frame-derived value has been stored
+    into an argument's object on any path to the block (aw).
+  * Why it is sound. av: by induction on the paths, the meet keeps only what holds on every predecessor. A reload:
+    the cell held the argument's entry value at the entry (the caller's push), and a store over it since is one
+    of: this callee's at a frame address (plain, aligned, indexed, rep: ak); a nested callee's through its own esp
+    (its aa, from its code, or every byte when it is not analysed); a call's push of its return address and the
+    nested callee's own frame (its pushes and locals), which lie below the esp of the call, so below the entry esp,
+    as a call with esp above the entry esp (or not known) is refused (Exec.nc_call; until unit fx4 it was not:
+    unit aud5a's V_call_above_entry put the return address on arg0's cell, which Exec.i_call stores nothing for, and
+    V_nested_local_above_entry the nested callee's push of its local, which no summary part holds, and both
+    reloads were taken as the argument); a store through a pointer, which is a clean
+    one (no frame: the object model), an argument's (in cw: the caller checks it against rel; a nested callee's
+    mapped as its writes are), or another frame-derived one (an escape: the analysis fails). None of these lands
+    on a return address cell of this callee or of its callers (unit fx5, after unit aud6a's C_nested_arg_area_ret:
+    aa only killed ak, and a nested callee's write of its [esp+4], this callee's return address cell, was not
+    checked; the nested callee's analysis or own_esp_check is now given the cells, OE_CHAIN). So the rule assumes
+    nothing new: the object model of clean pointers is the existing assumption, and it does not lean on the
+    assumption that calls leave the incoming-argument cells alone (what a nested callee writes there comes from
+    its code). A cell pushed for a nested callee: only this callee's own stores reach it between the push and the
+    call (a call is a barrier of nc_argval), and a store through an argument's pointer does not, as its caller
+    makes sure.
+  * Tests (dfequiv_nocap_test.py): the controls V0_reload_control (a reload after a call), V0_block_control (a
+    store through an argument in a later block), V0_below_control (a store through an argument after the pushes
+    of a nested call) prove with ARGVALS only. Each counterexample stores &L in the global through a value the
+    rule must not take as the argument's: V_own_store_reload and V_indexed_store_reload (the cell overwritten by a
+    plain and an indexed store), V_loop_step and V_join_two_args (the meet), V_read_after_write_block (aw),
+    V_reload_after_ptr_store (rel), V_ptr_own_arg_nested (a nested argument cell in the own area),
+    V_ptr_below_esp_push and V_ptr_masked_below_push (a store through the caller's pointer below its esp, plain
+    and masked), V_rep_reload and V_rep_nested_reload (a rep string of unknown count), V_nested_writes_arg_cell
+    and V_tail_writes_arg_cell (aa); --mutants takes each check out in turn, and its case is then PROVEN.
+  * Measured: see "Null tests of an argument".
+
+Null tests of an argument (NONNULL; 2026-12-29, unit wb1; --no-nonnull or DFEQUIV_NO_NONNULL=1 switch it off)
+---------------------------------------------------------------------------------------------------------------
+A callee given a frame address fails on any branch on it ("a branch on a frame-derived value"), a null test too:
+0x4a2070's `test ecx, ecx; je`, its first argument &local in FindFinalBossPositions. When the caller passes a plain
+frame address, the outcome is not a function of the address: by the object model (a clean value, 0 among them, is
+never a frame address) the pointer is never 0.
+  * The rule (Exec.nc_nonnull, at a block's jcc on flags that are not clean): `je`/`jne` on the flags of a 4-byte
+    `test p, p` or `cmp p, 0`, p an argument's entry value (nc_argptr, offset 0), is no branch on a frame-derived
+    value; the argument joins nulls, the summary's seventh part. Any other condition (a sign test, a test against
+    another value, the argument plus a constant) fails as before.
+  * The caller (Exec.nc_argvals_call): each argument in nulls must be a plain frame address there; or, in a
+    callee's analysis, its own argument's entry value, passed up to its caller; else "may keep". A tail jump
+    passes the target's nulls on when its arguments are still the jumping function's entry values (nc_same_arg).
+  * Why it is sound: the branch goes the same way on every run (a frame address, never 0), so neither arm carries
+    a bit of the address; both arms are analysed as before. The object model is the existing assumption (unit
+    aud4a's H0_const_ptr is its category).
+  * Tests: N0_nonnull_control (with ARGVALS) and N0_nested_control prove with NONNULL only. N_masked_arg,
+    N_masked_nested and N_masked_tail pass &L & (1 << b) for every bit b to a callee that ORs 1 << b into the
+    global when its argument is not 0 (directly, through a nested callee, through a tail jump), which rebuilds &L;
+    N_test_mask tests the argument against the mask (`test p, m`). --mutants: each check taken out.
+  * Measured (progress.py --no-write, docs/matching.md round 12, both rules): 6538 -> 6539 of 6808,
+    LevelManager::FindFinalBossPositions (0x4778c0) gained, the relocsafe and fragment lists otherwise
+    identical. With --no-argvals or --no-nonnull it stays UNPROVEN.
 
 SSE single-precision float code and fs: operands (2026-12-05, corrected after the audit)
 ------------------------------------------------------------------------------------------------
@@ -534,11 +2773,45 @@ Modelled (Exec.sse; each xmm register is four 32-bit lanes, as the 16-byte moves
     after a call with no write since (what the callee left in it) is UNPROVEN: paired callees
     matched by name may leave different contents.
   * ASSUMED: MXCSR (rounding, denormal and exception masks) is the same on both sides; .rdata
-    constants are immutable.
+    constants are immutable. The exceptions are not assumed masked (below).
+  * SSE ordering (2026-12-29, unit dfs1; the maintainer's decision: the SSE exceptions are NOT assumed
+    masked, as relocsafe makes SSE code a barrier). Lane values are pure nodes, so within a block the
+    model accepted SSE instructions exchanged with each other or moved past a store, a call or a load;
+    with an exception unmasked, one of them may trap (#XM), and in another order the trap comes
+    elsewhere, after other stores, or from the other instruction. Every modelled SSE instruction that
+    may raise a SIMD floating-point exception (SSE_RAISES) now adds an effect, ssex(mnemonic, k; its
+    results), k its rank in the block (Exec.sse_mark): conflict() orders it against every other effect
+    (stores, an incoming-argument cell's included, calls, rep strings, tail jumps, the other markers),
+    and every later load of the block holds it in its version (Exec.version), so a load moved across
+    it differs. Its results are a function of its operands, so equal markers mean the same operation on
+    the same values, hence the same exception condition under the same MXCSR (assumed above). Which
+    instructions raise, by the "SIMD Floating-Point Exceptions" section of each in Intel's SDM: add,
+    sub, mul, div, sqrt, min, max (ps, ss), the cmpXX compares, comiss, ucomiss, cvtsi2ss, cvtss2si
+    and cvttss2si; none: rcp and rsqrt (ps, ss), the moves (movaps, movups, movss), shufps, unpcklps,
+    unpckhps, movhlps, movlhps and the bit operations (andps, andnps, orps, xorps, pand, pandn, por,
+    pxor), which stay free to move. A memory operand's fault is a memory fault, as for any load (the
+    existing assumption that effects before a faulting access are not ordered against it), and
+    movaps's alignment fault is al16's. A constant-pool load (sconstmem, fconstmem: a value, never
+    faulting) is not ordered. The x87 instructions stay pure values: their exceptions are masked
+    (relocsafe's stated premise, decisions.md). In a callee's analysis a marker is observed like any
+    other effect (observable_inputs: its operands' registers count as read; a trap is observable).
+    When the effects differ, cmp_effects proposes pairs from the markers last, and not in its first
+    pass: their kids hold loads whose versions name every store before them, and a positional compare
+    of those proposed unrelated pairs first (a wrong slot pair learned in LegoPickupScreen::Process,
+    an exact function, so --exact-aligned proved 293 of 315 instead of 294); which pair is proposed is
+    all that changes (a learned pair is verified in the frozen pass as any other).
+    chk2's measurement (a marker per SSE instruction, stores and calls) moved no proof; with the loads
+    too, progress.py's list is the same (docs/matching.md, round 11). Tests: --selftest-sse's ordering cases (addss and mulss
+    exchanged, addss past a store and past a load, sqrtss, cmpltps and cvttss2si past a store: UNPROVEN,
+    each PROVEN without the markers; maxss, minss, comiss and ucomiss past a store, each PROVEN with its
+    mnemonic taken out of SSE_RAISES (unit fx2: no case needed them before); andps and orps exchanged,
+    shufps and rcpss past a store, addss and a load in place: PROVEN).
 fs: operands (SEH):
   * ASSUMED: only `fs:[0]` (displacement 0, no base, no index) is the SEH chain and a separate address
-    space (FSB). Any other fs: operand (fs:[0x18] is the TEB's own linear address, which ordinary
-    stores can alias) and any other segment are UNPROVEN. The game uses fs:[0] only.
+    space (FSB). Any other fs: operand (fs:[0x18] is the TEB's own linear address, through which ordinary
+    stores reach the TIB) and any other segment are UNPROVEN. The game uses fs:[0] only. (Unit fx9: what
+    makes fs:[0] separate is the maintainer's decision 162, "Proof discipline and assumptions": no flat
+    pointer reaches the TIB unless it was read from fs:[0x18], which Exec refuses.)
   * Loads are versioned like any load (the stores since the last call that may alias, so the barrier
     of every call); a store is an effect ordered against every call, rep string and other fs:[0] store;
     it may be exchanged with ordinary stores (never aliasing, also not under an escaped frame; may_alias).
@@ -566,8 +2839,12 @@ fs: operands (SEH):
     parent (`mov [esp+N], state`) and are compared as such. A function whose funclet differs in code
     (ours calls a two-argument delete where the original calls a one-argument one, a tail jump for a
     call) is UNPROVEN: reccmp does not compare funclets.
-  * Not modelled (UNPROVEN): a fault, other than the existing assumption that the effects before a
-    faulting access are not ordered against it, entering the handler at a point other than a call.
+  * A fault entering a handler at a point other than a call was listed here as not modelled (UNPROVEN); nothing
+    refused it (unit aud16a's G_de_seh_self, G_de_ctx_dead). Since unit fx13: a handler the code read installs must be
+    a C++ EH stub with no try blocks ("Handlers the code installs"), and at a point that may fault the two sides agree
+    on what a handler outside the code read is handed ("Faults handled outside the code read", decision 172); a
+    memory access's own fault stays the existing assumption (the effects before a faulting access are not ordered
+    against it).
   * --selftest-sse / --selftest-fs: synthetic sequences inserted on both sides of exact functions
     (controls PROVEN, every mutant UNPROVEN) and one-byte mutants of the SSE / fs: functions that
     prove, including the EH data (funclet instructions, FuncInfo fields, the stub's jump target).
@@ -614,6 +2891,43 @@ MISSED_SIZES = [True]  # False: no size for the functions Ghidra missed (--no-mi
 COOKIE = [True]  # False: every `xor r, esp` is an escape (--no-cookie; the rule before 2026-12-04)
 IMGRULE = [False]  # the constant-address rule of may_alias for every function (check's third attempt)
 PREESC = [True]  # False: --no-preesc (a frame escape anywhere makes every pointer alias the locals, as before 2026-12-15)
+NOCAP = [not __import__("os").environ.get("DFEQUIV_NO_NOCAP")]  # False: --no-nocap, or DFEQUIV_NO_NOCAP=1 in the
+# environment (tools/progress.py runs): the pre-escape rule as of 2026-12-15, creating a frame address is its escape
+IMPLICIT = [not __import__("os").environ.get("DFEQUIV_NO_IMPLICIT")]  # a value defined under a branch on a
+# frame-derived value may be frame-derived until the branches rejoin (both alias rules; see "Control dependence"; on
+# since 2026-12-29, the maintainer's decision); False: --no-implicit, or DFEQUIV_NO_IMPLICIT=1 in the environment
+ARGREADS = [not __import__("os").environ.get("DFEQUIV_NO_ARGREADS")]  # NOCAP: a callee's load through its
+# argument's pointer reads the caller's cell, clean when that is (see "A callee's reads through its arguments", unit
+# dfs1, 2026-12-29); False: --no-argreads, or DFEQUIV_NO_ARGREADS=1 in the environment
+OE_RET = [not __import__("os").environ.get("DFEQUIV_NO_OE_RET")]  # OWN_ESP: its check refuses a callee that may write its
+# own return address cell (unit fx4's F4, see "A callee's own esp"); False: DFEQUIV_NO_OE_RET=1 (for comparisons)
+OE_GUESS = [not __import__("os").environ.get("DFEQUIV_NO_OE_GUESS")]  # (unit fx5, after unit aud6a's N_guessed_pop_ret)
+# a callee analysed as returning (OWN_ESP's check, NOCAP's analysis of a plain frame) may make no call whose pop its
+# callee's code does not show: the depths after a guessed pop, and so whether its ret is at its return address cell,
+# rest on the guess (see "A callee's own esp"); False: DFEQUIV_NO_OE_GUESS=1 (for comparisons)
+OE_CHAIN = [not __import__("os").environ.get("DFEQUIV_NO_OE_CHAIN")]  # (unit fx5, after unit aud6a's
+# C/N_nested_arg_area_ret) a nested callee is checked against its callers' return address cells too, whatever it is
+# given (OWN_ESP's rets, NOCAP's cal["rets"]); False: DFEQUIV_NO_OE_CHAIN=1 (for comparisons)
+# (unit fx6, after unit aud7a's N_dead_frame_stale and N_dead_frame_next_callee) with DEAD_FRAME, an address a callee
+# given nothing leaves in its dead frame (oe_summary's fourth) makes the cells below its caller's esp frame-derived
+# (NOCAP's below) and its call an escape point (own_esp_dead); DFEQUIV_NO_DEAD_STALE=1 or --no-dead-stale turn it off
+# (for comparisons)
+DEAD_STALE = [not __import__("os").environ.get("DFEQUIV_NO_DEAD_STALE")]
+DEAD_FRAME = [not __import__("os").environ.get("DFEQUIV_NO_DEAD_FRAME")]  # (unit fx5, after unit aud6a's
+# AUD6A_ASSUMED) an address of its own frame or arguments a callee given nothing returns in a register or leaves in its
+# argument cells (OE_FLOW's summary) is frame-derived for its caller (NOCAP's nc_call), not its object, dead after its
+# ret; on since it was measured free (2026-12-30); DFEQUIV_NO_DEAD_FRAME=1 or --no-dead-frame turn it off (for
+# comparisons; see "A callee's own esp", "A callee's dead frame")
+OWN_ESP = [not __import__("os").environ.get("DFEQUIV_NO_OWN_ESP")]  # a callee given nothing frame-derived is checked
+# from its code for an address of its caller's frame it builds from its own esp (see "A callee's own esp", unit nc2,
+# 2026-12-29); on since the maintainer's decision of 2026-12-29 (its cost: docs/matching.md, rounds 11 and 12); off,
+# for comparisons: --no-own-esp, or DFEQUIV_NO_OWN_ESP=1
+ARGVALS = [not __import__("os").environ.get("DFEQUIV_NO_ARGVALS")]  # NOCAP: a callee's argument values followed
+# across its blocks and through reloads of its own argument cells (see "Argument values in a callee", unit wb1,
+# 2026-12-29); False: --no-argvals, or DFEQUIV_NO_ARGVALS=1 in the environment (the entry block only, as before)
+NONNULL = [not __import__("os").environ.get("DFEQUIV_NO_NONNULL")]  # NOCAP: a callee's `test p, p; je/jne` on an
+# argument its caller gives as a plain frame address is no branch on a frame-derived value (see "Null tests of an
+# argument", unit wb1, 2026-12-29); False: --no-nonnull, or DFEQUIV_NO_NONNULL=1 in the environment
 ESCAPE_ARGS = [False]  # set per proof: a pointer may reach the incoming-argument cells
 M = 0xFFFFFFFF
 AUDIT = Path("/tmp/claude-1000/-home-chris-Games-BiHeroes/0195b2e3-44fe-469b-9bab-7c5f97f28eb2/"
@@ -648,6 +2962,10 @@ def _node_id(key):
 def mk(op, params=(), kids=()):
     if op in COMM and len(kids) == 2 and kids[0] > kids[1]:
         kids = (kids[1], kids[0])
+    if op == "fxset":  # (unit fx15, FPSTAT: a set of atoms, the sticky flags' union, in one order whatever their own)
+        kids = tuple(sorted(set(kids)))
+    elif op == "fxa" and params[:1] == ("cmp",) and len(kids) == 2 and kids[0] > kids[1]:
+        kids = (kids[1], kids[0])  # (unit fx15: a compare raises the same exceptions whichever operand comes first)
     if op == "fl" and params[0] in FL_COMM and len(kids) == 2 and kids[0] > kids[1]:
         kids = (kids[1], kids[0])
     key = (op, params, tuple(kids))
@@ -782,6 +3100,12 @@ CC_ALIAS = {"z": "e", "nz": "ne", "nge": "l", "ng": "le", "nl": "ge", "nle": "g"
             "nae": "b", "nb": "ae", "na": "be", "nbe": "a", "pe": "p", "po": "np"}
 CC_SWAP = {"e": "e", "ne": "ne", "l": "g", "g": "l", "le": "ge", "ge": "le", "b": "a", "a": "b",
            "be": "ae", "ae": "be"}
+# the status flags, one bit each (flags_read, flags_undef; unit flg1), and the ones a condition code reads
+FL_C, FL_P, FL_A, FL_Z, FL_S, FL_O = 1, 2, 4, 8, 16, 32
+FL_ALL = 63
+CC_FLAGS = {"o": FL_O, "no": FL_O, "b": FL_C, "ae": FL_C, "e": FL_Z, "ne": FL_Z, "be": FL_C | FL_Z, "a": FL_C | FL_Z,
+            "s": FL_S, "ns": FL_S, "p": FL_P, "np": FL_P, "l": FL_S | FL_O, "ge": FL_S | FL_O,
+            "le": FL_Z | FL_S | FL_O, "g": FL_Z | FL_S | FL_O}
 
 
 def cc_of(mnemonic, prefix):
@@ -793,12 +3117,46 @@ def cc_of(mnemonic, prefix):
 _LIBNAMES = []
 
 
+# (unit fx13, after unit aud16a's G_data_selfmod_pop) CODE_RO: an instruction is read only from a section that is
+# executable and not writable, in either image (see "Code outside a read-only executable section"). Neither image is
+# marked NX_COMPAT, so under Windows' default DEP setting (OptIn) a writable section executes too, where decision 168's
+# backing check (no executable section is writable) does not reach. DFEQUIV_NO_CODE_RO=1 or --no-code-ro turn it off
+CODE_RO = [not __import__("os").environ.get("DFEQUIV_NO_CODE_RO")]
+SCN_EXECUTE, SCN_WRITE = 0x20000000, 0x80000000  # IMAGE_SCN_MEM_EXECUTE, IMAGE_SCN_MEM_WRITE
+
+
+def code_ok(image, va, n=1):
+    """(unit fx13, CODE_RO) whether the n bytes at va lie in one section of image that is executable and not writable:
+    the only bytes a walk may read as code (a writable section's may be written as the program runs, which no walk
+    sees; .bss is writable too, and an image read there returns no file bytes). Every decoder asks it of each
+    instruction it reads (Func's decoding, decode_checked, entry_fate, seh_fs_free), and is_eh_stub of a stub."""
+    if not CODE_RO[0]:
+        return True
+    try:
+        sec = image.section(va)
+    except Exception:
+        return False
+    return (sec is not None and len(sec) > 3 and bool(sec[3] & SCN_EXECUTE) and not sec[3] & SCN_WRITE
+            and va + n <= sec[2])
+
+
+def data_ro(image, va, n=1):
+    """(unit fx13) whether the n bytes at va lie in one section of image that is not writable (a C++ EH stub's FuncInfo
+    and unwind map, which the CRT's handler reads as the program runs)."""
+    try:
+        sec = image.section(va)
+    except Exception:
+        return False
+    return sec is not None and len(sec) > 3 and not sec[3] & SCN_WRITE and va + n <= sec[2]
+
+
 def is_eh_stub(image, v):
-    """v is the address of a C++ EH handler stub: `mov eax, imm32 ; jmp rel32` in .text."""
+    """v is the address of a C++ EH handler stub: `mov eax, imm32 ; jmp rel32` in .text (unit fx13: in a section that
+    is executable and not writable, code_ok)."""
     if not 0x401000 <= v < 0x10000000:
         return False
     sec = image.section(v)
-    if sec is None or sec[0] != ".text":
+    if sec is None or sec[0] != ".text" or not code_ok(image, v, 10):
         return False
     try:
         b = bytes(image.read(v, 10))
@@ -837,74 +3195,1416 @@ INDIRECT_INPUTS = ("ecx",)  # assumption: an indirect call is a thiscall/cdecl/s
 # the callee-saved ones are compared at calls too, masked by what the callee observes.
 ARG_REGS = ("ecx", "edx", "eax", "ebx", "esi", "edi", "ebp")
 SIZE_OF = {}  # id(image) -> function(va) -> size
+NEXT_OF = {}  # id(image) -> function(va) -> the next known function start above va, or None (pop_shown's last bound)
 _INPUTS = {}
 _ARGBYTES = {}
 
 
 _STACKPOP = {}
+# A callee's pop as its own code shows it (2026-12-29, unit fx3, after unit aud4b's G_chkstk_known_pop; see "A pop
+# read from a callee"): --no-pop-shown, or DFEQUIV_NO_POP_SHOWN=1, takes the `ret N` read alone again (comparisons).
+POP_SHOWN = [not __import__("os").environ.get("DFEQUIV_NO_POP_SHOWN")]
+_POPSHOWN = {}  # (id(image), target) -> the pop its decoding shows, or None
+# pop_shown through one call whose pop its ret shows (unit cs1; see "A pop read from a callee"): --no-pop-inferred, or
+# DFEQUIV_NO_POP_INFERRED=1, shows no pop of a function with a call whose pop is guessed and wrong at its ret again.
+POP_INFERRED = [not __import__("os").environ.get("DFEQUIV_NO_POP_INFERRED")]
 _ANALYSED = set()  # call_inputs keys whose callee was analysed (its answer is not the fallback)
+
+# Jump tables in callees (2026-12-29, unit jt2; see "Jump tables in callees"): --no-callee-jt, or
+# DFEQUIV_NO_CALLEE_JT=1 in the environment (tools/progress.py runs), switches it off.
+CALLEE_JT = [not __import__("os").environ.get("DFEQUIV_NO_CALLEE_JT")]
+_CALLEE_TABLES = {}  # (id(image), start, size) -> None (every table jump proved) or why one is not
+# The stack checks on every callee (2026-12-29, unit dfs1; see "Stack depths of every callee"): --no-callee-stack,
+# or DFEQUIV_NO_CALLEE_STACK=1 in the environment, checks only the callees decoded through tables (unit jt2's scope).
+CALLEE_STACK = [not __import__("os").environ.get("DFEQUIV_NO_CALLEE_STACK")]
+_CALLEE_STACK = {}  # (id(image), start, size) -> None (jt_stack_check passed) or why it did not
+# The executions after a guessed pop that end before a ret checks it (2026-12-29, unit fx3; see "A call that may not
+# return"): on since the maintainer's decision of 2026-12-29 (accepting its cost); DFEQUIV_NO_GUESS_RETURNS=1 in the
+# environment, or --no-guess-returns, switch the check off (comparisons).
+GUESS_RETURNS = [not __import__("os").environ.get("DFEQUIV_NO_GUESS_RETURNS")]
+# (unit fx8) END_ALIGN: ins_may_end takes an instruction whose memory operand must be aligned (oe_align_fault: movaps
+# and the rest, #GP) as one that may end the execution, which NEVER_ENDS took under "a memory access does not fault";
+# DFEQUIV_NO_END_ALIGN=1 or --no-end-align turn it off (see "A call that may not return")
+END_ALIGN = [not __import__("os").environ.get("DFEQUIV_NO_END_ALIGN")]
+RET_DEPTH = 6  # callee_returns follows the calls nested in a callee this deep (deeper: it may not return)
+_RETURNS = {}  # (id(image), target) -> (None: it returns, or why it may not; None, or the depth a cap answer holds from)
+# Flags at a call, a tail jump and a ret (2026-12-29, unit fx3; see "Flags at a call, a tail jump and a ret"): with
+# FLAGS_CALL a call or a tail jump compares the flags but AF given to a callee that may read them (masked by the
+# original's callee, as mask_calls masks registers; AF: the stated assumption FL_GIVEN), the flags after a call are
+# its result (cfl) and `xor r, r` and `sub r, r` make the same flags; with FLAGS_RET (FLAGS_CALL with it) the flags
+# at a ret but AF are compared too. Both on since the maintainer's decision of 2026-12-29; off, for comparisons:
+# DFEQUIV_NO_FLAGS_CALL=1 (--no-flags-call, both off) and DFEQUIV_NO_FLAGS_RET=1 (--no-flags-ret).
+FLAGS_RET = [not (__import__("os").environ.get("DFEQUIV_NO_FLAGS_RET") or __import__("os").environ.get("DFEQUIV_NO_FLAGS_CALL"))]
+FLAGS_CALL = [not __import__("os").environ.get("DFEQUIV_NO_FLAGS_CALL")]
+FL_RET = FL_ALL & ~FL_A  # the flags a caller may read as a callee's result: all but AF (see "Flags at a call, ...")
+# (unit fx4, after unit aud5b) FLAGS_LEFT: a read of the flags a callee left needs a callee whose flags at its ret are
+# shown equal: FLAGS_SHOWN, the original's functions reccmp finds exact (Ctx; None: every callee, the synthetic
+# images of the harnesses). Off: it costs one counted function, and tools/relocsafe.py compares the flags at a ret
+# instead (free); DFEQUIV_FLAGS_LEFT=1 (--flags-left) turns it on. See "Flags a callee left".
+FLAGS_LEFT = [bool(__import__("os").environ.get("DFEQUIV_FLAGS_LEFT"))]
+FLAGS_SHOWN = [None]
+# (and the ones check() proves on demand, FLAGS_RET on, no ret or tail jump of theirs handing on flags not shown:
+# FLAGS_PROVEN, original address -> bool; FLAGS_WANT, the callee a refused read wanted; FLAGS_HANDED, the proof in
+# progress handed on flags not shown at a ret or a tail jump)
+FLAGS_PROVEN = {}
+FLAGS_WANT = [False]
+FLAGS_HANDED = [False]
+_FL_DEPTH = [0]
+# the flags a callee may read as its caller gave them: all but AF, by the stated assumption that no callee reads an AF
+# it is given (the maintainer's decision of 2026-12-29; "Flags at a call, a tail jump and a ret", "AF across a call")
+FL_GIVEN = FL_ALL & ~FL_A
+# The callee-saved registers across a call from the callee's code (2026-12-29, unit int1, fx3's G_callee_sets_ebp; see
+# "Callee-saved registers"): with CALLEE_SAVED a direct callee keeps ebx, esi, edi or ebp across the call only where
+# saved_kept shows it from its code; one it may change is a call result (cr), as eax is, with the caller's values its
+# result may come from (observable_inputs' ret deps) as kids. On since the maintainer's decision of 2026-12-30, at a
+# cost of 5 counted functions; DFEQUIV_NO_CALLEE_SAVED=1 or --no-callee-saved turn it off (the stated assumption for
+# every call, as before), for comparisons.
+CALLEE_SAVED = [not __import__("os").environ.get("DFEQUIV_NO_CALLEE_SAVED")]
+# ecx after a call (unit int1): the callee's result with the caller's values it may come from as kids, so a callee
+# that leaves ecx as it got it gives equal nodes only for equal values (observable_inputs observes no ecx at a ret).
+# On; DFEQUIV_NO_CALL_ECX=1 or --no-call-ecx: a fresh result, as before (comparisons).
+CALL_ECX = [not __import__("os").environ.get("DFEQUIV_NO_CALL_ECX")]
+CS_REGS = ("ebx", "esi", "edi", "ebp")
+# (unit fx8, after unit aud10a's N_ebp_callee_ret) CALL_EBP: ebp's depth (Func.depths, jt_stack_check) survives a
+# direct call only where saved_kept shows the callee keeps ebp, from its code (every write of ebp counted, not only
+# one from esp), as Exec's value of it does with CALLEE_SAVED; a call through a pointer keeps it (the stated
+# assumption, saved_kept's). On; DFEQUIV_NO_CALL_EBP=1 or --no-call-ebp turn it off (every call keeps ebp's depth, as
+# before), for comparisons; with CALLEE_SAVED off it is off too (the stated assumption for every call)
+CALL_EBP = [not __import__("os").environ.get("DFEQUIV_NO_CALL_EBP")]
+_RETDEPS = {}  # call_inputs keys -> {register: the entry registers its value at a ret may come from}
+# instructions that end an execution there (a trap, a far transfer): may_end
+END_TRAPS = frozenset(("int", "int1", "int3", "into", "ud2", "ud0", "ud1", "hlt", "bound", "syscall", "sysenter",
+                       "sysexit", "sysret", "iret", "iretd", "retf", "ljmp", "lcall"))
+# instructions known not to end an execution before the next one runs (ins_may_end's allow-list; unit int1, after unit
+# aud5b's R_addsd_raises, R_aam0_faults and R_cli_faults, which a deny list let pass: the SSE2 double forms, `aam 0`'s
+# #DE, a privileged instruction's #GP), under the stated assumptions: a memory access's fault is no end the model
+# sees (an SSE move's alignment fault was taken among them; since unit fx8 ins_may_end takes it, END_ALIGN), and x87
+# exceptions are masked (relocsafe's premise). Not on it, so
+# taken as ending: div, idiv, aam, aad, into, bound, the traps (END_TRAPS), the SSE and SSE2 arithmetic, compares and
+# conversions, ldmxcsr, cpuid (#UD on a CPU without it), popf/popfd (may set TF, a trap after the next instruction),
+# the privileged and I/O instructions, the segment loads, and whatever else is not listed
+NEVER_ENDS = frozenset((
+    "mov", "movzx", "movsx", "lea", "push", "pop", "pushal", "popal", "xchg", "xadd", "cmpxchg", "bswap", "nop",
+    "add", "sub", "adc", "sbb", "and", "or", "xor", "not", "neg", "inc", "dec", "cmp", "test", "imul", "mul",
+    "shl", "sal", "shr", "sar", "rol", "ror", "rcl", "rcr", "shld", "shrd", "bt", "bts", "btr", "btc", "bsf", "bsr",
+    "cdq", "cwde", "cbw", "cwd", "leave", "ret", "jmp", "jecxz", "jcxz", "loop", "loope", "loopne",
+    "cld", "std", "clc", "stc", "cmc", "sahf", "lahf", "pushfd", "pushf",
+    "movsb", "movsw", "movsd", "stosb", "stosw", "stosd", "lodsb", "lodsw", "lodsd", "scasb", "scasw", "scasd",
+    "cmpsb", "cmpsw", "cmpsd",
+    "wait", "emms",
+    # SSE and SSE2 without SIMD floating-point exceptions: moves, logic, shuffles, integer SIMD (MMX too)
+    "movaps", "movups", "movss", "movapd", "movupd", "movlps", "movhps", "movlpd", "movhpd", "movhlps", "movlhps",
+    "movd", "movq", "movdqa", "movdqu", "movmskps", "movmskpd", "pmovmskb", "movntps", "movntq", "movntdq",
+    "andps", "andnps", "orps", "xorps", "andpd", "andnpd", "orpd", "xorpd", "shufps", "shufpd", "unpcklps",
+    "unpckhps", "unpcklpd", "unpckhpd", "pshufd", "pshufw", "pshuflw", "pshufhw", "rcpss", "rcpps", "rsqrtss",
+    "rsqrtps", "cvtdq2pd", "cvtpi2pd", "stmxcsr", "pxor", "pand", "pandn", "por", "paddb", "paddw", "paddd", "paddq",
+    "psubb", "psubw", "psubd", "psubq", "pcmpeqb", "pcmpeqw", "pcmpeqd", "pcmpgtb", "pcmpgtw", "pcmpgtd", "pmaxsw",
+    "pminsw", "pmaxub", "pminub", "pmullw", "pmulhw", "pmuludq", "psllw", "pslld", "psllq", "psrlw", "psrld", "psrlq",
+    "psraw", "psrad", "pextrw", "pinsrw", "punpcklbw", "punpcklwd", "punpckldq", "punpckhbw", "punpckhwd",
+    "punpckhdq", "packsswb", "packssdw", "packuswb", "prefetchnta", "prefetcht0", "prefetcht1", "prefetcht2"))
+STRING_OPS = frozenset(("movsb", "movsw", "movsd", "stosb", "stosw", "stosd", "lodsb", "lodsw", "lodsd", "scasb",
+                        "scasw", "scasd", "cmpsb", "cmpsw", "cmpsd"))
+
+
+def op16(ins):
+    """(unit fx6) ins has an operand-size prefix (0x66): a push or pop of it moves esp by 2, whatever its operand. (Unit
+    fx10: from its bytes, raw_prefixes.)"""
+    return 0x66 in raw_prefixes(ins)
+
+
+# (unit fx10, after unit aud13a's AUD13A_REFUSE) the legacy prefixes (the SDM, vol. 2, 2.1.1) by group: 1 LOCK and REP,
+# 2 the segments and branch hints, 3 the operand size, 4 the address size. Capstone's ins.prefix keeps one byte of each
+# group, the last, and drops one it takes for no part of the instruction: `f0 f3 a5` is `rep movsd` there, with no LOCK,
+# `f0 f3 31 c0` and `f3 31 c0` `xor eax, eax`, `f2 a5` `movsd`, which the CPU repeats. Every reader of a prefix takes
+# them from the bytes (raw_prefixes), and Func refuses an instruction with a prefix its decoding does not show
+# (prefix_hidden)
+PFX_GROUP = {0xF0: 1, 0xF2: 1, 0xF3: 1, 0x26: 2, 0x2E: 2, 0x36: 2, 0x3E: 2, 0x64: 2, 0x65: 2, 0x66: 3, 0x67: 4}
+# (unit fx10) the instructions LOCK may prefix, with a memory destination (the SDM, vol. 2, LOCK: #UD on any other)
+LOCKABLE = frozenset(("add", "adc", "and", "btc", "btr", "bts", "cmpxchg", "cmpxchg8b", "dec", "inc", "neg", "not",
+                      "or", "sbb", "sub", "xor", "xadd", "xchg"))
+
+
+def raw_prefixes(ins):
+    """(unit fx10) the legacy prefix bytes of ins, every one before its opcode, in order, with repeats (PFX_GROUP; a
+    VEX or EVEX prefix, c4, c5 or 62 in 32-bit code, is the opcode's)."""
+    b = bytes(ins.bytes)
+    k = 0
+    while k < len(b) and b[k] in PFX_GROUP:
+        k += 1
+    return tuple(b[:k])
+
+
+# (unit fx11, after unit aud14a's AUD14A_OPEN: `66 e8 rel16`, a 16-bit call, proved as the 32-bit one, and a callee's
+# `f2 eb`, capstone's `bnd jmp`, no branch to Func's decoding) the kinds of instruction the analyses tell apart, read
+# from the opcode bytes after the legacy prefixes (ikind), so that no analysis decides from capstone's mnemonic text
+# whether an instruction is a branch, a call, a ret, a string instruction or a stack operation: a ret ('ret': c3, c2),
+# a far one ('retf': cb, ca; 'iret': cf), a call ('call': e8, ff /2; 'callf': 9a, ff /3), a jump ('jmp': e9, eb,
+# ff /4; 'jmpf': ea, ff /5), a jcc ('jcc': 70-7f, 0f 80-8f), 'jecxz' (e3), a loop ('loop': e0-e2), a string
+# instruction ('string': a4-a7, aa-af; 'io': 6c-6f), the stack operations ('push': 50-57, 68, 6a, ff /6, 06, 0e, 16,
+# 1e, 0f a0, 0f a8; 'pop': 58-5f, 8f /0, 07, 17, 1f, 0f a1, 0f a9; 'pusha', 'popa': 60, 61; 'pushf', 'popf': 9c, 9d;
+# 'enter': c8; 'leave': c9), anything else 'other'. prefix_hidden refuses an instruction whose bytes and capstone's
+# name disagree (kind_why: `bnd jmp`, `notrack jmp` and `repz ret` are of no kind but 'renamed'; `call` for ff /3; a
+# jcc, loop or string instruction named other than its opcode and prefixes say), so a kind read from the name, where
+# one still is, is the bytes' too
+JCC_NAMES = ("jo", "jno", "jb", "jae", "je", "jne", "jbe", "ja", "js", "jns", "jp", "jnp", "jl", "jge", "jle", "jg")
+_IKIND1 = {0xC3: "ret", 0xC2: "ret", 0xCB: "retf", 0xCA: "retf", 0xCF: "iret", 0xE8: "call", 0x9A: "callf",
+           0xE9: "jmp", 0xEB: "jmp", 0xEA: "jmpf", 0xE3: "jecxz", 0xE0: "loop", 0xE1: "loop", 0xE2: "loop",
+           0x68: "push", 0x6A: "push", 0x06: "push", 0x0E: "push", 0x16: "push", 0x1E: "push", 0x07: "pop",
+           0x17: "pop", 0x1F: "pop", 0x60: "pusha", 0x61: "popa", 0x9C: "pushf", 0x9D: "popf", 0xC8: "enter",
+           0xC9: "leave", 0x6C: "io", 0x6D: "io", 0x6E: "io", 0x6F: "io",
+           0xCC: "trap", 0xCD: "trap", 0xCE: "trap", 0xF1: "trap", 0xF4: "trap"}  # (unit fx12: int3, int n, into,
+# int1, hlt; and of two bytes, _IKIND_0F_TRAP: ud2, ud1, ud0, syscall, sysenter, sysexit, sysret; bound, 62 not EVEX)
+_IKIND_0F_TRAP = frozenset((0x0B, 0xB9, 0xFF, 0x05, 0x34, 0x35, 0x07))
+_IKIND1.update({0x50 + r: "push" for r in range(8)})
+_IKIND1.update({0x58 + r: "pop" for r in range(8)})
+_IKIND1.update({0x70 + c: "jcc" for c in range(16)})
+_IKIND1.update({op: "string" for op in (0xA4, 0xA5, 0xA6, 0xA7, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE, 0xAF)})
+_IKIND_FF = {2: "call", 3: "callf", 4: "jmp", 5: "jmpf", 6: "push"}
+_STRING_BASE = {0xA4: "movs", 0xA5: "movs", 0xA6: "cmps", 0xA7: "cmps", 0xAA: "stos", 0xAB: "stos", 0xAC: "lods",
+                0xAD: "lods", 0xAE: "scas", 0xAF: "scas"}
+_LOOP_NAMES = {0xE0: "loopne", 0xE1: "loope", 0xE2: "loop"}
+# capstone's names of the kinds that have one (name_kind); a name not here, of one word, is 'other' (a jcc: JCC_NAMES,
+# a string instruction: STRING_OPS with no xmm operand, under a rep word or none)
+_NKIND = {"ret": "ret", "retf": "retf", "iret": "iret", "iretd": "iret", "call": "call", "lcall": "callf",
+          "jmp": "jmp", "ljmp": "jmpf", "jecxz": "jecxz", "jcxz": "jecxz", "loop": "loop", "loope": "loop",
+          "loopne": "loop", "push": "push", "pop": "pop", "pushal": "pusha", "pushaw": "pusha", "popal": "popa",
+          "popaw": "popa", "pushfd": "pushf", "pushf": "pushf", "popfd": "popf", "popf": "popf", "enter": "enter",
+          "leave": "leave", "insb": "io", "insw": "io", "insd": "io", "outsb": "io", "outsw": "io", "outsd": "io",
+          "xbegin": "xbegin"}  # (unit fx12: xbegin and the traps)
+_NKIND.update({n: "trap" for n in ("int3", "int", "into", "int1", "hlt", "ud2", "ud1", "ud0", "syscall", "sysenter",
+                                   "sysexit", "sysret", "bound")})
+REP_WORDS = frozenset(("rep", "repe", "repz", "repne", "repnz"))
+XFER_KINDS = frozenset(("ret", "retf", "iret", "call", "callf", "jmp", "jmpf", "jcc", "jecxz", "loop", "xbegin"))
+FAR_KINDS = frozenset(("retf", "iret", "callf", "jmpf"))  # (END_TRAPS' far transfers, by their bytes)
+STACK_KINDS = frozenset(("push", "pop", "pusha", "popa", "pushf", "popf", "enter", "leave"))  # (F4's 16-bit check)
+J_KINDS = frozenset(("jmp", "jcc", "jecxz"))  # what a mnemonic starting with "j" was (ljmp starts with an l)
+BRANCH_KINDS = J_KINDS | {"loop"}  # the jumps, jccs, jecxz and loops: what `m.startswith(("j", "loop"))` was
+# (unit fx12, after unit aud15a's G_retf_pop, G_xbegin_pop and N_xbegin_flow: fx11's kinds were right, but a walk
+# that tested for some kinds took any other for an instruction of no kind, so a far return fell through to the `ret 8`
+# behind it and xbegin's fallback was no branch) every kind ikind gives, and for every walk that reads code its dispatch
+# over all of them (kind_table): the action its body takes for an instruction of each kind, or REFUSE, which kdo raises
+# (Unproven) and kact returns for the walk to refuse in its own way (a pop not read, entry_fate's "read"), before the
+# body sees the instruction. A walk's table that does not name every kind fails at import, and so does ikind giving a
+# kind that is not here, so a new kind is a decision in every walk (dfequiv_nocap_test.py's P_kind_dispatch pins it)
+IKINDS = ("ret", "retf", "iret", "call", "callf", "jmp", "jmpf", "jcc", "jecxz", "loop", "xbegin", "trap", "string",
+          "io", "push", "pop", "pusha", "popa", "pushf", "popf", "enter", "leave", "other")
+_IKINDS_SET = frozenset(IKINDS)
+REFUSE = "refuse"
+KIND_WALKS = {}  # walk name -> its KindTable, in the order they are made
+
+
+class KindTable(dict):
+    """(unit fx12) a walk's dispatch: kind -> action (REFUSE: the walk does not model it); .walk is its name."""
+    walk = ""
+
+
+def kind_table(walk, own="", **acts):
+    """(unit fx12) the dispatch of the walk named walk: each kind of own (space-separated) is its own action (the body
+    tests for that kind), and acts maps an action to the kinds (space-separated) the walk takes it for: "other" an
+    instruction its body handles as of no kind (by its operands, regs_access, its name), REFUSE one it does not model.
+    Every kind of IKINDS must be named exactly once (AssertionError otherwise, at import): no default, so a kind added
+    to IKINDS is a decision in every table. Registered in KIND_WALKS."""
+    t = KindTable()
+    t.walk = walk
+    for act, kinds in [(None, own)] + list(acts.items()):
+        for k in kinds.split():
+            if k in t:
+                raise AssertionError(f"kind_table {walk}: {k} named twice")
+            t[k] = k if act is None else act
+    left = [k for k in IKINDS if k not in t]
+    extra = sorted(k for k in t if k not in _IKINDS_SET)
+    if left or extra or walk in KIND_WALKS:
+        raise AssertionError(f"kind_table {walk}: not every kind named once (missing {left}, unknown {extra})"
+                             if left or extra else f"kind_table {walk}: made twice")
+    KIND_WALKS[walk] = t
+    return t
+
+
+def kact(table, ins):
+    """(unit fx12) the action table (a walk's kind_table) takes for ins, by its kind (ikind); REFUSE included."""
+    return table[ikind(ins)]
+
+
+def kdo(table, ins, label="", exc=None):
+    """(unit fx12) kact, raising Unproven (or exc, Exec's Unsupported) where the walk refuses ins's kind."""
+    a = table[ikind(ins)]
+    if a == REFUSE:
+        raise (exc or Unproven)(f"{label}{': ' if label else ''}{table.walk} does not model a {ikind(ins)} "
+                                f"instruction, "
+                       f"`{ins.mnemonic} {ins.op_str}` at {ins.address:#x}")
+    return a
+
+
+# (unit fx12) the kinds whose control flow no walk follows: a far transfer (retf, iret, callf, jmpf: another code
+# segment, an 8-byte or 12-byte pop), xbegin (a branch to its fallback when the transaction aborts) and a trap (int3,
+# int n, into, int1, hlt, ud0-2, syscall, sysenter, sysexit, sysret, bound: the kernel or a handler goes on where it
+# chooses, sysenter's at ntdll's KiFastSystemCallRet, a `ret` there, not behind it; no assumption covers a trap as
+# falling through, unit aud15a's point). Func's decoding refuses each, so no walk over a decoding sees one; the walks
+# that read code outside Func (callee_pop_walk, stack_pop_read, entry_fate) refuse them too
+FAR_FLOW = "retf iret callf jmpf xbegin trap"
+# Each walk's dispatch (unit fx12). own: the kinds its body tests for by name (the action is the kind); other: handled
+# as an instruction of no kind (its operands, regs_access, its mnemonic); refuse: not modelled (kdo raises, or the walk
+# gives its own "not known": a pop not read, entry_fate's "read", never_ends' False). Func's decoding refuses FAR_FLOW,
+# so in a walk over a decoding (Func's methods, the analyses of a callee_func, Exec) the refusal is a backup; the walks
+# that read code outside Func (callee_pop_walk, stack_pop_read, entry_fate) refuse them themselves
+K_FUNC = kind_table("Func", ret="ret", jump="jmp", branch="jcc jecxz loop", refuse=FAR_FLOW,
+                    fall="call string io push pop pusha popa pushf popf enter leave other")
+K_BLOCKS = kind_table("build_blocks", ret="ret", jump="jmp", branch="jcc", unmodelled="jecxz loop", refuse=FAR_FLOW,
+                      fall="call string io push pop pusha popa pushf popf enter leave other")
+K_TABLE = kind_table("find_table", own="jcc", refuse=FAR_FLOW,
+                     other="ret jmp jecxz loop call string io push pop pusha popa pushf popf enter leave other")
+K_ESCAPE = kind_table("find_escape", own="call push pop ret", refuse=FAR_FLOW,
+                      other="leave jmp jcc jecxz loop string io pusha popa pushf popf enter other")
+K_COOKIE = kind_table("cookie_xors", own="call ret jmp jcc jecxz pop popa popf leave", refuse=FAR_FLOW,
+                      other="loop string io push pusha pushf enter other")
+K_DEPTHS = kind_table("Func.depths", own="push pop call ret leave", unmodelled="pusha popa pushf popf enter",
+                      refuse=FAR_FLOW, other="jmp jcc jecxz loop string io other")
+K_FRAMEHI = kind_table("frame_hi", own="ret", refuse=FAR_FLOW,
+                       other="call jmp jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_LIVE = kind_table("liveness", own="call ret", refuse=FAR_FLOW,
+                    other="jmp jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_FLIVE = kind_table("flags_live_in", own="call jcc string", refuse=FAR_FLOW,
+                     other="ret jmp jecxz loop io push pop pusha popa pushf popf enter leave other")
+K_FMASK = kind_table("flags_live_mask", own="call", refuse=FAR_FLOW,
+                     other="ret jmp jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_NEVER = kind_table("never_ends", own="string pop", jump="jmp jcc jecxz", may_end=FAR_FLOW + " call io enter popf",
+                     name="ret loop push pusha popa pushf leave other")
+K_MAYEND = kind_table("ins_may_end", own="call", leaves=FAR_FLOW,
+                      check="ret jmp jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_STACK = kind_table("jt_stack_check", own="push pop call ret leave", unmodelled="pusha popa pushf popf enter",
+                     refuse=FAR_FLOW, other="jmp jcc jecxz loop string io other")
+K_GUESSED = kind_table("guessed_calls", own="call", refuse=FAR_FLOW,
+                       other="ret jmp jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_INFERRED = kind_table("pop_inferred", own="call", refuse=FAR_FLOW,
+                        other="ret jmp jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_SHOWN = kind_table("pop_shown", ret="ret", jump="jmp", refuse=FAR_FLOW,
+                     other="call jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_POPWALK = kind_table("callee_pop_walk", own="push pop call leave", ret="ret", jump="jmp", branch="jcc jecxz loop",
+                       refuse=FAR_FLOW + " pusha popa pushf popf enter io", other="string other")
+K_POPREAD = kind_table("callee_pop_read", ret="ret", jump="jmp", refuse=FAR_FLOW,
+                       other="call jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_SPDEC = kind_table("stack_pop_decoded", own="leave", skip="ret jmp jcc jecxz loop", fall="push call",
+                     refuse=FAR_FLOW + " enter", other="string io pop pusha popa pushf popf other")
+K_SPREAD = kind_table("stack_pop_read", own="push pop call leave", ret="ret", jump="jmp", branch="jcc jecxz loop",
+                      refuse=FAR_FLOW + " pusha popa pushf popf enter io", other="string other")
+K_FATE = kind_table("entry_fate", own="call", ret="ret", jump="jmp", branch="jcc jecxz loop", refuse=FAR_FLOW,
+                    regs="string io push pop pusha popa pushf popf enter leave other")
+K_ARGS = kind_table("args_exact", own="push pop", skip="call ret", refuse=FAR_FLOW,
+                    other="jmp jcc jecxz loop string io pusha popa pushf popf enter leave other")
+K_OBS = kind_table("observable_inputs", own="call push jmp jcc jecxz", refuse=FAR_FLOW,
+                   other="ret loop string io pop pusha popa pushf popf enter leave other")
+K_EXEC = kind_table("Exec.step", own="ret jmp jcc jecxz", handler="call string push pop other",
+                    refuse=FAR_FLOW + " loop io pusha popa pushf popf enter leave")
+K_GUESSESP = kind_table("guess_esp_check", own="push call ret pop",
+                        refuse=FAR_FLOW + " pusha popa pushf popf enter leave",
+                        other="jmp jcc jecxz loop string io other")
+K_EHSTUB = kind_table("preesc_guard", own="push pop", refuse=FAR_FLOW,
+                      other="ret call jmp jcc jecxz loop string io pusha popa pushf popf enter leave other")
+K_KERNEL = kind_table("oe_kernel", own="pop", kernel=FAR_FLOW,
+                      other="ret call jmp jcc jecxz loop string io push pusha popa pushf popf enter leave other")
+K_OEMIN = kind_table("oe_min_depth", own="push pop call leave ret enter", refuse=FAR_FLOW + " jecxz loop",
+                     other="jmp jcc string io pusha popa pushf popf other")
+K_OEFLOW = kind_table("_oe_flow", own="push pop leave string call ret jmp jcc", refuse=FAR_FLOW + " jecxz loop",
+                      other="io pusha popa pushf popf enter other")
+K_F4 = kind_table("_own_esp_check", own="ret call jmp jcc jecxz loop push pop pusha popa pushf popf enter leave",
+                  refuse=FAR_FLOW, other="string io other")
+K_IFLAGS = kind_table("ins_flags", own="string jcc jecxz", refuse=FAR_FLOW,
+                      other="ret call jmp loop io push pop pusha popa pushf popf enter leave other")
+K_FWALK = kind_table("flags_walk", own="call", refuse=FAR_FLOW,
+                     other="ret jmp jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_FKEPT = kind_table("flags_kept", own="call", refuse=FAR_FLOW,
+                     other="ret jmp jcc jecxz loop string io push pop pusha popa pushf popf enter leave other")
+K_SHAPE = kind_table("shape_norm", own="call jmp jcc jecxz loop", refuse=FAR_FLOW,
+                     other="ret string io push pop pusha popa pushf popf enter leave other")
+K_PAIRS = kind_table("pair_shapes", own="jmp jcc jecxz", refuse=FAR_FLOW,
+                     other="ret call loop string io push pop pusha popa pushf popf enter leave other")
+K_FORMS = kind_table("oe_form_why", own="string", refuse=FAR_FLOW,
+                     other="ret call jmp jcc jecxz loop io push pop pusha popa pushf popf enter leave other")
+K_LAYOUT = kind_table("layout_shapes", own="jmp jcc jecxz", refuse=FAR_FLOW,
+                      other="ret call loop string io push pop pusha popa pushf popf enter leave other")
+# (unit fx13, SEH_HANDLER) seh_why's scan over a Func's blocks (FAR_FLOW refused: Func's decoding raises first; a string
+# or I/O store a run of cells through edi; enter, pusha, popa, pushf and popf by their esp write: not known) and seh_fs_free's
+# walk (FAR_FLOW ends a path, as the walks that ask it refuse there)
+K_SEH = kind_table("seh_why", own="push pop call leave", run="string io", refuse=FAR_FLOW,
+                   other="ret jmp jcc jecxz loop pusha popa pushf popf enter other")
+K_EFF = kind_table("ins_eff", own="string", refuse=FAR_FLOW + " io",  # (unit fx14, EFFECTS)
+                   other="ret call jmp jcc jecxz loop push pop pusha popa pushf popf enter leave other")
+# (unit fx17) fp_read_why's: a call, a ret and a jump its own; a far transfer, a trap and I/O (#GP in user mode) hand
+# the state to code outside the code read, a read
+K_FPREAD = kind_table("fp_read_why", own="call ret jmp", read=FAR_FLOW + " io",
+                      other="jcc jecxz loop string push pop pusha popa pushf popf enter leave other")
+K_SEHFREE = kind_table("seh_fs_free", end="ret", jump="jmp", branch="jcc jecxz loop", call="call", refuse=FAR_FLOW,
+                       fall="string io push pop pusha popa pushf popf enter leave other")
+
+
+def _iform(ins):
+    """(unit fx11) (ikind, the mnemonic capstone must give or None): for a jcc, a loop or a string instruction the name
+    its opcode and prefixes make (a string instruction's unit from its opcode and 0x66, its rep word from f3 or f2: rep,
+    or repe on cmps and scas, repne). Cached on the instruction."""
+    f = getattr(ins, "_dfe_kind", None)
+    if f is not None:
+        return f
+    b = bytes(ins.bytes)
+    pf = raw_prefixes(ins)
+    k = len(pf)
+    op = b[k] if k < len(b) else None
+    nxt = b[k + 1] if k + 1 < len(b) else None
+    kind, name = "other", None
+    if op == 0x0F:
+        if nxt is not None and 0x80 <= nxt <= 0x8F:
+            kind, name = "jcc", JCC_NAMES[nxt & 15]
+        elif nxt in (0xA0, 0xA8):
+            kind = "push"
+        elif nxt in (0xA1, 0xA9):
+            kind = "pop"
+        elif nxt in _IKIND_0F_TRAP:
+            kind = "trap"
+    elif op == 0x62:
+        kind = "trap" if nxt is not None and nxt >> 6 != 3 else "other"  # (bound, #BR; with ModRM.mod 3 an EVEX prefix)
+    elif op == 0xC7 and nxt == 0xF8:
+        kind = "xbegin"  # (unit fx12, after unit aud15a's G_xbegin_pop: RTM's, a branch to its fallback on an abort)
+    elif op == 0xFF:
+        kind = _IKIND_FF.get((nxt >> 3) & 7, "other") if nxt is not None else "other"
+    elif op == 0x8F:
+        kind = "pop" if nxt is not None and (nxt >> 3) & 7 == 0 else "other"  # (8f /1-7: AMD's XOP, no pop)
+    elif op is not None:
+        kind = _IKIND1.get(op, "other")
+        if kind == "jcc":
+            name = JCC_NAMES[op & 15]
+        elif kind == "loop":
+            name = _LOOP_NAMES[op]
+        elif kind == "string":
+            base = _STRING_BASE[op] + ("b" if op % 2 == 0 else "w" if 0x66 in pf else "d")
+            rep = ("repe" if base[:4] in ("cmps", "scas") else "rep") if 0xF3 in pf else "repne" if 0xF2 in pf else ""
+            name = f"{rep} {base}" if rep else base
+    if kind not in _IKINDS_SET:
+        raise AssertionError(f"ikind: {kind!r} is not in IKINDS (every walk's dispatch must name it: kind_table)")
+    f = (kind, name)
+    try:
+        ins._dfe_kind = f
+    except AttributeError:  # (an object that takes no attribute: computed each time)
+        pass
+    return f
+
+
+def ikind(ins):
+    """(unit fx11) the kind of instruction ins's opcode bytes encode (see JCC_NAMES): the one classifier the analyses ask
+    whether an instruction is a branch, a call, a ret, a string instruction or a stack operation."""
+    return _iform(ins)[0]
+
+
+def rep_string(ins):
+    """(unit fx11) ins is a string instruction with a rep prefix, f3 or f2 (from its bytes): what a mnemonic starting with
+    "rep" was."""
+    return _iform(ins)[0] == "string" and any(p in (0xF2, 0xF3) for p in raw_prefixes(ins))
+
+
+def name_kind(ins):
+    """(unit fx11) the kind capstone's name of ins gives, as the analyses read names before unit fx11: 'renamed' for a
+    name of two words but a rep word on a string instruction or a LOCK (`bnd jmp`, `notrack call`, `repz ret`, `rep
+    insb`: a prefix capstone reads into the name), and for a name starting with j that is no jump, jcc or jecxz."""
+    w = ins.mnemonic.split()
+    if len(w) == 2 and w[0] == "lock":
+        w = w[1:]
+    xmm = any(o.type == 1 and ins.reg_name(o.reg).startswith("xmm") for o in ins.operands)
+    if len(w) == 2 and w[0] in REP_WORDS and w[1] in STRING_OPS and not xmm:
+        return "string"
+    if len(w) != 1:
+        return "renamed"
+    m = w[0]
+    if m in STRING_OPS:
+        return "other" if xmm else "string"  # (movsd and cmpsd with an xmm operand: SSE2's)
+    k = _NKIND.get(m)
+    if k is not None:
+        return k
+    if m in JCC_NAMES:
+        return "jcc"
+    return "renamed" if m[0] == "j" else "other"
+
+
+def kind_why(ins):
+    """(unit fx11) why ins is not the instruction of the kind capstone names, or a transfer the analyses would take for a
+    32-bit near one that is not; None when its bytes and capstone's name agree (ikind and name_kind, and for a jcc, a
+    loop or a string instruction the whole name) and it is no transfer with an operand-size or address-size prefix
+    (0x66: the CPU truncates EIP to 16 bits, a call pushes 2 bytes, a ret pops 2, `jmp word ptr [eax*4 + T]` reads a
+    word of the table; 0x67: a 16-bit address, or cx for a loop or jecxz) nor an indirect call or jump through a memory
+    operand not of 4 bytes."""
+    kind, name = _iform(ins)
+    nk = name_kind(ins)
+    if nk == "renamed":
+        return (f"`{ins.mnemonic} {ins.op_str}`: a prefix capstone reads into the name (its bytes encode "
+                f"{name or kind})")
+    if nk != kind or (name is not None and ins.mnemonic != name):
+        return f"`{ins.mnemonic} {ins.op_str}`: its bytes encode {name or kind}, not what capstone's name says ({nk})"
+    if kind in XFER_KINDS:
+        pf = raw_prefixes(ins)
+        if 0x66 in pf or 0x67 in pf:
+            return f"`{ins.mnemonic} {ins.op_str}`: a 16-bit transfer ({'0x66' if 0x66 in pf else '0x67'})"
+        if kind in ("call", "jmp") and ins.operands and ins.operands[0].type == 3 and ins.operands[0].size != 4:
+            return f"`{ins.mnemonic} {ins.op_str}`: an indirect transfer through a memory operand not of 4 bytes"
+    return None
+
+
+def prefix_hidden(md, ins):
+    """(unit fx10, after unit aud13a's AUD13A_REFUSE and its `lock rep xor eax, eax` proved the same as `xor eax, eax`)
+    why ins has a legacy prefix the analyses do not see, or None. They read the instruction capstone decodes, so a prefix
+    is seen when the decoding shows it: one whose removal (ins decoded at its address + 1 without that byte, so a relative
+    target stays) leaves the same mnemonic and operands (op_str: their registers, sizes and segments) is hidden: a
+    repeat, a LOCK or REP capstone drops (`f0 f3 a5`, `f3 31 c0`, `f2 a5`), a segment on no memory operand or the one it
+    has anyway, a branch hint. The CPU may act on it (a LOCK on any instruction but a lockable write of memory raises
+    #UD; a REP on another instruction is reserved, the SDM: unpredictable). Refused too: two prefixes of one group (the
+    SDM: one of each is useful; more are unpredictable), and a LOCK capstone shows on an instruction LOCKABLE does not
+    list, or with no memory destination. (Unit fx11, after unit aud14a's AUD14A_OPEN) and kind_why's: an instruction
+    whose bytes encode another kind than capstone's name says (a prefix read into the name, `bnd jmp`, `notrack jmp`,
+    `repz ret`, which Func's decoding took for no branch and no ret; `call` for a far call), a transfer with 0x66 or
+    0x67 (the 16-bit forms, whose targets capstone gives untruncated), an indirect one through a memory operand not of 4
+    bytes: with or without a prefix, so Func, entry_fate and the walks of callee_pop_walk and stack_pop_read read every
+    instruction they accept as its bytes say."""
+    pf = raw_prefixes(ins)
+    if not pf:
+        return kind_why(ins)
+    hx = " ".join(f"{p:02x}" for p in pf)
+    groups = [PFX_GROUP[p] for p in pf]
+    if len(set(groups)) != len(groups):
+        return f"`{ins.mnemonic} {ins.op_str}` with prefixes {hx}: two of one group"
+    b = bytes(ins.bytes)
+    for i in range(len(pf)):
+        alt = next(md.disasm(b[:i] + b[i + 1:], ins.address + 1), None)
+        if alt is not None and alt.size == ins.size - 1 and alt.mnemonic == ins.mnemonic and alt.op_str == ins.op_str:
+            return f"`{ins.mnemonic} {ins.op_str}` with prefixes {hx}: {pf[i]:02x} not in capstone's decoding"
+    if 0xF0 in pf:
+        w = ins.mnemonic.split()
+        if not (len(w) == 2 and w[0] == "lock" and w[1] in LOCKABLE and ins.operands and ins.operands[0].type == 3):
+            return f"`{ins.mnemonic} {ins.op_str}`: a LOCK on an instruction that does not take it (#UD)"
+    return kind_why(ins)
+
+
+def never_ends(ins):
+    """ins is known not to end an execution before the next instruction runs (NEVER_ENDS, a setcc, cmovcc or jcc, a
+    rep-prefixed string instruction, an x87 instruction but fxsave and fxrstor), under the assumptions named there.
+    cmpsd with an xmm operand is SSE2's compare, which may raise; movsd's SSE2 move may not. A `mov` or `pop` to a
+    segment register, a `mov` from or to a control or debug register, and a `set*` that is no setcc (setssbsy) are
+    not on it (unit rs1, after unit aud6b's audit: they passed by mnemonic)."""
+    m = ins.mnemonic
+    k = kact(K_NEVER, ins)  # (unit fx11: a string instruction, a jump or jcc from the bytes; fx12: its dispatch)
+    if k == "may_end":
+        return False  # (a far transfer, xbegin, a call, I/O, enter, popf: none is on the list)
+    w = m.split()
+    if len(w) == 2:
+        return k == "string"
+    if m == "cmpsd" and any(o.type == 1 and ins.reg_name(o.reg).startswith("xmm") for o in ins.operands):
+        return False
+    if m == "mov" or k == "pop":
+        # (unit rs1, after unit aud6b's R_aud6_mov_to_ds and R_aud6_mov_from_cr0) not a segment load (#GP on a bad
+        # selector: `pop ds` too) nor a control or debug register's move (#GP at CPL 3): `mov ax, ds` stays on it
+        names = [ins.reg_name(o.reg) if o.type == 1 else "" for o in ins.operands]
+        if (names and names[0] in ("cs", "ds", "es", "fs", "gs", "ss")) or any(n[:2] in ("cr", "dr") for n in names):
+            return False
+    if m.startswith("set"):
+        return m[3:] in CC_FLAGS  # a setcc (unit rs1: CET's setssbsy, R_aud6_setssbsy, #GP at CPL 3, is none)
+    return (m in NEVER_ENDS or m.startswith("cmov") or k == "jump"
+            or (m[0] == "f" and m not in ("fxsave", "fxrstor")))
+
+
+_CPOP = {}  # callee_pop's answers from a decoding with tables, (id(image), target) -> N or None
+JT_SKIP = set()  # --selftest-calleejt only: checks of jt_prove / find_table left out, to show a case needs its check
+
+
+def callee_func(image, target, size, label="callee"):
+    """A callee decoded for its own analyses (observable_inputs, nocap_analyse, callee_pop,
+    stack_pop): Func(image, target, size, label), with its jump tables when CALLEE_JT is on. A
+    table jump that Func.find_table's guess decoded is then PROVED on the callee's own code
+    (jt_single); one that is not raises Unproven, so the callee stays unanalysed, as without the
+    rule. Off: no table is decoded, and an indirect jump makes Func raise, as before. Every callee
+    then passes jt_stack_check (CALLEE_STACK; off: only one with tables), or raises Unproven."""
+    f = Func(image, target, size, label, jtab=CALLEE_JT[0])
+    if not f.jt and CALLEE_STACK[0]:
+        key = (id(image), target, size)
+        why = _CALLEE_STACK.get(key, False)
+        if why is False:
+            _CALLEE_STACK[key] = "recursion: its stack check is being computed"
+            try:
+                jt_stack_check(f)
+                why = None
+            except Unproven as e:
+                why = str(e)
+            except RecursionError:
+                why = "recursion limit"
+            except Exception as e:  # an unmodelled operand: not proved
+                why = f"internal error, {type(e).__name__}: {e}"
+            _CALLEE_STACK[key] = why
+        if why is not None:
+            raise Unproven(f"{label} {target:#x}: its stack depths not proved ({why})")
+    if f.jt:
+        key = (id(image), target, size)
+        why = _CALLEE_TABLES.get(key, False)
+        if why is False:
+            try:
+                jt_single(f)
+                jt_stack_check(f)
+                why = None
+            except Unproven as e:
+                why = str(e)
+            except Exception as e:  # an unmodelled operand: not proved
+                why = f"internal error, {type(e).__name__}: {e}"
+            _CALLEE_TABLES[key] = why
+        if why is not None:
+            raise Unproven(f"{label} {target:#x}: a jump table not proved ({why})")
+    return f
+
+
+# (unit fx5) writes of esp capstone's regs_access does not list: `enter` (a push of ebp, ebp set, esp lowered), which
+# Func.depths, jt_stack_check and oe_min_depth took as leaving esp as it was (N_enter_ret: its ret, taken at the entry
+# esp, popped the ebp it pushed)
+ESP_UNLISTED = frozenset(("enter",))
+
+
+def jt_stack_check(f, ipop=None):
+    """Every callee callee_func decodes passes the stack checks (since 2026-12-29, unit dfs1; before,
+    unit jt2's, only a callee decoded through proved tables did; --no-callee-stack goes back to that):
+    an exact walk of esp over the decoded CFG, with ebp followed for `mov ebp, esp`, `mov esp, ebp`,
+    `leave` and `lea esp, [ebp + k]` (across a call only where saved_kept shows the callee keeps ebp: unit fx8,
+    CALL_EBP), an aligned frame's `and esp, -2^n` modelled, and a call's pop
+    as the analyses take it (callee_pop as Func.depths and Exec.i_call do, stack_pop in an aligned
+    callee as Exec.i_call does; 0 when unknown: the guess these checks test). esp is a depth below a
+    base: the entry esp, or the address an `and esp` made (A = esp & mask, unknown: the depths below
+    A are exact, A against the entry esp is not); ebp the same, or not a known frame address.
+      * esp: every write of esp is one of these, push/pop of 4 bytes or `add/sub esp, imm`; one
+        `and esp` (a second one, with esp already below an A, is not modelled);
+      * join: the depths agree at every join, base and depth (the table's targets included);
+      * fdepth: in a callee without `and esp`, the depth at every block's entry is the one
+        Func.depths gives (what observable_inputs, args_exact, find_escape and nocap_analyse start
+        each block from: Func.depths keeps the first depth it meets and does not follow ebp). An
+        aligned callee is not checked against it: no analysis starts its blocks from Func.depths
+        (observable_inputs and args_exact refuse it, nocap_analyse takes esp and ebp from frame_scan,
+        whose Exec models the same instructions);
+      * ret0: esp equals the entry esp at every ret and tail jump (what callee_pop's and
+        stack_pop_decoded's `ret N` mean; a ret with esp below an A is refused). A pop guessed 0
+        that is not: the depth at the ret is then the real one plus that pop, not 0, under the
+        existing assumption that the callee returns behind its call (so its real depth at a ret
+        is 0) and the existing guess's own argument (pops are not negative: an indirect call is a
+        thiscall, cdecl or stdcall one; a direct callee's `ret N` not read is assumed cdecl and the
+        check at ret catches a wrong guess, as for the functions under proof);
+      * reach: a block with a guessed pop reaches a ret or a tail jump, so ret0 sees the guess;
+      * hidden: no guessed pop is hidden by a restore of esp from ebp. `mov esp, ebp` (`leave`,
+        `lea esp, [ebp + k]`) sets esp from ebp's depth, so a wrong guess made after ebp got its
+        value never reaches ret0, while the depths between the call and the restore are wrong (unit
+        dfs1: jt2's reach let an ebp frame's `call [eax]` followed by a block through). A guess made
+        before `mov ebp, esp` is in ebp's depth too and reaches the ret. In an aligned frame this is
+        the existing rule that no stack effect is guessed there.
+    Raises Unproven (the callee stays unanalysed). JT_SKIP names leave a check out (selftest; "align"
+    takes `and esp` as an unmodelled write of esp, as before 2026-12-29). ipop (pop_inferred only, unit
+    cs1): {instruction index: pop} for a call whose pop is guessed, the pop taken there instead of 0 (still a
+    guess for reach and hidden); fdepth is then not checked (no analysis runs on that decoding)."""
+    X = f.cs.x86
+    skip = JT_SKIP
+    ESP_, EBP_ = X.X86_REG_ESP, X.X86_REG_EBP
+    esp_w = {X.X86_REG_ESP, X.X86_REG_SP, X.X86_REG_SPL}
+    ebp_w = {X.X86_REG_EBP, X.X86_REG_BP, X.X86_REG_BPL}
+    IMM, REG, MEM = X.X86_OP_IMM, X.X86_OP_REG, X.X86_OP_MEM
+    MASKS = {(-(1 << n)) & M for n in range(1, 13)}  # `and esp, -2^n`
+
+    def reg(o, r):
+        return o.type == REG and o.reg == r
+    aligned = bool(f.align)
+    fdep = f.depths() if not aligned else None
+    where = lambda b: f"{f.label} {f.start:#x}: block {b} ({f.insns[f.blocks[b][0]].address:#x})"
+    # block -> (esp, ebp, g): esp = (base, depth): base None (the entry esp) or the index of the `and esp`
+    # that made it, depth the bytes below it; ebp the same or None (not a known frame address); g: a pop
+    # was guessed since ebp got its value (a restore from ebp would hide it)
+    entry, work = {0: ((None, 0), None, False)}, [0]
+    guessed = {}  # blocks with a call whose pop is guessed (0) -> the index of the first
+    while work:
+        b = work.pop()
+        (base, d), e, g = entry[b]
+        if fdep is not None and "fdepth" not in skip and not ipop and (base is not None or fdep[f.blocks[b][0]] != d):
+            raise Unproven(f"{where(b)}: the stack depth at the block's entry is {d}, Func.depths gives "
+                           f"{fdep[f.blocks[b][0]]}")
+        for idx in f.blocks[b]:
+            ins = f.insns[idx]
+            m, ops = ins.mnemonic, ins.operands
+            k = kdo(K_STACK, ins, where(b))  # (unit fx11: the kind from the bytes; fx12: its dispatch)
+            w = ins_eff(ins).wr  # (unit fx14, EFFECTS: the registers it may write, 32-bit names)
+            if k in ("push", "pop"):
+                # (unit fx6: an operand-size prefix, `push word 0`, moves esp by 2, though an immediate's size says 4)
+                if (ops[0].type != IMM and ops[0].size != 4) or (k == "pop" and reg(ops[0], ESP_)) or op16(ins):
+                    if "esp" not in skip:
+                        raise Unproven(f"{where(b)}: an unmodelled stack operation `{m} {ins.op_str}`")
+                d += 4 if k == "push" else -4
+                if k == "pop" and "ebp" in w:
+                    e = None
+            elif m in ("sub", "add") and reg(ops[0], ESP_) and ops[1].type == IMM:
+                d += (ops[1].imm if m == "sub" else -ops[1].imm)
+            elif m == "and" and reg(ops[0], ESP_) and ops[1].type == IMM and "align" not in skip \
+                    and (ops[1].imm & M) in MASKS and base is None:
+                base, d = idx, 0  # esp = A, the frame's aligned base; ebp keeps its depth below the entry esp
+            elif k == "call":
+                t = f.target(ins)
+                if t is not None and seh_gate(f.image, t) is not None:
+                    # (unit fx13, SEH_HANDLER: its pop guessed over a callee that may install a handler that resumes)
+                    raise Unproven(f"{f.label}: a call at {ins.address:#x} to {t:#x}: {seh_gate(f.image, t)}")
+                if t is None:
+                    pop = None
+                else:
+                    pop = stack_pop(f.image, t) if aligned else callee_pop(f.image, t)
+                if pop is None:
+                    guessed.setdefault(b, idx)
+                    g = g or e is not None
+                    pop = (ipop or {}).get(idx)
+                d -= pop or 0
+                if e is not None and not ebp_kept(f.image, t):
+                    e, g = None, False  # (unit fx8, CALL_EBP: a callee not shown to keep ebp leaves it unknown)
+            elif k == "ret":
+                if "ret0" not in skip and (base is not None or d != 0):
+                    raise Unproven(f"{where(b)}: esp at the ret is {d} bytes below "
+                                   + ("the entry esp" if base is None else "the aligned base"))
+            elif m == "mov" and reg(ops[0], EBP_) and reg(ops[1], ESP_):
+                e, g = (base, d), False
+            elif (m == "mov" and reg(ops[0], ESP_) and reg(ops[1], EBP_)) or k == "leave" or (
+                    m == "lea" and reg(ops[0], ESP_) and ops[1].type == MEM and ops[1].mem.base == EBP_
+                    and not ops[1].mem.index and not ops[1].mem.segment):
+                if e is None:
+                    if "esp" not in skip:
+                        raise Unproven(f"{where(b)}: `{m} {ins.op_str}` with ebp not a known frame address")
+                    continue
+                if g and "hidden" not in skip:
+                    raise Unproven(f"{where(b)}: `{m} {ins.op_str}` sets esp from ebp after a call whose pop is "
+                                   f"guessed (a wrong guess would not reach the check at the ret)")
+                if m == "mov":
+                    (base, d) = e
+                elif k == "leave":
+                    (base, d), e, g = (e[0], e[1] - 4), None, False
+                else:
+                    (base, d) = (e[0], e[1] - ops[1].mem.disp)
+            elif m == "lea" and reg(ops[0], ESP_) and ops[1].type == MEM and not ops[1].mem.index \
+                    and not ops[1].mem.segment and ops[1].mem.base == ESP_:
+                d -= ops[1].mem.disp
+            elif "esp" in w or k == "unmodelled":  # (fx12: pusha, popa, pushf, popf, enter: ESP_UNLISTED's too)
+                if "esp" not in skip:
+                    raise Unproven(f"{where(b)}: an unmodelled write of esp `{m} {ins.op_str}`")
+            elif "ebp" in w:
+                e = None
+        if f.kind[b] == "tail" and "ret0" not in skip and (base is not None or d != 0):
+            raise Unproven(f"{where(b)}: esp at the tail jump is {d} bytes below "
+                           + ("the entry esp" if base is None else "the aligned base"))
+        for t in f.succ[b]:
+            if t not in entry:
+                entry[t] = ((base, d), e, g)
+                work.append(t)
+            elif entry[t][0] != (base, d) and "join" not in skip:
+                raise Unproven(f"{where(t)}: the stack depths differ at the join ({entry[t][0][1]} and {d}"
+                               + ("" if entry[t][0][0] == base else ", against different bases") + ")")
+            else:
+                te, tg = entry[t][1], entry[t][2]
+                ne = te if te == e else None
+                ng = (tg or g) and ne is not None
+                if (ne, ng) != (te, tg):
+                    entry[t] = (entry[t][0], ne, ng)
+                    work.append(t)
+    if guessed and "reach" not in skip:
+        back = {b for b, k in enumerate(f.kind) if k in ("ret", "tail")}
+        grow = True
+        while grow:
+            grow = False
+            for b in range(len(f.blocks)):
+                if b not in back and any(t in back for t in f.succ[b]):
+                    back.add(b)
+                    grow = True
+        for b in sorted(set(guessed) - back):
+            raise Unproven(f"{where(b)}: a call whose pop is guessed reaches no ret (the check at the ret "
+                           f"would not see a wrong guess)")
+        lb = guess_may_loop(f, guessed)
+        if lb is not None:
+            raise Unproven(f"{where(lb)}: a loop after a call whose pop is guessed (an execution that stays in it "
+                           f"never reaches the check at the ret)")
+        why = may_end(f, guessed) if GUESS_RETURNS[0] and "returns" not in skip else None
+        if why:
+            raise Unproven(f"{f.label} {f.start:#x}: after a call whose pop is guessed, {why} (an execution that ends "
+                           f"there never reaches the check at the ret; unit fx3)")
+
+
+def guess_may_loop(f, blocks):
+    """A block of f from which an execution may run on forever, among those reachable from blocks (each holding a
+    call whose pop is guessed), or None: the blocks reachable from them hold no cycle, so every execution from the
+    call ends at a ret or a tail jump (Func gives every block without a successor one of the two kinds) or at
+    something that ends it on the way, which may_end refuses (unit fx3, GUESS_RETURNS: a call that may not return,
+    a trap), and the check there sees the guess on the path the execution takes (unit fx2, aud4b's
+    S_reach_untaken_path: a ret reachable from the call along a path the execution does not take checks nothing)."""
+    reach, work = set(), list(blocks)
+    while work:
+        b = work.pop()
+        if b not in reach:
+            reach.add(b)
+            work.extend(f.succ[b])
+    indeg = dict.fromkeys(reach, 0)
+    for b in reach:
+        for t in f.succ[b]:
+            indeg[t] += 1
+    ready = [b for b in reach if not indeg[b]]
+    while ready:
+        b = ready.pop()
+        del indeg[b]
+        for t in f.succ[b]:
+            indeg[t] -= 1
+            if not indeg[t]:
+                ready.append(t)
+    return min(indeg) if indeg else None
+
+
+def guessed_calls(f, aligned):
+    """The blocks of f, the function being proved, holding a call whose pop Exec.i_call guesses 0, each with the index
+    of its first such call: a call through a pointer, or a direct call whose `ret N` callee_pop cannot read (none in an
+    aligned frame, where the pop is the symbol upop instead; unit fx3, the maintainer's decision of 2026-12-29 on unit
+    fx2's S_proved_untaken_path)."""
+    if aligned:
+        return {}
+    out = {}
+    for b, blk in enumerate(f.blocks):
+        for idx in blk:
+            ins = f.insns[idx]
+            if kdo(K_GUESSED, ins, f.label) == "call":  # (unit fx11: from the bytes; fx12: its dispatch)
+                t = f.target(ins)
+                if t is None or callee_pop(f.image, t) is None:
+                    out[b] = idx
+                    break
+    return out
+
+
+def may_end(f, starts, depth=0):
+    """Why an execution of f that runs on from one of starts (block -> the index of an instruction in it: the execution
+    goes on after it) may end before a ret or a tail jump, or None (unit fx3; see "A call that may not return"). f's
+    blocks reachable from starts must hold no cycle (guess_may_loop, checked first), so every path from them ends at a
+    ret or a tail jump; along the way no instruction may end the execution (ins_may_end: a call to a callee not shown to
+    return, a trap, a division, an SSE instruction that may raise), and a tail jump's target must be shown to return
+    (callee_returns: it returns to the caller, or our check at the jump is not reached either)."""
+    region, work, seen = set(), [], set()
+    for b, i in starts.items():
+        # the rest of the block in its own order, not by index: a view's block (the product graph) is a chain whose
+        # indices go down after a `jmp` back (unit aud5b's S_view_noreturn_backjump); i -1: the whole block
+        blk = f.blocks[b]
+        if "ret-order" in JT_SKIP:  # (the --mutants of tools/dfequiv_audit_test.py only: the index order of before)
+            region.update(k for k in blk if k > i)
+        else:
+            region.update(blk[blk.index(i) + 1:] if i in blk else blk)
+        work.extend(f.succ[b])
+    while work:
+        b = work.pop()
+        if b not in seen:
+            seen.add(b)
+            region.update(f.blocks[b])
+            work.extend(f.succ[b])
+    for k in sorted(region):
+        why = ins_may_end(f, f.insns[k], depth)  # (JT_SKIP: the --mutants of tools/dfequiv_audit_test.py only)
+        if why:
+            return f"{f.insns[k].mnemonic} {f.insns[k].op_str} at {f.insns[k].address:#x}: {why}"
+    for b in sorted(seen | set(starts)):
+        if f.kind[b] == "tail" and "ret-tail" not in JT_SKIP:
+            last = f.insns[f.blocks[b][-1]]
+            why = callee_returns(f.image, f.target(last), depth + 1)
+            if why:
+                return f"the tail jump at {last.address:#x}: {why}"
+    return None
+
+
+def ins_may_end(f, ins, depth=0):
+    """Why the instruction ins of f may end the execution before the next instruction runs, or None: a call whose
+    callee is not shown to return (callee_returns; through a pointer: not); a trap or a far transfer (END_TRAPS); a
+    division (#DE, see "A division's fault": not maskable); an SSE instruction that may raise (SSE_RAISES: the
+    exceptions are not assumed masked, see "SSE ordering"); since unit int1 any instruction not known not to
+    (never_ends: an allow-list, NEVER_ENDS; unit aud5b's R_addsd_raises, R_aam0_faults, R_cli_faults passed the deny
+    lists). A memory access's fault is the existing assumption (the
+    effects before a faulting access are not ordered against it, and no handler is entered at a point other than a
+    call); x87 exceptions are masked (relocsafe's premise)."""
+    m, skip = ins.mnemonic, JT_SKIP
+    k = kact(K_MAYEND, ins)  # (unit fx11: the kind from the bytes; fx12: its dispatch)
+    if k == "call":
+        if "ret-call" in skip or (depth and "ret-nested" in skip):
+            return None
+        return callee_returns(f.image, f.target(ins), depth + 1)
+    if (m in END_TRAPS or k == "leaves") and "ret-trap" not in skip:
+        return "it traps or leaves the function"
+    if m in ("div", "idiv") and "ret-div" not in skip:
+        return "a division may fault (#DE)"
+    if m in SSE_RAISES and "ret-sse" not in skip:
+        return "an SSE instruction may raise"
+    if END_ALIGN[0] and oe_align_fault(ins) and "ret-align" not in skip:
+        return "a memory operand that must be aligned (#GP otherwise: unit fx8, END_ALIGN)"
+    if not never_ends(ins) and "ret-safe" not in skip:
+        # (unit int1, after unit aud5b's R_* cases: an allow-list, the deny lists above for their messages)
+        return "it may fault or end the execution (not among the instructions known not to: NEVER_ENDS)"
+    return None
+
+
+def callee_returns(image, target, depth=0):
+    """None when every execution of the function at target, entered by a call, gets back behind the call, as its own
+    code shows (unit fx3; "a call returns behind itself" read narrowly: a call that returns, returns to the
+    instruction after it, and it may also not return): decoded whole (callee_func, at the bounds callee_decoded tries:
+    every path from its entry, its tables proved, its stack checks), its CFG without a cycle (so it ends), and from its
+    entry nothing that may end it (may_end: its calls to callees shown to return the same way, nested at most RET_DEPTH
+    deep, its tail jumps' targets too, no trap, division or SSE instruction that may raise). Its ret is the return
+    behind the call (the existing assumption: a callee returns behind its call when it executes a ret). Else why not.
+    Memoised; a call back into a function being checked (recursion) may not return."""
+    if target is None:
+        return None if "ret-pointer" in JT_SKIP else "a call through a pointer"
+    key = (id(image), target)
+    got = _RETURNS.get(key)
+    if got is not None and (got[1] is None or depth >= got[1]):
+        return got[0]
+    if depth > RET_DEPTH:
+        return f"callees nested deeper than {RET_DEPTH}"
+    _RETURNS[key] = (None if "ret-cycle" in JT_SKIP else f"{target:#x}: a cycle in the call graph", None)
+    f, why = None, "not decoded"
+    size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+    for bound in sorted({size, 0x400}):
+        try:
+            f = callee_func(image, target, bound)
+            break
+        except Unproven as e:
+            why = str(e)
+        except RecursionError:
+            why = "recursion limit"
+    if f is None:
+        out = f"{target:#x}: not decoded ({why})"
+    else:
+        lb = guess_may_loop(f, {0}) if "ret-loop" not in JT_SKIP else None
+        out = f"{target:#x}: a loop (block {lb})" if lb is not None else None
+        if out is None:
+            try:
+                why = may_end(f, {0: -1}, depth)
+            except RecursionError:
+                why = "recursion limit"
+            out = f"{target:#x}: {why}" if why else None
+    _RETURNS[key] = (out, depth if out and "nested deeper than" in out else None)
+    return out
+
+
+def callee_decoded(image, target, label="callee"):
+    """callee_func over the bounds call_inputs tries (Ghidra's extent, then 0x400 bytes), or None."""
+    size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+    for bound in sorted({size, 0x400}):
+        try:
+            return callee_func(image, target, bound, label)
+        except Unproven:
+            continue
+    return None
+
+
+def callee_decoded_far(image, target, label="callee"):
+    """callee_decoded, and when that fails the decoding up to the next known function start (NEXT_OF), as Ghidra's
+    extent may stop short of the function's last block (GUIMaker::DrawBox 0x4ba3a0: its `je` to the epilogue at the
+    extent's end; unit fx3's last bound of pop_shown, which flags_kept takes too since unit int1), or None. Every path
+    from the entry is still decoded and checked as callee_func checks it."""
+    f = callee_decoded(image, target, label)
+    nxt = NEXT_OF.get(id(image), lambda va: None)(target)
+    size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+    if f is None and nxt is not None and nxt - target > max(size, 0x400):
+        try:
+            f = callee_func(image, target, nxt - target, label)
+        except Unproven:
+            f = None
+    return f
+
+
+def saved_kept(image, target):
+    """CALLEE_SAVED (unit int1; see "Callee-saved registers"): the registers of CS_REGS the function at target leaves at
+    every ret as its caller gave them, from its code: tools/relocsafe.py's frame_walk (finfo, FrameInfo.preserved: a
+    forward walk of esp, the registers' entry values and the slots pushes wrote, its own callees by their FrameInfo,
+    under relocsafe's written assumptions; nothing when its walk fails). A call through a pointer (target None): all
+    four, the stated assumption, relocsafe's own (MSVC gives a custom convention only to a static whose address is
+    never taken, which is never called indirectly). Memoised (relocsafe's finfo)."""
+    if target is None:
+        return frozenset(CS_REGS)
+    if not code_ok(image, target) or seh_gate(image, target) is not None:
+        return frozenset()  # (unit fx13: CODE_RO, SEH_HANDLER at its entry; relocsafe's own walk checks the rest, unit rs9)
+    import relocsafe as rs
+    try:
+        fi = rs.finfo(image.read, target)
+    except RecursionError:
+        return frozenset()
+    return frozenset(fi.preserved) & frozenset(CS_REGS) if fi.ok else frozenset()
+
+
+def ebp_kept(image, target):
+    """(unit fx8, CALL_EBP) whether ebp's depth, a frame pointer's, survives a call to target (None: through a
+    pointer, the stated assumption): with CALL_EBP and CALLEE_SAVED on only where saved_kept shows the callee keeps
+    ebp; else always (the stated assumption, as before)."""
+    if not (CALL_EBP[0] and CALLEE_SAVED[0]) or target is None:
+        return True
+    return "ebp" in saved_kept(image, target)
+
+
+def jt_single(f):
+    """Every table jump of the callee f proved on its own code, one side: jt_prove's checks, with
+    the jump's block b and its guard block P each run once from fresh entry symbols (so for every
+    machine state at their entries). The proof needs nothing from the caller: b's index is its
+    entry value of a register r, b's only predecessor is P, reached by falling through P's `ja`
+    (not taken: x <= K unsigned, cmp(x, K) the flags at P's exit), and r holds x at P's exit, so
+    every execution of f reaching the jump reads T[i] (or T[B[i]]) with i < N = K + 1, the
+    entries Func decoded from the read-only image."""
+    import types
+    ctx = types.SimpleNamespace(escape=f.escape)
+
+    def run(b):
+        regs = {r: mk("in", (b, r)) for r in R32}
+        return regs, Exec(f, "jt", b, {"regs": regs, "flags": mk("flin", (b,))}, ctx).run()
+    saved = ESCAPE_ARGS[0]
+    ESCAPE_ARGS[0] = f.escape_args  # (per callee, as observable_inputs sets it)
+    try:
+        for b, kind in enumerate(f.kind):
+            if kind == "jtab":
+                regs, res = run(b)
+                jt_prove(f, b, res, regs, lambda P: run(P)[1])
+    finally:
+        ESCAPE_ARGS[0] = saved
+
+
+def jt_prove(f, b, res, entry_regs, pred_res):
+    """The proof of one table jump of one side (Prover.jt_side for the two functions under proof,
+    jt_single for a callee); returns the proved bound N. res is b's run from entry_regs (its
+    entry registers), pred_res(P) the run of b's predecessor P. Checked on the symbolic values:
+      * the jump's memory operand is 4*idx + T with T the decoded table;
+      * two-level form: idx is the zero-extended byte loaded from i + B, B the decoded byte
+        table (both tables lie in .text/.rdata, never written, so the stores before the load
+        do not matter). Exec.load makes that byte the node jtbyte(the N bytes of B, i), so
+        it compares by the table's content wherever it flows (it often stays live in a
+        register), and the block reads B with no other index. Direct form: idx is i;
+      * i is the block-entry value of a register r;
+      * the block has ONE predecessor P, which ends in `ja` and reaches the block by falling
+        through; P's flags are cmp(x, K) on 32 bits with K a constant, and r holds x at P's
+        exit. So i <= K unsigned, and N = K + 1 must be the bound the tables were decoded
+        with."""
+    skip = JT_SKIP
+    last = f.insns[f.blocks[b][-1]]
+    table, n, btab, _ = f.jt[last.address]
+    t, c = decomp(res.jaddr)
+    if "table" not in skip and (c != table or list(t.values()) != [4]):
+        raise Unproven(f"the jump reads {describe(res.jaddr)}, not the decoded table")
+    idx = next(iter(t))
+    if btab is not None:
+        op, params, kids = INFO[idx]
+        if op == "zx" and params == (1,):
+            v = kids[0]  # movzx r, byte ptr [i + B]
+        elif op == "m8l" and kids[0] == const(0):
+            v = kids[1]  # xor r, r ; mov rl, byte ptr [i + B]
+        else:
+            raise Unproven(f"the index {describe(idx)} is not a zero-extended table byte")
+        if INFO[v][0] != "jtbyte":
+            raise Unproven(f"the index {describe(idx)} is not read from the decoded byte table")
+        idx = INFO[v][2][0]
+    elif INFO[idx][0] in ("zx", "m8l"):
+        raise Unproven("a byte-table index with no byte table decoded")
+    if "entry" not in skip and (INFO[idx][0] != "in" or INFO[idx][1][0] != b):
+        raise Unproven(f"the index {describe(idx)} is not a register value at the block's entry")
+    if "byteidx" not in skip and any(x != idx for x in res.jtbytes):
+        raise Unproven("the byte table is also read with an index that is not the guarded one")
+    regs = [r for r in R32 if r != "esp" and entry_regs[r] == idx]
+    preds = f.preds[b]
+    if "pred" not in skip and (len(preds) != 1 or f.kind[preds[0]] != "jcc" or f.succ[preds[0]][1] != b
+                               or f.succ[preds[0]][0] == b):
+        raise Unproven("the table jump is not guarded by one fall-through predecessor")
+    P = preds[0]
+    if "ja" not in skip and f.cond[cond_index(f, P)] != "a":
+        raise Unproven("the guard before the table jump is not `ja`")
+    pres = pred_res(P)
+    fl = pres.flags
+    if "cmp" not in skip and (fl is None or INFO[fl][0] != "fl" or INFO[fl][1] != ("cmp", 4) or not is_const(INFO[fl][2][1])):
+        raise Unproven("the guard before the table jump is not a 32-bit compare with a constant")
+    x, k = INFO[fl][2]
+    if "same" not in skip and not any(pres.regs[r] == x for r in regs):
+        raise Unproven("the guard before the table jump does not compare the index")
+    if "bound" not in skip and cval(k) + 1 != n:
+        raise Unproven("the guard's bound is not the one the table was decoded with")
+    return n
+
+
+def cond_index(f, b):
+    """The position of block b's condition in f.cond (one entry per jcc block, in block order)."""
+    return sum(1 for x in range(b) if f.kind[x] == "jcc")
+
+
+def callee_pop(image, target):
+    """The bytes the function at target pops (plain frames: Exec.i_call, Func.depths, jt_stack_check, the argument
+    windows), or None: callee_pop_read's `ret N`, and with POP_SHOWN (unit fx3) only when pop_shown, its own code,
+    shows the same; else None (a pop the caller guesses)."""
+    out = callee_pop_read(image, target)
+    if out is not None and POP_SHOWN[0] and pop_shown(image, target) != out:
+        return None
+    return out
+
+
+def pop_shown(image, target):
+    """POP_SHOWN (unit fx3, after unit aud4b's G_chkstk_known_pop; see "A pop read from a callee"): the bytes the
+    function at target pops from its caller's stack as its own code shows them, or None. Its decoding (callee_decoded:
+    every path from its entry, its tables proved; when that fails, also up to the next known function start, as
+    Ghidra's extent may stop short of its last block) passes the stack checks (jt_stack_check: an exact walk of esp,
+    every write of esp modelled, esp the entry esp at every ret and every tail jump, a nested call's pop as callee_pop
+    or stack_pop give it, so shown by this function again, or guessed and checked there), its rets are all the same
+    `ret N` and every tail-jump target shows the same N (this function again). So when it returns behind its call by a
+    ret, esp is the call's esp plus 4 + N. A cycle in the call graph (a call back into a function being shown): not
+    shown. Memoised."""
+    key = (id(image), target)
+    if key in _POPSHOWN:
+        return _POPSHOWN[key]
+    _POPSHOWN[key] = None  # (recursion: not shown)
+    out = None
+    try:
+        f = callee_decoded_far(image, target)  # (Ghidra's extent, 0x400 bytes, then up to the next known start)
+        if f is None and POP_INFERRED[0]:
+            f = pop_inferred(image, target)
+    except RecursionError:
+        f = None
+    if f is not None and any(kact(K_SHOWN, ins) == REFUSE for ins in f.insns):
+        f = None  # (unit fx12: a kind no walk follows; Func's decoding refuses it first)
+    if f is not None:
+        vals = set()
+        for b, kind in enumerate(f.kind):
+            last = f.insns[f.blocks[b][-1]]
+            if kind == "ret" and kact(K_SHOWN, last) == "ret":
+                vals.add(last.operands[0].imm if last.operands else 0)
+            elif kind == "ret":
+                vals.add(None)  # (a ret block's end of no ret kind: not shown)
+            elif kind == "tail":
+                t = f.target(last)
+                if t is None:
+                    vals.add(None)
+                else:  # (JT_SKIP "pop-tail": tools/dfequiv_audit_test.py --mutants)
+                    vals.add(pop_shown(image, t) if "pop-tail" not in JT_SKIP else callee_pop_walk(image, t))
+        out = vals.pop() if len(vals) == 1 and None not in vals else None
+    _POPSHOWN[key] = out
+    return out
+
+
+def pop_inferred(image, target):
+    """POP_INFERRED (unit cs1; see "A pop read from a callee"): for pop_shown alone, the decoding of a function whose
+    stack check fails only by one call whose pop is guessed (an indirect call, or a callee whose pop is not shown),
+    or None. The function has no table jump and no `and esp`, and one such call. Func.depths, with that pop 0, gives
+    one depth k > 0 (a multiple of 4) at the rets after the call. jt_stack_check then runs with the pop k there,
+    every check as for callee_func (esp, join, ret0, reach: no cycle after the call, so an execution runs it at most
+    once; hidden: no restore of esp from ebp after it) but fdepth. Its ret0 argument, the existing assumption that a
+    callee returns behind its call (its real depth at a ret is 0), with the call run once: the depth at a ret after
+    it is k - p, p the call's real pop, so p = k, as ret0 takes a guess of 0 for shown when the depth there is 0. The
+    decoding is used for its rets only (pop_shown); callee_func still refuses the function for its analyses.
+    0x573f00 calls the COM method [ecx + 0x3c] (`push edx; push eax; call [ecx + 0x3c]`, stdcall: it pops 8), then
+    `ret 4`. JT_SKIP "ipop-check" leaves jt_stack_check out (tools/dfequiv_audit_test.py --mutants)."""
+    size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+    nxt = NEXT_OF.get(id(image), lambda va: None)(target)
+    bounds = sorted({size, 0x400} | ({nxt - target} if nxt is not None and nxt - target > max(size, 0x400) else set()))
+    for bound in bounds:
+        try:
+            f = Func(image, target, bound, "callee", jtab=False)
+        except Unproven:
+            continue
+        if f.jt or f.align or any(kact(K_INFERRED, ins) == REFUSE for ins in f.insns):  # (fx12: its dispatch)
+            continue
+        sites = [i for i, ins in enumerate(f.insns) if kact(K_INFERRED, ins) == "call"
+                 and (f.target(ins) is None or callee_pop(image, f.target(ins)) is None)]
+        if len(sites) != 1:
+            continue
+        s = sites[0]
+        sb = next(b for b, blk in enumerate(f.blocks) if s in blk)
+        seen, work = set(), list(f.succ[sb])  # the blocks after the call's
+        while work:
+            x = work.pop()
+            if x not in seen:
+                seen.add(x)
+                work += f.succ[x]
+        dep = f.depths()
+        ks = {dep[f.blocks[b][-1]] for b, kind in enumerate(f.kind) if kind == "ret" and (b == sb or b in seen)}
+        if len(ks) != 1:
+            continue
+        k = ks.pop()
+        if k is None or k <= 0 or k % 4:
+            continue
+        if "ipop-check" not in JT_SKIP:
+            try:
+                jt_stack_check(f, ipop={s: k})
+            except Exception:  # Unproven, or an unmodelled operand (callee_func's "internal error"): not shown
+                continue
+        return f
+    return None
+
+
+_POPWALK = {}  # callee_pop_walk's answers, (id(image), target) -> N or None
+# (unit fx12, after unit aud15a's point: `je LONG; ret 4; LONG: 500 nops; ret 8` read as 4, the long path cut at 400
+# instructions) the instructions callee_pop_walk and stack_pop_read read before they give up: a walk cut short refuses
+POP_WALK_CAP = [30000]
+POP_WALK_STATES = [16]  # (unit fx12) the states (depth, ebp, a pop guessed) pop_walk walks one address in
+_DECODE_MD = []  # decode_checked's capstone decoder (detail on), made once
+
+
+def decode_checked(image, va):
+    """(unit fx11) (the instruction at va, None or why it is refused): capstone's decoding of image's bytes at va (None
+    when there is none or the bytes cannot be read) and prefix_hidden's answer for it (kind_why's among them), for the
+    walks that read code outside Func: callee_pop_walk's and stack_pop_read's."""
+    if not _DECODE_MD:
+        import capstone
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        md.detail = True
+        _DECODE_MD.append(md)
+    md = _DECODE_MD[0]
+    try:
+        ins = next(md.disasm(bytes(image.read(va, 16)), va), None)
+    except Exception:
+        return None, None
+    if ins is not None and not code_ok(image, va, ins.size):  # (unit fx13, CODE_RO)
+        return ins, f"code at {va:#x} outside a section that is executable and not writable (CODE_RO)"
+    return ins, (prefix_hidden(md, ins) if ins is not None else None)
+
+
+class _PopWalkBad(Exception):
+    """(unit fx12) a pop walk's step refused: esp written in a way pop_walk_esp does not model."""
+
+
+_POP_MASKS = frozenset((-(1 << n)) & M for n in range(1, 13))  # `and esp, -2^n` (jt_stack_check's MASKS)
+
+
+def pop_walk_esp(image, ins, a, d, e, g=False):
+    """(unit fx12, after unit aud15a's point: `push dword ptr [esp]; ret 4`, a pop of 0 on the CPU, was read as 4 with
+    --no-pop-shown) one step of the pop walks' depths, for ins whose action is a (its walk's table: push, pop, call,
+    leave or other): (d, e, g) after it, d esp's depth below the entry esp (None: not known, after an `and esp`), e
+    ebp's or None (not a known frame address), g whether a pop was guessed on the path. jt_stack_check's rules: a push or
+    pop of 4 bytes (not esp's, not 0x66), `add/sub esp, imm`, `lea esp, [esp + k]`, an `and esp, -2^n` (then not
+    known), a restore from a known ebp (`mov esp, ebp`, `lea esp, [ebp + k]`, `leave`), ebp's depth from `mov ebp, esp`
+    or `lea ebp, [esp + k]`, and a call's pop as the analyses take it (callee_pop; 0 when it is not known, a guess: g
+    set, and pop_walk's check at the ret takes it), ebp's depth kept across it only where saved_kept shows the callee
+    keeps ebp (ebp_kept). Any other write of esp raises _PopWalkBad."""
+    X = _x86()
+    ops, m = ins.operands, ins.mnemonic
+    ESP_, EBP_, IMM = X.X86_REG_ESP, X.X86_REG_EBP, X.X86_OP_IMM
+    reg = lambda o, r: o.type == X.X86_OP_REG and o.reg == r
+    plain = lambda o, base: (o.type == X.X86_OP_MEM and o.mem.base == base and not o.mem.index and not o.mem.segment)
+    try:
+        w = ins_eff(ins).wr  # (unit fx14, EFFECTS: 32-bit names)
+    except Unproven:
+        raise _PopWalkBad
+    if a in ("push", "pop"):
+        if op16(ins) or not ops or (ops[0].type != IMM and ops[0].size != 4) or (a == "pop" and reg(ops[0], ESP_)):
+            raise _PopWalkBad
+        if a == "pop" and w & {"ebp", "bp", "bpl"}:
+            e = None
+        return (None if d is None else d + (4 if a == "push" else -4)), e, g
+    if a == "call":
+        t = ops[0].imm if ops and ops[0].type == IMM else None
+        if t is not None and seh_gate(image, t) is not None:
+            raise _PopWalkBad  # (unit fx13, SEH_HANDLER: a callee that may install a handler that resumes)
+        pop = callee_pop(image, t) if t is not None else None
+        if e is not None and not ebp_kept(image, t):
+            e = None
+        return (None if d is None else d - (pop or 0)), e, g or pop is None
+    if a == "leave":
+        if e is None:
+            raise _PopWalkBad
+        return e - 4, None, g
+    if a != "other":
+        raise _PopWalkBad
+    if w & {"esp", "sp", "spl"}:
+        if m in ("add", "sub") and reg(ops[0], ESP_) and ops[1].type == IMM:
+            return (None if d is None else d + (ops[1].imm if m == "sub" else -ops[1].imm)), e, g
+        if m == "lea" and reg(ops[0], ESP_) and plain(ops[1], ESP_):
+            return (None if d is None else d - ops[1].mem.disp), e, g
+        if m == "and" and reg(ops[0], ESP_) and ops[1].type == IMM and (ops[1].imm & M) in _POP_MASKS:
+            return None, e, g
+        if e is not None and ((m == "mov" and reg(ops[0], ESP_) and reg(ops[1], EBP_))
+                              or (m == "lea" and reg(ops[0], ESP_) and plain(ops[1], EBP_))):
+            return e - (ops[1].mem.disp if m == "lea" else 0), e, g
+        raise _PopWalkBad
+    if m == "mov" and reg(ops[0], EBP_) and reg(ops[1], ESP_):
+        return d, d, g
+    if m == "lea" and reg(ops[0], EBP_) and plain(ops[1], ESP_):
+        return d, (None if d is None else d - ops[1].mem.disp), g
+    return d, (None if w & {"ebp", "bp", "bpl"} else e), g
+
+
+def _x86():
+    import capstone
+    return capstone.x86
+
+
+def pop_walk(image, target, table, step_indirect=False):
+    """(unit fx12) the walk of callee_pop_walk and stack_pop_read: every path from target through its direct branches
+    (a tail `jmp rel` followed as the same path), each instruction decoded and checked (decode_checked: prefix_hidden's
+    refusals, kind_why's among them) and dispatched on its kind (table: K_POPWALK or K_SPREAD, every kind named; a far
+    transfer, xbegin, pusha, popa, pushf, popf, enter or I/O refused), esp's depth followed on each path on its own
+    (pop_walk_esp). At a ret the depth is checked: its `ret N` is the pop when esp is the entry esp there, the written
+    assumption (decision 156, relocsafe's) that a function returns through its own return address with esp at its
+    entry value. With no pop guessed on the path the depth is the real one, so it must be 0 (aud15a's `push dword ptr
+    [esp]; ret 4`, which the code shows ending at another depth, is refused); after a guess (a pop not known, taken as
+    0) the depth is the real one plus the pops guessed, which are not negative, so it must be 0 or more: under the
+    assumption the real one is 0 and the guessed pops add up to it (pop_inferred's argument: 0x573f00's `push edx; push
+    eax; call [ecx + 0x3c]; ret 4`, depth 8). Paths are not merged where they join: an address is walked once for
+    each state (d, e, g) a path brings to it, so a path through a guessed call and one without, at different depths
+    there, are each checked at their ret (NuGobjDestroyAll's callee 0x558670: a tail jump to a function that calls
+    through a pointer; a merge refused it). Returns (the `ret N` operands, refused, an indirect jump stepped over: with
+    step_indirect, stack_pop_read's, the path ends there; else refused). Refused too: an address reached in more than
+    POP_WALK_STATES states (a loop whose depth changes), a walk of more than POP_WALK_CAP instruction visits (cut
+    short), a recursion too deep (callee_pop's nested walks)."""
+    state, work, rets = {}, [(target, 0, None, False)], set()
+    stepped, n = False, 0
+    if seh_gate(image, target) is not None:
+        return rets, True, stepped  # (unit fx13, SEH_HANDLER: code that may install a handler that resumes it)
+    try:
+        while work:
+            va, d, e, g = work.pop()
+            while True:
+                got = state.setdefault(va, set())
+                if (d, e, g) in got:
+                    break  # (walked with this state already)
+                if len(got) >= POP_WALK_STATES[0]:
+                    return rets, True, stepped  # (a loop whose depth changes, or too many paths)
+                got.add((d, e, g))
+                n += 1
+                if n > POP_WALK_CAP[0]:
+                    return rets, True, stepped  # (cut short: a path not read)
+                ins, why = decode_checked(image, va)
+                if ins is None or ins.bytes[0] == 0xcc or why is not None:
+                    return rets, True, stepped
+                a = kact(table, ins)
+                if a == REFUSE:
+                    return rets, True, stepped  # (a far transfer, xbegin: a path no walk follows; a stack step not modelled)
+                if a == "ret":
+                    if d is None or d < 0 or (d != 0 and not g):
+                        return rets, True, stepped  # (the code shows esp not the entry esp at the ret)
+                    rets.add(ins.operands[0].imm if ins.operands else 0)
+                    break
+                if a in ("jump", "branch"):
+                    if ins.operands and ins.operands[0].type == om.OP_IMM:
+                        t = ins.operands[0].imm
+                    elif a == "jump" and step_indirect:
+                        stepped = True
+                        break
+                    else:
+                        return rets, True, stepped
+                    if a == "jump":
+                        va = t
+                        continue
+                    work.append((t, d, e, g))
+                    va += ins.size
+                    continue
+                d, e, g = pop_walk_esp(image, ins, a, d, e, g)
+                va += ins.size
+    except (_PopWalkBad, RecursionError):
+        return rets, True, stepped
+    return rets, False, stepped
+
+
+def callee_pop_walk(image, target):
+    """(unit fx11, after unit aud14a's G_bnd_jmp_pop: offsetmatch's callee_pop walk took `bnd jmp` for no branch and read
+    the `ret 4` behind it) offsetmatch's callee_pop with the kinds from the bytes: the bytes the function at target pops
+    from its caller's stack (`ret N`), every ret reachable through its direct branches (a tail `jmp rel` followed)
+    having the same operand; None if there are none, they differ, an indirect jump or a decoding failure is in the way,
+    or an instruction prefix_hidden refuses (its bytes and capstone's name disagree, a 16-bit transfer, a hidden
+    prefix). (Unit fx12) pop_walk's: every kind dispatched (K_POPWALK), the walk refused when cut short (POP_WALK_CAP;
+    it stopped at 400 instructions and answered), and esp's depth followed, 0 at every ret (pop_walk_esp). Memoised
+    (None while it is being computed: a recursive call's pop is guessed), its cache cleared with the others
+    (clear_image_caches)."""
+    key = (id(image), target)
+    if key in _POPWALK:
+        return _POPWALK[key]
+    _POPWALK[key] = None
+    rets, bad, _ = pop_walk(image, target, K_POPWALK)
+    out = next(iter(rets)) if len(rets) == 1 and not bad else None
+    _POPWALK[key] = out
+    return out
+
+
+def callee_pop_read(image, target):
+    """callee_pop_walk (the `ret N` every ret its walk reaches agrees on; om.callee_pop before unit fx11), and with
+    CALLEE_JT, for a callee it gives up on that has table jumps: the `ret N` of every ret block of the callee's
+    decoding (callee_decoded: every table proved, so every path from its entry is in the decoding) and a tail-jump
+    target's own callee_pop, when they all agree; else None, as before. What the `ret N` reads; callee_pop takes it
+    only when pop_shown agrees (POP_SHOWN)."""
+    out = callee_pop_walk(image, target)
+    if out is not None or not CALLEE_JT[0] or target is None:
+        return out
+    key = (id(image), target)
+    if key in _CPOP:
+        return _CPOP[key]
+    _CPOP[key] = None  # (recursion: unknown)
+    f = callee_decoded(image, target)
+    if f is not None and any(kact(K_POPREAD, ins) == REFUSE for ins in f.insns):
+        f = None  # (unit fx12: a kind no walk follows; Func's decoding refuses it first)
+    if f is not None and f.jt:
+        vals = set()
+        for b, kind in enumerate(f.kind):
+            last = f.insns[f.blocks[b][-1]]
+            if kind == "ret" and kact(K_POPREAD, last) == "ret":
+                vals.add(last.operands[0].imm if last.operands else 0)
+            elif kind == "tail" and kact(K_POPREAD, last) == "jump":
+                vals.add(callee_pop(image, f.target(last)))
+            elif kind in ("ret", "tail"):
+                vals.add(None)
+        out = vals.pop() if len(vals) == 1 and None not in vals else None
+    _CPOP[key] = out
+    return out
+
+
+def stack_pop_decoded(f):
+    """stack_pop's answer from a callee's decoding with its tables proved (callee_decoded): the same
+    rules as stack_pop's walk, over every instruction of the decoding, a tail jump's target by
+    stack_pop again; None when they do not settle a single `ret N`."""
+    rets, framed, restores = set(), False, False
+    for b, kind in enumerate(f.kind):
+        last = f.insns[f.blocks[b][-1]]
+        if kind == "ret":
+            rets.add(last.operands[0].imm if last.operands else 0)
+        elif kind == "tail":
+            rets.add(stack_pop(f.image, f.target(last)))
+    for ins in f.insns:
+        m, k = ins.mnemonic, kact(K_SPDEC, ins)  # (unit fx11: the kinds from the bytes; fx12: its dispatch)
+        if k == REFUSE:
+            return None  # (a far transfer, xbegin, enter)
+        if k == "skip":
+            continue
+        if k != "fall" and m not in ("cmp", "test") and ins.operands and ins.operands[0].type == 1 \
+                and ins.reg_name(ins.operands[0].reg) in ("esp", "sp"):
+            o = ins.operands
+            std = len(o) == 2 and (
+                (m in ("add", "sub", "and") and o[1].type == 2) or
+                (m == "mov" and o[1].type == 1 and ins.reg_name(o[1].reg) == "ebp") or
+                (m == "lea" and ins.reg_name(o[1].mem.base) in ("ebp", "esp") and not o[1].mem.index))
+            if not std:
+                return None
+            if m != "and" and (m == "mov" or (m == "lea" and ins.reg_name(o[1].mem.base) == "ebp")):
+                restores = True
+        elif m == "xchg" and "esp" in ins.op_str:
+            return None
+        elif k == "leave":
+            restores = True
+        elif (m == "mov" and ins.op_str == "ebp, esp") or (m == "lea" and ins.op_str.startswith("ebp, [esp")):
+            framed = True
+    if (restores and not framed) or None in rets or len(rets) != 1:
+        return None
+    return next(iter(rets))
 
 
 def stack_pop(image, target):
-    """Aligned frames: bytes the function at target pops (`ret N`), or None when unknown.
-    om.callee_pop gives up after 400 instructions or at a jump table; this follows every direct
-    branch (30000 instructions) and steps over an indirect jump, on the assumption that every
-    `ret` of one function pops the same amount (so the ones behind a jump table agree with the
-    ones seen). None also for a callee that sets esp from anything but ebp (__alloca_probe:
-    `xchg eax, esp`), whose stack effect is not a `ret N`."""
+    """Aligned frames: bytes the function at target pops, or None when unknown: stack_pop_read's `ret N`, and with
+    POP_SHOWN (unit fx3) only when pop_shown, its own code, shows the same."""
+    out = stack_pop_read(image, target)
+    if out is not None and POP_SHOWN[0] and pop_shown(image, target) != out:
+        return None
+    return out
+
+
+def stack_pop_read(image, target):
+    """Aligned frames: bytes the function at target pops (`ret N`), or None when unknown: pop_walk's (unit fx12; as
+    callee_pop_walk's, every kind dispatched, K_SPREAD, cut short refused, esp's depth 0 at every ret), but an indirect
+    jump ends its path (stepped over). A callee that sets esp from anything but ebp (__alloca_probe: `xchg eax, esp`), or
+    from an ebp it did not set up as its frame pointer (__SEH_epilog: `pop ... ; leave ; push ecx ; ret` unwinds its
+    CALLER's frame), refused: not a plain `ret N` effect. (Unit fx12) a walk that stepped over an indirect jump refuses
+    (it took the rets behind it to agree with the ones seen), unless, with CALLEE_JT, the callee's decoding proves its
+    table jumps (callee_decoded): the answer is then the decoding's (stack_pop_decoded: the rets behind the tables seen,
+    not assumed)."""
     key = (id(image), target)
     if key in _STACKPOP:
         return _STACKPOP[key]
-    rets, seen, work, bad = set(), set(), [target], False
-    framed = restores = False  # `mov ebp, esp` seen / esp restored from ebp
-    while work and not bad and len(seen) < 30000:
-        va = work.pop()
-        while va not in seen and len(seen) < 30000:
-            seen.add(va)
-            try:
-                ins = om.decode_detail(image, va)
-            except Exception:
-                ins = None
-            if ins is None or ins.bytes[0] == 0xcc:
-                bad = True
-                break
-            m = ins.mnemonic
-            if m == "ret":
-                rets.add(ins.operands[0].imm if ins.operands else 0)
-                break
-            if m.startswith(("j", "loop")):
-                if ins.operands and ins.operands[0].type == om.OP_IMM:
-                    work.append(ins.operands[0].imm)
-                elif m != "jmp":
-                    bad = True
-                if m == "jmp":
-                    break
-            elif m not in ("push", "call", "cmp", "test") and ins.operands and ins.operands[0].type == 1 \
-                    and ins.reg_name(ins.operands[0].reg) in ("esp", "sp"):
-                o = ins.operands
-                std = len(o) == 2 and (
-                    (m in ("add", "sub", "and") and o[1].type == 2) or
-                    (m == "mov" and o[1].type == 1 and ins.reg_name(o[1].reg) == "ebp") or
-                    (m == "lea" and ins.reg_name(o[1].mem.base) in ("ebp", "esp") and not o[1].mem.index))
-                if not std:
-                    bad = True  # (`pop esp` too)
-                    break
-                if m != "and" and (m == "mov" or (m == "lea" and ins.reg_name(o[1].mem.base) == "ebp")):
-                    restores = True
-            elif m == "xchg" and "esp" in ins.op_str or m == "enter":
-                bad = True
-                break
-            elif m == "leave":
-                restores = True
-            elif (m == "mov" and ins.op_str == "ebp, esp") or (m == "lea" and ins.op_str.startswith("ebp, [esp")):
-                framed = True
-            va += ins.size
-    # esp restored from an ebp this function never set up as its frame pointer (__SEH_epilog:
-    # `pop ... ; leave ; push ecx ; ret` unwinds its CALLER's frame): not a plain `ret N` effect.
-    # (The former test for `leave` looked for "esp" in its empty operand string.)
-    if restores and not framed:
-        bad = True
-    out = next(iter(rets)) if len(rets) == 1 and not bad and not work else None
+    _STACKPOP[key] = None  # (recursion: unknown)
+    rets, bad, stepped = pop_walk(image, target, K_SPREAD, step_indirect=True)
+    out = next(iter(rets)) if len(rets) == 1 and not bad and not stepped else None
+    if stepped and CALLEE_JT[0]:
+        f = callee_decoded(image, target)
+        if f is not None and f.jt:
+            out = stack_pop_decoded(f)
     _STACKPOP[key] = out
     return out
 
@@ -923,9 +4623,11 @@ def call_inputs(image, target, depth=0):
     out = allr
     for bound in sorted({size, 0x400}):  # Ghidra's extent can end before a branch target: retry bounded
         try:
-            f = Func(image, target, bound, "callee")
-            obs, lower, exact = observable_inputs(f, depth)
+            f = callee_func(image, target, bound)
+            deps = {}
+            obs, lower, exact = observable_inputs(f, depth, deps)
             _ARGBYTES[key] = (lower, exact)
+            _RETDEPS[key] = {r: frozenset(v) for r, v in deps.items()}
             out = tuple(r for r in allr if r in obs)
             _ANALYSED.add(key)
             break
@@ -956,6 +4658,8 @@ def entry_fate(image, target, r, depth=0):
         md = entry_fate.md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
         md.detail = True
     seen, todo, steps, kept = set(), [target], 0, False
+    if seh_gate(image, target) is not None:
+        return "read"  # (unit fx13, SEH_HANDLER: a handler that may resume it, as code not decoded)
     while todo:
         pc = todo.pop()
         while pc not in seen:
@@ -965,14 +4669,17 @@ def entry_fate(image, target, r, depth=0):
                 ins = next(md.disasm(bytes(image.read(pc, 16)), pc), None)
             except Exception:
                 ins = None
-            if ins is None or steps > 4000:
-                return "read"
+            if ins is None or steps > 4000 or prefix_hidden(md, ins) is not None or not code_ok(image, pc, ins.size):
+                return "read"  # (unit fx10: a prefix its decoding does not show, as code not decoded; fx13: CODE_RO)
             m, ops = ins.mnemonic, ins.operands
-            if m == "ret":
+            k = kact(K_FATE, ins)  # (unit fx11: the kinds from the bytes; fx12: its dispatch, every kind)
+            if k == REFUSE:
+                return "read"  # (a far transfer, xbegin: a path the walk does not follow, as code not decoded)
+            if k == "ret":
                 kept = True
                 break
             direct = ops[0].imm if ops and ops[0].type == X.X86_OP_IMM else None
-            if m == "call":
+            if k == "call":
                 inner = "read" if direct is None or depth >= 3 else entry_fate(image, direct, r, depth + 1)
                 if inner == "read":
                     return "read"
@@ -980,28 +4687,26 @@ def entry_fate(image, target, r, depth=0):
                     break
                 pc += ins.size  # kept: r comes back from the inner call as it went in
                 continue
-            if m.startswith("j") or m.startswith("loop"):
+            if k in ("jump", "branch"):
                 if direct is None:
                     return "read"
                 todo.append(direct)
-                if m == "jmp":
+                if k == "jump":
                     break
                 pc += ins.size
                 continue
             if m in ("xor", "sub", "sbb") and len(ops) == 2 and ops[0].type == ops[1].type == X.X86_OP_REG \
                     and ops[0].reg == ops[1].reg and m != "sbb" and ins.reg_name(ops[0].reg) == r:
                 break
-            rd, wr = ins.regs_access()
-            names = {SUB.get(ins.reg_name(x), (None,))[0] for x in rd}
-            for op in ops:
-                if op.type == X.X86_OP_REG and (op.access & 1 or op.access == 0):
-                    names.add(SUB.get(ins.reg_name(op.reg), (None,))[0])
-                elif op.type == X.X86_OP_MEM:
-                    names |= {SUB.get(ins.reg_name(x), (None,))[0] for x in (op.mem.base, op.mem.index) if x}
-            if r in names or m.startswith("rep") or m in ("int3", "hlt"):
+            try:
+                e = ins_eff(ins)  # (unit fx14, EFFECTS)
+            except Unproven:
+                return "read"  # (no effects row: as code not decoded)
+            if r in e.rd or rep_string(ins) or m in ("int3", "hlt"):
                 return "read"
-            if any(SUB.get(ins.reg_name(x), (None,))[0] == r for x in wr):
-                if m in FULL_WRITE and ops and ops[0].type == X.X86_OP_REG and ins.reg_name(ops[0].reg) == r:
+            if r in e.wr:
+                if r in e.full and m in FULL_WRITE and ops and ops[0].type == X.X86_OP_REG \
+                        and ins.reg_name(ops[0].reg) == r:
                     break
                 return "read"  # a partial or conditional write leaves (part of) the value
             pc += ins.size
@@ -1035,20 +4740,26 @@ def args_exact(f, depths, runs):
       * every frame access is a plain [esp + n] (no index register);
       * the modelled stack depth agrees on every edge and is 0 at every ret, and every block
         reaches a ret. The model takes a direct callee's `ret N` and assumes 0 for one it
-        cannot read (a call through a pointer, om.callee_pop None); a wrong 0 leaves the
+        cannot read (a call through a pointer, callee_pop None); a wrong 0 leaves the
         modelled depth too large from there to the ret, where it is caught.
     What is not covered is a callee of f reading above its own arguments into f's frame; no
     compiled function does (the assumption already behind the exact `ret N` window)."""
     X = f.cs.x86
-    if f.escape or f.escape_args or f.align or f.jt or any(d is None for d in depths):
-        return None
+    if f.escape or f.escape_args or f.align or (f.jt and not CALLEE_JT[0]) or any(d is None for d in depths):
+        return None  # (f is a callee: its table jumps, decoded with CALLEE_JT only, are proved, callee_func)
     for ins in f.insns:
-        if not any(ins.reg_name(r) in ("esp", "sp") for r in ins.regs_access()[1]):
-            continue
+        k = kact(K_ARGS, ins)  # (unit fx11: the kinds from the bytes; fx12: its dispatch, before regs_access,
+        if k == REFUSE:        # which lists no write of esp for a far return)
+            return None
+        try:
+            if "esp" not in ins_eff(ins).wr:  # (unit fx14, EFFECTS)
+                continue
+        except Unproven:
+            return None
         m, ops = ins.mnemonic, ins.operands
-        if m in ("call", "ret"):
+        if k == "skip":
             continue
-        if m in ("push", "pop") and len(ops) == 1 and ops[0].size == 4 and not (ops[0].type == X.X86_OP_REG and ops[0].reg == X.X86_REG_ESP):
+        if k in ("push", "pop") and len(ops) == 1 and ops[0].size == 4 and not (ops[0].type == X.X86_OP_REG and ops[0].reg == X.X86_REG_ESP):
             continue
         if m in ("add", "sub") and ops[0].type == X.X86_OP_REG and ops[0].reg == X.X86_REG_ESP and ops[1].type == X.X86_OP_IMM:
             continue
@@ -1106,7 +4817,7 @@ def known_args(f, k):
     t = f.target(ins)
     if t is None:
         return None
-    pop = om.callee_pop(f.image, t)
+    pop = callee_pop(f.image, t)
     if pop is None:
         return None
     a = call_argexact(f.image, t)
@@ -1120,8 +4831,11 @@ def known_args(f, k):
         nxt = f.insns[j]
         if j in f.block_of or nxt.address != f.insns[j - 1].address + f.insns[j - 1].size:
             break  # the block ends
-        if not any(nxt.reg_name(r) in ("esp", "sp") for r in nxt.regs_access()[1]):
-            continue
+        try:
+            if "esp" not in ins_eff(nxt).wr:  # (unit fx14, EFFECTS)
+                continue
+        except Unproven:
+            break
         if nxt.mnemonic == "add" and nxt.operands[0].type == X.X86_OP_REG and nxt.operands[0].reg == X.X86_REG_ESP \
                 and nxt.operands[1].type == X.X86_OP_IMM:
             n = nxt.operands[1].imm
@@ -1129,7 +4843,7 @@ def known_args(f, k):
     return n if a <= n else None
 
 
-def observable_inputs(f, depth):
+def observable_inputs(f, depth, deps_out=None):
     """Entry registers (ARG_REGS) whose value the function may observe, by one symbolic run of
     each block from fresh entry symbols and a dependence fixpoint over the CFG: a register is
     observed when its entry value reaches a store's value or address, a call's target or an
@@ -1148,6 +4862,8 @@ def observable_inputs(f, depth):
     depths = f.depths()
     if any(d is None for d in depths):
         raise Unproven("callee: unknown stack depth")
+    for ins in f.insns:
+        kdo(K_OBS, ins, f.label)  # (unit fx12: its dispatch, every kind; Func's decoding refuses FAR_FLOW first)
     saved = ESCAPE_ARGS[0]
     ESCAPE_ARGS[0] = f.escape_args
     try:
@@ -1160,9 +4876,9 @@ def observable_inputs(f, depth):
         ESCAPE_ARGS[0] = saved
     windows = []
     for idx, ins in enumerate(f.insns):
-        if ins.mnemonic == "call":
+        if kdo(K_OBS, ins, f.label) == "call":  # (unit fx11: the kinds from the bytes; fx12: its dispatch)
             t = f.target(ins)
-            n = (om.callee_pop(f.image, t) if t is not None else None) or 0  # stdcall: exact
+            n = (callee_pop(f.image, t) if t is not None else None) or 0  # stdcall: exact
             known = known_args(f, idx) if not f.escape else None
             if n <= 0 and known is not None:
                 # a cdecl callee whose argument size is known (the caller's cleanup and the
@@ -1190,12 +4906,12 @@ def observable_inputs(f, depth):
     prologue = set()  # cells of the leading pushes of block 0
     for idx in f.blocks[0]:
         ins = f.insns[idx]
-        m = ins.mnemonic
-        if m == "call" or m.startswith("j") or any(o.type == X.X86_OP_MEM for o in ins.operands[:1]) and m != "push":
+        k = kdo(K_OBS, ins, f.label)  # (unit fx12: its dispatch)
+        if k == "call" or k in J_KINDS or any(o.type == X.X86_OP_MEM for o in ins.operands[:1]) and k != "push":
             break
-        if m == "push" and ins.operands[0].type == X.X86_OP_REG:
+        if k == "push" and ins.operands[0].type == X.X86_OP_REG:
             prologue.add(-(depths[idx] + 4))
-        elif m == "push":
+        elif k == "push":
             break
     taken = set()
     for res in runs:
@@ -1288,6 +5004,8 @@ def observable_inputs(f, depth):
             o |= rts(res.flags) if res.flags is not None else set()
         if f.kind[b] == "ret":
             o |= rts(res.regs["eax"], res.regs["edx"], *res.fnorm[1])
+            if FLAGS_CALL[0] and res.flags is not None:
+                o |= rts(res.flags)  # (unit fx3: its callers take the flags after the call as its result)
         if res.jaddr is not None:
             o |= rts(res.jaddr)
         o |= rts(res.xmm, *res.al16)  # what is left in xmm registers; the addresses a movaps faults on
@@ -1346,18 +5064,1803 @@ def observable_inputs(f, depth):
                 if new != XD[s]:
                     XD[s] = new
                     changed = True
+    if deps_out is not None and (CALL_ECX[0] or CALLEE_SAVED[0]):
+        # (CALL_ECX and CALLEE_SAVED, unit int1: ecx and the callee-saved registers f is not shown to keep are its
+        # results; the entry registers their values at a ret may come from, which Exec.i_call gives their cr nodes as
+        # kids. A tail jump's target may return any register it is given in any: all of them)
+        res = (("ecx",) if CALL_ECX[0] else ()) + (tuple(r for r in CS_REGS if r not in saved_kept(f.image, f.start))
+                                                   if CALLEE_SAVED[0] else ())
+        for b in range(nb):
+            if f.kind[b] == "ret":
+                for r in res:
+                    deps_out.setdefault(r, set()).update(resolve(exit_regs[b][r], b))
+            elif f.kind[b] == "tail":
+                every = set().union(*(resolve(v, b) for v in exit_regs[b].values()))
+                for r in res:
+                    deps_out.setdefault(r, set()).update(every)
     return O, argbytes, exact
+
+
+# (unit fx13, after unit aud16a's G_de_seh_pop, G_de_seh_self, G_seh_call_resume and P_seh_walks) SEH_HANDLER: no code a
+# walk reads may install an exception handler that may resume it (see "Handlers the code installs"). One predicate,
+# seh_why, asked of every decoding: Func's (the function proved, every callee_func and callee_decoded, the EH funclets),
+# and through seh_gate by the walks that decode a callee on their own (pop_walk, entry_fate, saved_kept) and at a call
+# whose pop is guessed (Exec.i_call, pop_walk_esp, jt_stack_check). DFEQUIV_NO_SEH_HANDLER=1 or --no-seh-handler turn it
+# off, for comparisons
+SEH_HANDLER = [not __import__("os").environ.get("DFEQUIV_NO_SEH_HANDLER")]
+# (unit fx13) SEH_RESTORE: seh_why's half for the stores to fs:[0] that are not a registration at a known frame position:
+# each must be shown a restore (the chain's value, or a registered record's next cell read back), and no frame store at a
+# position not known may write a registered record. Off: such a store is taken for a restore, and those writes are not
+# looked for. DFEQUIV_NO_SEH_RESTORE=1 or --no-seh-restore turn it off
+SEH_RESTORE = [not __import__("os").environ.get("DFEQUIV_NO_SEH_RESTORE")]
+# (unit fx14, after unit aud17a's G_tib_indirect) SEH_OUTSIDE: a value from code outside the code read (a call or a tail
+# jump through a pointer) may be the TIB's or the chain's address (decision 162 covers a flat pointer not made from fs:,
+# a constant or a load from a table or a global; such code makes it from fs: itself): what such a call returns is
+# followed as one, and a tail jump through a pointer refused. Off: the maintainer's decision 178 (2027-01-01) accepted
+# "code outside the code read returns no address of the TIB or of the SEH chain" (of a kind with decision 162), so the
+# fifteen counted functions it would cost are kept (docs/matching.md, round 12). DFEQUIV_SEH_OUTSIDE=1 or
+# --seh-outside turn it on (for comparisons)
+SEH_OUTSIDE = [bool(__import__("os").environ.get("DFEQUIV_SEH_OUTSIDE"))]
+# (unit fx14, after unit aud17a's G_de_flags_callee) FAULT_DEEP: FAULT_CTX in a callee, a point that may fault in a
+# direct callee at any depth reads the flags it is given, AF too (decision 172: its handler is handed them). On by
+# default since the maintainer's decision 179 (2027-01-01: paid, four counted functions, docs/matching.md round 12, as
+# decision 175 paid FAULT_CTX's two), and at its real cost, thirteen alone on unit fx15's code, by decision 182 (as
+# 175 and 179). DFEQUIV_NO_FAULT_DEEP=1 or --no-fault-deep turn it off (for comparisons)
+FAULT_DEEP = [not __import__("os").environ.get("DFEQUIV_NO_FAULT_DEEP")]
+# (unit fx17) FAULT_KERNEL: fault_point takes an instruction that enters the kernel or a handler (oe_kernel: a privileged
+# or I/O instruction, a move to or from a control or debug register, a segment load, a trap: #GP or the trap at CPL 3,
+# whose handler is handed the CONTEXT) as a point that may fault, as oe_may_fault's; before it a callee's `mov eax,
+# cr0` or `mov ds, ax` let the flags its caller gave it go to a handler uncompared (FAULT_DEEP's walk asked oe_may_fault
+# only; P_fx17_fault_kernel). DFEQUIV_NO_FAULT_KERNEL=1 or --no-fault-kernel turn it off (for comparisons)
+FAULT_KERNEL = [not __import__("os").environ.get("DFEQUIV_NO_FAULT_KERNEL")]
+# (unit fx18, the integrator's ruling on unit aud19a's P_aud19a_fault_cpuid) cpuid and rdtsc fault at CPL 3 by the
+# system's setting (CPUID faulting; CR4.TSD, Linux's PR_SET_TSC), so FAULT_KERNEL's list holds them: fault_point and
+# fp_read_why take them as points that may fault (fault_kernel). FAULT_CPUID, on; DFEQUIV_NO_FAULT_CPUID=1 or
+# --no-fault-cpuid turn it off (for the comparisons: the alternative is the assumption "cpuid and rdtsc do not fault")
+FAULT_CPUID = [not __import__("os").environ.get("DFEQUIV_NO_FAULT_CPUID")]
+FAULT_KERNEL_OS = frozenset(("cpuid", "rdtsc"))
+
+
+def fault_kernel(ins):
+    """(unit fx17, fx18) FAULT_KERNEL's list: an instruction that enters the kernel or a handler (oe_kernel's) or, with
+    FAULT_CPUID, one that faults by the system's setting (cpuid, rdtsc)"""
+    return oe_kernel(ins) or (FAULT_CPUID[0] and ins.mnemonic in FAULT_KERNEL_OS)
+# (unit fx14, after unit aud17a's G_seh_callee_callee) SEH_DEEP: seh_gate takes up a refusal of any direct callee at any
+# depth (a callee's callee that registers a handler in its caller's frame and returns, as __SEH_prolog does). On by
+# default since the maintainer's decision 177 (2027-01-01: paid, three counted functions, 0x54a230, 0x54a400 and
+# 0x58e9f0, each reaching __SEH_prolog 0x5b8f6c, whose _except_handler3 frames seh_why refuses), and at its real cost,
+# six on unit fx15's code (0x521d90, 0x521e70, 0x522cf0 too), by decision 183, to be won back by the scope-table check
+# (SEH_SCOPE, unit fx16). DFEQUIV_NO_SEH_DEEP=1 or --no-seh-deep turn it off (for comparisons)
+SEH_DEEP = [not __import__("os").environ.get("DFEQUIV_NO_SEH_DEEP")]
+# (unit fx18) SEH_CALLEE_FRAME: seh_why takes a callee OWN_ESP's walk refuses (it may build an address of its caller's
+# frame from its own esp), or does not follow (OE_FLOW off, code outside the code read), as writing any cell of the
+# frame but a registered record above its own arguments (decision 187) and leaving a frame address anywhere. On by
+# default since the maintainer's decision 189 (2027-01-01; unit fx19: paid, four counted functions, 0x4238e0,
+# 0x599620, 0x5acec0 and 0x5acf70; docs/matching.md, round 12). Off, the stated gap, for the comparisons only: such a
+# callee writes only its argument cells and the cells its code reaches through its esp or ebp (oe_top's extent, 64
+# bytes where that is not known) and leaves no frame address there. DFEQUIV_NO_SEH_CALLEE_FRAME=1 or
+# --no-seh-callee-frame turn it off
+SEH_CALLEE_FRAME = [not __import__("os").environ.get("DFEQUIV_NO_SEH_CALLEE_FRAME")]
+_SEH_DEEPQ = {}  # (id(image), target) -> seh_deep's answer
+_SEH_HELD = {}  # (id(image), start) -> the registers holding the TIB's or the chain's address at a ret (seh_why's walk)
+_SEH_FREE = {}  # (id(image), target) -> seh_fs_free's answer
+_SEH_GATE = {}  # (id(image), target) -> seh_gate's answer (None, or why not)
+_SEH_PLAIN = {}  # (id(image), target) -> _seh_plain's answer
+_SEH_RTIB = {}  # (id(image), target) -> seh_rtib's answer, where seh_gate decoded it
+SEH_BIG = 0x100000  # seh_gate's decoding bound: every direct path from the entry, as the walks follow them
+
+
+def _img_side(image):
+    """0 for the original's image, 1 for ours (IMAGES, Ctx's two exes, or an image made on one of them: Patched, Spliced,
+    whose base is it), None for any other (a synthetic image: no ___CxxFrameHandler there)."""
+    for _ in range(8):
+        for k, im in enumerate(IMAGES):
+            if image is im:
+                return k
+        b = getattr(image, "base", None)
+        if not hasattr(b, "section"):
+            return None
+        image = b
+    return None
+
+
+def eh_stub_why(image, v):
+    """(unit fx13, SEH_HANDLER) None when v is the address of a C++ EH handler stub whose handler never resumes the
+    frame, else why not: `mov eax, FuncInfo ; jmp rel32` in code (is_eh_stub, CODE_RO's code_ok), the jump to the image's
+    `___CxxFrameHandler` (by its name in the Ghidra export or the map, lib_names: the CRT's handler, ASSUMED the same code
+    in both builds as Prover.eh_handler has it), a VC7.1 FuncInfo (magic 0x19930520) with no try blocks
+    and no IP-to-state map, it and its unwind map in a section that is not writable (data_ro: what the handler reads as
+    the program runs). With no try block __CxxFrameHandler never resumes its frame: it runs the unwind funclets as an
+    exception leaves the frame and answers ExceptionContinueSearch. The one-sided half of Prover.eh_handler's check (which
+    pairs the two stubs of the function proved and proves their funclets equivalent)."""
+    import struct
+    if not is_eh_stub(image, v):
+        return f"{v:#x} is not a C++ EH handler stub in code (`mov eax, FuncInfo ; jmp ___CxxFrameHandler`)"
+    b = bytes(image.read(v, 10))
+    fi = struct.unpack("<I", b[1:5])[0]
+    jt = (v + 10 + struct.unpack("<i", b[6:10])[0]) & M
+    side = _img_side(image)
+    names = lib_names()[side] if side is not None else {}
+    if names.get(jt) != "___CxxFrameHandler":
+        return f"the stub at {v:#x} jumps to {jt:#x}, not ___CxxFrameHandler"
+    if not data_ro(image, fi, 28):
+        return f"the stub at {v:#x}: its FuncInfo {fi:#x} not in a section that is not writable"
+    hdr = struct.unpack("<7I", bytes(image.read(fi, 28)))
+    if hdr[0] != 0x19930520 or hdr[1] > 0x10000:
+        return f"the stub at {v:#x}: FuncInfo {fi:#x} not VC7.1's (magic {hdr[0]:#x}, {hdr[1]} states)"
+    if hdr[3] or hdr[5]:
+        return f"the stub at {v:#x}: FuncInfo {fi:#x} has try blocks or an IP-to-state map (a catch resumes the frame)"
+    if hdr[1] and not data_ro(image, hdr[2], 8 * hdr[1]):
+        return f"the stub at {v:#x}: its unwind map {hdr[2]:#x} not in a section that is not writable"
+    return None
+
+
+def seh_why(f):
+    """(unit fx13, SEH_HANDLER; unit fx14) None when the code Func f decoded installs no exception handler that may
+    resume it (or its callers, or anything it calls), else why. Asked of every Func (Func.__init__). The fs: forms
+    taken are the chain's load and store only, `mov r32, fs:[0]`, `mov fs:[0], r32`, `push fs:[0]` and `pop fs:[0]`
+    (with no prefix but fs:): any other fs: operand (the TIB's other fields, its self pointer fs:[0x18], an offset
+    not known, a string instruction's fs:) is refused (unit fx14: free in the count; decision 162 then leaves no way
+    to the TIB's address). A forward walk over f's blocks (a fixpoint; at a join a value two paths disagree on is not
+    known, or derived when either is a class value or a frame address) of the registers and the stack cells, each a
+    constant, a value of the chain class (fs:[0]'s value, 'chain', or one computed from it, 'chaint'; a TIB address,
+    'tib' or 'tibt', only from a callee seh_rtib shows, none under the fs: forms above), a frame address (esp's
+    position: the entry esp's or, after `and esp`, that instruction's aligned base, minus a known depth; 'px' one
+    computed from a frame address), the load of a frame cell at a known position, or not known; every instruction's
+    effects are ins_eff's (EFFECTS). What fs:[0] holds is followed too (@fs0: a record's position, or not known).
+    Every store to fs:[0] must be:
+      - a registration: a frame address p whose record holds, where the store is, the chain at p (its next) and at p + 4
+        a C++ EH handler stub eh_stub_why accepts (no try blocks: its handler never resumes); or
+      - a restore: the chain's value, or the load of a registered record's next cell.
+    Refused too: a store through a value of the class (a pointer read from the chain: a record's next or handler) at
+    any offset; a write of a registered record's next or handler cell but by the registration's own pushes while fs:[0]
+    may hold it (a call's return address push and a frame store at a position not known included); a frame address
+    in a register a callee may read (call_inputs) or in any frame cell at a call while fs:[0] may hold a record of
+    this frame (the callee may write the record through it); the chain's value in a register a callee may read or in a
+    frame cell at a call but a registered record's next cell; the class stored where no known frame cell is (a global,
+    memory through a pointer), which makes every later load of memory one; esp set from one; a record freed (esp
+    moved above it) while fs:[0] may still hold it, or left registered at a ret. The registers that hold a class value
+    at its rets are its callers' (seh_rtib, _SEH_HELD, whatever its verdict). Where a call's pop is not shown, esp's
+    depth is taken from the end (decision 156: the function returns with esp at its entry value; the depth before a
+    ret or a tail jump is 0, back over known deltas where every successor agrees), as POP_INFERRED takes it. Not
+    followed (switches, off by default, each costing counted functions: the maintainer's decisions): a value of the
+    class from code outside the code read, what a call or a tail jump through a pointer returns (SEH_OUTSIDE), and a
+    direct callee's own refusal at a depth below its caller's (SEH_DEEP; its callers' walks ask seh_gate of it at
+    their calls)."""
+    if not SEH_HANDLER[0]:
+        return None
+    X = f.cs.x86
+    MEM, REG, IMM = X.X86_OP_MEM, X.X86_OP_REG, X.X86_OP_IMM
+    FS, GS = X.X86_REG_FS, X.X86_REG_GS
+    if not any(0x64 in raw_prefixes(i) for i in f.insns) and not any(
+            kact(K_SEHFREE, i) == "call" and seh_rtib(f.image, f.target(i)) for i in f.insns) and not (
+            SEH_OUTSIDE[0] and any(kact(K_SEHFREE, i) in ("call", "jump") and f.target(i) is None for i in f.insns)) \
+            :
+        # (no fs: operand and no callee returning the TIB's or the chain's address: no store reaches the chain, and
+        # the chain reaches no store, decision 162; with SEH_OUTSIDE no call or jump through a pointer either; none
+        # returned, seh_rtib)
+        f.seh_rtib = frozenset()
+        _SEH_HELD[(id(f.image), f.start)] = frozenset()
+        return None
+    regs32 = ("eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi")
+    TIBK, CHAINK = ("tib", "tibt"), ("chain", "chaint")  # (exact, derived: 'tibt' / 'chaint' a value computed from one)
+    FRK = ("p", "px")  # (a frame address: at a known position, or derived from one, 'px')
+    why_fs = None
+    for i in f.insns:  # (unit fx14) the fs: forms: the chain's load and store, nothing else
+        if 0x64 not in raw_prefixes(i):
+            continue
+        o = i.operands
+        fs0op = [x for x in o if x.type == MEM and x.mem.segment == FS and not x.mem.base and not x.mem.index
+                 and x.mem.disp == 0 and x.size == 4]
+        ok = not set(raw_prefixes(i)) - {0x64} and len(fs0op) == 1 and (
+            (i.mnemonic == "mov" and len(o) == 2
+             and sum(1 for x in o if x.type == REG and SUB.get(i.reg_name(x.reg), (0, 0))[1] == 4) == 1)
+            or (kact(K_SEH, i) in ("push", "pop") and len(o) == 1 and not op16(i)))
+        if not ok:
+            why_fs = (f"`{i.mnemonic} {i.op_str}` at {i.address:#x}: an fs: operand other than the chain's load or "
+                      f"store (`mov r32, fs:[0]`, `mov fs:[0], r32`, `push fs:[0]`, `pop fs:[0]`; SEH_HANDLER)")
+            break
+
+    def rname(ins, r):
+        return SUB.get(ins.reg_name(r), (None, 0, 0))
+
+    def kind_of(v):
+        return "tib" if v is not None and v[0] in TIBK else "chain" if v is not None and v[0] in CHAINK else None
+
+    def addr(ins, mem, regs):
+        if mem.segment == FS:
+            return ("fsx",) if mem.base or mem.index else ("fs", mem.disp & M)
+        if mem.segment == GS:
+            return ("other",)
+        bv = regs.get(rname(ins, mem.base)[0]) if mem.base else ("c", 0)
+        iv = regs.get(rname(ins, mem.index)[0]) if mem.index else None
+        if kind_of(bv) == "tib" and bv[0] == "tibt" or kind_of(iv) == "tib":
+            return ("tibx",)  # (a derived TIB address: any offset)
+        if kind_of(bv) == "chain" and bv[0] == "chaint" or kind_of(iv) == "chain":
+            return ("chainx",)
+        if bv is None and mem.base and rname(ins, mem.base)[0] == "esp":
+            return ("framex",)  # (esp's position not known: a frame cell not known)
+        if (bv is not None and bv[0] == "px") or (iv is not None and iv[0] in FRK):
+            return ("framex",)  # (unit fx14: a value derived from a frame address, aud17a's G_seh_rec_xchg)
+        if mem.index:
+            if bv is not None and bv[0] == "p":
+                return ("framex",)
+            if bv is not None and bv[0] in ("chain", "tib"):
+                return (bv[0] + "x",)
+            return ("other",)
+        if bv is None:
+            return ("other",)
+        if bv[0] == "p":
+            return ("cell", bv[1], bv[2] - mem.disp)
+        if bv[0] == "chain":
+            return ("chainp", mem.disp)
+        if bv[0] == "tib":
+            return ("tibp", mem.disp & M)
+        return ("other",)
+
+    def cls(v):
+        """(unit fx18) the class a value carries, as a derived value: 'tibt' (a TIB address, which may be the chain's
+        value too), 'chaint', 'px' (a frame address); None for a value of no class"""
+        if v is None:
+            return None
+        return ("tibt",) if v[0] in TIBK else ("chaint",) if v[0] in CHAINK else ("px",) if v[0] in FRK else None
+
+    def cjoin(vs):
+        """(unit fx18) the strictest class of the values vs (the TIB's, the chain's, a frame address's), or None"""
+        cs = {cls(v) for v in vs}
+        return next((c for c in (("tibt",), ("chaint",), ("px",)) if c in cs), None)
+
+    def is_cell(c):
+        return isinstance(c, tuple)  # (a frame cell's key, (base, position); the state's "@" entries are strings)
+
+    andinfo = {}  # (unit fx18) an `and esp`'s aligned base -> {(the base and depth of esp before it, the alignment)}
+
+    def koff(b):
+        """(unit fx18) (lo, hi): the bounds of the entry esp less base b (0 for the entry's; an `and esp`'s aligned
+        base lies up to its alignment less one below esp before it), None where not known"""
+        if b == 0:
+            return (0, 0)
+        got = andinfo.get(b)
+        if not got:
+            return None
+        los, his = [], []
+        for pb, pd, al in got:
+            r = koff(pb) if pb != b else None
+            if r is None or al is None:
+                return None
+            los.append(r[0] + pd)
+            his.append(r[1] + pd + al - 1)
+        return (min(los), max(his))
+
+    def may_touch(c, b, d, w):
+        """(unit fx18) whether the cell c (4 bytes at its position) may share a byte with the w bytes (None: a run not
+        known) at position d from base b: by the positions at the same base; at another base (an `and esp`'s aligned
+        base and the entry's) by the bounds of their distance, koff's (always, where they are not known)"""
+        if w is None:
+            return True
+        if c[0] == b:
+            return d - w < c[1] and c[1] - 4 < d
+        r1, r2 = koff(b), koff(c[0])
+        if r1 is None or r2 is None:
+            return True
+        return r1[0] + d - w + 1 <= r2[1] + c[1] and r2[0] + c[1] - 3 <= r1[1] + d
+
+    def may_below(b, d, b2, d2):
+        """(unit fx18) whether a byte of the cell at (b, d) may lie below esp at (b2, d2)"""
+        if b == b2:
+            return d > d2
+        r1, r2 = koff(b), koff(b2)
+        return r1 is None or r2 is None or r1[1] + d > r2[0] + d2
+
+    def ucls(cells, b, d):
+        """(unit fx18) the class a frame cell the walk has not seen written may hold: a TIB or chain value stored where
+        no known cell is (@tmem), a value a store at a position not known or a callee given the frame may have left
+        in any cell (@ucls), what a callee may have left below its caller's esp (@below: (base, depth, class))"""
+        vs = [("tibt",) if cells.get("@tmem") else None, cells.get("@ucls")]
+        vs += [c_ for b_, d_, c_ in cells.get("@below", ()) if may_below(b, d, b_, d_)]
+        return cjoin(vs)
+
+    def load(a, cells, w=4):
+        """the value a load of w bytes (None: a run not known) at address a gives (unit fx18: one memory model for the
+        frame cells): a known cell at exactly its position, read whole, gives its value; a load that overlaps a cell
+        otherwise (another position, another width, a cell at another base), or whose address the walk can't place in
+        the frame ('framex': computed from a frame address, or esp's position not known), gives the class of every
+        cell it may read (the chain, a frame address, the TIB) and what a cell not seen written may hold (ucls); one
+        that overlaps no known cell, the cell's content before the function wrote it ('ld') or ucls's class"""
+        if a[0] in ("fs", "tibp") and a[1] == 0:
+            return ("chain",)
+        if a[0] in ("fs", "tibp") and a[1] == 0x18:
+            return ("tib",)
+        if a[0] == "chainp" and a[1] == 0:
+            return ("chain",)  # (a record's next: the chain further on)
+        if a[0] in ("fsx", "tibx"):
+            return ("tibt",)  # (may read the self pointer, or the chain: taken as the TIB's, the stricter)
+        if a[0] == "chainx":
+            return ("chaint",)
+        if a[0] == "cell":
+            b, d = a[1], a[2]
+            ov = [c for c in cells if is_cell(c) and may_touch(c, b, d, w)]
+            if ov == [(b, d)] and w == 4:
+                return cells[(b, d)][0]
+            u = ucls(cells, b, d)
+            if not ov:
+                return u if u is not None else ("ld", b, d) if w == 4 else None
+            return cjoin([cells[c][0] for c in ov] + [u])
+        if a[0] == "framex":
+            # (unit fx18: a pointer into the frame the walk can't place, a frame-derived copy of esp included: any cell
+            # it may read, a cell not seen written too)
+            vs = [cells[c][0] for c in cells if is_cell(c)] + [cells.get("@ucls"), ("px",) if cells.get("@fmem")
+                                                                else None]
+            vs += [c_ for _b, _d, c_ in cells.get("@below", ())]
+            return ("tibt",) if cells.get("@tmem") else cjoin(vs)
+        if a[0] == "other" and cells.get("@tmem"):
+            return ("tibt",)  # (a TIB address was stored where no known cell is: any load may give it)
+        if a[0] == "other" and cells.get("@fmem"):
+            return ("px",)  # (unit fx14: a frame address was stored where no known cell is)
+        return None
+
+    def weak(old, v):
+        """(unit fx18) a cell's value after a store that may have written it, or part of it, with v"""
+        return old if old == v else cjoin([old, v])
+
+    def put(cells, a, w, v, k):
+        """(unit fx18: one memory model for the frame cells) the cells after a store of w bytes (None: a run not known)
+        of value v at address a by instruction k: at a known position the bytes written are replaced (the cell there,
+        4 bytes, holds v; a store of another width leaves the cells it writes v's class), a cell it overlaps in part
+        or at another base keeps only its value's class and v's; at a position the walk can't place (framex), or a
+        run not known, every cell keeps only its value's class and v's (a weak update), and a cell not seen written
+        may then hold v's class (@ucls)"""
+        if a[0] == "cell" and w is not None:
+            b, d = a[1], a[2]
+            for c in [c for c in cells if is_cell(c) and may_touch(c, b, d, w)]:
+                cells[c] = (weak(cells[c][0], v), -1)
+            if w == 4:
+                cells[(b, d)] = (v, k)
+            else:
+                for j in range(0, max(w, 1), 4):
+                    cells[(b, d - j)] = (cjoin([v, cells.get((b, d - j), (None,))[0]]), k)
+            return
+        if a[0] == "framex" or (a[0] == "cell" and w is None):
+            for c in [c for c in cells if is_cell(c)]:
+                cells[c] = (weak(cells[c][0], v), -1)
+            if cls(v) is not None:
+                cells["@ucls"] = cjoin([cells.get("@ucls"), v])
+
+    def vec_ins(ins):
+        """(unit fx18) whether ins may read or write the x87, MMX or SSE registers (x87_kind's, or an xmm or ymm
+        operand): seh_why follows them as one place, @vec, the class of what any of them may hold"""
+        return x87_kind(ins) is not None or any(
+            o.type == REG and (ins.reg_name(o.reg) or "").startswith(("xmm", "ymm", "zmm")) for o in ins.operands)
+
+    def derived(ins, regs, cells):
+        """the derived kind ('tibt', 'chaint', 'px' or None) of what ins reads: a register holding a TIB or chain value
+        or a frame address, a memory operand whose load gives one (unit fx18: its width's, load's model), the x87, MMX
+        and SSE registers' class (@vec) for an instruction that may read them"""
+        e = ins_eff(ins)  # (unit fx14, EFFECTS: no capstone access)
+        rd = set(e.rd)
+        if ins.mnemonic != "lea":  # (an address's registers: what the load gives counts, not them)
+            rd -= {rname(ins, r)[0] for o in ins.operands if o.type == MEM for r in (o.mem.base, o.mem.index) if r}
+            if ins.mnemonic in EFF_STACK:
+                rd.discard("esp")  # (unit fx14: the stack's own esp, an address)
+            if kact(K_SEH, ins) == "run":
+                rd -= {"esi", "edi"}  # (a string instruction's addresses)
+            rd |= {rname(ins, o.reg)[0] for o in ins.operands if o.type == REG} & set(e.rd)
+        vs = [regs.get(r) for r in rd]
+        for mem_, _n, _k in e.mrd:
+            if ins.mnemonic != "lea" and not (_k is None and ins.mnemonic in EFF_STACK):
+                vs.append(load(addr(ins, mem_, regs), cells, _n))
+        if vec_ins(ins):
+            vs.append(cells.get("@vec"))
+        return cjoin(vs)  # (unit fx14: computed from a frame address: frame-derived, aud17a's G_seh_rec_xchg)
+
+    def chain_read(ins, ik, regs, cells, e):
+        """(unit fx17; unit fx18, after unit aud19a's Z_chain_ret) whether ins reads a value that may hold the chain's:
+        one of the chain's class or the TIB's (a callee's return seh_rtib shows, a load through fs:[0]'s address or
+        one computed from it, code outside the code read's with SEH_OUTSIDE), in a register (its address registers
+        too), a memory operand whose load gives one (load's model: the class of every cell it may read), an address
+        computed from one, or the x87, MMX and SSE registers' class (@vec)"""
+        rd = set(e.rd)
+        if ik in ("push", "pop") or ins.mnemonic in EFF_STACK:
+            rd.discard("esp")
+        if any(kind_of(regs.get(r)) is not None for r in rd):
+            return True
+        for mem_, _n, _k in e.mrd:
+            a_ = addr(ins, mem_, regs)
+            if a_[0] in ("chainp", "chainx", "tibp", "tibx") or kind_of(load(a_, cells, _n)) is not None:
+                return True
+        return vec_ins(ins) and kind_of(cells.get("@vec")) is not None
+
+    def chain_moved(ins, ik, regs, esp):
+        """(unit fx17) whether ins is one of the forms a value of the chain class is taken in: a move of 32 bits
+        from a register, fs:[0] or a memory operand whose address is not computed from the chain (or the TIB), into a
+        register, a frame cell at a known position or fs:[0] (`mov`; `push` and `pop` with esp's position known)"""
+        ops = ins.operands
+        r32 = lambda o: o.type == REG and rname(ins, o.reg)[1] == 4
+        src = lambda o: r32(o) or (o.type == MEM and o.size == 4 and addr(ins, o.mem, regs)[0] not in (
+            "chainp", "chainx", "tibp", "tibx"))
+        dst = lambda o, rg: r32(o) or (o.type == MEM and o.size == 4 and (
+            addr(ins, o.mem, rg)[0] == "cell" or addr(ins, o.mem, rg) == ("fs", 0)))
+        if ins.mnemonic == "mov" and len(ops) == 2 and (ops[0].type == REG or ops[1].type == REG):
+            return dst(ops[0], regs) and src(ops[1])
+        if ik == "push" and len(ops) == 1 and not op16(ins):
+            return esp is not None and src(ops[0])
+        if ik == "pop" and len(ops) == 1 and not op16(ins) and esp is not None:
+            return dst(ops[0], dict(regs, esp=("p", esp[1], esp[2] - 4)))
+        return False
+
+    def val(ins, op, regs, cells):
+        if op.type == IMM:
+            return ("c", op.imm & M)
+        if op.type == REG:
+            n, w, _ = rname(ins, op.reg)
+            return regs.get(n) if w == 4 else None
+        if op.type == MEM:
+            return load(addr(ins, op.mem, regs), cells) if op.size == 4 else None
+        return None
+
+    def delta(ins):
+        """esp's depth after ins less before it (bytes pushed), None when not known"""
+        ik = kact(K_SEH, ins)
+        ops = ins.operands
+        if ik in ("push", "pop"):
+            return None if op16(ins) else 4 if ik == "push" else -4
+        if ik == "call":
+            t = f.target(ins)
+            pop = callee_pop(f.image, t) if t is not None else None
+            return None if pop is None else -pop
+        if "esp" not in ins_eff(ins).wr:  # (unit fx14, EFFECTS)
+            return 0
+        if ins.mnemonic in ("add", "sub") and ops[0].type == REG and rname(ins, ops[0].reg)[0] == "esp" \
+                and ops[1].type == IMM:
+            return -ops[1].imm if ins.mnemonic == "add" else ops[1].imm
+        if ins.mnemonic == "lea" and ops[0].type == REG and rname(ins, ops[0].reg)[0] == "esp" \
+                and rname(ins, ops[1].mem.base)[0] == "esp" and not ops[1].mem.index and not ops[1].mem.segment:
+            return -ops[1].mem.disp
+        return None
+
+    # esp's depth before each instruction from the end (decision 156: a function returns through its own return
+    # address with esp at its entry value, so the depth before a ret or a tail jump is 0; going back over known
+    # deltas, where every successor of a block agrees): the depth after a call whose pop is not shown, as POP_INFERRED
+    # infers it, and only on paths that reach a ret or a tail jump
+    UNDEF = object()
+    nb = len(f.blocks)
+    bentry = [UNDEF] * nb  # esp's depth at each block's entry, from the end; None: not known
+
+    def back(b, d):  # the depths before b's instructions from d after its last (the depth at b's entry; bd filled)
+        blk = f.blocks[b]
+        ks = blk
+        if f.kind[b] in ("ret", "tail"):
+            d, ks = 0, blk[:-1]
+            bd[blk[-1]] = 0
+        for k in reversed(ks):
+            dl = delta(f.insns[k]) if d is not None else None
+            d = None if dl is None else d - dl
+            bd[k] = d
+        return d
+
+    def exit_depth(b, optimistic):
+        if f.kind[b] in ("ret", "tail"):
+            return 0
+        ss = [bentry[t] for t in f.succ[b]]
+        known = {x for x in ss if x is not UNDEF}
+        if not ss or None in known or len(known) > 1 or (not optimistic and UNDEF in ss) or not known:
+            return UNDEF if optimistic and not known and ss else None
+        return next(iter(known))
+
+    bd = {}
+    for optimistic in (True, False):  # (optimistic first, over loops; then every successor must be known and agree)
+        for _ in range(4 * nb + 4):
+            changed = False
+            for b in reversed(range(nb)):
+                e = exit_depth(b, optimistic)
+                if e is UNDEF:
+                    continue
+                d = back(b, e)
+                old = bentry[b]
+                nv = d if old is UNDEF else (old if old == d else None)
+                if old is UNDEF or nv != old:
+                    bentry[b] = nv
+                    changed = True
+            if not changed:
+                break
+        else:
+            bentry = [None] * nb  # (not settled: nothing from the end)
+    bd = {}
+    for b in range(nb):
+        e = exit_depth(b, False)
+        back(b, None if e is UNDEF else e)
+
+    def run(b, regs, cells, ev, before=None):
+        """the state after block b from (regs, cells) at its entry; ev (when not None) collects the stores (index,
+        address, width, value), before the cells before each instruction"""
+        regs, cells = dict(regs), dict(cells)
+
+        def store(k, a, w, v):
+            if ev is None:
+                return
+            ev.append((k, a, w, v))
+
+        for k in f.blocks[b]:
+            ins = f.insns[k]
+            if before is not None:
+                before[k] = dict(cells)
+            m, ops = ins.mnemonic, ins.operands
+            ik = kdo(K_SEH, ins, f.label)
+            esp = regs.get("esp")
+            if esp is None and bd.get(k) is not None:
+                esp = regs["esp"] = ("p", 0, bd[k])  # (from the end: decision 156)
+            eff = ins_eff(ins)  # (unit fx14, EFFECTS: writes from the rows; a call's, below: what its callee may write)
+            written = set(eff.wr) if ik != "call" else set()
+            new = {}
+            dv = derived(ins, regs, cells)
+            if vec_ins(ins) and dv is not None:
+                cells["@vec"] = cjoin([cells.get("@vec"), dv])  # (unit fx18: the x87, MMX and SSE registers' class)
+            if ik not in ("call", "ret") and not (ik == "jmp" and f.kind[b] == "tail") and chain_read(
+                    ins, ik, regs, cells, eff) and not chain_moved(ins, ik, regs, esp):
+                # (unit fx17, after unit aud18a's Y_chain_ctrl: the value class followed data flow only, so the chain's
+                # bits copied by `test; je; or` reached an address) a value of the chain class is only moved (the
+                # registration's next cell, fs:[0]'s restore and the registers and frame cells between); any other
+                # use (a compare, a test, arithmetic, a load or store through it, a jump's input) is refused. A call's
+                # and a tail jump's inputs are checked below, a ret's registers are its callers' (seh_rtib)
+                store(k, ("chainuse",), 4, None)
+            if 0x64 in raw_prefixes(ins) and not any(o.type == MEM and o.mem.segment == FS for o in ops):
+                store(k, ("fsx",), 4, None)  # (an fs: prefix on a store its operands do not show: fs: maskmovdqu)
+            # memory written (unit fx14, EFFECTS: ins_eff's stores, explicit and implicit; push, pop and call below)
+            for mem_, nb, opk in (eff.mwr if ik not in ("push", "pop", "call") and m not in EFF_STACK else ()):
+                o = ops[opk] if opk is not None else None
+                w_ = nb if nb is not None else 16
+                if o is None:  # (an implicit operand: maskmov's [edi], a string's [edi])
+                    ev_ = regs.get(rname(ins, mem_.base)[0]) if mem_.base else None
+                    a = {"p": ("framex",), "px": ("framex",), "chain": ("chainx",), "chaint": ("chainx",),
+                         "tib": ("tibx",), "tibt": ("tibx",)}.get(ev_[0], ("other",)) if ev_ is not None else (
+                        ("framex",) if mem_.base and rname(ins, mem_.base)[0] == "esp" else ("other",))
+                    if 0x64 in raw_prefixes(ins):
+                        a = ("fsx",)
+                    store(k, a, w_, dv)
+                    if a[0] in ("other", "framex") and kind_of(dv) is not None:
+                        cells["@tmem"] = True
+                    if a[0] in ("other", "framex") and dv is not None and dv[0] in FRK:
+                        cells["@fmem"] = True  # (unit fx18: as an explicit operand's)
+                    if a[0] == "framex":
+                        put(cells, a, None, dv, k)  # (unit fx18: a run from edi, in the frame: any cell)
+                    continue
+                a0 = a = addr(ins, o.mem, regs)
+                if ik == "run":  # (a run of cells from edi)
+                    a = {"cell": ("framex",), "chainp": ("chainx",), "tibp": ("tibx",)}.get(a[0], a)
+                if nb is None or nb > 4:
+                    a = {"cell": ("framex",), "fs": ("fsx",), "chainp": ("chainx",), "tibp": ("tibx",)}.get(a[0], a)
+                v = val(ins, ops[1], regs, cells) if m == "mov" and len(ops) == 2 and opk == 0 else None
+                if v is None and dv is not None:
+                    v = dv  # (a value computed from a TIB or chain address, or a frame address)
+                store(k, a, w_, v)
+                if a[0] in ("other", "framex") and kind_of(v) is not None:
+                    # (unit fx14: the chain's value too, aud17a's G_chain_global; fs:[0]'s own store is the chain's)
+                    cells["@tmem"] = True
+                if a[0] in ("other", "framex") and v is not None and v[0] in FRK:
+                    cells["@fmem"] = True  # (unit fx14: a frame address stored where no known cell is)
+                if a0[0] in ("cell", "framex"):
+                    # (unit fx18: one memory model, put's: the bytes written at a known position, of a width or a run
+                    # not known, at a position not known; the event above keeps fx13's kinds for SEH_RESTORE)
+                    put(cells, a0, None if ik == "run" else nb, v, k)
+            if ik == "push":
+                v = val(ins, ops[0], regs, cells) if ops and not op16(ins) else None
+                if v is None and dv is not None:
+                    v = dv
+                if esp is None or op16(ins):
+                    store(k, ("framex",), 4, v)
+                    if kind_of(v) is not None:
+                        cells["@tmem"] = True
+                    if v is not None and v[0] in FRK:
+                        cells["@fmem"] = True
+                    put(cells, ("framex",), 4, v, k)  # (unit fx18: any cell)
+                    new["esp"] = None
+                else:
+                    pos = (esp[1], esp[2] + 4)
+                    store(k, ("cell",) + pos, 4, v)
+                    put(cells, ("cell",) + pos, 4, v, k)  # (unit fx18: a cell it overlaps in part keeps its class)
+                    new["esp"] = ("p",) + pos
+            elif ik == "pop":
+                if esp is None or op16(ins):
+                    v, new["esp"] = load(("framex",), cells), None  # (unit fx18: a cell not known: any cell's class)
+                else:
+                    v = load(("cell", esp[1], esp[2]), cells)
+                    new["esp"] = ("p", esp[1], esp[2] - 4)
+                o = ops[0] if ops else None
+                if o is not None and o.type == REG:
+                    n = rname(ins, o.reg)[0]
+                    if n != "esp":
+                        new[n] = v
+                elif o is not None and o.type == MEM:
+                    regs2 = dict(regs, esp=new["esp"])
+                    a = addr(ins, o.mem, regs2)
+                    store(k, a, o.size, v)
+                    if a[0] in ("other", "framex") and kind_of(v) is not None:
+                        cells["@tmem"] = True
+                    if a[0] in ("other", "framex") and v is not None and v[0] in FRK:
+                        cells["@fmem"] = True  # (unit fx18: as a mov's)
+                    if a[0] in ("cell", "framex"):
+                        put(cells, a, o.size, v, k)  # (unit fx18, aud19a's Z_chain_popmem: the cells updated, as a mov's)
+            elif m == "mov" and len(ops) == 2 and ops[0].type == REG:
+                n, w, _ = rname(ins, ops[0].reg)
+                new[n] = val(ins, ops[1], regs, cells) if w == 4 else None
+            elif m == "lea" and ops[0].type == REG:
+                n = rname(ins, ops[0].reg)[0]
+                mem = ops[1].mem
+                bv = regs.get(rname(ins, mem.base)[0]) if mem.base and not mem.index and not mem.segment else None
+                new[n] = ("p", bv[1], bv[2] - mem.disp) if bv is not None and bv[0] == "p" else dv
+            elif m == "and" and ops[0].type == REG and rname(ins, ops[0].reg)[0] == "esp" and ops[1].type == IMM:
+                new["esp"] = ("p", ("and", ins.address), 0)
+                al = (-ops[1].imm) & M  # (unit fx18: the aligned base's distance from esp before it, koff's)
+                andinfo.setdefault(("and", ins.address), set()).add(
+                    (esp[1], esp[2], al if al and not al & (al - 1) else None) if esp is not None else (None, 0, None))
+            elif m in ("add", "sub") and ops[0].type == REG and rname(ins, ops[0].reg)[0] == "esp" \
+                    and ops[1].type == IMM and esp is not None:
+                new["esp"] = ("p", esp[1], esp[2] + (ops[1].imm if m == "sub" else -ops[1].imm))
+            elif m in ("add", "sub") and ops[0].type == REG and rname(ins, ops[0].reg)[1] == 4 and ops[1].type == IMM \
+                    and regs.get(rname(ins, ops[0].reg)[0]) is not None and regs[rname(ins, ops[0].reg)[0]][0] == "p":
+                # (unit fx18: a frame address plus a constant, at its known position: `mov ecx, esp; add ecx, 0`)
+                pv = regs[rname(ins, ops[0].reg)[0]]
+                new[rname(ins, ops[0].reg)[0]] = ("p", pv[1], pv[2] - sx(ops[1].imm if m == "add" else -ops[1].imm, 32))
+            elif m in ("pushfd", "pushal", "enter"):
+                # (unit fx18: one memory model) the other stack writes, as pushes: pushal's eight registers (esp's
+                # value before it among them), pushfd's flags (no class), enter's ebp, its frame then below
+                vs_ = ([esp if r == "esp" else regs.get(r) for r in ("eax", "ecx", "edx", "ebx", "esp", "ebp", "esi",
+                                                                     "edi")] if m == "pushal"
+                       else [regs.get("ebp")] if m == "enter" else [None])
+                if esp is None:
+                    v_ = cjoin(vs_)
+                    store(k, ("framex",), 4 * len(vs_), v_)
+                    put(cells, ("framex",), None, v_, k)
+                    if kind_of(v_) is not None:
+                        cells["@tmem"] = True
+                    if v_ is not None and v_[0] in FRK:
+                        cells["@fmem"] = True
+                    new["esp"] = None
+                else:
+                    for j, v_ in enumerate(vs_):
+                        pos = (esp[1], esp[2] + 4 * (j + 1))
+                        store(k, ("cell",) + pos, 4, v_)
+                        put(cells, ("cell",) + pos, 4, v_, k)
+                    top = ("p", esp[1], esp[2] + 4 * len(vs_))
+                    new["esp"] = top
+                    if m == "enter":
+                        new["ebp"] = top
+                        new["esp"] = ("p", esp[1], esp[2] + 4 + ops[0].imm) if len(ops) == 2 and ops[1].imm == 0 \
+                            and ops[0].type == IMM else None
+            elif m in ("popal", "popfd"):
+                # (unit fx18) the other stack reads: popal's seven registers from the cells (esp's cell skipped)
+                names = ("edi", "esi", "ebp", "esp", "ebx", "edx", "ecx", "eax") if m == "popal" else ()
+                for j, n in enumerate(names):
+                    if n != "esp":
+                        new[n] = load(("cell", esp[1], esp[2] - 4 * j), cells) if esp is not None else load(
+                            ("framex",), cells)
+                new["esp"] = ("p", esp[1], esp[2] - (32 if m == "popal" else 4)) if esp is not None else None
+            elif ik == "call":
+                t = f.target(ins)
+                if cells.get("@tmem") or any(kind_of(regs.get(n)) == "tib" for n in regs32) \
+                        or any(kind_of(c[0]) == "tib" for p_, c in cells.items() if p_[0] != "@"):
+                    store(k, ("tibcall",), 4, None)  # (the TIB's address where the callee may read it)
+                # (unit fx14, aud17a's G_chain_callee and G_seh_rec_callee) the chain's value in a register the callee
+                # may read, or in a frame cell (seh_why's check below: but a registered record's next cell), and while
+                # a record of this frame is registered a frame address in either: the callee may write through it
+                cin = set(call_inputs(f.image, t)) if t is not None else set(ARG_REGS)
+                if any(kind_of(regs.get(n)) == "chain" for n in cin):
+                    store(k, ("chaincall",), 4, None)
+                for p_, c in cells.items():
+                    if p_[0] != "@" and kind_of(c[0]) == "chain":
+                        store(k, ("chaincell",) + p_, 4, None)
+                fs0_ = cells.get("@fs0", ("chain",))
+                if fs0_[0] in FRK + ("?",):
+                    if any(regs.get(n) is not None and regs[n][0] in FRK for n in cin - {"esp"}) or any(
+                            p_[0] != "@" and c[0] is not None and c[0][0] in FRK for p_, c in cells.items()):
+                        store(k, ("frcall",), 4, fs0_)
+                pop = callee_pop(f.image, t) if t is not None else None
+                rt = seh_rtib(f.image, t)
+                if t is None and SEH_OUTSIDE[0]:
+                    rt = frozenset(("eax", "ecx", "edx", "arg", "below"))  # (unit fx14: code outside, SEH_OUTSIDE)
+                # (the return address's push: a frame store, against a registered record's cells; unit fx14, aud17a's
+                # G_seh_freed_call)
+                if esp is not None:
+                    store(k, ("cell", esp[1], esp[2] + 4), 4, None)
+                elif cells.get("@fs0", ("chain",))[0] in FRK + ("?",):
+                    store(k, ("framex",), 4, None)
+                handed = any(regs.get(n) is not None and regs[n][0] in FRK for n in cin - {"esp"})
+                # (unit fx18: one memory model, a callee's stores too) the cells a callee may read: its arguments
+                # (the cells above esp its code reads or writes through its esp or ebp, oe_top's; 64 bytes where that
+                # is not known: code outside the code read), every cell where it is handed a frame address in a
+                # register or in one of them, or one is left in memory (@fmem) or in a cell not seen written (@ucls)
+                # (below esp: its own stack, which it reads only after writing it, see "Handlers the code installs")
+                sm = oe_summary(f.image, t) if t is not None and OE_FLOW[0] else None
+                followed = sm is not None and sm[0] is None  # (OWN_ESP's walk accepts it: its summary's facts hold)
+                unb = not followed and SEH_CALLEE_FRAME[0]  # (it may build an address of this frame: any cell)
+                top = oe_top(f.image, t) if t is not None else None
+                aw = (top - 4) if top is not None else 64  # (the bytes above its return address it may reach)
+                # (a cell that may share a byte with them, at any base: may_touch's positions, koff's bounds)
+                argk = (lambda p_: aw > 0 and may_touch(p_, esp[1], esp[2], aw)) if esp is not None else (
+                    lambda p_: True)
+                # (unit fx19: decision 187 as written, the maintainer's decision 189) the code proved reaches a record
+                # of this frame, one it did not make, only through fs:[0], which the check follows; its last clause
+                # covers the code proved only, not a callee the walk refuses (the integrator's ruling, free in the
+                # count): a callee's argument cells are read and written whole, the record fs:[0] holds, rec, among
+                # them; the callee reaches rec too through a frame address it is handed (framey), through one it may
+                # build (unb, SEH_CALLEE_FRAME: below) and, where it may read fs:[0] and its own check does not follow
+                # what it does there (SEH_DEEP off, or code outside the code read with SEH_OUTSIDE), through fs:[0]:
+                # any of them refused (reccall)
+                fs0_ = cells.get("@fs0", ("chain",))
+                rec = {(fs0_[1], fs0_[2]), (fs0_[1], fs0_[2] - 4)} if fs0_[0] == "p" else set()
+                nfree = (t is None and SEH_OUTSIDE[0]) or (t is not None and not seh_fs_free(f.image, t)[0])
+                viafs = nfree and (t is None or not SEH_DEEP[0])
+                readable = [c for p_, c in cells.items() if is_cell(p_) and (argk(p_) or (viafs and p_ in rec))]
+                framey = handed or bool(cells.get("@fmem")) or cls(cells.get("@ucls")) == ("px",) or any(
+                    cls(c[0]) == ("px",) for c in readable)
+                if framey:
+                    readable = [c for p_, c in cells.items() if is_cell(p_)]
+                if rec and (framey or viafs or any(argk(p_) for p_ in rec)):
+                    store(k, ("reccall",), 4, fs0_)
+                # (unit fx19: what it may read through a frame address it is handed, at its class: a value of the
+                # chain's or the TIB's class there refused, as in a register or a frame cell, chaincall and chaincell:
+                # it may write a record through it)
+                fxl = load(("framex",), cells) if framey else None
+                if kind_of(fxl) is not None:
+                    store(k, ("chainframe",), 4, None)
+                # what it may write there: its own frame's addresses where OWN_ESP's summary shows it may leave one
+                # (in a register, its arguments or its dead frame: DEAD_FRAME's and DEAD_STALE's facts) or, with
+                # SEH_CALLEE_FRAME, where its walk refuses it or does not run; the chain's value where it may read
+                # fs:[0] (with SEH_OUTSIDE, code outside the code read too); what it may read
+                leaves = framey or unb or (followed and (bool(sm[3]) or own_esp_dead(f.image, t)))
+                # (unit fx19: what it reads at its class, decision 189: the chain's value it may read is refused above)
+                ccls = cjoin([regs.get(n) for n in cin - {"esp"}] + [c[0] for c in readable] + [
+                    ("px",) if leaves else None, fxl])
+                # (what it may write besides: below esp, its own stack, the chain's value where it may read fs:[0]
+                # (a record's next, its own; unit fx19, decision 189: the check follows the callee's access through
+                # fs:[0], whatever this frame's records), SEH_OUTSIDE's code outside the code read too. In its
+                # argument cells and through a frame address the classes its own walk found there at its rets,
+                # seh_rtib's "arg" (a callee SEH_DEEP refuses refuses this function), without SEH_DEEP the chain's
+                # value; in a register seh_rtib's)
+                bcls = cjoin([ccls, ("chaint",) if nfree else None])
+                mcls = cjoin([ccls, ("tibt",) if "arg" in rt else None,
+                              ("chaint",) if nfree and (t is None or not SEH_DEEP[0]) else None])
+                if esp is not None:
+                    # the return address's cell, and the cells below esp: the callee's stack (@below: a cell not seen
+                    # written there may hold ccls too)
+                    put(cells, ("cell", esp[1], esp[2] + 4), 4, None, k)
+                    for p_ in [p_ for p_ in cells if is_cell(p_) and may_below(p_[0], p_[1], esp[1], esp[2])]:
+                        cells[p_] = (weak(cells[p_][0], bcls), -1)
+                    cells["@below"] = frozenset(cells.get("@below", ())) | {(esp[1], esp[2], bcls)}
+                if framey or esp is None:
+                    # (through a frame address it is handed, or esp's position not known: any cell; frcall refuses the
+                    # call while a record of this frame may be registered)
+                    put(cells, ("framex",), None, bcls if esp is None else mcls, k)
+                elif unb:
+                    # (SEH_CALLEE_FRAME, on by decision 189: a callee OWN_ESP's walk refuses or does not follow may build
+                    # an address of this frame from its own esp and write any cell through it, a registered record's
+                    # too: decision 187's last clause covers the code proved only, not such a callee (the integrator's
+                    # ruling on unit fx19's point, free in the count), so the call is refused while a record of this
+                    # frame may be registered, reccall)
+                    if rec:
+                        store(k, ("reccall",), 4, fs0_)
+                    for p_ in [p_ for p_ in cells if is_cell(p_)]:
+                        cells[p_] = (weak(cells[p_][0], mcls), -1)
+                    if mcls is not None:
+                        cells["@ucls"] = cjoin([cells.get("@ucls"), mcls])
+                elif followed:
+                    # (its stores above its return address cell, its arguments: oe_summary's; one at an offset not
+                    # known, any of its argument cells)
+                    offs = [o_ for o_ in sm[4] if o_ is not None]
+                    wr = [p_ for p_ in cells if is_cell(p_) and (
+                        (None in sm[4] and argk(p_)) or any(may_touch(p_, esp[1], esp[2] + 4 - o_, 4) for o_ in offs))]
+                    if rec & set(wr):
+                        store(k, ("reccall",), 4, fs0_)  # (unit fx19: a registered record's cell it may write)
+                    for p_ in wr:
+                        cells[p_] = (weak(cells[p_][0], mcls), -1)
+                else:
+                    # (SEH_CALLEE_FRAME off, --no-seh-callee-frame for the comparisons: a callee OWN_ESP's walk refuses,
+                    # or code outside the code read, writes its arguments, the cells above esp its code reaches through
+                    # its esp or ebp, and none above them: the stated gap; a registered record among them refused above)
+                    for p_ in [p_ for p_ in cells if is_cell(p_) and argk(p_)]:
+                        cells[p_] = (weak(cells[p_][0], mcls), -1)
+                # (the x87, MMX and SSE registers: what it may return there, seh_rtib's "vec", or read through the frame)
+                cells["@vec"] = cjoin([cells.get("@vec"), ("tibt",) if "vec" in rt else None,
+                                       ccls if framey else ("px",) if leaves else None])
+                for n in ("eax", "ecx", "edx") + tuple(r for r in CS_REGS if r not in saved_kept(f.image, t)):
+                    # (a callee may return the TIB's or the chain's address: seh_rtib; unit fx18: a frame address it
+                    # may leave, or what it may read through one it is handed)
+                    new[n] = ("tibt",) if n in rt else ccls if framey else ("px",) if leaves else None
+                # (a pop not shown: esp's position not known from here, no guess taken)
+                new["esp"] = ("p", esp[1], esp[2] - pop) if esp is not None and pop is not None else None
+            elif ik == "leave":
+                ebp = regs.get("ebp")
+                if ebp is not None and ebp[0] == "p":
+                    new["ebp"] = load(("cell", ebp[1], ebp[2]), cells)
+                    new["esp"] = ("p", ebp[1], ebp[2] - 4)
+                else:
+                    # (unit fx18: the pop through an ebp not placed: any cell's class)
+                    new["ebp"], new["esp"] = load(("framex",) if ebp is None or ebp[0] in FRK else ("other",), cells), None
+            rdv = dv if ik != "run" or m.startswith(("lods", "rep lods")) else None  # (a string's esi, edi, ecx: no)
+            for n in written:
+                if n not in new:
+                    new[n] = rdv if n != "esp" and (ik != "run" or n == "eax") else None  # (not known, or derived)
+                elif new[n] is None and rdv is not None and n != "esp" and ik not in ("call", "pop"):
+                    new[n] = rdv
+            if m == "mov" and len(ops) == 2 and ops[0].type == REG and ops[1].type == REG \
+                    and rname(ins, ops[1].reg)[0] == "esp" and rname(ins, ops[0].reg)[1] == 4:
+                new[rname(ins, ops[0].reg)[0]] = esp
+            if ops and ops[0].type == MEM and ops[0].mem.segment == FS and (m == "mov" or ik == "pop"):
+                # (unit fx14) the value fs:[0] holds from here: the registered record, or not known
+                fv = val(ins, ops[1], regs, cells) if m == "mov" else (
+                    load(("cell", esp[1], esp[2]), cells) if esp is not None else None)
+                cells["@fs0"] = fv if fv is not None else ("?",)
+            if new.get("esp") is not None and new["esp"][0] != "p":
+                if kind_of(new["esp"]) is not None:
+                    store(k, ("tibx",), 4, None)  # (esp set from a TIB or chain address: its pushes may write fs:[0])
+                new["esp"] = None
+            fs0_ = cells.get("@fs0", ("chain",))
+            ne = new.get("esp", esp) if "esp" in new or "esp" in written else esp
+            if fs0_[0] == "p" and ne is not None and ne[0] == "p" and (ne[2] < fs0_[2] if ne[1] == fs0_[1] else (
+                    koff(ne[1]) is None or koff(fs0_[1]) is None or koff(ne[1])[0] + ne[2] < koff(fs0_[1])[1] + fs0_[2])):
+                store(k, ("freed",), 4, fs0_)  # (unit fx14: esp above a record fs:[0] still holds)
+            elif "esp" in written and kind_of(dv) is not None and ik not in ("push", "pop", "call", "leave"):
+                store(k, ("tibx",), 4, None)  # (esp computed from one: `lea esp, [eax + 4]`)
+            regs.update(new)
+        return regs, cells
+
+    def join(x, y, fr=True):
+        if x == y:
+            return x
+        ks = {kind_of(x), kind_of(y)}
+        if fr and "tib" not in ks and "chain" not in ks and any(v is not None and v[0] in FRK for v in (x, y)):
+            return ("px",)  # (unit fx14: a frame address on one path: frame-derived)
+        return ("tibt",) if "tib" in ks else ("chaint",) if "chain" in ks else None
+
+    def meet(a, b):
+        if a is None:
+            return b
+        regs = {n: join(a[0].get(n), b[0].get(n), n != "esp") for n in regs32}
+        regs = {n: v for n, v in regs.items() if v is not None}
+        cells = {}
+        for c in set(a[1]) | set(b[1]):
+            if c in ("@tmem", "@fmem"):
+                cells[c] = True
+                continue
+            if c == "@fs0":  # (unit fx14: what fs:[0] holds, the same on both paths or not known)
+                x, y = a[1].get(c, ("chain",)), b[1].get(c, ("chain",))
+                cells[c] = x if x == y else ("?",)
+                continue
+            if c in ("@ucls", "@vec"):  # (unit fx18: a class on either path)
+                j = cjoin([a[1].get(c), b[1].get(c)])
+                if j is not None:
+                    cells[c] = j
+                continue
+            if c == "@below":
+                cells[c] = frozenset(a[1].get(c, ())) | frozenset(b[1].get(c, ()))
+                continue
+            x, y = a[1].get(c), b[1].get(c)
+            if x == y:
+                cells[c] = x
+            else:
+                # (unit fx18: a cell one path did not write holds there what load gives, its content before the
+                # function wrote it or ucls's class; the cell kept, as not known, where the two disagree)
+                cells[c] = (join(x[0] if x else load(("cell",) + c, a[1]), y[0] if y else load(("cell",) + c, b[1])),
+                            -1)  # (no one writer)
+        return regs, cells
+
+    entry = {0: ({"esp": ("p", 0, 0)}, {})}
+    work = [0]
+    while work:
+        b = work.pop()
+        out = run(b, *entry[b], None)
+        if f.kind[b] in ("ret", "tail"):
+            continue
+        for t in f.succ[b]:
+            got = meet(entry.get(t), out)
+            if got != entry.get(t):
+                entry[t] = got
+                work.append(t)
+    ev, before = [], {}
+    tailwhy = None
+    rtib = frozenset()
+    for b in entry:
+        out = run(b, *entry[b], ev, before)
+        # (unit fx14: the chain's value too, aud17a's G_chain_callee, returned)
+        held = frozenset(n for n in regs32 if n != "esp" and kind_of(out[0].get(n)) is not None) | (
+            frozenset(("vec",)) if kind_of(out[1].get("@vec")) is not None else frozenset())  # (unit fx18: x87, SSE)
+        # (unit fx18: "arg", a TIB or chain value it may leave in its argument cells, a cell that may lie above its
+        # return address, or in a cell not seen written, @ucls, or stored where no known cell is, @tmem: its callers'
+        # cells it is given, seh_why's call)
+        if any(is_cell(p_) and kind_of(c[0]) is not None and (koff(p_[0]) is None or koff(p_[0])[0] + p_[1] <= -1)
+               for p_, c in out[1].items()) or kind_of(out[1].get("@ucls")) is not None or out[1].get("@tmem"):
+            held |= frozenset(("arg",))
+        # (unit fx19, decision 189: "below", a TIB or chain value it may leave below its entry esp, its callers' esp
+        # once it returns: in a cell that may lie there (its own record's next, fs:[0]'s value, among them), what its
+        # callees left there (@below), or where a store it can't place may have gone (@ucls, @tmem): its callers'
+        # walk follows it there, seh_why's call, and asks seh_why of them for it, seh_rtib)
+        if any(is_cell(p_) and kind_of(c[0]) is not None and (koff(p_[0]) is None or koff(p_[0])[1] + p_[1] >= 1)
+               for p_, c in out[1].items()) or any(kind_of(c_) is not None for _b, _d, c_ in out[1].get(
+                "@below", ())) or kind_of(out[1].get("@ucls")) is not None or out[1].get("@tmem"):
+            held |= frozenset(("below",))
+        if f.kind[b] == "ret":
+            rtib |= held  # (its callers' question: seh_rtib)
+            fs0_ = out[1].get("@fs0", ("chain",))
+            if fs0_[0] in FRK + ("?",):
+                ev.append((f.blocks[b][-1], ("freed",), 4, fs0_))  # (a record of its frame left registered)
+        elif f.kind[b] == "tail":
+            ins = f.insns[f.blocks[b][-1]]
+            if held - frozenset(("arg", "below")) and tailwhy is None:  # (handed on to the tail callee, as at a call)
+                tailwhy = (f"`{ins.mnemonic} {ins.op_str}` at {ins.address:#x}: the TIB's or the chain's address in a "
+                           f"register at a tail jump (the callee may store through it; SEH_HANDLER)")
+            tt = f.target(ins)
+            rtib |= (frozenset(n for n in regs32 if n != "esp") | frozenset(("arg", "below"))
+                     if tt is None and SEH_OUTSIDE[0] else seh_rtib(f.image, tt)) | (held & frozenset(("arg", "below")))
+    f.seh_rtib = rtib
+    _SEH_HELD[(id(f.image), f.start)] = rtib  # (unit fx14: seh_rtib's answer, whatever the verdict below)
+    if why_fs is not None:
+        return why_fs
+    if tailwhy is not None:
+        return tailwhy
+
+    # registrations, then the restores and the writes against them
+    regd = {}  # next cell position -> the instructions that wrote the record's two cells
+    fs0 = []
+    for k, a, w, v in ev:
+        if a[0] in ("fsx", "tibx", "chainx", "chainp"):
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: a store through the SEH "
+                    f"chain or at an fs: offset not known (it may install an exception handler; SEH_HANDLER)")
+        if a[0] == "chainuse":
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: the SEH chain's value "
+                    f"used other than moved (a compare, a test, arithmetic, an address: its bits may reach a store "
+                    f"through the flags or the control flow, which the walk does not follow; SEH_HANDLER)")
+        if a[0] == "tibcall":
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: the TIB's address where "
+                    f"the callee may read it (it may install an exception handler through it; SEH_HANDLER)")
+        if a[0] == "chaincall":
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: the chain's value in a "
+                    f"register the callee may read (it may write a record through it; SEH_HANDLER)")
+        if a[0] in ("fs", "tibp") and sx(a[1], 32) < 0x1c and sx(a[1], 32) + w > 0x18:
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: a store to the TIB's self "
+                    f"pointer (fs:[0x18], through which the dispatcher finds the chain; SEH_HANDLER)")
+        if a[0] in ("fs", "tibp") and sx(a[1], 32) < 4 and sx(a[1], 32) + w > 0:  # (any byte of fs:[0])
+            if w != 4 or a[1] != 0:
+                return f"a store of {w} bytes over fs:[0] at {f.insns[k].address:#x} (SEH_HANDLER)"
+            fs0.append((k, v))
+    for k, a, w, v in ev:  # (unit fx14) the chain's value in a frame cell at a call: a registered record's next only
+        if a[0] == "chaincell" and (a[1], a[2]) not in {(v_[1], v_[2]) for k_, v_ in fs0 if v_ is not None
+                                                        and v_[0] == "p"}:
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: the chain's value in a "
+                    f"frame cell at a call, not a registered record's next (the callee may write a record through it; "
+                    f"SEH_HANDLER)")
+        if a[0] == "frcall":
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: a frame address where "
+                    f"the callee may read it while a record of this frame is registered, or fs:[0] not known (it may "
+                    f"write the record; SEH_HANDLER)")
+        if a[0] == "reccall":
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: a registered record's "
+                    f"cell the callee may read or write (among its argument cells, through a frame address it is "
+                    f"handed or, where its walk refuses it, builds, or through fs:[0] where its own check does not "
+                    f"follow it; decision 189; SEH_HANDLER)")
+        if a[0] == "chainframe":
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: the chain's or the "
+                    f"TIB's value where the callee may read it through a frame address it is handed (it may write a "
+                    f"record through it; decision 189; SEH_HANDLER)")
+        if a[0] == "freed":
+            return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: a registered record "
+                    f"freed, or left registered at a ret, while fs:[0] holds it (SEH_HANDLER)")
+    for k, v in fs0:
+        if v is not None and v[0] == "p":
+            st = before[k]
+            nxt, hnd = st.get((v[1], v[2])), st.get((v[1], v[2] - 4))
+            ins = f.insns[k]
+            if nxt is None or nxt[0] != ("chain",):
+                return f"`mov fs:[0], ...` at {ins.address:#x}: a record whose next is not the chain (SEH_HANDLER)"
+            if hnd is None or hnd[0] is None or hnd[0][0] != "c":
+                return f"`mov fs:[0], ...` at {ins.address:#x}: a record whose handler is not known (SEH_HANDLER)"
+            why = eh_stub_why(f.image, hnd[0][1])
+            if why is not None:
+                return f"a registration at {ins.address:#x} of a handler that may resume: {why} (SEH_HANDLER)"
+            regd.setdefault((v[1], v[2]), set()).update((nxt[1], hnd[1]))
+    for k, v in fs0:
+        ins = f.insns[k]
+        if v is not None and v[0] == "p":
+            continue
+        if v == ("chain",) or (v is not None and v[0] == "ld" and (v[1], v[2]) in regd):
+            continue
+        if v is not None and v[0] in ("c", "tib"):
+            return f"`{ins.mnemonic} {ins.op_str}` at {ins.address:#x}: fs:[0] set to a constant or the TIB (SEH_HANDLER)"
+        if SEH_RESTORE[0]:
+            return (f"`{ins.mnemonic} {ins.op_str}` at {ins.address:#x}: fs:[0] set to a value not shown a restore "
+                    f"(SEH_RESTORE)")
+    if regd and SEH_RESTORE[0]:
+        cells_of = {(b_, d - 4 * j): pos for pos in regd for (b_, d) in (pos,) for j in (0, 1)}
+        for k, a, w, v in ev:
+            if a[0] == "framex":
+                return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: a frame store at "
+                        f"a position not known, in a function that registers a record (SEH_RESTORE)")
+            if a[0] != "cell":
+                continue
+            if before.get(k, {}).get("@fs0", ("chain",))[0] not in ("p", "px", "?"):
+                continue  # (unit fx14: no record of this frame registered here, the chain's own or restored)
+            for (b_, d), pos in cells_of.items():
+                if may_touch((b_, d), a[1], a[2], w) and k not in regd[pos]:  # (unit fx18: at another base, koff's)
+                    return (f"`{f.insns[k].mnemonic} {f.insns[k].op_str}` at {f.insns[k].address:#x}: a write of a "
+                            f"registered record's cell (SEH_RESTORE)")
+    return None
+
+
+def _seh_plain(image, target):
+    """(unit fx13) seh_fs_free's walk alone: (no fs: prefix on its paths, the addresses read, the direct calls' targets)"""
+    key = (id(image), target)
+    if key in _SEH_PLAIN:
+        return _SEH_PLAIN[key]
+    seen, todo, ok, calls = set(), [target], True, set()
+    while todo and ok:
+        pc = todo.pop()
+        while pc not in seen:
+            seen.add(pc)
+            if len(seen) > POP_WALK_CAP[0]:
+                ok = False
+                break
+            ins, why = decode_checked(image, pc)
+            if ins is None or why is not None or ins.bytes[0] == 0xcc:
+                break
+            if 0x64 in raw_prefixes(ins):
+                ok = False
+                break
+            k = kact(K_SEHFREE, ins)
+            ops = ins.operands
+            t = ops[0].imm if ops and ops[0].type == 2 else None  # (X86_OP_IMM)
+            if k == "branch" and t is not None:
+                todo.append(t & M)
+            elif k == "jump":
+                if t is None:
+                    if SEH_OUTSIDE[0]:
+                        ok = False  # (unit fx14: a tail jump through a pointer, SEH_OUTSIDE)
+                    break
+                pc = t & M
+                continue
+            elif k == "call":
+                if t is not None:
+                    calls.add(t & M)
+                elif SEH_OUTSIDE[0]:
+                    ok = False  # (unit fx14: code outside the code read may return the TIB's or the chain's address)
+                    break
+            elif k != "fall" and k != "branch":
+                break  # (a ret; FAR_FLOW, refused: the path ends, as the walks asking refuse there)
+            pc += ins.size
+    _SEH_PLAIN[key] = out = (ok, frozenset(seen), frozenset(calls))
+    return out
+
+
+def seh_fs_free(image, target):
+    """(unit fx13, SEH_HANDLER) (whether no instruction has an fs: prefix and no direct callee with one may return the
+    TIB's address (seh_rtib), the addresses read) on every path from target through its direct branches and jumps (a
+    tail jump followed, a call stepped over), as the walks follow them, a path ending at a ret, an indirect jump, a trap
+    or a decoding refused (decode_checked: CODE_RO's and prefix_hidden's refusals, which refuse the walk too); not free
+    when cut short (POP_WALK_CAP). Memoised."""
+    key = (id(image), target)
+    if key in _SEH_FREE:
+        return _SEH_FREE[key]
+    ok, seen, calls = _seh_plain(image, target)
+    _SEH_FREE[key] = (ok, seen)  # (while the callees are asked)
+    if ok and any(seh_rtib(image, c) for c in calls):
+        # (a callee may return the TIB's or the chain's address, at any depth (unit fx14, aud17a's G_tib_two_levels:
+        # seh_rtib asks seh_fs_free): seh_gate's decoding answers for what is done with it)
+        ok = False
+    _SEH_FREE[key] = out = (ok, seen)
+    return out
+
+
+def seh_rtib(image, target):
+    """(unit fx13, SEH_HANDLER) the registers in which the direct callee at target may return the TIB's address (exact or
+    derived), as seh_why found them at its rets on seh_gate's decoding; every register when seh_gate refuses it or is
+    computing it; none when no path from it has an fs: prefix (a TIB address passed back through a callee of its own
+    with none: not followed, the stated gap)."""
+    if not SEH_HANDLER[0] or target is None or seh_fs_free(image, target)[0]:
+        return frozenset()
+    key = (id(image), target)
+    if key not in _SEH_HELD:
+        _seh_gate_local(image, target)
+    # (unit fx14: the registers seh_why's walk found at its rets whatever its verdict, so that a callee refused for its
+    # own registration does not make every register of its callers a TIB address; every register when no walk ran)
+    return _SEH_HELD.get(key, frozenset(("eax", "ecx", "edx", "ebx", "ebp", "esi", "edi", "vec", "arg", "below")))
+
+
+def seh_gate(image, target):
+    """(unit fx14) _seh_gate_local's answer, and with SEH_DEEP seh_deep's: a direct callee's refusal at any depth."""
+    why = _seh_gate_local(image, target)
+    if why is None and SEH_DEEP[0] and SEH_HANDLER[0] and target is not None:
+        why = seh_deep(image, target)
+    return why
+
+
+def seh_deep(image, target):
+    """(unit fx14, SEH_DEEP; aud17a's G_seh_callee_callee) None when no function reachable from target through direct
+    calls and jumps (seh_fs_free's walks, at any depth) is refused by _seh_gate_local, else why. Memoised."""
+    key = (id(image), target)
+    if key in _SEH_DEEPQ:
+        return _SEH_DEEPQ[key]
+    seen, todo, why = set(), [target], None
+    while todo and why is None:
+        t = todo.pop()
+        if t in seen:
+            continue
+        seen.add(t)
+        if len(seen) > POP_WALK_CAP[0]:
+            why = f"{target:#x}: its callees at every depth not read (more than {POP_WALK_CAP[0]}; SEH_DEEP)"
+            break
+        w = _seh_gate_local(image, t)
+        if w is not None:
+            why = f"{target:#x} reaches {t:#x}, whose SEH check refuses it: {w[:200]} (SEH_DEEP)"
+        _, addrs, calls = _seh_plain(image, t)
+        if SEH_SCOPE[0] and why is None:
+            # (unit fx16, SEH_SCOPE: the frames t's walk makes through __SEH_prolog; their calls of the pinned routines
+            # passed over, the code their tables name walked instead)
+            sw, acc, extra = seh_scope_acc(image, addrs)
+            if sw is not None:
+                why = f"{target:#x} reaches {t:#x}: {sw[:200]} (SEH_DEEP)"
+                break
+            if acc:
+                skip = {_seh_site_target(image, a) for a in acc}
+                calls = [c for c in calls if c not in skip] + sorted(extra)
+        todo.extend(calls)
+    _SEH_DEEPQ[key] = why
+    return why
+
+
+def _seh_gate_local(image, target):
+    """(unit fx13, SEH_HANDLER) None when the code reachable from target (seh_fs_free's paths) installs no exception
+    handler that may resume it, else why: seh_fs_free's walk, and when it meets an fs: prefix seh_why on a Func decoding
+    from target (every direct path, which must cover what seh_fs_free read). Asked by the walks that decode a callee on
+    their own (pop_walk, entry_fate, saved_kept) and at every direct call whose pop may be guessed (Exec.i_call,
+    pop_walk_esp, jt_stack_check: a callee that may leave a resuming handler installed, as __SEH_prolog does, is then
+    refused, not passed over). Memoised; a recursive question while it is computed is answered no (refused)."""
+    if not SEH_HANDLER[0] or target is None:
+        return None
+    key = (id(image), target)
+    if key in _SEH_GATE:
+        return _SEH_GATE[key]
+    ok, seen = seh_fs_free(image, target)
+    if ok:
+        _SEH_GATE[key] = None
+        return None
+    _SEH_GATE[key] = f"{target:#x}: its SEH check is being computed (recursion)"
+    try:
+        f = Func(image, target, SEH_BIG, "seh", seh_only=True)
+        _SEH_RTIB[key] = getattr(f, "seh_rtib", frozenset())
+        missing = seen - {i.address for i in f.insns}
+        why = (f"{target:#x}: {len(missing)} instructions its decoding does not reach, at {min(missing):#x} "
+               f"(SEH_HANDLER)") if missing else None
+    except Unproven as e:
+        why = str(e)
+    except RecursionError:
+        why = f"{target:#x}: recursion limit (SEH_HANDLER)"
+    except Exception as e:  # (an operand the check does not model: refused)
+        why = f"{target:#x}: internal error, {type(e).__name__}: {e} (SEH_HANDLER)"
+    _SEH_GATE[key] = why
+    return why
+
+
+# (unit fx16, the maintainer's decision 183) SEH_SCOPE: the scope-table check for the C runtime's _except_handler3
+# frames (see "Handlers the code installs"): a frame registered through __SEH_prolog and unregistered through
+# __SEH_epilog is accepted where its scope table, its try levels, its filters and its handlers are shown to resume only
+# the frame's own code, at its own rets. seh_deep and Func's SEH_DEEP loop then pass over the frame's calls of the
+# pinned routines (the prolog, the epilog, __local_unwind2) and walk the code the table names instead.
+# Off since the integrator's ruling of 2027-01-01 (unit fx17; "The scope-table check" in the docstring: it wins no
+# counted function and unit aud18a found ten ways past it): DFEQUIV_SEH_SCOPE=1 or --seh-scope turn it on,
+# DFEQUIV_NO_SEH_SCOPE=1 or --no-seh-scope keep it off. SEH_SCOPE_ABI (off; DFEQUIV_SEH_SCOPE_ABI=1 or --seh-scope-abi,
+# which turn SEH_SCOPE on too): the assumption, for the maintainer's decision, that a frame's direct callees keep ebx,
+# esi, edi and ebp and pop their `ret N` (the ABI, as a call through a pointer is taken), where no walk shows it
+SEH_SCOPE_ABI = [bool(__import__("os").environ.get("DFEQUIV_SEH_SCOPE_ABI"))]
+SEH_SCOPE = [(bool(__import__("os").environ.get("DFEQUIV_SEH_SCOPE")) or SEH_SCOPE_ABI[0])
+             and not __import__("os").environ.get("DFEQUIV_NO_SEH_SCOPE")]
+# The routines, pinned by their bytes (read by hand, llvm-objdump, unit fx16: the same in both exes, LIBCMT's
+# sehprolg.obj, exsup.obj, exsup3.obj): (length, the 4-byte fields masked ((offset, kind, what): a rel32 call of the
+# pinned `what`, an absolute address of it, the routine's own address plus `what`, the IAT slot of the import by that
+# name (the exe's import table), or a data address), the sha256 of the bytes with those fields zeroed, its first 32 hex
+# digits; the fields are capstone's displacement and immediate offsets, checked against the disassembly)
+_SEH_PIN = {
+    "prolog": (59, ((1, "abs", "eh3"),), "72b12764e7409e01997a2375b20833a3"),  # __SEH_prolog
+    "epilog": (17, (), "6e914ba12848b264526c84faf2e95ada"),  # __SEH_epilog
+    "eh3": (0xe6, ((0x35, "call", "validate"), (0x71, "call", "gu2"), (0x7e, "call", "lu2"), (0x8f, "call", "nlg"),
+                   (0xd1, "call", "lu2")), "7605ac3271a637abe5287e0c041aaaad"),  # _except_handler3
+    "lu2": (104, ((0xb, "abs", "uh"), (0x50, "call", "nlg")), "cdbe65f36c7502a5235978e304741f3e"),  # __local_unwind2
+    "uh": (34, (), "acab246fa724e03d54a6f2365e1b7cad"),  # __unwind_handler (answers 1 or 3: never resumes)
+    "gu2": (32, ((0xc, "self", 0x18), (0x14, "call", "rtlu")), "75f24ac1f0007d5564247cc6d3eb703e"),  # __global_unwind2
+    "rtlu": (6, ((2, "import", "RtlUnwind"),), "365ca74968b71c0e8eebac7dcaa4c31f"),  # `jmp [RtlUnwind]`
+    "nlg": (24, ((3, "data", None),), "86de372f8bacfa6a0d314d6d7c3894cf"),  # _NLG_Notify
+    "validate": (553, tuple((x, "import", {0xb5: "VirtualQuery", 0x133: "InterlockedExchange",
+                                           0x198: "InterlockedExchange", 0x1af: "InterlockedExchange"}[x])
+                            if x in (0xb5, 0x133, 0x198, 0x1af) else (x, "data", None) for x in (
+        0x88, 0x9d, 0xb5, 0x12d, 0x133, 0x141, 0x14e, 0x174, 0x18b, 0x192, 0x198, 0x1af, 0x1b6, 0x1c7, 0x1ce, 0x1dc,
+        0x1f0, 0x204, 0x216)), "ea119b8966c439e1c1ed557ab2c35c55"),  # __ValidateEH3RN (answers 0 or not: its
+    # imports' IAT slots by their names, its own cache's cells and the scope tables it reads as data)
+}
+_SEH_PINQ = {}  # (id(image), va, name) -> seh_pin's answer
+_SEH_SCOPEQ = {}  # (id(image), site) -> seh_scope_why's answer
+_SEH_ACCQ = {}  # (id(image), addresses) -> seh_scope_acc's answer
+SEH_LEVELS = 64  # the try levels a table may have (MSVC numbers them from 0, nested ones above their enclosing)
+
+
+def seh_pin(image, va, name):
+    """(unit fx16, SEH_SCOPE) whether the code at va is the pinned routine name (_SEH_PIN: its bytes, the masked fields
+    zeroed, hash to the pin, in a section that is executable and not writable; each masked call or address the pinned
+    routine it names, recursively; an import's thunk by the import's name, lib_names)."""
+    import hashlib
+    key = (id(image), va, name)
+    if key in _SEH_PINQ:
+        return _SEH_PINQ[key]
+    _SEH_PINQ[key] = False  # (while its callees are asked)
+    n, fields, h = _SEH_PIN[name]
+    ok = va is not None and code_ok(image, va, n)
+    vals = []
+    if ok:
+        b = bytearray(image.read(va, n))
+        for off, kind, what in fields:
+            vals.append((off, kind, what, int.from_bytes(bytes(b[off:off + 4]), "little")))
+            b[off:off + 4] = bytes(4)
+        ok = len(b) == n and hashlib.sha256(bytes(b)).hexdigest()[:32] == h
+    for off, kind, what, v in vals:
+        if not ok:
+            break
+        if kind == "call":
+            ok = seh_pin(image, (va + off + 4 + v - ((v & 0x80000000) << 1)) & M, what)
+        elif kind == "abs":
+            ok = seh_pin(image, v, what)
+        elif kind == "self":
+            ok = v == (va + what) & M
+        elif kind == "import":  # (an IAT slot: the import the exe's import table puts there, by its name)
+            ok = _seh_import(image, v) == what
+    _SEH_PINQ[key] = ok
+    return ok
+
+
+def _seh_site_target(image, site):
+    """the target of a `call rel32` at site, or None"""
+    b = bytes(image.read(site, 5))
+    if len(b) < 5 or b[0] != 0xE8:
+        return None
+    v = int.from_bytes(b[1:5], "little")
+    return (site + 5 + v - ((v & 0x80000000) << 1)) & M
+
+
+def seh_scope_acc(image, addrs):
+    """(unit fx16, SEH_SCOPE) for the instructions at addrs (a walk's, or a Func's), (why, the pinned routines' call
+    sites the frames there account for, the code their tables name, to be walked as callees): every `call` of
+    __SEH_prolog must be a frame seh_scope_why accepts, and every call of __SEH_epilog or __local_unwind2 one such a
+    frame makes. why is None where no pinned routine is called (nothing to account for)."""
+    key = (id(image), addrs)
+    if key in _SEH_ACCQ:
+        return _SEH_ACCQ[key]
+    pro, oth = [], []
+    for a in sorted(addrs):
+        t = _seh_site_target(image, a)
+        if t is None:
+            continue
+        if seh_pin(image, t, "prolog"):
+            pro.append(a)
+        elif seh_pin(image, t, "epilog") or seh_pin(image, t, "lu2"):
+            oth.append(a)
+    why, acc, extra = None, set(), set()
+    for s in pro:
+        w, a_, x_ = seh_scope_why(image, s)
+        if w is not None:
+            why = w
+            break
+        acc |= a_
+        extra |= x_
+    if why is None:
+        miss = [a for a in oth if a not in acc]
+        if miss:
+            why = (f"a call of __SEH_epilog or __local_unwind2 at {miss[0]:#x} that no __SEH_prolog frame the check "
+                   f"accepts makes (SEH_SCOPE)")
+    out = (why, frozenset(acc | set(pro)) if why is None else frozenset(), frozenset(extra) if why is None else frozenset())
+    _SEH_ACCQ[key] = out
+    return out
+
+
+def seh_scope_why(image, site):
+    """(unit fx16, SEH_SCOPE; the maintainer's decision 183) (None, the pinned calls the frame makes, the code its table
+    names) when the `call __SEH_prolog` at site registers an _except_handler3 frame that resumes only its own code at
+    its own rets, else (why, (), ()). Memoised; a recursive question is answered no. See "Handlers the code installs"."""
+    key = (id(image), site)
+    if key in _SEH_SCOPEQ:
+        return _SEH_SCOPEQ[key]
+    _SEH_SCOPEQ[key] = (f"the __SEH_prolog frame at {site:#x}: its check is being computed (recursion; SEH_SCOPE)",
+                        frozenset(), frozenset())
+    try:
+        out = _seh_scope(image, site)
+    except Unproven as e:
+        out = (f"the __SEH_prolog frame at {site:#x}: {e} (SEH_SCOPE)", frozenset(), frozenset())
+    except RecursionError:
+        out = (f"the __SEH_prolog frame at {site:#x}: recursion limit (SEH_SCOPE)", frozenset(), frozenset())
+    _SEH_SCOPEQ[key] = out
+    return out
+
+
+def _seh_scope(image, site):
+    """seh_scope_why's check. The frame, as __SEH_prolog leaves it (ebp the frame pointer: [ebp + 4] the return
+    address, [ebp] the caller's ebp, [ebp - 4] the try level, -1, [ebp - 8] the scope table, [ebp - 0xc] the handler,
+    _except_handler3, [ebp - 0x10] the chain's next, the record fs:[0] holds, [ebp - 0x14] the exception pointers and
+    [ebp - 0x18] the saved esp: esp after the prolog, below `size` bytes of locals and the saved ebx, esi, edi)."""
+    def bad(msg):
+        raise Unproven(msg)
+
+    def u32(a):
+        return int.from_bytes(bytes(image.read(a, 4)), "little")
+
+    pro = _seh_site_target(image, site)
+    if pro is None or not seh_pin(image, pro, "prolog"):
+        bad("the call's target is not the pinned __SEH_prolog")
+    b = bytes(image.read(site - 10, 10))
+    if b[5] != 0x68:
+        bad("no `push imm32` of the scope table before the call")
+    table = u32(site - 4)
+    if b[3] == 0x6A:
+        size = b[4] - (b[4] & 0x80) * 2
+    elif b[0] == 0x68:
+        size = u32(site - 9)
+    else:
+        bad("no push of the locals' size before the scope table's")
+    if not 8 <= size < 0x100000 or size % 4:
+        bad(f"a locals' size {size:#x} not 8 or more, a multiple of 4 (the exception pointers and the saved esp)")
+    # the walk: (pc, depth below the esp after the prolog or None, the registers' known constants, registered)
+    tcells = set()  # (the locals' bytes a value made from the frame's address was stored to: grown to a fixpoint)
+    hd = [0]  # (the esp a handler resumes with, [ebp - 0x18]'s depth: 0, the prolog's, or None after an alloca's store)
+    for _round in range(6):
+        t0, h0 = frozenset(tcells), hd[0]
+        out = _seh_scope_walk(image, site, table, size, tcells, hd)
+        if frozenset(tcells) == t0 and hd[0] == h0:
+            return out
+    bad("the locals holding a value made from the frame's address, or the saved esp's depth, not settled")
+
+
+def _seh_scope_walk(image, site, table, size, tcells, hd):
+    """_seh_scope's walk, tcells the locals holding a value made from the frame's address (grown), hd[0] the depth
+    [ebp - 0x18] may hold (0, the prolog's; None once `mov dword ptr [ebp - 0x18], esp` stored another, an alloca's:
+    then with SEH_SCOPE_ABI only)."""
+    def bad(msg):
+        raise Unproven(msg)
+
+    def u32(a):
+        return int.from_bytes(bytes(image.read(a, 4)), "little")
+
+    X = _seh_x86()
+    REG, MEM, IMM = X.X86_OP_REG, X.X86_OP_MEM, X.X86_OP_IMM
+    EBP, ESP = X.X86_REG_EBP, X.X86_REG_ESP
+    regs8 = ("eax", "ecx", "edx", "ebx", "esi", "edi")
+    todo = [(site + 5, 0, {}, True)]
+    seen, levels, acc, calls, rets, roots = {}, {-1}, set(), set(), set(), set()
+    entries = {}
+
+    def entry(lv):
+        if lv in entries:
+            return entries[lv]
+        if not 0 <= lv < SEH_LEVELS:
+            bad(f"a try level {lv} outside 0..{SEH_LEVELS - 1}")
+        a = (table + 12 * lv) & M
+        if not data_ro(image, a, 12):
+            bad(f"the scope table's entry {lv} at {a:#x} is not in a section that is not writable")
+        e = tuple(u32(a + 4 * i) for i in range(3))
+        enc = e[0] - (e[0] & 0x80000000) * 2
+        if not (enc == -1 or 0 <= enc < lv):
+            bad(f"entry {lv}: its enclosing level {enc} is not -1 or below it")
+        entries[lv] = (enc, e[1], e[2])
+        return entries[lv]
+
+    def add_level(lv):
+        while lv != -1 and lv not in levels:
+            levels.add(lv)
+            enc, filt, hand = entry(lv)
+            if not code_ok(image, hand, 1):
+                bad(f"entry {lv}: its handler {hand:#x} not in code")
+            if filt == 0:
+                calls.add(hand)  # (a __finally block: __local_unwind2 calls it, a callee of the frame's)
+            else:
+                _seh_filter(image, filt, calls)
+                if bytes(image.read(hand, 3)) != b"\x8b\x65\xe8":
+                    bad(f"entry {lv}: its handler {hand:#x} does not begin `mov esp, dword ptr [ebp - 0x18]`")
+                # (_except_handler3 calls it with ebp the frame, eax the handler, ebx ecx edx esi edi 0, the record
+                # registered, the try level the entry's enclosing one)
+                roots.add(hand)
+                todo.append((hand + 3, hd[0], {"eax": hand, "ebx": 0, "ecx": 0, "edx": 0, "esi": 0, "edi": 0}, True))
+            lv = enc
+
+    while todo:
+        pc, depth, kn, reg_ = todo.pop()
+        tf = set()
+        while True:
+            old = seen.get(pc)
+            if old is not None:
+                if old[2] != reg_ or (old[0] != depth and not SEH_SCOPE_ABI[0]):
+                    bad(f"two paths reach {pc:#x} with esp or the registration not the same")
+                okn = dict(old[1])
+                meet = {r: v for r, v in kn.items() if okn.get(r) == v}
+                dm = old[0] if old[0] == depth else None
+                if meet == okn and dm == old[0]:
+                    break
+                kn, depth = meet, dm
+            seen[pc] = (depth, tuple(sorted(kn.items())), reg_)
+            if len(seen) > POP_WALK_CAP[0]:
+                bad(f"more than {POP_WALK_CAP[0]} instructions")
+            ins, why = decode_checked(image, pc)
+            if ins is None or why is not None:
+                bad(f"{pc:#x}: {why or 'no instruction'}")
+            if ins.bytes[0] == 0xCC:
+                break  # (the path ends: a call before it does not return)
+            if 0x64 in raw_prefixes(ins) or 0x65 in raw_prefixes(ins):
+                bad(f"`{ins.mnemonic} {ins.op_str}` at {pc:#x}: an fs: or gs: operand in the frame's code")
+            k = kact(K_SEHFREE, ins)
+            ops = ins.operands
+            m = ins.mnemonic
+            if not reg_ and k != "end":
+                bad(f"`{m} {ins.op_str}` at {pc:#x} after __SEH_epilog (a ret must follow it)")
+            e = ins_eff(ins)
+            if "ebp" in e.wr and k != "call":
+                bad(f"`{m} {ins.op_str}` at {pc:#x} writes ebp, the frame pointer")
+            if depth is None and "esp" in e.wr and not SEH_SCOPE_ABI[0]:
+                bad(f"`{m} {ins.op_str}` at {pc:#x}: esp moved where its depth is not known (SEH_SCOPE_ABI off)")
+            # (a value made from the frame's address, the /GS cookie's `xor r32, ebp`, tf: the registers holding one
+            # and tcells the locals a store gave one, by the parity of the xors; a second xor with ebp undoes it)
+            rdr = {r for r in e.rd if r not in ("esp", "ebp")}
+            xe = m == "xor" and len(ops) == 2 and ops[0].type == REG and ops[1].type == REG and ops[1].reg == EBP \
+                and ins.reg_name(ops[0].reg) in regs8
+            if any(o.type == REG and o.reg == EBP for o in ops) and not xe:
+                bad(f"`{m} {ins.op_str}` at {pc:#x}: ebp, the frame's address, as a value")
+            if (k in ("call", "branch", "jump") and tf) or (m == "push" and rdr & tf):
+                bad(f"`{m} {ins.op_str}` at {pc:#x}: a value made from the frame's address "
+                    f"({', '.join(sorted(tf))}) where a callee may read it")
+            for mem, nb, kk in e.mrd + e.mwr:
+                if mem.base != ESP and mem.base != EBP and (ins.reg_name(mem.base) in tf if mem.base else False) or \
+                        (mem.index and ins.reg_name(mem.index) in tf):
+                    bad(f"`{m} {ins.op_str}` at {pc:#x}: an access through a value made from the frame's address")
+            # the stores: none to the record's cells but the try level's, set to a level of the table
+            for mem, nb, kk in e.mwr:
+                base, idx, disp = mem.base, mem.index, mem.disp
+                if kk is None and base == ESP and disp < 0 and m in ("push", "call"):
+                    continue  # (the push's and the call's own cells: below esp)
+                if rdr & tf:
+                    if not (base == EBP and not idx and nb and disp + nb <= -0x18 and m == "mov"):
+                        bad(f"`{m} {ins.op_str}` at {pc:#x}: a value made from the frame's address stored "
+                            f"elsewhere than in a local")
+                    tcells.update(range(disp, disp + nb))
+                if kk is None:
+                    bad(f"`{m} {ins.op_str}` at {pc:#x}: a store whose extent is not known")
+                w = nb or 16
+                if base == EBP and not idx:
+                    if disp + w <= -0x18 or disp >= 8:
+                        continue  # (a local, or an argument)
+                    if disp == -4 and w == 4:
+                        lv = _seh_level(ins, kn, pc)
+                        add_level(lv)
+                        continue
+                    if disp == -0x18 and w == 4 and m == "mov" and ops[1].type == REG and ops[1].reg == ESP:
+                        if depth != hd[0]:
+                            hd[0] = None  # (the saved esp another depth: an alloca's, the handlers' esp not known)
+                        continue
+                    bad(f"`{m} {ins.op_str}` at {pc:#x}: a store to the registration's cells ([ebp - 0x18] to "
+                        f"[ebp + 8]) other than the try level's")
+                if base == ESP:
+                    if depth is None or idx or disp + w > size + 4 + depth:
+                        bad(f"`{m} {ins.op_str}` at {pc:#x}: a store through esp that may reach the registration")
+                    continue
+                if idx == EBP:
+                    bad(f"`{m} {ins.op_str}` at {pc:#x}: ebp as an index")
+            if m == "lea" and ops[1].mem.base == EBP and not ops[1].mem.index:
+                d = ops[1].mem.disp
+                if -0x18 - 4 < d < 8 and not (d == -0x10 and _seh_lu2_args(image, pc)):
+                    bad(f"`lea {ins.op_str}` at {pc:#x}: the address of a registration cell")
+            # esp
+            nxt = pc + ins.size
+            if k == "call":
+                t = ops[0].imm & M if ops and ops[0].type == IMM else None
+                if t is not None and seh_pin(image, t, "prolog"):
+                    bad(f"a second call of __SEH_prolog at {pc:#x}")
+                if t is not None and seh_pin(image, t, "epilog"):
+                    if depth != 0 and not (depth is None and SEH_SCOPE_ABI[0]):
+                        bad(f"__SEH_epilog called at {pc:#x} with esp not its depth after the prolog "
+                            f"(the saved ebx, esi, edi not restored)")
+                    acc.add(pc)
+                    pc, reg_ = nxt, False
+                    continue
+                if t is not None and seh_pin(image, t, "lu2"):
+                    if not _seh_lu2_args(image, pc - 6, True):
+                        bad(f"__local_unwind2 called at {pc:#x} but with `push level; lea eax, [ebp - 0x10]; "
+                            f"push eax` before it")
+                    lv = bytes(image.read(pc - 5, 1))[0]
+                    lv -= (lv & 0x80) * 2
+                    if lv != -1:
+                        add_level(lv)
+                    acc.add(pc)
+                    for lv_ in list(levels):
+                        if lv_ != -1:
+                            calls.add(entry(lv_)[2])  # (the finally blocks it may call)
+                    kn = {r: v for r, v in kn.items() if r in ("ebx", "esi", "edi")}
+                    continue_depth = depth
+                    pc, depth = nxt, continue_depth
+                    continue
+                if SEH_SCOPE_ABI[0] and t is not None and _seh_noret(image, t):
+                    calls.add(t)
+                    break  # (SEH_SCOPE_ABI: a call of __crtExitProcess-like code, which ExitProcess ends)
+                if t is not None:
+                    calls.add(t)
+                    kept = frozenset(CS_REGS) if SEH_SCOPE_ABI[0] else saved_kept(image, t)
+                    pop = callee_pop_read(image, t) if SEH_SCOPE_ABI[0] else callee_pop(image, t)
+                else:
+                    kept = frozenset(CS_REGS)  # (a call through a pointer: the stated assumption)
+                    pop = None
+                if pop is None and not SEH_SCOPE_ABI[0]:
+                    bad(f"the call at {pc:#x}: its pop not shown (callee_pop; a call through a pointer's not known; "
+                        f"SEH_SCOPE_ABI off)")
+                if "ebp" not in kept:
+                    bad(f"the call at {pc:#x}: its callee is not shown to keep ebp, the frame pointer "
+                        f"(saved_kept; SEH_SCOPE_ABI off)")
+                kn = {r: v for r, v in kn.items() if r in kept}
+                if depth is not None:
+                    depth = None if pop is None else depth - pop
+                    if depth is not None and depth < 0:
+                        bad(f"the call at {pc:#x}: its callee pops more than the frame pushed")
+                pc = nxt
+                continue
+            if k == "end":
+                if reg_:
+                    bad(f"`{m} {ins.op_str}` at {pc:#x}: a ret while the frame's record is registered "
+                        f"(no __SEH_epilog before it)")
+                rets.add(ops[0].imm if ops else 0)
+                break
+            if "esp" in e.wr:
+                if m == "push":
+                    depth = None if depth is None else depth + (2 if op16(ins) else 4)
+                elif m == "pop":
+                    if depth is not None:
+                        depth -= 2 if op16(ins) else 4
+                elif m in ("add", "sub") and ops[0].type == REG and ops[0].reg == ESP and ops[1].type == IMM:
+                    if depth is not None:
+                        depth += ops[1].imm if m == "sub" else -ops[1].imm
+                else:
+                    bad(f"`{m} {ins.op_str}` at {pc:#x}: esp written otherwise than by push, pop, add or sub")
+                if depth is not None and depth < 0:
+                    bad(f"`{m} {ins.op_str}` at {pc:#x}: esp above its depth after the prolog")
+            kn = _seh_consts(ins, e, kn, regs8)
+            wr = {r for r in e.wr if r in regs8}
+            ld = any(mem.base == EBP and not mem.index and (nb is None or tcells & set(range(mem.disp, mem.disp + nb)))
+                     for mem, nb, kk in e.mrd) if tcells else False
+            zero = m in ("xor", "sub") and len(ops) == 2 and ops[0].type == REG and ops[1].type == REG \
+                and ops[0].reg == ops[1].reg
+            if xe:
+                tf = tf ^ {ins.reg_name(ops[0].reg)}
+            elif wr:
+                tf = (tf - wr) | (wr if not zero and (rdr & tf or ld) else set())
+            if k == "branch":
+                if not (ops and ops[0].type == IMM):
+                    bad(f"`{m} {ins.op_str}` at {pc:#x}: a branch not direct")
+                todo.append((ops[0].imm & M, depth, dict(kn), reg_))
+            elif k == "jump":
+                if not (ops and ops[0].type == IMM):
+                    bad(f"`{m} {ins.op_str}` at {pc:#x}: a jump not direct")
+                pc = ops[0].imm & M
+                continue
+            elif k != "fall":
+                bad(f"`{m} {ins.op_str}` at {pc:#x}: an instruction the check does not follow ({k})")
+            pc = nxt
+    if len(rets) > 1:
+        bad(f"its rets pop {sorted(rets)} (every path, a handler's too, must reach a ret of the same N)")
+    return None, frozenset(acc), frozenset(calls)
+
+
+def _seh_x86():
+    import capstone
+    return capstone.x86
+
+
+_SEH_IMPORTS = {}  # side -> {IAT slot: imported name}
+_SEH_NORET = {}  # (id(image), target) -> _seh_noret's answer
+
+
+def _seh_import(image, slot):
+    """(SEH_SCOPE_ABI) the name of the import whose IAT slot is at slot, in one of the two exes (pefile), or None"""
+    side = _img_side(image)
+    if side is None:
+        return None
+    if side not in _SEH_IMPORTS:
+        names = {}
+        try:
+            import pefile
+            pe = pefile.PE((om.ORIG, om.RECOMP)[side])
+            for d in getattr(pe, "DIRECTORY_ENTRY_IMPORT", ()):
+                for i in d.imports:
+                    if i.name:
+                        names[i.address] = i.name.decode("latin-1")
+        except Exception:
+            pass
+        _SEH_IMPORTS[side] = names
+    return _SEH_IMPORTS[side].get(slot)
+
+
+def _seh_noret(image, target):
+    """(SEH_SCOPE_ABI: the Win32 contract, ExitProcess does not return) whether no path from target reaches a ret: each
+    ends at a `call [ExitProcess]`, an int3 or a direct call of such a function (a cycle: no). Memoised."""
+    key = (id(image), target)
+    if key in _SEH_NORET:
+        return _SEH_NORET[key]
+    _SEH_NORET[key] = False
+    X = _seh_x86()
+    todo, seen, ok = [target], set(), True
+    while todo and ok:
+        pc = todo.pop()
+        while pc not in seen and ok:
+            seen.add(pc)
+            ins, why = decode_checked(image, pc)
+            if ins is None or why is not None or len(seen) > POP_WALK_CAP[0]:
+                ok = False
+                break
+            if ins.bytes[0] == 0xCC:
+                break
+            k, ops = kact(K_SEHFREE, ins), ins.operands
+            if k == "call":
+                if ops and ops[0].type == X.X86_OP_MEM and not ops[0].mem.base and not ops[0].mem.index and \
+                        _seh_import(image, ops[0].mem.disp & M) == "ExitProcess":
+                    break
+                if ops and ops[0].type == X.X86_OP_IMM and _seh_noret(image, ops[0].imm & M):
+                    break
+            elif k == "branch" and ops and ops[0].type == X.X86_OP_IMM:
+                todo.append(ops[0].imm & M)
+            elif k == "jump" and ops and ops[0].type == X.X86_OP_IMM:
+                pc = ops[0].imm & M
+                continue
+            elif k not in ("fall", "branch"):
+                ok = False
+                break
+            pc += ins.size
+    _SEH_NORET[key] = ok
+    return ok
+
+
+def _seh_lu2_args(image, at, exact=False):
+    """the bytes before a call of __local_unwind2: `push imm8 ; lea eax, [ebp - 0x10] ; push eax` at at (exact), or the
+    lea at at followed by `push eax ; call`"""
+    if exact:
+        b = bytes(image.read(at, 7))
+        return len(b) == 7 and b[0] == 0x6A and b[2:6] == b"\x8d\x45\xf0\x50" and b[6] == 0xE8
+    b = bytes(image.read(at, 5))
+    return b == b"\x8d\x45\xf0\x50\xe8" and seh_pin(image, _seh_site_target(image, at + 4), "lu2")
+
+
+def _seh_level(ins, kn, pc):
+    """the try level a store to [ebp - 4] sets: `mov dword ptr [ebp - 4], imm32`, `and ..., 0`, `or ..., -1`, or
+    `mov ..., r32` with r32's constant known"""
+    ops, m = ins.operands, ins.mnemonic
+    X = _seh_x86()
+    if m == "mov" and ops[1].type == X.X86_OP_IMM:
+        v = ops[1].imm & M
+    elif m == "and" and ops[1].type == X.X86_OP_IMM and ops[1].imm == 0:
+        v = 0
+    elif m == "or" and ops[1].type == X.X86_OP_IMM and ops[1].imm & M == M:
+        v = M
+    elif m == "mov" and ops[1].type == X.X86_OP_REG and ins.reg_name(ops[1].reg) in kn:
+        v = kn[ins.reg_name(ops[1].reg)]
+    elif m in ("and", "or") and ops[1].type == X.X86_OP_REG and kn.get(ins.reg_name(ops[1].reg)) == (
+            0 if m == "and" else M):
+        v = 0 if m == "and" else M  # (`and ..., r32` with r32 0, `or ..., r32` with r32 -1)
+    else:
+        raise Unproven(f"`{m} {ins.op_str}` at {pc:#x}: a try level not known (a constant, or a register's known "
+                       f"constant)")
+    return v - (v & 0x80000000) * 2
+
+
+def _seh_consts(ins, e, kn, regs8):
+    """the registers' known constants after ins: `mov r32, imm`, `xor r32, r32`, `mov r32, r32`, `inc`, `dec`; any
+    other write of a register makes it unknown"""
+    X = _seh_x86()
+    ops, m = ins.operands, ins.mnemonic
+    out = {r: v for r, v in kn.items() if r not in e.wr}
+    if len(ops) >= 1 and ops[0].type == X.X86_OP_REG:
+        r = ins.reg_name(ops[0].reg)
+        if r in regs8:
+            if m == "mov" and ops[1].type == X.X86_OP_IMM:
+                out[r] = ops[1].imm & M
+            elif m == "xor" and ops[1].type == X.X86_OP_REG and ops[1].reg == ops[0].reg:
+                out[r] = 0
+            elif m == "mov" and ops[1].type == X.X86_OP_REG and ins.reg_name(ops[1].reg) in kn:
+                out[r] = kn[ins.reg_name(ops[1].reg)]
+            elif m in ("inc", "dec") and r in kn:
+                out[r] = (kn[r] + (1 if m == "inc" else -1)) & M
+            elif m in ("or", "and") and ops[1].type == X.X86_OP_IMM and (ops[1].imm & M) == (M if m == "or" else 0):
+                out[r] = ops[1].imm & M  # (`or r32, -1`, `and r32, 0`)
+    return out
+
+
+def _seh_filter(image, filt, calls):
+    """(SEH_SCOPE) a filter _except_handler3 calls (ebp the frame, the other registers 0, its own stack): in code,
+    every path to a `ret` (no pop) with eax a known constant 0 or more (EXCEPTION_CONTINUE_SEARCH 0,
+    EXCEPTION_EXECUTE_HANDLER 1; a negative one, EXCEPTION_CONTINUE_EXECUTION, resumes the fault: refused), no store to
+    the registration's cells ([ebp - 0x18] to [ebp + 8]), no fs: operand, no write of ebp; its stack's depth known
+    (push, pop, add or sub esp, an immediate; its callees' pops and their keeping ebp shown as the frame's, or with
+    SEH_SCOPE_ABI), 0 at its ret; its direct callees are the frame's (calls)."""
+    X = _seh_x86()
+    REG, IMM, EBP, ESP = X.X86_OP_REG, X.X86_OP_IMM, X.X86_REG_EBP, X.X86_REG_ESP
+    regs8 = ("eax", "ecx", "edx", "ebx", "esi", "edi")
+    todo, seen = [(filt, {r: 0 for r in regs8 if r != "eax"}, 0)], {}
+    while todo:
+        pc, kn, depth = todo.pop()
+        while True:
+            okn = seen.get(pc)
+            if okn is not None:
+                if okn[1] != depth:
+                    raise Unproven(f"the filter at {filt:#x}: {pc:#x} reached at two stack depths")
+                meet = {r: v for r, v in kn.items() if okn[0].get(r) == v}
+                if meet == okn[0]:
+                    break
+                kn = meet
+            seen[pc] = (dict(kn), depth)
+            if len(seen) > POP_WALK_CAP[0]:
+                raise Unproven(f"the filter at {filt:#x}: more than {POP_WALK_CAP[0]} instructions")
+            ins, why = decode_checked(image, pc)
+            if ins is None or why is not None or ins.bytes[0] == 0xCC:
+                raise Unproven(f"the filter at {filt:#x}: {pc:#x}: {why or 'no instruction'}")
+            if 0x64 in raw_prefixes(ins) or 0x65 in raw_prefixes(ins):
+                raise Unproven(f"the filter at {filt:#x}: an fs: or gs: operand at {pc:#x}")
+            k, ops, m = kact(K_SEHFREE, ins), ins.operands, ins.mnemonic
+            e = ins_eff(ins)
+            if k != "call" and ("ebp" in e.wr or "esp" in e.wr and m not in ("push", "pop", "ret", "add", "sub")):
+                raise Unproven(f"the filter at {filt:#x}: `{m} {ins.op_str}` at {pc:#x} writes ebp or esp")
+            for mem, nb, kk in e.mwr:
+                if hasattr(mem, "base") and mem.base == EBP and not mem.index and \
+                        not (mem.disp + (nb or 16) <= -0x18 or mem.disp >= 8):
+                    raise Unproven(f"the filter at {filt:#x}: `{m} {ins.op_str}` at {pc:#x}: a store to the "
+                                   f"registration's cells")
+            if k == "end":
+                v = kn.get("eax")
+                if ops or v is None or v & 0x80000000 or depth != 0:
+                    raise Unproven(f"the filter at {filt:#x}: its `{m} {ins.op_str}` at {pc:#x} may return "
+                                   f"{'a value not known' if v is None else hex(v)} (a negative one, "
+                                   f"EXCEPTION_CONTINUE_EXECUTION, resumes the fault; or it pops"
+                                   f"{'' if depth == 0 else f'; at the depth {depth}'})")
+                break
+            if k == "call":
+                t = ops[0].imm & M if ops and ops[0].type == IMM else None
+                if t is not None:
+                    calls.add(t)
+                    kept = frozenset(CS_REGS) if SEH_SCOPE_ABI[0] else saved_kept(image, t)
+                    pop = callee_pop_read(image, t) if SEH_SCOPE_ABI[0] else callee_pop(image, t)
+                else:
+                    kept, pop = frozenset(CS_REGS), None
+                if pop is None or "ebp" not in kept:
+                    raise Unproven(f"the filter at {filt:#x}: the call at {pc:#x}: its pop, or its keeping ebp, "
+                                   f"not shown (callee_pop, saved_kept; SEH_SCOPE_ABI {'on' if SEH_SCOPE_ABI[0] else 'off'})")
+                depth -= pop
+                kn = {}
+            else:
+                if "esp" in e.wr:
+                    if m == "push":
+                        depth += 2 if op16(ins) else 4
+                    elif m == "pop":
+                        depth -= 2 if op16(ins) else 4
+                    elif m in ("add", "sub") and ops[0].type == REG and ops[0].reg == ESP and ops[1].type == IMM:
+                        depth += (-1 if m == "add" else 1) * (ops[1].imm & M if ops[1].imm >= 0 else ops[1].imm)
+                    else:
+                        raise Unproven(f"the filter at {filt:#x}: `{m} {ins.op_str}` at {pc:#x} writes esp")
+                kn = _seh_consts(ins, e, kn, regs8)
+            if depth < 0:
+                raise Unproven(f"the filter at {filt:#x}: {pc:#x}: it pops more than it pushed")
+            if k == "branch":
+                todo.append((ops[0].imm & M, dict(kn), depth))
+            elif k == "jump":
+                if not (ops and ops[0].type == IMM):
+                    raise Unproven(f"the filter at {filt:#x}: a jump not direct at {pc:#x}")
+                pc = ops[0].imm & M
+                continue
+            elif k not in ("fall", "call"):
+                raise Unproven(f"the filter at {filt:#x}: `{m} {ins.op_str}` at {pc:#x} not followed")
+            pc += ins.size
 
 
 class Func:
     """One function of one exe: instructions, basic blocks, liveness."""
 
-    def __init__(self, image, start, size, label, jtab=False):
+    def __init__(self, image, start, size, label, jtab=False, seh_only=False):
         import capstone
         self.cs = capstone
         self.image, self.start, self.label = image, start, label
-        # jump tables (only for the two functions under proof, jtab=True: the prover verifies
-        # each guess of find_table; a callee with an indirect jump stays unanalysed)
+        # jump tables (jtab=True: the two functions under proof, whose guesses Prover.jumptable
+        # verifies, and with CALLEE_JT a callee, whose guesses jt_single verifies, callee_func)
         self.jt = {}  # address of the `jmp [idx*4 + T]` -> (T, bound, byte table or None, targets)
         prev = {}  # address -> address of the instruction decoded just before it (fall-through)
         md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
@@ -1376,25 +6879,41 @@ class Func:
                 ins = next(md.disasm(data, pc), None)
                 if ins is None or ins.bytes[0] == 0xcc:
                     raise Unproven(f"{label}: undecodable byte at {pc:#x}")
+                if not code_ok(image, pc, ins.size):
+                    # (unit fx13, CODE_RO: code in a writable or not executable section, which may be written as it
+                    # runs: aud16a's G_data_selfmod_pop)
+                    raise Unproven(f"{label}: code at {pc:#x} outside a section that is executable and not writable "
+                                   f"(CODE_RO)")
+                hid = prefix_hidden(md, ins)
+                if hid is not None:
+                    # (unit fx10: a prefix the decoding does not show, which no analysis would see)
+                    raise Unproven(f"{label}: {hid} at {pc:#x}")
                 got_[pc] = ins
-                m = ins.mnemonic
-                if ins.opcode[0] == 0xFF and (ins.modrm >> 3) & 7 in (3, 5) or ins.opcode[0] in (0x9A, 0xEA):
-                    # capstone names a far call/jump (FF /3, FF /5: m16:32) plain `call`/`jmp`;
-                    # the second audit's /n mutants of `call [mem]` (FF /2 -> /3) stayed PROVEN
-                    raise Unproven(f"{label}: far call/jump at {pc:#x}")
+                # (unit fx11: the kinds from the bytes, which prefix_hidden checked against the name; unit fx12, after
+                # unit aud15a's G_retf_pop and G_xbegin_pop: its dispatch, every kind, so a far return or xbegin is
+                # refused, no 'fall' block into the bytes behind it)
+                k = kact(K_FUNC, ins)
+                if k == REFUSE:
+                    if ikind(ins) in ("callf", "jmpf"):
+                        # capstone names a far call/jump (FF /3, FF /5: m16:32) plain `call`/`jmp` (prefix_hidden
+                        # refuses it first since unit fx11: its bytes and the name disagree); the second audit's /n
+                        # mutants of `call [mem]` (FF /2 -> /3) stayed PROVEN
+                        raise Unproven(f"{label}: far call/jump at {pc:#x}")
+                    raise Unproven(f"{label}: {K_FUNC.walk} does not model a {ikind(ins)} instruction, "
+                                   f"`{ins.mnemonic} {ins.op_str}` at {pc:#x} (a transfer no walk follows)")
                 nxt = pc + ins.size
-                if m == "ret":
+                if k == "ret":
                     break
-                if m == "jmp" or m.startswith("j") or m.startswith("loop"):
+                if k in ("jump", "branch"):
                     ops = ins.operands
                     if ops and ops[0].type == capstone.x86.X86_OP_IMM:
                         todo.append(ops[0].imm)
-                    elif m == "jmp" and jtab:
+                    elif k == "jump" and jtab:
                         tab = self.find_table(ins, prev, got_, lo, hi)
                         if tab is not None:
                             self.jt[pc] = tab
                             todo.extend(tab[3])
-                    if m == "jmp":
+                    if k == "jump":
                         break
                 prev[nxt] = pc
                 pc = nxt
@@ -1407,6 +6926,21 @@ class Func:
         self.end = start + pc
         self.index = {i.address: k for k, i in enumerate(self.insns)}
         self.build_blocks()
+        why = seh_why(self)  # (unit fx13, SEH_HANDLER: code that may install a handler that resumes it)
+        if why is None and SEH_DEEP[0] and SEH_HANDLER[0] and not seh_only:
+            acc, extra = frozenset(), ()
+            if SEH_SCOPE[0]:  # (unit fx16, SEH_SCOPE: the frames this code makes through __SEH_prolog)
+                why, acc, extra = seh_scope_acc(image, frozenset(i.address for i in self.insns))
+            for t in ([] if why is not None else [self.target(i) for i in self.insns
+                                                   if kact(K_SEHFREE, i) == "call" and self.target(i) is not None
+                                                   and i.address not in acc] + sorted(extra)):
+                why = seh_deep(image, t)  # (unit fx14, SEH_DEEP: every direct callee at any depth)
+                if why is not None:
+                    break
+        if why is not None:
+            raise Unproven(f"{label}: {why}")
+        if seh_only:
+            return  # (seh_gate's decoding: its blocks only)
         self.escape, self.escape_args = self.find_escape()
         # `and esp, imm` instructions (index, mask): an aligned frame. find_escape's syntactic
         # answer is (True, True) for these (`mov ebp, esp`); the prover replaces it by a value-flow
@@ -1436,10 +6970,11 @@ class Func:
             return None
         table = op.mem.disp & M
         between, a = [], prev.get(ins.address)
-        while a is not None and got_[a].mnemonic != "ja" and len(between) < 6:
+        ja = lambda i: kact(K_TABLE, i) == "jcc" and _iform(i)[1] == "ja"  # (unit fx11: from the bytes; fx12: dispatch)
+        while a is not None and not ja(got_[a]) and len(between) < 6:
             between.append(got_[a])
             a = prev.get(a)
-        if a is None or got_[a].mnemonic != "ja":
+        if a is None or not ja(got_[a]):
             return None
         c = prev.get(a)
         for _ in range(4):  # (mov/push/pop between the cmp and the ja)
@@ -1452,27 +6987,28 @@ class Func:
         if not 1 <= n <= 1024:
             return None
         btab = None
+        ro = self.readonly if "readonly" not in JT_SKIP else (lambda va: True)  # (JT_SKIP: selftest only)
         for i in between:
             for o in i.operands:
                 if o.type == X.X86_OP_MEM and o.size == 1 and o.mem.base and not o.mem.index \
-                        and not o.mem.segment and self.readonly(o.mem.disp & M):
+                        and not o.mem.segment and ro(o.mem.disp & M):
                     btab = o.mem.disp & M
         try:
             if btab is not None:
-                if not self.readonly(btab + n - 1):
+                if not ro(btab + n - 1):
                     return None
                 sel = list(self.image.read(btab, n))
             else:
                 sel = list(range(n))
             m = max(sel) + 1
-            if not self.readonly(table) or not self.readonly(table + 4 * m - 1):
+            if not ro(table) or not ro(table + 4 * m - 1):
                 return None
             raw = self.image.read(table, 4 * m)
         except Exception:
             return None
         ent = [int.from_bytes(raw[4 * k:4 * k + 4], "little") for k in range(m)]
         targets = [ent[k] for k in sel]
-        if not all(lo <= t < hi for t in targets):
+        if "inside" not in JT_SKIP and not all(lo <= t < hi for t in targets):
             return None
         return table, n, btab, targets
 
@@ -1488,15 +7024,15 @@ class Func:
         for k in range(1, n):
             if self.insns[k - 1].address + self.insns[k - 1].size != self.insns[k].address:
                 leaders.add(k)
-                if self.insns[k - 1].mnemonic not in ("ret", "jmp"):
+                if kdo(K_BLOCKS, self.insns[k - 1], self.label) not in ("ret", "jump"):  # (fx11: kinds from the bytes)
                     raise Unproven(f"{self.label}: code runs off the reachable region at "
                                    f"{self.insns[k - 1].address:#x}")
         for k, ins in enumerate(self.insns):
-            m = ins.mnemonic
-            if m == "ret" or m.startswith("j") or m in ("loop", "loope", "loopne"):
+            ik = kdo(K_BLOCKS, ins, self.label)  # (unit fx12: its dispatch, every kind)
+            if ik in ("ret", "jump", "branch", "unmodelled"):
                 if k + 1 < n:
                     leaders.add(k + 1)
-                if m != "ret":
+                if ik != "ret":
                     t = self.target(ins)
                     if ins.address in self.jt:
                         for t in self.jt[ins.address][3]:
@@ -1507,7 +7043,7 @@ class Func:
                     if t is None:
                         raise Unproven(f"{self.label}: indirect jump at {ins.address:#x} (jump table not recognised, or a tail jump through a pointer)")
                     if t not in self.index:
-                        if m != "jmp":
+                        if ik != "jump":
                             raise Unproven(f"{self.label}: conditional jump out of the function at {ins.address:#x}")
                         continue
                     leaders.add(self.index[t])
@@ -1522,23 +7058,23 @@ class Func:
         self.jtab = {}  # block of a table jump -> the target block of every index, in index order
         for bi, blk in enumerate(self.blocks):
             last = self.insns[blk[-1]]
-            m = last.mnemonic
+            m, ik = last.mnemonic, kdo(K_BLOCKS, last, self.label)
             nxt = bi + 1 if bi + 1 < len(self.blocks) else None
-            if m == "ret":
+            if ik == "ret":
                 self.kind.append("ret")
                 self.succ.append([])
             elif last.address in self.jt:
                 self.jtab[bi] = [self.block_of[self.index[t]] for t in self.jt[last.address][3]]
                 self.kind.append("jtab")
                 self.succ.append(list(dict.fromkeys(self.jtab[bi])))  # each once, in index order
-            elif m == "jmp" and self.target(last) not in self.index:
+            elif ik == "jump" and self.target(last) not in self.index:
                 self.kind.append("tail")
                 self.succ.append([])
-            elif m == "jmp":
+            elif ik == "jump":
                 self.kind.append("jmp")
                 self.succ.append([self.block_of[self.index[self.target(last)]]])
-            elif m.startswith("j") or m.startswith("loop"):
-                if m.startswith("loop") or m in ("jecxz", "jcxz"):
+            elif ik in ("branch", "unmodelled"):
+                if ik == "unmodelled":
                     raise Unproven(f"{self.label}: {m} not modelled")
                 if nxt is None:
                     raise Unproven(f"{self.label}: conditional jump falls off the end")
@@ -1584,7 +7120,7 @@ class Func:
         esc = set()  # the instructions that make anyesc True (Func.esc_idx, the pre-escape analysis)
         self.esc_idx = frozenset()
         for k, ins in enumerate(self.insns):
-            m = ins.mnemonic
+            m, ik = ins.mnemonic, kdo(K_ESCAPE, ins, self.label)  # (unit fx11: the kinds from the bytes)
             if k in cookie:
                 anyesc = True  # (pointers may still reach the locals; only the arguments are spared)
                 esc.add(k)
@@ -1602,11 +7138,20 @@ class Func:
                         argesc = True
                         at.append(k)
                 continue
-            if m == "push" and ins.operands[0].type == cs.x86.X86_OP_REG and self.reg32(ins.operands[0].reg) == "esp":
+            if ik == "push" and ins.operands[0].type == cs.x86.X86_OP_REG and self.reg32(ins.operands[0].reg) == "esp":
                 anyesc = argesc = True  # the frame address escapes as a value
                 at.append(k)
                 esc.add(k)
-            if m in ("push", "pop", "ret", "call"):
+            if FAULT_CTX[0] and fault_point(self, ins):
+                anyesc = argesc = True  # (unit fx13, decision 172: a fault hands its handler esp, the frame's address)
+                at.append(k)
+                esc.add(k)
+            if ik == "call" and OWN_ESP[0] and (own_esp_check(self.image, self.target(ins)) is not None
+                                               or own_esp_dead(self.image, self.target(ins))):
+                anyesc = argesc = True  # (unit nc2's N: its callee may build an address of this frame from its own esp)
+                at.append(k)
+                esc.add(k)
+            if ik in ("push", "pop", "ret", "call"):
                 continue
             if m in ("add", "sub") and ins.operands[0].type == cs.x86.X86_OP_REG and ins.operands[0].reg == esp \
                     and ins.operands[1].type == cs.x86.X86_OP_IMM:
@@ -1654,6 +7199,7 @@ class Func:
         into the check. C belongs to no object of the function, so a pointer to a local does
         not reach it in bounds: the assumption that already keeps an lea of a local from
         reaching the incoming arguments. (2026-12-04; mutants in --selftest-cookie.)"""
+        ck = lambda i: kdo(K_COOKIE, i, self.label)  # (unit fx12: its dispatch, every kind)
         X = self.cs.x86
         esp = X.X86_REG_ESP
         ins = self.insns
@@ -1667,10 +7213,12 @@ class Func:
                 return None
             return op.mem.disp - depth[k]
 
-        def touches(i, r):  # (reads r, writes r), sub-registers included
-            rd, wr = i.regs_access()
-            f = lambda regs: any(SUB.get(i.reg_name(x), (None,))[0] == r for x in regs)
-            return f(rd), f(wr)
+        def touches(i, r):  # (reads r, writes r), sub-registers included (unit fx14: ins_eff's)
+            try:
+                e = ins_eff(i)
+            except Unproven:
+                return True, True
+            return r in e.rd, r in e.wr
 
         xors = [k for k, i in enumerate(ins) if i.mnemonic == "xor" and len(i.operands) == 2
                 and is_reg(i.operands[0]) and is_reg(i.operands[1], "esp")]
@@ -1689,7 +7237,7 @@ class Func:
             s = None
             for j in range(k + 1, len(ins)):
                 i = ins[j]
-                if where.get(j) != where.get(k) or i.mnemonic in ("call", "ret") or i.mnemonic.startswith("j"):
+                if where.get(j) != where.get(k) or ck(i) in ("call", "ret") or ck(i) in J_KINDS:  # (fx11)
                     break
                 if i.mnemonic == "mov" and is_reg(i.operands[1], r) and frame(i.operands[0], j) is not None \
                         and i.operands[0].size == 4:
@@ -1712,22 +7260,24 @@ class Func:
             dead, live = False, {0, 1, 2, 3}
             for j in range(s + 1, len(ins)):
                 i = ins[j]
-                if where.get(j) != where.get(k) or i.mnemonic == "ret" or i.mnemonic.startswith("j"):
+                if where.get(j) != where.get(k) or ck(i) == "ret" or ck(i) in J_KINDS:  # (unit fx11)
                     break
-                if i.mnemonic == "call":
+                if ck(i) == "call":
                     t = self.target(i)
                     fate = ("read" if r == "ecx" else "kept") if t is None else entry_fate(self.image, t, r)
                     if fate == "kept":
                         continue
                     dead = fate == "written"
                     break
-                rd, wr = i.regs_access()
-                part = lambda regs: {b for x in regs for n in [SUB.get(i.reg_name(x))] if n and n[0] == r
-                                     for b in range(n[2] // 8, n[2] // 8 + n[1])}
-                if part(rd) & live:
+                try:
+                    e = ins_eff(i)  # (unit fx14, EFFECTS: the bytes of r it may read; a write, FULL_WRITE's register)
+                except Unproven:
                     break
-                if part(wr) and i.mnemonic in FULL_WRITE and is_reg(i.operands[0]):
-                    live -= part(wr)
+                if set(e.rb.get(r, ())) & live:
+                    break
+                o0 = SUB.get(i.reg_name(i.operands[0].reg)) if i.operands and is_reg(i.operands[0]) else None
+                if r in e.wr and i.mnemonic in FULL_WRITE and o0 and o0[0] == r:
+                    live -= set(range(o0[2] // 8, o0[2] // 8 + o0[1]))
                     if not live:
                         dead = True
                         break
@@ -1746,7 +7296,7 @@ class Func:
             ld = None  # the load of C: the last instruction before the xor that touches ecx
             for j in range(k - 1, -1, -1):
                 p = ins[j]
-                if where.get(j) != where.get(k) or p.mnemonic == "call":
+                if where.get(j) != where.get(k) or ck(p) == "call":
                     break
                 if any(touches(p, "ecx")):
                     if p.mnemonic == "mov" and is_reg(p.operands[0], "ecx") and frame(p.operands[1], j) == C \
@@ -1763,11 +7313,11 @@ class Func:
                 m, ops = i.mnemonic, i.operands
                 if m == "add" and is_reg(ops[0], "esp") and ops[1].type == X.X86_OP_IMM:
                     continue
-                if m == "pop" and is_reg(ops[0]) and i.reg_name(ops[0].reg) in ("ebx", "esi", "edi", "ebp"):
+                if ck(i) == "pop" and is_reg(ops[0]) and i.reg_name(ops[0].reg) in ("ebx", "esi", "edi", "ebp"):
                     continue
-                if m in ("call", "jmp") and self.target(i) is not None:
-                    try:
-                        head = bytes(self.image.read(self.target(i), 6))
+                if ck(i) in ("call", "jmp") and self.target(i) is not None:
+                    try:  # (unit fx13, CODE_RO: the check function's head read as code only where code_ok)
+                        head = bytes(self.image.read(self.target(i), 6)) if code_ok(self.image, self.target(i), 6) else b""
                     except Exception:
                         head = b""
                     ok = head == b"\x3b\x0d" + A.to_bytes(4, "little")
@@ -1781,10 +7331,10 @@ class Func:
         for k, i in enumerate(ins):
             if k == store or k in loads:
                 continue
-            if i.mnemonic.startswith("pop") or i.mnemonic == "leave":
+            if ck(i) in ("pop", "popa", "popf", "leave"):  # (unit fx11: the kinds from the bytes)
                 # a pop reads [esp], which is no operand (audit, 2026-12-04: `add esp, 4 ; pop edx`
                 # read the cookie cell and `xor edx, [A]` made the frame address of it)
-                if i.mnemonic != "pop" or depth[k] is None or -depth[k] < C + 4 and -depth[k] + 4 > C:
+                if ck(i) != "pop" or depth[k] is None or -depth[k] < C + 4 and -depth[k] + 4 > C:
                     return set()
             for op in i.operands:
                 c = frame(op, k)
@@ -1795,47 +7345,110 @@ class Func:
         return epi | {pro}
 
     def depths(self):
-        """Bytes pushed below the entry esp before each instruction (None when unknown)."""
-        cs = self.cs
-        esp = cs.x86.X86_REG_ESP
-        at = {0: 0}
+        """Bytes pushed below the entry esp before each instruction (None when unknown). esp follows push, pop, a
+        call's pop (0 when it is not known: the guess, which the callers check as Exec.i_call's), `add/sub esp,
+        imm`, `lea esp, [esp + k]`, and the restores from an ebp that holds a known depth (`mov ebp, esp` or `lea
+        ebp, [esp + k]` gave it, in the block or on every path into it): `mov esp, ebp`, `lea esp, [ebp + k]`,
+        `leave`. Any other write of esp makes the depth unknown from there (unit fx2: `lea esp, [esp + k]`, the
+        restores and `leave` were not followed, so the depths after them were the ones before, and find_escape took
+        an lea of an argument cell after `lea esp, [esp + 0x20]` for a local's: dfequiv_audit_test.py's D_*).
+        At a join the first path's depth is kept (the callers check that every edge agrees, or the Prover's own
+        esp does); ebp's is kept only when every path gives the same. (Unit fx8, CALL_EBP: ebp's depth survives a
+        direct call only where saved_kept shows the callee keeps ebp, ebp_kept.)"""
+        X = self.cs.x86
+        ESP, EBP, REG, IMM = X.X86_REG_ESP, X.X86_REG_EBP, X.X86_OP_REG, X.X86_OP_IMM
+        esp_w = {X.X86_REG_ESP, X.X86_REG_SP, X.X86_REG_SPL}
+        ebp_w = {X.X86_REG_EBP, X.X86_REG_BP, X.X86_REG_BPL}
         out = [None] * len(self.insns)
-        work = [0]
-        # linear walk per block, blocks in discovery order
-        blocks_at = {self.blocks[b][0]: b for b in range(len(self.blocks))}
-        bwork = [(0, 0)]
-        seen = {}
+        self.ebp_depth = ebp_out = [None] * len(self.insns)  # ebp's depth before each instruction, None: unknown
+
+        def plain(mem, base):  # [base + k]: no index, no segment
+            return mem.base == base and not mem.index and not mem.segment
+        entry = {}  # block -> (esp's depth, ebp's depth or None)
+        work = [(0, 0, None)]  # (the first path popped gives a block its depth, as before unit fx2)
         self.depth_exit = {}  # block -> depth after its last instruction
-        while bwork:
-            b, d = bwork.pop()
-            if b in seen:
+        while work:
+            b, d, e = work.pop()
+            if b not in entry:
+                entry[b] = (d, e)
+            elif entry[b][1] is not None and entry[b][1] != e:
+                entry[b] = (entry[b][0], None)  # ebp's depth differs between the paths: walk it again without
+            else:
                 continue
-            seen[b] = d
+            d, e = entry[b]
             for idx in self.blocks[b]:
                 ins = self.insns[idx]
-                out[idx] = d
-                m = ins.mnemonic
+                out[idx], ebp_out[idx] = d, e
                 if d is None:
                     continue
-                if m == "push":
+                m, ops = ins.mnemonic, ins.operands
+                k = kdo(K_DEPTHS, ins, self.label)  # (unit fx11: the kinds from the bytes)
+                if k in ("push", "pop") and op16(ins):
+                    # (unit fx13, after unit aud16a's point: a 16-bit push or pop moves esp by 2, taken for 4 here,
+                    # guarded only by the refusals upstream: refused here too)
+                    raise Unproven(f"{self.label}: a 16-bit {k} at {ins.address:#x} (esp moved by 2): not modelled")
+                w = ins_eff(ins).wr  # (unit fx14, EFFECTS; a call's ebp is ebp_kept's, below)
+                ne = None if "ebp" in w and k != "call" else e
+                if k == "push":
                     d += 4
-                elif m == "pop":
-                    d -= 4
-                elif m in ("sub", "add") and ins.operands[0].type == cs.x86.X86_OP_REG and \
-                        ins.operands[0].reg == esp and ins.operands[1].type == cs.x86.X86_OP_IMM:
-                    d += ins.operands[1].imm * (1 if m == "sub" else -1)
-                elif m == "call":
+                elif k == "pop":
+                    d = None if ops[0].type == REG and ops[0].reg == ESP else d - 4
+                elif m in ("sub", "add") and ops[0].type == REG and ops[0].reg == ESP and ops[1].type == IMM:
+                    d += ops[1].imm * (1 if m == "sub" else -1)
+                elif k == "call":
                     t = self.target(ins)
-                    pop = om.callee_pop(self.image, t) if t is not None else 0
+                    pop = callee_pop(self.image, t) if t is not None else 0
                     d = d - (pop or 0)
+                    if not ebp_kept(self.image, t):
+                        ne = None  # (unit fx8, CALL_EBP: ebp's depth only where saved_kept shows the callee keeps it)
+                elif k == "ret":
+                    pass
+                elif m == "lea" and ops[0].reg == ESP and plain(ops[1].mem, ESP):
+                    d -= ops[1].mem.disp
+                elif m == "lea" and ops[0].reg == ESP and plain(ops[1].mem, EBP):
+                    d = e - ops[1].mem.disp if e is not None else None
+                elif m == "mov" and ops[0].type == REG and ops[0].reg == ESP and ops[1].type == REG and ops[1].reg == EBP:
+                    d = e
+                elif k == "leave":
+                    d = e - 4 if e is not None else None
+                elif "esp" in w or k == "unmodelled":  # (unit fx12: pusha, popa, pushf, popf, enter; ESP_UNLISTED's)
+                    d = None
+                if m == "mov" and ops[0].type == REG and ops[0].reg == EBP and ops[1].type == REG and ops[1].reg == ESP:
+                    ne = d
+                elif m == "lea" and ops[0].reg == EBP and plain(ops[1].mem, ESP):
+                    ne = d - ops[1].mem.disp
+                e = ne
             self.depth_exit[b] = d
             for t in self.succ[b]:
-                bwork.append((t, d))
+                work.append((t, d, e))
         return out
 
     def reg32(self, reg):
         name = self.insns[0].reg_name(reg) if self.insns else None
         return SUB.get(name, (None,))[0]
+
+    def frame_lo(self):
+        """(unit fx6) The offset from the entry esp of the lowest esp its known depths reach (0 or less): its frame's
+        cells at or above it are mapped, so their addresses are never 0."""
+        if getattr(self, "_frame_lo", None) is None:
+            self._frame_lo = -max([d for d in self.depths() if d is not None] + [0])
+        return self._frame_lo
+
+    def frame_hi(self):
+        """(unit fx6) The end of its argument cells, as an offset from the entry esp: 4 plus its `ret n`, or past the
+        highest [esp0 + 4 + k] it reads or writes through esp at a known depth."""
+        if getattr(self, "_frame_hi", None) is None:
+            X = self.cs.x86
+            dep, top = self.depths(), 4
+            for k, ins in enumerate(self.insns):
+                if kdo(K_FRAMEHI, ins, self.label) == "ret" and ins.operands:  # (unit fx11: from the bytes)
+                    top = max(top, 4 + ins.operands[0].imm)
+                for op in ins.operands:
+                    if op.type == X.X86_OP_MEM and op.mem.base == X.X86_REG_ESP and not op.mem.index \
+                            and dep[k] is not None and ins.mnemonic != "lea":
+                        top = max(top, op.mem.disp - dep[k] + op.size)
+            self._frame_hi = top
+        return self._frame_hi
 
     def liveness(self):
         """live_in[block] (set of 32-bit register names, esp excluded), computed on this side."""
@@ -1845,36 +7458,27 @@ class Func:
             for idx in blk:
                 ins = self.insns[idx]
                 m = ins.mnemonic
-                reads, writes = ins.regs_access()
-                rd = {self.reg32_name(r) for r in reads}
-                wr = {self.reg32_name(r) for r in writes}
-                full = set()
-                for r in writes:
-                    nm = ins.reg_name(r)
-                    if nm in SUB and SUB[nm][1] == 4:
-                        full.add(SUB[nm][0])
-                # capstone's aggregate misses some reads (`test [mem], reg`): add the operands'
-                for op in ins.operands:
-                    if op.type == self.cs.x86.X86_OP_REG:
-                        nm = ins.reg_name(op.reg)
-                        if (op.access & 1 or op.access == 0) and nm in SUB:  # (test/cmp report access 0)
-                            rd.add(SUB[nm][0])
-                    elif op.type == self.cs.x86.X86_OP_MEM:
-                        for r in (op.mem.base, op.mem.index):
-                            if r:
-                                rd.add(self.reg32_name(r))
+                e_ = ins_eff(ins)  # (unit fx14, EFFECTS: reads, may-writes and whole writes from the rows)
+                rd, wr, full = set(e_.rd), set(e_.wr), set(e_.full)
                 if m in ("xor", "sub", "sbb") and len(ins.operands) == 2 and ins.operands[0].type == 1 \
-                        and ins.operands[1].type == 1 and ins.operands[0].reg == ins.operands[1].reg:
+                        and ins.operands[1].type == 1 and ins.operands[0].reg == ins.operands[1].reg \
+                        and SUB.get(ins.reg_name(ins.operands[0].reg), (0, 0))[1] == 4:
+                    # (unit fx14: a 32-bit register only; `xor al, al` keeps eax's other bytes, which it read as all)
                     rd = set()
                     wr = full = {self.reg32_name(ins.operands[0].reg)}
-                if m == "call":
+                if FAULT_CTX[0] and fault_point(self, ins):
+                    # (unit fx13, decision 172: a fault hands its handler every register, read before the instruction
+                    # writes any)
+                    rd |= {"eax", "ecx", "edx", "ebx", "esi", "edi", "ebp"}
+                if kdo(K_LIVE, ins, self.label) == "call":  # (unit fx11: the kinds from the bytes)
                     ins_set = call_inputs(self.image, self.target(ins)) if self.target(ins) is not None \
                         else INDIRECT_INPUTS
                     rd |= set(ins_set)
-                    wr |= {"eax", "ecx", "edx"}
+                    # (the caller-saved ones; ebx, esi, edi and ebp come back as they went, CALLEE_SAVED's check)
+                    wr = {"eax", "ecx", "edx", "esp"}
                     full = {"eax", "ecx", "edx"}
-                if m == "ret" or (self.kind[bi] == "tail" and idx == blk[-1]):
-                    rd |= {"eax", "ecx", "edx", "ebx", "esi", "edi", "ebp"} if m != "ret" \
+                if kdo(K_LIVE, ins, self.label) == "ret" or (self.kind[bi] == "tail" and idx == blk[-1]):
+                    rd |= {"eax", "ecx", "edx", "ebx", "esi", "edi", "ebp"} if kdo(K_LIVE, ins, self.label) != "ret" \
                         else {"eax", "edx", "ebx", "esi", "edi", "ebp"}
                 rd.discard(None)
                 wr.discard(None)
@@ -1900,26 +7504,38 @@ class Func:
 
     def flags_live_in(self):
         """Blocks whose entry flags may be read before any instruction overwrites them."""
+        fk = lambda i: kdo(K_FLIVE, i, self.label)  # (unit fx12: its dispatch, every kind)
         use, kill = [], []
         for blk in self.blocks:
             u = k = kcf = False  # kcf: only inc/dec wrote the flags so far (CF survives them)
             for idx in blk:
                 ins = self.insns[idx]
                 m = ins.mnemonic
-                reads, writes = ins.regs_access()
-                rn = {ins.reg_name(r) for r in reads}
-                wn = {ins.reg_name(r) for r in writes}
-                if m.startswith("rep"):
-                    rn.discard("eflags")
-                if "eflags" in rn and not k:
-                    prefix = next((p for p in ("set", "cmov", "j") if m.startswith(p)), None)
+                e_ = ins_eff(ins)  # (unit fx14, EFFECTS: the flags it reads and surely writes, from the tables)
+                fr_ = 0 if rep_string(ins) else e_.fr  # (unit fx11: the kinds from the bytes)
+                if FAULT_CTX[0] and fault_point(self, ins) and not k:
+                    u = True  # (unit fx13, decision 172: a fault hands its handler the flags)
+                if fk(ins) == "call" and FLAGS_CALL[0]:
+                    # (unit fx3) a callee that may read them uses them; one that may keep some does not define them
+                    t = self.target(ins)
+                    if not k and flags_read_mask(self.image, t) and "fl-live" not in JT_SKIP:
+                        u = True
+                    if not flags_kept(self.image, t):
+                        k = True
+                    continue
+                if fr_ and not k:
+                    prefix = "j" if fk(ins) == "jcc" else next((p for p in ("set", "cmov") if m.startswith(p)), None)
                     reads_cf = prefix is None or cc_of(m, prefix) in ("b", "ae", "a", "be")
                     if not kcf or reads_cf:
                         u = True
                 if m in ("inc", "dec"):
                     kcf = True
-                elif "eflags" in wn or m == "call":
+                elif ins_may_keep_flags(ins):
+                    pass  # (a shift by a count that may be 0, a rotate: the flags may stay; unit dfs1)
+                elif e_.fk == FL_ALL or fk(ins) == "call":
                     k = True
+            if not k and self.flags_end_use(len(use)):
+                u = True
             use.append(u)
             kill.append(k)
         live = [False] * len(self.blocks)
@@ -1928,6 +7544,61 @@ class Func:
             changed = False
             for b in reversed(range(len(self.blocks))):
                 new = use[b] or (not kill[b] and any(live[t] for t in self.succ[b]))
+                if new != live[b]:
+                    live[b] = new
+                    changed = True
+        return live
+
+    def flags_end_use(self, b):
+        """The flags (FL_*) block b's end hands on (unit fx3): at a tail jump with FLAGS_CALL the ones its target may
+        read, with FLAGS_RET also the ones it may keep (but AF), which reach this function's caller; at a ret with
+        FLAGS_RET all but AF (a caller may read them). 0 otherwise."""
+        if self.kind[b] == "tail" and FLAGS_CALL[0]:
+            t = self.target(self.insns[self.blocks[b][-1]])
+            return flags_read_mask(self.image, t) | (flags_kept(self.image, t) & FL_RET if FLAGS_RET[0] else 0)
+        if self.kind[b] == "ret" and FLAGS_RET[0]:
+            return FL_RET
+        return 0
+
+    def flags_live_mask(self, ends=True):
+        """The flags (FL_*) each block may read before an instruction defines them, by ins_flags (the SDM: a flag an
+        instruction leaves undefined counts as kept; an instruction in no table reads them all); a call defines them
+        all, as flags_live_in takes it. What Prover.exit_to asks flags_undef about (unit fx2). ends False (FLAGS_LEFT,
+        unit fx4): what is read in this function only, a block's end handing on none (a tail jump: what its target
+        may read)."""
+        use, kill = [], []
+        for blk in self.blocks:
+            u = k = 0
+            for idx in blk:
+                ins = self.insns[idx]
+                if kdo(K_FMASK, ins, self.label) != "call":  # (unit fx11: from the bytes)
+                    r, d = ins_flags(ins)
+                elif FLAGS_CALL[0]:  # (unit fx3) what the callee may read; it defines the flags it does not keep
+                    r, d = flags_read_mask(self.image, self.target(ins)), FL_ALL & ~flags_kept(self.image, self.target(ins))
+                    r = r if "fl-live" not in JT_SKIP else 0
+                else:
+                    r, d = 0, FL_ALL
+                if FAULT_CTX[0] and fault_point(self, ins):
+                    r |= FL_ALL  # (unit fx13, decision 172: a fault hands its handler every flag)
+                u |= r & ~k
+                k |= d
+            end = self.flags_end_use(len(use))
+            if not ends:
+                b2 = len(use)
+                end = flags_read_mask(self.image, self.target(self.insns[self.blocks[b2][-1]])) \
+                    if self.kind[b2] == "tail" and FLAGS_CALL[0] else 0
+            u |= end & ~k
+            use.append(u)
+            kill.append(k)
+        live = [0] * len(self.blocks)
+        changed = True
+        while changed:
+            changed = False
+            for b in reversed(range(len(self.blocks))):
+                out = 0
+                for t in self.succ[b]:
+                    out |= live[t]
+                new = use[b] | (out & ~kill[b] & FL_ALL)
                 if new != live[b]:
                     live[b] = new
                     changed = True
@@ -2152,10 +7823,27 @@ class Exec:
         self.f, self.side, self.B, self.ctx = func, side, bi, ctx
         self.regs = dict(entry["regs"])
         self.flags = entry["flags"]
+        # NOCAP: the flags a call or a division left (self.flags None) may hold a frame-derived value (unit flg1)
+        self.flt = False
         self.stack = []  # x87, bottom first
         self.base = 0
         self.fsw = None
+        self.fip_seen = {}  # (unit fx17, FPSTAT_FIP_PAIR) (flast, memory operand) -> how many the block ran so far
+        # (unit fx14, FPSTAT; unit fx15, its canonical model) the x87 state and MXCSR's flags over a base, the status
+        # its caller left (fsh0), the block's entry symbol (fshin, the Prover's: shared by both sides, the exits into
+        # the block unified), one not known (fshx, its own on each side: fp_dirty_in) or what a call left (fcall); the
+        # fields the block's instructions set since (fs_reset, fstat: "The x87 status" in the docstring)
+        if "fsh" in entry:
+            base = entry["fsh"]
+        else:
+            try:
+                dirty = fp_dirty_in(func).get(bi, True)
+            except Exception:
+                dirty = True
+            base = mk("fshx", (side, bi, id(func))) if dirty else mk("fsh0")
+        self.fs_reset(base)
         self.effects = []  # effect node ids in program order
+        self.ssexs = []  # the block's SSE markers so far (Exec.sse_mark): every later load's version holds them
         self.barrier = mk("ver0", (bi,))
         self.since = []  # aliasing store ids since the barrier (checked per load)
         self.stores = []  # (id, addr, w) after the barrier
@@ -2177,6 +7865,9 @@ class Exec:
         self.eh = []  # EH handler stubs used as immediates, in program order
         self.al16 = set()  # `al16` facts: addresses a movaps requires to be 16-aligned
         self.upop = getattr(ctx, "upop", {}).get(side, {})  # aligned mode: solved unknown stack effects
+        # a frame that is not aligned: a call in this block popped a guessed 0 (gpop), and ebp was copied from esp
+        # since (gebp): esp may then be written only from itself (guess_esp_check; unit fx2, aud4b's G)
+        self.gpop = self.gebp = False
         # pre-escape facts (see "Pointers that predate the frame's escape"): pq_ent maps the entry
         # nodes known to be pre-escape to the set of entry registers their preness needs (a
         # frozenset; empty in a proof, where the facts are settled), pq_fresh the loads and call
@@ -2186,14 +7877,51 @@ class Exec:
         self.esc_now = True
         self.pq_sym = False  # analysis run: the entry facts are symbolic
         self._rq = {}
+        # the callee-capture rule (NOCAP, see "Callees that keep no copy of the frame's address"): None,
+        # or the facts at block entry (tc: the frame bytes that may hold a frame-derived value, or NC_TOP;
+        # below: a callee may have left such values below esp; x87/xmm/fl: those entry values are clean;
+        # deep, a callee's analysis: None, or the offset from which the cells of its own view of the frame,
+        # [esp0 + deep, ...), may hold one that tc does not show: see "The callee's own view of the frame")
+        self.nc = None
+        # IMPLICIT: this block runs (or not, or again) by a branch on a frame-derived value (see "Control
+        # dependence"): whatever it stores, and every call it makes, may carry the address's bits
+        self.impl = bool(entry.get("impl"))
         pq = entry.get("pq")
         if pq is None:
             facts = (getattr(ctx, "pre", None) or {}).get(side)
             if facts is not None and PREESC[0]:
                 pq = ({entry["regs"][r]: frozenset() for r in facts["pre_in"][bi]
                        if INFO[entry["regs"][r]][0] == "in"}, facts["esc_in"][bi])
-        else:
+                if facts.get("nc_in") is not None:
+                    entry = dict(entry, nc=facts["nc_in"][bi])
+                self.impl = bi in (facts.get("implicit") or ())
+        elif entry.get("nc") is None:
             self.pq_sym = True
+        if entry.get("nc") is not None and pq is not None:
+            nc = entry["nc"]
+            self.nc = True
+            self.tc = NC_TOP if nc["tc"] is NC_TOP else set(nc["tc"])
+            self.below, self.deep = nc["below"], nc["deep"]
+            self.ncx87, self.ncxmm, self.ncfl = nc["x87"], nc["xmm"], nc["fl"]
+            self.argx = nc.get("argx", False)
+            self.writes = set()  # a callee's analysis: frame-derived values it stores into its caller's objects
+            self.reads = set()  # ARGREADS, a callee's analysis: the caller's cells it read as clean (nc_argread)
+            self.nc_barrier = False  # a call or a rep string ran in this block (it may write any argument cell)
+            self.nccall = False  # a call with tainted inputs ran in this block (what it leaves in xmm)
+            self._cl = {}
+            self.rets = []  # callee analysis: (eax/ecx/edx/x87 tainted, callee-saved tainted) at each ret / tail
+            # ARGVALS, a callee's analysis (see "Argument values in a callee"), the facts at block entry: av, the
+            # registers holding an argument's entry value plus a constant on every path; ak, the bytes of its own
+            # incoming-argument area ([esp0 + 4, ...)) a store may have written since its entry (NC_TOP: any); aw, a
+            # frame-derived value may have been stored into an argument's object; cwb, any value may have been
+            self.av = {r: (s, c, rk) for r, s, c, rk in nc.get("av", ())}
+            ak = nc.get("ak", frozenset())
+            self.ak = NC_TOP if ak is NC_TOP else set(ak)
+            self.aw, self.cwb = nc.get("aw", False), nc.get("cwb", False)
+            self.argld = {}  # load nodes of this run that read an own argument cell holding its entry value
+            self.cw = set()  # every store into an argument's object (any value): (source, offset, width)
+            self.rel = set()  # own argument cells (offset k of [esp0 + 4 + k]) reloaded as intact after a store in cw
+            self.nulls = set()  # NONNULL: the arguments a branch tests against 0 (their caller checks each)
         if pq is not None:
             self.pq_ent, esc_in = pq
             self.pq_fresh = {}
@@ -2201,6 +7929,10 @@ class Exec:
 
     # --- register access
     def rd_reg(self, name):
+        if name not in SUB:
+            # (unit fx12, after unit aud15a's point: `mov ecx, cs` in a callee raised KeyError out of call_inputs, an
+            # internal error, not a verdict) a segment register (or any other the model has no value of): not modelled
+            raise Unsupported(f"a read of {name}, a register the model has no value of")
         full, w, sh = SUB[name]
         v = self.regs[full]
         if w == 4:
@@ -2221,7 +7953,13 @@ class Exec:
         return mk("hi8", (), (v,))
 
     def wr_reg(self, name, val):
+        if name not in SUB:
+            raise Unsupported(f"a write of {name}, a register the model has no value of")  # (unit fx12: as rd_reg)
         full, w, sh = SUB[name]
+        if full == "esp" and self.nc is not None:
+            # (any write of esp: mov, lea, add/sub through alu, a 16-bit part)
+            self.nc_esp(val if w == 4 else mk("m16" if w == 2 else "m8l" if sh == 0 else "m8h", (), (self.regs[full], val)))
+            return
         if w == 4:
             self.regs[full] = val
         elif w == 2:
@@ -2273,6 +8011,8 @@ class Exec:
         cannot be a frame address nor derived from one); None when it may be. Constants, entry
         symbols the facts name, loads and call results made before any escape, and pure
         arithmetic of such values (PRE_OPS) are pre-escape; everything else is not."""
+        if self.nc is not None:
+            return frozenset() if self.clean(n) else None
         c = self._rq
         r = c.get(n, 0)
         if r != 0:
@@ -2297,6 +8037,817 @@ class Exec:
         c[n] = r
         return r
 
+    # --- the callee-capture rule (NOCAP): frame-derived values, tracked through registers and frame cells
+    def clean(self, n):
+        """n can be neither a frame address nor derived from one (NOCAP). Leaves: constants (and
+        .rdata constants by value); entry symbols as the facts say; loads and call results as the load
+        and call rules said when they were made (pq_fresh); every other leaf (esp0, the aligned base,
+        an unknown stack effect, a dead register, ...) is not. Any other node is clean when all its
+        operands are: data flow through every operation, x87 and SSE included (a load's or a call's
+        value is not a function of its operands: those are the rules above)."""
+        c = self._cl.get(n)
+        if c is not None:
+            return c
+        op, params, kids = INFO[n]
+        if n in self.pq_ent or n in self.pq_fresh:
+            r = True
+        elif op in ("c", "fconst", "fconstmem", "sconstmem"):
+            r = True
+        elif op == "fin":
+            r = self.ncx87
+        elif op == "xin":
+            r = self.ncxmm
+        elif op == "flin":
+            r = self.ncfl
+        elif op == "flu":
+            r = not params[0]
+        elif op in ("ld", "fld", "fild", "cr", "cf", "in", "cfl") or not kids:
+            r = False
+        else:
+            r = all(self.clean(k) for k in kids)
+        self._cl[n] = r
+        return r
+
+    def tc_bytes(self, base, off, w):
+        return [(base, off + i) for i in range(w)]
+
+    def tc_hit(self, base, off, w):
+        """Some byte of the frame cell [base+off, +w) may hold a frame-derived value: tc says so, or (deep, a
+        callee's analysis) the cell reaches into [esp0 + deep, ...), its view of its caller's frame after a store
+        of one through a pointer that may reach any cell there (see "The callee's own view of the frame")."""
+        return (self.tc is NC_TOP or any(x in self.tc for x in self.tc_bytes(base, off, w))
+                or (self.deep is not None and base == ESP0 and off + w > self.deep))
+
+    def tc_empty(self):
+        """No frame cell may hold a frame-derived value (an indexed frame cell may be any)."""
+        return self.tc is not NC_TOP and not self.tc and self.deep is None
+
+    def nc_argw(self):
+        """A callee's analysis: a frame-derived value was stored into an argument's object (by this function, a
+        callee of it, or a target it jumps to). The pointer may reach any cell of the caller's frame, which this
+        function also sees through esp at [esp0 + 4, ...): its own argument cells and up, and no lower (the caller
+        refuses a write below its esp at the call: Exec.nc_call). So from here on those cells are deep."""
+        self.deep = 4 if self.deep is None else min(self.deep, 4)
+
+    def nc_ret_hit(self, a, w):
+        """A callee's analysis (unit fx4, after unit aud5a's C cases): whether a write of w bytes at a (w None: a rep
+        string's run of unknown length, upwards) may reach the callee's own return address cell [esp0, esp0 + 4), so
+        that its ret, at the entry esp, would not return: a plain cell over it; an aligned cell A + o with o + w > d (A
+        <= esp0 - d, the pre-alignment esp; whatever the alignment); any indexed frame address (no bound on the
+        index). A clean pointer reaches no frame (the object model); one through an argument's pointer is the
+        caller's to check (cw, Exec.nc_argvals_call)."""
+        p = pure(a)
+        cal = self.ctx_callee()
+        rets = cal.get("rets", (0,)) if cal is not None and OE_CHAIN[0] else (0,)
+        if p is not None and p[0] == ESP0:
+            return oe_ret_hit(p[1], w, rets)  # (unit fx5: its callers' cells too, OE_CHAIN)
+        if p is not None:
+            return w is None or p[1] + w > INFO[p[0]][1][1]  # (its callers' cells lie above its own)
+        return has_fb(decomp(a)[0])
+
+    def nc_escape(self, why):
+        """A frame-derived value reaches what the rule does not follow: from here on a frame address may
+        be anywhere (the pre-escape rule's escape). In a callee's analysis: it may keep a copy."""
+        self.esc_now = True
+        if NC_TRACE:
+            print(f"nocap escape: {self.f.label} block {self.B}: {why}", file=sys.stderr)
+        if self.ctx_callee() is not None:
+            raise NoCapFail(why)
+
+    def ctx_callee(self):
+        return getattr(self.ctx, "nc_callee", None)
+
+    def nc_load_clean(self, a, w):
+        """The load rule: a value loaded from memory is clean when neither the memory read may hold a
+        frame-derived value nor the address it is read from is one (a value read through a frame-derived
+        address may be a function of that address). No escape: memory outside the frame holds none
+        (invariant), so a load is clean from a plain frame cell outside tc, from an indexed frame cell
+        with a clean index while tc is empty, through a clean pointer (it is no frame address: the object
+        model), from fs:[0] (it holds one only after a store of one there, an escape) or from a constant
+        address inside the image; never through any other frame-derived address."""
+        if self.esc_now:
+            return False
+        t, c = decomp(a)
+        if FSB in t:
+            return True
+        p = pure(a)
+        if p is not None:
+            return not self.tc_hit(p[0], p[1], w)
+        if has_fb(t):
+            # an indexed frame cell: the value read may be a function of the index (aud3 A)
+            return self.tc_empty() and all(self.clean(k) for k in t if not is_fb(k))
+        if not t and in_image(c, w):
+            return True
+        if t and all(self.clean(k) for k in t):
+            return True
+        if self.nc_argread(a, w):
+            return True
+        # through a frame-derived address that is no plain frame cell: what is read may be a function of
+        # the address (a table indexed by its bits, aud3 A_table_launder), so the value is not clean
+        return False
+
+    def nc_argread_ok(self):
+        """ARGREADS, a callee's analysis run with it (nocap_analyse's argreads): what an argument's pointer
+        reaches still holds what the caller left there, as far as frame-derived values go: no frame-derived
+        value stored into an argument's object yet (writes, this block's; without ARGVALS reads happen in the
+        entry block only, which no edge enters, so the block's writes are all there were; with it aw, the earlier
+        blocks' on some path), and no byte of its own incoming-argument area tainted but those the caller gave (a
+        pointer into the caller's outgoing area reaches them)."""
+        cal = self.ctx_callee()
+        if not ARGREADS[0] or cal is None or not cal.get("argreads"):
+            return False
+        return not self.writes and not self.aw and self.nc_own_args_given(cal)
+
+    def nc_own_args_given(self, cal):
+        """No byte of this callee's own incoming-argument area ([esp+4] up at its entry) may hold a frame-derived
+        value but those its caller gave (tc0, nocap_analyse's entry tc)."""
+        tc0 = cal["tc0"]
+        return (self.tc is not NC_TOP and tc0 is not NC_TOP
+                and all(b != ESP0 or o < 4 or (b, o) in tc0 for b, o in self.tc))
+
+    def nc_argread(self, a, w):
+        """ARGREADS: a load at an argument's entry value plus a constant (nc_argptr), while nc_argread_ok, reads
+        the caller's cell there as it was at the call: its value is clean exactly when that cell is. Taken as
+        clean and recorded in self.reads; the caller checks each against its tc at the call (Exec.nc_reads),
+        and analyses the callee without ARGREADS when one is of a cell that may hold a frame-derived value."""
+        src = self.nc_argptr(a)
+        if src is None or not self.nc_argread_ok():
+            return False
+        self.reads.add((src[0], src[1], w))
+        return True
+
+    def nc_store(self, a, w, v):
+        """The store rule: a frame-derived value stored to a plain frame cell joins tc (a clean value
+        stored there leaves it: a strong update); to an indexed frame address, tc becomes every cell; to
+        anything else (a pointer, a global, fs:[0]) it escapes."""
+        if self.esc_now:
+            return
+        if self.ctx_callee() is not None and self.nc_ret_hit(a, w):
+            # (unit fx4, after unit aud5a's C_own_ret_overwrite: its ret would go where the value says)
+            raise NoCapFail(f"a store that may write its return address ({describe(a)})")
+        self.nc_akill(a, w)
+        cl = self.clean(v) and not self.impl  # (IMPLICIT: whether the store happens carries the address's bits)
+        p = pure(a)
+        t = decomp(a)[0]
+        if p is None and any(not is_fb(k) and not self.clean(k) for k in t):
+            # through an address made from a frame-derived value: where a value lands carries the
+            # address, clean value or not (constants stored at addresses built from its bits,
+            # aud3 B_store_address): an indexed frame cell makes every cell tainted, an argument's object
+            # is the caller's to track, anything else escapes
+            if has_fb(t):
+                self.tc = NC_TOP
+                return
+            src = self.nc_argptr(a)
+            if src is None:
+                self.nc_escape(f"a store through a frame-derived address {describe(a)}")
+                return
+            self.nc_cwrite(src, w)  # (ARGVALS: any value; the caller checks it against the cells reloaded)
+        if p is not None:
+            if self.tc is not NC_TOP:
+                if cl:
+                    self.tc.difference_update(self.tc_bytes(p[0], p[1], w))
+                else:
+                    self.tc.update(self.tc_bytes(p[0], p[1], w))
+            return
+        if cl:
+            return
+        if has_fb(decomp(a)[0]):
+            self.tc = NC_TOP
+            return
+        src = self.nc_argptr(a)
+        if src is not None:
+            # into the object an argument points to, at a known offset: the caller adds those bytes to its
+            # own tc (a pointer into its frame) or escapes (any other pointer); from here on memory reached
+            # through a pointer may hold a frame-derived value (deep)
+            self.writes.add((src[0], src[1], w))
+            self.nc_argw()
+            return
+        self.nc_escape(f"a store through {describe(a)} under a branch on a frame-derived value" if self.impl and self.clean(v)
+                       else f"a frame-derived value stored through {describe(a)}")
+
+    def nc_argptr(self, a):
+        """A callee's analysis: (source, offset) when the address a is the entry value of an argument
+        plus a constant, read in the entry block before anything was stored over it: source ("reg", r)
+        for in(0, r), ("arg", k) for the stack argument [esp+4+k] at entry; else None. Only when no edge
+        enters the entry block: a loop back to it gives in(0, r) other values (unit dfs1, I_entry_loop)."""
+        if self.ctx_callee() is None:
+            return None
+        if ARGVALS[0]:
+            return self.nc_argsrc(a)
+        if not self.entry_once():
+            return None
+        t, c = decomp(a)
+        if len(t) != 1 or list(t.values()) != [1]:
+            return None
+        x, = t
+        op, params, kids = INFO[x]
+        if op == "in" and params[0] == 0 and params[1] != "esp":
+            return ("reg", params[1]), sx(c, 32)
+        if op == "ld" and params[0] == 4 and kids[1] == mk("ver0", (0,)):
+            pa = pure(kids[0])
+            if pa is not None and pa[0] == ESP0 and pa[1] >= 4 and pa[1] % 4 == 0:
+                return ("arg", pa[1] - 4), sx(c, 32)
+        return None
+
+    def entry_once(self):
+        """This run is of the entry block, and no edge enters it: its entry values are the function's."""
+        return self.B == 0 and not self.f.preds.get(0)
+
+    def nc_argsrc(self, a, use=True):
+        """ARGVALS (see "Argument values in a callee"): (source, offset) when a is an argument's entry value plus a
+        constant, in any block: a register the facts at block entry say holds one (av, a MUST fact), or a load of
+        an own argument cell nothing may have written since the entry (argld); else None. use: the value is used as
+        the argument's (a reload made after a store into an argument's object then joins rel)."""
+        t, c = decomp(a)
+        if len(t) != 1 or list(t.values()) != [1]:
+            return None
+        x, = t
+        op, params, kids = INFO[x]
+        if op == "in" and params[0] == self.B and params[1] in self.av:
+            s, c0, rk = self.av[params[1]]
+        elif x in self.argld:
+            s, rk = self.argld[x]
+            c0 = 0
+        else:
+            return None
+        if rk is not None and use:
+            self.rel.add(rk)  # (a reload after a store into an argument's object, used: the caller checks it)
+        return s, sx(c0 + c, 32)
+
+    def nc_akill(self, a, w):
+        """ARGVALS: a store of w bytes at address a: the bytes of the own incoming-argument area it may write leave
+        ak's intact set. A plain frame cell: its bytes; an aligned one that may reach esp0 + 4, or an indexed
+        frame address: every byte. A clean pointer reaches no frame (the object model); a store through a
+        frame-derived one is into an argument's object (cw: the caller checks it against the cells reloaded,
+        nc_argvals_call) or an escape."""
+        if not ARGVALS[0] or self.ctx_callee() is None or self.ak is NC_TOP:
+            return
+        p = pure(a)
+        if p is not None and p[0] == ESP0:
+            if p[1] + w > 4:
+                self.ak.update(range(max(p[1], 4), p[1] + w))
+        elif p is not None:
+            if p[1] + w > INFO[p[0]][1][1] + 4:
+                self.ak = NC_TOP  # (an aligned cell A + o: A <= esp0 - d, so below esp0 + 4 when o + w <= d + 4)
+        elif has_fb(decomp(a)[0]):
+            self.ak = NC_TOP
+
+    def nc_argload(self, n, a, w):
+        """ARGVALS: the load node n of [a, +w): a 4-byte load of an own argument cell no store may have written since
+        the entry reads the argument's entry value (argld); after a store into an argument's object (cwb), which
+        may have been through a pointer to this very cell, the caller checks (rel)."""
+        if not ARGVALS[0] or self.ctx_callee() is None:
+            return
+        p = pure(a)
+        if w != 4 or p is None or p[0] != ESP0 or p[1] < 4 or p[1] % 4:
+            return
+        if self.ak is not NC_TOP and not any(o in self.ak for o in range(p[1], p[1] + 4)):
+            self.argld[n] = (("arg", p[1] - 4), p[1] - 4 if self.cwb else None)
+        else:
+            self.argld.pop(n, None)  # (the same node again after a store that may have written the cell)
+
+    def nc_cwrite(self, src, w):
+        """A store of any value into an argument's object, at (source, offset), w bytes (cw), which the caller checks
+        (Exec.nc_argvals_call; with or without ARGVALS since unit fx4: a clean store through an argument's pointer was
+        checked by no one with --no-argvals, unit aud5a's C_ret_redirect_store)."""
+        if self.ctx_callee() is not None:
+            self.cw.add((src[0], src[1], w))
+            self.cwb = True
+
+    def nc_in_frame(self, pv):
+        """(unit fx6, OE_FRAME0) whether the plain frame address pv, (base, offset), lies in this function's frame,
+        which is mapped stack and so never 0: on esp0 between the lowest esp its known depths reach and its arguments'
+        end; on an aligned base A (esp0 - d, aligned down) from esp at the call up to the same end (A + k is at most
+        esp0 - d + k)."""
+        pe = pure(self.regs["esp"])
+        if pv[0] == ESP0:
+            return self.f.frame_lo() <= pv[1] < self.f.frame_hi()
+        if pe is not None and pe[0] == pv[0] and INFO[pv[0]][0] == "algn":
+            return pe[1] <= pv[1] < self.f.frame_hi() + INFO[pv[0]][1][1]
+        return False
+
+    def nc_argvals_call(self, summ, pe):
+        """ARGVALS and NONNULL, at a call (esp = pe) whose summary is summ: its stores into argument objects (cw),
+        any value: one into this frame at a plain cell lands at or above esp (below it lies the callee's own frame),
+        not on an argument cell the callee reloaded as intact after a store in cw (rel), and leaves this function's
+        own argument cells it writes (ak); one through this function's own argument is this function's (cw). Its
+        writes of its own incoming-argument area (aa, any value, through its esp) leave this function's own
+        argument cells they reach. Its null tests: each argument a plain frame address, or this function's own
+        argument (nulls). Returns None, or why the callee may keep."""
+        if len(summ) < 8:
+            return None
+        cw, rel, nulls, aa = summ[4:8]
+        callee = self.ctx_callee() is not None
+        if rel and pe is None:
+            return "reloads its argument cells, esp not known"
+        # (a store through this function's own argument, which its caller checks, lands at or above its esp0 + 4:
+        # a reloaded cell there may have been written; on an aligned base A <= esp0 - d, a cell A + o may lie there
+        # when o > d)
+        if pe is not None and any(pe[1] + k > (0 if pe[0] == ESP0 else INFO[pe[0]][1][1]) for k in rel):
+            return "reloads an argument cell that may lie in its caller's own argument area"
+        for (kind, x), c, w in cw:
+            v = self.nc_argval(kind, x, pe)
+            if v is not None and self.clean(v):
+                continue  # (a clean pointer reaches no frame: the object model)
+            pv = pure(v) if v is not None else None
+            if pv is not None:
+                if not self.nc_write_target_ok(pv, c, pe):
+                    return "stores into an argument's object below its caller's esp"
+                if callee and self.nc_ret_hit(lin({pv[0]: 1}, pv[1] + c), w):
+                    # (unit fx4, after unit aud5a's C_nested_ret_overwrite: this callee's own return address cell lies
+                    # at or above its esp, where nc_write_target_ok lets a write through)
+                    return "stores through an argument's pointer over its caller's return address"
+                lo, hi = pv[1] + c, pv[1] + c + w
+                if any(pv[0] != pe[0] or (lo < pe[1] + k + 4 and pe[1] + k < hi) for k in rel):
+                    # (on another base than esp's, the two cells' distance is not known)
+                    return "stores through an argument's pointer over an argument cell it reloads"
+                if callee:
+                    self.nc_akill(lin({pv[0]: 1}, lo), w)
+                continue
+            src = self.nc_argptr(v) if v is not None else None
+            if src is not None:
+                self.nc_cwrite((src[0], src[1] + c), w)
+                continue
+            # (a frame-derived pointer that is neither a plain cell nor an argument's, or one not known: the store
+            # may land below esp, in the callee's own frame, which its analysis took it not to, nc_below_own_args)
+            return "stores through an argument's pointer that is not known to stay above its caller's esp"
+        if callee and ARGVALS[0] and self.ak is not NC_TOP:
+            # its writes of its own incoming-argument area, [its esp0 + 4, ...): this frame's cells from esp up, which
+            # may be this callee's own argument cells
+            if aa is NC_TOP or pe is None:
+                self.ak = NC_TOP
+            else:
+                for k in sorted(aa):
+                    self.nc_akill(lin({pe[0]: 1}, pe[1] - 4 + k), 1)
+        for kind, x in nulls:
+            v = self.nc_argval(kind, x, pe)
+            pv = pure(v) if v is not None else None
+            if pv is not None and (not OE_FRAME0[0] or self.nc_in_frame(pv)):
+                # a plain frame address: never 0 (0 is a clean constant, the object model); unit fx6, after unit
+                # aud7a's point: one in this frame, between the lowest esp it reaches and its arguments' end
+                continue
+            src = self.nc_argptr(v) if v is not None else None
+            if src is None or src[1] != 0:
+                return "tests an argument against 0 that is not known to be a frame address"
+            self.nulls.add(src[0])
+        return None
+
+    def nc_nonnull(self):
+        """NONNULL, a callee's analysis, at a jcc on flags that are not clean: the argument (source) when the branch
+        is `je`/`jne` on `test p, p` (or `cmp p, 0`) with p an argument's entry value; else None."""
+        if not NONNULL[0] or self.flags is None or INFO[self.flags][0] != "fl":
+            return None
+        cc = cc_of(self.f.insns[self.f.blocks[self.B][-1]].mnemonic, "j")
+        op, params, kids = INFO[self.flags]
+        if cc not in ("e", "ne") or params[1] != 4 or len(kids) != 2:
+            return None
+        if params[0] == "test" and kids[0] == kids[1]:
+            x = kids[0]
+        elif params[0] == "cmp" and kids[1] == const(0):
+            x = kids[0]
+        else:
+            return None
+        src = self.nc_argptr(x)
+        return src[0] if src is not None and src[1] == 0 else None
+
+    def nc_esp(self, new):
+        """esp gets the value new. While cells below esp may hold a frame-derived value (below), the
+        bytes a lowering allocates join tc until written, whatever lowers esp (sub, add of a negative
+        number, lea, mov, push, an amount not known: every cell; aud3 S1/S2): they hold what callees
+        left there (copies of what they were given, the caller's ebp) and this function's popped
+        pushes. A change of esp's frame base (`lea esp, [ebp + k]`) renames tc first (nc_rebase; `mov esp, ebp` in an
+        aligned frame is Exec.i_mov's, `and esp` Exec.i_and's)."""
+        old = self.regs["esp"]
+        self.regs["esp"] = new
+        self.nc_rebase(old, new)
+        if self.nc is None or not self.below or self.tc is NC_TOP:
+            return
+        po, pn = pure(old), pure(new)
+        if po is None or pn is None or po[0] != pn[0]:
+            self.tc = NC_TOP
+        elif pn[1] < po[1]:
+            self.tc.update(self.tc_bytes(pn[0], pn[1], po[1] - pn[1]))
+
+    def nc_rebase(self, old, new):
+        """esp's frame base changes from old's to new's: at `and esp` from the entry esp's to the aligned base A, at a
+        restore from ebp (`mov esp, ebp`, `lea esp, [ebp + k]`) back. tc names a byte by its base, and the cells the new
+        base names may be ones tc holds under the old: at `and esp` the bytes below the old esp (this function's popped
+        pushes; unit aud4a's A_stale_below_align), which lie in the aligned region or its padding; at a restore every
+        byte of the aligned region, which lies below the pre-alignment esp (nc2's A_stale_after_restore). Where depends
+        on the alignment: the pre-alignment esp, esp0 - d, is A + delta for one delta in [0, align), so a byte k below
+        it gets every name A - k + delta, and a byte A + k every name esp0 - d + k - delta below esp0 - d (k < delta:
+        at or above it lies the entry region, which tc names on the entry esp's base; renaming the padding there tainted
+        the saved ebp of every aligned frame with a padding, 0x59f4d0's callee 0x405690). (Before unit nc2's second round
+        neither was renamed.)"""
+        if self.nc is None or self.tc is NC_TOP:
+            return
+        po, pn = pure(old), pure(new)
+        if po is None or pn is None or po[0] == pn[0]:
+            return
+        a = pn[0] if po[0] == ESP0 else po[0]
+        mask, d = INFO[a][1]
+        if po[0] == ESP0:
+            more = {(a, o + d + k) for b, o in self.tc if b == ESP0 and o < po[1] for k in range(-mask)}
+        else:
+            # (only the names below the pre-alignment esp: a byte of A's at or above it is an entry-region byte, which
+            # tc names on the entry esp's base already; the padding's, A + o for o >= 0, lies below it when o < delta)
+            more = {(ESP0, o - d - k) for b, o in self.tc if b == a for k in range(-mask) if o - k < 0}
+        self.tc.update(more)
+
+    def nc_rep(self, kind):
+        """rep movs / rep stos (the direction flag clear, as the ABI has it at every call and ret): the
+        values written are clean when eax (stos) is, or (movs) when the source cells hold none: [esi,
+        esi + count) against tc, upwards without end when the count is not a constant."""
+        if self.esc_now:
+            return
+        r = self.regs
+        unit = 4 if kind.endswith("d") else 1
+        cnt = cval(r["ecx"]) * unit if is_const(r["ecx"]) else None
+        if kind.startswith("stos"):
+            cl = self.clean(r["eax"])
+        else:
+            src = r["esi"]
+            p = pure(src)
+            t = decomp(src)[0]
+            if p is not None:
+                if self.tc is NC_TOP:
+                    cl = False
+                elif cnt is not None:
+                    cl = not self.tc_hit(p[0], p[1], cnt)
+                else:
+                    cl = self.deep is None and not any(b != p[0] or o >= p[1] for b, o in self.tc)
+            elif has_fb(t):
+                cl = self.tc_empty() and all(self.clean(k) for k in t if not is_fb(k))
+            elif t and all(self.clean(k) for k in t):
+                cl = True
+            else:
+                cl = False  # through a frame-derived address: as the load rule (aud3 A)
+        if ARGVALS[0] and self.ctx_callee() is not None:
+            # (ARGVALS: what it may write of the own incoming-argument area: through a frame-derived pointer other
+            # than a plain cell's with a known count, every cell, which this function's summary hands on, aa)
+            if pure(r["edi"]) is not None and cnt is not None:
+                self.nc_akill(r["edi"], cnt)
+            elif not self.clean(r["edi"]):
+                self.ak = NC_TOP
+        if self.ctx_callee() is not None:
+            # (unit fx4, after unit aud5a's C_ret_redirect_rep: a rep string is a store as any other: one that may run
+            # over the return address cell is refused, and one through an argument's pointer is recorded for the
+            # caller to check (cw: it recorded none, so a clean one went unchecked); through any other frame-derived
+            # pointer, or one of unknown length through an argument's, it is not followed)
+            dst = r["edi"]
+            if self.nc_ret_hit(dst, cnt):
+                raise NoCapFail("a rep string that may write its return address")
+            if pure(dst) is None and not self.clean(dst):
+                src = self.nc_argptr(dst)
+                if src is None or cnt is None:
+                    raise NoCapFail("a rep string through a frame-derived pointer " +
+                                    ("of unknown length" if src is not None else "that is no argument's"))
+                self.nc_cwrite(src, cnt)
+        if cl and not self.impl:
+            return
+        dst = r["edi"]
+        p = pure(dst)
+        if p is not None and cnt is not None and self.tc is not NC_TOP:
+            self.tc.update(self.tc_bytes(p[0], p[1], cnt))
+        elif has_fb(decomp(dst)[0]):
+            self.tc = NC_TOP
+        else:
+            self.nc_escape("a rep string copies frame-derived values out of the frame")
+
+    def nc_call(self, op, inp):
+        """The call rule. What reaches the callee: the registers that are not clean (ebp in an aligned
+        frame, the frame pointer, only when the callee observes it: otherwise the existing assumption that
+        a callee keeps the caller's ebp as a callee-saved register), the bytes of tc in its argument area,
+        the x87 stack, the xmm registers, the flags. Nothing: the callee cannot get a frame address, its
+        results are clean (no analysis). Otherwise the callee must be proved, from its own code, to keep
+        no copy (nocap_callee): else an escape. Returns the registers among eax/ecx/edx (and "x87") that
+        may hold a frame-derived value after the call."""
+        # the flags it is given may be frame-derived (flr); after it they may be (self.flt): these, which it may leave
+        # as they are, or its own, made from what it was given (unit flg1: the flags after a call were taken as clean)
+        flr = self.flt if self.flags is None else not self.clean(self.flags)
+        self.flt = True
+        if self.esc_now:
+            return frozenset(("eax", "ecx", "edx", "x87"))
+        if self.impl:
+            # whether the callee runs carries the address's bits, and it may store a constant anywhere
+            self.nc_escape("a call under a branch on a frame-derived value")
+            return frozenset(("eax", "ecx", "edx", "x87"))
+        below_t = False
+        regs_t = {r for r in R32 if r != "esp" and not self.clean(self.regs[r])}
+        # ebp holding a frame pointer (this function's, or the one its caller handed down untouched)
+        cal = self.ctx_callee()
+        eb = self.regs["ebp"]
+        ebp_fp = "ebp" in regs_t and ((pure(eb) is not None and pure(eb)[0] == ESP0)
+                                      or (cal is not None and cal.get("ebp_fp") and eb == mk("in", (0, "ebp")) and self.entry_once()))
+        if self.aligned and ebp_fp and not ("ebp" in inp and (id(self.f.image), op.imm) in _ANALYSED):
+            regs_t.discard("ebp")  # the existing assumption of the aligned frames (a callee keeps ebp)
+        pe = pure(self.regs["esp"])
+        if cal is not None and (pe is None or (pe[0] == ESP0 and pe[1] > 0)):
+            # (unit fx4, after unit aud5a's V_call_above_entry and V_nested_local_above_entry: a call made with esp above
+            # the entry esp puts its return address, and the nested callee's own frame, on this callee's return address
+            # and argument cells, which no part of the analysis records: refused, see "Argument values in a callee")
+            raise NoCapFail("a call with esp above the entry esp" if pe is not None else "a call with esp not known")
+        nrets = (0,)
+        if cal is not None and OE_CHAIN[0]:
+            # (unit fx5, after unit aud6a's C_nested_arg_area_ret: this callee's return address cell and its callers' in
+            # the nested callee's terms, which its writes must not reach, whatever it is given; on an aligned base A
+            # they lie at or above A + d, d the depth before the alignment)
+            nrets = oe_rets_down(cal.get("rets", (0,)), -pe[1]) if pe[0] == ESP0 else \
+                (0, ("ge", INFO[pe[0]][1][1] - pe[1] + 4))
+        tgt = op.imm if op.type == self.cs.x86.X86_OP_IMM else None
+        deep = self.nc_callee_deep(pe)
+        if self.tc is NC_TOP or pe is None:
+            args_t = NC_TOP if (self.tc is NC_TOP or self.tc) else frozenset()
+        else:
+            args_t = frozenset(o - pe[1] for b, o in self.tc if b == pe[0] and o >= pe[1])
+            # bytes below esp (stale; the aligned region after `mov esp, ebp`) lie where the callee's frame will be:
+            # below, which taints them as it allocates them
+            below_t = any((b != ESP0 or o < pe[1]) if pe[0] == ESP0 else (b == pe[0] and o < pe[1]) for b, o in self.tc)
+        x87_t = not self.ncx87 or not all(self.clean(v) for v in self.stack)
+        xmm_t = not self.ncxmm or not all(self.clean(v) for vs in self.xmm.values() for v in vs)
+        # the flags reach the callee only when it reads them (flags_read, from its code: unit flg1, "Flags after sub
+        # esp"); a call through a pointer may read them
+        fl_t = flr and self.nc_flags_read(op.imm if op.type == self.cs.x86.X86_OP_IMM else None)
+        below = self.below or args_t is NC_TOP or below_t
+        if not (regs_t or args_t or x87_t or xmm_t or fl_t or below or deep is not None):
+            if ARGVALS[0] and cal is not None:
+                self.ak = NC_TOP  # (ARGVALS: not analysed: what it writes of this callee's argument cells)
+            self.flt = flr  # given nothing frame-derived, it makes clean flags or leaves these
+            why = OWN_ESP[0] and oe_summary(self.f.image, tgt, rets=nrets)[0]
+            if why:
+                self.nc_escape(f"a callee given nothing may build an address of this frame from its own esp: {why}")
+                return frozenset(("eax", "ecx", "edx", "x87"))
+            if OWN_ESP[0] and OE_FLOW[0] and oe_summary(self.f.image, tgt, rets=nrets)[1]:
+                self.flt = True  # (unit fx4: flags made from its own esp, `add esp, 8; ret`, are not clean)
+            if OWN_ESP[0] and OE_FLOW[0] and DEAD_FRAME[0]:
+                # (unit fx5, after unit aud6a's N_dead_frame_plus_const and N_dead_frame_arg_plus_const: an address
+                # of the callee's own frame or arguments it leaves is one of this frame, below or at this esp)
+                sm_ = oe_summary(self.f.image, tgt, rets=nrets)
+                if any(oe_tibp(v) for v in sm_[2].values()) or oe_tibp(sm_[3]):  # (oe_framey's TIB part)
+                    # (unit fx6: the TIB's address it may leave, through which a flat load reads an SEH record)
+                    self.nc_escape("a callee given nothing may leave the TIB's address")
+                    return frozenset(("eax", "ecx", "edx", "x87"))
+                if DEAD_STALE[0] and sm_[3]:
+                    # (unit fx6, after unit aud7a's N_dead_frame_stale and N_dead_frame_next_callee: one it leaves
+                    # in its dead frame, below this esp, which a lowering of esp allocates and a callee may read)
+                    self.below = True
+                own = oe_dead_left(self.f.image, tgt, nrets)
+                if own - {"eax", "ecx", "edx"} - {x for x in own if isinstance(x, tuple)}:
+                    self.nc_escape("a callee given nothing leaves an address of its own frame in a callee-saved "
+                                   "register")
+                    return frozenset(("eax", "ecx", "edx", "x87"))
+                cells_ = [x[1] for x in own if isinstance(x, tuple)]
+                if cells_ and (pe is None or self.tc is NC_TOP):
+                    self.nc_escape("a callee given nothing leaves an address of its own frame in its argument cells, "
+                                   "at a depth not known")
+                    return frozenset(("eax", "ecx", "edx", "x87"))
+                if cells_:
+                    for o in cells_:
+                        self.tc.update(self.tc_bytes(pe[0], pe[1] + o - 4, 4))
+                return frozenset(own & {"eax", "ecx", "edx"})
+            return frozenset()
+        # below esp, where the callee's frame will be, a cell may hold a frame-derived value (left by an
+        # earlier callee, or one of this function's pushes since popped): a callee reading one of its
+        # uninitialised locals gets it, so with `below` even a callee given nothing else is analysed
+        self.below = True
+        self.nccall = True
+        if op.type != self.cs.x86.X86_OP_IMM:
+            self.nc_escape("a frame-derived value reaches a call through a pointer" if
+                           (regs_t or args_t or x87_t or xmm_t or fl_t) else
+                           "a call through a pointer while cells below esp may hold a frame-derived value")
+            return frozenset(("eax", "ecx", "edx", "x87"))
+        argx = False  # (the argx exemption is gone: aud3 X, the object extents of the caller's locals)
+        summ = None
+        for rd in ((True, False) if ARGREADS[0] else (False,)):
+            summ = nocap_callee(self.f.image, op.imm, frozenset(regs_t), args_t, x87_t, xmm_t, fl_t, deep, below,
+                                getattr(self.ctx, "nc_depth", 0) + 1, argx, ebp_fp and "ebp" in regs_t, rd, nrets)
+            if summ is None or isinstance(summ, str) or not summ[3] or self.nc_reads(summ[3], pe):
+                break
+        else:
+            summ = "its reads through its arguments not taken"  # (not reached: without argreads it records none)
+        if summ is None or isinstance(summ, str):
+            self.nc_escape(f"the callee {op.imm:#x} may keep a copy ({summ or 'not analysed'})")
+            return frozenset(("eax", "ecx", "edx", "x87"))
+        why = self.nc_argvals_call(summ, pe)
+        if why is not None:
+            self.nc_escape(f"the callee {op.imm:#x} {why}")
+            return frozenset(("eax", "ecx", "edx", "x87"))
+        ret_t, arg_tc, writes = summ[:3]
+        for (kind, x), c, w in writes:
+            v = self.nc_argval(kind, x, pe)
+            pv = pure(v) if v is not None else None
+            src = self.nc_argptr(v) if v is not None and pv is None else None
+            if src is not None:
+                self.writes.add((src[0], src[1] + c, w))  # into the object of an argument passed on
+                self.nc_argw()
+                continue
+            if pv is None:
+                # the object is not a known cell of this frame (a global, the heap, an unknown pointer)
+                self.nc_escape(f"the callee {op.imm:#x} stores a frame-derived value into an argument's object")
+                return frozenset(("eax", "ecx", "edx", "x87"))
+            if not self.nc_write_target_ok(pv, c, pe):
+                self.nc_escape(f"the callee {op.imm:#x} stores a frame-derived value below its caller's esp")
+                return frozenset(("eax", "ecx", "edx", "x87"))
+            if cal is not None and self.nc_ret_hit(lin({pv[0]: 1}, pv[1] + c), w):
+                self.nc_escape(f"the callee {op.imm:#x} stores a frame-derived value over its caller's return address")
+                return frozenset(("eax", "ecx", "edx", "x87"))
+            if self.tc is not NC_TOP:
+                self.tc.update(self.tc_bytes(pv[0], pv[1] + c, w))
+        if arg_tc:
+            if arg_tc is NC_TOP or pe is None or self.tc is NC_TOP:
+                self.tc = NC_TOP
+            else:
+                self.tc.update((pe[0], pe[1] + k) for k in arg_tc)
+        # (CALLEE_SAVED: a callee-saved register it may change is its result; one it was given frame-derived may come
+        # back so, as its analysis lets it leave one it got (nc_block_end), and one it was not given comes back clean)
+        return ret_t | (frozenset(regs_t) & frozenset(CS_REGS) if CALLEE_SAVED[0] else frozenset())
+
+    def nc_callee_deep(self, pe):
+        """At a call (esp = pe), the callee's deep (see "The callee's own view of the frame"): from which offset of its
+        own view of the frame, [its esp0 + deep, ...), a cell may hold a frame-derived value its tc does not show. This
+        function's own deep cells, and the entry region of an aligned frame while esp is in the aligned region (the
+        callee's tc names the cells from esp up on esp's base only: the entry region lies above the aligned base A, at
+        least 4 - (esp - A) above the callee's esp0; an entry-esp byte of tc below the pre-alignment esp has its
+        aligned names in tc too, Exec.nc_rebase); None: no such cell."""
+        if self.tc is NC_TOP or pe is None:
+            return 4 if (self.tc is NC_TOP or self.tc or self.deep is not None) else None
+        if pe[0] == ESP0:
+            return None if self.deep is None else self.deep + 4 - pe[1]
+        return 4 - pe[1] if (self.deep is not None or any(b == ESP0 for b, o in self.tc)) else None
+
+    def nc_write_target_ok(self, pv, c, pe):
+        """At a call (esp = pe), a callee's write into the object of an argument that is this function's frame cell pv,
+        at offset c, lands at or above esp: on esp's base, or in an aligned frame's entry region while esp is in the
+        aligned one. The callee's analysis took a write through an argument's pointer to land in its view of this
+        frame, [its esp0 + 4, ...) (Exec.nc_argw); below esp lies the callee's own frame."""
+        if pe is None:
+            return False
+        if pv[0] == pe[0]:
+            return pv[1] + c >= pe[1]
+        # esp in the aligned region, at A + pe[1]: an entry-region cell esp0 + o (o >= -d, at or above the pre-alignment
+        # esp esp0 - d = A + delta, 0 <= delta < the alignment) lies at A + delta + o + d, at or above esp when o + d >=
+        # pe[1]; an entry-esp cell below esp0 - d lies in the aligned region or its padding, at a place the alignment
+        # decides, and only the aligned base names it there (unit aud4a's A_write_below_esp_aligned, unit wb1's
+        # D_aligned_below_entry; before unit nc2's second round every entry-esp cell was taken to be above esp)
+        return pv[0] == ESP0 and pe[0] != ESP0 and pv[1] + c + INFO[pe[0]][1][1] >= max(0, pe[1])
+
+    def nc_below_own_args(self, pe, x):
+        """ARGVALS, a callee's analysis: whether the cell [esp+x] at a call (esp = pe) lies wholly below this callee's
+        own incoming-argument area, [esp0 + 4, ...). No store through an argument's pointer lands there: its caller
+        checks every such store's target (cw) against its own esp (Exec.nc_argvals_call, nc_write_target_ok), and
+        that esp is this callee's esp0 + 4."""
+        return ARGVALS[0] and self.ctx_callee() is not None and pe[0] == ESP0 and pe[1] + x + 4 <= 4
+
+    def nc_flags_read(self, target):
+        """The callee at target (None: a call through a pointer) may read the flags it is given (flags_read)."""
+        return target is None or flags_read(self.f.image, target) is not None
+
+    def nc_tail_flags(self, target):
+        """A callee's analysis, at its tail jump to target: the flags it hands on may be frame-derived and the target
+        may read them (unit flg1: they were taken as clean there)."""
+        return (self.flt if self.flags is None else not self.clean(self.flags)) and self.nc_flags_read(target)
+
+    def nc_argval(self, kind, x, pe):
+        """At a call (esp = pe, pure), the value of the callee's argument (kind, x) of a summary: ("reg", r)
+        the register's, ("arg", k) the cell [esp+k]'s: the last store over it since the barrier (a call or
+        a rep string since voids it: not in self.stores), when it is the whole cell; a store after it that
+        may alias the cell (through a pointer) voids it too (aud3 IP_out_arg_rep). None: not known."""
+        v = self.regs[x] if kind == "reg" else None
+        if kind == "arg" and pe is not None:
+            cell = add(self.regs["esp"], const(x))
+            below = self.nc_below_own_args(pe, x)
+            for sid, sa, sw in self.stores:
+                ps = pure(sa)
+                if ps is not None and ps[0] == pe[0]:
+                    if ps[1] < pe[1] + x + 4 and pe[1] + x < ps[1] + sw:
+                        v = INFO[sid][2][1] if (ps[1], sw) == (pe[1] + x, 4) else None
+                elif self.alias(sa, sw, cell, 4) and not (below and self.nc_argptr(sa) is not None):
+                    v = None
+        return v
+
+    def nc_reads(self, reads, pe):
+        """ARGREADS, at a call: whether a callee's reads through its arguments (its summary's fourth part) were
+        of values that hold no frame-derived value. Each must be of a plain cell of this frame at or above esp
+        (below it lies the callee's own frame), the base esp's, outside tc; or, in a callee's analysis while
+        nc_argread_ok, through this function's own argument's pointer, which makes it a read of ours (added
+        to self.reads, for our caller to check). False: analyse the callee without ARGREADS."""
+        if self.tc is NC_TOP or pe is None:
+            return False
+        own = set()
+        for (kind, x), c, w in reads:
+            v = self.nc_argval(kind, x, pe)
+            if v is None:
+                return False
+            pv = pure(v)
+            if pv is not None:
+                if not self.nc_read_cell(pv[0], pv[1] + c, w, pe):
+                    return False
+                continue
+            src = self.nc_argptr(v)
+            if src is None or not self.nc_argread_ok():
+                return False
+            own.add((src[0], src[1] + c, w))
+        self.reads |= own
+        return True
+
+    def nc_same_arg(self, kind, x):
+        """At a tail jump (esp at the entry esp): the target's argument (kind, x) still holds this function's own
+        entry value (an argument cell: no store over it in this block, none through a pointer that may alias it,
+        and no call or rep string before the jump, which might write it)."""
+        return self.entry_once() and (self.regs[x] == mk("in", (0, x)) if kind == "reg" else
+                                      not self.nc_barrier and
+                                      not any((pure(sa) is not None and pure(sa)[0] == ESP0 and
+                                               pure(sa)[1] < 4 + x + 4 and 4 + x < pure(sa)[1] + sw) or
+                                              (pure(sa) is None and self.alias(sa, sw, add(ESP0, const(4 + x)), 4))
+                                              for _, sa, sw in self.allstores))
+
+    def nc_read_cell(self, base, off, w, pe):
+        """ARGREADS, at a call (esp = pe): the cell [base+off, +w) a callee read is of this frame, at or above
+        esp (below it lies the callee's own frame, whose pushes and locals it may have written), on esp's
+        base (another region of an aligned frame: not ordered against esp), and holds no frame-derived value."""
+        return base == pe[0] and off >= pe[1] and not self.tc_hit(base, off, w)
+
+    def nc_block_end(self):
+        """A callee's analysis: a branch on a frame-derived value is refused (control flow carries no
+        copy only when it does not depend on the address); at a ret the registers it leaves tainted are
+        recorded; a tail jump is a call whose summary becomes this function's."""
+        cal = self.ctx_callee()
+        if cal is None or self.esc_now:
+            return
+        kind = self.f.kind[self.B]
+        # (branch_cond: after inc/dec a condition that reads no CF needs only their operand; unit flg1, as the
+        # flags a call left, their older flags, may be frame-derived)
+        if kind == "jcc" and any(x is None or not self.clean(x) for x in branch_cond(self)):
+            src = self.nc_nonnull()
+            if src is None:
+                raise NoCapFail("a branch on a frame-derived value")
+            self.nulls.add(src)  # (NONNULL: the caller checks that this argument is a plain frame address)
+        if kind == "jtab" and (self.jaddr is None or not self.clean(self.jaddr)):
+            raise NoCapFail("a table jump on a frame-derived value")
+        if kind == "ret" and pure(self.regs["esp"]) != (ESP0, 0):
+            # a ret to anything but the return address (push x; ret: a jump; aud3 E2_push_ret)
+            raise NoCapFail("a ret with esp not at the entry esp")
+        if kind in ("ret", "tail"):
+            st = {r for r in ("ebx", "esi", "edi", "ebp") if not self.clean(self.regs[r])} - cal["regs_t"]
+            if st:
+                raise NoCapFail(f"a frame-derived value left in {', '.join(sorted(st))}")
+            pe = pure(self.regs["esp"])
+            if self.tc is NC_TOP or pe is None or pe[0] != ESP0:
+                arg = NC_TOP if (self.tc is NC_TOP or self.tc) else frozenset()
+            else:
+                arg = frozenset(o - 4 for b, o in self.tc if b == ESP0 and o >= 4)
+            if kind == "ret":
+                ret = {r for r in ("eax", "ecx", "edx") if not self.clean(self.regs[r])}
+                if not self.ncx87 or not all(self.clean(v) for v in self.stack):
+                    ret.add("x87")
+                self.rets.append((frozenset(ret), arg))
+            else:
+                t = self.f.target(self.f.insns[self.f.blocks[self.B][-1]])
+                regs_t = frozenset(r for r in R32 if r != "esp" and not self.clean(self.regs[r]))
+                x87_t = not self.ncx87 or not all(self.clean(v) for v in self.stack)
+                xmm_t = not self.ncxmm or not all(self.clean(v) for vs in self.xmm.values() for v in vs)
+                # the flags go on to the target as they are (unit flg1: they were taken as clean there)
+                fl_t = self.nc_tail_flags(t)
+                if pe is None or pe != (ESP0, 0):
+                    raise NoCapFail("a tail jump with the stack not at the entry esp")
+                for rd in ((True, False) if ARGREADS[0] else (False,)):
+                    summ = nocap_callee(self.f.image, t, regs_t, arg, x87_t, xmm_t, fl_t, self.deep, True,
+                                        getattr(self.ctx, "nc_depth", 0) + 1, self.argx and arg is not NC_TOP,
+                                        "ebp" in regs_t and bool(cal.get("ebp_fp")) and self.regs["ebp"] == mk("in", (0, "ebp"))
+                                        and self.entry_once(), rd, cal.get("rets", (0,)) if OE_CHAIN[0] else (0,))
+                    if summ is None or isinstance(summ, str) or not summ[3]:
+                        break
+                    # its reads through our own entry values are ours (as its writes, below)
+                    if self.nc_argread_ok() and all(self.nc_same_arg(kind, x) for (kind, x), c, w in summ[3]):
+                        self.reads |= summ[3]
+                        break
+                else:
+                    summ = "its reads through its arguments not taken"  # (not reached, as in nc_call)
+                if summ is None or isinstance(summ, str):
+                    raise NoCapFail(f"the tail-called {t:#x} may keep a copy ({summ or 'not analysed'})")
+                for (kind, x), c, w in summ[2]:
+                    # the target's argument is still this function's own entry value: its write is ours
+                    if not self.nc_same_arg(kind, x):
+                        raise NoCapFail(f"the tail-called {t:#x} stores a frame-derived value into an argument's object")
+                    self.writes.add(((kind, x), c, w))
+                if len(summ) >= 8:
+                    # ARGVALS, NONNULL: its stores into argument objects, its reloads of its argument cells and its
+                    # writes of them (ours: the same cells), its null tests are ours when its arguments are still our
+                    # entry values
+                    cw, rel, nulls, aa = summ[4:8]
+                    if ARGVALS[0] and self.ak is not NC_TOP:
+                        self.ak = NC_TOP if aa is NC_TOP else self.ak | aa
+                    for (kind, x), c, w in cw:
+                        if not self.nc_same_arg(kind, x):
+                            raise NoCapFail(f"the tail-called {t:#x} stores into an argument's object")
+                        self.nc_cwrite(((kind, x), c), w)
+                    for kind, x in nulls:
+                        if not self.nc_same_arg(kind, x):
+                            raise NoCapFail(f"the tail-called {t:#x} tests an argument against 0")
+                        self.nulls.add((kind, x))
+                    self.rel |= rel
+                self.rets.append(summ[:2])
+
     def leak(self, v):
         """Aligned mode: a value holding a frame address is read as a VALUE (not as the base of
         a memory operand): pointers may now reach that region."""
@@ -2304,10 +8855,12 @@ class Exec:
             for k in decomp(v)[0]:
                 if k == ESP0:
                     self.leaks.add("args")
-                    self.esc_now = True  # (aligned frames: the escape point is the leak, value-flow)
+                    if self.nc is None:
+                        self.esc_now = True  # (aligned frames: the escape point is the leak, value-flow)
                 elif INFO[k][0] == "algn":
                     self.leaks.add("local")
-                    self.esc_now = True
+                    if self.nc is None:
+                        self.esc_now = True
 
     def note_frame(self, a, w):
         t, c = decomp(a)
@@ -2351,8 +8904,10 @@ class Exec:
                     raise Unsupported("frame access below esp, or esp unknown")
 
     def version(self, a, w):
+        # (pre_args: not in a callee's analysis, where a pointer its caller gave may reach its argument cells
+        # in any block: aud3's I fix, ESCAPE_ARGS True, holds on that path too; unit aud4a's I_own_arg_pre_args)
         if arg_cell(a) or (self.B in getattr(self.f, "pre_args", ()) and not self.aligned
-                           and not self.f.align and arg_cell(a, pre=True)):
+                           and not self.f.align and self.ctx_callee() is None and arg_cell(a, pre=True)):
             parts = [mk("ver0", (self.B,))]
             # Only a store through the frame can be to this cell: no pointer to the incoming
             # arguments exists here (the premise of arg_cell and of pre_args), so a store through
@@ -2366,6 +8921,9 @@ class Exec:
         for sid, sa, sw in src:
             if self.alias(a, w, sa, sw):
                 parts.append(sid)
+        # an SSE instruction that may raise a SIMD floating-point exception is ordered against every load
+        # (see "SSE ordering"): the load's version holds the markers of those before it in the block
+        parts.extend(self.ssexs)
         if len(parts) > 1:
             return mk("ver", (), tuple(parts[:1]) + tuple(sorted(parts[1:])))
         # No aliasing store: the barrier, or for an incoming-argument cell (no callee can reach
@@ -2398,6 +8956,15 @@ class Exec:
                 return mk("jtbyte", (self.jtb[1],), (i,))
         self.note_frame(a, w)
         n = mk(kind, (w,), (a, self.version(a, w)))
+        if self.nc is not None:
+            if self.nc_load_clean(a, w):
+                self.pq_fresh[n] = frozenset()
+            elif n in self.pq_fresh:
+                del self.pq_fresh[n]  # the same load again where it may read a frame address
+                self._cl.clear()
+            if kind == "ld":
+                self.nc_argload(n, a, w)
+            return n
         if kind == "ld" and self.pq_ent is not None:
             r = self.fresh_req()
             if r is not None:
@@ -2412,6 +8979,8 @@ class Exec:
 
     def store(self, a, w, v):
         self.note_frame(a, w)
+        if self.nc is not None:
+            self.nc_store(a, w, v)
         sid = mk("st", (w,), (a, v))
         self.effects.append(sid)
         self.stores.append((sid, a, w))
@@ -2421,6 +8990,8 @@ class Exec:
         self.effects.append(node)
         self.barrier = node
         self.stores = []
+        if self.nc is not None:
+            self.nc_barrier = True
 
     # --- operands
     def rd(self, op, w=None):
@@ -2451,6 +9022,7 @@ class Exec:
     # --- x87
     def need(self, n):
         while len(self.stack) <= n:
+            self.fs_slot(self.base)  # (unit fx15: fin(B, k) sits at slot k)
             self.stack.insert(0, mk("fin", (self.B, self.base)))
             self.base += 1
 
@@ -2462,14 +9034,166 @@ class Exec:
         self.need(i)
         self.stack[-1 - i] = v
 
-    def fpush(self, v):
+    def fpush(self, v, phantom=False):
+        sn = self.base - len(self.stack) - 1
+        if FPSTAT[0] and FPSTAT_PUSH[0] and not phantom and sn not in self.fstale and not (
+                FPSTAT_ENTRY[0] and fp_tags(self.f).get(getattr(self, "cur_idx", None), False)):
+            # (unit fx17, FPSTAT_PUSH: the family of aud18a's Y_fs_empty_copy) a push onto a register the base may hold
+            # valid overflows (#IS masked): the CPU loads the QNaN indefinite, not v; so a node of v and the base (fpv:
+            # v where the register was empty, else the indefinite); onto a register popped since the base, v; (unit
+            # fx18, decision 186, FPSTAT_ENTRY) onto one fp_tags shows empty on every path from the entry, v
+            v = mk("fpv", (sn,), (v, self.fbase))
         self.stack.append(v)
         if len(self.stack) - self.base > 8 + self.ncall:  # every call pushes a phantom `cf`
             raise Unsupported("x87 stack overflow")
+        # (unit fx15, FPSTAT) the new top's slot (ST(i) sits at slot i - net, the block's entry top slot 0): empty when
+        # the block popped it since the base (fstale), else the base's register, which a push overflows (#IS) unless
+        # empty: its atom, and C1's input (fs_done)
+        s = self.base - len(self.stack)
+        self.fs_slot(s)
+        self.fpushed = None
+        if not phantom:
+            if s in self.fstale:
+                del self.fstale[s]
+            else:
+                self.fpushed = mk("fxa", ("ov", s), (self.fbase,))
+                self.fexc.add(self.fpushed)
+            self._fst = None
 
     def fpop(self):
         self.need(0)
-        return self.stack.pop()
+        s = self.base - len(self.stack)  # (unit fx15, FPSTAT: the slot popped keeps its value, fstale, and is empty)
+        v = self.stack.pop()
+        self.fs_slot(s)
+        self.fstale[s] = v
+        self._fst = None
+        return v
+
+    # --- the x87 state (unit fx15, FPSTAT's canonical model; "The x87 status" in the docstring)
+    def fs_reset(self, base):
+        """The x87 state is base's (fsh0, fshin, fshx, fcall) but for the fields set since: fc023 (C0, C2 and C3: a
+        compare's result, or what an instruction leaves undefined, fs_undef), flast (the last non-control x87
+        instruction: C1, FOP, FIP), ffdp (the data pointer FDP: its memory operand's address, or undefined), fexc (the
+        sticky exception flags' atoms, x87 and MXCSR's: their union), fstale (the slots popped since, empty, each with
+        the value it keeps); the top is the stack's. fspan: the slots used since (fs_slot)."""
+        self.fbase = base
+        self.fc023 = self.flast = self.ffdp = self.fpushed = self.ffip = self.fc1 = None
+        self.fexc = set()
+        self.fstale = {}
+        top = self.base - len(self.stack)
+        self.fspan = (top, top)  # (slots are the block's: a call's phantom `cf` is one, whatever the callee left)
+        self._fst = base
+
+    def fs_slot(self, s):
+        """(FPSTAT) slot s used: the slots used since the base may not span more than eight registers (a slot's
+        identity, its value and tag, would be another's: the stack wraps)."""
+        lo, hi = min(self.fspan[0], s), max(self.fspan[1], s)
+        if hi - lo >= 8:
+            raise Unsupported("x87 slots used since the block's entry or a call span more than eight registers "
+                              "(the stack wraps; FPSTAT)")
+        self.fspan = (lo, hi)
+
+    def fs_exc(self, atom):
+        self.fexc.add(atom)
+        self._fst = None
+
+    def fstat(self, fip=True):
+        """(FPSTAT) the x87 state as one node: the base while no field is set, else fstat((net, the popped slots),
+        (base, C0/C2/C3, the last instruction, FDP, the exception atoms as a set, the popped slots' values) and, with
+        FPSTAT_FIP, the last instruction's place, FIP); equal nodes are equal states whatever the order of the
+        instructions that made them. fip=False: the state but the FIP set since the base (fnstsw's status word, which
+        holds no FIP; unit fx16)."""
+        if not fip and self.ffip is not None:
+            return self._fstat(None)
+        if self._fst is None:
+            self._fst = self._fstat(self.ffip)
+        return self._fst
+
+    def _fstat(self, ffip):
+        nil, keys = mk("fnil"), tuple(sorted(self.fstale))
+        return mk("fstat", (len(self.stack) - self.base, keys),
+                  (self.fbase, self.fc023 or nil, self.flast or nil, self.ffdp or nil,
+                   mk("fxset", (), tuple(self.fexc))) + tuple(self.fstale[k] for k in keys)
+                  + ((mk("ffip", (), (ffip,)),) if ffip is not None else ())
+                  + ((mk("fc1", (), (self.fc1,)),) if self.fc1 is not None else ()))
+
+    def fs_ctl(self, ins, prior):
+        """(unit fx17, FPSTAT_CTL: the integrator's ruling on unit aud18a's point 1) a control instruction ran from the
+        state prior: the SDM leaves C0 to C3 undefined after it (FSTSW, FSTCW, FLDCW, FWAIT, FCLEX, FSTENV), each as the
+        rule for undefined results has it (fs_undef): C0, C2 and C3 one symbol with FPSTAT_UNDEF (decision 181), C1 a
+        function of the instruction and the state before it (fc1, in fstat beside flast; a non-control instruction's
+        C1 is flast's again), not C1 kept; FOP, FIP and FDP stay the last non-control instruction's."""
+        if not FPSTAT_CTL[0]:
+            return
+        fop = fpu_opcode(ins)  # (its opcode bits whatever FPSTAT_FOP, a switch of the FOP compared: by its mnemonic
+        # `fnstsw ax` and `fnstsw word ptr [m]` would be one instruction, and no operand is in the symbol)
+        self.fc1 = mk("fund", ("c1", fop), (prior,))
+        self.fc023 = self.fs_undef("c023", fop, prior, ())
+        self._fst = None
+
+    def fs_emp(self, *vals):
+        """(FPSTAT) a read of a register whose value may be an empty register's (an entry value, fin, or a call's,
+        cf): its stack fault (#IS) is an atom of that value."""
+        for v in vals:
+            if INFO[v][0] in ("fin", "cf"):
+                self.fs_exc(mk("fxa", ("emp",), (v,)))
+
+    def fs_val(self, v):
+        """(unit fx17, after unit aud18a's Y_fs_empty_copy) the value a read of register value v writes into another
+        register (fld st(i), fst and fstp st(i), fxch): where v may be an empty register's (an entry value, fin, or a
+        call's, cf) the CPU writes the QNaN indefinite (#IS masked), valid, where v keeps its tag (empty), so not v but
+        a node of it (femp: v's value if valid, else the indefinite; valid either way): a register written back from
+        a copy of itself is changed, as the tag word has it."""
+        return mk("femp", (), (v,)) if INFO[v][0] in ("fin", "cf") else v
+
+    def fs_done(self, ins, prior, kids, mem=None, cmp=None):
+        """(FPSTAT) a non-control x87 instruction ran from the state prior: it is the last (C1 from its operands and
+        results, its FOP from its bytes, FPSTAT_FOP, its FIP the corresponding instruction, as a call's return
+        address); FDP its memory operand's address mem, else undefined; C0, C2, C3 its compare's result cmp, else
+        undefined (fs_undef)."""
+        fop = fpu_opcode(ins) if FPSTAT_FOP[0] else ins.mnemonic
+        okids = tuple(kids)  # (unit fx17: the operands and results, decision 185's pairing key, without the push's atom)
+        kids = okids + ((self.fpushed,) if self.fpushed is not None else ())
+        if mem is not None and is_const(mem):
+            sec = self.f.image.section(cval(mem))
+            if sec is not None and sec[0] == ".rdata":
+                # (a float constant of .rdata compares by its value, "Float constants loaded from .rdata": so does
+                # its address in FDP, the pool's cells the same place when their bytes are)
+                w = next((o.size for o in ins.operands if o.type == self.cs.x86.X86_OP_MEM), 0)
+                if w:
+                    mem = mk("fdpc", (), (mk("fconstmem", (w, bytes(self.f.image.read(cval(mem), w))),),))
+        self.flast = mk("flast", (fop,), kids)
+        self.fc1 = None  # (unit fx17: C1 flast's, a non-control instruction's)
+        # (unit fx16, FPSTAT_FIP; the integrator's ruling: FIP compared by its place, as decision 180 has relocsafe do)
+        # FIP the instruction's offset in the function proved, the same place on both sides only at the same offset;
+        # (unit fx17, FPSTAT_FIP_PAIR, the maintainer's decision 185) by the proof's paired instruction: the block of
+        # the product graph (the same index on both sides), the instruction (its opcode bits, FOP whatever
+        # FPSTAT_FOP, its operands and results, its memory operand; not the overflow a push onto a register of the
+        # base may raise, a result of the state, not of the instruction: flast holds it) and its order among the
+        # block's instructions with that key, whatever its offset
+        if not FPSTAT_FIP[0]:
+            self.ffip = None
+        elif FPSTAT_FIP_PAIR[0]:
+            key = (mk("fipk", (fpu_opcode(ins),), okids), mem if mem is not None else mk("fnil"))
+            j = self.fip_seen.get(key, 0)
+            self.fip_seen[key] = j + 1
+            self.ffip = mk("fip", ("pair", self.B, j), key)
+        else:
+            self.ffip = mk("fip", (ins.address - self.f.start,))
+        self.ffdp = mem if mem is not None else self.fs_undef("fdp", fop, prior, kids)
+        self.fc023 = cmp if cmp is not None else self.fs_undef("c023", fop, prior, kids)
+        self.fpushed = None
+        self._fst = None
+
+    def fs_undef(self, part, fop, prior, kids):
+        """(FPSTAT) what the instruction leaves undefined (the SDM: C0, C2 and C3 after all but a compare, FDP after
+        one with no memory operand): a function of the instruction, its operands and the whole state before it (the
+        determinism the history took), so one node of them; with FPSTAT_UNDEF (the assumption "no code reads an x87
+        condition code (C0, C2, C3) an instruction left undefined") C0/C2/C3's is one symbol, the same on both sides
+        (FDP's stays the function)."""
+        if FPSTAT_UNDEF[0] and part == "c023":  # (decision 181)
+            return mk("fund0", (part,))
+        return mk("fund", (part, fop), (prior,) + tuple(kids))
 
     def fnorm(self):
         """(net pushes, values top-first) with the untouched entry values stripped from the
@@ -2485,17 +9209,21 @@ class Exec:
     # --- the block
     def run(self):
         blk = self.f.blocks[self.B]
-        escidx = self.f.esc_idx if self.pq_ent is not None and not self.aligned else ()
+        escidx = self.f.esc_idx if self.pq_ent is not None and not self.aligned and self.nc is None else ()
         for idx in blk:
             ins = self.f.insns[idx]
             if idx in escidx:
                 self.esc_now = True  # from this instruction on a frame address may be in a register or in memory
+            self.cur_idx = idx  # (unit fx18: fpush's question to fp_tags)
             self.step(ins)
+        if self.nc is not None:
+            self.nc_block_end()
         if self.f.kind[self.B] == "tail":
             t = self.f.target(self.f.insns[blk[-1]])
             inp = call_inputs(self.f.image, t)
+            flk, inp = self.call_flags(t, inp, tail=True)
             args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS)
-                      + (self.x87args(), self.xmmargs()))
+                      + (self.x87args(), self.xmmargs()) + flk + self.fpargs(t, tail=True))
             self.effects.append(args)
             self.callinfo[args] = inp
             node = mk("tail", (), (mk("callt", (t,)),))
@@ -2503,6 +9231,7 @@ class Exec:
         res = Result()
         res.regs, res.flags, res.effects = self.regs, self.flags, self.effects
         res.fnorm = self.fnorm()
+        res.fsh = self.fstat()  # (unit fx14, FPSTAT; unit fx15: the canonical state)
         res.frame = self.frame
         res.callinfo = self.callinfo
         res.callesp = self.callesp
@@ -2514,7 +9243,7 @@ class Exec:
         return res
 
     def esp_add(self, n):
-        self.regs["esp"] = add(self.regs["esp"], const(n))
+        self.nc_esp(add(self.regs["esp"], const(n)))
 
     def setflags(self, name, w, kids):
         self.flags = mk("fl", (name, w), tuple(kids))
@@ -2524,31 +9253,96 @@ class Exec:
         ops = ins.operands
         cs = self.cs
         X = cs.x86
+        if 0x67 in raw_prefixes(ins):
+            # (unit fx10: an address-size prefix makes an address 16-bit, [bx + si] its registers' low halves summed
+            # mod 2^16, which addr, taking bx for ebx, and rep, taking esi and edi, do not model)
+            raise Unsupported(f"`{m} {ins.op_str}`: an address-size prefix (0x67) at {ins.address:#x}")
+        if self.gpop:
+            self.guess_esp_check(ins)
+        k = kdo(K_EXEC, ins, "", Unsupported)  # (unit fx11: the kinds from the bytes; fx12: its dispatch, every kind)
+        # (a kind's handler by its name, i_call, i_push, i_pop, i_rep_movsd, ...: Func's prefix_hidden refused every
+        # instruction whose name is not the bytes', kind_why)
+        if x87_kind(ins) is not None:
+            return self.x87(ins, ops)  # (unit fx17: every x87 or MMX instruction by its bytes, X87_FORMS' forms only)
         h = getattr(self, "i_" + m.replace(" ", "_"), None)
         if h is not None:
             h(ins, ops)
             return
         if m.startswith("set"):
             cc = cc_of(m, "set")
-            self.wr(ops[0], mk("setcc", (cc,), (self.need_flags(),)))
+            self.wr(ops[0], mk("setcc", (cc,), (self.need_flags(CC_FLAGS.get(cc, FL_ALL)),)))
             return
-        if m == "jmp" and ins.address in self.f.jt:
+        if k == "jmp" and ins.address in self.f.jt:
             self.jaddr = self.addr(ops[0])  # the table cell read (Prover.jumptable)
             return
-        if m.startswith("j"):
+        if k in J_KINDS:
             return  # terminator, handled by the prover
-        if m in ("nop", "int3", "ret"):
+        if m == "nop" or k == "ret":  # (unit fx12: int3, a trap, refused by the dispatch; it was taken for a nop)
             return
-        if m.startswith("f"):
-            return self.x87(ins, ops)
         if self.sse(ins, ops):
             return
         raise Unsupported(f"instruction {ins.mnemonic} {ins.op_str} at {ins.address:#x}")
 
-    def need_flags(self):
+    def guess_esp_check(self, ins):
+        """After a call in this block whose pop is guessed 0 (a frame that is not aligned: a call through a pointer, a
+        direct callee whose `ret N` callee_pop cannot read), esp is written only as esp plus a constant: push, pop
+        (not `pop esp`), a call, `add/sub esp, imm`, `lea esp, [esp + k]`; or from ebp (`mov esp, ebp`, `lea esp,
+        [ebp + k]`) when ebp was copied from esp after the guess (`mov ebp, esp`) and not written since. The check at
+        the ret (esp equals the entry esp) sees a wrong guess only while esp carries it: `mov esp, ebp` with ebp
+        set before the call, `xchg esp, ebp`, `mov esp, [m]` or `add esp, eax` with eax computed from esp would set
+        esp to a value the guess is not in, while every esp-relative access between the call and that write is
+        off by the real pop (unit aud4b's G_*; jt_stack_check's hidden is the same rule for callees). A block
+        boundary needs no check: esp is carried from block to block as its expression, every other register and
+        every memory cell becomes a symbol of the successor, so esp set from one there is not the entry esp at a
+        ret (G0_two_blocks_caught). Raises Unsupported."""
+        X = self.cs.x86
+        m, ops = ins.mnemonic, ins.operands
+        ESP_, EBP_ = X.X86_REG_ESP, X.X86_REG_EBP
+        reg = lambda o, r: o.type == X.X86_OP_REG and o.reg == r
+        plain = lambda o, base: (o.type == X.X86_OP_MEM and o.mem.base == base and not o.mem.index
+                                 and not o.mem.segment)
+        try:
+            e_ = ins_eff(ins)  # (unit fx14, EFFECTS: a call's ebp as ebp_kept shows it)
+        except Unproven as x:
+            raise Unsupported(str(x))
+        w = set(e_.wr)
+        if e_.call and ebp_kept(self.f.image, self.f.target(ins)):
+            w.discard("ebp")
+        if m == "mov" and reg(ops[0], EBP_) and reg(ops[1], ESP_):
+            self.gebp = True
+            return
+        if "ebp" in w:
+            self.gebp = False
+        k = kdo(K_GUESSESP, ins, "", Unsupported)  # (unit fx11: the kinds from the bytes; fx12: its dispatch, before
+        if "esp" not in w:  # regs_access, which listed no esp for enter)
+            return
+        if k in ("push", "call", "ret") or (k == "pop" and not (ops and ops[0].type == X.X86_OP_REG
+                                                         and self.f.reg32(ops[0].reg) == "esp")):
+            return
+        if m in ("add", "sub") and reg(ops[0], ESP_) and ops[1].type == X.X86_OP_IMM:
+            return
+        if m == "lea" and reg(ops[0], ESP_) and plain(ops[1], ESP_):
+            return
+        if self.gebp and ((m == "mov" and reg(ops[0], ESP_) and reg(ops[1], EBP_))
+                          or (m == "lea" and reg(ops[0], ESP_) and plain(ops[1], EBP_))):
+            return
+        raise Unsupported(f"`{m} {ins.op_str}` sets esp from a value after a call whose pop is guessed (a wrong "
+                          f"guess would not reach the check at the ret)")
+
+    def need_flags(self, mask=FL_ALL):
+        """The flags node, for a read of the flags in mask (FL_*): refused when they are a call's or a division's."""
         if self.flags is None:
             raise Unsupported("flags used with no definition in the block")
+        if flags_undef(self.flags, mask):
+            raise Unsupported("flags read that a call or a division left (kept by inc/dec or a shift)")
+        flags_left_check(self.flags, mask)
         return self.flags
+
+    def fold(self):
+        """The flags a call or a division left (self.flags None), as the older flags of an instruction that may keep
+        some (inc/dec, a shift by a count that may be 0): a leaf no read may see (flags_undef; unit flg1: it was
+        flin(block), the block's entry flags), clean for NOCAP unless self.flt."""
+        return mk("flu", (bool(self.flt),))
 
     # --- integer instructions
     def i_mov(self, ins, ops):
@@ -2565,7 +9359,12 @@ class Exec:
                 pe = pure(self.regs["esp"])
                 if pe is None or pe[0] != ESP0:
                     raise Unsupported("mov ebp, esp inside the aligned frame")
+            old = self.regs[name(ops[0])]
             self.regs[name(ops[0])] = self.regs[name(ops[1])]
+            if ops[0].reg == X.X86_REG_ESP:
+                # (not through nc_esp: the restore raises esp, it allocates nothing; tc's names change, nc2's
+                # A_stale_after_restore)
+                self.nc_rebase(old, self.regs["esp"])
             return
         self.wr(ops[0], self.rd(ops[1], ops[0].size))
 
@@ -2589,11 +9388,15 @@ class Exec:
         self.wr(ops[0], a)
 
     def i_push(self, ins, ops):
+        if op16(ins):
+            raise Unsupported(f"a 16-bit push `{ins.mnemonic} {ins.op_str}`")  # (unit fx6: esp moves by 2)
         v = self.rd(ops[0], 4)
         self.esp_add(-4)
         self.store(self.regs["esp"], 4, v)
 
     def i_pop(self, ins, ops):
+        if op16(ins):
+            raise Unsupported(f"a 16-bit pop `{ins.mnemonic} {ins.op_str}`")  # (unit fx6: esp moves by 2)
         v = self.load(self.regs["esp"], 4)
         self.esp_add(4)
         self.wr(ops[0], v)
@@ -2602,7 +9405,7 @@ class Exec:
         w = ops[0].size
         a, b = self.rd(ops[0]), self.rd(ops[1], w)
         if name in ("adc", "sbb"):
-            f = self.need_flags()
+            f = self.need_flags(FL_C)
             r = mk(name, (w,), (a, b, f))
             fl = mk("fl", (name, w), (a, b, f))
         else:
@@ -2625,6 +9428,9 @@ class Exec:
                     elif is_const(y) and name in ("or", "xor") and cval(y) == 0:
                         r = x
             fl = mk("fl", (name, w), (a, b))
+            if FLAGS_CALL[0] and a == b and name in ("xor", "sub") and "fl-zero" not in JT_SKIP:
+                # (unit fx3) the flags of a result 0: ZF, PF set, CF, OF, SF clear, AF undefined (xor; sub's 0 too)
+                fl = mk("fl", ("zero", w), (const(0),))
         self.flags = fl
         self.wr(ops[0], r)
 
@@ -2632,14 +9438,15 @@ class Exec:
         if self.aligned and ops[0].type == 1 and ops[0].reg == self.cs.x86.X86_REG_ESP and ops[1].type == 2:
             a, b = self.regs["esp"], const(ops[1].imm)  # (not a leak of the frame address)
             self.flags = mk("fl", ("add", 4), (a, b))
-            self.regs["esp"] = add(a, b)
+            self.nc_esp(add(a, b))
             return
         self.alu("add", ins, ops)
 
     def i_sub(self, ins, ops):
         if ops[0].type == 1 and ops[0].reg == self.cs.x86.X86_REG_ESP and ops[1].type == 2:
-            if self.aligned:
-                self.flags = mk("fl", ("sub", 4), (self.regs["esp"], const(ops[1].imm)))
+            # the flags of esp - imm, in every frame (unit flg1: a plain frame kept the older ones, so `cmp ;
+            # sub esp, 8 ; je` was proved equal to `sub esp, 8 ; cmp ; je`; see "Flags after sub esp")
+            self.flags = mk("fl", ("sub", 4), (self.regs["esp"], const(ops[1].imm)))
             self.esp_add(-ops[1].imm)
             return
         self.alu("sub", ins, ops)
@@ -2658,7 +9465,12 @@ class Exec:
                 raise Unsupported("stack realignment in an unrecognised frame shape")
             mask = const(ops[1].imm)
             self.flags = mk("fl", ("and", 4), (self.regs["esp"], mask))
-            self.regs["esp"] = mk("algn", (sx(ops[1].imm, 32), -pe[1]))
+            old, self.regs["esp"] = self.regs["esp"], mk("algn", (sx(ops[1].imm, 32), -pe[1]))
+            self.nc_rebase(old, self.regs["esp"])
+            if self.nc is not None and self.below and self.tc is not NC_TOP:
+                # the padding it allocates, between the aligned base and the old esp (under the alignment: until unit
+                # nc2's second round 16 bytes whatever the mask, nc2's A_padding_wide)
+                self.tc.update(self.tc_bytes(self.regs["esp"], 0, -sx(ops[1].imm, 32)))
             return
         self.alu("and", ins, ops)
 
@@ -2680,12 +9492,17 @@ class Exec:
 
     def i_test(self, ins, ops):
         w = ops[0].size
-        self.flags = mk("fl", ("test", w), (self.rd(ops[0]), self.rd(ops[1], w)))
+        a = self.rd(ops[0])
+        fa = getattr(self, "fsw_ah", None)
+        if fa is not None and a == fa[0] and ops[1].type == self.cs.x86.X86_OP_IMM and not ops[1].imm & ~0x45 & 0xff \
+                and w == 1:
+            a = fa[1]  # (unit fx14, FPSTAT: `test ah, imm` after fnstsw reads C0, C2, C3 only, its compare's)
+        self.flags = mk("fl", ("test", w), (a, self.rd(ops[1], w)))
 
     def incdec(self, ins, ops, d):
         w = ops[0].size
         a = self.rd(ops[0])
-        old = self.flags if self.flags is not None else mk("flin", (self.B,))
+        old = self.flags if self.flags is not None else self.fold()
         r = add(a, const(d)) if w == 4 else mk("add", (w,), (a, const(d & ((1 << 8 * w) - 1))))
         self.flags = mk("fl", ("inc" if d > 0 else "dec", w), (a, old))
         self.wr(ops[0], r)
@@ -2711,7 +9528,10 @@ class Exec:
         w = ops[0].size
         a = self.rd(ops[0])
         n = self.rd(ops[1], 1) if len(ops) > 1 else const(1)
-        self.flags = mk("fl", (name, w), (a, n))
+        old = self.flags if self.flags is not None else self.fold()
+        # A count of 0 (mod 32, whatever the width) leaves every flag as it was (unit dfs1; see "Flags after a
+        # shift"): when the count may be 0 the flags are a function of the old ones too, which are a kid
+        self.flags = mk("fl", (name, w), (a, n, old) if shift_may_keep(n) else (a, n))
         if name == "shl" and w == 4 and is_const(n):
             r = scale(a, 1 << (cval(n) & 31))
         else:
@@ -2762,9 +9582,22 @@ class Exec:
             raise Unsupported("div r/m8,16")
         d = self.rd(ops[0])
         hi, lo = self.regs["edx"], self.regs["eax"]
+        if not div_safe(kind, hi, lo, d):
+            # it may fault (#DE): a marker, ordered as an SSE instruction's (unit fx2; see "A division's fault")
+            self.sse_mark("idiv" if kind == "s" else "div", (hi, lo, d))
         self.regs["eax"] = mk("divq", (kind,), (hi, lo, d))
         self.regs["edx"] = mk("divr", (kind,), (hi, lo, d))
-        self.flags = None
+        old = self.flags if self.flags is not None else self.fold()
+        if self.nc is not None:
+            # every flag undefined: possibly the older ones, or a function of the operands (unit flg1)
+            self.flt = (self.flt if self.flags is None else not self.clean(self.flags)) or \
+                not all(self.clean(x) for x in (hi, lo, d))
+        # (unit int1, after unit aud5b's F_div_flags_callee_*) a node, every flag undefined (FL_UNDEF), so no read may
+        # see it, as before; its kids are what made it, the operands and the older flags (the SDM lets a division set
+        # them from its operands, or leave them), so a callee's analysis observes the operands where its flags reach a
+        # ret or a successor (observable_inputs: the flags at a ret are its callers' result), and NOCAP's clean() sees
+        # what the flt above says. Before, None: nothing made them, and the dividend dropped out of a callee's inputs
+        self.flags = mk("fl", ("idiv" if kind == "s" else "div", 4), (hi, lo, d, old))
 
     def i_idiv(self, ins, ops):
         self.divide("s", ops)
@@ -2782,9 +9615,13 @@ class Exec:
 
     def i_call(self, ins, ops):
         op = ops[0]
+        if op.type == self.cs.x86.X86_OP_IMM and seh_gate(self.f.image, op.imm) is not None:
+            # (unit fx13, SEH_HANDLER: a callee that may install a handler that resumes, its pop then guessed)
+            raise Unsupported(f"a call to {op.imm:#x}: {seh_gate(self.f.image, op.imm)}")
         if op.type == self.cs.x86.X86_OP_IMM:
             tgt = mk("callt", (op.imm,))
-            pop = stack_pop(self.f.image, op.imm) if self.aligned else om.callee_pop(self.f.image, op.imm)
+            pop = stack_pop(self.f.image, op.imm) if self.aligned else callee_pop(self.f.image, op.imm)
+            guessed = pop is None and not self.aligned
             if pop is None and self.aligned:
                 pop = self.unknown_pop()
             elif pop is None:
@@ -2792,7 +9629,9 @@ class Exec:
         else:
             tgt = self.rd(op, 4)
             pop = self.unknown_pop() if self.aligned else 0
+            guessed = not self.aligned
         inp = call_inputs(self.f.image, op.imm) if op.type == self.cs.x86.X86_OP_IMM else INDIRECT_INPUTS
+        ret_t = self.nc_call(op, inp) if self.nc is not None else None
         if self.aligned and "ebp" in inp and (id(self.f.image), op.imm) in _ANALYSED:
             # the callee was analysed and reads ebp: the frame pointer is a value handed to it,
             # a leak of its region like any other read of ebp. (A callee that could not be
@@ -2800,8 +9639,10 @@ class Exec:
             self.leak(self.regs["ebp"])
         # the x87 stack is an argument too (the CRT's _ftol/_CIsqrt/... read st0): an audit
         # mutant changed `fmul st(1)` before __ftol2 and stayed proven without it
+        flk, inp = self.call_flags(op.imm if op.type == self.cs.x86.X86_OP_IMM else None, inp)
         args = mk("callargs", (self.ncall,), tuple(snap(self.regs[r]) for r in ARG_REGS)
-                  + (self.x87args(), self.xmmargs()))
+                  + (self.x87args(), self.xmmargs()) + flk
+                  + self.fpargs(op.imm if op.type == self.cs.x86.X86_OP_IMM else None))
         self.xmm = {}  # caller-saved: the callee leaves unknown values (xlanes) there
         self.nxcall += 1
         self.effects.append(args)
@@ -2812,19 +9653,88 @@ class Exec:
         self.ncall += 1
         self.barrier_effect(node)
         fr = self.fresh_req() if self.pq_ent is not None else None
-        for r in ("eax", "ecx", "edx"):
-            self.regs[r] = mk("cr", (self.B, r), (node,))
-            if fr is not None:
+        res = ("eax", "ecx", "edx")
+        deps = {}
+        if CALLEE_SAVED[0] or CALL_ECX[0]:
+            # (unit int1, "Callee-saved registers": a register the callee may change is its result, as eax is; ecx's
+            # and theirs with the values they may come from, named, so equal nodes come from equal callers' values)
+            t = op.imm if op.type == self.cs.x86.X86_OP_IMM else None
+            if CALLEE_SAVED[0]:
+                res += tuple(r for r in CS_REGS if r not in saved_kept(self.f.image, t))
+            deps = _RETDEPS.get((id(self.f.image), t), {}) if t is not None else {}
+        before = dict(self.regs)
+        for r in res:
+            dn = tuple(sorted(deps.get(r, ()))) if r not in ("eax", "edx") else ()
+            self.regs[r] = mk("cr", (self.B, r) + dn, (node,) + tuple(snap(before[x]) for x in dn))
+            if self.nc is not None:
+                if not self.esc_now and r not in ret_t:
+                    self.pq_fresh[self.regs[r]] = frozenset()
+            elif fr is not None:
                 self.pq_fresh[self.regs[r]] = fr
-        self.flags = None
+        self.flags = self.call_result_flags(op.imm if op.type == self.cs.x86.X86_OP_IMM else None, node)
         if isinstance(pop, tuple):
-            self.regs["esp"] = add(self.regs["esp"], pop[0])
+            self.nc_esp(add(self.regs["esp"], pop[0]))
         else:
             self.esp_add(pop)
+        if guessed:
+            self.gpop, self.gebp = True, False  # (guess_esp_check)
+        if FPSTAT[0] and FPSTAT_CALL[0]:
+            # (unit fx15, FPSTAT) the x87 state the callee leaves: a function of the call and the state it was given
+            self.fs_reset(mk("fcall", (self.B,), (node, self.fstat())))
         # The callee may leave a float in st0: push it eagerly (a phantom when it returns none,
         # symmetric on both sides). Materialising it lazily let `call f ; fstp st(0)` prove equal
         # to `call f` alone (an x87 stack leak; audit mutant on SpecialObj::GetTransform).
-        self.fpush(mk("cf", (self.B,), (node,)))
+        self.fpush(mk("cf", (self.B,), (node,)), phantom=True)
+        if self.nc is not None and not self.esc_now and "x87" not in ret_t:
+            self.pq_fresh[self.stack[-1]] = frozenset()
+
+    def call_flags(self, target, inp, tail=False):
+        """FLAGS_CALL (unit fx3; see "Flags at a call, a tail jump and a ret"): at a call or a tail jump to target (None:
+        through a pointer), (the flags as one more kid of its callargs, inp with "flags" when the callee may read
+        them), else ((), inp). The flags it may read: flags_read_mask; at a tail jump with FLAGS_RET (in a callee's
+        analysis always) also the ones the target may leave as they are (flags_kept, but AF), which become this
+        function's own at its caller. In the
+        proof (the Prover's runs) both sides always give the kid and mask_calls keeps it by the original's callee, as
+        it keeps registers; the original's flags, when its callee may read them, may not be undefined there (a
+        division left them, the instruction that wrote them leaves them undefined: flags_undef), as a read of them
+        may not; equal kids then have the same undefined flags on our side. In a callee's analysis the kid is
+        given only when its callee may read them, so observable_inputs observes what made them."""
+        if not FLAGS_CALL[0] or (tail and "fl-tail" in JT_SKIP):  # (JT_SKIP: tools/dfequiv_audit_test.py --mutants)
+            return (), inp
+        read = flags_read_mask(self.f.image, target)
+        proof = isinstance(self.ctx, Prover)
+        if tail and (FLAGS_RET[0] or not proof):
+            read |= flags_kept(self.f.image, target) & FL_RET  # (a callee's analysis: its callers read them)
+        if not read and not proof:
+            return (), inp
+        fk = self.flags if self.flags is not None else self.fold()
+        if read and proof and self.side == "o" and flags_undef(fk, read) and "fl-undef" not in JT_SKIP:
+            raise Unsupported(f"the flags given to a callee that may read them ({read:#x}) may be undefined (a call "
+                              f"or a division left them, or the instruction that wrote them leaves them undefined)")
+        if proof:
+            flags_left_check(fk, flags_read_mask(self.f.image, target))  # (what reaches a caller is no read here)
+        return (fk,), (tuple(inp) + ("flags",) if read else inp)
+
+    def call_result_flags(self, target, node):
+        """The flags after the call node to target (None: through a pointer). Without FLAGS_CALL None, which no read may
+        see (need_flags, flags_undef). With it (unit fx3) the callee's result, as eax is: cfl((kept,), (node, the flags
+        before the call)) when the callee may leave the flags in kept as they were (flags_kept), else cfl((0,),
+        (node,)); flags_undef takes AF as undefined in it (FL_RET: a callee's AF at its ret is compared nowhere) and a
+        kept flag as the older one. NOCAP takes it as not clean (clean: what the call rule's flt says after a call)."""
+        if not FLAGS_CALL[0]:
+            return None
+        kept = flags_kept(self.f.image, target) if "fl-kept" not in JT_SKIP else 0
+        if FLAGS_LEFT[0] and FLAGS_SHOWN[0] is not None and isinstance(self.ctx, Prover):
+            # (unit fx4, FLAGS_LEFT) a callee whose flags at its ret are not shown equal: no read of them, any flag
+            # (the kept ones are kept on some path only), but a ret may hand them on as they are
+            a = target if self.side == "o" or target is None else getattr(self.ctx.callees, "orig_of", {}).get(
+                target, target)
+            if a not in FLAGS_SHOWN[0] and not FLAGS_PROVEN.get(a):
+                return mk("cfl", (kept, "left", a), (node,) + ((self.flags if self.flags is not None else self.fold(),)
+                                                              if kept else ()))
+        if not kept:
+            return mk("cfl", (0,), (node,))
+        return mk("cfl", (kept,), (node, self.flags if self.flags is not None else self.fold()))
 
     def unknown_pop(self):
         """Aligned frames: the stack effect of a call through a pointer, or of a callee whose
@@ -2838,6 +9748,16 @@ class Exec:
     def x87args(self):
         net, top = self.fnorm()
         return mk("x87", (net,), top)
+
+    def fpargs(self, target, tail=False):
+        """(unit fx14, FPSTAT) the x87 status (fsh) as an argument of a call whose callee may read the status its caller
+        left (fp_reads; a call through a pointer may), and of every tail jump with FPSTAT_RET (the target returns it to
+        this function's caller); none otherwise."""
+        st = self.fstat()
+        if not FPSTAT[0] or st == mk("fsh0") or (
+                fp_reads(self.f.image, target) is None and not (tail and FPSTAT_RET[0])):
+            return ()
+        return (mk("fpst", (), (st,)),)
 
     # --- SSE: 16-byte moves only
     def xmmargs(self):
@@ -2863,6 +9783,8 @@ class Exec:
             if v == 1 and INFO[k][0] == "algn" and INFO[k][1][0] in (-16, -32, -64):
                 return
         self.al16.add(mk("al16", (c & 15,), (lin(t, 0),)))
+        if FAULT_CTX[0]:
+            self.sse_mark("gp16", (mk("al16", (c & 15,), (lin(t, 0),)),))  # (unit fx13: its #GP, decision 172)
 
     def sse_mov(self, ins, ops, aligned):
         """movaps/movups xmm<-m128, m128<-xmm, xmm<-xmm: a copy of four 32-bit cells, so the
@@ -2949,9 +9871,58 @@ class Exec:
             raise Unsupported(f"{ins.mnemonic} memory operand size {o.size}")
         return (self.load(a, 4, "sld"),)
 
+    def sse_mark(self, m, kids):
+        """An SSE instruction that may raise a SIMD floating-point exception (SSE_RAISES; see "SSE ordering"):
+        an effect ssex(mnemonic, k; its results), k its rank among the block's markers. conflict() orders it
+        against every other effect, and every later load of the block holds it in its version, so it moves past
+        no store, call, rep string, other marker or load; its results (a function of its inputs) make the
+        exception condition the same on both sides."""
+        if m not in ("div", "idiv", "gp16"):
+            self.fs_exc(mk("fxa", ("sse", m), tuple(kids)))  # (unit fx14, FPSTAT: MXCSR's flags it may set; fx15: a
+            # sticky flag's atom, the exceptions of the operation on its operands)
+        if FAULT_CTX[0]:
+            # (unit fx13, decision 172) the CONTEXT a handler outside the code read is handed: every register by name,
+            # the flags, the x87 stack and the xmm registers written; the frame's address escapes there (esp)
+            kids = tuple(kids) + self.fault_ctx()
+            if self.nc is not None:
+                self.nc_escape("a point that may fault: its handler is handed esp in the CONTEXT (FAULT_CTX)")
+        node = mk("ssex", (m, len(self.ssexs)), tuple(kids))
+        self.effects.append(node)
+        self.ssexs.append(node)
+
+    def fault_ctx(self):
+        """(unit fx13, FAULT_CTX: decision 172) the state a fault here hands the first handler of the SEH chain in its
+        CONTEXT: the eight registers by name (no renaming: the CONTEXT names them), the flags (all of them, AF too), the
+        x87 stack and the xmm registers written in the block since the last call (the others are the same symbols on
+        both sides, as at a call)."""
+        fl = self.flags if self.flags is not None else self.fold()
+        # (not snap: a register the original does not carry, dead there, is a different symbol on each side, and the
+        # handler sees it; the liveness takes the point as reading them all, so a carried one is the same symbol)
+        return tuple(mk("ctxr", (r,), (self.regs[r],)) for r in ("eax", "ecx", "edx", "ebx", "esp", "ebp", "esi",
+                                                                 "edi")) \
+            + (mk("ctxf", (), (fl,)), self.x87args(), self.xmmargs()) + (
+                (mk("ctxfp", (), (self.fstat(),)),) if FPSTAT[0] else ())  # (unit fx14: FloatSave, MXCSR)
+
     def sse(self, ins, ops):
         """SSE single precision, lane-wise on the four 32-bit cells of each xmm register (see the
-        docstring). Returns False for an instruction that is not one of these."""
+        docstring). Returns False for an instruction that is not one of these. The ones that may raise
+        a SIMD floating-point exception add a marker (sse_mark)."""
+        m = ins.mnemonic
+        X = self.cs.x86
+        if not self.sse_exec(ins, ops):
+            return False
+        if m in SSE_RAISES:
+            if m in ("comiss", "ucomiss"):
+                kids = (self.flags,)
+            elif m in ("cvttss2si", "cvtss2si"):
+                kids = (self.rd(ops[0]),)
+            else:
+                lanes = self.xmm[self.xname(ins, ops[0])]
+                kids = lanes if m.endswith("ps") else lanes[:1]
+            self.sse_mark(m, kids)
+        return True
+
+    def sse_exec(self, ins, ops):
         m = ins.mnemonic
         X = self.cs.x86
         mm = re.fullmatch(r"(add|mul|sub|div|min|max|sqrt|rcp|rsqrt)(ps|ss)", m)
@@ -3069,6 +10040,12 @@ class Exec:
         # sides before a rep stos, the two junk symbols made equal code UNPROVEN: Profile::
         # NewGame, once a callee further down no longer counted as reading esi, 2026-12-04.)
         stos = kind.startswith("stos")
+        if raw_prefixes(ins) != (0xF3,):
+            # (unit fx10: its operands are implicit, read here as es:[edi] and [esi]; a segment on the source, `fs: rep
+            # movsd`, which capstone shows in the operand but no handler reads, is not modelled)
+            raise Unsupported(f"`{ins.mnemonic} {ins.op_str}`: a prefix besides its rep")
+        if self.nc is not None:
+            self.nc_rep(kind)
         node = mk("rep", (self.ncall, kind), (mk("undef") if stos else r["esi"], r["edi"], r["ecx"],
                                               snap(r["eax"]) if stos else mk("undef")))
         self.ncall += 1
@@ -3113,97 +10090,178 @@ class Exec:
     def x87(self, ins, ops):
         m = ins.mnemonic
         X = self.cs.x86
+        eff = x87_eff(ins)
+        if eff is None or "x" not in eff:
+            # (unit fx17) X87_FORMS: a form whose effects Exec does not model (a store of the control word, the
+            # environment, an integer it truncates, an MMX instruction) is refused, not taken for another
+            raise Unsupported(f"x87 `{m} {ins.op_str}` at {ins.address:#x}: a form Exec does not model (X87_FORMS)")
         sti = lambda o: int(self.f.insns[0].reg_name(o.reg)[3])
         isreg = lambda o: o.type == X.X86_OP_REG
         ismem = lambda o: o.type == X.X86_OP_MEM
+        prior = self.fstat()  # (unit fx15, FPSTAT: the state before the instruction, fs_done)
+        cv = lambda v: self.fs_exc(mk("fxa", ("cv",), (v,)))  # (a float memory operand's conversion: #IA, #D)
+        ar = lambda v: self.fs_exc(mk("fxa", ("ar",), (v,)))  # (an operation's exceptions on its operands)
         if m == "fld":
             if ismem(ops[0]):
                 if ops[0].size not in (4, 8):
                     raise Unsupported("fld m80")
-                self.fpush(self.load(self.addr(ops[0]), ops[0].size, "fld"))
+                a = self.addr(ops[0])
+                v = self.load(a, ops[0].size, "fld")
+                cv(v)
+                self.fpush(v)
+                self.fs_done(ins, prior, (v,), mem=a)
             else:
-                self.fpush(self.st(sti(ops[0])))
+                v = self.st(sti(ops[0]))
+                self.fs_emp(v)
+                self.fpush(self.fs_val(v))
+                self.fs_done(ins, prior, (v,))
         elif m == "fild":
-            self.fpush(self.load(self.addr(ops[0]), ops[0].size, "fild"))
+            a = self.addr(ops[0])
+            v = self.load(a, ops[0].size, "fild")
+            self.fpush(v)
+            self.fs_done(ins, prior, (v,), mem=a)
         elif m == "fld1":
             self.fpush(mk("fconst", ("1",)))
+            self.fs_done(ins, prior, ())
         elif m == "fldz":
             self.fpush(mk("fconst", ("0",)))
+            self.fs_done(ins, prior, ())
         elif m in ("fst", "fstp"):
             v = self.st(0)
+            a = None
             if ismem(ops[0]):
                 if ops[0].size not in (4, 8):
                     raise Unsupported("fst m80")
-                self.store(self.addr(ops[0]), ops[0].size, mk("fst", (ops[0].size,), (v,)))
+                a = self.addr(ops[0])
+                sv = mk("fst", (ops[0].size,), (v,))
+                self.store(a, ops[0].size, sv)
+                ar(sv)  # (the rounding to the memory format: #IA, #O, #U, #P, and #IS of an empty st0)
             else:
-                self.set_st(sti(ops[0]), v)
+                self.fs_emp(v)
+                self.set_st(sti(ops[0]), self.fs_val(v))
             if m == "fstp":
                 self.fpop()
+            self.fs_done(ins, prior, (v,), mem=a)
         elif m in ("fist", "fistp"):
             v = self.st(0)
-            self.store(self.addr(ops[0]), ops[0].size, mk("fist", (ops[0].size,), (v,)))
+            a = self.addr(ops[0])
+            sv = mk("fist", (ops[0].size,), (v,))
+            self.store(a, ops[0].size, sv)
+            ar(sv)
             if m == "fistp":
                 self.fpop()
+            self.fs_done(ins, prior, (v,), mem=a)
         elif m == "fxch":
             i = sti(ops[-1]) if ops else 1
             a, b = self.st(0), self.st(i)
-            self.set_st(0, b)
-            self.set_st(i, a)
-        elif m == "fchs":
-            self.set_st(0, mk("fchs", (), (self.st(0),)))
-        elif m == "fabs":
-            self.set_st(0, mk("fabs", (), (self.st(0),)))
-        elif m == "fsqrt":
-            self.set_st(0, mk("fsqrt", (), (self.st(0),)))
+            self.fs_emp(a, b)
+            self.set_st(0, self.fs_val(b))
+            self.set_st(i, self.fs_val(a))
+            self.fs_done(ins, prior, (a, b))
+        elif m in ("fchs", "fabs", "fsqrt"):
+            v = self.st(0)
+            r = mk(m, (), (v,))
+            if m == "fsqrt":
+                ar(r)
+            else:
+                self.fs_emp(v)
+            self.set_st(0, r)
+            self.fs_done(ins, prior, (v, r))
         elif re.fullmatch(r"f(add|mul|sub|subr|div|divr)p?", m):
             pop = m.endswith("p")
             name = m[:-1] if pop else m
             if ismem(ops[0]):
                 if ops[0].size not in (4, 8):
                     raise Unsupported("fadd m16/32int")
-                s = self.load(self.addr(ops[0]), ops[0].size, "fld")
-                self.set_st(0, self.fcombine(name, self.st(0), s))
+                a = self.addr(ops[0])
+                s_ = self.load(a, ops[0].size, "fld")
+                cv(s_)
+                r = self.fcombine(name, self.st(0), s_)
+                self.set_st(0, r)
+                ar(r)
+                self.fs_done(ins, prior, (r,), mem=a)
             elif len(ops) == 2:
-                d, s = sti(ops[0]), sti(ops[1])
-                self.set_st(d, self.fcombine(name, self.st(d), self.st(s)))
+                d, s_ = sti(ops[0]), sti(ops[1])
+                r = self.fcombine(name, self.st(d), self.st(s_))
+                self.set_st(d, r)
+                ar(r)
                 if pop:
                     self.fpop()
+                self.fs_done(ins, prior, (r,))
             else:
                 i = sti(ops[0])
                 if pop:
-                    self.set_st(i, self.fcombine(name, self.st(i), self.st(0)))
+                    r = self.fcombine(name, self.st(i), self.st(0))
+                    self.set_st(i, r)
                     self.fpop()
                 else:
-                    self.set_st(0, self.fcombine(name, self.st(0), self.st(i)))
+                    r = self.fcombine(name, self.st(0), self.st(i))
+                    self.set_st(0, r)
+                ar(r)
+                self.fs_done(ins, prior, (r,))
         elif re.fullmatch(r"fi(add|mul|sub|subr|div|divr)", m) and ismem(ops[0]):
-            s_ = self.load(self.addr(ops[0]), ops[0].size, "fild")
-            self.set_st(0, self.fcombine("f" + m[2:], self.st(0), s_))
+            a = self.addr(ops[0])
+            s_ = self.load(a, ops[0].size, "fild")
+            r = self.fcombine("f" + m[2:], self.st(0), s_)
+            self.set_st(0, r)
+            ar(r)
+            self.fs_done(ins, prior, (r,), mem=a)
         elif re.fullmatch(r"fu?com(p|pp)?", m):
             kind = "fucom" if m.startswith("fu") else "fcom"
             a = self.st(0)
+            ma = None
             if m.endswith("pp"):
                 b = self.st(1)
             elif ops and ismem(ops[0]):
-                b = self.load(self.addr(ops[0]), ops[0].size, "fld")
+                ma = self.addr(ops[0])
+                b = self.load(ma, ops[0].size, "fld")
+                cv(b)
             elif ops:
                 b = self.st(sti(ops[0]))
             else:
                 b = self.st(1)
-            self.fsw = mk("fsw", (), (mk("fcmp", (kind,), (a, b)),))
+            c = mk("fcmp", (kind,), (a, b))
+            self.fsw = mk("fsw", (), (c,))
+            self.fs_exc(mk("fxa", ("cmp", kind), (a, b)))  # (#IA, #D, #IS: the same for (b, a))
             if m.endswith("pp"):
                 self.fpop()
                 self.fpop()
             elif m.endswith("p"):
                 self.fpop()
+            self.fs_done(ins, prior, (a, b), mem=ma, cmp=c)
+        elif m in ("fnstsw", "fstsw") and ismem(ops[0]):
+            # (unit fx17, after unit aud18a's Y_fnstsw_mem: X87_FORMS' m2 form, a store) the status word stored at its
+            # m16 operand: the whole word, the compare's C0, C2, C3 and the state's (FPSTAT; the word holds no FIP),
+            # with FPSTAT off the compare's node as `fnstsw ax` writes it
+            if FPSTAT[0]:
+                word = mk("fsw", (), (self.fstat(fip=False),))
+            elif self.fsw is None:
+                raise Unsupported("fnstsw without a compare in the block")
+            else:
+                word = self.fsw
+            self.store(self.addr(ops[0]), 2, word)
+            self.fs_ctl(ins, prior)  # (unit fx17, FPSTAT_CTL: C0 to C3 undefined after it)
         elif m in ("fnstsw", "fstsw"):
             if self.fsw is None:
                 raise Unsupported("fnstsw without a compare in the block")
-            self.wr_reg("ax", self.fsw)
-        elif m == "fninit" or m.startswith(("fldcw", "fnstcw", "fstcw")):
-            raise Unsupported(m)
+            k_ = self.f.index.get(ins.address)
+            if FPSTAT[0]:
+                # (unit fx14, FPSTAT) ax holds the whole status word: the compare's C0, C2, C3 and the bits it does not
+                # define (the state's); a `test ah, imm` with imm within 0x45 while ah holds it reads the compare's
+                # bits only (i_test), where the compare is the last x87 instruction before it, no call between
+                if k_ is None or not fp_cmp_last(self.f, k_):
+                    raise Unsupported("fnstsw whose compare is not the last x87 instruction or call before it")
+                old = self.regs["eax"]
+                self.wr_reg("ax", self.fsw)
+                cmp_ah = self.rd_reg("ah")
+                self.regs["eax"] = old
+                self.wr_reg("ax", mk("fsw", (), (self.fsw, self.fstat(fip=False))))  # (the word holds no FIP)
+                self.fsw_ah = (self.rd_reg("ah"), cmp_ah)
+                self.fs_ctl(ins, prior)  # (unit fx17, FPSTAT_CTL: C0 to C3 undefined after it)
+            else:
+                self.wr_reg("ax", self.fsw)
         else:
             raise Unsupported(f"x87 {m}")
-
 
 def taken_offsets(roots):
     """Offsets c of every frame address `esp0 + c` that is used as a VALUE (stored, passed,
@@ -3317,11 +10375,16 @@ def preesc_guard(f):
         if "fs:" in ins.op_str:
             return False
         for op in ins.operands:
-            if op.type == X.X86_OP_IMM and ins.mnemonic in ("mov", "push") and is_eh_stub(f.image, op.imm & M):
+            if op.type == X.X86_OP_IMM and (ins.mnemonic == "mov" or kdo(K_EHSTUB, ins, f.label) == "push") \
+                    and is_eh_stub(f.image, op.imm & M):  # (unit fx11: a push from the bytes)
                 return False
             if op.type == X.X86_OP_MEM and X.X86_REG_EBP in (op.mem.base, op.mem.index):
                 ebp_mem = True
-        if ins.mnemonic != "pop" and any(ins.reg_name(r) in ("ebp", "bp") for r in ins.regs_access()[1]):
+        try:
+            ew = ins_eff(ins).wr  # (unit fx14, EFFECTS)
+        except Unproven:
+            return False
+        if kdo(K_EHSTUB, ins, f.label) not in ("pop", "call") and "ebp" in ew:
             ebp_set = True
     if ebp_mem and not ebp_set:
         return False
@@ -3331,11 +10394,300 @@ def preesc_guard(f):
 def preesc_run(f, b, regs, regs_all, ctx):
     """One analysis run of block b of f from the entry registers `regs` (fresh symbols for
     regs_all): (an instruction of the block may create a frame address, {register: the entry
-    registers its exit value being pre-escape needs, or None})."""
+    registers its exit value being pre-escape needs, or None}), and with IMPLICIT what
+    preesc_branch adds."""
     ent = {regs[r]: frozenset({r}) for r in regs_all}
     ex = Exec(f, "c", b, {"regs": regs, "flags": mk("flin", (b,)), "pq": (ent, None)}, ctx)
     ex.run()
-    return ex.esc_now, {r: ex.preq(ex.regs[r]) for r in regs_all}
+    return (ex.esc_now, {r: ex.preq(ex.regs[r]) for r in regs_all}) + preesc_branch(ex, regs, regs_all)
+
+
+# ------------------------------------------------- control dependence (IMPLICIT, see "Control dependence")
+CC_NO_CF = frozenset({"e", "ne", "s", "ns", "o", "no", "l", "ge", "le", "g", "p", "np"})
+# The modelled SSE instructions that may raise a SIMD floating-point exception (#XM, or #UD with CR4.OSXMMEXCPT
+# clear), by the "SIMD Floating-Point Exceptions" section of each in Intel's SDM, vol. 2: add, sub, mul, div
+# (overflow, underflow, invalid, precision, denormal; div also divide-by-zero), sqrt (invalid, precision,
+# denormal), min, max, the cmpXX compares, comiss and ucomiss (invalid, denormal), cvtsi2ss (precision),
+# cvtss2si and cvttss2si (invalid, precision). None: rcpps/rcpss/rsqrtps/rsqrtss (approximations; the SDM lists
+# no exception), movaps/movups/movss, shufps, unpcklps/unpckhps, movhlps/movlhps (data movement) and the bit
+# operations andps/andnps/orps/xorps, pand/pandn/por/pxor. (A memory operand's #GP/#PF is a memory fault, as
+# for any load, and movaps's alignment fault is modelled by al16.)
+SSE_RAISES = frozenset([f"{op}{form}" for op in ("add", "sub", "mul", "div", "sqrt", "min", "max") for form in ("ps", "ss")]
+                       + [f"cmp{p}{form}" for p in ("eq", "lt", "le", "unord", "neq", "nlt", "nle", "ord")
+                          for form in ("ps", "ss")]
+                       + ["comiss", "ucomiss", "cvtsi2ss", "cvtss2si", "cvttss2si"])
+
+
+def shift_may_keep(n):
+    """The count node n of shl/sal/shr/sar may be 0 (mod 32: the count is masked to 5 bits whatever the
+    operand's width), so the shift may leave every flag as it was (see "Flags after a shift")."""
+    return not is_const(n) or cval(n) & 31 == 0
+
+
+# the flags an operation of the flags nodes leaves undefined (the SDM): AF after a logical operation, SF, ZF, AF and
+# PF after a multiplication (imul1 and mul1: the one-operand forms); a shift's by shift_undef
+FL_UNDEF = {**dict.fromkeys(("and", "or", "xor", "test", "zero"), FL_A),
+            **dict.fromkeys(("imul", "imul1", "mul1"), FL_S | FL_Z | FL_A | FL_P),
+            **dict.fromkeys(("div", "idiv"), FL_ALL)}  # (Exec.divide's node: every flag undefined)
+
+
+def shift_undef(name, w, n):
+    """The flags a shift (shl, shr, sar) of a w-byte operand by the count n leaves undefined when the count (mod 32)
+    is not 0: AF; OF for a count above 1; CF for shl and shr by a count at or past the width. A count that is not a
+    constant may be any of them."""
+    c = cval(n) & 31 if is_const(n) else None
+    if c == 0:
+        return 0
+    u = FL_A | (FL_O if c is None or c > 1 else 0)
+    if name != "sar" and (c is None or c >= 8 * w):
+        u |= FL_C
+    return u
+
+
+def div_safe(kind, hi, lo, d):
+    """The division edx:eax / d (kind "u": div, "s": idiv) cannot fault, by the model's values: div by a constant d
+    that is not 0 with edx a constant below it; idiv by a constant that is neither 0 nor -1 with edx eax's sign
+    (cdq), so the quotient is no larger than eax (unit fx2)."""
+    if not is_const(d):
+        return False
+    c = cval(d)
+    if kind == "u":
+        return c != 0 and is_const(hi) and cval(hi) < c
+    return sx(c, 32) not in (0, -1) and hi == mk("cdq", (), (lo,))
+
+
+def flags_left(n, mask=FL_ALL):
+    """FLAGS_LEFT (unit fx4): the callee (the original's address; None: through a pointer) whose flags, not shown equal
+    at its ret (FLAGS_SHOWN), a read of the flags in mask (FL_*) in the flags node n may see, as False when none."""
+    while mask and n is not None:
+        op, params, kids = INFO[n]
+        if op == "cfl":
+            if len(params) > 1:
+                return params[2]
+            if not mask & params[0]:
+                return False
+            mask &= params[0]
+            n = kids[1]
+            continue
+        if op != "fl":
+            return False
+        if params[0] in ("inc", "dec"):
+            mask &= FL_C
+            n = kids[1]
+        elif params[0] in ("shl", "shr", "sar") and len(kids) == 3:
+            n = kids[2]
+        else:
+            return False
+    return False
+
+
+def flags_left_check(n, mask):
+    """Refuse a read of the flags in mask (FL_*) of node n that may see flags a callee left whose flags at its ret are
+    not shown equal (flags_left)."""
+    a = flags_left(n, mask) if mask and n is not None else False
+    if a is not False:
+        FLAGS_WANT[0] = a  # (check() may prove the callee and try again)
+        who = f"{a:#x}" if a is not None else "through a pointer"
+        raise Unsupported(f"flags read that a callee left ({who}), whose flags at its ret are not shown equal "
+                          f"(FLAGS_LEFT)")
+
+
+def flags_undef(n, mask=FL_ALL):
+    """Some flag of mask (FL_*) in the flags node n may be undefined: one a call or a division left (Exec.fold's
+    leaf: inc/dec keep CF, a shift by a count that may be 0 every flag, their nodes have the older flags as a kid),
+    or one the operation that wrote it leaves undefined (FL_UNDEF, shift_undef; unit fx2: those were a function of
+    the operands, which the SDM does not promise)."""
+    while mask and n is not None:
+        op, params, kids = INFO[n]
+        if op == "flu":
+            return True
+        if op == "cfl":  # (FLAGS_CALL: a call's flags, its result but AF; the ones it may keep are the older ones)
+            if mask & ~FL_RET:
+                return True
+            if not mask & params[0]:
+                return False
+            mask &= params[0]
+            n = kids[1]
+            continue
+        if op != "fl":
+            return False
+        if mask & (shift_undef(params[0], params[1], kids[1]) if params[0] in ("shl", "shr", "sar")
+                   else FL_UNDEF.get(params[0], 0)):
+            return True
+        if params[0] in ("inc", "dec"):
+            mask &= FL_C
+            n = kids[1]
+        elif params[0] in ("shl", "shr", "sar") and len(kids) == 3:
+            n = kids[2]
+        else:
+            return False
+    return False
+
+
+SHIFTS = ("shl", "sal", "shr", "sar")
+# rol/ror keep SF, ZF, AF and PF whatever the count, and every flag for a count of 0; rcl/rcr, shld and shrd every
+# flag for a count of 0 (Exec does not model them: Unsupported; liveness takes them as not writing the flags)
+FLAG_KEEPERS = ("rol", "ror", "rcl", "rcr", "shld", "shrd")
+
+
+def ins_may_keep_flags(ins):
+    """The instruction may leave the flags (some of them) as they were, by its text: a shift whose count is a
+    register or an immediate 0 (mod 32), a rotate, a double shift. Func.flags_live_in does not take it as
+    killing the flags."""
+    m = ins.mnemonic
+    if m in FLAG_KEEPERS:
+        return True
+    if m in SHIFTS and len(ins.operands) > 1:
+        c = ins.operands[-1]
+        return c.type != 2 or c.imm & 31 == 0  # (2: an immediate)
+    return False
+
+
+def branch_cond(ex):
+    """IMPLICIT: the values the block's branch is a function of: a jcc's flags (for inc/dec and a
+    condition that reads no CF, the operand alone: CF is the only flag they keep), a table jump's cell
+    address; None when the block does not branch. Flags of a shift by a count that may be 0 have the
+    flags before it as a kid (Exec.shift), so they come along."""
+    kind = ex.f.kind[ex.B]
+    if kind == "jtab":
+        return [ex.jaddr]
+    if kind != "jcc":
+        return None
+    fl = ex.flags
+    if fl is not None and INFO[fl][0] == "fl" and INFO[fl][1][0] in ("inc", "dec"):
+        cc = cc_of(ex.f.insns[ex.f.blocks[ex.B][-1]].mnemonic, "j")
+        if cc in CC_NO_CF:
+            return [INFO[fl][2][0]]
+    return [fl]
+
+
+def cc_view(fl, cc):
+    """Prover.branch: the flags node fl as the condition cc sees it. inc and dec define every flag but CF from their
+    operand and keep CF (their node has the older flags as a kid): for a condition that reads no CF (CC_NO_CF) the
+    node of the operand alone, so the older flags (with FLAGS_CALL a call's result, cfl, which differs where the
+    flags before the call did) do not part two branches the condition cannot tell apart (unit int1; branch_cond's
+    view for IMPLICIT). Otherwise fl itself."""
+    if fl is not None and cc in CC_NO_CF and INFO[fl][0] == "fl" and INFO[fl][1][0] in ("inc", "dec"):
+        return mk("fl", INFO[fl][1] + ("nocf",), INFO[fl][2][:1])
+    return fl
+
+
+def flags_clean(ex, n):
+    """IMPLICIT, NOCAP: the flags node n is clean. The flags an instruction may leave as they were are
+    kids of its flags node (inc/dec keep CF, adc/sbb read it, a shift by a count that may be 0 keeps
+    them all: Exec.shift), so clean() follows them as any operand."""
+    return ex.clean(n)
+
+
+def preesc_branch(ex, regs, regs_all):
+    """IMPLICIT, the pre-escape rule's run of a block: () when the switch is off, else (the requirement
+    of the block's branch condition: the flags of a jcc, the table cell a table jump reads; "-" for a
+    block that does not branch; None: never pre-escape), the requirement of the flags at its exit, the
+    registers (and "_fl", the flags) the block leaves holding their entry value). A requirement is a
+    set of entry registers, "noesc" and "_fl" (the flags at block entry are pre-escape), as preq's."""
+    if not IMPLICIT[0]:
+        return ()
+
+    def flq(n):
+        if n is None:
+            return None
+        op, params, kids = INFO[n]
+        if op == "flin":
+            return frozenset({"_fl"})
+        if op != "fl":
+            return ex.preq(n)
+        r = frozenset()
+        for k in kids:
+            kr = flq(k) if INFO[k][0] in ("fl", "flin") else ex.preq(k)
+            if kr is None:
+                return None
+            r |= kr
+        return r
+    cond = branch_cond(ex)
+    if cond is None:
+        cond = "-"
+    elif any(x is None for x in cond):
+        cond = None
+    else:
+        r = frozenset()
+        for x in cond:
+            xr = flq(x)
+            if xr is None:
+                r = None
+                break
+            r |= xr
+        cond = r
+    same = frozenset(r for r in regs_all if ex.regs[r] == regs[r])
+    if ex.flags == mk("flin", (ex.B,)):
+        same |= {"_fl"}
+    return cond, flq(ex.flags), same
+
+
+def implicit_trace(f, b, region):
+    """DFEQUIV_NC_TRACE=1: a branch IMPLICIT takes as one on a frame-derived value, and its region."""
+    ins = f.insns[f.blocks[b][-1]]
+    starts = " ".join(f"{f.insns[f.blocks[x][0]].address:#x}" for x in sorted(region))
+    print(f"implicit: {f.label} block {b}: {ins.mnemonic} {ins.op_str} at {ins.address:#x}; region: {starts}",
+          file=sys.stderr)
+
+
+def branch_regions(f):
+    """IMPLICIT: for every block that branches (a jcc, a table jump), the blocks whose running (or not, or
+    how often) may depend on the branch's outcome: those reachable from its successors without passing its
+    immediate post-dominator (with a virtual exit after every ret and tail jump; every block reachable from
+    its successors when that is the exit or the block cannot reach the exit). An execution from the branch
+    runs only blocks of that set until it first reaches the post-dominator, where the two outcomes' paths
+    rejoin (or never leaves it). {block: frozenset of blocks}, computed when asked (a dict-like)."""
+    n = len(f.blocks)
+    EXIT = n
+    succ = [list(f.succ[b]) or [EXIT] for b in range(n)]
+    reach_exit = {b for b in range(n) if not f.succ[b]}
+    work = list(reach_exit)
+    while work:
+        x = work.pop()
+        for q in f.preds.get(x, ()):
+            if q not in reach_exit:
+                reach_exit.add(q)
+                work.append(q)
+    ALL = (1 << (n + 1)) - 1
+    pd = [ALL] * n + [1 << EXIT]
+    order = f.rpo[::-1]
+    changed = True
+    while changed:
+        changed = False
+        for b in order:
+            m = ALL
+            for t in succ[b]:
+                m &= pd[t]
+            m |= 1 << b
+            if m != pd[b]:
+                pd[b] = m
+                changed = True
+
+    size = [bin(x).count("1") for x in pd]
+
+    def ipdom(b):
+        if b not in reach_exit:
+            return None
+        strict = pd[b] & ~(1 << b)
+        for d in range(n + 1):
+            if (strict >> d) & 1 and size[d] == size[b] - 1:
+                return None if d == EXIT else d
+        raise Unproven("post-dominators: no immediate one")  # (cannot happen: the strict ones form a chain)
+
+    class Regions(dict):
+        def __missing__(self, b):
+            stop = ipdom(b)
+            seen, work = set(), list(f.succ[b])
+            while work:
+                x = work.pop()
+                if x == stop or x in seen:
+                    continue
+                seen.add(x)
+                work.extend(f.succ[x])
+            self[b] = frozenset(seen)
+            return self[b]
+    return Regions()
 
 
 def preesc_solve(f, trans, regs_all):
@@ -3347,6 +10699,15 @@ def preesc_solve(f, trans, regs_all):
     at the top (nothing escaped, all pre-escape) and the iteration only moves down (escape up,
     pre-escape down): the maximal fixed point, which is the meet over all paths (a loop's back
     edge is a path). A requirement "noesc" holds when no frame address escaped before the block."""
+    if IMPLICIT[0]:
+        return preesc_solve_implicit(f, trans, regs_all)
+    return preesc_solve1(f, trans, regs_all)[0]
+
+
+def preesc_solve1(f, trans, regs_all, impl=None):
+    """preesc_solve's fixed point; impl (IMPLICIT): the blocks under a branch on a value that may be
+    frame-derived, whose changed registers (and flags, "_fl") are not pre-escape at their exit.
+    Returns (the facts, esc_out)."""
     n = len(f.blocks)
     top = frozenset(regs_all)
     esc_in, pre_in = [False] * n, [top] * n
@@ -3359,14 +10720,48 @@ def preesc_solve(f, trans, regs_all):
             for q in f.preds.get(b, ()):
                 e = e or esc_out[q]
                 p = p & pre_out[q]
-            ie, reqs = trans[b]
+            ie, reqs = trans[b][:2]
+            if impl is not None:
+                reqs = dict(reqs, _fl=trans[b][3])
+                if b in impl:
+                    reqs = {r: (frozenset({r}) if r in trans[b][4] else None) for r in regs_all}
             oe = e or ie
             op_ = frozenset(r for r in regs_all if reqs[r] is not None
                             and all((x in p) if x != "noesc" else not e for x in reqs[r]))
             if (e, p, oe, op_) != (esc_in[b], pre_in[b], esc_out[b], pre_out[b]):
                 esc_in[b], pre_in[b], esc_out[b], pre_out[b] = e, p, oe, op_
                 changed = True
-    return {"esc_in": esc_in, "pre_in": pre_in}
+    return {"esc_in": esc_in, "pre_in": pre_in}, esc_out
+
+
+def preesc_solve_implicit(f, trans, regs_all):
+    """IMPLICIT, the pre-escape rule (see "Control dependence"): a branch is on a value that may be
+    frame-derived when a frame address may have been created by its end (esc_out: before that no value
+    holds one, the rule's own premise) and its condition is not pre-escape there; the blocks under it
+    (branch_regions) leave every register they change not pre-escape. Stores and calls need nothing more
+    here: every load and call result after a possible escape is not pre-escape already. Iterated, the
+    set of such blocks only growing, until no new branch qualifies."""
+    regions = branch_regions(f)
+    regs_x = list(regs_all) + ["_fl"]
+    impl = frozenset()
+    while True:
+        facts, esc_out = preesc_solve1(f, trans, regs_x, impl)
+        new = set(impl)
+        for b in range(len(f.blocks)):
+            cond = trans[b][2]
+            if cond == "-" or not esc_out[b]:
+                continue
+            p, e = facts["pre_in"][b], facts["esc_in"][b]
+            if cond is None or not all((x in p) if x != "noesc" else not e for x in cond):
+                if NC_TRACE and not regions[b] <= new:
+                    implicit_trace(f, b, regions[b])
+                new |= regions[b]
+        if new == impl:
+            break
+        impl = frozenset(new)
+    facts["pre_in"] = [p - {"_fl"} for p in facts["pre_in"]]
+    facts["implicit"] = impl
+    return facts
 
 
 def preesc_facts(f):
@@ -3395,6 +10790,3501 @@ def preesc_facts(f):
     return preesc_solve(f, trans, regs_all)
 
 
+# ------------------------------------------------- callees that keep no copy of the frame's address (NOCAP)
+NC_TOP = "every frame cell"  # tc: any frame cell may hold a frame-derived value
+NC_TRACE = bool(__import__("os").environ.get("DFEQUIV_NC_TRACE"))  # (debugging: print every escape)
+NC_DEPTH = 8  # callee analyses nest at most this deep (deeper: "may keep")
+_OWN_ESP = {}  # (id(image), target) -> own_esp_check's answer
+
+
+def own_esp_check(image, target):
+    """None when the function at target (None: a call through a pointer) builds, from its own esp, no address above its
+    own frame and argument cells, and none of its callees does (see "A callee's own esp"); else why it may. From its code
+    (Func): every `lea r, [esp/ebp + k]` at a known depth must lie below esp0 + top, the end of its argument cells (top:
+    the highest o + size of an [esp0 + o], o >= 4, it reads or writes through esp or ebp, 4 + n for its `ret n`, 4 at
+    least); an lea with an index or at an unknown depth, esp or its frame's ebp (set from esp) read as a value, pushed
+    or exchanged (but `mov ebp, esp`, the writes of esp and ebp themselves, `mov fs:[0], esp`, the /GS cookie's xor), a
+    call or jump through a pointer, a callee or tail-called target that may, code Func cannot decode,
+    a cycle, or callees nested deeper than NC_DEPTH: it may; and (unit fx4's F4, OE_RET) a write that may reach its own
+    return address cell [esp0, esp0 + 4) (a push or call with esp above the entry esp, a write over it through esp or
+    its frame's ebp, one at an offset not known that oe_min_depth's bound does not put below the entry esp). Its own
+    frame's and arguments' addresses are its objects (the existing assumption: dead after its ret). With OE_FLOW (unit
+    fx4's F5) every address it makes from its esp is followed to where it leaves the function (oe_summary, _oe_flow):
+    an address it returns, stores outside its frame or gives a callee must lie below top, and its callees are checked
+    with what they are given."""
+    return oe_summary(image, target)[0]
+
+
+_OE_TOP = {}  # (unit fx18) (id(image), target) -> oe_top's answer
+
+
+def oe_top(image, target):
+    """(unit fx18) top as own_esp_check finds it for the function at target: its stack-argument cells are [esp0 + 4,
+    esp0 + top), the highest o + size of an [esp0 + o], o >= 4, it reads or writes through esp or an ebp at a known
+    depth, 4 + n for its `ret n`, 4 at least; None where it is not decoded. Where own_esp_check accepts it, it builds
+    no address above them (seh_why's callee cells). Memoised."""
+    key = (id(image), target)
+    if key in _OE_TOP:
+        return _OE_TOP[key]
+    _OE_TOP[key] = None
+    size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+    f = None
+    for bound in sorted({size, 0x400}):
+        try:
+            f = callee_func(image, target, bound)
+            break
+        except Unproven:
+            pass
+    if f is None:
+        return None
+    X = f.cs.x86
+    ESP, EBP, MEM = X.X86_REG_ESP, X.X86_REG_EBP, X.X86_OP_MEM
+    try:
+        dep, edep = f.depths(), f.ebp_depth
+    except Unproven:
+        return None
+    top = 4
+    for k, ins in enumerate(f.insns):
+        if kact(K_F4, ins) == "ret" and ins.operands:
+            top = max(top, 4 + ins.operands[0].imm)
+        if ins.mnemonic == "lea":
+            continue
+        for op in ins.operands:
+            if op.type == MEM and op.mem.base in (ESP, EBP) and not op.mem.index and not oe_tib(op.mem):
+                d_ = dep[k] if op.mem.base == ESP else edep[k]
+                if d_ is not None and op.mem.disp - d_ >= 4:
+                    top = max(top, op.mem.disp - d_ + op.size)
+    _OE_TOP[key] = top
+    return top
+
+
+def own_esp_dead(image, target):
+    """(unit fx5, DEAD_FRAME) whether the function at target may leave an address of its own frame or arguments in a
+    register or in its argument cells at a ret (OE_FLOW's summary): its caller's frame is reached through it."""
+    if not (DEAD_FRAME[0] and OE_FLOW[0]):
+        return False
+    sm = oe_summary(image, target)
+    if any(oe_framey(v) for v in sm[2].values()):
+        return True  # (unit fx6: the TIB's address too, oe_tibp; with TIB_STRICT OE_UP)
+    return bool(DEAD_STALE[0] and sm[3])  # (unit fx6: one it leaves in its dead frame, N_dead_frame_stale)
+
+
+def oe_dead_left(image, target, rets=(0,)):
+    """(unit fx5, DEAD_FRAME) where the function at target may leave an address of its own frame or arguments at a ret
+    (OE_FLOW's summary, tag 0): registers by name, its argument cells as ("arg", offset from its entry esp)."""
+    return {x for x, v in oe_summary(image, target, rets=rets)[2].items()
+            if any(t == 0 or (TIB_STRICT[0] and oe_up(t)) for _, _, t in v)}  # (unit fx6: TIB_STRICT's OE_UP)
+
+
+def own_esp_flags(image, target):
+    """The flags (FL_*) the function at target may leave made from its own esp at its rets (OE_FLOW, unit fx4: `add esp,
+    8; ret` leaves the flags of esp's value); every flag when own_esp_check refuses it, none with OE_FLOW off."""
+    return oe_summary(image, target)[1]
+
+
+def oe_summary(image, target, given=frozenset(), rets=(0,), nested=False):
+    """own_esp_check's answer for the function at target given, by its caller in OWN_ESP's value flow (OE_FLOW, unit
+    fx4's F5), the addresses made from esp in given ((("reg", r) | ("arg", offset) | ("stale",) | ("tib", disp),
+    value)), with return address cells at the offsets rets from its entry esp (an int r: [r, r + 4); ("ge", r): any
+    at or above r): (None or why it may build an address of its caller's frame,
+    the flags it may leave made from its esp, {register (OE_RV; eax, ecx, edx until unit fx5): the addresses it may
+    leave in it at its ret, given or of its dead frame}, the given addresses it may leave in its frame below its entry
+    esp, (unit fx7) {offset o >= 4 from its entry esp: what the cell there may hold at its ret, for every cell it may
+    have written above its return address cell (None: one at an offset not known)}, (unit fx8) {displacement x (None:
+    a store at one not known): what fs:[x] may hold at its ret, for every fs: cell it was given or may have written}).
+    Memoised."""
+    if target is None:
+        return "a call through a pointer", FL_ALL, {}, frozenset(), {}, {}
+    key = (id(image), target, given, rets, nested)
+    got = _OWN_ESP.get(key)
+    if got is not None:
+        return got
+    if _OE_LEVEL[0] >= NC_DEPTH:
+        return f"callees nested deeper than {NC_DEPTH}", FL_ALL, {}, frozenset(), {}, {}  # (not memoised: the path's)
+    _OWN_ESP[key] = (_NC_BUSY, FL_ALL, {}, frozenset(), {}, {})
+    _OE_LEVEL[0] += 1  # (the nesting counts the checks Func.find_escape starts too)
+    try:
+        out = _own_esp_check(image, target, given, rets, nested)
+    except Unproven as e:
+        out = f"not decoded: {e}"
+    except RecursionError:
+        out = "recursion limit"
+    finally:
+        _OE_LEVEL[0] -= 1
+    if out is None:
+        out = (None, 0, {}, frozenset(), {}, {})
+    elif isinstance(out, str):
+        out = (out, FL_ALL, {}, frozenset(), {}, {})
+    elif len(out) == 5:
+        out = out + ({},)  # (a refusal from the flow: no fs: cells)
+    _OWN_ESP[key] = out
+    return out
+
+
+_OE_LEVEL = [0]
+# (unit fx4's F4) mnemonics that only read a memory operand in the first place; any other instruction with one there,
+# and xchg, xadd and cmpxchg with one anywhere, may write it (capstone's access flags are not used: fstp, fistp, fnstcw,
+# movq, cmpxchg and others report a read)
+OE_READS_MEM0 = frozenset(("cmp", "test", "bt", "push", "jmp", "call", "nop", "fld", "fild", "fbld", "fcom", "fcomp",
+                           "ficom", "ficomp", "fadd", "fsub", "fsubr", "fmul", "fdiv", "fdivr", "fiadd", "fisub",
+                           "fisubr", "fimul", "fidiv", "fidivr", "fldcw", "fldenv", "frstor", "fxrstor", "ldmxcsr",
+                           "prefetchnta", "prefetcht0", "prefetcht1", "prefetcht2", "prefetchw", "lea"))
+
+
+# (unit fx5, after unit aud6a's N_fnsave_ret and N_maskmov_ret) the memory writes whose extent or operand capstone's
+# operand list gets wrong: the bytes written at the first memory operand where its size is not the extent (fnsave and
+# fxsave: 4 in capstone; None: not known, xsave's, which EDX:EAX selects), and the stores at an implicit [edi]
+# (maskmovq, maskmovdqu: no memory operand in capstone). Every reader of a write's extent in OWN_ESP's check takes it
+# from here (oe_mem_written); NOCAP's Exec models none of them (Unsupported), relocsafe makes them barriers.
+OE_WRITE_SIZE = {"fnsave": 108, "fsave": 108, "fxsave": 512, "fxsave64": 512, "fnstenv": 28, "fstenv": 28,
+                 "xsave": None, "xsave64": None, "xsavec": None, "xsavec64": None, "xsaveopt": None,
+                 "xsaveopt64": None, "xsaves": None, "xsaves64": None}
+OE_WRITE_EDI = {"maskmovq": 8, "maskmovdqu": 16, "vmaskmovdqu": 16}
+
+
+# (unit fx6, after unit aud7a's N_fxrstor_launder) the memory reads whose extent capstone's operand list gets wrong:
+# the bytes read at the memory operand (fxrstor: 4 in capstone, 512; frstor 108; xrstor's not known, None: EDX:EAX
+# selects; the far pointers of les, lds, lfs, lgs and lss, 6). fldenv's 28 capstone has right. Every reader of a read's
+# extent in OWN_ESP's check takes it from here (oe_read_size); NOCAP's Exec models none of them (Unsupported).
+OE_READ_SIZE = {"fxrstor": 512, "fxrstor64": 512, "frstor": 108, "fldenv": 28, "xrstor": None, "xrstor64": None,
+                "xrstors": None, "xrstors64": None, "les": 6, "lds": 6, "lfs": 6, "lgs": 6, "lss": 6}
+# (unit fx6, after unit aud7a's N_fdp_launder) the x87 data pointer (FDP: the address of the last memory operand of an
+# x87 instruction that is not a control one, the SDM's "last non-control instruction"): the instructions that store
+# the x87 environment with it, that load it from memory, that clear it, and the control instructions, which leave it
+OE_FDP_STORE = frozenset(("fnstenv", "fstenv", "fnsave", "fsave", "fxsave", "fxsave64", "xsave", "xsave64", "xsavec",
+                          "xsavec64", "xsaveopt", "xsaveopt64", "xsaves", "xsaves64"))
+OE_FDP_LOAD = frozenset(("fldenv", "frstor", "fxrstor", "fxrstor64", "xrstor", "xrstor64", "xrstors", "xrstors64"))
+OE_FDP_CLEAR = frozenset(("fninit", "finit", "fnsave", "fsave"))
+OE_X87_CONTROL = OE_FDP_STORE | OE_FDP_LOAD | OE_FDP_CLEAR | frozenset(("fldcw", "fnstcw", "fstcw", "fnstsw", "fstsw",
+                                                                         "fnclex", "fclex"))
+# (unit fx6, after unit aud7a's point on int and sysenter) instructions that enter the kernel or a handler, code the
+# check cannot read, which gets esp: the traps and far transfers (END_TRAPS: int, int3, sysenter, syscall, into,
+# bound, ud2, ...), the I/O instructions and the privileged ones (#GP at CPL 3)
+OE_KERNEL = END_TRAPS | frozenset(("in", "out", "insb", "insw", "insd", "outsb", "outsw", "outsd", "cli", "sti", "clts",
+                                   "lgdt", "lidt", "lldt", "ltr", "lmsw", "invd", "wbinvd", "invlpg", "rdmsr", "wrmsr",
+                                   "swapgs", "sysexit", "sysret", "iret", "iretd", "int1", "icebp",
+                                   # (unit fx7, after unit aud9a: the privileged ones OE_KERNEL missed, and the rest
+                                   # that fault at CPL 3 or outside VMX; mov to or from a control or debug register
+                                   # is oe_kernel's; OE_FORMS refuses all of them, and any other, first)
+                                   "xsetbv", "invpcid", "monitor", "mwait", "umonitor", "umwait", "tpause", "rdpmc",
+                                   "clac", "stac", "invlpga", "rsm", "getsec", "xsaves", "xsaves64", "xrstors",
+                                   "xrstors64", "vmcall", "vmlaunch", "vmresume", "vmxoff", "vmxon", "vmclear",
+                                   "vmptrld", "vmptrst", "vmread", "vmwrite", "vmmcall", "vmrun", "vmload", "vmsave",
+                                   "skinit", "invept", "invvpid", "encls", "enclu", "enclv", "hlt"))
+# (unit fx7, after unit aud9a's N_seg_lfs and N_seg_lgs) the instructions that load a segment register: after one fs:
+# or gs: need not be the TIB (lfs with the flat selector makes fs: flat), so a callee may hold none
+OE_SEG_LOADS = frozenset(("lds", "les", "lfs", "lgs", "lss"))
+# (unit fx7) the instructions whose stack step or transfer an operand-size prefix (0x66) makes 16-bit: since unit fx11
+# by their bytes' kind, XFER_KINDS and STACK_KINDS (OE_STACK_OPS, their names, is gone)
+OE_SEGS = frozenset(("cs", "ds", "es", "fs", "gs", "ss"))
+
+
+def oe_kernel(ins):
+    """(unit fx7) ins enters the kernel or a handler (OE_KERNEL, a move to or from a control or debug register), or
+    loads a segment register (OE_SEG_LOADS, a mov or pop to one)."""
+    m = ins.mnemonic
+    if m in OE_KERNEL or m.split()[-1] in OE_KERNEL or m in OE_SEG_LOADS or kact(K_KERNEL, ins) == "kernel":
+        return True  # (unit fx12: by its dispatch too, FAR_FLOW: a far transfer, xbegin)
+    names = [ins.reg_name(o.reg) for o in ins.operands if o.type == 1]
+    if any(n[:2] in ("cr", "dr") for n in names):
+        return True
+    return (m == "mov" or kact(K_KERNEL, ins) == "pop") and bool(ins.operands) and ins.operands[0].type == 1 and \
+        ins.reg_name(ins.operands[0].reg) in OE_SEGS  # (unit fx11: a pop from the bytes)
+
+
+# (unit fx7, after unit aud9a's audit: AUD9A_OPEN's segment loads, 0x67 on a string instruction, the partial writers
+# maskmovdqu and fxsave, xlatb's implicit read, and the privileged instructions OE_KERNEL missed) OE_FORMS: the one
+# table of the instructions a callee may hold for the analyses that read its code, OWN_ESP's (F4's operand checks and
+# _oe_flow) and NOCAP's (nocap_analyse's Exec): each mnemonic with its operand forms and the prefixes each takes. Every
+# one is an instruction both images' callees use (the forms progress.py's run met in them, 2026-12-30) whose every
+# effect those analyses model: its explicit and implicit register and memory operands, read and written, at their true
+# sizes (oe_regs, OE_IMPLICIT, oe_mem_written; capstone's sizes for these), its flags (ins_flags), and whether it may
+# fault (oe_may_fault). A form: its operands, r1 r2 r4 a general register of that many bytes, m1 m2 m4 m8 m16 a memory
+# operand of that size (32-bit address, no segment override), fs:m4 one through fs:, es:m1 es:m4 a string
+# instruction's [edi], i an immediate, x an xmm register, st an x87 one. Prefixes: the operand-size prefix (0x66) on
+# a form with a 16-bit operand only, fs: (0x64) on a form with fs:m4 only, rep (0xf3) on the rep forms only, and no
+# other (no 0x67, no lock, no other segment, no bnd). Any other instruction, form or prefix is refused (oe_form_why):
+# a missed effect is a refusal, not a hole. OE_TABLE off (DFEQUIV_NO_OE_TABLE=1, --no-oe-table): the check is skipped
+# (for comparisons; OE_KERNEL stays).
+OE_TABLE = [not __import__("os").environ.get("DFEQUIV_NO_OE_TABLE")]
+_ALU2 = "r1,r1 r1,m1 r1,i m1,r1 m1,i r2,r2 r2,m2 r2,i m2,r2 m2,i r4,r4 r4,m4 r4,i m4,r4 m4,i"
+_JCC = " ".join("j" + c for c in ("o", "no", "b", "ae", "e", "ne", "be", "a", "s", "ns", "p", "np", "l", "ge", "le",
+                                  "g"))
+_SETCC = " ".join("set" + c for c in ("o", "no", "b", "ae", "e", "ne", "be", "a", "s", "ns", "p", "np", "l", "ge",
+                                      "le", "g"))
+OE_FORMS_TEXT = f"""
+add sub adc sbb and or xor cmp: {_ALU2}
+test: r1,r1 r1,i m1,r1 m1,i r2,r2 r2,i m2,r2 m2,i r4,r4 r4,i m4,r4 m4,i
+mov: {_ALU2} r4,fs:m4 fs:m4,r4
+inc dec neg not: r1 m1 r2 m2 r4 m4
+shl shr sar: r1,i r1,r1 m1,i m1,r1 r2,i r2,r1 m2,i m2,r1 r4,i r4,r1 m4,i m4,r1
+shld: r4,r4,r1 r4,r4,i
+movzx movsx: r2,r1 r2,m1 r4,r1 r4,m1 r4,r2 r4,m2
+lea: r4,m4
+imul: r4 m4 r4,r4 r4,m4 r4,r4,i r4,m4,i
+mul div idiv: r4 m4
+{_SETCC}: r1
+push: r4 m4 i
+pop: r4
+call: i r4 m4
+jmp: i m4
+{_JCC}: i
+ret: - i
+cdq leave nop: -
+rep movsb: es:m1,m1
+rep movsd: es:m4,m4
+rep stosb stosb: es:m1,r1
+rep stosd: es:m4,r4
+repe cmpsb: m1,es:m1
+fld: m4 m8 st
+fst: m4 m8 st
+fstp: m4 m8 st
+fild fistp: m4 m8
+fadd fsub fsubr fmul fdiv fdivr fcom fcomp: m4 m8 st
+fadd: st,st
+fiadd fisub fimul fidiv: m4
+faddp fsubp fmulp fdivp fdivrp: st
+fxch: st,st
+fnstsw: r2
+f2xm1 fabs fchs fcompp fcos fld1 fldl2e fldln2 fpatan frndint fscale fsin fsqrt fucompp fyl2x: -
+movaps: x,x x,m16 m16,x
+movss: x,m4 m4,x
+movhlps: x,x
+andps orps addps mulps cmpltps cmpnleps: x,x x,m16
+addss sqrtss: x,x x,m4
+shufps: x,x,i
+"""
+OE_FORMS = {}
+for _line in OE_FORMS_TEXT.strip().splitlines():
+    _ms, _fs = _line.split(":", 1)
+    for _m in _ms.replace("rep ", "rep_").replace("repe ", "repe_").split():
+        OE_FORMS.setdefault(_m.replace("_", " "), set()).update("" if f == "-" else f for f in _fs.split())
+OE_FORMS = {m: frozenset(f) for m, f in OE_FORMS.items()}
+
+
+def oe_form(ins):
+    """(unit fx7) ins's form as OE_FORMS writes them (None: an operand of no class there: a segment, control, debug or
+    MMX register, a 16-bit address), and the prefix bytes it has."""
+    out = []
+    for op in ins.operands:
+        if op.type == 1:  # (a register)
+            n = ins.reg_name(op.reg)
+            if n in SUB and n not in ("eip", "ip"):
+                out.append(f"r{SUB[n][1]}")
+            elif n.startswith("xmm"):
+                out.append("x")
+            elif n.startswith("st"):
+                out.append("st")
+            else:
+                return None, ()
+        elif op.type == 2:  # (an immediate)
+            out.append("i")
+        elif op.type == 3:  # (memory)
+            mm = op.mem
+            for r in (mm.base, mm.index):
+                if r and (ins.reg_name(r) not in SUB or SUB[ins.reg_name(r)][1] != 4):
+                    return None, ()  # (a 16-bit address, or one through eip)
+            seg = ins.reg_name(mm.segment) + ":" if mm.segment else ""
+            out.append(f"{seg}m{op.size}")
+        else:
+            return None, ()
+    return ",".join(out), raw_prefixes(ins)  # (unit fx10: its bytes', every one, not capstone's ins.prefix)
+
+
+def oe_form_why(ins):
+    """(unit fx7) None when ins is on OE_FORMS in one of its forms with only the prefixes the form takes, else why
+    not (see OE_FORMS). (Unit fx11) kind_why's first: a name the bytes do not bear out is on no table."""
+    m = ins.mnemonic
+    kw = kind_why(ins)
+    if kw is not None:
+        return kw
+    if kact(K_FORMS, ins) == REFUSE:  # (unit fx12: its dispatch, every kind; none of FAR_FLOW is on the table)
+        return f"`{m} {ins.op_str}`: a {ikind(ins)} instruction, a transfer the analyses do not follow"
+    forms = OE_FORMS.get(m)
+    if forms is None:
+        return f"`{m} {ins.op_str}`: an instruction not on the table of those the analyses model (OE_FORMS)"
+    form, pfx = oe_form(ins)
+    if form is None or form not in forms:
+        return f"`{m} {ins.op_str}`: a form of {m} not on the table (OE_FORMS)"
+    ok = set()
+    fo = form.split(",")
+    if ({"r2", "m2"} & set(fo) and m not in ("fnstsw", "movzx", "movsx")) or (m in ("movzx", "movsx")
+                                                                               and fo[0] == "r2"):
+        ok.add(0x66)  # (its 16-bit operand: capstone's sizes show it; fnstsw ax and a 16-bit source take none)
+    if "fs:m4" in form:
+        ok.add(0x64)
+    if (kact(K_FORMS, ins) == "string" and rep_string(ins)) or m in OE_F3:  # (unit fx11: a rep string from its bytes)
+        ok.add(0xF3)  # (unit fx10: and the F3 of movss, addss and sqrtss, which their opcode needs)
+    bad = [p for p in pfx if p not in ok]
+    if bad:
+        return f"`{m} {ins.op_str}`: a prefix the table does not take ({', '.join(f'{p:#x}' for p in bad)})"
+    if len(set(pfx)) != len(pfx):
+        # (unit fx10, after unit aud13a's AUD13A_REFUSE: the prefixes from the bytes, raw_prefixes, a repeat refused,
+        # as a LOCK or a second REP capstone's ins.prefix does not show; Func refuses them first, prefix_hidden)
+        return f"`{m} {ins.op_str}`: a prefix repeated ({' '.join(f'{p:02x}' for p in pfx)})"
+    return None
+
+
+OE_F3 = frozenset(("movss", "addss", "sqrtss"))  # (unit fx10) OE_FORMS's instructions whose opcode has an F3
+
+
+# (unit fx7, after unit aud9a's point that a fault hands a handler esp, as `int 0x2e` does, N_kernel_esp) FAULT_ESP: a
+# callee none of whose instructions may raise an exception its program's handlers see: after a fault the kernel hands
+# the SEH handlers a CONTEXT holding esp (and every register), code the analyses cannot read. Under the stated
+# assumptions (a memory access does not fault; x87 exceptions are masked, which concerns the callers only: fldcw, fldenv
+# and frstor, which may unmask one, are off OE_FORMS, Exec refuses them, and (unit fx10, after unit aud13a's point that
+# this held with the table on only) oe_may_fault takes them, so no code the check reads unmasks one with the table off
+# either (OE_UNMASK); and, the maintainer's decision 160, no #DB and
+# no #AC, so "no handler is entered at a point other than a call" holds in its broad reading) that leaves the
+# arithmetic ones: div and idiv (#DE), the SSE arithmetic, compares and conversions (SSE exceptions are not assumed
+# masked), and (unit fx8, FAULT_ALIGN) a memory operand that must be aligned (#GP), which "a memory access does not
+# fault" does not cover. On: such a callee is refused; DFEQUIV_NO_FAULT_ESP=1 or --no-fault-esp turn it off (see "A
+# callee's own esp")
+FAULT_ESP = [not __import__("os").environ.get("DFEQUIV_NO_FAULT_ESP")]
+# (unit fx8, after unit aud10a's AUD10A_REFUSE) FAULT_ALIGN: an instruction whose memory operand must be aligned raises
+# #GP when it is not, which "a memory access does not fault" does not cover (Exec's own model of movaps in the function
+# proved, al16, does not assume it away): every legacy SSE instruction with a 16-byte memory operand but the unaligned
+# moves (OE_UNALIGNED: movaps, movapd, movdqa, movntps, andps, xorps, shufps, unpcklps, pshufd and the rest), fxsave and
+# fxrstor (16), xsave and its kin (64), the VEX aligned moves; oe_align_fault. With FAULT_ESP, oe_may_fault takes it (a
+# fault hands the handlers esp). On; DFEQUIV_NO_FAULT_ALIGN=1 or --no-fault-align turn it off, for comparisons
+FAULT_ALIGN = [not __import__("os").environ.get("DFEQUIV_NO_FAULT_ALIGN")]
+# (unit fx13, the maintainer's decision 172, after unit aud16a's G_de_ctx_dead and N_de_handler_esp) FAULT_CTX: at every
+# point that may fault (oe_may_fault's table: #DE, the SSE exceptions, an alignment #GP, and the rest it marks) a handler
+# outside the code read is handed the CONTEXT, every register and the flags: the two sides must agree on every register
+# by name, the flags, the x87 stack and the xmm registers written there (the fault marker's kids, Exec.fault_ctx; the
+# liveness and the flags' take the point as reading them all), and the frame counts as escaped (find_escape, NOCAP's
+# nc_escape). See "Faults handled outside the code read". On; DFEQUIV_NO_FAULT_CTX=1 or --no-fault-ctx turn it off
+FAULT_CTX = [not __import__("os").environ.get("DFEQUIV_NO_FAULT_CTX")]
+OE_UNALIGNED = frozenset(("movups", "movupd", "movdqu", "lddqu"))
+OE_ALIGNED_ANY = frozenset(("fxsave", "fxsave64", "fxrstor", "fxrstor64", "xsave", "xsave64", "xsavec", "xsavec64",
+                            "xsaveopt", "xsaveopt64", "xsaves", "xsaves64", "xrstor", "xrstor64", "xrstors", "xrstors64",
+                            "vmovaps", "vmovapd", "vmovdqa", "vmovdqa32", "vmovdqa64", "vmovntps", "vmovntpd",
+                            "vmovntdq", "vmovntdqa"))
+
+
+def oe_align_fault(ins):
+    """(unit fx8, FAULT_ALIGN) whether ins has a memory operand that must be aligned (#GP otherwise): a 16-byte one of a
+    legacy (not VEX) instruction but OE_UNALIGNED's moves, any of OE_ALIGNED_ANY's (fxsave's, capstone's size 4)."""
+    m = ins.mnemonic
+    mems = [o for o in ins.operands if o.type == 3]
+    if not mems:
+        return False
+    if m in OE_ALIGNED_ANY:
+        return True
+    return not m.startswith("v") and m not in OE_UNALIGNED and any(o.size == 16 for o in mems)
+
+
+# (unit fx9, after unit aud12a's point on oe_may_fault: off the table, an SSE instruction with no xmm register operand
+# was not taken) the ones that may raise with none: the conversions of a memory operand to an MMX or a general register
+# (SSE's invalid and precision exceptions), ldmxcsr (#GP on a reserved MXCSR bit) and the state loads that load MXCSR
+# (fxrstor and xrstor's kin: #GP on a reserved bit, besides their alignment, FAULT_ALIGN's), VEX forms too
+OE_FAULT_NOXMM = frozenset(("cvtps2pi", "cvttps2pi", "cvtpd2pi", "cvttpd2pi", "cvtss2si", "cvttss2si", "cvtsd2si",
+                            "cvttsd2si", "vcvtss2si", "vcvttss2si", "vcvtsd2si", "vcvttsd2si", "ldmxcsr", "vldmxcsr",
+                            "fxrstor", "fxrstor64", "xrstor", "xrstor64", "xrstors", "xrstors64"))
+
+
+# (unit fx10, after unit aud13a's point on FAULT_ESP's x87 masks) the instructions that load the x87 control word from
+# memory, which may unmask an exception a later x87 instruction raises (#MF; fxrstor and xrstor's kin are
+# OE_FAULT_NOXMM's)
+OE_UNMASK = frozenset(("fldcw", "fldenv", "frstor"))
+
+
+def oe_vex(ins):
+    """(unit fx10, after unit aud13a's vcvtss2usi with a memory source) whether ins is VEX-, EVEX- or XOP-encoded: after
+    its legacy prefixes c4 or c5 (VEX) or 62 (EVEX) with a ModRM-like next byte whose top two bits are set (else les,
+    lds or bound in 32-bit code), or 8f with a reg field not 0 (else pop)."""
+    b = bytes(ins.bytes)
+    k = len(raw_prefixes(ins))
+    if k + 1 >= len(b):
+        return False
+    if b[k] in (0xC4, 0xC5, 0x62):
+        return b[k + 1] >> 6 == 3
+    return b[k] == 0x8F and (b[k + 1] >> 3) & 7 != 0
+
+
+def fault_point(f, ins):
+    """(unit fx13, FAULT_CTX, decision 172) whether ins (of Func f) may fault, for the liveness that makes a fault point
+    read every register and flag: oe_may_fault, but a division its block shows cannot fault, div_safe's rule on the
+    block's own instructions: the divisor a 32-bit register the block last set by `mov r, imm`, the constant not 0 (for
+    idiv not -1 either), and edx last set, for div, by `xor edx, edx` or `mov edx, 0`, for idiv by cdq with eax not
+    written after it (Exec's divide clears the same divisions by their values, so it keeps no marker there). The writes
+    are ins_eff's (unit fx14): a call in the block writes every register, so the scan ends there. (Unit fx17,
+    FAULT_KERNEL: an instruction that enters the kernel or a handler, oe_kernel's, too.)"""
+    if not oe_may_fault(ins):
+        return FAULT_KERNEL[0] and fault_kernel(ins)
+    m, ops = ins.mnemonic, ins.operands
+    if m not in ("div", "idiv") or len(ops) != 1 or ops[0].type != _x86().X86_OP_REG:
+        return True
+    r, w, _ = SUB.get(ins.reg_name(ops[0].reg), (None, 0, 0))
+    if w != 4 or r in ("eax", "edx", None):
+        return True
+    blk = getattr(f, "_blk_of", None)
+    if blk is None or blk[0] is not f.blocks:
+        # (unit fx14: keyed by the blocks; a product graph's view, a copy of f with its own blocks, read the cached
+        # map of f's: a stale block, an IndexError or the scan of another block's instructions)
+        blk = f._blk_of = (f.blocks, {k: b for b, ks in enumerate(f.blocks) for k in ks})
+    blk = blk[1]
+    k = f.index.get(ins.address)
+    if k is None or k not in blk:
+        return True
+    dv = ek = None
+    eax_after = False
+    for j in reversed([j for j in f.blocks[blk[k]] if j < k]):
+        i = f.insns[j]
+        # (unit fx14, EFFECTS; aud17a's G_de_call_slots: a call writes every register, xlatb and cmpxchg eax)
+        wr = ins_eff(i).wr
+        io = i.operands
+        if dv is None and r in wr:
+            dv = (io[1].imm & M if i.mnemonic == "mov" and len(io) == 2 and io[0].type == _x86().X86_OP_REG
+                  and io[1].type == _x86().X86_OP_IMM and SUB.get(i.reg_name(io[0].reg), (0, 0))[1] == 4 else "x")
+        if ek is None and "edx" in wr:
+            zero = (i.mnemonic == "xor" and len(io) == 2 and all(o.type == _x86().X86_OP_REG for o in io)
+                    and io[0].reg == io[1].reg) or (i.mnemonic == "mov" and len(io) == 2
+                                                    and io[1].type == _x86().X86_OP_IMM and io[1].imm == 0)
+            ek = "cdq" if i.mnemonic == "cdq" else "zero" if zero and SUB.get(i.reg_name(io[0].reg), (0, 0))[1] == 4 \
+                else "x"
+        if ek is None and "eax" in wr:
+            eax_after = True
+        if dv is not None and ek is not None:
+            break
+    if not isinstance(dv, int) or dv == 0:
+        return True
+    if m == "div":
+        return ek != "zero"
+    return sx(dv, 32) == -1 or ek != "cdq" or eax_after
+
+
+def oe_may_fault(ins):
+    """(unit fx7) whether ins may raise an arithmetic exception a handler sees (FAULT_ESP): div, idiv and aam (#DE), an
+    SSE instruction never_ends does not list (its arithmetic, compares and conversions; maskmovq and maskmovdqu, integer
+    stores, raise none); (unit fx8, FAULT_ALIGN) one whose memory operand must be aligned (#GP: oe_align_fault). The
+    traps, the privileged and the I/O instructions are OE_KERNEL's. (Unit fx9: one with a ymm or zmm register as with an
+    xmm one, and OE_FAULT_NOXMM's, which may raise with no SIMD register operand: cvtps2pi mm0, [m64] and the rest. Unit
+    fx10, after unit aud13a's points, off the table: every VEX-, EVEX- or XOP-encoded instruction (oe_vex: AVX-512's
+    vcvtss2usi eax, [m32] and its kin have no SIMD register operand either), and OE_UNMASK's, which may unmask an x87
+    exception a later instruction raises.)"""
+    m = ins.mnemonic
+    if m in ("div", "idiv", "aam") or m in OE_FAULT_NOXMM or m in OE_UNMASK or oe_vex(ins):
+        return True
+    if FAULT_ALIGN[0] and oe_align_fault(ins):
+        return True
+    return m not in OE_WRITE_EDI and any(o.type == 1 and ins.reg_name(o.reg).startswith(("xmm", "ymm", "zmm"))
+                                         for o in ins.operands) and not never_ends(ins)
+
+
+def oe_table_why(f):
+    """(unit fx7) None when every instruction of the decoded callee f is on OE_FORMS (OE_TABLE) and none may fault
+    (FAULT_ESP), else why not."""
+    for ins in f.insns:
+        why = oe_form_why(ins) if OE_TABLE[0] else None
+        if why is None and FAULT_ESP[0] and oe_may_fault(ins):
+            why = (f"`{ins.mnemonic} {ins.op_str}`: it may fault (#DE, an SSE exception, #GP on a misaligned "
+                   f"operand), and the kernel hands its handlers a CONTEXT with its esp (FAULT_ESP)")
+        if why is not None:
+            return f"{why} at {ins.address:#x}"
+    return None
+
+
+def oe_read_size(ins, op):
+    """(unit fx6) The bytes ins reads at its memory operand op (None: not known), OE_READ_SIZE's where capstone's size
+    is not the extent."""
+    m = ins.mnemonic
+    return OE_READ_SIZE[m] if m in OE_READ_SIZE else op.size
+
+
+class OEMem:
+    """A memory operand capstone does not list ([edi] of maskmovdqu): capstone's mem fields."""
+    def __init__(self, base, disp=0, index=0, scale=1, segment=0):
+        self.base, self.disp, self.index, self.scale, self.segment = base, disp, index, scale, segment
+
+
+def oe_mem_written(ins, MEM):
+    """The memory ins may write (unit fx4's F4), as (mem, bytes) pairs (bytes None: an extent not known), by its
+    mnemonic (OE_READS_MEM0), with the true extents and implicit operands of OE_WRITE_SIZE and OE_WRITE_EDI (unit fx5);
+    the string instructions' [edi] is followed where they are (_oe_flow), not here."""
+    e_ = ins_eff(ins)  # (unit fx14, EFFECTS: its explicit operands' writes, the implicit [edi], from the rows)
+    return [(mm, n) for mm, n, k in e_.mwr if k is not None or ins.mnemonic not in EFF_STACK]  # (not the stack's)
+
+
+def oe_bit_string(mem, reg):
+    """(unit fx5) the bytes bt, bts, btr and btc reach with a register bit offset (a bit string: reg / 8 bytes from the
+    operand, either way), as an operand indexed by that register: at an offset not known."""
+    return OEMem(mem.base, mem.disp, reg, 1, mem.segment)
+
+
+def oe_tib(mem):
+    """(unit fx5) A memory operand in the thread information block (fs:, gs:); ds:, es:, ss: and cs: name the flat
+    space (a `mov dword ss:[esp], K` writes the return address cell as `mov dword [esp], K` does)."""
+    from capstone import x86
+    return mem.segment in (x86.X86_REG_FS, x86.X86_REG_GS)
+
+
+def oe_tib_prefix(ins):
+    """(unit fx9, after its N_tib_lods_fs and N_tib_maskmov_fs) whether ins has an fs: or gs: segment prefix (0x64,
+    0x65): on an instruction whose memory operand is implicit (a string instruction's [esi], maskmovq's and
+    maskmovdqu's [edi]) the operand is in the TIB, which the flow, taking it as flat, would not see."""
+    return bool({0x64, 0x65} & set(raw_prefixes(ins)))  # (unit fx10: from its bytes, every one)
+
+
+def oe_min_depth(f, dep, edep):
+    """(unit fx4's F4) A lower bound on esp's depth below the entry esp before each instruction, where Func.depths()
+    knows none (after `and esp`): from the last known depth, a push, `sub esp, n` and `and esp, -m` (which lowers esp,
+    by 0 to m - 1 bytes) lower esp by at least what they say, a pop and `add esp, n` raise it by exactly that, a call by
+    the bytes its callee pops (not known: no bound), `mov esp, ebp` and `leave` with ebp's depth known restore it; any
+    other write of esp: no bound. At a join the least of the paths' (None if any is None); iterated to its fixed point,
+    with a bound on the rounds (no bound where it is not reached)."""
+    X = f.cs.x86
+    ESP, EBP, REG, IMM = X.X86_REG_ESP, X.X86_REG_EBP, X.X86_OP_REG, X.X86_OP_IMM
+    esp_w = {X.X86_REG_ESP, X.X86_REG_SP, X.X86_REG_SPL}
+    out = [None] * len(f.insns)
+    entry = {0: 0}
+    for _ in range(4 * len(f.blocks) + 20):
+        changed = False
+        for b in f.rpo:
+            if b not in entry:
+                continue
+            d = entry[b]
+            for idx in f.blocks[b]:
+                ins = f.insns[idx]
+                if dep[idx] is not None:
+                    d = dep[idx]
+                out[idx] = d
+                if d is None:
+                    continue
+                m, ops = ins.mnemonic, ins.operands
+                k = kdo(K_OEMIN, ins, f.label)  # (unit fx11: the kinds from the bytes)
+                if k in ("push", "pop") and op16(ins):
+                    # (unit fx13, after unit aud16a: a 16-bit push or pop, esp moved by 2: refused, not taken for 4)
+                    raise Unproven(f"{f.label}: a 16-bit {k} at {ins.address:#x} (esp moved by 2): not modelled")
+                if k == "push":
+                    d += 4
+                elif k == "pop":
+                    d = None if ops[0].type == REG and ops[0].reg == ESP else d - 4
+                elif m in ("sub", "add") and ops[0].type == REG and ops[0].reg == ESP and ops[1].type == IMM:
+                    d += ops[1].imm * (1 if m == "sub" else -1)
+                elif m == "and" and ops[0].type == REG and ops[0].reg == ESP and ops[1].type == IMM \
+                        and ops[1].imm & 0x80000000:
+                    pass  # (a negative mask: esp only goes down)
+                elif k == "call":
+                    t = f.target(ins)
+                    pop = callee_pop(f.image, t) if t is not None else None
+                    d = None if pop is None else d - pop
+                elif k == "leave" or (m == "mov" and ops[0].type == REG and ops[0].reg == ESP and
+                                      ops[1].type == REG and ops[1].reg == EBP):
+                    d = None if edep[idx] is None else edep[idx] - (4 if k == "leave" else 0)
+                elif k == "ret":
+                    pass
+                elif "esp" in ins_eff(ins).wr or k in ESP_UNLISTED:  # (unit fx14, EFFECTS)
+                    d = None
+            for t in f.succ[b]:
+                nd = d if t not in entry else (None if d is None or entry[t] is None else min(d, entry[t]))
+                if t not in entry or nd != entry[t]:
+                    entry[t] = nd
+                    changed = True
+        if not changed:
+            return out
+    return list(dep)  # (no fixed point: only the known depths)
+
+
+# (unit fx4's F5) OWN_ESP's value flow: where the addresses a callee makes from its own esp go. A value is a frozenset of
+# elements (bound, offset, tag): the address esp0 + offset (esp0 this function's entry esp; offset an int, OE_ADD: plus
+# an unknown amount, OE_ANY: any function of it) that must stay below esp0 + bound wherever it leaves the function;
+# tag 0: made from its own esp, n > 0: handed down n levels by its callers (OWN_ESP's given values). The empty set: no
+# such address (a value made without esp; the object model).
+OE_ADD, OE_ANY = "add", "any"
+# (unit fx6, after unit aud7a's N_teb_before_seh) the TIB's own linear address (fs:[0x18]) as a value: an element (bound,
+# OE_ANY, tag) with tag OE_TIB_TAG or more (oe_map and oe_unmap step it as any tag), whose flat loads read the fs:/gs:
+# cells (oe_tibp); OE_TIB_NOSELF the TIB fields that hold no pointer into the TIB (the SEH chain, the stack's base and
+# limit, the client ids, the TLS array's address, the PEB's, the last error); any other one loaded gives it
+OE_TIB_TAG = 1 << 16
+OE_TIBP = frozenset({(1 << 30, 0, OE_TIB_TAG)})  # (its offset from the TIB's base; oe_map and oe_unmap keep it)
+OE_TIBP_ANY = frozenset({(1 << 30, "any", OE_TIB_TAG)})
+OE_TIB_NOSELF = frozenset((0x0, 0x4, 0x8, 0x20, 0x24, 0x2c, 0x30, 0x34))
+COOKIE_FLOW = [not __import__("os").environ.get("DFEQUIV_NO_COOKIE_FLOW")]  # (unit fx6: see _oe_flow's cookie)
+# (unit fx7, after unit aud9a's N_cookie_join and N_cookie_callee_clears) COOKIE_EXACT: the /GS epilogue's xor gives the
+# secret back only where its register must hold exactly the prologue's value at the same depth (a must fact in kc:
+# ("ck", r) and ("ckc", offset) for a register and a cell holding it, killed by any write of either), any function of
+# esp elsewhere: monotone, and sound whatever the check function does on a mismatch. DFEQUIV_NO_COOKIE_EXACT=1 or
+# --no-cookie-exact: unit fx6's rule (the secret wherever the register may hold an address), for comparisons
+COOKIE_EXACT = [not __import__("os").environ.get("DFEQUIV_NO_COOKIE_EXACT")]
+# (unit fx6, after unit aud7a's AUD7A_ASSUMED N_teb_const_seh and N_teb_stack_base) TIB_STRICT: with it, a flat load
+# while an fs: cell holds an address of a frame may read it (the TIB reached through an address from anywhere), and a
+# TIB field it has not stored that may hold a stack address (fs:[0]'s record at its entry, the stack's base and limit,
+# any field not in OE_TIB_NOSTACK) gives OE_UP, an address of its callers' frames at an offset not known, which is
+# frame-derived for the function proved (own_esp_dead, NOCAP's nc_call); on since it was measured free (2026-12-30, as
+# the orders gave it: on if free); DFEQUIV_NO_TIB_STRICT=1 or --no-tib-strict turn it off (for comparisons; see "A
+# callee's own esp")
+TIB_STRICT = [not __import__("os").environ.get("DFEQUIV_NO_TIB_STRICT")]
+# (unit fx8, after unit aud10a's N_tib_self_stale, N_tib_self_stale_store and N_tib_self_given) TIB_GIVEN: the fs: cells
+# across a call both ways. A caller hands its callee every fs: cell its flow has, a clean one too (the callee's ret may
+# leave there only what it was given), a callee's summary gives back every fs: cell its exits have with what it may
+# hold there (oe_summary's sixth), which its caller's flow takes at the call or the tail jump, and a tail jump's exit is
+# checked as a ret's (N_tib_tail_leaves); a function the function proved calls may leave no store at fs:[0x18] or at
+# a displacement not known (N_tib_self_sibling): the function proved's other callees, given nothing, take fs:[0x18]
+# for the TIB's address on every path. On; DFEQUIV_NO_TIB_GIVEN=1 or --no-tib-given turn it off, for comparisons
+TIB_GIVEN = [not __import__("os").environ.get("DFEQUIV_NO_TIB_GIVEN")]
+# (unit fx9, after unit aud12a's N_tib_up_left, N_tib_rec_left and N_tib_overlap_left) TIB_EXACT: the value a TIB field
+# held at a function's entry, where it has not stored, is an element of its own, at the offset ("fs", x) (oe_fs), the
+# value, not its kind: tib_left lets only that element pass where the function was given nothing, so a callee may leave
+# a field it did not store only as it found it, not another address of the same kind (fs:[4] - 0x58, the record minus
+# 0x58, a partial store's mix, another field's value). Arithmetic on it gives the kind (oe_shift by a constant not 0:
+# OE_ANY; oe_kind: OE_ADD or OE_ANY), and so does a read of the field after a store that may have covered it in part
+# (tib_at, tib_write). On; DFEQUIV_NO_TIB_EXACT=1
+# or --no-tib-exact turn it off (the kinds, OE_UP and OE_TIBP_ANY, as before unit fx9), for comparisons
+TIB_EXACT = [not __import__("os").environ.get("DFEQUIV_NO_TIB_EXACT")]
+# (unit fx9, after unit aud12a's N_tib_self_flat and its four neighbours) TIB_SELF: a load of fs:[0x18] is the TIB's
+# address, but not "on every path" (unit fx7's must): a flat store whose target the flow cannot place (through a clean
+# pointer: the function proved's, a sibling callee's, its own) may have changed the field, so a store through the
+# address read from it may go elsewhere (weak: what it reaches keeps its old value as well, and it may store no
+# address). Under the maintainer's decision 162 no such store reaches the TIB (a clean pointer is not made from fs:);
+# this does not rest on it. On; DFEQUIV_NO_TIB_SELF=1 or --no-tib-self give unit fx7's must, for comparisons
+TIB_SELF = [not __import__("os").environ.get("DFEQUIV_NO_TIB_SELF")]
+OE_UP_TAG = 1 << 15
+OE_UP = frozenset({(1 << 30, "any", OE_UP_TAG)})
+OE_TIB_NOSTACK = frozenset((0x18, 0x20, 0x24, 0x2c, 0x30, 0x34))
+
+
+def oe_up(t):
+    """(unit fx6) whether an element's tag marks OE_UP (TIB_STRICT), stepped by any number of levels."""
+    return OE_UP_TAG <= t < OE_TIB_TAG
+
+
+def oe_tib_absent(x, w=4):
+    """(unit fx6) what a load of w bytes at fs:[x] (None: not known) reads where the function has not stored: no address
+    of its frames, but the TIB's own (fs:[0x18], any field OE_TIB_NOSELF does not list) and with TIB_STRICT one of its
+    callers' frames (any field OE_TIB_NOSTACK does not list). (Unit fx9, TIB_EXACT: a field's whole value, 4 bytes at a
+    multiple of 4, is the value it held, an element of its own at the offset oe_fs(x), of the kinds above, not the kinds:
+    fs:[0x18]'s, OE_TIBP, the TIB's address at offset 0, was one already.)"""
+    out = frozenset()
+    if x is None or not (x in OE_TIB_NOSELF and w == 4):
+        out = OE_TIBP if (x == 0x18 and w == 4) else OE_TIBP_ANY
+    if TIB_STRICT[0] and (x is None or not (x in OE_TIB_NOSTACK and w == 4)):
+        out = out | OE_UP
+    if TIB_EXACT[0] and x is not None and w == 4 and x % 4 == 0 and x != 0x18:
+        out = frozenset((b, oe_fs(x) if o == OE_ANY else o, t) for b, o, t in out)
+    return out
+
+
+def oe_fs(x):
+    """(unit fx9, TIB_EXACT) the offset of the element that is the value the TIB field at fs:[x] held at the function's
+    entry (with OE_UP's tag, an address of its callers' frames, or OE_TIBP's, a pointer into the TIB, or both): an
+    offset not known wherever an offset is read (not an int: the cells, oe_in_frame, a store through it), which no
+    arithmetic keeps: oe_shift by a constant not 0 gives OE_ANY, any other arithmetic oe_kind's OE_ADD or OE_ANY,
+    both the kind. (Unit fx10, after unit aud13a's point that this was false for seen(): an OE_UP element, at oe_fs's
+    offset, OE_ADD or OE_ANY, is checked as at an offset not known: a store through it is refused, oe_in_frame is
+    False, only oe_fs(x) itself passes tib_left at fs:[x]. A read through it is load_at's, every read's (a string
+    instruction's too, since unit fx10): the cells of its callers' frames, OE_UP, and its own frame's at an offset not
+    known; at OE_ANY itself too, N_table_launder's rule, at OE_ADD not: an address in its callers' frames reads
+    their cells. Such a read reaches its callers' frames through the SEH chain: outside "a callee reads and writes
+    only its own stack arguments" (tools/relocsafe.py's written assumption, which own_esp_check takes, "A callee's own
+    esp"), as a read of them through its own esp above its arguments is; TIB_STRICT's rule checks the SEH chain's
+    anyway, free in the count: N_tib_up_load, N_tib_up_rep, N_tib_up_add_rep and N_tib_up_rep_ret.)"""
+    return ("fs", x)
+
+
+def oe_is_fs(o):
+    """(unit fx9) whether the offset o is one of oe_fs's."""
+    return isinstance(o, tuple) and len(o) == 2 and o[0] == "fs"
+
+
+def oe_framey(v):
+    """(unit fx6) whether v may be an address of a frame for the function proved: one a callee made from its own esp
+    (tag 0), the TIB's (oe_tibp), with TIB_STRICT one of its callers' frames read from the TIB (OE_UP)."""
+    return any(t == 0 or t >= OE_TIB_TAG or (TIB_STRICT[0] and oe_up(t)) for _, _, t in v)
+OE_FRAME0 = [not __import__("os").environ.get("DFEQUIV_NO_FRAME0")]  # (unit fx6: "never 0" only in the frame)
+
+
+def oe_tibp(v):
+    """(unit fx6) whether v may be the TIB's linear address (or an address made from it)."""
+    return any(t >= OE_TIB_TAG for _, _, t in v)
+
+
+def oe_in_frame(v, lo):
+    """(unit fx6, after unit aud7a's point on "a frame address is never 0") every element of v an address inside a frame:
+    its own at an offset in [lo, bound) (lo: the lowest esp it reaches), a handed-down one in [4, bound), its callers'
+    frames above its argument cells; such an address is a mapped stack cell, never 0."""
+    return bool(v) and all(isinstance(o, int) and o < b and (o >= (lo if t == 0 else 4)) and t < OE_TIB_TAG
+                           for b, o, t in v)
+
+
+OE_FLOW = [not __import__("os").environ.get("DFEQUIV_NO_OE_FLOW")]
+OE_GPR = ("eax", "ecx", "edx", "ebx", "esi", "edi", "ebp")
+OE_RV = OE_GPR  # (unit fx5) the registers a callee's summary carries back to its caller (until fx5 eax, ecx, edx)
+OE_ALU = frozenset(("and", "or", "xor", "imul", "mul", "neg", "not", "shl", "sal", "shr", "sar", "rol", "ror", "rcl",
+                    "rcr", "bswap", "shld", "shrd", "adc", "sbb", "movzx", "movsx", "cdq", "cwde", "cbw", "cwd", "bsf",
+                    "bsr", "div", "idiv"))
+# (unit fx5, after unit aud6a's N_mul_flags and N_known_count_subreg) general registers an instruction reads or writes
+# that neither its operand list nor capstone's regs_access shows (none for xlatb, aad and the BCD adjustments; lahf's
+# ah is a part of eax; cmpxchg's eax): (read, written, written only in part)
+OE_IMPLICIT = {
+    **{m: (("eax",), (), ("eax",)) for m in ("aad", "aam", "daa", "das", "aaa", "aas", "lahf", "salc", "cbw")},
+    "xlatb": (("eax", "ebx"), (), ("eax",)), "sahf": (("eax",), (), ()),
+    "cmpxchg": (("eax",), ("eax",), ()), "cmpxchg8b": (("eax", "ebx", "ecx", "edx"), ("eax", "edx"), ()),
+    "cpuid": (("eax", "ecx"), ("eax", "ebx", "ecx", "edx"), ()), "rdtsc": ((), ("eax", "edx"), ()),
+    "enter": (("ebp",), ("ebp",), ()), "cdq": (("eax",), ("edx",), ()), "cwde": (("eax",), ("eax",), ()),
+    "cwd": (("eax", "edx"), (), ("edx",)),
+}
+
+
+def oe_regs(ins):
+    """(unit fx5) (the general registers ins reads, the ones it writes whole, the ones it writes only in part: their
+    other bytes kept, or maybe written), as 32-bit names without esp: ins_eff's (unit fx14), each register operand also
+    taken as read."""
+    e_ = ins_eff(ins)  # (unit fx14, EFFECTS: the rows, OE_IMPLICIT's completed; Unproven for one with no row)
+    rd_, wr_ = set(e_.rd), set(e_.full)
+    part = set(e_.wr) - wr_
+    for op in ins.operands:
+        if op.type == 1:  # (a register: each taken as read)
+            e = SUB.get(ins.reg_name(op.reg))
+            if e:
+                rd_.add(e[0])
+    for x in (rd_, wr_, part):
+        x.discard(None)
+        x.discard("esp")
+    return rd_, wr_, part
+
+
+# (unit fx14, after unit aud17a's AUD17A_ACCESS: G_seh_fistp, `fistp dword ptr fs:[0]`, which capstone reports a read, and
+# G_seh_xlat, xlatb, for which capstone's regs_access lists no write; fault_point's div_safe scan, whose regs_access
+# lists no write for a call) EFFECTS: one function gives every instruction's effects from its bytes' mnemonic and these
+# rows (the SDM, vol. 2), never from capstone's operand access or regs_access: each explicit operand's access by its
+# position (r read, w written and not read, x read and written, c read and maybe written: cmovcc, bsf, bsr; a address
+# only: lea, prefetch, a long nop), the implicit registers (read, written whole, written in part) and the implicit
+# memory. An instruction with no row is refused (ins_eff raises Unproven) by every decision that asks it.
+EFF_OPS = {}
+for _ms, _pat in (
+        # general
+        ("mov movzx movsx movd movq movss movsd movaps movups movapd movupd movdqa movdqu movntps movntpd movntdq movnti "
+         "movntq movmskps movmskpd pmovmskb pextrw cvttss2si cvtss2si cvtsd2si cvttsd2si cvtps2pi cvttps2pi cvtpd2pi "
+         "cvttpd2pi cvtdq2pd cvtdq2ps cvtps2pd cvtpd2ps cvtps2dq cvttps2dq cvtpd2dq cvttpd2dq pshufd pshuflw pshufhw "
+         "pshufw lddqu rcpps rsqrtps sqrtps sqrtpd", "w r r"),
+        ("lea", "w a"), ("prefetchnta prefetcht0 prefetcht1 prefetcht2 prefetchw nop", "a a a"),
+        ("add sub and or xor adc sbb shl sal shr sar rol ror rcl rcr bts btr btc shld shrd pinsrw", "x r r"),
+        ("inc dec neg not bswap", "x"),
+        ("cmp test bt push comiss ucomiss comisd ucomisd jmp call ptest", "r r"),
+        ("xchg xadd", "x x"),
+        ("cmpxchg", "x r"), ("cmpxchg8b", "x"),
+        ("bsf bsr", "c r"),
+        ("pop", "w"),
+        ("ret retn", "r"),
+        ("mul div idiv imul", "r"),
+        # SSE and MMX: the destination read too (a merge, or an operation of both)
+        ("addss subss mulss divss minss maxss sqrtss rcpss rsqrtss addps subps mulps divps minps maxps andps andnps "
+         "orps xorps addsd subsd mulsd divsd minsd maxsd sqrtsd addpd subpd mulpd divpd minpd maxpd andpd andnpd orpd "
+         "xorpd shufps shufpd unpcklps unpckhps unpcklpd unpckhpd movlps movhps movlpd movhpd movhlps movlhps cvtsi2ss "
+         "cvtsi2sd cvtss2sd cvtsd2ss cvtpi2ps cvtpi2pd pxor pand pandn por paddb paddw paddd paddq psubb psubw psubd "
+         "psubq paddsb paddsw paddusb paddusw psubsb psubsw psubusb psubusw pmullw pmulhw pmulhuw pmuludq pmaddwd "
+         "pmaxsw pminsw pmaxub pminub pavgb pavgw psadbw pcmpeqb pcmpeqw pcmpeqd pcmpgtb pcmpgtw pcmpgtd psllw pslld "
+         "psllq psrlw psrld psrlq psraw psrad pslldq psrldq punpcklbw punpcklwd punpckldq punpcklqdq punpckhbw "
+         "punpckhwd punpckhdq punpckhqdq packsswb packssdw packuswb", "x r r"),
+        ("stmxcsr", "w"), ("ldmxcsr", "r"),
+        # x87: the memory operand (a register operand is an x87 register, no general register)
+        ("fld fild fbld fadd fsub fsubr fmul fdiv fdivr fiadd fisub fisubr fimul fidiv fidivr fcom fcomp ficom ficomp "
+         "fucom fucomp fcomi fcomip fucomi fucomip fldcw fldenv frstor fxrstor faddp fsubp fsubrp fmulp fdivp fdivrp "
+         "fxch ffree fcmovb fcmove fcmovbe fcmovu fcmovnb fcmovne fcmovnbe fcmovnu", "r r"),
+        ("fst fstp fist fistp fisttp fbstp fnstsw fstsw fnstcw fstcw fnstenv fstenv fnsave fsave fxsave", "w"),
+        ("fcompp fucompp ftst fxam fchs fabs fsqrt fsin fcos fsincos fptan fpatan fyl2x fyl2xp1 f2xm1 fscale fprem "
+         "fprem1 frndint fxtract fld1 fldz fldpi fldl2e fldl2t fldlg2 fldln2 fincstp fdecstp fninit finit fnclex fclex "
+         "wait fwait fnop emms leave ret enter cdq cwde cbw cwd xlatb lahf sahf salc aaa aas daa das aam aad cpuid "
+         "rdtsc std cld stc clc cmc pushfd popfd pushal popal int3 hlt ud2", ""),
+):
+    for _m in _ms.split():
+        EFF_OPS[_m] = _pat
+for _cc in ("o", "no", "b", "ae", "e", "ne", "be", "a", "s", "ns", "p", "np", "l", "ge", "le", "g"):
+    EFF_OPS["set" + _cc] = "w"
+    EFF_OPS["cmov" + _cc] = "c r"
+    EFF_OPS["j" + _cc] = "r"
+for _m in ("jecxz", "loop", "loope", "loopne"):
+    EFF_OPS[_m] = "r"
+for _m in ("eq", "lt", "le", "unord", "neq", "nlt", "nle", "ord"):
+    for _t in ("ps", "ss", "pd", "sd"):
+        EFF_OPS["cmp" + _m + _t] = "x r"
+for _m in ("cmpps", "cmpss", "cmppd"):
+    EFF_OPS[_m] = "x r r"
+# implicit general registers: (read, written whole, written in part or maybe); esp's moves are the stack's below.
+# OWN_ESP's OE_IMPLICIT is the source, completed against the SDM: lahf and salc read nothing, cmpxchg and cmpxchg8b
+# write eax (edx) only when the compare fails, cwd reads ax only, and the rows OE_IMPLICIT did not need
+EFF_IMPL = dict(OE_IMPLICIT)
+EFF_IMPL.update({
+    "lahf": ((), (), ("eax",)), "salc": ((), (), ("eax",)),
+    "cmpxchg": (("eax",), (), ("eax",)), "cmpxchg8b": (("eax", "ebx", "ecx", "edx"), (), ("eax", "edx")),
+    "cwd": (("eax",), (), ("edx",)),
+    "mul": (("eax",), (), ("eax", "edx")), "div": (("eax", "edx"), (), ("eax", "edx")),
+    "idiv": (("eax", "edx"), (), ("eax", "edx")), "imul": (("eax",), (), ("eax", "edx")),  # (imul: its one-operand form)
+    "fnstsw": ((), (), ("eax",)), "fstsw": ((), (), ("eax",)),  # (`fnstsw ax`: the register operand, when there is one)
+    "pushal": (("eax", "ecx", "edx", "ebx", "esi", "edi", "ebp"), (), ()),
+    "popal": ((), ("eax", "ecx", "edx", "ebx", "esi", "edi", "ebp"), ()),
+    "leave": (("ebp",), ("ebp",), ()), "enter": (("ebp",), ("ebp",), ()),
+    "maskmovq": (("edi",), (), ()), "maskmovdqu": (("edi",), (), ()),
+    "loop": (("ecx",), ("ecx",), ()), "loope": (("ecx",), ("ecx",), ()), "loopne": (("ecx",), ("ecx",), ()),
+    "jecxz": (("ecx",), (), ()),
+})
+EFF_OPS.update({"maskmovq": "r r", "maskmovdqu": "r r"})
+# (the far transfers, the traps, in and out: K_EFF refuses them by kind first; their rows are read only with its table
+# neutralised, P_kind_dispatch's control)
+EFF_OPS.update({m: "r r" for m in ("retf", "lcall", "ljmp", "xbegin", "int", "in", "out")})
+EFF_OPS.update({m: "" for m in ("iretd", "iret", "int1", "into", "syscall", "sysenter", "sysexit", "sysret")})
+# (cli and sti: no general register, no status flag; a #GP at CPL 3, which ins_may_end and callee_returns answer for,
+# each on its own: dfequiv_audit_test's S2 mutant)
+EFF_OPS.update({m: "" for m in ("cli", "sti")})
+# the stack instructions: esp read and written, and the memory at esp they read or write (bytes)
+EFF_STACK = {"push": ("w", 4), "pop": ("r", 4), "call": ("w", 4), "ret": ("r", 4), "retn": ("r", 4),
+             "pushfd": ("w", 4), "popfd": ("r", 4), "pushal": ("w", 32), "popal": ("r", 32), "enter": ("w", 4),
+             "leave": ("r", 4)}
+# the string instructions (by the last word of the name): (registers read, written, memory read at, written at)
+EFF_STRING = {"movs": (("esi", "edi"), ("esi", "edi"), ("esi",), ("edi",)),
+              "stos": (("eax", "edi"), ("edi",), (), ("edi",)), "lods": (("esi",), ("esi",), ("esi",), ()),
+              "cmps": (("esi", "edi"), ("esi", "edi"), ("esi", "edi"), ()), "scas": (("eax", "edi"), ("edi",), ("edi",), ())}
+# (written in part: lods's eax, a byte or word load; ins and outs are refused, no row)
+
+
+class Eff:
+    """ins_eff's answer: rd (the general registers, 32-bit names, esp included, it may read; rb: the bytes of each it may
+    read, 0 the low), wr (may write, any part),
+    full (surely writes whole: a kill), part (may write only in part, or maybe: its other bytes kept, so read too), mrd
+    and mwr ((mem, bytes, k) it may read and write; mem a capstone memory operand, the operand ops[k], or an implicit one,
+    an OEMem, k None; bytes None: not known), fr, fd and fw (the status flags, FL_*, it reads, surely defines and may
+    write: ins_flags's, and every flag for an instruction that may write any but inc, dec, the rotates and clc, stc,
+    cmc), fk (the flags it surely writes, defined or left undefined: a kill; none for an instruction not known), call (a call: every register may be written, none surely, esp's move aside; its flags are none read and all
+    written; what its callee's code shows, call_inputs, saved_kept, flags_read_mask, is the caller's question)."""
+    __slots__ = ("rd", "rb", "wr", "full", "part", "mrd", "mwr", "fr", "fd", "fw", "fk", "call")
+
+
+def ins_eff(ins):
+    """(unit fx14, EFFECTS) the effects of ins (Eff) from its mnemonic and the rows above, never capstone's operand
+    access or regs_access; Unproven for an instruction with no row. A call may write every general register, none
+    surely but esp (its callee's code may show fewer: the caller's analyses ask it, call_inputs, saved_kept); the
+    segment override, the operand size and the address size are the caller's (raw_prefixes, op16). bt, bts, btr and
+    btc with a register bit offset reach memory at an offset not known (oe_bit_string)."""
+    hit = getattr(ins, "_fx14_eff", None)
+    if hit is not None:
+        return hit
+    from capstone import x86
+    m = ins.mnemonic
+    words = m.split()
+    base = words[-1]
+    ops = ins.operands
+    e = Eff()
+    rd, wr, full, part, mrd, mwr = set(), set(), set(), set(), [], []
+    rbx = {}  # (the bytes read of the registers read as register operands; any other read reads all four)
+    kind = kdo(K_EFF, ins, "EFFECTS")  # (a far transfer, a trap, in and out: no row)
+    if kind == "string":
+        st = next((v for k, v in EFF_STRING.items() if base.startswith(k)), None)
+        if st is None:
+            raise Unproven(f"`{m} {ins.op_str}` at {ins.address:#x}: no effects row (EFFECTS)")
+        w = {"b": 1, "w": 2, "d": 4}.get(base[-1])
+        rd |= set(st[0])
+        wr |= set(st[1])
+        full |= set(st[1])
+        if base.startswith("lods"):
+            (full if w == 4 else part).add("eax")
+            wr.add("eax")
+        n = None if len(words) > 1 or rep_string(ins) else w  # (a rep: ecx times, not known)
+        if len(words) > 1 or rep_string(ins):
+            rd.add("ecx")
+            wr.add("ecx")
+            full.add("ecx")
+        mrd += [(OEMem(getattr(x86, "X86_REG_" + r.upper())), n, None) for r in st[2]]
+        mwr += [(OEMem(getattr(x86, "X86_REG_" + r.upper())), n, None) for r in st[3]]
+    else:
+        if len(words) > 1 or m not in EFF_OPS:
+            raise Unproven(f"`{m} {ins.op_str}` at {ins.address:#x}: no effects row (EFFECTS)")
+        pat = EFF_OPS[m].split()
+        if m == "imul" and len(ops) > 1:
+            pat = ["x", "r"] if len(ops) == 2 else ["w", "r", "r"]
+        for k, op in enumerate(ops):
+            a = pat[k] if k < len(pat) else "r"
+            if op.type == x86.X86_OP_REG:
+                s = SUB.get(ins.reg_name(op.reg))
+                if s is None:
+                    continue  # (an x87, xmm, mm or segment register: no general register)
+                if a in ("r", "x", "c"):
+                    rd.add(s[0])
+                    rbx.setdefault(s[0], set()).update(range(s[2] // 8, s[2] // 8 + s[1]))
+                if a in ("w", "x", "c"):
+                    wr.add(s[0])
+                    (full if a != "c" and s[1] == 4 else part).add(s[0])
+            elif op.type == x86.X86_OP_MEM:
+                for r in (op.mem.base, op.mem.index):
+                    if r:
+                        s = SUB.get(ins.reg_name(r))
+                        if s is not None:
+                            rd.add(s[0])
+                            rbx.setdefault(s[0], set()).update(range(4))
+                mem = op.mem
+                if m in ("bt", "bts", "btr", "btc") and len(ops) == 2 and ops[1].type == x86.X86_OP_REG:
+                    mem = oe_bit_string(op.mem, ops[1].reg)  # (a bit string: reg / 8 bytes from the operand)
+                if a in ("r", "x", "c"):
+                    mrd.append((mem, OE_READ_SIZE.get(m, op.size) if m in OE_READ_SIZE else op.size, k))
+                if a in ("w", "x", "c"):
+                    mwr.append((mem, OE_WRITE_SIZE.get(m, op.size) if m in OE_WRITE_SIZE else op.size, k))
+        if m in ("xor", "sub", "sbb", "pxor", "xorps", "xorpd") and len(ops) == 2 and ops[0].type == x86.X86_OP_REG \
+                and ops[1].type == x86.X86_OP_REG and ops[0].reg == ops[1].reg and m != "sbb":
+            s = SUB.get(ins.reg_name(ops[0].reg))
+            if s is not None and s[1] == 4:
+                rd.discard(s[0])  # (`xor r, r`: a constant, no read)
+        imp = EFF_IMPL.get(m)
+        if m in ("mul", "imul", "div", "idiv") and len(ops) == 1:
+            # (by the operand's size: r/m8 ax (div: ax read, al and ah written), r/m16 dx:ax, r/m32 edx:eax whole)
+            z = ops[0].size
+            imp = ((("eax",) if z == 1 or m in ("mul", "imul") else ("eax", "edx")),
+                   (("eax", "edx") if z == 4 else ()), (() if z == 4 else ("eax",) if z == 1 else ("eax", "edx")))
+        if imp is not None and not (m == "imul" and len(ops) > 1) and not (m in ("fnstsw", "fstsw") and (
+                not ops or ops[0].type != x86.X86_OP_REG)):
+            rd |= set(imp[0])
+            wr |= set(imp[1]) | set(imp[2])
+            full |= set(imp[1])
+            part |= set(imp[2]) - set(imp[1])
+        if m in OE_WRITE_EDI:
+            mwr.append((OEMem(x86.X86_REG_EDI), OE_WRITE_EDI[m], None))
+        if m == "xlatb":
+            mrd.append((OEMem(x86.X86_REG_EBX, 0, x86.X86_REG_AL), 1, None))
+        if m in EFF_STACK:
+            d, n = EFF_STACK[m]
+            rd.add("esp")
+            wr.add("esp")
+            full.add("esp")
+            (mwr if d == "w" else mrd).append((OEMem(x86.X86_REG_ESP, -n if d == "w" else 0), n, None))
+            if m == "leave":
+                mrd[-1] = (OEMem(x86.X86_REG_EBP), 4, None)
+            if m == "call":
+                wr |= {"eax", "ecx", "edx", "ebx", "esi", "edi", "ebp"}
+                part |= {"eax", "ecx", "edx", "ebx", "esi", "edi", "ebp"}
+    e.rd, e.wr, e.full = frozenset(rd - {None}), frozenset(wr - {None}), frozenset(full - {None})
+    e.part = frozenset(part - full - {None})
+    e.rb = {r: frozenset(rbx[r]) if r in rbx and (r not in _eff_implicit_reads(m, kind, words)) else frozenset(range(4))
+            for r in e.rd}
+    e.mrd, e.mwr, e.call = tuple(mrd), tuple(mwr), m == "call"
+    if e.call:
+        e.fr, e.fd, e.fw, e.fk = 0, 0, FL_ALL, 0
+    else:
+        e.fr, e.fd = ins_flags(ins)
+        e.fw = _eff_flags_may(ins, e.fd)
+        known = e.fd or m in ("div", "idiv", "daa", "das", "aaa", "aas", "aam", "aad")
+        e.fk = e.fw if known and not ins_may_keep_flags(ins) else e.fd
+    ins._fx14_eff = e  # (kept on the instruction: its bytes decide it)
+    return e
+
+
+def _eff_implicit_reads(m, kind, words):
+    """(unit fx14) the registers ins_eff's rows read implicitly (all four bytes): EFF_IMPL's, the stack's esp, a string
+    instruction's and a rep's."""
+    out = set(EFF_IMPL.get(m, ((),))[0])
+    if m in EFF_STACK:
+        out.add("esp")
+    if kind == "string":
+        st = next((v for k, v in EFF_STRING.items() if words[-1].startswith(k)), None)
+        out |= set(st[0]) if st else set()
+        out.add("ecx")
+    return out
+
+
+# (unit fx14) the instructions that write no status flag (ins_eff's fw), beyond the ones ins_flags reads and defines none
+# for by FL_NONE_RE and x87 (fcomi and its kin define ZF, PF and CF): the conditional ones, and these
+EFF_NO_FLAGS = frozenset(("salc", "into", "lahf", "pushf", "pushfd", "int3", "hlt", "ud2", "loop", "loope", "loopne",
+                          "jecxz", "xlatb", "pushal", "popal", "bswap"))
+
+
+def _eff_flags_may(ins, fd):
+    """(unit fx14) the status flags ins may write: every flag where it may write any (the SDM's undefined ones
+    included), inc and dec all but CF, the rotates CF and OF, clc, stc and cmc CF; none for a conditional instruction,
+    a move, x87 but fcomi and its kin, and EFF_NO_FLAGS."""
+    m = ins.mnemonic
+    if m in ("inc", "dec"):
+        return FL_ALL & ~FL_C
+    if m in ("rol", "ror", "rcl", "rcr"):
+        return FL_C | FL_O
+    if m in ("clc", "stc", "cmc"):
+        return FL_C
+    if fd:
+        return FL_ALL
+    if m in EFF_NO_FLAGS or m in FL_NONE_MORE or m.startswith(("set", "cmov", "fcmov", "j")):
+        return 0
+    if m.startswith("f") and m not in ("fcomi", "fcomip", "fucomi", "fucomip", "fcompi", "fucompi"):
+        return 0
+    if FL_NONE_RE.match(m):
+        return 0
+    return FL_ALL
+
+
+def oe_flags_may(ins, fdf):
+    """(unit fx5, after unit aud6a's N_mul_flags) the status flags ins may write: every flag of one that writes any
+    (capstone's eflags), the ones the SDM leaves undefined and the ones a count of 0 keeps (a shift by a register, a
+    rep compare) too, as unit fx2 has undefined flags in the flags model; inc and dec keep CF, a rotate writes CF and
+    OF only. _oe_flow makes them all a function of the instruction's operands, explicit and implicit."""
+    return ins_eff(ins).fw | fdf  # (unit fx14, EFFECTS: from the tables, no longer capstone's eflags)
+
+
+def oe_join(a, b):
+    out = a | b
+    ints = {}
+    for e in out:
+        if isinstance(e[1], int):
+            ints.setdefault((e[0], e[2]), []).append(e)
+    for (bd, tg), es in ints.items():
+        if len(es) > 8:  # (a loop stepping a pointer: widened)
+            out = (out - frozenset(es)) | {(bd, OE_ADD, tg)}
+    return frozenset(out)
+
+
+def oe_wrap(o):
+    """(unit fx7, after unit aud9a's N_offset_wrap) an offset from esp0 as the residue an address is, mod 2^32, from
+    -2^31 up: `sub eax, 0xfffffffc` (capstone's immediate 4294967292) adds 4."""
+    return ((o + (1 << 31)) & 0xffffffff) - (1 << 31)
+
+
+def oe_shift(v, c):
+    # (unit fx9, TIB_EXACT: a field's value plus a constant is no longer that value, but an address of its kind)
+    return frozenset((b, oe_wrap(o + c) if isinstance(o, int) else (OE_ANY if (c and oe_is_fs(o)) else o), t)
+                     for b, o, t in v)
+
+
+def oe_kind(v, kind):
+    return frozenset((b, kind if (kind == OE_ANY or o != OE_ANY) else OE_ANY, t) for b, o, t in v)
+
+
+def oe_map(v, d):
+    """Into a callee called at depth d (its esp0 is this one's - d - 4; d -4: a tail-called target): one level down
+    (the TIB's address, oe_tibp, keeps its offset from the TIB)."""
+    return frozenset((b, o, t + 1) if t >= OE_TIB_TAG else
+                     (b + d + 4, oe_wrap(o + d + 4) if isinstance(o, int) else o, t + 1) for b, o, t in v)
+
+
+def oe_unmap(v, d, top):
+    """A callee's value back in its caller's terms, the caller's bound top: tag 0, the callee's own (an address of
+    its dead frame), is an address made from the caller's esp too, so the caller's flow goes on following it. (Unit
+    fx7, after unit aud9a's N_teb_stack_base_nested and N_teb_from_callee_nested: OE_UP's and OE_TIBP's tags step up
+    no lower than their own, OE_UP_TAG and OE_TIB_TAG: they mark a kind of address, which a level does not change.)"""
+    return frozenset((b, o, max(t - 1, OE_TIB_TAG)) if t >= OE_TIB_TAG else
+                     (b - d - 4, o, max(t - 1, OE_UP_TAG)) if t >= OE_UP_TAG else
+                     (b - d - 4 if t > 0 else top, oe_wrap(o - d - 4) if isinstance(o, int) else o,
+                      t - 1 if t > 0 else 0) for b, o, t in v)
+
+
+def oe_unmap_at(v, d, top):
+    """(unit fx8) oe_unmap from a callee called at a depth d not known (None): the TIB's own address and OE_UP keep
+    their kind (no frame's offset), any other element is an address made from esp at an offset not known. (Unit fx9:
+    unreachable for any other element, see unit fx9 under "A callee's own esp": a call at a depth not known is refused
+    while the caller holds any address, so its callee's fs: cells come back holding OE_UP's and the TIB's tags only;
+    P_unmap_at_unknown pins the branch.)"""
+    if d is not None:
+        return oe_unmap(v, d, top)
+    up = frozenset(e for e in v if e[2] >= OE_UP_TAG)
+    return oe_unmap(up, 0, top) | (frozenset({(top, OE_ANY, 0)}) if v - up else frozenset())
+
+
+def oe_stale(v, d):
+    """The given entry for a callee called at depth d of the addresses in the dead cells below esp (v), which it may
+    read uninitialised below its own esp (N_stale_below_esp)."""
+    return ("stale",), oe_map(v, d)
+
+
+def oe_leaves(v, rets=(0,)):
+    """Why v may not leave the function (returned, stored outside its frame, handed to a callee that keeps it), or
+    None: every own element an address at a known offset below its bound."""
+    for b, o, t in v:
+        if t == 0 and not (isinstance(o, int) and o < b):
+            return ("an address made from its own esp at " + (f"esp0 {o:+#x}" if isinstance(o, int) else "an offset not "
+                    "known") + f" (its argument cells end at esp0 {b:+#x})")
+    return None
+
+
+def oe_ret_hit(o, w, rets):
+    """(unit fx5) Whether a write of w bytes (None: a run of unknown length upwards) at esp0 + o may reach a return
+    address cell of rets: r, the cell [esp0 + r, esp0 + r + 4); ("ge", r), any cell at or above esp0 + r (its callers'
+    cells, where esp's depth at the call is known only as a bound, or past an aligned base)."""
+    for r in rets:
+        if isinstance(r, tuple):
+            if w is None or o + w > r[1]:
+                return True
+        elif o < r + 4 and (w is None or r < o + w):
+            return True
+    return False
+
+
+def oe_rets_down(rets, d, bound=False):
+    """(unit fx5) The return address cells rets of a function, in the terms of a callee it calls with esp d bytes below
+    its entry esp (the callee's esp0 is this one's - d - 4), with the callee's own cell first; bound: d is only a lower
+    bound on the depth (oe_min_depth), so each cell lies at or above where d puts it."""
+    lo = [r[1] if isinstance(r, tuple) else r for r in rets]
+    if bound:
+        return (0, ("ge", min(lo) + d + 4)) if lo else (0,)
+    return (0,) + tuple(("ge", r[1] + d + 4) if isinstance(r, tuple) else r + d + 4 for r in rets)
+
+
+# (unit fx10, after unit aud13a's N_stale_mix_left and N_stale_mix_esp) STALE_ANY: stale and the hole are sets of values
+# with no place: the bytes at an offset no cell covers are what a cell of its own held before a call moved it there,
+# a cell of its caller's (the hand-down's below), or bytes a callee wrote at any alignment over them (it is not known
+# where in its dead frame), so 4 of them need not be one value whole: oe_absent and oe_span give each element at an
+# offset not known (OE_ANY), whatever the read. Before, a read of 4 bytes no cell covered gave them exact, a stale copy
+# of fs:[0] overwritten in part by a callee read back whole, which DEAD_STALE alone refused (at the function proved).
+# On; DFEQUIV_NO_STALE_ANY=1, --no-stale-any or the harness's give the exact read, for comparisons
+STALE_ANY = [not __import__("os").environ.get("DFEQUIV_NO_STALE_ANY")]
+
+
+def oe_absent(o, stale, hole_hi, hole_v):
+    """(unit fx6) What the 4 bytes at esp0 + o hold where no store of this function's flow made a cell: below the entry
+    esp what callees and popped pushes left there (stale), in the hole its caller handed down ([esp0 + 4, esp0 +
+    hole_hi), cells its caller allocated above its esp and did not write: N_stale_above_esp) hole_v, else nothing.
+    (Unit fx10, STALE_ANY: at an offset not known.)"""
+    out = stale if o < 0 else (hole_v if 4 <= o < hole_hi else frozenset())
+    return oe_kind(out, OE_ANY) if STALE_ANY[0] else out
+
+
+def oe_span(lo, hi, stale, hole_hi, hole_v):
+    """(unit fx6) The values absent bytes of [esp0 + lo, esp0 + hi) may hold (hi None: every byte from lo up). (Unit
+    fx10, STALE_ANY: at an offset not known.)"""
+    out = stale if lo < 0 else frozenset()
+    if hole_v and lo < hole_hi and (hi is None or hi > 4):
+        out = out | hole_v
+    return oe_kind(out, OE_ANY) if STALE_ANY[0] else out
+
+
+def oe_gap(cells, o, w, stale, hole_hi, hole_v):
+    """(unit fx6) The values the bytes of [esp0 + o, esp0 + o + w) that no cell covers may hold (w None: every byte from
+    o up): a read wider than a cell, fxrstor's 512 bytes, reads every absent byte it spans (N_fxrstor_launder)."""
+    hi = None if w is None else o + w
+    p, out = o, frozenset()
+    for c in sorted(c for c in cells if c + 4 > o and (hi is None or c < hi)):
+        if c > p:
+            out = out | oe_span(p, c, stale, hole_hi, hole_v)
+        p = max(p, c + 4)
+    if hi is None or p < hi:
+        out = out | oe_span(p, hi, stale, hole_hi, hole_v)
+    return out
+
+
+def _oe_flow(image, f, dep, dmin, top, sets_ebp, cookie, given, rets, where, nested=False):
+    """F5: follow every address made from the function's own esp (and the ones its callers handed down, given) through
+    its registers and the cells of its frame, to where it leaves: returned, stored outside its frame, given to a
+    callee (checked with it as given), its bits tested by a branch. Returns (why or None, its flags at a ret may be a
+    function of its esp, {register: the values it leaves there at a ret}, the given values it may leave in its dead
+    frame)."""
+    X = f.cs.x86
+    ESP, EBP, REG, MEM, IMM = X.X86_REG_ESP, X.X86_REG_EBP, X.X86_OP_REG, X.X86_OP_MEM, X.X86_OP_IMM
+    E = frozenset()
+    regs0 = {r: E for r in OE_GPR}
+    cells0, stale0, tib0 = {}, E, {}
+    hole_hi, hole_v = 4, E  # (unit fx6, after unit aud7a's N_stale_above_esp: [esp0 + 4, esp0 + hole_hi), the cells
+    # its caller allocated above its esp and did not write, read hole_v where this function writes none: stale there)
+    must0 = set()
+    for key, v in given:  # (("reg", r) | ("arg", o) | ("stale",) | ("tib", disp) | ("hole", hi) | ("must", r), value)
+        kind, x = key[0], key[1] if len(key) > 1 else None
+        if kind == "reg":
+            regs0[x] = v
+        elif kind == "arg":
+            cells0[x] = v
+        elif kind == "tib":
+            tib0[x] = v
+        elif kind == "hole":
+            hole_hi, hole_v = x, v
+        elif kind == "must":
+            must0.add(x)  # (unit fx7: a register its caller had holding an address on every path)
+        else:
+            stale0 = v
+    # regs, cells, stale, the flags (FL_*) that may be made from it, consts, (unit fx5) the registers that hold an
+    # address on every path (N_may_address_diff), the fs:/gs: cells by displacement (None: any; N_seh_reload)
+    start = (regs0, cells0, stale0, 0, {"df": 0}, frozenset(must0), tib0, frozenset())  # (kc's "df": DF)
+    # (unit fx7, after unit aud9a's N_arg_byte_exact: the state's eighth, the cells at or above esp0 + 4 a store may
+    # have written, None for one at an offset not known; exits: each ret's (cells, stale, those), for its caller's flow)
+    exits = {}
+    IN = {0: start}
+    fl_out, rv_out, left = 0, {}, E
+
+    def reg_of(op):
+        return f.reg32(op.reg) if op.type == REG else None
+
+    # (unit fx6) the lowest esp it reaches, below its entry esp: its own frame addresses at or above it are mapped
+    lo0 = -max([x for x in list(dep) + list(dmin or []) if x is not None] + [0])
+    edep = getattr(f, "ebp_depth", None) or [None] * len(f.insns)  # (unit fx8: Func.depths' ebp, set by f.depths())
+
+    def diff_ok(v):
+        # (the difference rule of two addresses on the same esp0. Unit fx6, after unit aud7a's point that one past an
+        # aligned base would differ from one on esp0 by esp0's low bits: an OE_ADD here is never made from esp at an
+        # unknown depth, see "A callee's own esp"; the TIB's address is on no esp0)
+        return all(o != OE_ANY and t < OE_TIB_TAG for _, o, t in v)
+
+    def wide(op):
+        return op.type == REG and op.size == 4
+
+    def tib_left(t_):
+        # (what it leaves at the fs: cells at a ret or a tail jump, unit fx8's at a tail jump too, N_tib_tail_leaves:
+        # only what it was given there, or what the TIB held, oe_tib_absent; a function its caller's flow does not
+        # follow, one called by the function proved, may leave no store at fs:[0x18], the TIB's self pointer, or at a
+        # displacement not known, which its caller's other callees take as the TIB's address on every path:
+        # N_tib_self_sibling)
+        for x, v in t_.items():
+            if x not in tib0 and TIB_EXACT[0]:
+                # (unit fx9, after unit aud12a's N_tib_up_left, N_tib_rec_left and N_tib_overlap_left: what the field
+                # held at its entry, its own element, oe_tib_absent's oe_fs(x), the TIB's address at fs:[0x18]; one a
+                # callee's summary brings back from a field it did not store comes with its bound and tag stepped up,
+                # oe_unmap: the same value, N0_tib_absent_join_control. Any other value is not what the field held,
+                # whatever its kind; at a displacement not known, x None, no field's value is known)
+                if x is not None:
+                    v = frozenset(e for e in v - oe_tib_absent(x) if not (e[1] == oe_fs(x) and e[2] >= OE_UP_TAG))
+            elif x not in tib0:
+                # (unit fx6: what the field held at its entry, oe_tib_absent: the TIB's own address at fs:[0x18],
+                # N0_teb_join_control; with TIB_STRICT OE_UP, the record it found at fs:[0] restored, which its
+                # callers read as they read the TIB, as OE_UP. Unit fx9: with TIB_EXACT off only, a kind)
+                ab = oe_tib_absent(x)
+                v = v - ab
+                if OE_UP <= ab:
+                    # (unit fx8: OE_UP from a callee's summary, a field it did not store, comes back with its bound
+                    # stepped up, oe_unmap; it is the same kind, an address its callers read from the TIB, which is
+                    # what a read of the field gives here: N0_tib_absent_join_control)
+                    v = frozenset(e for e in v if not (oe_up(e[2]) and e[1] == OE_ANY))
+            if not v <= tib0.get(x, E):
+                return (f"leaves at fs:[{x:#x}]" if x is not None else "leaves at fs:") \
+                    + " an address made from esp it was not given there"
+        if TIB_GIVEN[0] and not nested and any(x in t_ and x not in tib0 for x in (0x18, None)):
+            return "may leave fs:[0x18], the TIB's self pointer, changed (a store there or at a displacement not " \
+                   "known), which its caller's other callees take as the TIB's address"
+        return None
+
+    def join_states(a, b):
+        ra = {r: oe_join(a[0][r], b[0][r]) for r in OE_GPR}
+        ca = {}
+        for o in set(a[1]) | set(b[1]):
+            ca[o] = oe_join(a[1].get(o, oe_absent(o, a[2], hole_hi, hole_v)),
+                            b[1].get(o, oe_absent(o, b[2], hole_hi, hole_v)))
+        ka = {r: c for r, c in a[4].items() if b[4].get(r) == c}
+        # (unit fx6: a field one path did not store holds there what the TIB held, oe_tib_absent)
+        ta = {x: oe_join(a[6].get(x, oe_tib_absent(x)), b[6].get(x, oe_tib_absent(x))) for x in set(a[6]) | set(b[6])}
+        return ra, ca, oe_join(a[2], b[2]), a[3] | b[3], ka, a[5] & b[5], ta, a[7] | b[7]
+
+    for rnd in range(4 * len(f.blocks) + 40):
+        changed = False
+        for b in f.rpo:
+            if b not in IN:
+                continue
+            regs, cells, stale, fl, kc = dict(IN[b][0]), dict(IN[b][1]), IN[b][2], IN[b][3], dict(IN[b][4])
+            must, tib, wrote = set(IN[b][5]), dict(IN[b][6]), set(IN[b][7])
+            for k in f.blocks[b]:
+                ins = f.insns[k]
+                m, ops = ins.mnemonic, ins.operands
+                ik = kdo(K_OEFLOW, ins, f.label)  # (unit fx11: the kinds from the bytes)
+                d = dep[k]
+                ks, ms = set(), set()  # (the registers whose known constant, whose must-address, it sets itself)
+                late = []  # (why, found inside a helper)
+
+                def addr(mem):  # (the elements of the address, whether it is in this frame at all)
+                    if oe_tib(mem):
+                        return E, False
+                    if mem.base == ESP:
+                        v = {(top, oe_wrap(-d + mem.disp), 0)} if d is not None else {(top, OE_ADD, 0)}
+                        v = frozenset(v)
+                    elif mem.base:
+                        v = oe_shift(regs.get(f.reg32(mem.base), E), mem.disp)
+                    else:
+                        v = E
+                    if mem.index:
+                        iv = regs.get(f.reg32(mem.index), E) if mem.index != ESP else frozenset({(top, OE_ANY, 0)})
+                        v = oe_kind(v, OE_ADD) | oe_kind(iv, OE_ANY)
+                    if any(x and ins.reg_name(x) in ("bp", "bx", "si", "di") for x in (mem.base, mem.index)):
+                        v = oe_kind(v, OE_ANY)  # (unit fx6: a 16-bit address, 0x67: the low 16 bits of the sum)
+                    return v, bool(v)
+
+                def tib_load(mem, w):
+                    # (unit fx5 refused a load of a cell it did not store while one held an address made from esp, as
+                    # fs:[0x18], the TIB's own linear address, reaches them; unit fx6 follows that address, OE_TIBP,
+                    # and a flat load through it reads the cells as they stand: the refusal is gone, none of its cases
+                    # needed it)
+                    return tib_at(None if (mem.base or mem.index) else mem.disp, w)
+
+                def tib_at(x, w):  # (the TIB's bytes at x, None: not known)
+                    if x is None or w is None:
+                        return oe_kind(frozenset().union(*tib.values()) if tib else E, OE_ANY) | oe_tib_absent(None)
+                    out, mixed = E, None in tib
+                    for c, v in tib.items():
+                        if c is None or (c < x + w and x < c + 4):
+                            if c == x and w == 4:
+                                out = oe_join(out, v)
+                            else:
+                                out, mixed = oe_join(out, oe_kind(v, OE_ANY)), True
+                    if x not in tib or w != 4:
+                        # (unit fx6: fs:[0x18], the TIB's own linear address, N_teb_before_seh; any field the table
+                        # does not show holding no pointer into the TIB may hold one; with TIB_STRICT a field that
+                        # may hold a stack address, N_teb_stack_base. Unit fx7: bytes a store covered in part, or one
+                        # at a displacement not known may have, are no longer the field's whole value)
+                        a = oe_tib_absent(x, w)
+                        out = out | (oe_kind(a, OE_ANY) if mixed else a)
+                    return out
+
+                def tib_write(x, w, v, weak=False):
+                    # (unit fx7, after unit aud9a's N_tib_partial_store and N_tib_partial_base: the fs: cells a store
+                    # of w bytes at fs:[x] writes (x None: a displacement not known, any cell, in part; weak: a store
+                    # that may go elsewhere), on the TIB's 4-byte fields: each one it covers whole takes v, one it
+                    # covers in part keeps its other bytes, the old value or the field's, as store() does in the frame)
+                    if x is None or w is None:
+                        for c in list(tib):
+                            tib[c] = oe_kind(tib[c] | v, OE_ANY)
+                        tib[None] = oe_join(tib.get(None, E), oe_kind(v, OE_ANY))
+                        return
+                    for c in [c for c in tib if c is not None and c % 4 and c < x + w and x < c + 4]:
+                        tib[c] = oe_kind(tib[c] | v, OE_ANY)  # (a cell off the fields' grid: none since unit fx7)
+                    for p in range(x - x % 4, x + w, 4):
+                        old = tib[p] if p in tib else oe_tib_absent(p)
+                        val = (v if w == 4 else oe_kind(v, OE_ANY)) if x <= p and p + 4 <= x + w else \
+                            oe_kind(old | v, OE_ANY)
+                        tib[p] = oe_kind(old | val, OE_ANY) if weak else val  # (unit fx6: a clean store kept, E)
+
+                def tib_store(mem, w, v, weak=False):
+                    tib_write(None if (mem.base or mem.index) else mem.disp, w, v, weak)
+
+                def flat_tib():
+                    # (unit fx6, TIB_STRICT, after unit aud7a's N_teb_const_seh: the fs: cells, read through the TIB's
+                    # linear address however it was found)
+                    if not TIB_STRICT[0]:
+                        return E
+                    return oe_kind(frozenset().union(*tib.values()), OE_ANY) if any(tib.values()) else E
+
+                def load(mem, w):
+                    if oe_tib(mem):
+                        return tib_load(mem, w)  # (unit fx5: what it stored there, N_seh_reload)
+                    out = load_at(addr(mem)[0], w)
+                    return out if mem.base == ESP else out | flat_tib()
+
+                def load_at(a, w):
+                    if not a:
+                        return E
+                    out = E
+                    for bd, o, t in a:
+                        if t >= OE_TIB_TAG:
+                            continue  # (the TIB's address, below)
+                        if not isinstance(o, int):
+                            for v in list(cells.values()) + [stale, hole_v]:
+                                out = oe_join(out, oe_kind(v, OE_ANY))
+                            if oe_up(t):
+                                out = out | OE_UP  # (unit fx6: TIB_STRICT, its callers' cells)
+                            if o == OE_ANY:
+                                # (unit fx7, after unit aud9a's N_table_launder, aud3's A_table_launder one level
+                                # down: an address that is a function of esp, not one in its frame, may read memory
+                                # whose bytes are a function of the address, a table's: what it reads is too)
+                                out = out | frozenset({(bd, OE_ANY, t)})
+                            continue
+                        # (unit fx6: every cell the read spans, w bytes (None: a run upwards; fxrstor's 512 bytes,
+                        # N_fxrstor_launder), and what the bytes no cell covers hold: stale below the entry esp, the
+                        # hole its caller handed down above it, N_stale_above_esp)
+                        hi = None if w is None else o + w
+                        ov = [c for c in cells if c + 4 > o and (hi is None or c < hi)]
+                        for c in ov:
+                            if cells[c]:
+                                out = oe_join(out, cells[c] if (c == o and w == 4) else oe_kind(cells[c], OE_ANY))
+                        g = oe_gap(cells, o, w, stale, hole_hi, hole_v)
+                        out = oe_join(out, g if (w == 4 and not ov) else oe_kind(g, OE_ANY))
+                    for bd, o, t in a:
+                        if t >= OE_TIB_TAG:
+                            # (unit fx6, after unit aud7a's N_teb_before_seh: a flat load through the TIB's address
+                            # reads its fs: cells as they stand, the record stored after the pointer was loaded too)
+                            out = oe_join(out, tib_at(o if isinstance(o, int) else None, w))
+                    return out
+
+                def store(mem_or_addr, w, v, through=True, exact=False, weak=False, base=None):
+                    """A write of v (w bytes, None: a run of unknown length upwards) at a memory operand or an address
+                    value (exact: v whole in each 4-byte cell, a rep stosd's eax; weak, unit fx7: bytes of it may keep
+                    their old value, maskmovdqu's unselected bytes, fxsave's 464..511); None, or why it may not be."""
+                    if isinstance(mem_or_addr, frozenset):
+                        a, own = mem_or_addr, bool(mem_or_addr)
+                        seg = False
+                    else:
+                        a, own = addr(mem_or_addr)
+                        seg = oe_tib(mem_or_addr)
+                        through = mem_or_addr.base not in (ESP,) and not (mem_or_addr.base == EBP and sets_ebp)
+                        base = f.reg32(mem_or_addr.base) if mem_or_addr.base else None
+                    # (unit fx7, after its Q_may_join_store: a value set says what a pointer may hold; one that holds an
+                    # address on some path only, a register not in must, may point elsewhere on another: a store
+                    # through it may store no address, and writes what it reaches weakly, its old value kept)
+                    may = through and own and (base is None or base not in must)
+                    if seg:
+                        # (unit fx5: followed, given to its callees, checked at its ret; unit fx9, after its
+                        # N_tib_maskmov_keeps: a weak store's bytes it may not write keep their values there too)
+                        tib_store(mem_or_addr, w, v, weak)
+                        return None
+                    if oe_tibp(a) and any(t < OE_TIB_TAG for _, _, t in a):
+                        # (unit fx6: one that may be the TIB's or a frame's, N_teb_store_mixed: a clean value only, which
+                        # adds no address to either, the frame's cells written as below; unit fx7: the fs: cells it may
+                        # write, in part, as a store that may go elsewhere)
+                        if v:
+                            return "a store through an address that may be the TIB's or one of a frame"
+                        tib_write(None, w, E, weak=True)
+                        a = frozenset(e for e in a if e[2] < OE_TIB_TAG)
+                        weak = True
+                    elif oe_tibp(a):
+                        # (unit fx6: a store through the TIB's linear address is one to its fs: cells, an SEH record
+                        # installed so, N_teb_store; at a known offset as fs:[o], else to a cell not known; unit fx7:
+                        # tib_write's, a store of fewer than 4 bytes too)
+                        if may and v:
+                            return "stores an address made from esp through a pointer that may not be the TIB's"
+                        o = next(iter(a))[1]
+                        tib_write(o if len(a) == 1 and isinstance(o, int) else None, w, v, weak=may or weak)
+                        return None
+                    if not own:
+                        if v:
+                            return "stores an address made from its own esp outside its frame"
+                        return None  # (a clean pointer reaches no frame)
+                    if may:
+                        if v:
+                            return "stores an address made from esp through a pointer that holds an address on some " \
+                                   "path only"
+                        weak = True
+                    if through:
+                        # (through a register: where F4's check of esp and ebp operands does not look)
+                        for bd, o, t in a:
+                            if not isinstance(o, int) or w is None:
+                                return "writes through an address made from its own esp at an offset not known"
+                            if oe_ret_hit(o, w, rets):
+                                return f"writes a return address through an address made from its own esp (esp0 {o:+#x})"
+                            if o + w > bd:
+                                return f"writes beyond its frame and arguments through an address made from its own esp"
+                    else:
+                        # (unit fx5, after unit aud6a's N_nested_arg_area_ret: through esp or its frame's ebp, at a
+                        # known offset, onto a return address cell of its callers, which lies in its argument area
+                        # when it is called near its caller's entry esp. Unit fx8, after unit aud10a's
+                        # N_ebp_callee_ret: its own cell too, which F4 checks with Func.depths' ebp, and the flow
+                        # with what its callees left in ebp; with OE_CHAIN off its own only)
+                        for bd, o, t in a:
+                            if isinstance(o, int) and oe_ret_hit(o, w, rets if OE_CHAIN[0] else (0,)):
+                                return ("writes its return address cell" if oe_ret_hit(o, w, (0,)) else
+                                        "writes a return address of its callers") + f" (esp0 {o:+#x})"
+                    ints = [o for bd, o, t in a if isinstance(o, int)]
+                    if len(ints) != len(a) or w is None:
+                        if v:
+                            return "stores an address made from its own esp at an offset not known"
+                        # (unit fx7: a clean store at an offset not known, F4's below the entry esp through esp at a
+                        # depth not known, may write any cell below where its bound puts it, in part: each becomes a
+                        # function of what it held, and so do the bytes no cell covers, stale and the hole)
+                        nonlocal stale
+                        hi = None
+                        if not isinstance(mem_or_addr, frozenset) and mem_or_addr.base == ESP and d is None \
+                                and not mem_or_addr.index and dmin and dmin[k] is not None and w is not None:
+                            hi = mem_or_addr.disp - dmin[k] + w
+                        for c in list(cells):
+                            if hi is None or c < hi:
+                                cells[c] = oe_kind(cells[c], OE_ANY)
+                        stale = oe_kind(stale, OE_ANY)
+                        kill_ck(-(1 << 40), hi)
+                        if hi is None or hi > 4:
+                            for p in range(4, hole_hi, 4):
+                                cells[p] = oe_kind(cells.get(p, hole_v), OE_ANY)
+                            wrote.add(None)
+                        return None
+                    for o in ints:
+                        if v and o >= 0 and (nested or any(t > 0 for _, _, t in v)):
+                            # (its caller's flow does not see the cells it writes there: one called by a callee may
+                            # store no address made from esp there, its own neither, N_nested_store_arg)
+                            return "stores an address made from esp into its caller's frame"
+                        for c in list(cells):
+                            if c != o and c < o + w and o < c + 4 and cells[c]:
+                                cells[c] = oe_kind(cells[c], OE_ANY)
+                                if c >= 4:
+                                    wrote.add(c)
+                        wrote.update(p for p in range(o, o + w, 4) if p >= 4)
+                        kill_ck(o, o + w)
+                        # (unit fx6, after unit aud7a's N_partial_store_cell and N_partial_store_stale: the 4-byte
+                        # cells from o, each written whole taking the new bytes, one written in part, `mov byte
+                        # [esp-8], 0xa8`, keeping its other bytes and so its old value, what was stored there or what
+                        # the bytes no store covered hold)
+                        for p in range(o, o + w, 4):
+                            old = cells[p] if p in cells else oe_gap(cells, p, 4, stale, hole_hi, hole_v)
+                            val = (v if (w == 4 or exact) else oe_kind(v, OE_ANY)) if p + 4 <= o + w else \
+                                oe_kind(old | v, OE_ANY)
+                            cells[p] = oe_kind(old | val, OE_ANY) if weak else val if len(ints) == 1 else \
+                                oe_join(old, val)
+                    return None
+
+                def kill_ck(lo, hi):  # (unit fx7: COOKIE_EXACT's marks of the cells [lo, hi) overlaps; None: any)
+                    for x in [x for x in kc if isinstance(x, tuple) and x[0] == "ckc"
+                              and (lo is None or hi is None or (x[1] < hi and lo < x[1] + 4))]:
+                        del kc[x]
+
+                def callee_wrote(aw, dd):
+                    # (unit fx7, after unit aud9a's N_arg_byte_exact: the cells a callee called at depth dd (-4: a
+                    # tail-called target) may have written in its argument area and above, which are this function's:
+                    # each takes what the callee may leave there; one at an offset not known makes every cell there
+                    # a function of what it held)
+                    nonlocal stale
+                    if None in aw:
+                        for c in list(cells):
+                            if c >= -dd:
+                                cells[c] = oe_kind(cells[c], OE_ANY)
+                        wrote.add(None)
+                        kill_ck(-dd, 1 << 40)
+                    for o, v in aw.items():
+                        if o is None:
+                            continue
+                        o2 = o - dd - 4
+                        kill_ck(o2, o2 + 4)
+                        for c in list(cells):
+                            if c != o2 and c < o2 + 4 and o2 < c + 4 and cells[c]:
+                                cells[c] = oe_kind(cells[c], OE_ANY)
+                                if c >= 4:
+                                    wrote.add(c)
+                        cells[o2] = oe_unmap(v, dd, top)
+                        if o2 >= 4:
+                            wrote.add(o2)
+
+                def rd(op, w=None):
+                    if op.type == IMM:
+                        return E
+                    if op.type == REG:
+                        r = f.reg32(op.reg)
+                        if r == "esp":
+                            # (unit fx6, after unit aud7a's N_sp_low_bits: any part of esp is a function of it, sp's
+                            # low 16 bits too; esp itself is refused as a value by F4 where it would be read)
+                            return frozenset({(top, OE_ANY, 0)})
+                        if r is None:
+                            return E
+                        v = regs.get(r, E)
+                        return v if op.size == 4 else oe_kind(v, OE_ANY)
+                    return load(op.mem, op.size)
+
+                def both_must():  # (unit fx5) both operands registers that hold an address on every path
+                    return len(ops) == 2 and all(op.type == REG and op.size == 4 and f.reg32(op.reg) in must
+                                                 for op in ops)
+
+                def wr(op, v):
+                    if op.type == REG:
+                        r = f.reg32(op.reg)
+                        if r in (None, "esp"):
+                            return None
+                        regs[r] = v if op.size == 4 else oe_kind(regs.get(r, E) | v, OE_ANY)
+                        if op.size == 4:
+                            kc.pop(r, None)
+                        return None
+                    return store(op.mem, op.size, v)
+
+                why = None
+                if edep[k] is not None and (ik == "leave" or (m in ("mov", "lea") and len(ops) == 2 and ops[0].type == REG
+                                                             and ops[0].reg == ESP and (
+                        (m == "mov" and ops[1].type == REG and ops[1].reg == EBP) or
+                        (m == "lea" and ops[1].mem.base == EBP and not ops[1].mem.index)))) \
+                        and regs.get("ebp", E) != frozenset({(top, oe_wrap(-edep[k]), 0)}):
+                    # (unit fx8, after unit aud10a's variant of N_ebp_callee_ret: esp restored from ebp, whose depth
+                    # Func.depths and so dep take, must be restored from the frame pointer at that depth in the flow's
+                    # own model too, which knows what a callee left in ebp: N_ebp_callee_leave, N_ebp_callee_mov_esp)
+                    late.append("esp restored from ebp, which may not hold the frame pointer at the depth the stack "
+                                "depths take")
+                frd, fdf = ins_flags(ins)
+                if ik != "call" and frd & fl:
+                    return f"`{where(k)}`: a branch on (or a read of) flags made from its own esp", FL_ALL, {}, E, {}
+                if oe_kernel(ins):
+                    # (unit fx6, after unit aud7a: int, sysenter, a trap, I/O or a privileged instruction enter the
+                    # kernel or a handler, code the check cannot read, with esp; unit fx7: oe_kernel's, the segment
+                    # loads too)
+                    return (f"`{where(k)}`: it enters the kernel or a handler (code the check cannot read)", FL_ALL, {},
+                            E, {})
+                srcs = E
+                if m == "lea":
+                    if ops[0].type == REG and f.reg32(ops[0].reg) not in ("esp",):
+                        a, _ = addr(ops[1].mem)
+                        r0 = f.reg32(ops[0].reg)
+                        regs[r0] = a if ops[0].size == 4 else oe_kind(a, OE_ANY)
+                        kc.pop(r0, None)
+                        mm = ops[1].mem
+                        if ops[0].size == 4 and a and not mm.index and not oe_tib(mm) and (
+                                mm.base == ESP or (mm.base and f.reg32(mm.base) in must)):
+                            must.add(r0)
+                            ms.add(r0)
+                elif m == "mov":
+                    if ops[0].type == REG and ops[1].type == IMM and ops[0].size == 4:
+                        regs[f.reg32(ops[0].reg)] = E
+                        kc[f.reg32(ops[0].reg)] = ops[1].imm & 0xffffffff
+                        ks.add(f.reg32(ops[0].reg))
+                    elif ops[0].type == REG and ops[1].type == IMM and SUB.get(ins.reg_name(ops[0].reg), (None,))[0] in kc:
+                        # (unit fx5: a constant into a part of a known one, `mov cl, 2`: the bytes it writes)
+                        r0, wb, sh = SUB[ins.reg_name(ops[0].reg)]
+                        mk_ = ((1 << (8 * wb)) - 1) << sh
+                        kc[r0] = (kc[r0] & ~mk_ | ((ops[1].imm << sh) & mk_)) & 0xffffffff
+                        ks.add(r0)
+                        regs[r0] = oe_kind(regs[r0], OE_ANY)
+                    elif ops[0].type == REG and ops[1].type == REG and f.reg32(ops[1].reg) == "esp":
+                        if f.reg32(ops[0].reg) == "ebp":
+                            regs["ebp"] = frozenset({(top, -d, 0)}) if d is not None else frozenset({(top, OE_ADD, 0)})
+                            must.add("ebp")
+                            ms.add("ebp")
+                        elif f.reg32(ops[0].reg) != "esp":
+                            why = "esp read as a value"
+                    elif ops[1].type == REG and f.reg32(ops[1].reg) == "esp":
+                        dm = ops[0].mem if ops[0].type == MEM else None
+                        if not (dm is not None and oe_tib(dm) and not dm.base and not dm.index):
+                            why = "esp read as a value"
+                        else:  # (the SEH record: unit fx5 follows it there, N_seh_reload)
+                            tib_store(dm, 4, frozenset({(top, -d, 0)}) if d is not None else
+                                      frozenset({(top, OE_ADD, 0)}))
+                    else:
+                        v = rd(ops[1], ops[0].size)
+                        r0 = f.reg32(ops[0].reg) if ops[0].type == REG else None
+                        if ops[0].type == REG and ops[1].type == REG and f.reg32(ops[1].reg) in kc and ops[0].size == 4:
+                            kc[r0] = kc[f.reg32(ops[1].reg)]
+                            ks.add(r0)
+                            regs[r0] = v
+                        else:
+                            why = wr(ops[0], v)
+                        if r0 and ops[0].size == 4 and ops[1].type == REG and f.reg32(ops[1].reg) in must:
+                            must.add(r0)
+                            ms.add(r0)
+                        if r0 and ops[0].size == 4 and ops[1].type == MEM and oe_tib(ops[1].mem) and \
+                                not ops[1].mem.base and not ops[1].mem.index and ops[1].mem.disp == 0x18 and \
+                                0x18 not in tib and None not in tib and not TIB_SELF[0]:
+                            # (unit fx7: the TIB's own address, fs:[0x18], is one on every path; unit fx9, TIB_SELF:
+                            # not after a flat store the flow cannot place, aud12a's N_tib_self_flat: no must)
+                            must.add(r0)
+                            ms.add(r0)
+                        # (unit fx7, COOKIE_EXACT: the cookie's value copied whole, register to cell, cell to register,
+                        # register to register; store() and every register write kill the marks)
+                        if ops[0].size == 4 and d is not None:
+                            def esp_off(op):
+                                if op.type == MEM and op.mem.base == ESP and not op.mem.index and not op.mem.segment:
+                                    return oe_wrap(op.mem.disp - d)
+                                return None
+                            src = (("ck", f.reg32(ops[1].reg)) if ops[1].type == REG else
+                                   ("ckc", esp_off(ops[1])) if esp_off(ops[1]) is not None else None)
+                            dst_ = ("ck", r0) if r0 else (("ckc", esp_off(ops[0])) if esp_off(ops[0]) is not None
+                                                          else None)
+                            if src in kc and dst_ is not None and why is None:
+                                kc[dst_] = kc[src]
+                                ks.add(dst_)
+                    srcs = E
+                elif m in ("add", "sub") and ops[0].type == REG and f.reg32(ops[0].reg) == "esp":
+                    srcs = frozenset({(top, OE_ADD, 0)})  # (flags of esp's value)
+                elif m in ("add", "sub", "inc", "dec"):
+                    a = rd(ops[0])
+                    bv = rd(ops[1]) if len(ops) > 1 else E
+                    if m in ("inc", "dec"):
+                        v = oe_shift(a, 1 if m == "inc" else -1)
+                    elif ops[1].type == IMM:
+                        c = ops[1].imm if m == "add" else -ops[1].imm
+                        v = oe_shift(a, c) if ops[0].size == 4 else oe_kind(a, OE_ANY)
+                    elif m == "sub" and a and bv:
+                        # (unit fx5, after unit aud6a's N_may_address_diff: a value set says what a register may
+                        # hold; the difference is no address only of two registers that hold one on every path)
+                        v = E if diff_ok(a | bv) and both_must() else oe_kind(a | bv, OE_ANY)
+                    elif m == "sub" and bv:
+                        v = oe_kind(bv, OE_ANY)
+                    elif a and bv:
+                        v = oe_kind(a | bv, OE_ANY)
+                    else:
+                        v = oe_kind(a | bv, OE_ADD)
+                    srcs = E if (m == "sub" and a and bv and not v) else (a | bv)
+                    if ops[0].type == REG and ops[0].size == 4 and ops[1:] and ops[1].type == IMM \
+                            and f.reg32(ops[0].reg) in kc:
+                        kc[f.reg32(ops[0].reg)] = (kc[f.reg32(ops[0].reg)] + (ops[1].imm if m == "add" else
+                                                                            -ops[1].imm)) & 0xffffffff
+                        ks.add(f.reg32(ops[0].reg))
+                        regs[f.reg32(ops[0].reg)] = v
+                    else:
+                        why = wr(ops[0], v)
+                    if ops[0].type == REG and ops[0].size == 4 and f.reg32(ops[0].reg) in must and (
+                            len(ops) == 1 or ops[1].type == IMM):
+                        ms.add(f.reg32(ops[0].reg))  # (an address plus a constant)
+                elif m in ("cmp", "test"):
+                    a, bv = rd(ops[0]), rd(ops[1])
+                    if a and bv and m == "cmp" and diff_ok(a | bv) and both_must():
+                        srcs = E  # (two addresses on the same esp0: their difference; unit fx5: on every path)
+                    elif a and (oe_in_frame(a, lo0) if OE_FRAME0[0] else
+                                all(isinstance(o, int) for _, o, _ in a)) and (
+                            (m == "test" and ops[0].type == REG and ops[1].type == REG and ops[0].reg == ops[1].reg)
+                            or (m == "cmp" and not bv and ops[1].type == IMM and ops[1].imm == 0)):
+                        # (unit fx6: `test r, r` reads r twice, bv is a: the clause was dead for it before)
+                        fl = (fl & ~fdf) | (fdf & ~FL_Z)  # (a frame address is never 0: ZF is not its function)
+                        continue
+                    else:
+                        srcs = a | bv
+                elif m == "xor" and len(ops) == 2 and ops[0].type == REG and ops[1].type == REG \
+                        and ops[0].reg == ops[1].reg:
+                    why = wr(ops[0], E)
+                    if ops[0].size == 4:
+                        kc[f.reg32(ops[0].reg)] = 0
+                        ks.add(f.reg32(ops[0].reg))
+                elif k in cookie:
+                    # (the /GS cookie: esp xor a secret; COOKIE's rule. Unit fx6, after unit aud7a's N_cookie_read_back:
+                    # the prologue's, the secret xor esp, is a function of esp, which its cell C holds and a callee
+                    # given C, as an argument, may xor back; the epilogue's, C's value xor esp, is the secret)
+                    r0 = f.reg32(ops[0].reg)
+                    if not COOKIE_FLOW[0]:
+                        val = E
+                    elif not COOKIE_EXACT[0]:
+                        val = E if rd(ops[0]) else frozenset({(top, OE_ANY, 0)})
+                    elif d is not None and kc.get(("ck", r0)) == d:
+                        val = E  # (unit fx7: exactly the prologue's secret xor esp at this depth: the secret)
+                    else:
+                        # (unit fx7: any other value xor esp is a function of esp; the prologue's, the secret's, marks
+                        # its register as holding it, for its epilogue)
+                        val = oe_kind(rd(ops[0]), OE_ANY) | frozenset({(top, OE_ANY, 0)})
+                        if not rd(ops[0]) and d is not None:
+                            kc[("ck", r0)] = d
+                            ks.add(("ck", r0))
+                    why = wr(ops[0], val)
+                elif m in OE_ALU or m.startswith("set") or m.startswith("cmov"):
+                    a = E
+                    for op in ops:
+                        a = a | rd(op)
+                    if m.startswith("set"):
+                        a = E
+                    if m.startswith("cmov"):
+                        why = wr(ops[0], oe_join(rd(ops[0]), rd(ops[1])))
+                    elif m in ("cdq", "cwd"):
+                        regs["edx"] = oe_kind(regs["eax"] | (regs["edx"] if m == "cwd" else E), OE_ANY)  # (cwd: dx)
+                    elif m in ("cwde", "cbw"):
+                        regs["eax"] = oe_kind(regs["eax"], OE_ANY)
+                    elif m in ("mul", "div", "idiv") or (m == "imul" and len(ops) == 1):
+                        # (unit fx5: their implicit operands, edx:eax for a division, in their value and flags; a
+                        # byte's writes ax only, a word's dx and ax, keeping the rest)
+                        w1 = ops[0].size
+                        a = a | regs["eax"] | (regs["edx"] if m in ("div", "idiv") and w1 > 1 else E)
+                        regs["eax"] = oe_kind(a, OE_ANY)
+                        if w1 > 1:
+                            regs["edx"] = oe_kind(a | (regs["edx"] if w1 == 2 else E), OE_ANY)
+                    elif ops:
+                        why = wr(ops[0], oe_kind(a, OE_ANY))
+                    srcs = a
+                    for r in ([f.reg32(ops[0].reg)] if ops and ops[0].type == REG else []):
+                        kc.pop(r, None)
+                elif m == "xchg":
+                    a, bv = rd(ops[0]), rd(ops[1])
+                    why = wr(ops[0], bv) or wr(ops[1], a)
+                elif ik == "push":
+                    v = rd(ops[0])  # (unit fx6: `push sp` pushes esp's low bits, N_sp_low_bits; F4 refuses push esp)
+                    if d is not None:
+                        why = store(frozenset({(top, -d - 4, 0)}), 4, v, False)
+                    elif v:
+                        why = "pushes an address made from its own esp at a depth not known"
+                elif ik == "pop":
+                    # (unit fx5, after unit aud6a's N_pop_stale: what a load of the cell reads, the dead cells too)
+                    # (unit fx10: at a depth not known, load_at's read at an offset not known, the hole too)
+                    v = load_at(frozenset({(top, -d if d is not None else OE_ADD, 0)}), 4)
+                    if ops[0].type == MEM and ops[0].mem.base == ESP:
+                        why = "a pop to an esp-based operand (its address is taken after the pop)"
+                    else:
+                        why = wr(ops[0], v)
+                elif ik == "leave":
+                    e = regs.get("ebp", E)
+                    regs["ebp"] = load_at(e, 4)  # (unit fx5: a load's, partly overlapping and dead cells too)
+                elif ik == "string":  # (unit fx11: from the bytes, its unit and rep too; SSE2's movsd and cmpsd no)
+                    rep = rep_string(ins)
+                    base = _iform(ins)[1].split()[-1]
+                    unit = {"b": 1, "w": 2, "d": 4}.get(base[-1], 4)
+                    if oe_tib_prefix(ins):
+                        # (unit fx9, after its N_tib_lods_fs: `fs: lodsd` reads fs:[esi], which seen() would take
+                        # as a flat read; OE_FORMS refuses it first)
+                        why = "a string instruction with an fs: or gs: segment (its operand in the TIB)"
+                    if 0x67 in raw_prefixes(ins):
+                        # (unit fx10: a 16-bit address, [si] and [di], not esi and edi; OE_FORMS refuses it first;
+                        # unit aud14a: dead code while F4's 0x67 check stands, as _oe_flow's only caller runs F4's loop
+                        # over every instruction first; kept as a backup, unit fx11)
+                        why = "a string instruction with an address-size prefix (0x67: [si], [di])"
+                    n = (kc.get("ecx") * unit if "ecx" in kc else None) if rep else unit
+                    if kc.get("df") != 0 and (regs["edi"] or regs["esi"]):
+                        # (unit fx5: the offsets are taken upwards, N_std_ret)
+                        why = "a string instruction on an address made from esp with the direction flag set or not " \
+                              "known"
+                    cmp_ = base.startswith(("scas", "cmps"))
+
+                    def seen(p):
+                        # (what it may read from the pointer values p, upwards, DF clear: a load's, load_at's, of the n
+                        # bytes it reads (a rep's count times its unit; None: a count not known, every byte from p up),
+                        # and the fs: cells a flat pointer may reach. Unit fx10, after unit aud13a's N_tib_up_rep: a
+                        # rep's read had a reader of its own, which gave no OE_UP for a pointer into its callers'
+                        # frames, as load_at does; one reader now. Unit fx7's N_teb_rep_movs, the fs: cells through
+                        # the TIB's address, and N_table_launder, a read through an address that is a function of esp,
+                        # are load_at's too)
+                        return load_at(p, n) | flat_tib()
+                    if cmp_:
+                        # (unit fx5, after unit aud6a's N_scan_count: what it compares makes its flags, and after a
+                        # rep the count left and the pointers)
+                        srcs = (regs["eax"] if base.startswith("scas") else seen(regs["esi"])) | seen(regs["edi"]) \
+                            | (regs["ecx"] if rep else E)
+                    if base.startswith(("stos", "movs")):
+                        # (unit fx7, after unit aud9a's N_teb_rep_movs: a movs reads what seen() says, the fs: cells
+                        # through the TIB's address too, where it took every frame cell for any esi that held one)
+                        vsrc = regs["eax"] if base.startswith("stos") else oe_kind(seen(regs["esi"]), OE_ANY)
+                        if base.startswith("stos") and unit != 4:
+                            vsrc = oe_kind(vsrc, OE_ANY)
+                        # (unit fx6: store() writes the cells, a stosb's one in part keeping its old value, N_partial_
+                        # store_cell's neighbour; a stosd's each whole with eax)
+                        why = why or store(oe_shift(regs["edi"], 0), n, vsrc, exact=unit == 4, base="edi") \
+                            if regs["edi"] \
+                            else why or ("stores an address made from its own esp outside its frame" if vsrc else None)
+                    if base.startswith("lods"):
+                        # (unit fx5: a byte's or a word's keeps the rest of eax, a rep's may load nothing)
+                        regs["eax"] = seen(regs["esi"]) | (oe_kind(regs["eax"], OE_ANY) if unit < 4 or rep else E)
+                    if rep and cmp_:
+                        cnt = oe_kind(regs["ecx"] | srcs, OE_ANY)
+                        regs["ecx"] = cnt
+                        for r in ("edi", "esi"):
+                            regs[r] = oe_join(oe_kind(regs[r], OE_ADD), cnt)
+                    else:
+                        cnt = oe_kind(regs["ecx"], OE_ANY) if rep and n is None else E
+                        for r in ("edi", "esi"):
+                            regs[r] = oe_shift(regs[r], n) if n is not None else oe_join(oe_kind(regs[r], OE_ADD), cnt)
+                        if rep:
+                            regs["ecx"], kc["ecx"] = E, 0
+                            ks.add("ecx")
+                elif m == "xlatb":
+                    # (unit fx7, after unit aud9a's N_teb_xlat_const: its implicit read, al from [ebx + al], a flat
+                    # load through ebx, which reads the fs: cells too; OE_FORMS refuses it first)
+                    if raw_prefixes(ins):  # (unit fx10: from its bytes)
+                        why = "a prefixed xlatb (its segment)"
+                    else:
+                        v = load(OEMem(X.X86_REG_EBX, 0, X.X86_REG_EAX), 1)
+                        regs["eax"] = oe_kind(regs["eax"] | v, OE_ANY)
+                elif m in ("std", "cld"):
+                    kc["df"] = 1 if m == "std" else 0  # (unit fx5: the direction flag, followed)
+                elif ik == "call":
+                    t = f.target(ins)
+                    g = set()
+                    if kc.get("df") != 0:  # (its callee's string instructions would step down: N_std_call)
+                        why = "a call with the direction flag set or not known"
+                    if d is not None:
+                        for r in OE_GPR:
+                            if regs[r]:
+                                g.add((("reg", r), oe_map(regs[r], d)))
+                                if r in must:
+                                    g.add((("must", r), E))  # (unit fx7: an address on every path)
+                        for o, v in cells.items():
+                            if v and o >= -d:
+                                g.add((("arg", o + d + 4), oe_map(v, d)))
+                        below = oe_join(stale, frozenset().union(*[v for o, v in cells.items() if o < -d] or [E]))
+                        if below:
+                            g.add(oe_stale(below, d))
+                        # (unit fx6, after unit aud7a's N_stale_above_esp: the cells above its esp no store made, which
+                        # read stale here, or the hole its own caller handed down, are its callee's hole, and the
+                        # cells there that hold no address are given as such)
+                        hv = oe_join(stale if d > 0 else E, hole_v)
+                        if hv:
+                            g.add((("hole", (hole_hi if hole_v else 0) + d + 4), oe_map(hv, d)))
+                            g |= {(("arg", o + d + 4), E) for o, v in cells.items()
+                                  if not v and -d <= o < max(hole_hi, 0)}
+                    elif any(regs.values()) or any(cells.values()) or stale or hole_v or any(tib.values()):
+                        why = "a call at a depth not known while it holds an address made from its own esp"
+                    # (unit fx5: fs:[0]'s record; unit fx8, after unit aud10a's N_tib_self_given: every fs: cell its flow
+                    # has, a clean one too, as the callee's ret may leave there only what it was given)
+                    g |= {(("tib", x), oe_map(v, d) if (v and d is not None) else E) for x, v in tib.items()
+                          if v or TIB_GIVEN[0]}
+                    if why is None:
+                        if t is None:
+                            why = "a call through a pointer"
+                        elif fl and flags_read(image, t, fl) is not None:
+                            why = "a callee that may read flags made from its own esp"
+                        elif d is None and OE_CHAIN[0] and dmin[k] is None:
+                            why = "a call at a depth not known (where its callers' return address cells lie)"
+                        else:
+                            # (unit fx5: its callers' return address cells go down whatever it gives,
+                            # N_nested_arg_area_ret)
+                            nrets = (oe_rets_down(rets, d) if d is not None else oe_rets_down(rets, dmin[k], True)) \
+                                if OE_CHAIN[0] else (0,) + tuple(r + d + 4 for r in rets) if g else (0,)
+                            sm = oe_summary(image, t, frozenset(g), nrets, True)
+                            if sm[0] is not None:
+                                why = f"its callee at `{where(k)}`: {sm[0]}"
+                            else:
+                                # (unit fx5: every register as its callee leaves it, the ones it keeps too: a value
+                                # it was given may come back in any of them)
+                                for r in OE_RV:
+                                    got = sm[2].get(r, E)
+                                    regs[r] = oe_unmap(got, d, top) if d is not None else (
+                                        frozenset({(top, OE_ANY, 0)}) if got else E)
+                                    kc.pop(r, None)
+                                    kc.pop(("ck", r), None)  # (unit fx7)
+                                    must.discard(r)
+                                kc.pop("fdp", None)  # (unit fx6: its x87 accesses, through its own frame too)
+                                stale = oe_join(stale, oe_unmap(sm[3], d, top) if d is not None else (
+                                    frozenset({(top, OE_ANY, 0)}) if sm[3] else E))
+                                # (unit fx7, after unit aud9a's N_below_cells_after_call: the cells below its esp are
+                                # its callee's return address cell and frame, which it may have written: they read
+                                # stale now, which holds what they held and what its callee left there)
+                                lim = -d if d is not None else (-dmin[k] if dmin and dmin[k] is not None else 4)
+                                for o in [o for o in cells if o < lim]:
+                                    stale = oe_join(stale, cells.pop(o))
+                                kill_ck(-(1 << 40), lim)
+                                if d is not None:
+                                    callee_wrote(sm[4], d)
+                                elif sm[4]:
+                                    wrote.add(None)  # (every value clean here: the offsets only are not known)
+                                if TIB_GIVEN[0]:
+                                    # (unit fx8, after unit aud10a's N_tib_self_stale: the fs: cells as its callee
+                                    # leaves them, fs:[0x18] stored there among them)
+                                    for x, v in sm[5].items():
+                                        tib[x] = oe_unmap_at(v, d, top)
+                                fl = sm[1] | fl  # (what it leaves as it was, and its own)
+                                continue
+                elif ik == "ret":
+                    if kc.get("df") != 0:  # (its caller's would step down)
+                        why = "a ret with the direction flag set or not known"
+                    for r in OE_GPR:
+                        w2 = oe_leaves(regs[r], rets)
+                        if w2 is not None:
+                            why = f"{r} at its ret: {w2}"
+                            break
+                        if regs[r] and r in OE_RV:
+                            rv_out[r] = oe_join(rv_out.get(r, E), regs[r])
+                    for o, v in cells.items():  # (unit fx5: its argument cells holding its own addresses, DEAD_FRAME)
+                        if o >= 4 and any(t == 0 for _, _, t in v):
+                            rv_out[("arg", o)] = oe_join(rv_out.get(("arg", o), E), v)
+                    why = why or tib_left(tib)
+                    fl_out = fl_out | fl
+                    left = oe_join(left, frozenset(e for v in list(cells.values()) + [stale] for e in v))
+                    exits[b] = (dict(cells), stale, frozenset(wrote), dict(tib))  # (unit fx7; unit fx8: the fs: cells)
+                elif ik == "jmp" and f.kind[b] == "tail":
+                    t = f.target(ins)
+                    if kc.get("df") != 0:
+                        why = "a tail jump with the direction flag set or not known"
+                    g = {(("reg", r), oe_map(regs[r], -4)) for r in OE_GPR if regs[r]}
+                    g |= {(("must", r), E) for r in OE_GPR if regs[r] and r in must}  # (unit fx7)
+                    g |= {(("arg", o), oe_map(v, -4)) for o, v in cells.items() if v and o >= 4}
+                    g |= {(("tib", x), oe_map(v, -4)) for x, v in tib.items() if v or TIB_GIVEN[0]}  # (unit fx8: clean too)
+                    below = oe_join(stale, frozenset().union(*[v for o, v in cells.items() if o < 0] or [E]))
+                    if below:
+                        g.add(oe_stale(below, -4))
+                    if hole_v:  # (unit fx6: its argument cells its caller allocated and did not write)
+                        g.add((("hole", hole_hi), oe_map(hole_v, -4)))
+                        g |= {(("arg", o), E) for o, v in cells.items() if not v and 4 <= o < hole_hi}
+                    if t is None:
+                        why = "a jump through a pointer"
+                    elif fl and flags_read(image, t, fl) is not None:
+                        why = "a tail-called target that may read flags made from its own esp"
+                    else:
+                        sm = oe_summary(image, t, frozenset(g), tuple(rets) if (g or OE_CHAIN[0]) else (0,), nested)
+                        if sm[0] is not None:
+                            why = f"its tail-called target at `{where(k)}`: {sm[0]}"
+                        else:
+                            for r in OE_RV:
+                                v = oe_unmap(sm[2].get(r, E), -4, top)
+                                if oe_leaves(v, rets) is not None:
+                                    why = f"its tail-called target returns {oe_leaves(v, rets)}"
+                                if v:
+                                    rv_out[r] = oe_join(rv_out.get(r, E), v)
+                            for x, v in sm[2].items():
+                                if isinstance(x, tuple):  # (its argument cells are this function's, DEAD_FRAME)
+                                    rv_out[x] = oe_join(rv_out.get(x, E), oe_unmap(v, -4, top))
+                            fl_out = fl_out | sm[1] | fl
+                            left = oe_join(left, oe_unmap(sm[3], -4, top))
+                            callee_wrote(sm[4], -4)
+                            if TIB_GIVEN[0]:
+                                # (unit fx8: the fs: cells as its target leaves them are its own at its exit, checked as
+                                # at a ret: N_tib_tail_leaves)
+                                for x, v in sm[5].items():
+                                    tib[x] = oe_unmap(v, -4, top)
+                                why = why or tib_left(tib)
+                            exits[b] = (dict(cells), stale, frozenset(wrote), dict(tib))  # (unit fx7; fx8: fs:)
+                elif ik == "jmp" and f.kind[b] == "jtab":
+                    if any(rd(op) for op in ops) or (ops[0].type == MEM and addr(ops[0].mem)[1]):
+                        why = "a table jump on an address made from its own esp"
+                elif ik in J_KINDS or ik == "ret" or m in ("nop", "fwait", "wait", "cld", "clc", "stc", "cmc"):
+                    pass
+                else:
+                    # anything else (x87, SSE, the rest): it may not take an address made from its own esp anywhere
+                    a = E
+                    for op in ops:
+                        if op.type == REG and f.reg32(op.reg) == "esp":
+                            a = a | rd(op)  # (unit fx6: any part of esp, sp too, is a function of it: N_sp_low_bits)
+                        elif op.type == REG and f.reg32(op.reg) is not None:
+                            a = a | regs.get(f.reg32(op.reg), E)
+                        elif op.type == MEM and m in ("bt", "bts", "btr", "btc") and len(ops) == 2 \
+                                and ops[1].type == REG:
+                            a = a | load(oe_bit_string(op.mem, ops[1].reg), op.size)  # (unit fx5: a bit string)
+                        elif op.type == MEM:
+                            # (unit fx6, after unit aud7a's N_fxrstor_launder: the bytes it reads, fxrstor's 512, from
+                            # one table, OE_READ_SIZE, as OE_WRITE_SIZE has the writes')
+                            a = a | load(op.mem, oe_read_size(ins, op))
+                    if m in OE_WRITE_EDI and oe_tib_prefix(ins):
+                        # (unit fx9, after its N_tib_maskmov_fs: `fs: maskmovdqu` stores at fs:[edi], which
+                        # oe_mem_written's [edi] would take as flat; OE_FORMS refuses it first)
+                        why = f"`{where(k)}`: {m} with an fs: or gs: segment (its store in the TIB)"
+                    if m in OE_FDP_STORE and kc.get("fdp") != 0:
+                        # (unit fx6, after unit aud7a's N_fdp_launder: the x87 data pointer, FDP, holds the address of
+                        # the last x87 memory operand, its caller's or its callee's too; fnstenv, fnsave, fxsave and
+                        # xsave store it, unless this function has made it no address since its entry or its last call)
+                        why = "a store of the x87 data pointer (FDP), which may hold an address made from esp"
+                    if m in OE_FDP_CLEAR:
+                        kc["fdp"] = 0  # (fninit and fnsave initialise the x87 unit: FDP 0)
+                    elif m in OE_FDP_LOAD:
+                        kc.pop("fdp", None)  # (fldenv, frstor, fxrstor, xrstor: FDP from memory)
+                    elif m[0] == "f" and m not in OE_X87_CONTROL and any(op.type == MEM for op in ops):
+                        if any(addr(op.mem)[1] for op in ops if op.type == MEM):
+                            kc.pop("fdp", None)  # (an x87 access through an address made from esp: FDP holds it)
+                        else:
+                            kc["fdp"] = 0  # (an x87 access elsewhere: FDP is that address, a clean one)
+                    # (unit fx5: its implicit operands, and a register it writes in part, as read)
+                    rr, ww, pp = oe_regs(ins)
+                    membase = {f.reg32(x) for mm in [op.mem for op in ops if op.type == MEM]
+                               + [mm for mm, _ in oe_mem_written(ins, MEM)] for x in (mm.base, mm.index) if x}
+                    for r in (rr - membase) | pp:
+                        a = a | regs.get(r, E)
+                    if a:
+                        why = f"`{where(k)}`: an address made from its own esp in an instruction the check does not follow"
+                    for mem, size in oe_mem_written(ins, MEM):
+                        # (unit fx7, after unit aud9a's N_maskmov_keeps and N_fxsave_keeps: the stores OE_WRITE_SIZE
+                        # and OE_WRITE_EDI give the extent of may leave bytes of it as they were, maskmovdqu's that
+                        # its mask does not select, fxsave's 464..511, the reserved ones of fnsave's and fnstenv's)
+                        why = why or store(mem, size, E, weak=m in OE_WRITE_SIZE or m in OE_WRITE_EDI)
+                    for r in ww | pp | {f.reg32(op.reg) for op in ops if op.type == REG}:
+                        if r in OE_GPR:
+                            regs[r] = E  # (its results, when nothing above went into it, are no address)
+                why = why or (late[0] if late else None)
+                if why is not None:
+                    return (why if why.startswith("`") or why.startswith("its ") else f"`{where(k)}`: {why}"), FL_ALL, \
+                        {}, E, {}
+                if any(op.type == REG and f.reg32(op.reg) == "esp" for op in ops) and ik not in ("push", "pop") \
+                        and m not in ("mov", "lea"):
+                    srcs = srcs | frozenset({(top, OE_ADD, 0)})  # (an operation on esp: its flags are of esp's value)
+                # (unit fx5, after unit aud6a's N_known_count_subreg: a register written in any way, in part or
+                # implicitly, keeps no known constant, and no must-address, unless its handler set them)
+                _, ww, pp = oe_regs(ins)
+                for r in (ww | pp) - ks:
+                    kc.pop(r, None)
+                for r in ww | pp:
+                    if ("ck", r) not in ks:
+                        kc.pop(("ck", r), None)  # (unit fx7: COOKIE_EXACT's mark)
+                for r in (ww | pp) - ms:
+                    must.discard(r)
+                may = oe_flags_may(ins, fdf)
+                if fdf or may:
+                    fl = (fl & ~fdf) | ((fdf | may) if srcs else 0)
+            st = (regs, cells, stale, fl, kc, frozenset(must), tib, frozenset(wrote))
+            for s2 in f.succ[b]:
+                new = st if s2 not in IN else join_states(IN[s2], st)
+                if s2 not in IN or new != IN[s2]:
+                    IN[s2] = new
+                    changed = True
+        if not changed:
+            # (unit fx7: every cell some ret's path may have written above its return address cell, what it may hold
+            # at each ret, the ones whose path did not write it too)
+            keys = frozenset().union(*[w_ for _, _, w_, _ in exits.values()])
+            argw = {None: E} if None in keys else {}
+            for o in keys - {None}:
+                argw[o] = oe_join(E, frozenset().union(*[c_.get(o, oe_absent(o, s_, hole_hi, hole_v))
+                                                          for c_, s_, _, _ in exits.values()]))
+            # (unit fx8, after unit aud10a's N_tib_self_stale: every fs: cell some exit's flow has, given or stored,
+            # what it may hold at its exits, the ones whose path did not store it holding what the TIB held)
+            tibw = {}
+            for x in frozenset().union(*[frozenset(t_) for _, _, _, t_ in exits.values()]):
+                tibw[x] = oe_join(E, frozenset().union(*[t_.get(x, oe_tib_absent(x) if x is not None else E)
+                                                          for _, _, _, t_ in exits.values()]))
+            return None, fl_out, rv_out, left, argw, tibw
+    return "its address values: no fixed point", FL_ALL, {}, E, {}
+
+
+def _own_esp_check(image, target, given=frozenset(), rets=(0,), nested=False):
+    size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+    f, why = None, "not decoded"
+    for bound in sorted({size, 0x400}):
+        try:
+            f = callee_func(image, target, bound)
+            break
+        except Unproven as e:
+            why = f"not decoded: {e}"
+    if f is None:
+        return why
+    why = oe_table_why(f)  # (unit fx7: only instructions every effect of which the check models, OE_FORMS)
+    if why is not None:
+        return why
+    X = f.cs.x86
+    ESP, EBP, REG, MEM, IMM = X.X86_REG_ESP, X.X86_REG_EBP, X.X86_OP_REG, X.X86_OP_MEM, X.X86_OP_IMM
+    dep = f.depths()
+    edep = f.ebp_depth
+    cookie = f.cookie_xors(dep) if COOKIE[0] else set()
+    # ebp is a frame pointer only where the function sets it from esp (`mov ebp, esp`, `lea ebp, [esp + k]`); else it is
+    # the caller's (clean: it was given nothing) or a register like any other (frame-pointer omission)
+    sets_ebp = any(len(i.operands) == 2 and i.operands[0].type == REG and i.operands[0].reg == EBP and (
+        (i.mnemonic == "mov" and i.operands[1].type == REG and i.operands[1].reg == ESP)
+        or (i.mnemonic == "lea" and i.operands[1].mem.base == ESP)) for i in f.insns)
+    if sets_ebp and CALLEE_SAVED[0] and "ebp" not in saved_kept(image, target):
+        # (unit int1: its frame pointer is its own only while it gives ebp back; one it may leave in ebp at its ret, as
+        # __SEH_prolog does, is an address made from its own esp in a register its caller keeps)
+        return "it sets ebp from its own esp and is not shown to restore it (saved_kept)"
+
+    def off(k, mem):  # the offset from the entry esp of [base + disp], None when not known
+        if mem.index or oe_tib(mem):
+            return None
+        if mem.base == ESP and dep[k] is not None:
+            return mem.disp - dep[k]
+        if mem.base == EBP and edep[k] is not None:
+            return mem.disp - edep[k]
+        return None
+    top = 4
+    for k, ins in enumerate(f.insns):
+        if kact(K_F4, ins) == REFUSE:  # (unit fx12: its dispatch, every kind; Func's decoding refuses FAR_FLOW first)
+            return f"`{ins.mnemonic} {ins.op_str} at {ins.address:#x}`: a {ikind(ins)} instruction, not modelled (F4)"
+        if kact(K_F4, ins) == "ret" and ins.operands:  # (unit fx11: the kinds from the bytes)
+            top = max(top, 4 + ins.operands[0].imm)
+        if ins.mnemonic == "lea":
+            continue
+        for op in ins.operands:
+            if op.type == MEM and op.mem.base in (ESP, EBP):
+                o = off(k, op.mem)
+                if o is not None and o >= 4:
+                    top = max(top, o + op.size)
+    where = lambda k: f"{f.insns[k].mnemonic} {f.insns[k].op_str} at {f.insns[k].address:#x}"
+    if OE_GUESS[0]:
+        # (unit fx5, after unit aud6a's N_guessed_pop_ret: Func.depths and oe_min_depth take a pop its callee's code
+        # does not show as 0, and jt_stack_check's ret0 sees a wrong guess only "under the existing assumption that
+        # the callee returns behind its call", which is what this check is to show of it, not assume)
+        for k, ins in enumerate(f.insns):
+            if kact(K_F4, ins) == "call":
+                t = f.target(ins)
+                if t is not None and callee_pop(image, t) is None:
+                    return (f"`{where(k)}`: a call whose pop its callee's code does not show (the depths after it, and "
+                            f"whether its ret is at its return address cell, rest on a guess)")
+    dmin = oe_min_depth(f, dep, edep) if OE_RET[0] else None
+    for k, ins in enumerate(f.insns):
+        m, ops = ins.mnemonic, ins.operands
+        ik = kact(K_F4, ins)  # (unit fx11: the kinds from the bytes; fx12: its dispatch, REFUSE returned above)
+        dst = ops[0] if ops else None
+        # (unit fx7, after unit aud9a's N_seg_lfs, N_stos_addr16 and its point on 16-bit leave, ret and call, which
+        # OE_FORMS refuses first: refused here with it off, and with OE_FLOW off, too)
+        if oe_kernel(ins):
+            return f"`{where(k)}`: it enters the kernel or a handler, or loads a segment register"
+        pf = raw_prefixes(ins)  # (unit fx10: from its bytes)
+        if 0x67 in pf:
+            return f"`{where(k)}`: a 16-bit address (0x67)"
+        if 0x66 in pf and (ik in XFER_KINDS or ik in STACK_KINDS):
+            return f"`{where(k)}`: a 16-bit stack operation or transfer (0x66)"
+        if OE_RET[0]:
+            # (unit fx4's F4, after unit aud5a's N_ret_gadget: its ret is a return only while nothing writes its return
+            # address cell [esp0, esp0 + 4): a push or a call there, a write through esp or its frame's ebp over it, or one
+            # at an offset not known, unless a lower bound on esp's depth puts it below the entry esp)
+            d = dep[k] if dep[k] is not None else dmin[k]
+            if ik in ("push", "call") and (d is None or d < 0):
+                return f"`{where(k)}`: a {m} with esp above its entry esp, or not known (onto its return address)"
+            for mem, size in oe_mem_written(ins, MEM):
+                if oe_tib(mem) or not (mem.base == ESP or (mem.base == EBP and sets_ebp) or mem.index in (ESP, EBP)):
+                    continue
+                o = off(k, mem) if ik != "pop" else None
+                if o is not None:
+                    # (unit fx5: its callers' return address cells too, N_nested_arg_area_ret; the true extent,
+                    # N_fnsave_ret; a run of unknown extent, xsave's, reaches every cell above it)
+                    if oe_ret_hit(o, size, rets if OE_CHAIN[0] else (0,)):
+                        return f"`{where(k)}`: a write of its return address" + ("" if oe_ret_hit(o, size, (0,)) else
+                                                                                " cell of one of its callers")
+                    continue
+                if mem.base == ESP and not mem.index and ik != "pop" and dmin[k] is not None and size is not None \
+                        and mem.disp + size <= dmin[k]:
+                    continue  # (below the entry esp: esp is at least dmin[k] bytes below it)
+                return f"`{where(k)}`: a write at an offset not known from its entry esp (its return address may be there)"
+        if m == "lea":
+            if dst.reg in (ESP, EBP) and ops[1].mem.base in (ESP, EBP):
+                continue  # esp's or the frame pointer's own value (Func.depths follows them)
+            if ops[1].mem.base in (ESP, EBP) or ops[1].mem.index in (ESP, EBP):
+                if ops[1].mem.base == EBP and not sets_ebp:
+                    continue  # the caller's ebp (clean: else it was given something)
+                o = off(k, ops[1].mem)
+                if o is None or o >= top:
+                    return f"`{where(k)}`: an address " + ("at an unknown offset" if o is None else f"at esp0 {o:+#x}") \
+                        + f" (its argument cells end at esp0 {top:+#x})"
+            continue
+        if ik == "call":
+            t = f.target(ins)
+            if OE_FLOW[0]:
+                why = None if t is not None else "x"
+            elif OE_CHAIN[0] and t is not None:
+                dk = dep[k] if dep[k] is not None else (dmin[k] if dmin is not None else None)
+                why = "a call at a depth not known" if dk is None else \
+                    oe_summary(image, t, rets=oe_rets_down(rets, dk, dep[k] is None))[0]
+            else:
+                why = own_esp_check(image, t)
+            if why is not None:  # (OE_FLOW: the value flow below checks each callee with what it is given)
+                return f"its callee at `{where(k)}`: {why}" if t is not None else f"`{where(k)}`: a call through a pointer"
+            continue
+        # (unit fx6, after unit aud7a's N_sp_low_bits: every part of esp and of its frame's ebp is an address part, sp
+        # and bp as esp and ebp)
+        r32 = [f.reg32(op.reg) if op.type == REG else None for op in ops]
+        if ik == "push" and r32[0] == "ebp" and sets_ebp and edep[k] is not None:
+            return f"`{where(k)}`: its frame pointer handed on"  # (the prologue's push saves the caller's)
+        if ik in ("push", "pop", "ret", "leave") and not (ik == "push" and r32[0] == "esp"):
+            continue
+        if k in cookie:
+            continue
+        if m in ("xchg", "xadd", "cmpxchg") and any(r in ("esp", "ebp") for r in r32):
+            return f"`{where(k)}`: esp or ebp exchanged"
+        for j, op in enumerate(ops):
+            if r32[j] not in ("esp", "ebp") or (r32[j] == "ebp" and not sets_ebp):
+                continue
+            if j == 0 and ik != "push":
+                continue  # a write of esp or ebp itself (its own value stays there; what is read from it later is
+                # checked where it is read)
+            if m == "mov" and j == 1 and dst.type == MEM and oe_tib(dst.mem) and not dst.mem.base \
+                    and not dst.mem.index and op.reg == ESP:
+                continue  # mov fs:[0], esp: the SEH record, its own frame (unit fx5: fs: or gs: only, ss: is flat)
+            if m == "mov" and j == 1 and dst.type == REG and dst.reg in (ESP, EBP) and op.reg in (ESP, EBP):
+                continue  # mov esp, ebp / mov ebp, esp
+            return f"`{where(k)}`: {f.insns[0].reg_name(op.reg)} read as a value"
+    if OE_FLOW[0]:
+        return _oe_flow(image, f, dep, dmin if dmin is not None else oe_min_depth(f, dep, edep), top, sets_ebp, cookie,
+                        given, rets, where, nested)
+    for b, kind in enumerate(f.kind):
+        if kind == "tail":
+            t = f.target(f.insns[f.blocks[b][-1]])
+            why = oe_summary(image, t, rets=tuple(rets))[0] if OE_CHAIN[0] else own_esp_check(image, t)
+            if why is not None:
+                return f"its tail-called target at {f.insns[f.blocks[b][-1]].address:#x}: {why}"
+    return None
+_NC_BUSY = "a cycle in the call graph"  # a summary being computed (recursion: "may keep")
+_NOCAP = {}  # callee summaries, per id order (they are made of symbolic runs)
+_NC_ACTIVE = set()  # (unit fx5) the summaries being computed, without their rets: a recursion is a cycle whatever
+# return address cells OE_CHAIN hands down (they grow with each level, so its key never repeats)
+
+
+class NoCapFail(Unproven):
+    """A callee's analysis met something that may keep a copy of the frame's address."""
+
+
+def nc_subst(e, sub):
+    """e with the solved unknown stack effects of an aligned frame substituted (frame_scan's `ap`)."""
+    for _ in range(200):
+        t, c = decomp(e)
+        hit = [k for k in t if k in sub]
+        if not hit:
+            return e
+        out = lin({k: v for k, v in t.items() if k not in sub}, c)
+        for k in hit:
+            out = add(out, scale(sub[k], t[k]))
+        e = out
+    raise Unproven("stack effects not solvable")
+
+
+def nc_meet(xs):
+    """The meet of block-exit facts: an escape or a tainted cell on SOME path (MAY), a clean register or
+    clean x87/xmm/flags on EVERY path (MUST)."""
+    esc = any(x["esc"] for x in xs)
+    pre = frozenset.intersection(*[x["pre"] for x in xs])
+    tcs = [x["nc"]["tc"] for x in xs]
+    tc = NC_TOP if any(t is NC_TOP for t in tcs) else frozenset().union(*tcs)
+    deeps = [x["nc"]["deep"] for x in xs if x["nc"]["deep"] is not None]
+    nc = {"tc": tc, "below": any(x["nc"]["below"] for x in xs), "deep": min(deeps) if deeps else None,
+          "argx": xs[0]["nc"].get("argx", False)}
+    if "av" in xs[0]["nc"]:
+        # ARGVALS: av MUST (every path), ak, aw and cwb MAY (some path)
+        aks = [x["nc"]["ak"] for x in xs]
+        nc.update(av=frozenset.intersection(*[x["nc"]["av"] for x in xs]),
+                  ak=NC_TOP if any(k is NC_TOP for k in aks) else frozenset().union(*aks),
+                  aw=any(x["nc"]["aw"] for x in xs), cwb=any(x["nc"]["cwb"] for x in xs))
+    for k in ("x87", "xmm", "fl"):
+        nc[k] = all(x["nc"][k] for x in xs)
+    return {"esc": esc, "pre": pre, "nc": nc}
+
+
+def nocap_solve(f, side, ctx, regs_of, regs_all, init, impl=frozenset(), br=None):
+    """The facts at every block entry: the maximal fixed point of the block runs (each block run as
+    one Exec, single-sided, from fresh entry symbols with the facts at its entry, until nothing changes).
+    Every solution of these equations is sound (by induction on the path from the entry), so the
+    optimistic start (nothing tainted where no path has been followed yet) is too. Returns
+    ({block: entry facts}, {block: what its ret or tail jump hands back, a callee's analysis}).
+    IMPLICIT: the blocks of impl run under a branch on a frame-derived value (Exec.impl), and leave
+    every register, the flags, the x87 stack and xmm they change not clean; br, a dict, gets for every
+    block that branches whether its condition (a jcc's flags, a table jump's cell address) is clean."""
+    IN, OUT, RET = {}, {}, {}
+    changed, rounds = True, 0
+    while changed:
+        changed = False
+        rounds += 1
+        if rounds > 4 * len(f.blocks) + 20:
+            raise Unproven("callee-capture facts: no fixed point")
+        for b in f.rpo:
+            xs = [OUT[q] for q in f.preds.get(b, ()) if q in OUT] + ([init] if b == 0 else [])
+            if not xs:
+                continue
+            cur = nc_meet(xs)
+            if IN.get(b) == cur and b in OUT:
+                continue
+            IN[b] = cur
+            regs = regs_of(b)
+            ent = {regs[r]: frozenset() for r in cur["pre"] if r in regs and INFO[regs[r]][0] == "in"}
+            imp = b in impl
+            ex = Exec(f, side, b, {"regs": regs, "flags": mk("flin", (b,)), "pq": (ent, cur["esc"]),
+                                   "nc": cur["nc"], "impl": imp}, ctx)
+            ex.run()
+            out = {"esc": ex.esc_now, "pre": frozenset(r for r in regs_all if ex.clean(ex.regs[r])),
+                   "nc": {"tc": NC_TOP if ex.tc is NC_TOP else frozenset(ex.tc), "below": ex.below,
+                          "deep": ex.deep, "argx": cur["nc"].get("argx", False),
+                          "x87": ex.ncx87 and all(ex.clean(v) for v in ex.stack),
+                          "xmm": ex.ncxmm and not ex.nccall and all(ex.clean(v) for vs in ex.xmm.values() for v in vs),
+                          "fl": not ex.flt if ex.flags is None else ex.clean(ex.flags)}}
+            if imp:
+                # what the block changes depends on whether (and how often) it ran: not clean at its exit
+                out["pre"] = frozenset(r for r in out["pre"] if ex.regs[r] == regs[r])
+                out["nc"]["x87"] = out["nc"]["x87"] and ex.fnorm() == (0, ())
+                out["nc"]["xmm"] = out["nc"]["xmm"] and not ex.xmm
+                out["nc"]["fl"] = out["nc"]["fl"] and ex.flags == mk("flin", (b,))
+            if br is not None:
+                cond = branch_cond(ex)
+                if cond is not None:
+                    br[b] = all(x is not None and (flags_clean(ex, x) if INFO[x][0] in ("fl", "flin") else ex.clean(x))
+                                for x in cond)
+            RET[b] = (ex.rets, frozenset(ex.writes), frozenset(ex.reads))
+            if getattr(ctx, "nc_callee", None) is not None and ARGVALS[0]:
+                # ARGVALS (see "Argument values in a callee"): the registers holding an argument's entry value plus a
+                # constant at the block's exit, the own argument bytes a store may have written, a store into an
+                # argument's object (frame-derived: aw, any value: cwb)
+                av = []
+                for r in regs_all:
+                    sv = ex.nc_argsrc(ex.regs[r], use=False)
+                    if sv is not None:
+                        x = next(iter(decomp(ex.regs[r])[0]))
+                        rk = ex.av[INFO[x][1][1]][2] if INFO[x][0] == "in" else ex.argld[x][1]
+                        av.append((r, sv[0], sv[1], rk))
+                out["nc"].update(av=frozenset(av), ak=NC_TOP if ex.ak is NC_TOP else frozenset(ex.ak),
+                                 aw=ex.aw or bool(ex.writes), cwb=ex.cwb)
+            if getattr(ctx, "nc_callee", None) is not None:
+                RET[b] += (frozenset(ex.cw), frozenset(ex.rel), frozenset(ex.nulls),
+                       NC_TOP if ex.ak is NC_TOP else frozenset(ex.ak))
+            if OUT.get(b) != out:
+                OUT[b] = out
+                changed = True
+    return IN, RET
+
+
+def nc_aligned_entries(f, side, with_leaks=False):
+    """An aligned frame's esp and ebp at every block entry (Prover.frame_scan's walk, solved stack
+    effects substituted): {block: (esp, ebp)}, the solution."""
+    import types
+    shim = types.SimpleNamespace(scan_trans={}, scan_entry={})
+    if len(f.align) != 1 or f.align[0][0] not in f.blocks[0]:
+        raise Unproven("stack realignment not recognised")
+    leaks, _ = Prover.frame_scan(shim, f, side, side)
+    entry, sub = shim.scan_entry[side]
+    ents = {b: (nc_subst(e, sub), p) for b, (e, p) in entry.items()}
+    return (ents, sub, leaks) if with_leaks else (ents, sub)
+
+
+def nocap_facts(f, side, scan=None):
+    """The callee-capture facts of one side (see "Callees that keep no copy of the frame's address"):
+    {"esc_in", "pre_in", "nc_in"} per block, or None (the rule is off for the function, as for the
+    pre-escape rule: preesc_guard, an unknown stack depth, an unsupported block)."""
+    import types
+    if not NOCAP[0] or not preesc_guard(f):
+        return None
+    try:
+        if f.align:
+            ents, sub = scan if scan is not None else nc_aligned_entries(f, side)
+            regs_all = [r for r in R32 if r != "esp"]  # (ebp: the caller's at entry, then the frame pointer)
+
+            def regs_of(b):
+                regs = {r: mk("in", (b, r)) for r in R32}
+                regs["esp"], regs["ebp"] = ents[b]
+                return regs
+            ctx = types.SimpleNamespace(escape=True, aligned=True, upop={side: sub})
+        else:
+            depths = f.depths()
+            if any(d is None for d in depths):
+                return None
+            regs_all = [r for r in R32 if r != "esp"]
+
+            def regs_of(b):
+                regs = {r: mk("in", (b, r)) for r in regs_all}
+                regs["esp"] = lin({ESP0: 1}, -depths[f.blocks[b][0]])
+                return regs
+            ctx = types.SimpleNamespace(escape=f.escape)
+        init = {"esc": False, "pre": frozenset(regs_all),
+                "nc": {"tc": frozenset(), "below": False, "deep": None, "x87": True, "xmm": True, "fl": True}}
+        impl = frozenset()
+        if IMPLICIT[0]:
+            # (see "Control dependence") the blocks under a branch whose condition is not clean, until the
+            # set stops growing: each round solves again with the blocks found so far
+            regions = branch_regions(f)
+            while True:
+                br = {}
+                IN, _ = nocap_solve(f, side, ctx, regs_of, regs_all, init, impl, br)
+                new = set(impl)
+                for b, ok in br.items():
+                    if not ok:
+                        if NC_TRACE and not regions[b] <= new:
+                            implicit_trace(f, b, regions[b])
+                        new |= regions[b]
+                if new == impl:
+                    break
+                impl = frozenset(new)
+        else:
+            IN, _ = nocap_solve(f, side, ctx, regs_of, regs_all, init)
+    except (Unproven, RecursionError):
+        return None
+    n = len(f.blocks)
+    facts = {"esc_in": [IN[b]["esc"] for b in range(n)], "pre_in": [IN[b]["pre"] for b in range(n)],
+             "nc_in": [IN[b]["nc"] for b in range(n)]}
+    if IMPLICIT[0]:
+        facts["implicit"] = impl
+    return facts
+
+
+def nocap_callee(image, target, regs_t, args_t, x87_t, xmm_t, fl_t, deep, below, depth, argx=False, ebp_fp=False,
+                 argreads=False, rets=(0,)):
+    """The summary of the function at target called with frame-derived values in the registers regs_t,
+    in the bytes args_t of its argument area ([esp+4+k] at its entry; NC_TOP: any), in the x87 stack,
+    the xmm registers or the flags (x87_t, xmm_t, fl_t), with deep: None, or the offset d from which the
+    cells [its esp0 + d, ...) may hold one its argument bytes do not show (see "The callee's own view of
+    the frame"), below: what lies below its entry esp may (stale cells). Proved from the
+    callee's own code in the image, by the same analysis as the caller's (its frame tracked cell by cell,
+    its own callees by this function again): (eax/ecx/edx/"x87" that may hold a frame-derived value at
+    its rets, the bytes of its argument area it leaves holding one, its stores of one into an argument's
+    object, and with argreads its reads through an argument's pointer taken as clean, which the caller
+    checks: Exec.nc_reads), or a reason (a string) why it may keep a copy. rets (unit fx5, OE_CHAIN): its return
+    address cell and its callers' in the callee analyses above it, as oe_ret_hit takes them, which no store of its may
+    write (Exec.nc_ret_hit). Memoised; a call back into a summary being computed is "may keep"."""
+    import types
+    assert deep is None or (isinstance(deep, int) and not isinstance(deep, bool)), deep  # (an offset since unit nc2)
+    key = (id(image), target, regs_t, args_t, x87_t, xmm_t, fl_t, deep, below, argx, ebp_fp, argreads,
+           ARGVALS[0], NONNULL[0], rets)
+    got = _NOCAP.get(key)
+    if got is not None:
+        return got
+    if key[:-1] in _NC_ACTIVE:
+        return _NC_BUSY  # (not memoised: the same callee, being computed, with other return address cells)
+    if depth > NC_DEPTH:
+        return f"callees nested deeper than {NC_DEPTH}"
+    _NOCAP[key] = _NC_BUSY
+    _NC_ACTIVE.add(key[:-1])
+    out = "not decoded"
+    try:
+        size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+        f = None
+        for bound in sorted({size, 0x400}):
+            try:
+                f = callee_func(image, target, bound)
+                break
+            except Unproven as e:
+                out = str(e)
+        if f is not None:
+            out = nocap_analyse(f, regs_t, args_t, x87_t, xmm_t, fl_t, deep, below, depth, argx, ebp_fp, argreads, rets)
+    except NoCapFail as e:
+        out = str(e)
+    except Unproven as e:
+        out = f"unmodelled: {e}"
+    except RecursionError:
+        out = "recursion limit"
+    finally:
+        _NC_ACTIVE.discard(key[:-1])
+    _NOCAP[key] = out
+    return out
+
+
+def nocap_analyse(f, regs_t, args_t, x87_t, xmm_t, fl_t, deep, below, depth, argx=False, ebp_fp=False, argreads=False,
+                  rets=(0,)):
+    """nocap_callee's analysis of one decoded callee f (raises NoCapFail / Unproven when it may keep)."""
+    import types
+    why = oe_table_why(f)  # (unit fx7: only instructions every effect of which Exec models, OE_FORMS)
+    if why is not None:
+        raise NoCapFail(why)
+    for ins in f.insns:
+        if oe_kernel(ins):
+            # (unit fx7, after unit aud9a's N_seg_lfs: with the table off too; `mov fs, r` reached only Exec.wr_reg's
+            # KeyError before)
+            raise NoCapFail(f"`{ins.mnemonic} {ins.op_str}` at {ins.address:#x}: it enters the kernel or a handler, "
+                            "or loads a segment register")
+    if not preesc_guard(f):
+        raise NoCapFail("an fs: operand, an EH handler or an ebp it never sets (an SEH frame: its frame is "
+                        "reachable from fs:[0] by every callee)")
+    if OE_GUESS[0] and not f.align and guessed_calls(f, False):
+        # (unit fx5, after unit aud6a's C_guessed_pop_ret: Exec.i_call's guessed pop is checked at the ret only under
+        # "the callee returns behind its call", which F2's checks are to show of this callee, not assume; an aligned
+        # frame's unknown pop is a symbol, upop, and needs no guess)
+        raise NoCapFail("a call whose pop is guessed (the depths after it, and whether its ret is a return, rest "
+                        "on the guess)")
+    regs_all = [r for r in R32 if r != "esp"]
+    cal = {"regs_t": regs_t, "ebp_fp": ebp_fp, "argreads": argreads, "rets": rets}
+    if f.align:
+        ents, sub, leaks = nc_aligned_entries(f, "c", True)
+        argx = argx and "args" not in leaks
+
+        def regs_of(b):
+            regs = {r: mk("in", (b, r)) for r in R32}
+            regs["esp"], regs["ebp"] = ents[b]
+            return regs
+        ctx = types.SimpleNamespace(escape=True, aligned=True, upop={"c": sub}, nc_depth=depth, nc_callee=cal)
+    else:
+        depths = f.depths()
+        if any(d is None for d in depths):
+            raise NoCapFail("an unknown stack depth")
+        # Func.depths() takes the first path's depth at a join: every edge must agree (aud3 E1_join_depth)
+        if any(depths[f.blocks[t][0]] != f.depth_exit.get(b) for b in range(len(f.blocks)) for t in f.succ[b]):
+            raise NoCapFail("stack depths differ at a join")
+        argx = argx and not f.escape_args
+
+        def regs_of(b):
+            regs = {r: mk("in", (b, r)) for r in regs_all}
+            regs["esp"] = lin({ESP0: 1}, -depths[f.blocks[b][0]])
+            return regs
+        ctx = types.SimpleNamespace(escape=True, nc_depth=depth, nc_callee=cal)
+    tc = NC_TOP if args_t is NC_TOP else frozenset((ESP0, 4 + k) for k in args_t)
+    cal["tc0"] = tc
+    init = {"esc": False, "pre": frozenset(regs_all) - regs_t,
+            "nc": {"tc": tc, "below": below, "deep": deep, "x87": not x87_t, "xmm": not xmm_t, "fl": not fl_t,
+                   "argx": argx}}
+    if ARGVALS[0]:
+        # (see "Argument values in a callee": at the entry every register holds its own entry value, and no store
+        # has been made yet)
+        init["nc"].update(av=frozenset((r, ("reg", r), 0, None) for r in regs_all), ak=frozenset(), aw=False,
+                          cwb=False)
+    # the callee's own incoming arguments are reachable through pointers in its analysis whatever the
+    # function being proved has (ESCAPE_ARGS is that function's: aud3 I_own_arg_nested, I_own_arg_rep)
+    saved, ESCAPE_ARGS[0] = ESCAPE_ARGS[0], True
+    try:
+        IN, RET = nocap_solve(f, "c", ctx, regs_of, regs_all, init)
+    finally:
+        ESCAPE_ARGS[0] = saved
+    ret, arg, wr, rd = set(), frozenset(), set(), set()
+    cw, rel, nulls, aa = set(), set(), set(), frozenset()
+    for b, got in RET.items():
+        rs, ws, rr = got[:3]
+        wr |= ws
+        rd |= rr
+        for r, a in rs:
+            ret |= r
+            arg = NC_TOP if (arg is NC_TOP or a is NC_TOP) else arg | a
+        if len(got) > 3:
+            cw |= got[3]
+            rel |= got[4]
+            nulls |= got[5]
+            aa = NC_TOP if (aa is NC_TOP or got[6] is NC_TOP) else aa | got[6]
+    # (every store into an argument's object (since unit fx4 with ARGVALS off too); ARGVALS: the own argument cells
+    # reloaded as intact after one, the bytes of its own incoming-argument area it may write, any value, NC_TOP: every
+    # one; NONNULL: the arguments tested against 0; the caller checks them: Exec.nc_argvals_call)
+    return frozenset(ret), arg, frozenset(wr), frozenset(rd), frozenset(cw), frozenset(rel), frozenset(nulls), aa
+
+
+# The status flags a callee may read as it was given them (NOCAP's call rule, unit flg1: see "Flags after sub esp").
+# One bit each; what an instruction reads and what it defines are taken from the Intel SDM's flags tables, a flag
+# the SDM calls undefined after an instruction as possibly kept (not defined). capstone's regs_access is not used:
+# it misses reads (rcl, rcr, cmc, fcmovcc, daa, aaa, int), so an instruction in none of the tables below is taken to
+# read every flag.
+FL_TABLE = {  # mnemonic: (the flags it reads, the flags it defines)
+    **{m: (0, FL_ALL) for m in ("add", "sub", "cmp", "neg", "cmpxchg", "xadd", "popf", "popfd")},
+    **{m: (FL_C, FL_ALL) for m in ("adc", "sbb")},
+    **{m: (0, FL_ALL & ~FL_A) for m in ("and", "or", "xor", "test")},  # AF undefined
+    **{m: (0, FL_ALL & ~FL_C) for m in ("inc", "dec")},
+    **{m: (0, FL_C | FL_O) for m in ("imul", "mul")},  # SF, ZF, AF, PF undefined
+    **{m: (0, 0) for m in ("div", "idiv")},  # every flag undefined
+    **{m: (0, FL_Z) for m in ("bsf", "bsr")},
+    **{m: (0, FL_C) for m in ("bt", "bts", "btr", "btc", "clc", "stc")},
+    "cmc": (FL_C, FL_C), "salc": (FL_C, 0), "into": (FL_O, 0), "sahf": (0, FL_ALL & ~FL_O),
+    "lahf": (FL_ALL & ~FL_O, 0), "pushf": (FL_ALL, 0), "pushfd": (FL_ALL, 0),
+    **{m: (FL_A | FL_C, 0) for m in ("daa", "das", "aaa", "aas")},
+    **{m: (0, FL_Z | FL_P | FL_C) for m in ("comiss", "ucomiss", "comisd", "ucomisd", "fcomi", "fcomip", "fucomi",
+                                             "fucompi", "fucomip", "fcompi")},
+}
+# (unit fx14, EFFECTS) more that neither read nor write a status flag (the SDM): the MMX and SSE integer, shuffle and
+# insert or extract ones, jecxz and loop, xlatb, pusha, popa
+FL_NONE_MORE = frozenset((
+    "pxor pand pandn por paddb paddw paddd paddq psubb psubw psubd psubq paddsb paddsw paddusb paddusw psubsb psubsw "
+    "psubusb psubusw pmullw pmulhw pmulhuw pmuludq pmaddwd pmaxsw pminsw pmaxub pminub pavgb pavgw psadbw pcmpeqb "
+    "pcmpeqw pcmpeqd pcmpgtb pcmpgtw pcmpgtd psllw pslld psllq psrlw psrld psrlq psraw psrad pslldq psrldq punpcklbw "
+    "punpcklwd punpckldq punpcklqdq punpckhbw punpckhwd punpckhdq punpckhqdq packsswb packssdw packuswb pshufd pshuflw "
+    "pshufhw pshufw pextrw pinsrw pmovmskb jecxz loop xlatb pushal popal").split())
+FL_NONE_RE = re.compile(  # instructions that neither read nor write a status flag
+    r"^(mov\w*|cvt\w*|lea|xchg|push|pop|nop|not|bswap|cdq|cwde|cbw|cwd|leave|enter|ret|jmp|wait|fwait|cld|std|pause|"
+    r"cpuid|rdtsc|(rep\w* )?(movs|stos|lods)[bwd]?|"
+    r"(add|sub|mul|div|min|max|sqrt|rcp|rsqrt|and|andn|or|xor|unpckl|unpckh|shuf)(ps|ss|pd|sd)|"
+    r"cmp(eq|lt|le|unord|neq|nlt|nle|ord)(ps|ss|pd|sd)|ldmxcsr|stmxcsr|emms|prefetch\w*|[lsm]fence)$")
+
+
+def ins_flags(ins):
+    """(the status flags ins reads, the ones it defines), as FL_* masks, by the SDM (see FL_TABLE); a call is the
+    caller's business (flags_walk). Unknown: it reads every flag."""
+    m, ops = ins.mnemonic, ins.operands
+    ik = kdo(K_IFLAGS, ins, "ins_flags")  # (unit fx11: the kinds from the bytes)
+    if m in FL_NONE_MORE:
+        return 0, 0  # (unit fx14: the SDM's, where the rule below took them for readers of every flag)
+    if m in ("loope", "loopne"):
+        return FL_Z, 0
+    if ik in ("jcc", "jecxz"):
+        return CC_FLAGS.get(cc_of(m, "j"), FL_ALL), 0
+    for p in ("set", "cmov"):
+        if m.startswith(p):
+            return CC_FLAGS.get(cc_of(m, p), FL_ALL), 0
+    if m.startswith("fcmov"):
+        return FL_C | FL_Z | FL_P, 0
+    if m in FL_TABLE:
+        return FL_TABLE[m]
+    if ik == "string" and _iform(ins)[1].split()[-1][:4] in ("cmps", "scas"):  # (SSE2's cmpsd: no string kind)
+        # a string compare without a rep prefix; with one, ecx may be 0: nothing defined
+        return (0, 0) if rep_string(ins) else (0, FL_ALL)
+    sh = {"shl": 1, "sal": 1, "shr": 1, "sar": 1, "rol": 2, "ror": 2, "rcl": 3, "rcr": 3, "shld": 4, "shrd": 4}.get(m)
+    if sh:
+        cnt = ops[-1]
+        c = (cnt.imm & 31) if cnt.type == 2 else None  # (2: an immediate; a register count may be 0)
+        w = 8 * ops[0].size
+        reads = FL_C if sh == 3 else 0
+        if not c or (sh == 4 and c >= w):
+            return reads, 0  # a count that may be 0 leaves every flag
+        if sh == 1:
+            d = FL_P | FL_Z | FL_S | (FL_C if c < w else 0)  # AF undefined; CF too once the count reaches the width
+        elif sh == 4:
+            d = FL_C | FL_P | FL_Z | FL_S
+        elif sh == 3 and w < 32 and c % (w + 1) == 0:
+            d = 0  # rcl/rcr r/m8, r/m16 rotate by the count mod 9 (17): none at all, CF kept (the SDM's tempCOUNT)
+        else:
+            d = FL_C  # rotates: SF, ZF, AF and PF kept
+        return reads, d | (FL_O if c == 1 else 0)  # OF undefined for a count above 1
+    if m.startswith("f") or FL_NONE_RE.match(m):
+        return 0, 0  # x87 (only fcomi, fucomi and fcmovcc, above, touch EFLAGS), moves, SSE arithmetic
+    return FL_ALL, 0
+
+
+_FLREAD = {}  # (id(image), target, flags) -> None (never read) or why they may be
+
+
+def flags_read(image, target, old=FL_ALL, depth=0):
+    """None when the function at target, called with the status flags in old (an FL_* mask) as its caller left them,
+    reads none of them before defining it, on any path (its nested callees and tail-called targets included, by
+    this function again), from its own code (callee_func's decoding, its stack checks: every ret at the entry esp,
+    taken as a return: see "Flags after sub esp", NOCAP); else why it may. Memoised; a call back into a function being walked may read them."""
+    key = (id(image), target, old)
+    if key in _FLREAD:
+        return _FLREAD[key]
+    if depth > NC_DEPTH:
+        return f"callees nested deeper than {NC_DEPTH}"
+    _FLREAD[key] = "a cycle in the call graph"
+    out = "not decoded"
+    try:
+        size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+        for bound in sorted({size, 0x400}):
+            try:
+                f = callee_func(image, target, bound)
+            except Unproven as e:
+                out = str(e)
+                continue
+            if not CALLEE_STACK[0] and not f.jt:
+                jt_stack_check(f)  # (callee_func ran it otherwise: a ret elsewhere than the entry esp is a jump)
+            out = flags_walk(f, old, depth)
+            break
+    except Unproven as e:
+        out = str(e)
+    except RecursionError:
+        out = "recursion limit"
+    _FLREAD[key] = out
+    return out
+
+
+# (unit fx14, after unit aud17a's G_fsw_callee and G_de_fsw) FPSTAT: the x87 status (the status word, the tag word,
+# the registers' stale contents: what fnstsw, fnstenv, fnsave and fxsave store, what a fault's handler is handed in the
+# CONTEXT's FloatSave) and MXCSR's flags, as Exec's state (unit fx15: its canonical model, fstat), carried across the
+# blocks (fshin, unified at every edge into a block where it may be read, fsh_live) and compared where code outside the
+# function proved may read it: at a call or a tail jump whose callee may (fp_reads), at a fault point's marker, in
+# fnstsw's result, and (FPSTAT_RET) at the ret and every tail jump, where the caller may read what the function left.
+# On in full by the maintainer's decision 176 (2027-01-01: pay, no assumption about the x87 status; docs/decisions.md);
+# DFEQUIV_NO_FPSTAT=1 or --no-fpstat turn it off, DFEQUIV_NO_FPSTAT_RET=1 or --no-fpstat-ret its ret half only (for
+# the audit comparisons)
+FPSTAT = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT")]
+FPSTAT_RET = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_RET")]
+# (unit fx15) FPSTAT's canonical model ("The x87 status" in the docstring): FPSTAT_FOP, the last instruction's FOP as
+# its bytes have it (the opcode's low three bits and the ModR/M byte, which fnstenv, fnsave, fxsave and a CONTEXT's
+# FloatSave hand on; off: its mnemonic, as the history had it; DFEQUIV_NO_FPSTAT_FOP=1, --no-fpstat-fop); FPSTAT_CALL,
+# the state after a call a function of the call and the state before (off: a call leaves it as it was, as the history
+# had it; DFEQUIV_NO_FPSTAT_CALL=1, --no-fpstat-call); FPSTAT_UNDEF, the assumption "no code reads an x87 condition
+# code (C0, C2, C3) an instruction left undefined", on since the maintainer's decision 181 (2027-01-01: accepted,
+# narrow; DFEQUIV_NO_FPSTAT_UNDEF=1, --no-fpstat-undef, for the audit comparisons; DFEQUIV_FPSTAT_UNDEF=1 and
+# --fpstat-undef, its switches while it was off, kept)
+FPSTAT_FOP = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_FOP")]
+FPSTAT_CALL = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_CALL")]
+# (unit fx16, the integrator's ruling) FPSTAT_FIP: FIP, the last non-control x87 instruction's address, compared by its
+# place (its offset in the function proved; after a call the callee's, a function of the call and the state before it,
+# FPSTAT_CALL), as the maintainer's decision 180 has relocsafe compare it: where the two sides' last x87 instructions
+# are at other offsets (reordered code) the states differ. Off: FIP not compared, as unit fx15 had it (a call's return
+# address convention, which holds for paired calls only). DFEQUIV_NO_FPSTAT_FIP=1 or --no-fpstat-fip turn it off
+FPSTAT_FIP = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_FIP")]
+# (unit fx17, the maintainer's decision 185) FPSTAT_FIP_PAIR: FIP compared by the proof's paired instruction, as a
+# paired call's return address is taken as the same place although its offset differs: the same x87 instruction of
+# the two sides' paired code (in the product graph's paired blocks, the same operation, the same opcode bits, on
+# operands the proof shows equal, and where a block holds more than one such instruction, paired by their order) is
+# the same place whatever its offset; anything the pairing can't show refuses (Exec.fs_done: fip). Off: by the
+# offset, as unit fx16 had it; DFEQUIV_NO_FPSTAT_FIP_PAIR=1 or --no-fpstat-fip-pair (for the audit comparisons)
+FPSTAT_FIP_PAIR = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_FIP_PAIR")]
+# (unit fx17, the family of unit aud18a's Y_fs_empty_copy: the tag of a register the model's value does not show)
+# FPSTAT_PUSH: a push onto a register the base may hold valid (not popped since it) overflows and loads the QNaN
+# indefinite, so the value pushed is a node of the value, its register and the base (Exec.fpush: fpv);
+# X_fs_push_full. On since unit fx18, from decision 186's entry state (FPSTAT_ENTRY below; unit fx17's cost of
+# eighteen was without it, all won back with it); --no-fpstat-push or DFEQUIV_NO_FPSTAT_PUSH=1 turn it off (for the
+# comparisons); --fpstat-push and DFEQUIV_FPSTAT_PUSH=1 are kept (the default)
+FPSTAT_PUSH = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_PUSH")]
+# (unit fx18, the maintainer's decision 186: "at a function's entry the x87 stack holds only its own x87 arguments
+# (empty for every ordinary function)") FPSTAT_ENTRY: FPSTAT_PUSH from that entry state, a push onto a register fp_tags
+# shows empty on every path from the entry is v (no overflow), the rest as before; on, so FPSTAT_PUSH is on by default
+# (unit fx17's cost of eighteen counted functions was without the assumption); DFEQUIV_NO_FPSTAT_ENTRY=1 or
+# --no-fpstat-entry turn it off (for the comparisons: FPSTAT_PUSH without the assumption, as unit fx17 measured it)
+FPSTAT_ENTRY = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_ENTRY")]
+# (unit fx17, the integrator's ruling on unit aud18a's point 1) FPSTAT_CTL: C0 to C3 after a control instruction (the
+# SDM leaves them undefined after fnstsw, fstcw, fldcw, fwait, fnclex, fstenv) as the rule for undefined results has
+# them (Exec.fs_ctl: C1 a function of the instruction and the state before it, not C1 kept; C0, C2, C3 FPSTAT_UNDEF's
+# symbol); DFEQUIV_NO_FPSTAT_CTL=1 or --no-fpstat-ctl turn it off (C1 and the compare's C0, C2, C3 kept, as before)
+FPSTAT_CTL = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_CTL")]
+FPSTAT_UNDEF = [bool(__import__("os").environ.get("DFEQUIV_FPSTAT_UNDEF"))
+                or not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_UNDEF")]
+# (unit fx15) the status given to a callee compared (mask_calls masked it with the flags the callee does not read:
+# FPSTAT's call half was compared only through the ret); DFEQUIV_NO_FPSTAT_MASK=1 restores unit fx14's masking
+FPSTAT_MASK = [not __import__("os").environ.get("DFEQUIV_NO_FPSTAT_MASK")]
+# (unit fx17, after unit aud18a's Y_fnstsw_mem: Exec's fnstsw wrote ax whatever its operand, so `fnstsw word ptr [esp]`
+# stored nothing) X87_FORMS: the one table of the x87 instructions' effects, operand form by operand form (oe_form's
+# notation: m2 m4 m8 m10 m28 a memory operand of that size, st an x87 register, r2 ax, - none, * any form), for every
+# instruction x87_kind finds (an x87 escape opcode, wait, fxsave and its kin, ldmxcsr, stmxcsr, an MMX one). Effects:
+# x, Exec models the form (Exec.x87, the store of a memory destination at its size among it); st, it stores its memory
+# operand (the x87 state, a control word, an integer); rd, it reads x87 state beyond its register operands (the status
+# word, the environment, the registers' stale contents, MXCSR: fp_read_why's read of the state its caller left); keep,
+# it changes no part of the x87 status or MXCSR's flags (fp_changes); ctl, a control instruction (the SDM, 8.1.8: FOP,
+# FIP and FDP are the last non-control instruction's; C0 to C3 undefined after it, Exec.fs_ctl). An instruction x87_kind
+# finds whose form is not here is refused by Exec and taken by the other analyses as reading and changing all of it
+# (an MMX instruction: it reads and writes the x87 registers and sets TOP and the tags)
+X87_FORMS_TEXT = """
+fld: m4 m8 st = x | m10 =
+fild: m2 m4 m8 = x
+fbld: m10 =
+fld1 fldz: - = x
+fldpi fldl2e fldl2t fldlg2 fldln2: - =
+fst: m4 m8 st = x
+fstp: m4 m8 st = x | m10 = st
+fist: m2 m4 = x
+fistp: m2 m4 m8 = x
+fisttp: m2 m4 m8 = st
+fbstp: m10 = st
+fxch: st,st = x
+fchs fabs fsqrt: - = x
+f2xm1 fcos fpatan fprem fprem1 fptan frndint fscale fsin fsincos fxtract fyl2x fyl2xp1 fnop: - =
+fadd fsub fsubr fmul fdiv fdivr: m4 m8 st st,st = x
+faddp fsubp fsubrp fmulp fdivp fdivrp: st = x
+fiadd fisub fisubr fimul fidiv fidivr: m2 m4 = x
+fcom fcomp: m4 m8 st = x
+fucom fucomp: st = x
+fcompp fucompp: - = x
+ficom ficomp: m2 m4 =
+ftst fxam: - =
+fcomi fcomip fucomi fucomip: st st,st =
+fcmovb fcmove fcmovbe fcmovu fcmovnb fcmovne fcmovnbe fcmovnu: st,st =
+ffree ffreep: st =
+fnstsw fstsw: r2 m2 = x rd keep ctl
+fnstcw fstcw: m2 = st keep ctl
+fldcw: m2 = ctl
+fnstenv fstenv: * = st rd keep ctl
+fldenv: * = ctl
+fnsave fsave: * = st rd ctl
+frstor: * = ctl
+fnclex fclex fninit finit: - = ctl
+wait fwait: - = keep ctl
+fincstp fdecstp: - = rd
+fxsave fxsave64 xsave xsave64 xsavec xsavec64 xsaveopt xsaveopt64 xsaves xsaves64: * = st rd keep
+fxrstor fxrstor64 xrstor xrstor64 xrstors xrstors64: * =
+stmxcsr vstmxcsr: * = st rd keep
+ldmxcsr vldmxcsr: * =
+"""
+X87_FORMS = {}
+for _line in X87_FORMS_TEXT.strip().splitlines():
+    _ms, _rows = _line.split(":", 1)
+    for _row in _rows.split("|"):
+        _fs, _es = _row.split("=")
+        for _m in _ms.split():
+            for _f in _fs.split():
+                X87_FORMS[(_m, "" if _f == "-" else _f)] = frozenset(_es.split())
+
+
+def x87_kind(ins):
+    """(unit fx17, X87_FORMS) 'x87' for an instruction of the x87 unit, from its bytes after the legacy prefixes: an
+    escape opcode (d8-df), wait (9b), 0f ae /0 to /6 with a memory operand (fxsave, fxrstor, ldmxcsr, stmxcsr, xsave,
+    xrstor, xsaveopt), 0f c7 /3 to /5 with one (xrstors, xsavec, xsaves), a name starting with f, vstmxcsr and
+    vldmxcsr (MXCSR, VEX-encoded); 'mmx' for emms
+    (0f 77), femms (0f 0e) and an instruction with an MMX register operand (the x87 registers' low 64 bits: it reads
+    and writes them, sets TOP to 0 and the tags); None otherwise."""
+    b = bytes(ins.bytes)[len(raw_prefixes(ins)):]
+    if b and (0xD8 <= b[0] <= 0xDF or b[0] == 0x9B):
+        return "x87"
+    if len(b) > 1 and b[0] == 0x0F:
+        if b[1] in (0x77, 0x0E):
+            return "mmx"
+        if len(b) > 2 and b[2] >> 6 != 3 and ((b[1] == 0xAE and (b[2] >> 3) & 7 <= 6)
+                                             or (b[1] == 0xC7 and (b[2] >> 3) & 7 in (3, 4, 5))):
+            return "x87"
+    if any(o.type == 1 and re.fullmatch(r"mm[0-7]", ins.reg_name(o.reg) or "") for o in ins.operands):
+        return "mmx"
+    if ins.mnemonic.startswith("f") or ins.mnemonic in ("vstmxcsr", "vldmxcsr"):
+        return "x87"
+    return None
+
+
+def x87_eff(ins):
+    """(unit fx17) X87_FORMS' effects of ins's form (a frozenset), or None: an instruction x87_kind finds whose form
+    is not on the table (Exec refuses it; the other analyses take it as reading and changing all of the x87 state)."""
+    m = ins.mnemonic
+    e = X87_FORMS.get((m, "*"))
+    if e is not None:
+        return e
+    return X87_FORMS.get((m, oe_form(ins)[0]))
+
+
+# x87 instructions that read the state beyond their register operands (X87_FORMS' rd, FPSTAT's reads) and that change
+# no part of the x87 status (its keep: the status word, the tag word, the registers, MXCSR's flags)
+FP_SAVE = frozenset(m for (m, _f), e in X87_FORMS.items() if "rd" in e and "st" in e and m not in ("fnstsw", "fstsw"))
+FP_KEEP = frozenset(m for (m, _f), e in X87_FORMS.items() if "keep" in e)
+FP_CMP = frozenset(("fcom", "fcomp", "fcompp", "fucom", "fucomp", "fucompp", "ficom", "ficomp", "ftst", "fxam"))
+_FPREAD = {}  # (id(image), target) -> fp_reads
+
+
+def fp_idiom(f, k):
+    """(unit fx14, FPSTAT) whether the fnstsw at f.insns[k] reads only the C0, C2 and C3 bits of a compare of its own:
+    `fnstsw ax` right after an x87 compare (FP_CMP) in its block, then only `test ah, imm` with imm in 0x45 (or `sahf`
+    and a jcc on CF, ZF, PF ending the block, whose successors read no flag it leaves) before eax is written whole or
+    dead (no successor has it live). The bits of the status word the compare leaves (its sticky exception flags, C1,
+    TOP, the busy bit) are then not read."""
+    ins = f.insns[k]
+    ops = ins.operands
+    if ins.mnemonic not in ("fnstsw", "fstsw") or len(ops) != 1 or ops[0].type != _x86().X86_OP_REG:
+        return False
+    b = next((b for b, ks in enumerate(f.blocks) if k in ks), None)  # (no cache: the product graph re-blocks f)
+    if b is None:
+        return False
+    idxs = f.blocks[b]
+    if not fp_cmp_last(f, k):
+        return False
+    sahf = False
+    for j in [j for j in idxs if j > k]:
+        i = f.insns[j]
+        m, io = i.mnemonic, i.operands
+        if m == "test" and len(io) == 2 and io[0].type == _x86().X86_OP_REG and i.reg_name(io[0].reg) == "ah" \
+                and io[1].type == _x86().X86_OP_IMM and not io[1].imm & ~0x45 & 0xff:
+            continue
+        if m == "sahf" and not sahf:
+            sahf = True
+            continue
+        if sahf and m.startswith("j") and cc_of(m, "j") in ("b", "ae", "e", "ne", "be", "a", "p", "np") \
+                and j == idxs[-1]:
+            live = f.flags_live_in()
+            return not any(live[t] for t in f.succ[b]) and not any(
+                r == "eax" for t in f.succ[b] for r in f.liveness()[t])
+        e = ins_eff(i)
+        if "eax" in e.rd or sahf or (e.fr and sahf) or e.call or kact(K_FPREAD, i) != "other":
+            return False  # (unit fx17, after aud18a's Y_fs_idiom_call: a call may read eax, the whole word, first)
+        if "eax" in e.full:
+            return True
+    if sahf:
+        return False
+    return not any("eax" in f.liveness()[t] for t in f.succ[b]) and f.kind[b] not in ("ret", "tail")
+
+
+def fsh_live(o, s):
+    """(unit fx14, FPSTAT) {block: whether the x87 status at its entry may be read from it on, on either side}: a
+    read is what fp_read_why finds in the function proved (own: fnstsw, the x87 instructions that store the state, an
+    MMX one, a point that may fault, a trap, a call or a tail jump whose callee may read it, and with FPSTAT_RET a ret
+    or a tail jump)."""
+    reads = {}
+    for f in (o, s):
+        for b, ks in enumerate(f.blocks):
+            r = False
+            for k in ks:
+                try:
+                    r = r or fp_read_why(f, k, True, tail=f.kind[b] == "tail" and k == ks[-1], depth=-1) is not None
+                except Exception:
+                    r = True
+            reads[b] = reads.get(b, False) or r
+    n = len(o.blocks)
+    live = {b: reads.get(b, True) for b in range(n)}
+    changed = True
+    while changed:
+        changed = False
+        for b in range(n):
+            if not live[b] and any(live.get(t, True) for f in (o, s) for t in (f.succ[b] if b < len(f.succ) else ())):
+                live[b] = changed = True
+    return live
+
+
+def fp_read_why(f, k, own, tail=False, depth=0):
+    """(unit fx17, after unit aud18a's Y_fs_callee_fault: fp_reads asked for no fault point, where fsh_live did) the
+    one source of "where may the x87 state be read": why f.insns[k] may read the x87 status it finds (None: it reads
+    none of it), for the function proved (own, fsh_live) and for a callee's code (fp_reads: the status its caller
+    left). A read: an x87 or MMX instruction X87_FORMS marks rd or does not list (fnstsw, fnstenv, fnsave, fxsave,
+    xsave, stmxcsr, fincstp, fdecstp, an MMX instruction: x87_kind; in a callee an fnstsw of the compare idiom,
+    fp_idiom, reads its own compare's bits only); a point that may fault (div, idiv, aam, oe_may_fault: the kernel
+    hands a handler the CONTEXT's FloatSave, the status as it is there); a trap, a far transfer or I/O (K_FPREAD: code
+    outside the code read goes on) and any instruction that enters the kernel or a handler (oe_kernel: a privileged
+    or I/O instruction, a move to or from a control or debug register, a segment load: #GP at CPL 3, its handler
+    handed FloatSave); a call or a tail jump (tail: f.insns[k] ends a tail block) whose callee's code may
+    read it (fp_reads, at any depth; through a pointer: may); and the function proved's ret and tail jumps with
+    FPSTAT_RET (its caller reads what it left; a callee's ret hands the status back to its caller, the state after
+    the call a function of it, FPSTAT_CALL, whose reads are asked in the caller)."""
+    i = f.insns[k]
+    m = i.mnemonic
+    at = f"`{m} {i.op_str}` at {i.address:#x}"
+    if x87_kind(i) is not None:
+        e = x87_eff(i)
+        if e is None:
+            return f"{at}: an x87 or MMX instruction X87_FORMS does not list"
+        if "rd" in e and (own or not (m in ("fnstsw", "fstsw") and fp_idiom(f, k))):
+            return at
+    if m in ("div", "idiv", "aam") or oe_may_fault(i):
+        return f"{at}: it may fault (the handler is handed the status)"
+    act = kact(K_FPREAD, i)
+    if act == "read":
+        return f"{at}: a trap, a far transfer or I/O"
+    if oe_kernel(i):
+        # (unit fx17: cli, in, out, a move to or from a control register, a segment load, ...: #GP at CPL 3, whose
+        # handler gets FloatSave; K_FPREAD's kinds hold the traps and the far transfers only)
+        return f"{at}: it enters the kernel or a handler (OE_KERNEL's)"
+    if FAULT_KERNEL[0] and fault_kernel(i):
+        return f"{at}: it may fault by the system's setting (FAULT_KERNEL's list, FAULT_CPUID: cpuid, rdtsc)"
+    if act == "ret" or (act == "jmp" and tail):
+        if own and FPSTAT_RET[0]:
+            return f"{at}: the caller may read what it leaves (FPSTAT_RET)"
+        if act == "ret":
+            return None
+    if act == "call" or (act == "jmp" and tail):
+        w = fp_reads(f.image, f.target(i), depth + 1)
+        return f"{at}: {w}" if w else None
+    return None
+
+
+def fp_cmp_last(f, k):
+    """(unit fx14, FPSTAT) whether the last x87 instruction, call or instruction that may change the status before
+    f.insns[k] in its block is an x87 compare (FP_CMP): the compare's C0, C2 and C3 are then the status word's (a call
+    between may change them: refused)."""
+    b = next((b for b, ks in enumerate(f.blocks) if k in ks), None)  # (no cache: the product graph re-blocks f)
+    if b is None:
+        return False
+    for j in reversed([j for j in f.blocks[b] if j < k]):
+        i = f.insns[j]
+        if i.mnemonic in FP_CMP:
+            return True
+        try:
+            e = ins_eff(i)
+        except Unproven:
+            return False
+        if x87_kind(i) is not None or fp_changes(i) or e.call:
+            return False
+    return False
+
+
+def fp_reads(image, target, depth=0):
+    """(unit fx14, FPSTAT) None when the code reachable from target (direct calls and jumps, at any depth) reads no
+    part of the x87 status its caller left: no instruction fp_read_why finds a read in (unit fx17: the one source;
+    FP_SAVE's instructions, an fnstsw but fp_idiom's, a point that may fault, an MMX instruction, a trap, a call or tail
+    jump through a pointer: code outside the code read may), decoded (callee_func); else why it may. Memoised; a cycle
+    is answered may."""
+    if target is None:
+        return "a call through a pointer (code outside the code read)"
+    key = (id(image), target)
+    if key in _FPREAD:
+        return _FPREAD[key]
+    if depth > NC_DEPTH:
+        return f"callees nested deeper than {NC_DEPTH}"
+    _FPREAD[key] = "a cycle in the call graph"
+    out = None
+    try:
+        size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+        f = None
+        for bound in sorted({size, 0x400}):
+            try:
+                f = callee_func(image, target, bound)
+                break
+            except Unproven as e:
+                out = str(e)
+        if f is None:
+            raise Unproven(f"{target:#x}: not decoded ({out})")
+        out = None
+        tails = {f.blocks[b][-1] for b, kd in enumerate(f.kind) if kd == "tail"}
+        for k in range(len(f.insns)):  # (unit fx17: fp_read_why, the one source, a callee's fault points among them)
+            w = fp_read_why(f, k, False, tail=k in tails, depth=depth)
+            if w:
+                out = f"{target:#x}: {w}"
+                break
+    except Unproven as e:
+        out = str(e)[:200]
+    except RecursionError:
+        out = "recursion limit"
+    _FPREAD[key] = out
+    return out
+
+
+def fp_changes(i):
+    """(unit fx14, FPSTAT) whether i may change the x87 status (an x87 instruction but FP_KEEP) or MXCSR's flags (an SSE
+    instruction that may raise, oe_may_fault's)."""
+    m = i.mnemonic
+    if x87_kind(i) is not None:  # (unit fx17: X87_FORMS' keep; an instruction or form not on it may change any of it)
+        e = x87_eff(i)
+        return e is None or "keep" not in e or ("ctl" in e and FPSTAT_CTL[0])  # (FPSTAT_CTL: C0..C3 undefined)
+    return m not in ("div", "idiv", "aam") and oe_may_fault(i)
+
+
+def fpu_opcode(ins):
+    """(unit fx15, FPSTAT_FOP) the x87 FOP of ins (the opcode's low three bits, then the ModR/M byte: 11 bits, what the
+    x87 unit keeps of its last non-control instruction), from its bytes after the legacy prefixes."""
+    b = bytes(ins.bytes)[len(raw_prefixes(ins)):]
+    if len(b) < 2 or not 0xD8 <= b[0] <= 0xDF:
+        raise Unsupported(f"`{ins.mnemonic} {ins.op_str}` at {ins.address:#x}: no x87 opcode in its bytes")
+    return ((b[0] & 7) << 8) | b[1]
+
+
+def fp_dirty_in(f):
+    """(unit fx14, FPSTAT) {block: whether an instruction that may change the x87 status (fp_changes) may run before
+    it on some path of f}; Exec starts a block of it with the status its caller left (fsh0, the same symbol on both
+    sides) only where not, else with a status not known (fshx, its own on each side)."""
+    d = getattr(f, "_fp_dirty", None)
+    if d is not None and d[0] is f.blocks and d[1] is f.succ:
+        return d[2]  # (keyed by the blocks: a product graph's view, a copy of f, has its own)
+    dirty_in = {0: False}
+    work, done = [0], {}
+    while work:
+        b = work.pop()
+        x = dirty_in[b]
+        if done.get(b) is x:
+            continue
+        done[b] = x
+        x = x or any(fp_changes(f.insns[k]) or (FPSTAT_CALL[0] and kact(K_FWALK, f.insns[k]) == "call")
+                     for k in f.blocks[b])  # (unit fx15: a call may change the state, FPSTAT_CALL)
+        for t in f.succ[b]:
+            nx = dirty_in.get(t, False) or x
+            if t not in dirty_in or nx != dirty_in[t]:
+                dirty_in[t] = nx
+                work.append(t)
+    f._fp_dirty = (f.blocks, f.succ, dirty_in)
+    return dirty_in
+
+
+# (unit fx18, decision 186) the x87 instructions that change no register's tag, and those that leave every register
+# empty (fninit, fnsave, emms: the tag word all empty)
+X87_TAGS_KEEP = frozenset("fnstsw fstsw fnstcw fstcw fldcw fnclex fclex wait fwait fnop fnstenv fstenv fxsave fxsave64 "
+                          "xsave xsave64 xsavec xsavec64 xsaveopt xsaveopt64 xsaves xsaves64 stmxcsr vstmxcsr ldmxcsr "
+                          "vldmxcsr".split())
+X87_TAGS_INIT = frozenset("fninit finit fnsave fsave emms femms".split())
+
+
+def x87_steps(ins):
+    """(unit fx18, decision 186) what ins does to the x87 registers' tags, in order: a list of ("r", i) (reads st(i)),
+    ("w", i) (writes st(i): valid), ("push",), ("pop",) (st(0) empty, TOP + 1), ("free", i), ("inc",), ("dec",) (TOP
+    moved, no tag changed); "init" (every register empty); "mmx" (reads the eight registers' bits, every tag valid);
+    None: not known (every tag not known from here). An instruction x87_kind does not find: []."""
+    k = x87_kind(ins)
+    m = ins.mnemonic
+    if k is None:
+        return []
+    if m in X87_TAGS_INIT:
+        return "init"
+    if k == "mmx":
+        return "mmx"
+    if m in X87_TAGS_KEEP:
+        return []
+    ops = ins.operands
+    sti = [int(n[3]) for n in (ins.reg_name(o.reg) or "" for o in ops if o.type == 1) if re.fullmatch(r"st\([0-7]\)", n)]
+    mem = any(o.type == 3 for o in ops)
+    r, w = (lambda i: ("r", i)), (lambda i: ("w", i))
+    P, Q = ("push",), ("pop",)
+    if m in ("fld",):
+        return [P] if mem else [r(sti[-1]), P] if sti else None
+    if m in ("fild", "fbld", "fld1", "fldz", "fldpi", "fldl2e", "fldl2t", "fldlg2", "fldln2"):
+        return [P]
+    if m in ("fst", "fstp"):
+        out = [r(0)] + ([] if mem else [w(sti[-1])] if sti else [w(1)])
+        return out + ([Q] if m == "fstp" else [])
+    if m in ("fist", "fistp", "fisttp", "fbstp"):
+        return [r(0)] + ([Q] if m != "fist" else [])
+    if m == "fxch":
+        i = sti[-1] if sti else 1
+        return [r(0), r(i), w(0), w(i)]
+    if m in ("fchs", "fabs", "fsqrt", "frndint", "f2xm1", "fsin", "fcos"):
+        return [r(0), w(0)]
+    if m in ("fscale", "fprem", "fprem1"):
+        return [r(0), r(1), w(0)]
+    if m in ("fpatan", "fyl2x", "fyl2xp1"):
+        return [r(0), r(1), w(1), Q]
+    if m in ("fxtract", "fsincos", "fptan"):
+        return [r(0), w(0), P]
+    if m in ("fadd", "fsub", "fsubr", "fmul", "fdiv", "fdivr", "fiadd", "fisub", "fisubr", "fimul", "fidiv", "fidivr"):
+        if mem or not sti:
+            return [r(0), w(0)]
+        if len(sti) == 1:
+            return [r(0), r(sti[0]), w(0), w(sti[0])]  # (either form: both written, the stricter)
+        return [r(sti[0]), r(sti[1]), w(sti[0])]
+    if m in ("faddp", "fsubp", "fsubrp", "fmulp", "fdivp", "fdivrp"):
+        i = sti[0] if sti else 1
+        return [r(i), r(0), w(i), Q]
+    if m in ("fcom", "fcomp", "fucom", "fucomp", "fcomi", "fcomip", "fucomi", "fucomip"):
+        i = sti[-1] if sti else 1
+        return [r(0)] + ([] if mem else [r(i)]) + ([Q] if m.endswith("p") else [])
+    if m in ("fcompp", "fucompp"):
+        return [r(0), r(1), Q, Q]
+    if m in ("ficom", "ficomp"):
+        return [r(0)] + ([Q] if m == "ficomp" else [])
+    if m in ("ftst", "fxam"):
+        return [r(0)]
+    if m.startswith("fcmov"):
+        return [r(0), r(sti[-1] if sti else 1), w(0)]
+    if m in ("ffree", "ffreep"):
+        return [("free", sti[0] if sti else 0)] + ([Q] if m == "ffreep" else [])
+    if m == "fincstp":
+        return [("inc",)]
+    if m == "fdecstp":
+        return [("dec",)]
+    return None  # (frstor, fldenv, fxrstor, xrstor and the rest: the tags not known)
+
+
+_FP_RET = {}  # (unit fx18) (id(image), target) -> fp_ret's answer
+FP_RET_DEPTH = 8  # (unit fx18) how deep fp_ret follows callees' callees (deeper: not known)
+
+
+def _fp_flow(f, st0, args, rec, unb, depth):
+    """(unit fx18, fp_tags and fp_ret) the forward walk of f's code over the x87 tags from st0 (V, K, U, ns: see
+    fp_tags) to a fixpoint: (the states at its blocks' entries, the states it leaves at its rets and tail jumps, None in
+    that list where one is not known). rec: {instruction index: [(K, V, U) of st(7) before each push]}, filled on the
+    last pass; args: the entry registers a read of a register still the entry's reads; unb: [True] once a register
+    whose tag is not known is read."""
+    B = lambda i: 1 << i
+    rot_l = lambda x: ((x << 1) | (x >> 7)) & 0xFF
+    rot_r = lambda x: ((x >> 1) | ((x & 1) << 7)) & 0xFF
+    NK = (0, 0, 0, frozenset((0,)))  # (nothing known)
+
+    def call_(st, t):
+        # (a callee's pushes from the state it is handed: fp_ret's summary applied; not known where it gives none)
+        sm = fp_ret(f.image, t, depth + 1) if t is not None else None
+        if sm is None:
+            return NK
+        V, K, U, ns = st
+        Vg, Kg, Ug, r = sm
+        V2 = K2 = U2 = 0
+        for i in range(8):
+            if Kg & B(i):
+                K2 |= B(i)
+                V2 |= Vg & B(i)
+            elif Ug & B(i):
+                j = (i - r) % 8  # (the register it was handed at position j, its tag as the caller had it)
+                V2 |= B(i) if V & B(j) else 0
+                K2 |= B(i) if K & B(j) else 0
+                U2 |= B(i) if U & B(j) else 0
+        return (V2, K2, U2, frozenset((n_ + r) % 8 for n_ in ns))
+
+    def walk(b, st, rec_):
+        V, K, U, ns = st
+        for idx in f.blocks[b]:
+            ins = f.insns[idx]
+            if kact(K_FWALK, ins) == "call":
+                V, K, U, ns = call_((V, K, U, ns), f.target(ins))
+                continue
+            if oe_kernel(ins):
+                V, K, U, ns = NK
+                continue
+            sp = x87_steps(ins)
+            if sp == "init":
+                V, K, U, ns = 0, 0xFF, 0, frozenset((0,))
+                continue
+            if sp == "mmx":
+                for i in range(8):
+                    if not K & B(i):
+                        unb[0] = True
+                    elif U & B(i):
+                        args.update((i - n_) % 8 for n_ in ns)
+                V, K, U, ns = 0xFF, 0xFF, 0, frozenset((0,))
+                continue
+            if sp is None:
+                V, K, U, ns = NK
+                continue
+            for s_ in sp:
+                if s_[0] == "r":
+                    if not K & B(s_[1]):
+                        unb[0] = True
+                    elif U & B(s_[1]):
+                        args.update((s_[1] - n_) % 8 for n_ in ns)
+                elif s_[0] == "w":
+                    V, K, U = V | B(s_[1]), K | B(s_[1]), U & ~B(s_[1])
+                elif s_[0] == "push":
+                    if rec_ is not None:
+                        rec_.setdefault(idx, []).append((bool(K & 0x80), bool(V & 0x80), bool(U & 0x80)))
+                    V, K, U = ((V << 1) & 0xFE) | 1, ((K << 1) & 0xFE) | 1, (U << 1) & 0xFE
+                    ns = frozenset((n_ + 1) % 8 for n_ in ns)
+                elif s_[0] == "pop":
+                    V, K, U = V >> 1, (K >> 1) | 0x80, U >> 1
+                    ns = frozenset((n_ - 1) % 8 for n_ in ns)
+                elif s_[0] == "free":
+                    V, K, U = V & ~B(s_[1]), K | B(s_[1]), U & ~B(s_[1])
+                elif s_[0] == "inc":
+                    V, K, U = rot_r(V), rot_r(K), rot_r(U)
+                    ns = frozenset((n_ - 1) % 8 for n_ in ns)
+                elif s_[0] == "dec":
+                    V, K, U = rot_l(V), rot_l(K), rot_l(U)
+                    ns = frozenset((n_ + 1) % 8 for n_ in ns)
+        out = (V, K, U, ns)
+        if f.kind[b] == "tail":  # (the tail callee's pushes, from this state)
+            out = call_(out, f.target(f.insns[f.blocks[b][-1]]))
+        return out
+
+    st = {0: st0}
+    work = [0]
+    while work:
+        b = work.pop()
+        out = walk(b, st[b], None)
+        for t in f.succ[b]:
+            if t not in st:
+                st[t] = out
+                work.append(t)
+            else:
+                o = st[t]
+                nv = (o[0] | out[0], o[1] & out[1], o[2] | out[2], o[3] | out[3])
+                if nv != o:
+                    st[t] = nv
+                    work.append(t)
+    exits = []
+    for b in st:
+        out = walk(b, st[b], rec)
+        if f.kind[b] in ("ret", "tail"):
+            exits.append(out)
+    return st, exits
+
+
+def fp_ret(image, target, depth=0):
+    """(unit fx18, decision 186: the model tracks a callee's pushes from the state it is handed) the x87 tags the
+    function at target leaves at every ret and tail jump, relative to the state it is handed: (V, K, U, r), r its net
+    pushes (the same on every exit), position i known (K) valid or empty (V), else still the register it was handed
+    at position i - r (U), else not known; None where not known (not decoded, an exit not known, exits that differ in
+    r, a callee beyond FP_RET_DEPTH). Its walk is fp_tags' (_fp_flow) from a state where every register is the one it
+    was handed, its tag not known. Memoised (a cycle: not known)."""
+    key = (id(image), target)
+    if key in _FP_RET:
+        return _FP_RET[key]
+    if depth > FP_RET_DEPTH:
+        return None
+    _FP_RET[key] = None
+    size = SIZE_OF.get(id(image), lambda va: None)(target) or 0x400
+    f = None
+    for bound in sorted({size, 0x400}):
+        try:
+            f = callee_func(image, target, bound)
+            break
+        except Unproven:
+            pass
+    if f is None:
+        return None
+    _st, exits = _fp_flow(f, (0, 0, 0xFF, frozenset((0,))), set(), None, [False], depth)
+    rs = {e[3] for e in exits}
+    if not exits or len(rs) != 1 or len(next(iter(rs))) != 1:
+        return None
+    V = K = U = 0
+    K, U = 0xFF, 0xFF
+    for e in exits:
+        V, K, U = V | e[0], K & e[1], U & e[2]
+    out = (V, K, U, next(iter(next(iter(rs)))))
+    if out[3] > 4:
+        out = out[:3] + (out[3] - 8,)  # (a net pop: r negative)
+    _FP_RET[key] = out
+    return out
+
+
+def fp_tags(f):
+    """(unit fx18, decision 186: "at a function's entry the x87 stack holds only its own x87 arguments (empty for every
+    ordinary function)") {instruction index: whether the register its push loads, st(7) before it, is empty there on
+    every path}, for f's pushes. A forward walk of f's own code over the eight registers (relative to TOP): V, may be
+    valid; K, the tag known; U, still the entry's register, not written since; n, TOP's moves since the entry (mod 8).
+    At the entry every tag is known, V its own x87 arguments (the registers its code reads before it writes them: a read
+    of a register still the entry's, at the position n gives), the rest empty; a push makes st(0) valid, a pop st(7)
+    empty; a call applies its callee's tags (fp_ret: its pushes from the state it is handed, the decision's "a callee's
+    [overflow], from the state it is handed"), where fp_ret knows them, else, as a kernel entry or an instruction
+    x87_steps does not know, leaves every tag not known (the callee may leave any register valid). A read of a
+    register whose tag is not known may be the first read of an argument: then a register still the entry's is taken
+    as one (valid) at every push. Paths joined: V and U unions, K the intersection. Memoised on f (by its blocks and
+    edges: a product graph's view has its own; an instruction in more than one of its blocks is empty only where every
+    one shows it)."""
+    d = getattr(f, "_fp_tags", None)
+    if d is not None and d[0] is f.blocks and d[1] is f.succ:
+        return d[2]
+    unb = [False]
+    args = set()
+    _fp_flow(f, (0, 0xFF, 0xFF, frozenset((0,))), args, None, unb, 0)  # (the arguments: V has no part in the reads)
+    v0 = sum(1 << j for j in args)
+    rec = {}
+    _fp_flow(f, (v0, 0xFF, 0xFF, frozenset((0,))), set(), rec, [False], 0)
+    out = {idx: all(k7 and not v7 and not (unb[0] and u7) for k7, v7, u7 in rs) for idx, rs in rec.items()}
+    f._fp_tags = (f.blocks, f.succ, out, (unb[0], frozenset(args)))  # (the last: for the reports)
+    return out
+
+
+FL_FAULTQ = 128  # (unit fx14) flags_read's question "handed to a fault's handler" only (AF: FL_GIVEN's assumption)
+
+
+def flags_walk(f, old, depth):
+    """flags_read over the decoded f: the set of entry flags not yet defined, along every path from the entry. (Unit
+    fx14, FAULT_DEEP, aud17a's G_de_flags_callee: a point that may fault, fault_point, reads them all: its handler is
+    handed them.) With FL_FAULTQ in old only the fault points count (flags_read_mask's AF)."""
+    fo = old & FL_FAULTQ
+    state, work = {0: old & FL_ALL}, [0]
+    while work:
+        b = work.pop()
+        s = state[b]
+        for idx in f.blocks[b]:
+            if not s:
+                break
+            ins = f.insns[idx]
+            if FAULT_CTX[0] and FAULT_DEEP[0] and fault_point(f, ins):
+                return (f"{f.label} {f.start:#x}: {ins.mnemonic} {ins.op_str} at {ins.address:#x} may fault, its "
+                        f"handler handed them (FAULT_DEEP)")
+            if kdo(K_FWALK, ins, f.label) == "call":  # (unit fx11: from the bytes)
+                t = f.target(ins)
+                why = (None if fo else "a call through a pointer") if t is None else flags_read(f.image, t, s | fo,
+                                                                                                  depth + 1)
+                if why:
+                    return f"{f.label} {f.start:#x}: the call at {ins.address:#x} is given them ({why})"
+                continue  # (what it leaves may still be them)
+            r, d = ins_flags(ins)
+            if r & s and not fo:
+                return f"{f.label} {f.start:#x}: {ins.mnemonic} {ins.op_str} at {ins.address:#x} reads them"
+            s &= ~d
+        if not s:
+            continue
+        if f.kind[b] == "tail":
+            last = f.insns[f.blocks[b][-1]]
+            why = None if fo and f.target(last) is None else flags_read(f.image, f.target(last), s | fo, depth + 1)
+            if why:
+                return f"{f.label} {f.start:#x}: the tail jump at {last.address:#x} gives them on ({why})"
+        for t in f.succ[b]:
+            ns = state.get(t, 0) | s
+            if ns != state.get(t):
+                state[t] = ns
+                work.append(t)
+    return None
+
+
+_FLMASK = {}  # (id(image), target) -> flags_read_mask
+_FLKEPT = {}  # (id(image), target) -> flags_kept
+
+
+_PINNED = {}  # id(image) -> image: the long-lived images (Ctx's two exes), held here for the rest of the process
+_PIN_SIG = [None]  # _mode_sig when the pinned entries were last kept (None: drop them at the next clear)
+# the one-element switches that do not take part in _mode_sig: state of the proof under way, set and restored within
+# one check (IMGRULE and ARGWIN: its third and second attempts, which read no cache entry their value changes)
+_SIG_SKIP = frozenset(("IMGRULE", "ARGWIN", "ESCAPE_ARGS", "ORDER_USED", "SALT", "SALTS", "FLAGS_WANT",
+                       "FLAGS_HANDED", "_FL_DEPTH", "_OE_LEVEL", "NOCAP_FUNCS", "_PIN_SIG"))
+_SIG_NAMES = []
+
+
+class _Same:
+    """Equal to another only when it holds the same object (the node table: its contents are not compared)."""
+    __slots__ = ("obj",)
+
+    def __init__(self, obj):
+        self.obj = obj
+
+    def __eq__(self, other):
+        return isinstance(other, _Same) and other.obj is self.obj
+
+    __hash__ = None
+
+
+def _mode_sig():
+    """The values of dfequiv's switches (its module's one-element lists, but _SIG_SKIP's), JT_SKIP and the node table
+    in force (NODES: the summaries hold node ids; set_salt and --selftest-dforder's 16-bit ids swap it): what an
+    analysis in the caches below may depend on besides its image's code."""
+    g = globals()
+    if not _SIG_NAMES:
+        _SIG_NAMES[:] = sorted(k for k, v in g.items() if type(v) is list and len(v) == 1
+                               and k.lstrip("_").isupper() and k not in _SIG_SKIP)
+    return tuple(g[k][0] for k in _SIG_NAMES) + (frozenset(JT_SKIP), _Same(g["NODES"]))
+
+
+def pin_image(img):
+    """Keep img's cache entries across clear_image_caches (Ctx's images). Held in _PINNED, img lives on, so no other
+    object can take its id; entries already keyed by its id (a dead object's, which it may have taken over) are
+    dropped first."""
+    clear_image_caches(full=True)
+    _PINNED[id(img)] = img
+
+
+def clear_image_caches(full=False):
+    """Clear the caches keyed by id(image) where a new image is made (Patched, Spliced, a synthetic one): it may
+    reuse a dead one's id. (Until unit fx4 the lists at those places missed _POPSHOWN, _RETURNS, _FLMASK and _FLKEPT,
+    unit int1's find, and _STACKPOP, _RETDEPS, _FLREAD, _ANALYSED and _NOCAP, which a synthetic image's list had.)
+    Every entry goes but the pinned images' (pin_image: Ctx's two exes; unit mg1), as clearing them all made the
+    selftests that build many images recompute every callee's analyses of the exes at each one (--selftest-lincross
+    1784 s to about 50 minutes). Sound: an entry describes the code of the image whose id it holds, so it can be wrong
+    only once another object takes that id, after the image died; a pinned image is held by _PINNED for the rest of
+    the process and its bytes never change (om.Image reads the exe; Patched and Spliced are other objects). An entry
+    depends on the switches too (NOCAP, PREESC, CALLEE_SAVED, ...: a selftest compares a rule on and off) and on the
+    node table its summaries were made in (--selftest-dforder runs on a second one): the pinned entries are kept
+    only while those (_mode_sig) are as they were at the previous clear and no check() has run under others since;
+    else (and with full) every entry goes, as before. The caches of every id order are cleared (set_salt keeps one
+    set per order; before unit mg1 only the current order's). relocsafe's finfo, which saved_kept (CALLEE_SAVED)
+    fills, held every image it walked, a mutant's too, for the rest of the process (--selftest-lincross past 6 GB):
+    its entries but the pinned images' go at every clear; theirs stay, as before."""
+    sig = _mode_sig()
+    full = full or not _PINNED or sig != _PIN_SIG[0]
+    _PIN_SIG[0] = sig
+    caches = [_INPUTS, _INPUTS_WIDE, _ARGBYTES, _STACKPOP, _RETDEPS, _POPSHOWN, _CALLEE_TABLES, _CALLEE_STACK,
+              _RETURNS, _CPOP, _OWN_ESP, _ANALYSED, _NOCAP, _FLREAD, _FLMASK, _FLKEPT, _POPWALK, _SEH_FREE, _SEH_GATE,
+              _SEH_PLAIN, _SEH_RTIB, _SEH_HELD, _SEH_DEEPQ, _FPREAD, _SEH_PINQ, _SEH_SCOPEQ, _SEH_ACCQ, _SEH_NORET,
+              _OE_TOP, _FP_RET]
+    for st in _SALT_STATE.values():  # (the other id orders' caches)
+        caches += [st[k] for k in _PERSALT if k in _IMAGE_KEYED]
+    for c in caches:
+        if full:
+            c.clear()
+            continue
+        drop = [k for k in c if not (type(k) is tuple and k and k[0] in _PINNED)]
+        if isinstance(c, set):
+            c.difference_update(drop)
+        else:
+            for k in drop:
+                del c[k]
+    rs = sys.modules.get("relocsafe")
+    if rs is not None:  # relocsafe's finfo (saved_kept's frame walks): keyed by an image's read method, so its
+        # entries never go stale but hold their image alive; all but the pinned images' go (memory); since unit rs1
+        # (relocsafe's round 10) the caches finfo's walk fills too (its callees' cycles, calls, liveness, writes)
+        names = ("_finfo", "_scc", "_calls_of", "_callee_live", "_callee_writes", "_callee_flags", "_decoded",
+                 "_sse_insns", "_insn_facts")
+        for fin in [getattr(rs, n) for n in names if hasattr(rs, n)]:
+            for k in [k for k in fin if id(getattr(k[0], "__self__", None)) not in _PINNED]:
+                del fin[k]
+
+
+def flags_read_mask(image, target):
+    """FLAGS_CALL (unit fx3): the flags (FL_*) the callee at target may read as its caller left them, flags_read one
+    flag at a time; a call through a pointer: all of them. AF never (FL_GIVEN): the stated assumption that no callee
+    reads an AF it is given ("AF across a call"; the maintainer's decision of 2026-12-29), but (unit fx14, FAULT_DEEP)
+    where the callee's code, at any depth through direct calls, may fault before it defines AF: the handler is handed
+    it (decision 172)."""
+    if target is None:
+        return FL_GIVEN
+    key = (id(image), target)
+    if key not in _FLMASK:
+        _FLMASK[key] = sum(x for x in (FL_C, FL_P, FL_Z, FL_S, FL_O) if flags_read(image, target, x) is not None)
+        if FAULT_CTX[0] and FAULT_DEEP[0] and flags_read(image, target, FL_A | FL_FAULTQ) is not None:
+            _FLMASK[key] |= FL_A  # (unit fx14: AF too where the callee's code may fault with it, its handler's)
+    return _FLMASK[key]
+
+
+def flags_kept(image, target, depth=0):
+    """FLAGS_CALL (unit fx3): the flags (FL_*) the callee at target may leave at a ret as its caller gave them: on some
+    path from its entry to a ret no instruction defines them (by ins_flags: a flag an instruction leaves undefined
+    counts as kept), a nested call keeping them (this function again), a tail-called target keeping them. From its
+    own code (callee_func's decoding); a call through a pointer, a callee not decoded, a cycle in the call graph or
+    callees nested deeper than NC_DEPTH: every flag. Decoded as pop_shown decodes (callee_decoded_far: up to the next
+    known function start when Ghidra's extent stops short; since unit int1, so the original's GUIMaker::DrawBox shows
+    its mask from its code). Memoised."""
+    if target is None or depth > NC_DEPTH:
+        return FL_ALL
+    key = (id(image), target)
+    if key in _FLKEPT:
+        return _FLKEPT[key]
+    _FLKEPT[key] = FL_ALL  # (recursion)
+    out = FL_ALL
+    try:
+        fs = [callee_decoded_far(image, target)]
+    except RecursionError:
+        fs = [None]
+    for f in fs:
+        if f is None:
+            break
+        state, work, out = {0: FL_ALL}, [0], 0
+        while work:
+            b = work.pop()
+            k = state[b]
+            for idx in f.blocks[b]:
+                if not k:
+                    break
+                ins = f.insns[idx]
+                fk = kdo(K_FKEPT, ins, f.label)  # (unit fx12: its dispatch, every kind)
+                k &= flags_kept(image, f.target(ins), depth + 1) if fk == "call" else ~ins_flags(ins)[1]
+            if not k:
+                continue
+            if f.kind[b] == "ret":
+                out |= k
+            elif f.kind[b] == "tail":
+                out |= k & flags_kept(image, f.target(f.insns[f.blocks[b][-1]]), depth + 1)
+            for t in f.succ[b]:
+                nk = state.get(t, 0) | k
+                if nk != state.get(t):
+                    state[t] = nk
+                    work.append(t)
+        break
+    _FLKEPT[key] = out
+    return out
+
+
 # ---------------------------------------------------------------- the prover
 class Prover:
     def __init__(self, orig, ours, callees, fo, fr):
@@ -3412,6 +14302,7 @@ class Prover:
         # pre-escape facts, each side on its own CFG (None: today's alias answer on that side)
         self.pre = {}
         self.scan_trans = {}
+        self.scan_entry = {}
         self.note = []
         self.strings = 0
         self.frozen = False
@@ -3430,14 +14321,19 @@ class Prover:
             self.upop = {"o": so, "s": ss}
             for side, f in (("o", orig), ("s", ours)):
                 if side in self.scan_trans and preesc_guard(f):
-                    self.pre[side] = preesc_solve(f, self.scan_trans[side], PRE_REGS_ALIGNED)
+                    self.pre[side] = None
+                    if NOCAP[0] and side in self.scan_entry:
+                        ent, sub = self.scan_entry[side]
+                        self.pre[side] = nocap_facts(f, side, ({b: (nc_subst(e, sub), p) for b, (e, p) in ent.items()}, sub))
+                    if self.pre[side] is None:
+                        self.pre[side] = preesc_solve(f, self.scan_trans[side], PRE_REGS_ALIGNED)
             # value-flow escape: any frame address used as a value lets pointers reach the locals
             # (and forbids a non-identity slot map); only an ENTRY-region address used as a value
             # (lea [ebp+n], ebp read as an operand) lets them reach the incoming arguments
             self.escape = bool(self.leaks)
             ESCAPE_ARGS[0] = "args" in self.leaks
         elif self.escape:
-            self.pre = {"o": preesc_facts(orig), "s": preesc_facts(ours)}
+            self.pre = {"o": nocap_facts(orig, "o") or preesc_facts(orig), "s": nocap_facts(ours, "s") or preesc_facts(ours)}
 
     def renamable(self, kids):
         """The slot map acts on cells of the aligned region only (aligned frames), or of the
@@ -3492,7 +14388,8 @@ class Prover:
                     ent = {regs[r]: frozenset({r}) for r in PRE_REGS_ALIGNED}
                     ex = Exec(f, side, b, {"regs": regs, "flags": mk("flin", (b,)), "pq": (ent, None)}, ctx)
                     res = ex.run()
-                    trans[b] = (ex.esc_now, {r: ex.preq(ex.regs[r]) for r in PRE_REGS_ALIGNED})
+                    trans[b] = ((ex.esc_now, {r: ex.preq(ex.regs[r]) for r in PRE_REGS_ALIGNED})
+                                + preesc_branch(ex, regs, PRE_REGS_ALIGNED))
                 else:
                     res = Exec(f, side, b, {"regs": regs, "flags": mk("flin", (b,))}, ctx).run()
             except Unproven as e:
@@ -3531,6 +14428,8 @@ class Prover:
                     raise Unproven(f"{name}: an unknown callee stack effect (block {INFO[k][1][0]}) is live around a loop")
         if len(trans) == len(f.blocks):
             self.scan_trans[side] = [trans[b] for b in range(len(f.blocks))]
+        if hasattr(self, "scan_entry"):
+            self.scan_entry[side] = (dict(entry), sub)
         return leaks, sub
 
     # --- renaming of our expressions into the original's names
@@ -3751,9 +14650,10 @@ class Prover:
         import struct
         info = []
         for img, v in ((self.o.image, vo), (self.s.image, vr)):
-            b = bytes(img.read(v, 10))
-            if b[0] != 0xB8 or b[5] != 0xE9:
+            why = eh_stub_why(img, v)  # (unit fx13: the one-sided check, seh_why's, CODE_RO's and data_ro's included)
+            if why is not None:
                 return False
+            b = bytes(img.read(v, 10))
             fi = struct.unpack("<I", b[1:5])[0]
             jt = (v + 10 + struct.unpack("<i", b[6:10])[0]) & M
             hdr = struct.unpack("<7I", bytes(img.read(fi, 28)))
@@ -3844,7 +14744,13 @@ class Prover:
                     if INFO[y][1][0] == n:
                         keep = set(inp)
                 kids = INFO[x][2]
-                x = mk("callargs", (n,), tuple(k if r in keep else mk("undef") for k, r in zip(kids, ARG_REGS)) + kids[len(ARG_REGS):])
+                na = len(ARG_REGS) + 2  # (the x87 stack and the xmm registers; then the flags, FLAGS_CALL)
+                # (unit fx15: the x87 status, FPSTAT's `fpst` after the flags, is kept too: fpargs gives it only to a
+                # callee that may read it; masked with the flags, a status read in a callee was never compared)
+                x = mk("callargs", (n,), tuple(k if r in keep else mk("undef") for k, r in zip(kids, ARG_REGS))
+                       + kids[len(ARG_REGS):na] + tuple(
+                           k if "flags" in keep or (FPSTAT_MASK[0] and INFO[k][0] == "fpst") else mk("undef")
+                           for k in kids[na:]))
             out.append(x)
         return out
 
@@ -3869,6 +14775,11 @@ class Prover:
                 pos_s.setdefault(self.ren(x), i)
             um_o = sorted((collections.Counter(co) - collections.Counter(cs)).elements(), key=lambda x: pos_o[x])
             um_s = sorted((collections.Counter(cs) - collections.Counter(co)).elements(), key=lambda x: pos_s[x])
+            # the SSE markers last, and not in the first pass (see "SSE ordering"): their kids hold loads whose
+            # versions name every store before them, and a positional compare of those proposes unrelated pairs;
+            # the stores and calls teach the maps first, as before the markers (LegoPickupScreen::Process, unit dfs1)
+            um_o = [x for x in um_o if INFO[x][0] != "ssex"] + [x for x in um_o if INFO[x][0] == "ssex"]
+            um_s = [x for x in um_s if INFO[x][0] != "ssex"] + [x for x in um_s if INFO[x][0] == "ssex"]
             learned = False
             for strict in (True, False):
                 for x in um_o:
@@ -3878,6 +14789,8 @@ class Prover:
                         if strict and INFO[x][0] == "st" and (INFO[x][1] != INFO[y][1]
                                                               or self.ren(INFO[y][2][1]) != INFO[x][2][1]):
                             continue  # first pair stores of the same value (a cell move)
+                        if strict and INFO[x][0] == "ssex":
+                            continue  # (an SSE marker: in the second pass only, after the stores)
                         d = self.diff(x, y)
                         if d is not None and d[0] != "x" and self.learn(d):
                             learned = True
@@ -3931,15 +14844,32 @@ class Prover:
             if o.kind[b] != s.kind[b] or o.succ[b] != s.succ[b]:
                 raise Unproven(f"block {b}: control-flow shape differs "
                                f"({o.kind[b]}{o.succ[b]} / {s.kind[b]}{s.succ[b]})")
+        for name, f in (("the original", o), ("ours", s)):
+            # (unit fx3, the maintainer's decision on unit fx2's S_proved_untaken_path) the check at ret sees only the
+            # executions that reach a ret: none may stay in a loop after a guessed pop, as in a callee (jt_stack_check)
+            starts = guessed_calls(f, self.aligned)
+            lb = guess_may_loop(f, starts)
+            if lb is not None:
+                raise Unproven(f"{name}: block {lb}, a loop after a call whose pop is guessed (an execution that "
+                               f"stays in it never reaches the check at the ret)")
+            why = may_end(f, starts) if GUESS_RETURNS[0] and starts and "ret-proved" not in JT_SKIP else None
+            if why:
+                raise Unproven(f"{name}: after a call whose pop is guessed, {why} (an execution that ends there never "
+                               f"reaches the check at the ret)")
         live = o.liveness()
         self.live = live
         self.flags_live = [a or b for a, b in zip(o.flags_live_in(), s.flags_live_in())]
+        self.flags_mask = [a | b for a, b in zip(o.flags_live_mask(), s.flags_live_mask())]
+        self.flags_read = [a | b for a, b in zip(o.flags_live_mask(False), s.flags_live_mask(False))]
         entry = {}  # block -> dict(o=entry, s=entry, phi=map)
         regs0 = {r: mk("in", (0, r)) for r in R32 if r != "esp"}
         self.phi = {}
         self.entry_esp = {0: (const(0), const(0))}
         e_o = {"regs": dict(regs0, esp=ESP0), "flags": mk("flin", (0,))}
         e_s = {"regs": dict(regs0, esp=ESP0), "flags": mk("flin", (0,))}
+        if FPSTAT[0]:
+            e_o["fsh"] = e_s["fsh"] = mk("fsh0")  # (unit fx14: the status the caller left, the same on both sides)
+            self.fsh_live = fsh_live(o, s)
         self.entries = {0: (e_o, e_s)}
         self.phi[0] = {r: r for r in R32 if r != "esp"}
         self.frame_o, self.frame_s = [], []
@@ -4001,12 +14931,16 @@ class Prover:
         fo, fs = ro.flags, rs.flags
         if fo is None or fs is None:
             raise Unproven("branch on undefined flags")
+        if flags_undef(fo, CC_FLAGS.get(co, FL_ALL)) or flags_undef(fs, CC_FLAGS.get(cs_, FL_ALL)):
+            raise Unproven("branch on flags a call or a division left (kept by inc/dec or a shift)")
+        flags_left_check(fo, CC_FLAGS.get(co, FL_ALL))
+        flags_left_check(fs, CC_FLAGS.get(cs_, FL_ALL))
         pairs = [(cs_, fs)]
         op, params, kids = INFO[fs]
         if op == "fl" and params[0] == "cmp" and cs_ in CC_SWAP:
             pairs.append((CC_SWAP[cs_], mk("fl", params, (kids[1], kids[0]))))
         for c, f in pairs:
-            if c == co and self.unify(fo, f):
+            if c == co and self.unify(cc_view(fo, co), cc_view(f, c)):
                 return
         raise Unproven(f"branch condition j{co} on {describe(fo)} against j{cs_} on {describe(fs)}")
 
@@ -4034,73 +14968,39 @@ class Prover:
                 raise Unproven(f"jump table entry {i} leads to block {x} in the original, to block {y} in ours")
 
     def jt_side(self, f, b, res, side):
-        """One side of a table jump; returns the proved bound N. Checked on the symbolic values:
-          * the jump's memory operand is 4*idx + T with T the decoded table;
-          * two-level form: idx is the zero-extended byte loaded from i + B, B the decoded byte
-            table (both tables lie in .text/.rdata, never written, so the stores before the load
-            do not matter). Exec.load makes that byte the node jtbyte(the N bytes of B, i), so
-            it compares by the table's content wherever it flows (it often stays live in a
-            register), and the block reads B with no other index. Direct form: idx is i;
-          * i is the block-entry value of a register r;
-          * the block has ONE predecessor P, which ends in `ja` and reaches the block by falling
-            through; P's flags are cmp(x, K) on 32 bits with K a constant, and r holds x at P's
-            exit. So i <= K unsigned, and N = K + 1 must be the bound the tables were decoded
-            with."""
-        last = f.insns[f.blocks[b][-1]]
-        table, n, btab, _ = f.jt[last.address]
-        t, c = decomp(res.jaddr)
-        if c != table or list(t.values()) != [4]:
-            raise Unproven(f"the jump reads {describe(res.jaddr)}, not the decoded table")
-        idx = next(iter(t))
-        if btab is not None:
-            op, params, kids = INFO[idx]
-            if op == "zx" and params == (1,):
-                v = kids[0]  # movzx r, byte ptr [i + B]
-            elif op == "m8l" and kids[0] == const(0):
-                v = kids[1]  # xor r, r ; mov rl, byte ptr [i + B]
-            else:
-                raise Unproven(f"the index {describe(idx)} is not a zero-extended table byte")
-            if INFO[v][0] != "jtbyte":
-                raise Unproven(f"the index {describe(idx)} is not read from the decoded byte table")
-            idx = INFO[v][2][0]
-        elif INFO[idx][0] in ("zx", "m8l"):
-            raise Unproven("a byte-table index with no byte table decoded")
-        if INFO[idx][0] != "in" or INFO[idx][1][0] != b:
-            raise Unproven(f"the index {describe(idx)} is not a register value at the block's entry")
-        if any(x != idx for x in res.jtbytes):
-            raise Unproven("the byte table is also read with an index that is not the guarded one")
-        regs = [r for r in R32 if r != "esp" and self.entries[b][side]["regs"][r] == idx]
-        preds = f.preds[b]
-        if len(preds) != 1 or f.kind[preds[0]] != "jcc" or f.succ[preds[0]][1] != b or f.succ[preds[0]][0] == b:
-            raise Unproven("the table jump is not guarded by one fall-through predecessor")
-        P = preds[0]
-        if f.cond[self.cond_index(f, P)] != "a":
-            raise Unproven("the guard before the table jump is not `ja`")
-        fl = self.res[P][side].flags
-        if fl is None or INFO[fl][0] != "fl" or INFO[fl][1] != ("cmp", 4) or not is_const(INFO[fl][2][1]):
-            raise Unproven("the guard before the table jump is not a 32-bit compare with a constant")
-        x, k = INFO[fl][2]
-        if not any(self.res[P][side].regs[r] == x for r in regs):
-            raise Unproven("the guard before the table jump does not compare the index")
-        if cval(k) + 1 != n:
-            raise Unproven("the guard's bound is not the one the table was decoded with")
-        return n
+        """One side of a table jump; returns the proved bound N: jt_prove with b's entry registers and
+        its predecessor's run as this proof made them."""
+        return jt_prove(f, b, res, self.entries[b][side]["regs"], lambda P: self.res[P][side])
 
     def cond_index(self, f, b):
         return sum(1 for x in range(b) if f.kind[x] == "jcc")
 
     def ret(self, b, ro, rs, kind="ret"):
+        if kind != "ret" or flags_left(ro.flags, FL_RET) is not False or flags_left(rs.flags, FL_RET) is not False:
+            FLAGS_HANDED[0] = True  # (FLAGS_LEFT: this function's flags at its ret not shown equal by its proof)
         for r in ("eax", "edx", "ebx", "esi", "edi", "ebp") if kind == "ret" else ("ebx", "esi", "edi", "ebp"):
             if not self.unify(ro.regs[r], rs.regs[r]):
                 raise Unproven(f"register {r} at ret: {describe(ro.regs[r])}  /  {describe(rs.regs[r])}")
         no, ns = ro.fnorm, rs.fnorm
         if no[0] != ns[0] or len(no[1]) != len(ns[1]) or not all(self.unify(x, y) for x, y in zip(no[1], ns[1])):
             raise Unproven(f"x87 stack at ret: {[describe(x) for x in no[1]]} / {[describe(x) for x in ns[1]]}")
+        if FPSTAT[0] and FPSTAT_RET[0] and kind == "ret" and not (ro.fsh == rs.fsh == mk("fsh0")) \
+                and not self.unify(ro.fsh, rs.fsh):
+            # (unit fx14) the x87 status this function leaves its caller (a tail jump's: its callargs, fpargs)
+            raise Unproven(f"the x87 status at ret (FPSTAT): {describe(ro.fsh)}  /  {describe(rs.fsh)}")
         last = lambda f: f.insns[f.blocks[b][-1]]
         pop_o = last(self.o).operands[0].imm if kind == "ret" and last(self.o).operands else 0
         pop_s = last(self.s).operands[0].imm if kind == "ret" and last(self.s).operands else 0
         if pop_o != pop_s:
             raise Unproven("ret N differs")
+        if kind == "ret" and FLAGS_RET[0] and "fl-ret" not in JT_SKIP:
+            # (unit fx3) the flags left at the ret, a caller's call result (cfl), all but AF; a tail jump's are given to
+            # its target (Exec.call_flags) and compared with its callargs
+            if ro.flags is None or rs.flags is None or flags_undef(ro.flags, FL_RET) or flags_undef(rs.flags, FL_RET):
+                raise Unproven("the flags at ret may be undefined (a division left them, or the instruction that wrote "
+                               "them leaves them undefined)")
+            if not self.unify(ro.flags, rs.flags):
+                raise Unproven(f"the flags at ret: {describe(ro.flags)}  /  {describe(rs.flags)}")
         for side, res in (("orig", ro), ("ours", rs)):
             if res.regs["esp"] != ESP0:
                 raise Unproven(f"{side}: esp at ret is {describe(res.regs['esp'])}, not the entry esp "
@@ -4156,10 +15056,35 @@ class Prover:
         if self.flags_live[t]:
             if ro.flags is None or rs.flags is None or not self.unify(ro.flags, rs.flags):
                 raise Unproven(f"block {b} -> {t}: the flags read in block {t} differ at the exit of block {b}")
+            if flags_undef(ro.flags, self.flags_mask[t]) or flags_undef(rs.flags, self.flags_mask[t]):
+                raise Unproven(f"block {b} -> {t}: the flags read in block {t} may be undefined (left by a call or a "
+                               f"division, or undefined after the instruction that wrote them)")
+            flags_left_check(ro.flags, self.flags_read[t])  # (FLAGS_LEFT: read there, not handed on by a ret)
+            flags_left_check(rs.flags, self.flags_read[t])
         # the x87 stack and esp
         no, ns = ro.fnorm, rs.fnorm
         if no[0] != ns[0] or len(no[1]) != len(ns[1]) or not all(self.unify(x, y) for x, y in zip(no[1], ns[1])):
             raise Unproven(f"block {b} -> {t}: x87 stack {[describe(x) for x in no[1]]} / {[describe(x) for x in ns[1]]}")
+        fsh_t, shared = None, False
+        if FPSTAT[0]:
+            # (unit fx14) the x87 status at t's entry: the caller's (fsh0) where neither side changed it on a path to
+            # t; else, where it may be read from t on (fsh_live), one symbol on both sides (fshin), the two exits'
+            # histories unified on every edge into t; else a status not known, each side's own (fshx)
+            f0 = mk("fsh0")
+            if t in self.entries:
+                fsh_t = self.entries[t][0]["fsh"]
+                if fsh_t != self.entries[t][1]["fsh"]:
+                    fsh_t = None  # (each side's own: fshx)
+            elif not (fp_dirty_in(self.o).get(t, True) or fp_dirty_in(self.s).get(t, True)):
+                fsh_t = f0
+            else:
+                fsh_t = mk("fshin", (t,)) if self.fsh_live.get(t, True) else None
+            shared = fsh_t is not None and fsh_t != f0
+            if fsh_t == f0:
+                if ro.fsh != f0 or rs.fsh != f0:
+                    raise Unproven(f"block {b} -> {t}: the x87 status changed on a path fp_dirty_in does not show")
+            elif shared and not self.unify(ro.fsh, rs.fsh):
+                raise Unproven(f"block {b} -> {t}: the x87 status (FPSTAT) {describe(ro.fsh)}  /  {describe(rs.fsh)}")
         esp = (ro.regs["esp"], rs.regs["esp"])
         if t in self.entries:
             eo_, es_ = self.entries[t]
@@ -4181,6 +15106,9 @@ class Prover:
             es["regs"][r] = mk("in", (t, inv[r])) if r in inv else mk("dead", (t, r, "s"))
         if carry is not None:
             eo["regs"]["ebp"] = es["regs"]["ebp"] = carry
+        if FPSTAT[0]:
+            eo["fsh"] = fsh_t if fsh_t is not None else mk("fshx", ("o", t, id(self.o)))
+            es["fsh"] = fsh_t if fsh_t is not None else mk("fshx", ("s", t, id(self.s)))
         # an x87 value in the entry stack is a symbol of the block, not carried as an expression
         # (x87 entry symbols fin(t, k) are shared by both sides; their exit values were proven equal)
         self.entries[t] = (eo, es)
@@ -4252,7 +15180,7 @@ class Prover:
                 indexed = any(has_fb(decomp(a)[0]) and pure(a) is None for a, w in self.frame_o + self.frame_s)
             if d and indexed:
                 raise Unproven("esp at a call differs between the sides, with indexed frame accesses")
-            n = 64 if to is None else max(64, om.callee_pop(self.o.image, to) or 0, call_argbytes(self.o.image, to) or 0)
+            n = 64 if to is None else max(64, callee_pop(self.o.image, to) or 0, call_argbytes(self.o.image, to) or 0)
             if ko is not None and ko == ks and not self.escape:
                 n = ko  # the argument size is known on both sides (known_args) and agrees
             for (k, x), y in cache["s"].items():
@@ -4324,7 +15252,7 @@ class Prover:
             for (v, tgt, _), image, out in ((co_, self.o.image, wo), (cs2, self.s.image, ws)):
                 p = pure(v)
                 if p is not None and self.renamable((p[0],)):
-                    n = 64 if tgt is None else max(64, om.callee_pop(image, tgt) or 0, call_argbytes(image, tgt) or 0)
+                    n = 64 if tgt is None else max(64, callee_pop(image, tgt) or 0, call_argbytes(image, tgt) or 0)
                     out.append((p[1], n if known is None else known))
                 elif self.aligned:
                     raise Unproven("a call outside the aligned region with moved stack cells")
@@ -4341,9 +15269,12 @@ class Prover:
 
 
 def conflict(a, b, escape, imgrule=False):
-    """True when effects a (earlier) and b may not be exchanged."""
+    """True when effects a (earlier) and b may not be exchanged. An SSE marker (Exec.sse_mark) conflicts
+    with every effect, a store to an incoming-argument cell included."""
     oa, pa, ka = INFO[a]
     ob, pb, kb = INFO[b]
+    if oa == "ssex" or ob == "ssex":
+        return True
     if oa != "st" or ob != "st":
         for x, y in ((a, b), (b, a)):
             if INFO[x][0] == "st" and arg_cell(INFO[x][2][0], escape):
@@ -4408,8 +15339,12 @@ class Ctx:
     def __init__(self):
         self.report = {e["address"]: e for e in json.load(open(ROOT / "build" / "report.json"))["data"]}
         entries = list(self.report.values())
+        FLAGS_SHOWN[0] = frozenset(int(k, 16) for k, e in self.report.items()
+                                   if e.get("matching") == 1.0 and e.get("recomp") and not e.get("stub"))
         self.orig_img, self.ours_img = om.Image(om.ORIG), om.Image(om.RECOMP)
         IMAGES[:] = [self.orig_img, self.ours_img]
+        pin_image(self.orig_img)  # (their callee analyses survive a new image: clear_image_caches)
+        pin_image(self.ours_img)
         gvars = om.variables()
         ext = om.extents(gvars)
         folded = om.folded_functions(self.orig_img, self.ours_img)
@@ -4428,6 +15363,8 @@ class Ctx:
         self.pairing = {}  # addr -> the two functions (or views) of its last successful proof
         SIZE_OF[id(self.orig_img)] = lambda va: self.sizes.get(va)
         SIZE_OF[id(self.ours_img)] = self.our_size
+        NEXT_OF[id(self.orig_img)] = lambda va: next(iter(starts[bisect.bisect_right(starts, va):]), None)
+        NEXT_OF[id(self.ours_img)] = lambda va: next(iter(self.map[bisect.bisect_right(self.map, va):]), None)
 
     def our_size(self, ra):
         i = bisect.bisect_right(self.map, ra)
@@ -4440,7 +15377,8 @@ class Ctx:
 _INPUTS_WIDE = {}  # observable_inputs under the 64-byte windows (check's fallback), kept apart
 
 
-_PERSALT = ("NODES", "INFO", "_INPUTS", "_INPUTS_WIDE", "_ARGBYTES", "_STACKPOP", "_ANALYSED", "_SIZE")
+_PERSALT = ("NODES", "INFO", "_INPUTS", "_INPUTS_WIDE", "_ARGBYTES", "_STACKPOP", "_ANALYSED", "_SIZE", "_NOCAP")
+_IMAGE_KEYED = frozenset(("_INPUTS", "_INPUTS_WIDE", "_ARGBYTES", "_STACKPOP", "_ANALYSED", "_NOCAP"))  # (by id(image))
 _SALT_STATE = {}
 SALTS = [0]  # the id orders check() tries, in this order; the first proof stands (--id-orders N: 0..N-1)
 
@@ -4456,14 +15394,40 @@ def set_salt(n):
     if st is None:
         roots = {("esp0", (), ()): 0, ("fsbase", (), ()): 1}
         st = {"NODES": dict(roots), "INFO": {v: k for k, v in roots.items()}, "_INPUTS": {}, "_INPUTS_WIDE": {},
-              "_ARGBYTES": {}, "_STACKPOP": {}, "_ANALYSED": set(), "_SIZE": {}}
+              "_ARGBYTES": {}, "_STACKPOP": {}, "_ANALYSED": set(), "_SIZE": {}, "_NOCAP": {}}
     g.update(st)
     SALT[0] = n
 
 
 def check(ctx, addr, verbose=False, patch=None):
     """(True, summary) when proven, (False, reason) otherwise: the first proof over SALTS (each
-    is a complete proof on its own id order), else the first order's reason."""
+    is a complete proof on its own id order), else the first order's reason. FLAGS_LEFT (unit fx4): when a read
+    of the flags a callee left was refused, the callee is proved on its own (check again, FLAGS_RET on); if it is
+    PROVEN and no ret or tail jump of it hands on flags not shown equal, its flags at its rets are shown equal
+    (FLAGS_PROVEN) and the function is tried again (a few times, nested at most 3 deep, a cycle not shown)."""
+    if _PIN_SIG[0] is not None and _mode_sig() != _PIN_SIG[0]:
+        _PIN_SIG[0] = None  # (entries made under other switches: the next clear_image_caches drops the pinned ones too)
+    for _ in range(4):
+        FLAGS_WANT[0] = False
+        ok, info = _check_orders(ctx, addr, verbose, patch)
+        a = FLAGS_WANT[0]
+        if ok or a is False or a is None or patch or not FLAGS_LEFT[0] or not FLAGS_RET[0] or a in FLAGS_PROVEN \
+                or _FL_DEPTH[0] >= 3:
+            return ok, info
+        FLAGS_PROVEN[a] = False  # (while it is proved: a call back to it is not shown)
+        _FL_DEPTH[0] += 1
+        try:
+            ok2, _ = check(ctx, a)
+            FLAGS_PROVEN[a] = bool(ok2) and not FLAGS_HANDED[0]
+        finally:
+            _FL_DEPTH[0] -= 1
+        if not FLAGS_PROVEN[a]:
+            return ok, info
+    return ok, info
+
+
+def _check_orders(ctx, addr, verbose=False, patch=None):
+    """check() over SALTS."""
     first = None
     try:
         for n, salt in enumerate(SALTS):
@@ -4521,6 +15485,7 @@ def _check_salt(ctx, addr, verbose=False, patch=None):
 
 def _check_once(ctx, addr, verbose=False, patch=None):
     """check() in the current window mode."""
+    FLAGS_HANDED[0] = False
     e = ctx.report.get(f"{addr:#x}")
     if e is None or not e.get("recomp") or e.get("stub"):
         return False, "not in the report (no matched function of ours)"
@@ -4534,8 +15499,7 @@ def _check_once(ctx, addr, verbose=False, patch=None):
         if patch:
             img = Patched(ctx.ours_img, patch)
             SIZE_OF[id(img)] = ctx.our_size
-            _INPUTS.clear()
-            _ARGBYTES.clear()
+            clear_image_caches()  # (a new image may reuse an old one's id)
         s = Func(img, ra, size, "ours", jtab=True)
         p, o, s = prove_pair(ctx, o, s, addr, ra)
     except Unproven as ex:
@@ -4967,8 +15931,7 @@ def selftest_splice(ctx, count, seed):
                 code = relink(items[:k] + [pre, items[k], post] + items[k + 1:], ra)
                 img = Spliced(ctx.ours_img, ra, code)
                 SIZE_OF[id(img)] = ctx.our_size
-                _INPUTS.clear()
-                _ARGBYTES.clear()
+                clear_image_caches()  # (a new image may reuse an old one's id)
                 try:
                     prove_pair(ctx, o, Func(img, ra, len(code), "ours", jtab=True), addr, ra)
                     ok = True
@@ -6306,8 +17269,7 @@ def edit_check(ctx, keep, addr, edit):
     img = Spliced(ctx.ours_img, ra, code)
     keep.append(img)
     SIZE_OF[id(img)] = ctx.our_size
-    _INPUTS.clear()
-    _ARGBYTES.clear()
+    clear_image_caches()  # (a new image may reuse an old one's id)
     try:
         o = Func(ctx.orig_img, addr, max(ctx.sizes[addr], size) + 0x20, "orig", jtab=True)
         prove_pair(ctx, o, Func(img, ra, len(code), "ours", jtab=True), addr, ra)
@@ -6332,6 +17294,9 @@ def xst(op, s, mem, pfx=b""):
 F3 = b"\xF3"
 L0, L1 = xb(0x28, 0, mem=(1, 0x20)), xb(0x28, 1, mem=(1, 0x30))
 ST0, ST1 = xst(0x29, 0, (2, 0x40)), xst(0x29, 1, (2, 0x50))
+SA, SM = xb(0x58, 0, 0, pfx=F3), xb(0x59, 1, 1, pfx=F3)  # addss xmm0, xmm0; mulss xmm1, xmm1
+STX, LDX = b"\x89\x42\x60", b"\x8B\x41\x48"  # mov [edx+0x60], eax; mov eax, [ecx+0x48] (no SSE cell aliases either)
+CVT, STC = F3 + b"\x0F\x2C\xC0", b"\x89\x4A\x60"  # cvttss2si eax, xmm0 (then mov [edx+0x64], eax); mov [edx+0x60], ecx
 SSE_SYN = [
     # (class, expected PROVEN, original's instructions, ours)
     ("control: mulps", True, [L0, L1, xb(0x59, 0, 1), ST0], [L0, L1, xb(0x59, 0, 1), ST0]),
@@ -6394,6 +17359,29 @@ SSE_SYN = [
      [L0, ST0, b"\x89\x42\x48"], [L0, b"\x89\x42\x48", ST0]),
     ("one lane stored instead of the register", False,
      [xb(0x10, 0, mem=(1, 0x20), pfx=F3), xst(0x11, 0, (2, 0x40), F3)], [L0, ST0]),
+    # SSE ordering (unit dfs1, see "SSE ordering"): an instruction that may raise a SIMD floating-point exception
+    # moves past no other one, no store and no load; one that raises none (bit operations, shuffles, rcp) may
+    ("addss and mulss exchanged (which one raises first)", False,
+     [L0, L1, SA, SM, ST0, ST1], [L0, L1, SM, SA, ST0, ST1]),
+    ("addss moved past a store", False, [L0, SA, STX, ST0], [L0, STX, SA, ST0]),
+    ("addss moved past a load", False, [L0, SA, LDX, ST0, STX], [L0, LDX, SA, ST0, STX]),
+    ("sqrtss moved past a store", False, [L0, xb(0x51, 0, 0, pfx=F3), STX, ST0], [L0, STX, xb(0x51, 0, 0, pfx=F3), ST0]),
+    ("cmpltps moved past a store", False, [L0, L1, xb(0xC2, 0, 1, imm=1), STX, ST0],
+     [L0, L1, STX, xb(0xC2, 0, 1, imm=1), ST0]),
+    ("cvttss2si moved past a store", False, [L0, CVT, STC, b"\x89\x42\x64"], [L0, STC, CVT, b"\x89\x42\x64"]),
+    # (unit fx2) one case for each of SSE_RAISES' min/max and compares, which no case above needed: each fails when its
+    # mnemonic is taken out of SSE_RAISES
+    ("maxss moved past a store", False, [L0, xb(0x5F, 0, 0, pfx=F3), STX, ST0], [L0, STX, xb(0x5F, 0, 0, pfx=F3), ST0]),
+    ("minss moved past a store", False, [L0, xb(0x5D, 0, 0, pfx=F3), STX, ST0], [L0, STX, xb(0x5D, 0, 0, pfx=F3), ST0]),
+    ("comiss moved past a store", False, [L0, L1, xb(0x2F, 0, 1), STX], [L0, L1, STX, xb(0x2F, 0, 1)]),
+    ("ucomiss moved past a store", False, [L0, L1, xb(0x2E, 0, 1), STX], [L0, L1, STX, xb(0x2E, 0, 1)]),
+    ("control: andps and orps exchanged (bit operations raise nothing)", True,
+     [L0, L1, xb(0x54, 0, 0), xb(0x56, 1, 1), ST0, ST1], [L0, L1, xb(0x56, 1, 1), xb(0x54, 0, 0), ST0, ST1]),
+    ("control: shufps moved past a store", True,
+     [L0, xb(0xC6, 0, 0, imm=0x55), STX, ST0], [L0, STX, xb(0xC6, 0, 0, imm=0x55), ST0]),
+    ("control: rcpss moved past a store (no exception)", True,
+     [L0, xb(0x53, 0, 0, pfx=F3), STX, ST0], [L0, STX, xb(0x53, 0, 0, pfx=F3), ST0]),
+    ("control: addss and a load in the same order", True, [L0, SA, LDX, ST0, STX], [L0, SA, LDX, ST0, STX]),
 ]
 
 
@@ -6758,10 +17746,14 @@ class SynthCallees:
         return "synthetic: no constant pairs"
 
 
-def synth_asm(text, base=0x700000, calls=None):
+def synth_asm(text, base=0x700000, calls=None, at=0, targets=None, labels_out=None):
     """A mini assembler for the synthetic cases: mov/lea/add/xor/test/push/pop, `sub esp, N`,
-    `add esp, N`, ret, call stub, labels `L:`, je/jne/jmp L (short)."""
+    `add esp, N`, ret, call stub, labels `L:`, je/jne/jmp L (short). For the jump-table cases
+    (--selftest-calleejt): `cmp r, imm`, ja/jae/jb/jbe/jg L (short), `jmp [r*4 + X]`, `movzx r,
+    byte [r + X]` (X a number or a label: its absolute address), `dd X, ...` (dwords)."""
     import re
+    at0 = at
+    afix = []  # (position, label): the label's absolute address, 4 bytes
     stmts = [s.strip() for s in re.split(r"[;\n]", text) if s.strip()]
     mem = r"\[(\w+)(?:\*\d)?\s*([+-]\s*(?:0x[0-9a-f]+|\d+))?\]"
 
@@ -6778,6 +17770,10 @@ def synth_asm(text, base=0x700000, calls=None):
         if st.endswith(":"):
             labels[st[:-1]] = len(out)
             continue
+        m = re.fullmatch(r"(\w+):\s*(.+)", st)  # `L: insn`
+        if m:
+            labels[m.group(1)] = len(out)
+            st = m.group(2)
         m = re.fullmatch(rf"mov (\w+), {mem}", st)
         if m and m.group(1) in _REGN and m.group(2) in _REGN:
             out += b"\x8B" + modrm_mem(_REGN[m.group(1)], m.group(2), num(m.group(3) or "0"))
@@ -6817,6 +17813,35 @@ def synth_asm(text, base=0x700000, calls=None):
         if st == "ret":
             out.append(0xC3)
             continue
+        # (the callee-capture cases: several callees in one image, `targets` name -> offset in it)
+        m = re.fullmatch(r"ret (\d+)", st)
+        if m:
+            out += b"\xC2" + int(m.group(1)).to_bytes(2, "little")
+            continue
+        m = re.fullmatch(r"(call|jmp) (\w+)", st)
+        if m and targets and m.group(2) in targets:
+            out += (b"\xE8" if m.group(1) == "call" else b"\xE9") + \
+                (targets[m.group(2)] - (at + len(out) + 5)).to_bytes(4, "little", signed=True)
+            continue
+        m = re.fullmatch(r"call \[(\w+)\]", st)
+        if m and m.group(1) in _REGN:
+            out += bytes([0xFF, 0x10 | _REGN[m.group(1)]])
+            continue
+        m = re.fullmatch(r"call \[(0x[0-9a-f]+)\]", st)
+        if m:
+            out += b"\xFF\x15" + num(m.group(1)).to_bytes(4, "little")
+            continue
+        m = re.fullmatch(r"mov \[(0x[0-9a-f]+)\], (\w+)", st)
+        if m:
+            out += bytes([0x89, 0x05 | (_REGN[m.group(2)] << 3)]) + num(m.group(1)).to_bytes(4, "little")
+            continue
+        m = re.fullmatch(r"mov (\w+), (0x[0-9a-f]+|\d+)", st)
+        if m and m.group(1) in _REGN:
+            out += bytes([0xB8 + _REGN[m.group(1)]]) + num(m.group(2)).to_bytes(4, "little")
+            continue
+        if st == "rep movsd":
+            out += b"\xF3\xA5"
+            continue
         if st == "call stub":
             if calls is not None:
                 calls.append(len(out))
@@ -6827,9 +17852,43 @@ def synth_asm(text, base=0x700000, calls=None):
             out += bytes([{"je": 0x74, "jne": 0x75, "jmp": 0xEB}[m.group(1)], 0])
             fix.append((len(out) - 1, m.group(2)))
             continue
+
+        def imm32(x):  # a number, or a label's absolute address (fixed up at the end)
+            if re.fullmatch(r"0x[0-9a-f]+|\d+", x):
+                return num(x).to_bytes(4, "little")
+            afix.append((len(out), x))
+            return b"\0\0\0\0"
+        m = re.fullmatch(r"cmp (\w+), (0x[0-9a-f]+|\d+)", st)
+        if m and m.group(1) in _REGN and num(m.group(2)) < 0x80:
+            out += bytes([0x83, 0xF8 | _REGN[m.group(1)], num(m.group(2))])
+            continue
+        m = re.fullmatch(r"(ja|jae|jb|jbe|jg) (\w+)", st)
+        if m:
+            out += bytes([{"ja": 0x77, "jae": 0x73, "jb": 0x72, "jbe": 0x76, "jg": 0x7F}[m.group(1)], 0])
+            fix.append((len(out) - 1, m.group(2)))
+            continue
+        m = re.fullmatch(r"jmp \[(\w+)\*4 \+ (\w+)\]", st)
+        if m and m.group(1) in _REGN and m.group(1) != "esp":
+            out += bytes([0xFF, 0x24, 0x85 | (_REGN[m.group(1)] << 3)])
+            out += imm32(m.group(2))
+            continue
+        m = re.fullmatch(r"movzx (\w+), byte \[(\w+) \+ (\w+)\]", st)
+        if m and m.group(1) in _REGN and m.group(2) in _REGN and m.group(2) != "esp":
+            out += bytes([0x0F, 0xB6, 0x80 | (_REGN[m.group(1)] << 3) | _REGN[m.group(2)]])
+            out += imm32(m.group(3))
+            continue
+        m = re.fullmatch(r"dd (.+)", st)
+        if m:
+            for x in m.group(1).split(","):
+                out += imm32(x.strip())
+            continue
         raise ValueError(f"synth_asm: {st!r}")
     for at, lab in fix:
         out[at] = (labels[lab] - (at + 1)) & 0xFF
+    for pos, lab in afix:
+        out[pos:pos + 4] = (base + at0 + labels[lab]).to_bytes(4, "little")
+    if labels_out is not None:  # (the labels' absolute addresses)
+        labels_out.update({k: base + at0 + v for k, v in labels.items()})
     return bytes(out)
 
 
@@ -6842,8 +17901,7 @@ def synth_prove(code_o, code_s, keep):
         SIZE_OF[id(img)] = (lambda c: lambda va: len(c) if va == 0x700000 else 1 if va == 0x700800 else None)(code)
         keep.append(img)
         imgs.append(img)
-    _INPUTS.clear()
-    _ARGBYTES.clear()
+    clear_image_caches()  # (a new image may reuse an old one's id)
     saved, BISIM[0] = BISIM[0], False
     try:
         o = Func(imgs[0], 0x700000, len(code_o), "orig", jtab=True)
@@ -6861,10 +17919,11 @@ ESC2 = "lea ecx, [esp+0x18]; mov [esp+0x1c], ecx"  # the frame address stored: n
 PRO, END = "sub esp, 0x20", "add esp, 0x20; ret"
 
 
-def preesc_cases():
+def preesc_cases(ESC=ESC):
     """(name, original, ours, PROVEN with the rule, PROVEN without it). Frame: `sub esp, 0x20`, the
     arguments at [esp+0x24], [esp+0x28], the locals at [esp+0x10..0x1f]. Ours exchanges a store
-    to a local with a load through a pointer; the escape (ESC) is where each case says."""
+    to a local with a load through a pointer; the escape (ESC) is where each case says. (The
+    callee-capture selftest passes an ESC whose callee keeps the address.)"""
     C = []
 
     def case(name, o, s, on, off=False):
@@ -6946,12 +18005,16 @@ def selftest_preesc(ctx, count=12, seed=1, per=20):
         (c2) the escape followed by `push q ; pop q` of every other register, so that no register holds a
         pre-escape value any more: the proof must be gone, UNPROVEN with and without the rule (printed as
         CHECK otherwise).
-    Every unexpected result is printed (CHECK) and counted in the last line."""
+    Every unexpected result is printed (CHECK) and counted in the last line. The rule tested is the one of
+    2026-12-15 (the creation of a frame address is its escape): the callee-capture rule is off for the run,
+    since its cases' callee (`ret`) and entry escapes (a lea into a dead register) keep no copy of the
+    address; --selftest-nocap reruns (a) with a callee that keeps it."""
     import random
     import types
     rng = random.Random(seed)
     keep, bad = [], []
     saved = PREESC[0]
+    saved_nc, NOCAP[0] = NOCAP[0], False
     n = collections.Counter()
     try:
         # (a)
@@ -7015,10 +18078,759 @@ def selftest_preesc(ctx, count=12, seed=1, per=20):
             print(f"  {k[0]:60s} {k[1]:28s} {stat[k]}")
     finally:
         PREESC[0] = saved
+        NOCAP[0] = saved_nc
     for b in bad:
         print("  CHECK", b)
     print(f"{len(bad)} unexpected result(s)")
     return bad
+
+
+class SynthImageN(SynthImage):
+    """SynthImage with several functions: {offset: code} beside the one at the base."""
+
+    def __init__(self, base, code, chunks):
+        super().__init__(base, code)
+        self.chunks = chunks
+
+    def read(self, va, n):
+        o = va - self.base
+        for at, c in self.chunks.items():
+            if at <= o < at + len(c):
+                return (c[o - at:o - at + n] + b"\xCC" * n)[:n]
+        return super().read(va, n)
+
+
+NC_KEEPERS = {  # synthetic callees: (code, where it leaves the pointer it gets at [esp+4]: "g" memory or code
+    # the caller cannot see, "eax"/"ecx" a register it returns, "L" the local it points to, None nowhere)
+    "K0": ("mov eax, [esp+4]; mov ecx, [eax]; mov [eax+4], ecx; xor eax, eax; ret", None),
+    "K1": ("mov eax, [esp+4]; mov [0x700f00], eax; xor eax, eax; ret", "g"),  # into a global
+    "K2": ("mov eax, [esp+4]; ret", "eax"),  # returned in eax
+    "K3": ("mov ecx, [esp+4]; xor eax, eax; ret", "ecx"),  # left in ecx
+    "K5": ("mov eax, [esp+4]; push eax; call [esi]; add esp, 4; xor eax, eax; ret", "g"),  # to a call through a pointer
+    "K6": ("jmp K0", None),  # a tail call passing it on
+    "K7": ("jmp K1", "g"),
+    "K8": ("mov eax, [esp+4]; push eax; call K0; add esp, 4; xor eax, eax; ret", None),  # nested
+    "K9": ("mov eax, [esp+4]; push eax; call K1; add esp, 4; xor eax, eax; ret", "g"),
+    "K10": ("mov eax, [esp+4]; test eax, eax; je KL; mov [0x700f04], eax; KL:; xor eax, eax; ret", "g"),  # (a branch)
+    "K11": ("mov eax, [esp+4]; mov [eax], eax; xor eax, eax; ret", "L"),  # into the memory it points to
+    "K12": ("push esi; mov esi, [esp+8]; push esi; pop eax; pop esi; xor eax, eax; ret", None),  # own frame: dies
+    "K13": ("mov eax, [esp+4]; mov ecx, [eax]; mov [eax+4], ecx; xor eax, eax; ret 4", None),  # stdcall
+    "K14": ("db 64 a1 00 00 00 00; xor eax, eax; ret", "g"),  # an SEH-style fs:[0] access
+    "K15": ("push esi; push edi; lea esi, [esp+0xc]; mov edi, 0x700f00; mov ecx, 1; rep movsd; pop edi; pop esi; "
+            "xor eax, eax; ret", "g"),  # rep movs copies it out
+    "K16": ("mov eax, [esp+4]; push eax; call K16; add esp, 4; xor eax, eax; ret", "g"),  # recursion
+    "K17": ("mov eax, [esp+4]; push eax; call [0x700f80]; add esp, 4; xor eax, eax; ret", "g"),  # an import
+    "K18": ("mov eax, [esp+4]; mov ecx, 0x700f00; mov [ecx], eax; xor eax, eax; ret", "g"),  # through a pointer
+    "K20": ("mov [0x700f00], esi; ret", None),  # (stores the esi it gets, not its argument)
+    # an uninitialised local copied to a global (what lies below the caller's esp: here nothing tainted)
+    "K21": ("sub esp, 4; mov eax, [esp]; mov [0x700f00], eax; add esp, 4; xor eax, eax; ret", None),
+    "K22": ("sub esp, 4; mov eax, [esp]; add esp, 4; xor eax, eax; ret", None),  # read, not kept
+    "K23": ("mov esi, [esp+4]; xor eax, eax; ret", "esi"),
+    "K24": ("call K24; xor eax, eax; ret", None),  # recursion with the address in ecx: the same state each time  # left in a callee-saved register (against the ABI)
+    # a chain ten deep, each passing the pointer on (the depth cap, NC_DEPTH)
+    "K30": ("mov eax, [esp+4]; push eax; call K31; add esp, 4; xor eax, eax; ret", None),
+    "K31": ("mov eax, [esp+4]; push eax; call K32; add esp, 4; xor eax, eax; ret", None),
+    "K32": ("mov eax, [esp+4]; push eax; call K33; add esp, 4; xor eax, eax; ret", None),
+    "K33": ("mov eax, [esp+4]; push eax; call K34; add esp, 4; xor eax, eax; ret", None),
+    "K34": ("mov eax, [esp+4]; push eax; call K35; add esp, 4; xor eax, eax; ret", None),
+    "K35": ("mov eax, [esp+4]; push eax; call K36; add esp, 4; xor eax, eax; ret", None),
+    "K36": ("mov eax, [esp+4]; push eax; call K37; add esp, 4; xor eax, eax; ret", None),
+    "K37": ("mov eax, [esp+4]; push eax; call K38; add esp, 4; xor eax, eax; ret", None),
+    "K38": ("mov eax, [esp+4]; push eax; call K39; add esp, 4; xor eax, eax; ret", None),
+    "K39": ("xor eax, eax; ret", None),
+    "K19": ("mov eax, [esp+4]; push eax; pop ecx; push ecx; mov edx, [esp]; pop ecx; mov [0x700f00], edx; xor eax, eax; ret", "g"),
+}
+NC_K10_NOTE = "K10 stores only on one arm: the branch on the pointer is refused before the store"
+
+
+def nocap_cases():
+    """(name, original, ours, callee names used, PROVEN with NOCAP, PROVEN with --no-nocap). The caller hands
+    &[esp+0x10] (the local L) to a callee, then exchanges the store to L with a load through a pointer
+    it gets afterwards; when the callee keeps the address, that pointer may be &L and the orders differ."""
+    C = []
+    L1, L2, T = "mov [esp+0x10], ecx", "mov edx, [eax]", "mov [esp+0x14], edx"
+
+    def call(k, std=False):
+        return f"lea edx, [esp+0x10]; push edx; call {k}" + ("" if std else "; add esp, 4")
+
+    def case(name, pre, ks, on, off=False):
+        C.append((name, f"{pre}; {L1}; {L2}; {T}", f"{pre}; {L2}; {L1}; {T}", ks, on, off))
+    g = "mov ecx, [esp+0x28]; mov eax, [0x700f00]"  # the pointer: loaded from a global after the call
+    for k in sorted(NC_KEEPERS, key=lambda x: int(x[1:])):
+        code, where = NC_KEEPERS[k]
+        if k in ("K23", "K24") or 30 <= int(k[1:]) < 39:
+            continue
+        std = code.endswith("ret 4")
+        case(f"{k}: pointer from a global after the call (the callee leaves it: {where or 'nowhere'})",
+             f"{call(k, std)}; {g}", [k], where != "g")
+    case("K0: pointer = the call's eax (0)", f"{call('K0')}; mov ecx, [esp+0x28]", ["K0"], True)
+    case("K2: pointer = the call's eax (the address)", f"{call('K2')}; mov ecx, [esp+0x28]", ["K2"], False)
+    # (K0 leaves in ecx what it read through the address, L's value: without ARGREADS not clean, a value read
+    # through a frame-derived address may be a function of it, aud3 A; with it, the value of the caller's
+    # cell L, which holds no frame-derived value at the call: clean)
+    case("K0: pointer = the call's ecx", f"{call('K0')}; mov eax, ecx; mov ecx, [esp+0x28]", ["K0"], ARGREADS[0])
+    case("K3: pointer = the call's ecx (the address)", f"{call('K3')}; mov eax, ecx; mov ecx, [esp+0x28]", ["K3"], False)
+    case("K0: pointer read back from L", f"{call('K0')}; mov eax, [esp+0x10]; mov ecx, [esp+0x28]", ["K0"], True)
+    case("K11: pointer read back from L (*p = p)", f"{call('K11')}; mov eax, [esp+0x10]; mov ecx, [esp+0x28]", ["K11"], False)
+    # the caller's own uses of the address
+    case("caller: address used only as a base", f"lea edx, [esp+0x18]; mov ecx, [esp+0x28]; mov [edx], ecx; {g}", [], True)
+    # (the reloaded value is not known to be the address: a store through it escapes, aud3 B)
+    case("caller: address spilled to its frame and reloaded as a base",
+         f"lea edx, [esp+0x18]; mov [esp+0x1c], edx; mov edx, [esp+0x1c]; mov ecx, [esp+0x28]; mov [edx], ecx; {g}", [], False)
+    case("caller: address stored to a global", f"lea edx, [esp+0x10]; mov [0x700f00], edx; {g}", [], False)
+    case("caller: address laundered through its frame to a global",
+         f"lea edx, [esp+0x10]; mov [esp+0x1c], edx; mov edx, [esp+0x1c]; mov [0x700f00], edx; {g}", [], False)
+    case("caller: address to a call through a pointer", f"lea edx, [esp+0x10]; push edx; call [esi]; add esp, 4; {g}", [], False)
+    case("caller: address to an import", f"lea edx, [esp+0x10]; push edx; call [0x700f80]; add esp, 4; {g}", [], False)
+    case("caller: address in a callee-saved register across a callee that ignores it",
+         f"lea esi, [esp+0x10]; call K0; {g}", ["K0"], True)
+    case("caller: address in a callee-saved register across a callee that stores it",
+         f"lea esi, [esp+0x10]; call K20; {g}", ["K20"], False)
+    # a callee that leaves the address in esi (callee-saved: the caller takes esi as unchanged), which the
+    # caller then stores: without the callee-saved check the global would hold the address unseen
+    case("K23: the address left in esi, stored by the caller", f"{call('K23')}; mov [0x700f00], esi; {g}", ["K23"], False)
+    # stale cells: two pushes of the address, popped; the next callee's uninitialised local is the lower one
+    stale = "lea edx, [esp+0x10]; push edx; push edx; call K0; add esp, 8; xor edx, edx; xor ecx, ecx"
+    case("stale: a callee given nothing copies an uninitialised local (an argument cell popped) to a global",
+         f"{stale}; call K21; {g}", ["K0", "K21"], False)
+    case("stale: a callee given nothing reads an uninitialised local and keeps nothing",
+         f"{stale}; call K22; {g}", ["K0", "K22"], True)
+    case("stale: a call through a pointer after the argument cells are popped",
+         f"{stale}; call [esi]; {g}", ["K0"], False)
+    # controls
+    C.append(("control: same code, a keeping callee", f"{call('K1')}; {g}; {L1}; {L2}; {T}",
+              f"{call('K1')}; {g}; {L1}; {L2}; {T}", ["K1"], True, True))
+    C.append(("control: the stored value differs", f"{call('K0')}; {g}; {L1}; {L2}; {T}",
+              f"{call('K0')}; {g}; mov [esp+0x10], eax; {L2}; {T}", ["K0"], False, False))
+    return C
+
+
+def nocap_image(text, names):
+    """The caller (text, at the base) and the callees `names` (transitively) assembled into one SynthImageN."""
+    need, todo = [], list(names)
+    while todo:
+        k = todo.pop()
+        if k in need:
+            continue
+        need.append(k)
+        todo += [x for x in re.findall(r"\b(K\d+)\b", NC_KEEPERS[k][0]) if x not in need]
+    targets = {k: 0x900 + 0x40 * i for i, k in enumerate(sorted(need, key=lambda x: int(x[1:])))}
+    chunks = {targets[k]: synth_asm(NC_KEEPERS[k][0], at=targets[k], targets=targets) for k in need}
+    return synth_asm(text, targets=targets), chunks
+
+
+def nocap_guard(name, keep, reg=None):
+    """nocap_callee's answer for the synthetic callee `name` given a frame address as its argument [esp+4]
+    (or in the register reg)."""
+    code, chunks = nocap_image("ret", [name])
+    img = SynthImageN(0x700000, code, chunks)
+    sizes = {0x700000 + at: len(c) for at, c in chunks.items()}
+    sizes[0x700000] = len(code)
+    SIZE_OF[id(img)] = sizes.get
+    keep.append(img)
+    clear_image_caches()
+    names, todo = [], [name]
+    while todo:
+        k = todo.pop()
+        if k not in names:
+            names.append(k)
+            todo += re.findall(r"\b(K\d+)\b", NC_KEEPERS[k][0])
+    targets = {k: 0x900 + 0x40 * i for i, k in enumerate(sorted(names, key=lambda x: int(x[1:])))}
+    return nocap_callee(img, 0x700000 + targets[name], frozenset([reg] if reg else []),
+                        frozenset() if reg else frozenset(range(4)), False, False, False, None, False, 1)
+
+
+def nocap_prove(o, s, names, keep):
+    """PROVEN / UNPROVEN for two synthetic callers sharing the callees `names` (index pairing)."""
+    import types
+    imgs = []
+    for text in (o, s):
+        code, chunks = nocap_image(text, names)
+        img = SynthImageN(0x700000, code, chunks)
+        sizes = {0x700000 + at: len(c) for at, c in chunks.items()}
+        sizes[0x700000] = len(code)
+        SIZE_OF[id(img)] = sizes.get
+        keep.append(img)
+        imgs.append((img, len(code)))
+    clear_image_caches()  # (a new image may reuse an old one's id)
+    _NOCAP.clear()
+    saved, BISIM[0] = BISIM[0], False
+    try:
+        fo = Func(imgs[0][0], 0x700000, imgs[0][1], "orig", jtab=True)
+        fs = Func(imgs[1][0], 0x700000, imgs[1][1], "ours", jtab=True)
+        prove_pair(types.SimpleNamespace(callees=SynthCallees()), fo, fs, 0x700000, 0x700000)
+        return True
+    except Unproven:
+        return False
+    finally:
+        BISIM[0] = saved
+
+
+def selftest_nocap(ctx, count=8, seed=1):
+    """The callee-capture rule (NOCAP). (a) synthetic pairs (nocap_cases): every callee that keeps a copy
+    (each way of keeping one: a global, eax, ecx, a call through a pointer or an import, a tail jump and a
+    nested call to a keeper, a branch on the pointer, *p = p, fs:, rep movs, recursion, a store through a
+    pointer, a copy through its frame then out) and every escape of the caller's own must leave the pair
+    UNPROVEN with the rule and without it; callees that keep nothing (nested, tail-called, stdcall, a copy
+    in their own frame) and the caller's own frame-only uses PROVEN with the rule only; the controls as
+    marked. (a2) the pre-escape selftest's pairs with a callee that keeps the address (K1) as their
+    escape: the rule on must give what the pre-escape rule gives. (b) the pre-escape selftest's mutants
+    of real functions (store moves) with the rule on and off: every
+    verdict that differs is printed (each must be read: a mutant the new rule proves). Unexpected
+    verdicts are printed as CHECK and counted in the last line."""
+    keep, bad = [], []
+    saved = NOCAP[0]
+    n = 0
+    try:
+        for name, o, s, ks, on, off in nocap_cases():
+            for mode, want in ((True, on), (False, off)):
+                NOCAP[0] = mode
+                got = nocap_prove(f"{PRO}; {o}; {END}", f"{PRO}; {s}; {END}", ks, keep)
+                n += 1
+                if got != want:
+                    bad.append(name)
+                    print(f"CHECK {name}: {'rule on' if mode else 'rule off'}: {'PROVEN' if got else 'UNPROVEN'}")
+    finally:
+        NOCAP[0] = saved
+        _NOCAP.clear()
+    print(f"(a) {len(nocap_cases())} synthetic pairs, each with the rule and without it: {n} verdicts, {len(bad)} unexpected")
+    # (a2) the pre-escape selftest's pairs with a callee that keeps the address (K1): the rule on must give
+    # what the pre-escape rule gives with its escape
+    esc = "lea ecx, [esp+0x18]; push ecx; call K1; add esp, 4"
+    m = 0
+    try:
+        NOCAP[0] = True
+        for name, o, s_, on, off in preesc_cases(esc):
+            got = nocap_prove(f"{PRO}; {o}; {END}", f"{PRO}; {s_}; {END}", ["K1"], keep)
+            m += 1
+            if got != on:
+                bad.append(name)
+                print(f"CHECK pre-escape case {name!r} with a keeping callee: {'PROVEN' if got else 'UNPROVEN'}")
+    finally:
+        NOCAP[0] = saved
+        _NOCAP.clear()
+    print(f"(a2) {m} pre-escape pairs with a callee that keeps the address, rule on")
+    # (a3) the guards that bound the analysis, by the reason they give (each alone keeps a recursion
+    # "may keep"; these fail when the one named is taken out): the cycle rule answers for a recursion
+    # before the depth cap does, and the cap stops a chain ten deep that keeps nothing
+    try:
+        NOCAP[0] = True
+        for k, reg, want in (("K24", "ecx", _NC_BUSY), ("K30", None, f"nested deeper than {NC_DEPTH}"),
+                             ("K32", None, None)):
+            got = nocap_guard(k, keep, reg)
+            ok = (isinstance(got, tuple) if want is None else isinstance(got, str) and want in got)
+            if not ok:
+                bad.append(f"guard {k}")
+                print(f"CHECK guard {k}: {str(got)[:150]}")
+    finally:
+        NOCAP[0] = saved
+        _NOCAP.clear()
+    print("(a3) the cycle rule and the depth cap: 3 callees")
+    # (b) real functions: the newly proven ones and the pre-escape selftest's, each mutant with and without
+    funcs = list(NOCAP_FUNCS) + list(PREESC_FUNCS)[:count]
+    diff = tried = 0
+    for addr in funcs:
+        e = ctx.report.get(f"{addr:#x}")
+        if not e or not e.get("recomp"):
+            continue
+        ra = int(e["recomp"], 16)
+        try:
+            f = Func(ctx.ours_img, ra, ctx.our_size(ra), "ours", jtab=True)
+        except Unproven:
+            continue
+        for cls, what, patch in preesc_store_moves(f)[:12]:
+            verdicts = []
+            for mode in (True, False):
+                NOCAP[0] = mode
+                try:
+                    verdicts.append(check(ctx, addr, patch=patch)[0])
+                finally:
+                    NOCAP[0] = saved
+            tried += 1
+            if verdicts[0] != verdicts[1]:
+                diff += 1
+                print(f"  {addr:#x} mutant {what}: rule on {'PROVEN' if verdicts[0] else 'UNPROVEN'}, "
+                      f"off {'PROVEN' if verdicts[1] else 'UNPROVEN'}")
+            if verdicts[1] and not verdicts[0]:
+                bad.append(f"{addr:#x} {what}")
+                print(f"CHECK {addr:#x} {what}: proven without the rule only")
+    print(f"(b) {tried} mutants of {len(funcs)} functions: {diff} verdicts differ between the rule on and off")
+    print(f"nocap selftest: {len(bad)} unexpected")
+    return len(bad)
+
+
+NOCAP_FUNCS = [0x59f4d0]  # functions of the uncounted pool the callee-capture rule proves (2026-12-29)
+
+
+# ---------------------------------------------------------------- --selftest-calleejt
+class SynthImageJT(SynthImageN):
+    """SynthImageN with a writable range (.data), for the jump-table cases; the rest is .text."""
+
+    def __init__(self, base, code, chunks, writable=None):
+        super().__init__(base, code, chunks)
+        self.writable = writable
+
+    def section(self, va):
+        w = self.writable
+        if w is not None and w[0] <= va < w[1]:
+            return (".data", w[0], w[1], 0xC0000040)
+        return super().section(va)
+
+
+JT_AT = 0x900  # the synthetic callee J's offset in its image (a caller, or a lone `ret`, at the base)
+
+
+def jt_cases():
+    """The synthetic callees: (name, J's code, its tables proved, the checks that refuse it). J reads its
+    index from [esp+4] into eax unless the case says otherwise. For a negative, `checks` is the set of
+    jt_prove / find_table / jt_stack_check checks (JT_SKIP names) with which left out it IS decoded (so the case needs
+    them), or "structural" when it is refused even then (by build_blocks)."""
+    A = "mov eax, [esp+4]"
+    R = "C0: xor eax, eax; ret; C1: mov eax, 1; ret; C2: mov eax, edx; ret; D: mov eax, 3; ret"
+    T3 = "T: dd C0, C1, C2"
+    B5 = "B: db 00 01 02 01 00"
+
+    def E(x):  # a ret block of an ebp frame
+        return f"{x}; mov esp, ebp; pop ebp; ret"
+    return [
+        ("one-level table, `cmp eax, 2 ; ja`", f"{A}; cmp eax, 2; ja D; jmp [eax*4 + T]; {R}; {T3}", True, None),
+        ("two-level table, `cmp eax, 4 ; ja ; movzx eax, byte [eax + B]`",
+         f"{A}; cmp eax, 4; ja D; movzx eax, byte [eax + B]; jmp [eax*4 + T]; {R}; {T3}; {B5}", True, None),
+        ("no guard on one path (the default case jumps back to the table jump)",
+         f"{A}; cmp eax, 2; ja D; J: jmp [eax*4 + T]; C0: xor eax, eax; ret; C1: mov eax, 1; ret; "
+         f"C2: mov eax, edx; ret; D: test ecx, ecx; je J; mov eax, 3; ret; {T3}", False, {"pred"}),
+        ("the guard compares another register", f"{A}; cmp ecx, 2; ja D; jmp [eax*4 + T]; {R}; {T3}", False, {"same"}),
+        ("the guard compares another value (the index + 1)",
+         f"{A}; lea ecx, [eax+1]; cmp ecx, 2; ja D; jmp [eax*4 + T]; {R}; {T3}", False, {"same"}),
+        ("the `ja` reads the flags of a `test` after the `cmp`",
+         f"{A}; cmp eax, 2; test eax, eax; ja D; jmp [eax*4 + T]; {R}; {T3}", False, {"cmp", "bound"}),
+        ("the `ja` reads the flags of `mov ecx, eax ; shr ecx, 2` after the `cmp` (the index, the guard's constant)",
+         f"{A}; cmp eax, 2; db 89 c1 c1 e9 02; ja D; jmp [eax*4 + T]; {R}; {T3}", False, {"cmp"}),
+        ("a 16-bit guard, `cmp ax, 2`", f"{A}; db 66 83 f8 02; ja D; jmp [eax*4 + T]; {R}; {T3}", False, {"cmp", "same"}),
+        ("a `jb` guard, the wrong way (after a `ja` on another register, which the guess takes)",
+         f"{A}; cmp ecx, 2; ja D; cmp eax, 2; jb D; jmp [eax*4 + T]; {R}; {T3}", False, {"ja"}),
+        ("the index reloaded from memory after the guard",
+         f"{A}; cmp eax, 2; ja D; mov eax, [esp+4]; jmp [eax*4 + T]; {R}; {T3}", False, {"entry", "same"}),
+        ("the table in writable data", f"{A}; cmp eax, 2; ja D; jmp [eax*4 + T]; {R}; {T3}", False, {"readonly"}),
+        ("a target outside the callee", f"{A}; cmp eax, 2; ja D; jmp [eax*4 + T]; {R}; T: dd C0, C1, 0x700800",
+         False, "structural"),
+        ("the byte table also read through another index",
+         f"{A}; mov ecx, [esp+8]; cmp eax, 4; ja D; movzx edx, byte [ecx + B]; movzx eax, byte [eax + B]; "
+         f"jmp [eax*4 + T]; {R}; {T3}; {B5}", False, {"byteidx"}),
+        ("the guard more than one block back (a `je` on ecx between)",
+         f"{A}; cmp eax, 2; ja D; test ecx, ecx; je D; jmp [eax*4 + T]; {R}; {T3}", False, {"ja", "cmp", "same", "bound"}),
+        # jt_stack_check
+        ("an ebp frame, `mov esp, ebp ; pop ebp ; ret` behind the table",
+         f"push ebp; mov ebp, esp; sub esp, 8; mov eax, [ebp+8]; cmp eax, 2; ja D; jmp [eax*4 + T]; {E('C0: xor eax, eax')}; "
+         f"{E('C1: mov eax, 1')}; {E('C2: mov eax, edx')}; {E('D: mov eax, 3')}; {T3}", True, None),
+        ("a target returns with a push left on the stack (esp at its ret 4 below the entry)",
+         f"{A}; cmp eax, 2; ja D; jmp [eax*4 + T]; C0: xor eax, eax; ret; C1: mov eax, 1; ret; C2: push ecx; mov eax, edx; ret; "
+         f"D: mov eax, 3; ret; {T3}", False, {"ret0"}),
+        ("the depths differ at a join behind the table (one target pushes; `mov esp, ebp` then evens them)",
+         f"push ebp; mov ebp, esp; mov eax, [ebp+8]; cmp eax, 2; ja D; jmp [eax*4 + T]; C0: push ecx; jmp X; C1: jmp X; "
+         f"C2: mov eax, edx; jmp X; D: mov eax, 3; X: mov esp, ebp; pop ebp; ret; {T3}", False, {"join"}),
+        ("`mov esp, ebp` ends a block (Func.depths follows it since unit fx2; before, the next block's entry was wrong)",
+         f"push ebp; mov ebp, esp; sub esp, 8; mov eax, [ebp+8]; cmp eax, 2; ja D; jmp [eax*4 + T]; C0: xor eax, eax; jmp X; "
+         f"C1: mov eax, 1; jmp X; C2: mov eax, edx; jmp X; D: mov eax, 3; X: mov esp, ebp; test eax, eax; je F; F: pop ebp; "
+         f"ret; {T3}", True, None),  # (test eax: a positive must not read ecx)
+        ("an unmodelled write of esp behind the table (`mov esp, ecx`, ecx 4 below: esp at the ret really 4 below)",
+         f"push ebp; lea ecx, [esp-4]; mov eax, [esp+8]; cmp eax, 2; ja D; jmp [eax*4 + T]; C0: xor eax, eax; mov esp, ecx; "
+         f"pop ebp; ret; C1: mov eax, 1; pop ebp; ret; C2: mov eax, edx; pop ebp; ret; D: mov eax, 3; pop ebp; ret; {T3}",
+         False, {"esp"}),
+        ("a call through a pointer, then a loop that never returns (its pop guessed 0, no ret to check it)",
+         f"{A}; cmp eax, 2; ja D; jmp [eax*4 + T]; C0: xor eax, eax; ret; C1: mov eax, 1; ret; C2: mov eax, edx; call [ecx]; "
+         f"L: mov eax, [esp+4]; jmp L; D: mov eax, 3; ret; {T3}", False, {"reach"}),
+    ]
+
+
+def jt_clear():
+    """The callee analyses' caches (a mode or an image changes what they hold); the next clear_image_caches drops
+    the pinned images' entries in the others too."""
+    for c in (_INPUTS, _INPUTS_WIDE, _ARGBYTES, _NOCAP, _STACKPOP, _CALLEE_TABLES, _CALLEE_STACK, _CPOP):
+        c.clear()
+    _ANALYSED.clear()
+    _PIN_SIG[0] = None
+
+
+def jt_image(callee, keep, caller="ret", writable=None):
+    """An image with the caller at the base and the callee J at JT_AT; writable: a label of J whose
+    12 bytes are .data."""
+    labels = {}
+    chunk = synth_asm(callee, at=JT_AT, labels_out=labels)
+    code = synth_asm(caller, targets={"J": JT_AT})
+    w = (labels[writable], labels[writable] + 12) if writable else None
+    img = SynthImageJT(0x700000, code, {JT_AT: chunk}, w)
+    SIZE_OF[id(img)] = {0x700000: len(code), 0x700000 + JT_AT: len(chunk)}.get
+    keep.append(img)
+    return img, len(code), labels
+
+
+def jt_pair(o, s, callee, keep):
+    """PROVEN / UNPROVEN for two synthetic callers of the same callee J (index pairing)."""
+    import types
+    fs = []
+    for text in (o, s):
+        img, n, _ = jt_image(callee, keep, text)
+        fs.append((img, n))
+    jt_clear()
+    saved, BISIM[0] = BISIM[0], False
+    try:
+        fo = Func(fs[0][0], 0x700000, fs[0][1], "orig", jtab=True)
+        fr = Func(fs[1][0], 0x700000, fs[1][1], "ours", jtab=True)
+        prove_pair(types.SimpleNamespace(callees=SynthCallees()), fo, fr, 0x700000, 0x700000)
+        return True
+    except Unproven:
+        return False
+    finally:
+        BISIM[0] = saved
+
+
+def jt_pairs():
+    """(name, original caller, our caller, J, PROVEN with the rule, PROVEN without it): what the
+    analyses of J make of the code behind its table (live-ins, callee_pop, the nocap summary)."""
+    J = ("mov eax, [esp+4]; cmp eax, 2; ja D; jmp [eax*4 + T]; C0: xor eax, eax; ret{r}; C1: mov eax, 1; ret{r}; "
+         "C2: {c2}; ret{r2}; D: mov eax, 3; ret{r}; T: dd C0, C1, C2")
+    P = []
+    o, s = "push eax; mov ecx, 1; call J; add esp, 4; ret", "push eax; mov ecx, 2; call J; add esp, 4; ret"
+    P.append(("live-ins: ecx differs at the call, J never reads it", o, s, J.format(r="", r2="", c2="xor eax, eax"), True, False))
+    P.append(("live-ins: ecx differs at the call, J reads it behind its table", o, s,
+              J.format(r="", r2="", c2="mov eax, ecx"), False, False))
+    o = "push eax; call J; ret"
+    P.append(("callee_pop: J is `ret 4` behind its table", o, o, J.format(r=" 4", r2=" 4", c2="xor eax, eax"), True, False))
+    P.append(("callee_pop: J's rets behind its table differ (`ret 4`, `ret 8`)", o, o,
+              J.format(r=" 4", r2=" 8", c2="xor eax, eax"), False, False))
+    if NOCAP[0]:
+        L1, L2, T = "mov [esp+0x10], ecx", "mov edx, [eax]", "mov [esp+0x14], edx"
+        call = "lea edx, [esp+0x10]; push edx; mov ecx, 1; call J; add esp, 4; mov ecx, [esp+0x28]; mov eax, [0x700f00]"
+        K = ("{a}; cmp ecx, 2; ja D; jmp [ecx*4 + T]; C0: mov edx, [eax]; xor eax, eax; ret; "
+             "C1: xor eax, eax; ret; C2: {c2}xor eax, eax; ret; D: xor eax, eax; ret; T: dd C0, C1, C2")
+        o, s = f"{PRO}; {call}; {L1}; {L2}; {T}; {END}", f"{PRO}; {call}; {L2}; {L1}; {T}; {END}"
+        P.append(("nocap: J keeps no copy of &local, on any case of its table", o, s,
+                  K.format(a="mov eax, [esp+4]", c2=""), True, False))
+        P.append(("nocap: J stores &local to a global behind its table", o, s,
+                  K.format(a="mov eax, [esp+4]", c2="mov [0x700f00], eax; "), False, False))
+        P.append(("nocap: J's table index is derived from &local", o, s,
+                  K.format(a="mov eax, [esp+4]; mov ecx, eax", c2=""), False, False))
+    return P
+
+
+def jt_mutants(img, a, f):
+    """Mutants of a real callee's table jumps (as selftest_jtab's of the functions under proof), each
+    (class, patch, breaks): breaks = the guard no longer bounds the index the jump reads, so the table
+    must stay unproved; the other classes leave a consistent switch (another bound, other table
+    addresses) and may be proved: what is decoded is then what the code reads."""
+    out = []
+    for jaddr in sorted(f.jt)[:2]:
+        table, n, btab, _ = f.jt[jaddr]
+        k = f.index[jaddr]
+        jmp = f.insns[k]
+        raw = bytes(jmp.bytes)
+        sib = jmp.modrm_offset + 1
+        idx = (raw[sib] >> 3) & 7
+        alt = next(r for r in (0, 1, 2, 3, 6, 7) if r != idx)
+        out.append(("index register changed in the jump", {jaddr + sib: (raw[sib] & 0xC7) | (alt << 3)}, True))
+        out.append(("table address +4 in the jump", {jaddr + jmp.disp_offset + i: b for i, b in
+                                                      enumerate(((table + 4) & M).to_bytes(4, "little"))}, False))
+        guard = cmp_ = None
+        for q in range(k - 1, max(k - 12, -1), -1):
+            i = f.insns[q]
+            if guard is None and i.mnemonic == "ja":
+                guard = i
+            elif guard is not None and i.mnemonic == "cmp":
+                cmp_ = i
+                break
+        if guard is not None:
+            g = bytes(guard.bytes)
+            o = 1 if g[0] == 0x0F else 0
+            out.append(("guard ja -> jae", {guard.address + o: g[o] ^ 4}, True))
+            out.append(("guard ja -> jb", {guard.address + o: g[o] ^ 5}, True))
+            out.append(("guard ja -> jg (signed)", {guard.address + o: g[o] | 8}, True))
+            out.append(("guard dropped (nops)", {guard.address + i: 0x90 for i in range(len(g))}, True))
+        if cmp_ is not None and cmp_.imm_offset:
+            c = bytes(cmp_.bytes)
+            out.append(("bound +1", {cmp_.address + cmp_.imm_offset: (c[cmp_.imm_offset] + 1) & 0xFF}, False))
+            if n > 1:
+                out.append(("bound -1", {cmp_.address + cmp_.imm_offset: (c[cmp_.imm_offset] - 1) & 0xFF}, False))
+            if cmp_.modrm_offset and c[cmp_.modrm_offset] >> 6 == 3:
+                out.append(("guard compares another register", {cmp_.address + cmp_.modrm_offset: c[cmp_.modrm_offset] ^ 1}, True))
+        if btab is not None:
+            for q in range(k - 1, max(k - 6, -1), -1):
+                i = f.insns[q]
+                if i.mnemonic == "ja":
+                    break
+                if i.disp_offset and (i.disp & M) == btab and i.mnemonic == "movzx":
+                    out.append(("movzx -> movsx on the table byte", {i.address + 1: 0xBE}, True))
+                    out.append(("byte table address +1", {i.address + i.disp_offset + j: b for j, b in
+                                                          enumerate(((btab + 1) & M).to_bytes(4, "little"))}, False))
+    return out
+
+
+def selftest_calleejt(ctx, count=6, seed=1):
+    """Jump tables in callees (CALLEE_JT). (a) synthetic callees (jt_cases): the two positives proved
+    with the rule, their code behind the table read by the analyses (a register read only there is a
+    live-in), and unanalysed without it; every negative unanalysed, and decoded once the checks it names
+    are left out (JT_SKIP), so each case needs its checks. (b) synthetic caller pairs (jt_pairs) whose
+    proof rests on a callee's analysis behind its table: live-ins, callee_pop, the nocap summary, each
+    with and without the rule. (c) `count` real callees with table jumps (the original's, chosen by the
+    seed): proved, and their mutants (jt_mutants) that break the guard all unproved. Unexpected verdicts
+    are printed as CHECK and counted in the last line."""
+    import random
+    keep, bad = [], []
+    saved = CALLEE_JT[0]
+    J = 0x700000 + JT_AT
+    try:
+        # (a)
+        for name, code, want, checks in jt_cases():
+            wr = "T" if name == "the table in writable data" else None
+            for mode in (True, False):
+                CALLEE_JT[0] = mode
+                jt_clear()
+                img, _, labels = jt_image(code, keep, writable=wr)
+                f = callee_decoded(img, J)
+                got = f is not None and bool(f.jt)
+                if got != (want and mode):
+                    bad.append(name)
+                    print(f"CHECK (a) {name}: rule {'on' if mode else 'off'}: {'decoded' if got else 'unanalysed'}")
+                if want and mode and got:
+                    tg = [t for v in f.jt.values() for t in v[3]]
+                    exp = [labels[x] for x in (["C0", "C1", "C2"] if "two-level" not in name else ["C0", "C1", "C2", "C1", "C0"])]
+                    inp = call_inputs(img, J)
+                    if tg != exp or "edx" not in inp or "ecx" in inp:
+                        bad.append(name)
+                        print(f"CHECK (a) {name}: targets {[hex(t) for t in tg]}, live-ins {inp}")
+                if want and not mode and call_inputs(img, J) != ARG_REGS:
+                    bad.append(name)
+                    print(f"CHECK (a) {name}: rule off, live-ins {call_inputs(img, J)}")
+            if not want:
+                CALLEE_JT[0] = True
+                JT_SKIP.update(checks if checks != "structural" else {"inside"})
+                try:
+                    jt_clear()
+                    img, _, _ = jt_image(code, keep, writable=wr)
+                    f = callee_decoded(img, J)
+                    got = f is not None and bool(f.jt)
+                finally:
+                    JT_SKIP.clear()
+                if got != (checks != "structural"):
+                    bad.append(name)
+                    print(f"CHECK (a) {name}: without {sorted(checks) if checks != 'structural' else 'inside'}: "
+                          f"{'decoded' if got else 'unanalysed'}")
+                print(f"  negative: {name}: unanalysed; " + (
+                    "with find_table's `inside` check left out still unanalysed (build_blocks: undecoded code)"
+                    if checks == "structural" else f"decoded once {', '.join(sorted(checks))} left out"))
+        print(f"(a) {len(jt_cases())} synthetic callees, each with the rule and without it")
+        # (b)
+        n = 0
+        for name, o, s, callee, on, off in jt_pairs():
+            for mode, want in ((True, on), (False, off)):
+                CALLEE_JT[0] = mode
+                got = jt_pair(o, s, callee, keep)
+                n += 1
+                if got != want:
+                    bad.append(name)
+                    print(f"CHECK (b) {name}: rule {'on' if mode else 'off'}: {'PROVEN' if got else 'UNPROVEN'}")
+        print(f"(b) {len(jt_pairs())} synthetic caller pairs, each with the rule and without it: {n} verdicts")
+        # (c)
+        CALLEE_JT[0] = True
+        jt_clear()
+        rng = random.Random(seed)
+        addrs = sorted(int(k, 16) for k in ctx.report if int(k, 16) < LIBRARY_START)
+        rng.shuffle(addrs)
+        found = []
+        for a in addrs:
+            f = callee_decoded(ctx.orig_img, a)
+            if f is not None and f.jt:
+                found.append((a, f))
+                if len(found) >= count:
+                    break
+        stats = collections.Counter()
+        for a, f in found:
+            for cls, patch, breaks in jt_mutants(ctx.orig_img, a, f):
+                img = Patched(ctx.orig_img, patch)
+                SIZE_OF[id(img)] = SIZE_OF[id(ctx.orig_img)]
+                keep.append(img)
+                jt_clear()
+                g = callee_decoded(img, a)
+                got = g is not None and bool(g.jt)
+                stats[(cls, "decoded" if got else "unanalysed")] += 1
+                if breaks and got:
+                    bad.append(f"{a:#x} {cls}")
+                    print(f"CHECK (c) {a:#x} {cls}: decoded, tables {[(hex(x), v[1]) for x, v in g.jt.items()]}")
+            CALLEE_JT[0] = False
+            jt_clear()
+            if callee_decoded(ctx.orig_img, a) is not None:
+                bad.append(f"{a:#x} off")
+                print(f"CHECK (c) {a:#x}: decoded with the rule off")
+            CALLEE_JT[0] = True
+        print(f"(c) {len(found)} real callees with table jumps ({', '.join(hex(a) for a, _ in found)}), proved; mutants:")
+        for (cls, v), k in sorted(stats.items()):
+            print(f"    {cls}: {v} {k}")
+    finally:
+        CALLEE_JT[0] = saved
+        JT_SKIP.clear()
+        jt_clear()
+    print(f"calleejt selftest: {len(bad)} unexpected")
+    return len(bad)
+
+
+def stack_cases():
+    """--selftest-calleestack (a): synthetic callees without tables, (name, J's code, decoded, the
+    jt_stack_check checks with which left out a negative IS decoded)."""
+    AL = "push ebp; mov ebp, esp; db 83 e4 f0"  # an aligned frame's prologue: and esp, -16
+    EP = "mov esp, ebp; pop ebp; ret"
+    return [
+        ("a plain frame, a branch, its pops on both arms",
+         "push esi; mov esi, [esp+8]; test esi, esi; je L; mov eax, 1; pop esi; ret; L: xor eax, eax; pop esi; ret",
+         True, None),
+        ("an ebp frame, restored by `mov esp, ebp` in the ret block",
+         f"push ebp; mov ebp, esp; sub esp, 8; mov eax, [ebp+8]; test eax, eax; je L; mov eax, 1; L: {EP}", True, None),
+        ("a call through a pointer, its pop (guessed 0) checked at the ret",
+         "push eax; call [ecx]; add esp, 4; test eax, eax; je L; L: ret", True, None),
+        ("a call through a pointer before `mov ebp, esp` (its guess in ebp's depth too, checked at the ret)",
+         f"push eax; call [ecx]; add esp, 4; push ebp; mov ebp, esp; test eax, eax; je L; L: {EP}", True, None),
+        ("an aligned frame (`and esp, -16`), a branch and a push inside it, restored by `mov esp, ebp`",
+         f"{AL}; sub esp, 0x10; mov eax, [ebp+8]; test eax, eax; je L; push eax; pop eax; L: mov [esp], eax; "
+         f"mov esp, ebp; pop ebp; ret 8", True, {"align"}),
+        ("the depths differ at a join (a push on one arm only, balanced by a second branch)",
+         "mov eax, [esp+4]; test eax, eax; je L; push esi; L: mov ecx, [esp]; mov [0x700f00], ecx; test eax, eax; "
+         "je R; add esp, 4; ret; R: ret", False, {"join", "fdepth", "ret0"}),
+        ("a ret with a push left on the stack", "push ecx; mov eax, 1; ret", False, {"ret0"}),
+        ("`mov esp, ebp` ends a block (Func.depths follows it since unit fx2; before, the next block's entry was wrong)",
+         "push ebp; mov ebp, esp; sub esp, 8; mov eax, [ebp+8]; test eax, eax; je L; mov eax, 1; L: mov esp, ebp; "
+         "test ecx, ecx; je F; F: pop ebp; ret", True, None),
+        ("an unmodelled write of esp (`mov esp, ecx`, ecx 4 below: esp at the ret really 4 below)",
+         "push ebp; lea ecx, [esp-4]; mov esp, ecx; pop ebp; ret", False, {"esp"}),
+        ("a call through a pointer, then a loop that never returns (no ret checks its guess)",
+         "call [ecx]; L: mov eax, [esp+4]; jmp L", False, {"reach"}),
+        ("an ebp frame: a call through a pointer, then a block, then `mov esp, ebp` (the restore hides the guess)",
+         f"push ebp; mov ebp, esp; push esi; db 6a 00; call [edx]; test eax, eax; je L; L: mov eax, [esp]; "
+         f"mov [0x700f00], eax; {EP}", False, {"hidden"}),
+        ("the same with `leave`",
+         "push ebp; mov ebp, esp; db 6a 00; call [edx]; test eax, eax; je L; L: mov eax, [esp]; db c9; ret",
+         False, {"hidden"}),
+        ("an aligned frame whose depths differ at a join inside it",
+         f"{AL}; mov eax, [ebp+8]; test eax, eax; je L; push eax; L: {EP}", False, {"join"}),
+        ("an aligned frame with a call through a pointer inside it (no stack effect is guessed there)",
+         f"{AL}; sub esp, 0x10; push eax; call [ecx]; mov [esp], eax; {EP}", False, {"hidden"}),
+        ("an aligned frame returning without its restore (esp at the ret below the aligned base)",
+         f"{AL}; pop ebp; ret", False, {"ret0"}),
+        ("a second `and esp` inside the aligned frame", f"{AL}; db 83 e4 e0; {EP}", False, {"esp"}),
+    ]
+
+
+def stack_pairs():
+    """--selftest-calleestack (b): (name, original caller, our caller, J, PROVEN with the checks, PROVEN with
+    --no-callee-stack, PROVEN with `and esp` unmodelled (JT_SKIP align))."""
+    P = []
+    J = ("mov eax, [esp+4]; test eax, eax; jne P; L: mov ecx, [esp]; mov [0x700f00], ecx; test eax, eax; jne R; ret; "
+         "R: pop esi; ret; P: push esi; jmp L")  # (the argument 1: P runs, and L stores the saved esi)
+    o, s = ("push esi; mov esi, 1; db 6a 01; call J; add esp, 4; pop esi; ret",
+            "push esi; mov esi, 2; db 6a 01; call J; add esp, 4; pop esi; ret")
+    P.append(("live-ins: esi differs at the call; J stores its saved esi on the arm that pushes it (Func.depths takes "
+              "the other arm's depth at the join, where the cell is the return address)", o, s, J, False, True, False))
+    J0 = "mov eax, [esp+4]; test eax, eax; je L; L: mov ecx, [esp]; mov [0x700f00], ecx; ret"
+    P.append(("live-ins (control): J stores its return address, esi is not read", o, s, J0, True, True, True))
+    if NOCAP[0]:
+        L1, L2, T = "mov [esp+0x10], ecx", "mov edx, [eax]", "mov [esp+0x14], edx"
+        call = "lea edx, [esp+0x10]; push edx; mov ecx, 1; call J; add esp, 4; mov ecx, [esp+0x28]; mov eax, [0x700f00]"
+        o, s = f"{PRO}; {call}; {L1}; {L2}; {T}; {END}", f"{PRO}; {call}; {L2}; {L1}; {T}; {END}"
+        AL = "push ebp; mov ebp, esp; db 83 e4 f0; sub esp, 0x10; mov eax, [ebp+8]"
+        P.append(("nocap: an aligned J keeps no copy of &local (a copy in its own frame)", o, s,
+                  f"{AL}; mov [esp+4], eax; xor eax, eax; mov esp, ebp; pop ebp; ret", True, True, False))
+        P.append(("nocap: an aligned J stores &local to a global", o, s,
+                  f"{AL}; mov [0x700f00], eax; xor eax, eax; mov esp, ebp; pop ebp; ret", False, False, False))
+    return P
+
+
+def selftest_calleestack(ctx):
+    """The stack checks on every callee (CALLEE_STACK, jt_stack_check). (a) synthetic callees without tables
+    (stack_cases): the positives decoded (the aligned one not with `and esp` unmodelled), every negative
+    unanalysed with the checks, decoded once the checks it names are left out (JT_SKIP), and decoded with
+    --no-callee-stack (so the check is what refuses it). (b) synthetic caller pairs (stack_pairs) whose
+    proof rests on a callee's depths, with the checks, without them, and with `and esp` unmodelled. (c) the
+    original's aligned functions as callees: each decoded or refused, by reason; VuVec::operator*(float)
+    (0x405690, BoxGeom::SqrDistance's callee) decoded, and not with `and esp` unmodelled. Unexpected
+    verdicts are printed as CHECK and counted in the last line."""
+    keep, bad = [], []
+    saved = CALLEE_STACK[0]
+    J = 0x700000 + JT_AT
+    try:
+        for name, code, want, checks in stack_cases():
+            for mode in (True, False):
+                CALLEE_STACK[0] = mode
+                jt_clear()
+                img, _, _ = jt_image(code, keep)
+                got = callee_decoded(img, J) is not None
+                if got != (want or not mode):
+                    bad.append(name)
+                    print(f"CHECK (a) {name}: checks {'on' if mode else 'off'}: {'decoded' if got else 'unanalysed'}")
+            CALLEE_STACK[0] = True
+            if checks:
+                JT_SKIP.update(checks)
+                try:
+                    jt_clear()
+                    img, _, _ = jt_image(code, keep)
+                    got = callee_decoded(img, J) is not None
+                finally:
+                    JT_SKIP.clear()
+                if got != (not want):
+                    bad.append(name)
+                    print(f"CHECK (a) {name}: without {sorted(checks)}: {'decoded' if got else 'unanalysed'}")
+            print(f"  {'positive' if want else 'negative'}: {name}: {'decoded' if want else 'unanalysed'}"
+                  + (f"; {'unanalysed' if want else 'decoded'} once {', '.join(sorted(checks))} left out" if checks else ""))
+        print(f"(a) {len(stack_cases())} synthetic callees, with the checks and without them")
+        n = 0
+        for name, o, s, callee, on, off, noalign in stack_pairs():
+            for mode, skip, want in ((True, (), on), (False, (), off), (True, ("align",), noalign)):
+                CALLEE_STACK[0] = mode
+                JT_SKIP.update(skip)
+                try:
+                    got = jt_pair(o, s, callee, keep)
+                finally:
+                    JT_SKIP.clear()
+                n += 1
+                if got != want:
+                    bad.append(name)
+                    print(f"CHECK (b) {name}: checks {'on' if mode else 'off'}{', and esp unmodelled' if skip else ''}: "
+                          f"{'PROVEN' if got else 'UNPROVEN'}")
+            print(f"  {name}: {'PROVEN' if on else 'UNPROVEN'}; --no-callee-stack {'PROVEN' if off else 'UNPROVEN'}; "
+                  f"`and esp` unmodelled {'PROVEN' if noalign else 'UNPROVEN'}")
+        print(f"(b) {len(stack_pairs())} synthetic caller pairs: {n} verdicts")
+        CALLEE_STACK[0] = True
+        jt_clear()
+        stats = collections.Counter()
+        for k in sorted(ctx.report):
+            a = int(k, 16)
+            if a >= LIBRARY_START or a not in ctx.sizes or not has_and_esp(ctx.orig_img, a, ctx.sizes[a]):
+                continue
+            size = SIZE_OF.get(id(ctx.orig_img), lambda va: None)(a) or 0x400
+            why = "decoded"
+            try:
+                callee_func(ctx.orig_img, a, size)
+            except Unproven as e:
+                why = re.sub(r"0x[0-9a-f]+|-?\d+", "N", str(e).split(": ", 1)[-1])[:90]
+            stats[why] += 1
+        print(f"(c) the original's {sum(stats.values())} aligned functions as callees:")
+        for why, k in stats.most_common(12):
+            print(f"    {k:4d} {why}")
+        for mode, skip in ((True, ()), (True, ("align",))):
+            jt_clear()
+            JT_SKIP.update(skip)
+            try:
+                got = callee_decoded(ctx.orig_img, 0x405690) is not None
+            finally:
+                JT_SKIP.clear()
+            if got != (not skip):
+                bad.append("0x405690")
+                print(f"CHECK (c) VuVec::operator* 0x405690{' with and esp unmodelled' if skip else ''}: "
+                      f"{'decoded' if got else 'unanalysed'}")
+        print("    VuVec::operator* (0x405690): decoded; with `and esp` unmodelled, unanalysed")
+    finally:
+        CALLEE_STACK[0] = saved
+        JT_SKIP.clear()
+        jt_clear()
+    print(f"calleestack selftest: {len(bad)} unexpected")
+    return len(bad)
 
 
 def preesc_hosts(ctx, hosts, keep, bad, want):
@@ -7212,6 +19024,9 @@ def main():
                     help="residue_same: the commuted x87 operand rule's synthetic cases and property test")
     ap.add_argument("--selftest-lincross", action="store_true",
                     help="LIN_CROSS: synthetic sums, and mutants of the five functions proven through the rule")
+    ap.add_argument("--selftest-nocap", type=int, default=-1, metavar="N",
+                    help="the callee-capture rule: synthetic pairs, and mutants of real functions with the rule on and off "
+                         "(the new rule's functions and N of the pre-escape selftest's)")
     ap.add_argument("--selftest-bisim", type=int, default=0,
                     help="layout mutants for the product-graph proof (tails duplicated, branches redirected)")
     ap.add_argument("--old-arg-windows", action="store_true",
@@ -7227,6 +19042,223 @@ def main():
     ap.add_argument("--no-preesc", action="store_true",
                     help="audit comparisons: any frame escape in the function makes every pointer alias the locals "
                          "(the rule before 2026-12-15; see \"Pointers that predate the frame's escape\")")
+    ap.add_argument("--no-nocap", action="store_true",
+                    help="audit comparisons: a frame address created is an escape, whatever the callees do with it "
+                         "(the pre-escape rule of 2026-12-15; see \"Callees that keep no copy of the frame's address\")")
+    ap.add_argument("--no-callee-jt", action="store_true",
+                    help="audit comparisons: a callee with a table jump is not analysed (all its registers observed), "
+                         "as before 2026-12-29 (see \"Jump tables in callees\"); DFEQUIV_NO_CALLEE_JT=1 does the same")
+    ap.add_argument("--no-callee-stack", action="store_true",
+                    help="audit comparisons: the stack checks (jt_stack_check) only on callees with a table jump, as "
+                         "before 2026-12-29 (see \"Stack depths of every callee\"); DFEQUIV_NO_CALLEE_STACK=1 does the same")
+    ap.add_argument("--no-pop-shown", action="store_true",
+                    help="audit comparisons: a callee's pop is its `ret N` as read, not checked against its code (as "
+                         "before unit fx3; see \"A pop read from a callee\"); DFEQUIV_NO_POP_SHOWN=1 does the same")
+    ap.add_argument("--no-pop-inferred", action="store_true",
+                    help="audit comparisons: pop_shown shows no pop of a function whose stack check fails by one call "
+                         "whose pop is guessed (as before unit cs1; see \"A pop read from a callee\"); "
+                         "DFEQUIV_NO_POP_INFERRED=1 does the same")
+    ap.add_argument("--no-guess-returns", action="store_true",
+                    help="audit comparisons: GUESS_RETURNS off (also DFEQUIV_NO_GUESS_RETURNS=1): a guessed pop counts "
+                         "as checked at a ret or a tail jump whatever may end the execution between (a call not shown "
+                         "to return, a trap, a division), as before unit fx3 (see \"A call that may not return\")")
+    ap.add_argument("--no-flags-call", action="store_true",
+                    help="audit comparisons: FLAGS_CALL and FLAGS_RET off (also DFEQUIV_NO_FLAGS_CALL=1): no flags "
+                         "compared at a call, a tail jump or a ret, the flags after a call unknown, as before unit fx3 "
+                         "(see \"Flags at a call, a tail jump and a ret\")")
+    ap.add_argument("--no-flags-ret", action="store_true",
+                    help="audit comparisons: FLAGS_RET off (also DFEQUIV_NO_FLAGS_RET=1): the flags at a ret not "
+                         "compared, FLAGS_CALL still on")
+    ap.add_argument("--selftest-calleestack", action="store_true",
+                    help="the stack checks on every callee: synthetic callees (each negative also with its check "
+                         "removed), caller pairs whose proof rests on a callee's depths, real aligned callees")
+    ap.add_argument("--selftest-calleejt", type=int, default=-1, metavar="N",
+                    help="jump tables in callees: synthetic callees (each negative also with its check removed), "
+                         "and mutants of N real callees with table jumps")
+    ap.add_argument("--no-argreads", action="store_true",
+                    help="audit comparisons: ARGREADS off (also DFEQUIV_NO_ARGREADS=1): a callee's load through its "
+                         "argument's pointer is never clean, as before 2026-12-29 (see \"A callee's reads through its "
+                         "arguments\")")
+    ap.add_argument("--no-callee-saved", action="store_true",
+                    help="audit comparisons: CALLEE_SAVED off (also DFEQUIV_NO_CALLEE_SAVED=1): ebx, esi, edi and ebp "
+                         "taken to survive every call, as before the maintainer's decision of 2026-12-30 (on, they "
+                         "survive a direct call only where the callee's code shows it; see \"Callee-saved registers\")")
+    ap.add_argument("--no-dead-frame", action="store_true",
+                    help="audit comparisons: DEAD_FRAME off (also DFEQUIV_NO_DEAD_FRAME=1): an address a callee "
+                         "returns of its own dead frame or arguments, or leaves in its argument cells, is not followed "
+                         "in the function proved, as before unit fx5 (see \"A callee's own esp\")")
+    # (unit fx6's switches, each on by default; see "A callee's own esp", unit fx6)
+    ap.add_argument("--no-dead-stale", action="store_true",
+                    help="audit comparisons: DEAD_STALE off (also DFEQUIV_NO_DEAD_STALE=1): an address a callee given "
+                         "nothing leaves in its dead frame does not taint the cells below its caller's esp")
+    ap.add_argument("--no-cookie-flow", action="store_true",
+                    help="audit comparisons: COOKIE_FLOW off (also DFEQUIV_NO_COOKIE_FLOW=1): the /GS prologue's "
+                         "`xor r, esp` gives no function of esp")
+    ap.add_argument("--no-tib-strict", action="store_true",
+                    help="audit comparisons: TIB_STRICT off (also DFEQUIV_NO_TIB_STRICT=1): the TIB taken to be "
+                         "reached through fs: and fs:[0x18]'s address only, and a pointer a callee reads from it "
+                         "(fs:[0]'s record, the stack's base) to reach no frame, as before unit fx6")
+    ap.add_argument("--no-frame0", action="store_true",
+                    help="audit comparisons: OE_FRAME0 off (also DFEQUIV_NO_FRAME0=1): any frame address taken as "
+                         "never 0, also one at an offset outside every frame, as before unit fx6")
+    # (unit fx7's switches, each on by default; see "A callee's own esp", unit fx7)
+    ap.add_argument("--no-oe-table", action="store_true",
+                    help="audit comparisons: OE_TABLE off (also DFEQUIV_NO_OE_TABLE=1): a callee the value flow reads "
+                         "may hold an instruction or form not on OE_FORMS, as before unit fx7")
+    ap.add_argument("--no-fault-esp", action="store_true",
+                    help="audit comparisons: FAULT_ESP off (also DFEQUIV_NO_FAULT_ESP=1): a callee whose division or "
+                         "SSE arithmetic may fault is not refused (a fault taken to hand no frame address on)")
+    ap.add_argument("--no-cookie-exact", action="store_true",
+                    help="audit comparisons: COOKIE_EXACT off (also DFEQUIV_NO_COOKIE_EXACT=1): the /GS epilogue's xor "
+                         "gives the secret wherever its register may hold the prologue's value, as before unit fx7")
+    ap.add_argument("--no-fault-align", action="store_true",
+                    help="audit comparisons: FAULT_ALIGN off (also DFEQUIV_NO_FAULT_ALIGN=1): FAULT_ESP takes no #GP of "
+                         "a misaligned SSE memory operand (movaps and the rest), as before unit fx8")
+    ap.add_argument("--no-seh-handler", action="store_true",
+                    help="audit comparisons: SEH_HANDLER off (also DFEQUIV_NO_SEH_HANDLER=1): no check that the code "
+                         "read installs no exception handler that may resume it, as before unit fx13")
+    ap.add_argument("--no-seh-restore", action="store_true",
+                    help="audit comparisons: SEH_RESTORE off (also DFEQUIV_NO_SEH_RESTORE=1): a store to fs:[0] that "
+                         "is no registration at a known frame position is taken for a restore (unit fx13)")
+    ap.add_argument("--seh-outside", action="store_true",
+                    help="audit comparisons: SEH_OUTSIDE on (also DFEQUIV_SEH_OUTSIDE=1; off: decision 178 accepted "
+                         "the assumption it would check): what a call through a pointer returns may be the TIB's or "
+                         "the chain's address (unit fx14)")
+    ap.add_argument("--no-seh-deep", action="store_true",
+                    help="audit comparisons: SEH_DEEP off (also DFEQUIV_NO_SEH_DEEP=1; on since decision 177): a "
+                         "direct callee at any depth whose SEH check refuses it no longer refuses its callers (unit fx14)")
+    ap.add_argument("--seh-deep", action="store_true",
+                    help="SEH_DEEP on: the default since decision 177, kept for older command lines")
+    ap.add_argument("--seh-scope", action="store_true",
+                    help="SEH_SCOPE on (also DFEQUIV_SEH_SCOPE=1; off since the integrator's ruling of 2027-01-01, "
+                         "unit fx17: it wins no counted function and unit aud18a found ten ways past it): an "
+                         "_except_handler3 frame (__SEH_prolog, its scope table) accepted where its walk shows it "
+                         "resumes only its own code (unit fx16)")
+    ap.add_argument("--no-seh-scope", action="store_true",
+                    help="SEH_SCOPE off (also DFEQUIV_NO_SEH_SCOPE=1): the default since unit fx17, kept for older "
+                         "command lines")
+    ap.add_argument("--seh-scope-abi", action="store_true",
+                    help="SEH_SCOPE_ABI on, and SEH_SCOPE with it (also DFEQUIV_SEH_SCOPE_ABI=1; off: an assumption, "
+                         "for the maintainer): an _except_handler3 frame's callees keep ebx, esi, edi, ebp and pop "
+                         "their `ret N` (the ABI) where no walk shows it (unit fx16)")
+    ap.add_argument("--no-fault-deep", action="store_true",
+                    help="audit comparisons: FAULT_DEEP off (also DFEQUIV_NO_FAULT_DEEP=1; on since decision 179): a "
+                         "point that may fault in a callee no longer reads the flags it is given (unit fx14)")
+    ap.add_argument("--fault-deep", action="store_true",
+                    help="FAULT_DEEP on: the default since decision 179, kept for older command lines")
+    ap.add_argument("--no-fpstat", action="store_true",
+                    help="audit comparisons: FPSTAT off (also DFEQUIV_NO_FPSTAT=1): the x87 status a call, a fault, "
+                         "fnstsw or a ret may hand on is not looked at, as before unit fx14")
+    ap.add_argument("--no-fpstat-ret", action="store_true",
+                    help="audit comparisons: FPSTAT's ret half off (also DFEQUIV_NO_FPSTAT_RET=1): the x87 status a "
+                         "function leaves its caller at a ret or a tail jump not compared (unit fx14)")
+    ap.add_argument("--no-fpstat-fop", action="store_true",
+                    help="audit comparisons: FPSTAT_FOP off (also DFEQUIV_NO_FPSTAT_FOP=1): the last x87 instruction "
+                         "known by its mnemonic, not by its FOP (its opcode and ModR/M bits), as before unit fx15")
+    ap.add_argument("--no-fpstat-call", action="store_true",
+                    help="audit comparisons: FPSTAT_CALL off (also DFEQUIV_NO_FPSTAT_CALL=1): a call leaves the x87 "
+                         "state as it was, as before unit fx15")
+    ap.add_argument("--no-fpstat-mask", action="store_true",
+                    help="audit comparisons: FPSTAT_MASK off (also DFEQUIV_NO_FPSTAT_MASK=1): the x87 status given to "
+                         "a callee that may read it masked with the flags it does not read, as before unit fx15")
+    ap.add_argument("--no-fpstat-fip", action="store_true",
+                    help="audit comparisons: FPSTAT_FIP off (also DFEQUIV_NO_FPSTAT_FIP=1): FIP, the last x87 "
+                         "instruction's address, not compared by its place (its offset in the function), as before "
+                         "unit fx16")
+    ap.add_argument("--fpstat-push", action="store_true",
+                    help="FPSTAT_PUSH on, the default since unit fx18 (decision 186; kept): a push onto a register that "
+                         "may be valid loads the indefinite an overflow loads, not its value (unit fx17; X_fs_push_full)")
+    ap.add_argument("--no-fpstat-push", action="store_true",
+                    help="audit comparisons: FPSTAT_PUSH off (also DFEQUIV_NO_FPSTAT_PUSH=1): a push onto a register "
+                         "that may be valid taken as loading its value, as before unit fx17")
+    ap.add_argument("--no-fpstat-entry", action="store_true",
+                    help="audit comparisons: FPSTAT_ENTRY off (also DFEQUIV_NO_FPSTAT_ENTRY=1): FPSTAT_PUSH without "
+                         "decision 186's entry state (every register may be valid at a function's entry), as unit fx17 "
+                         "measured it")
+    ap.add_argument("--no-fault-kernel", action="store_true",
+                    help="audit comparisons: FAULT_KERNEL off (also DFEQUIV_NO_FAULT_KERNEL=1): an instruction that "
+                         "enters the kernel or a handler (oe_kernel) not a fault point, as before unit fx17")
+    ap.add_argument("--no-fault-cpuid", action="store_true",
+                    help="audit comparisons: FAULT_CPUID off (also DFEQUIV_NO_FAULT_CPUID=1): cpuid and rdtsc not in "
+                         "FAULT_KERNEL's list (no fault point, no x87 read), as before unit fx18")
+    ap.add_argument("--seh-callee-frame", action="store_true",
+                    help="SEH_CALLEE_FRAME on, the default since decision 189 (kept): seh_why takes a callee OWN_ESP's "
+                         "walk refuses or does not follow as writing any cell of the frame but a registered record "
+                         "above its own arguments (decision 187) and leaving a frame address anywhere")
+    ap.add_argument("--no-seh-callee-frame", action="store_true",
+                    help="audit comparisons only: SEH_CALLEE_FRAME off (also DFEQUIV_NO_SEH_CALLEE_FRAME=1; on since "
+                         "decision 189): such a callee taken as writing only its argument cells and the cells its code "
+                         "reaches through its esp or ebp, and leaving no frame address elsewhere (the stated gap)")
+    ap.add_argument("--no-fpstat-fip-pair", action="store_true",
+                    help="audit comparisons: FPSTAT_FIP_PAIR off (also DFEQUIV_NO_FPSTAT_FIP_PAIR=1): FIP compared by "
+                         "its offset in the function, as unit fx16 had it, not by the proof's paired instruction "
+                         "(decision 185)")
+    ap.add_argument("--no-fpstat-ctl", action="store_true",
+                    help="audit comparisons: FPSTAT_CTL off (also DFEQUIV_NO_FPSTAT_CTL=1): C1 and the compare's C0, "
+                         "C2, C3 kept across fnstsw, which the SDM leaves undefined, as before unit fx17")
+    ap.add_argument("--no-fpstat-undef", action="store_true",
+                    help="audit comparisons: FPSTAT_UNDEF off (also DFEQUIV_NO_FPSTAT_UNDEF=1; on since decision 181, "
+                         "which accepted its assumption: no code reads an x87 condition code, C0, C2, C3, that an "
+                         "instruction left undefined): those bits a function of the instruction and the state before")
+    ap.add_argument("--fpstat-undef", action="store_true",
+                    help="FPSTAT_UNDEF on: the default since decision 181, kept for older command lines")
+    ap.add_argument("--no-code-ro", action="store_true",
+                    help="audit comparisons: CODE_RO off (also DFEQUIV_NO_CODE_RO=1): code read from any section, a "
+                         "writable one's too, as before unit fx13")
+    ap.add_argument("--no-fault-ctx", action="store_true",
+                    help="audit comparisons: FAULT_CTX off (also DFEQUIV_NO_FAULT_CTX=1): a point that may fault "
+                         "hands no CONTEXT (registers, flags, the frame) to compare, as before unit fx13 (decision 172)")
+    ap.add_argument("--no-end-align", action="store_true",
+                    help="audit comparisons: END_ALIGN off (also DFEQUIV_NO_END_ALIGN=1): ins_may_end takes a "
+                         "misaligned SSE memory operand's #GP as no end (NEVER_ENDS), as before unit fx8")
+    ap.add_argument("--no-tib-given", action="store_true",
+                    help="audit comparisons: TIB_GIVEN off (also DFEQUIV_NO_TIB_GIVEN=1): only the fs: cells that hold "
+                         "an address handed down, none back from a callee, no check at a tail jump, as before unit fx8")
+    ap.add_argument("--no-tib-exact", action="store_true",
+                    help="audit comparisons: TIB_EXACT off (also DFEQUIV_NO_TIB_EXACT=1): a TIB field a callee did not "
+                         "store reads as its kinds (OE_UP, OE_TIBP_ANY), and its ret may leave there any address of "
+                         "that kind, as before unit fx9")
+    ap.add_argument("--no-tib-self", action="store_true",
+                    help="audit comparisons: TIB_SELF off (also DFEQUIV_NO_TIB_SELF=1): a load of fs:[0x18] is the TIB's "
+                         "address on every path (a store through it strong) while the flow has stored no fs:[0x18], "
+                         "as before unit fx9")
+    ap.add_argument("--no-stale-any", action="store_true",
+                    help="audit comparisons: STALE_ANY off (also DFEQUIV_NO_STALE_ANY=1): the bytes of a callee's "
+                         "frame no cell covers (stale, the hole) read as whole values, exact, as before unit fx10")
+    ap.add_argument("--no-call-ebp", action="store_true",
+                    help="audit comparisons: CALL_EBP off (also DFEQUIV_NO_CALL_EBP=1): ebp's depth (Func.depths, "
+                         "jt_stack_check) kept across every call, also one whose callee is not shown to keep ebp, as "
+                         "before unit fx8")
+    ap.add_argument("--callee-saved", action="store_true",
+                    help="CALLEE_SAVED on, the default since 2026-12-30 (kept for older command lines)")
+    ap.add_argument("--no-call-ecx", action="store_true",
+                    help="audit comparisons: CALL_ECX off (also DFEQUIV_NO_CALL_ECX=1): ecx after a call a fresh "
+                         "value, as before unit int1 (see \"Callee-saved registers\")")
+    ap.add_argument("--no-own-esp", action="store_true",
+                    help="audit comparisons: OWN_ESP off (also DFEQUIV_NO_OWN_ESP=1): a callee given nothing "
+                         "frame-derived is taken to build no address of its caller's frame from its own esp, as before "
+                         "unit nc2 (see \"A callee's own esp\")")
+    ap.add_argument("--no-oe-ret", action="store_true",
+                    help="audit comparisons: OE_RET off (also DFEQUIV_NO_OE_RET=1): OWN_ESP's check does not refuse a "
+                         "write of the return address cell or a push or call above the entry esp, as before unit fx4")
+    ap.add_argument("--no-oe-flow", action="store_true",
+                    help="audit comparisons: OE_FLOW off (also DFEQUIV_NO_OE_FLOW=1): OWN_ESP's check bounds each lea "
+                         "of esp and follows no address made from it, as before unit fx4")
+    ap.add_argument("--flags-left", action="store_true",
+                    help="FLAGS_LEFT on (also DFEQUIV_FLAGS_LEFT=1; off by default): a read of the flags a callee "
+                         "left needs a callee whose flags at its ret are shown equal (see \"Flags a callee left\")")
+    ap.add_argument("--no-argvals", action="store_true",
+                    help="audit comparisons: ARGVALS off (also DFEQUIV_NO_ARGVALS=1): a callee's argument values are "
+                         "known in its entry block only, before a call or a store that may write their cells, as "
+                         "before unit wb1 (see \"Argument values in a callee\")")
+    ap.add_argument("--no-nonnull", action="store_true",
+                    help="audit comparisons: NONNULL off (also DFEQUIV_NO_NONNULL=1): a callee's null test of an "
+                         "argument that is a frame address is a branch on a frame-derived value, as before unit wb1 "
+                         "(see \"Null tests of an argument\")")
+    ap.add_argument("--no-implicit", action="store_true",
+                    help="audit comparisons: IMPLICIT off (also DFEQUIV_NO_IMPLICIT=1): no control dependence in the "
+                         "function being proved, a value defined under a branch on a frame-derived value judged by its "
+                         "operands alone, as before 2026-12-29 (see \"Control dependence\")")
     ap.add_argument("--no-comm-cross", action="store_true",
                     help="audit comparisons: no crosswise pairing of a commutative node's operands when learning a constant pair")
     ap.add_argument("--no-ver-cross", action="store_true",
@@ -7255,6 +19287,62 @@ def main():
     COOKIE[0] = not a.no_cookie
     PRE_ARGS[0] = not a.no_pre_args
     PREESC[0] = not a.no_preesc
+    NOCAP[0] = NOCAP[0] and not a.no_nocap  # (DFEQUIV_NO_NOCAP=1 in the environment, or the option)
+    CALLEE_JT[0] = CALLEE_JT[0] and not a.no_callee_jt  # (DFEQUIV_NO_CALLEE_JT=1, or the option)
+    POP_SHOWN[0] = POP_SHOWN[0] and not a.no_pop_shown  # (DFEQUIV_NO_POP_SHOWN=1, or the option)
+    POP_INFERRED[0] = POP_INFERRED[0] and not a.no_pop_inferred  # (DFEQUIV_NO_POP_INFERRED=1, or the option)
+    CALLEE_STACK[0] = CALLEE_STACK[0] and not a.no_callee_stack  # (DFEQUIV_NO_CALLEE_STACK=1, or the option)
+    GUESS_RETURNS[0] = GUESS_RETURNS[0] and not a.no_guess_returns  # (DFEQUIV_NO_GUESS_RETURNS=1, or the option)
+    FLAGS_CALL[0] = FLAGS_CALL[0] and not a.no_flags_call  # (DFEQUIV_NO_FLAGS_CALL=1, or the option)
+    FLAGS_RET[0] = FLAGS_RET[0] and FLAGS_CALL[0] and not a.no_flags_ret  # (DFEQUIV_NO_FLAGS_RET=1, or the option)
+    IMPLICIT[0] = IMPLICIT[0] and not a.no_implicit  # (DFEQUIV_NO_IMPLICIT=1 in the environment, or the option)
+    ARGREADS[0] = ARGREADS[0] and not a.no_argreads  # (DFEQUIV_NO_ARGREADS=1 in the environment, or the option)
+    OWN_ESP[0] = OWN_ESP[0] and not a.no_own_esp  # (DFEQUIV_NO_OWN_ESP=1 in the environment, or the option)
+    OE_RET[0] = OE_RET[0] and not a.no_oe_ret  # (DFEQUIV_NO_OE_RET=1, or the option)
+    OE_FLOW[0] = OE_FLOW[0] and not a.no_oe_flow  # (DFEQUIV_NO_OE_FLOW=1, or the option)
+    FLAGS_LEFT[0] = FLAGS_LEFT[0] or a.flags_left  # (DFEQUIV_FLAGS_LEFT=1, or the option)
+    CALLEE_SAVED[0] = CALLEE_SAVED[0] and not a.no_callee_saved  # (DFEQUIV_NO_CALLEE_SAVED=1, or the option)
+    DEAD_FRAME[0] = DEAD_FRAME[0] and not a.no_dead_frame  # (DFEQUIV_NO_DEAD_FRAME=1, or the option)
+    DEAD_STALE[0] = DEAD_STALE[0] and not a.no_dead_stale  # (DFEQUIV_NO_DEAD_STALE=1, or the option)
+    COOKIE_FLOW[0] = COOKIE_FLOW[0] and not a.no_cookie_flow  # (DFEQUIV_NO_COOKIE_FLOW=1, or the option)
+    TIB_STRICT[0] = TIB_STRICT[0] and not a.no_tib_strict  # (DFEQUIV_NO_TIB_STRICT=1, or the option)
+    OE_FRAME0[0] = OE_FRAME0[0] and not a.no_frame0  # (DFEQUIV_NO_FRAME0=1, or the option)
+    OE_TABLE[0] = OE_TABLE[0] and not a.no_oe_table  # (unit fx7: DFEQUIV_NO_OE_TABLE=1, or the option)
+    FAULT_ESP[0] = FAULT_ESP[0] and not a.no_fault_esp  # (DFEQUIV_NO_FAULT_ESP=1, or the option)
+    COOKIE_EXACT[0] = COOKIE_EXACT[0] and not a.no_cookie_exact  # (DFEQUIV_NO_COOKIE_EXACT=1, or the option)
+    CALL_ECX[0] = CALL_ECX[0] and not a.no_call_ecx  # (DFEQUIV_NO_CALL_ECX=1, or the option)
+    CALL_EBP[0] = CALL_EBP[0] and not a.no_call_ebp  # (unit fx8: DFEQUIV_NO_CALL_EBP=1, or the option)
+    TIB_GIVEN[0] = TIB_GIVEN[0] and not a.no_tib_given  # (unit fx8: DFEQUIV_NO_TIB_GIVEN=1, or the option)
+    TIB_EXACT[0] = TIB_EXACT[0] and not a.no_tib_exact  # (unit fx9: DFEQUIV_NO_TIB_EXACT=1, or the option)
+    TIB_SELF[0] = TIB_SELF[0] and not a.no_tib_self  # (unit fx9: DFEQUIV_NO_TIB_SELF=1, or the option)
+    STALE_ANY[0] = STALE_ANY[0] and not a.no_stale_any  # (unit fx10: DFEQUIV_NO_STALE_ANY=1, or the option)
+    SEH_HANDLER[0] = SEH_HANDLER[0] and not a.no_seh_handler  # (unit fx13; DFEQUIV_NO_SEH_HANDLER=1, or the option)
+    SEH_RESTORE[0] = SEH_RESTORE[0] and not a.no_seh_restore  # (unit fx13)
+    SEH_OUTSIDE[0] = SEH_OUTSIDE[0] or a.seh_outside  # (unit fx14)
+    SEH_DEEP[0] = (SEH_DEEP[0] or a.seh_deep) and not a.no_seh_deep  # (unit fx14; on since decision 177)
+    SEH_SCOPE_ABI[0] = SEH_SCOPE_ABI[0] or a.seh_scope_abi  # (unit fx16: an assumption, off)
+    SEH_SCOPE[0] = (SEH_SCOPE[0] or a.seh_scope or SEH_SCOPE_ABI[0]) and not a.no_seh_scope  # (fx16; off since fx17)
+    FAULT_DEEP[0] = (FAULT_DEEP[0] or a.fault_deep) and not a.no_fault_deep  # (unit fx14; on since decision 179)
+    FPSTAT[0] = FPSTAT[0] and not a.no_fpstat  # (unit fx14)
+    FPSTAT_RET[0] = FPSTAT_RET[0] and not a.no_fpstat_ret
+    FPSTAT_FOP[0] = FPSTAT_FOP[0] and not a.no_fpstat_fop  # (unit fx15)
+    FPSTAT_CALL[0] = FPSTAT_CALL[0] and not a.no_fpstat_call
+    FPSTAT_UNDEF[0] = (FPSTAT_UNDEF[0] or a.fpstat_undef) and not a.no_fpstat_undef  # (on since decision 181)
+    FPSTAT_FIP[0] = FPSTAT_FIP[0] and not a.no_fpstat_fip  # (unit fx16)
+    FPSTAT_PUSH[0] = (FPSTAT_PUSH[0] or a.fpstat_push) and not a.no_fpstat_push  # (unit fx17; on since fx18, D186)
+    FPSTAT_ENTRY[0] = FPSTAT_ENTRY[0] and not a.no_fpstat_entry  # (unit fx18, decision 186)
+    FPSTAT_CTL[0] = FPSTAT_CTL[0] and not a.no_fpstat_ctl  # (unit fx17, the integrator's ruling)
+    FPSTAT_FIP_PAIR[0] = FPSTAT_FIP_PAIR[0] and not a.no_fpstat_fip_pair  # (unit fx17, decision 185)
+    FAULT_KERNEL[0] = FAULT_KERNEL[0] and not a.no_fault_kernel  # (unit fx17)
+    FAULT_CPUID[0] = FAULT_CPUID[0] and not a.no_fault_cpuid  # (unit fx18)
+    SEH_CALLEE_FRAME[0] = (SEH_CALLEE_FRAME[0] or a.seh_callee_frame) and not a.no_seh_callee_frame  # (D189: on)
+    FPSTAT_MASK[0] = FPSTAT_MASK[0] and not a.no_fpstat_mask
+    CODE_RO[0] = CODE_RO[0] and not a.no_code_ro  # (unit fx13)
+    FAULT_CTX[0] = FAULT_CTX[0] and not a.no_fault_ctx  # (unit fx13, decision 172)
+    FAULT_ALIGN[0] = FAULT_ALIGN[0] and not a.no_fault_align  # (unit fx8: DFEQUIV_NO_FAULT_ALIGN=1, or the option)
+    END_ALIGN[0] = END_ALIGN[0] and not a.no_end_align  # (unit fx8: DFEQUIV_NO_END_ALIGN=1, or the option)
+    ARGVALS[0] = ARGVALS[0] and not a.no_argvals  # (DFEQUIV_NO_ARGVALS=1 in the environment, or the option)
+    NONNULL[0] = NONNULL[0] and not a.no_nonnull  # (DFEQUIV_NO_NONNULL=1 in the environment, or the option)
     ARG_STORES[0] = not a.no_arg_stores
     COMM_CROSS[0] = not a.no_comm_cross
     VER_CROSS[0] = not a.no_ver_cross
@@ -7293,6 +19381,12 @@ def main():
     if a.selftest_preesc:
         selftest_preesc(ctx, a.selftest_preesc, a.seed, a.per if a.per != 6 else 20)
         return
+    if a.selftest_nocap >= 0:
+        sys.exit(1 if selftest_nocap(ctx, a.selftest_nocap, a.seed) else 0)
+    if a.selftest_calleestack:
+        sys.exit(1 if selftest_calleestack(ctx) else 0)
+    if a.selftest_calleejt >= 0:
+        sys.exit(1 if selftest_calleejt(ctx, a.selftest_calleejt, a.seed) else 0)
     if a.selftest_cookie:
         selftest_cookie(ctx, a.selftest_cookie, a.seed)
         return
@@ -7452,7 +19546,8 @@ def selftest_commuted(seed=55, rounds=100000):
 
 def shape_norm(ins):
     m, ops = ins.mnemonic, ins.op_str
-    if m == "call" or m.startswith("j") or m.startswith("loop"):
+    k = kdo(K_SHAPE, ins, "shape_norm")  # (unit fx11: the kinds from the bytes; fx12: its dispatch, every kind)
+    if k == "call" or k in BRANCH_KINDS:
         return f"{m} T"
     ops = re.sub(r"st\(\d\)", "st(N)", ops)
     ops = re.sub(_REGS, "R", ops)
@@ -7501,9 +19596,9 @@ def pair_shapes(f, n, flip):
     for i in f.blocks[n]:
         ins = f.insns[i]
         m = ins.mnemonic
-        if m == "jmp" and f.target(ins) in f.index:
+        if kdo(K_PAIRS, ins, f.label) == "jmp" and f.target(ins) in f.index:  # (unit fx11: the kinds from the bytes)
             continue
-        if m.startswith("j") and m != "jmp":
+        if kdo(K_PAIRS, ins, f.label) in ("jcc", "jecxz"):
             cc = cc_of(m, "j")
             out[f"j{CC_NEG[cc] if flip and i == f.blocks[n][-1] else cc} T"] += 1
             continue
@@ -7536,9 +19631,9 @@ def layout_shapes(f):
     out = collections.Counter()
     for ins in f.insns:
         m = ins.mnemonic
-        if m == "jmp" and f.target(ins) in f.index:
+        if kdo(K_LAYOUT, ins, f.label) == "jmp" and f.target(ins) in f.index:  # (unit fx11: the kinds from the bytes)
             continue
-        if m.startswith("j") and m != "jmp":
+        if kdo(K_LAYOUT, ins, f.label) in ("jcc", "jecxz"):
             cc = cc_of(m, "j")
             out["j" + "/".join(sorted((cc, CC_NEG[cc]))) + " T"] += 1
             continue

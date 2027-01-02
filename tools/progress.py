@@ -59,6 +59,27 @@ zone, flags dead across calls, a callee reading only its own arguments, reccmp's
 the function's extent) are in tools/relocsafe.py's docstring and docs/matching.md. A function
 the check rejects counts only when tools/dfequiv.py proves it the same code (the existing proven
 route below), and else is partial; `--list` writes the rejections and their reasons.
+
+Exact functions and their bytes (unit rs6, 2026-12-31, after the audit aud13b). reccmp's exact
+compares the two listings' texts only, and capstone's text hides some prefixes (`f0 f3 31 c0`
+prints as `xor eax, eax`, `f3 f2 a5` as `a5`'s `movsd`). A reccmp-exact function counts as exact
+only when its code is the original's byte for byte up to relocations (relocsafe.same_bytes: each
+paired line the same length and the same bytes outside its displacement and immediate fields,
+which hold the addresses reccmp names); else it is partial, unless tools/dfequiv.py proves it,
+and `--list` gives it with the line that differs. Every exact function passed when it came in.
+(Unit rs7, after the audit aud14b) The compare goes on after a jump or data table, and an address
+reccmp shows by a placeholder (`<OFFSETn>`, numbered by first use on each side) must be one place
+on both sides: the same offset from the function's start in .text, the same bytes in .rdata, the
+same value; neither image has a .reloc section, so "up to relocations" is reccmp's substitution
+of an address by a name (the annotations') or a placeholder.
+
+Code that is not written while it runs (unit rs8, the maintainer's decision 168, 2026-12-31). Every
+check reads a function's code, and its callees', from the image's bytes (a callee's `ret 4` is read
+as `ret 4`), which holds only where no code is written while the game runs. The count checks it:
+where either image has an executable section (IMAGE_SCN_CNT_CODE or IMAGE_SCN_MEM_EXECUTE) that is
+also writable (IMAGE_SCN_MEM_WRITE), tools/progress.py stops with an error and counts nothing
+(writable_code). Code that is not writable cannot be written: a write to it faults, and the checks
+assume no fault happens. Both images' .text is read and execute only.
 """
 import argparse
 import collections
@@ -84,6 +105,19 @@ LIBRARY_START = 0x5B4A34  # MSVC CRT and EH funclets (docs/binary-notes.md)
 # EH funclets (docs/binary-notes.md). Counted with the game (approved by Chris, 2026-12-17; see
 # docs/roadmap.md, Decisions).
 LATE_ENGINE = (0x5C4FE0, 0x5C51D8)
+
+
+IMAGE_SCN_CNT_CODE, IMAGE_SCN_MEM_EXECUTE, IMAGE_SCN_MEM_WRITE = 0x20, 0x20000000, 0x80000000
+
+
+def writable_code(img):
+    """(unit rs8, decision 168) The sections of the image img (offsetmatch.Image) that hold code (IMAGE_SCN_CNT_CODE or
+    IMAGE_SCN_MEM_EXECUTE) and are writable (IMAGE_SCN_MEM_WRITE), by name. Every check reads the code from the image's
+    bytes (a callee's `ret 4` stays `ret 4`): sound only where no code is written while it runs, which the maintainer
+    accepted on the condition that the counting checks it. Code that is not writable cannot be written (a write to it
+    faults, and the checks assume no fault), so main() refuses to count where this is not empty in either image."""
+    return [name for name, _, _, ch in img.sections
+            if ch & (IMAGE_SCN_CNT_CODE | IMAGE_SCN_MEM_EXECUTE) and ch & IMAGE_SCN_MEM_WRITE]
 
 
 def in_game(a):
@@ -179,6 +213,13 @@ def main():
     # alignment padding.
     import offsetmatch
     orig = offsetmatch.Image(offsetmatch.ORIG)
+    # (unit rs8, decision 168) no code is written while it runs: checked, in both images, before anything counts
+    for path, img in ((offsetmatch.ORIG, orig), (offsetmatch.RECOMP, offsetmatch.Image(offsetmatch.RECOMP))):
+        bad = writable_code(img)
+        if bad:
+            sys.exit(f"tools/progress.py: {path} has writable code ({', '.join(bad)}): every check reads the code from "
+                     f"the image's bytes, which holds only where no code is written while it runs (decision 168): "
+                     f"refusing to count")
     starts = sorted(set(funcs) | {int(e["address"], 16) for e in entries
                                   if in_game(int(e["address"], 16))})
     for i, a in enumerate(starts):
@@ -202,7 +243,15 @@ def main():
         if e.get("stub"):
             status[a] = "stub"
         elif e["matching"] == 1.0:
-            status[a] = "exact"
+            # reccmp's exact compares texts only, and capstone's text hides some prefixes (unit rs6, after the
+            # audit aud13b): an exact function counts as exact only when its bytes are the original's up to
+            # relocations (relocsafe.Checker.exact_bytes); if not, it is partial unless tools/dfequiv.py proves it
+            why = relocs.exact_bytes(a)
+            if why is None:
+                status[a] = "exact"
+            else:
+                status[a] = "partial"
+                reloc_rejected[a] = [f"reccmp-exact, but not the original's bytes: {why}"]
         elif e["address"] in identical:
             status[a] = "effective"
         elif e.get("effective") and not pushdiff.permuted_arguments(e):

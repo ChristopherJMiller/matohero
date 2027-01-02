@@ -7392,11 +7392,64 @@ New tools:
     callee-saved register's entry value is read only by the pops that restore it, as no C object
     lives there); no red zone (nothing reads below esp); EFLAGS dead across a call and at a
     function's entry and ret; a function returns through its own return address with esp at its
-    entry value, and an ebp frame keeps ebp throughout; reccmp's listing gives the function's extent,
+    entry value (since unit rs9 only past code the check cannot read: a call through a pointer, an
+    import; where a walk loses esp in code it reads, it gives no pop), and an ebp frame keeps ebp
+    throughout; reccmp's listing gives the function's extent,
     and its code lies between its entry and the next known function's; a function called through a
     pointer has its address in the image as a value; code the runtime enters reads only ebp and esp
     before writing a register; a fault (divide error, access violation) is undefined behaviour, so
     stores aren't ordered against an instruction that may fault.
+  - **Exact means the original's bytes** (unit rs6, 2026-12-31, after the audit aud13b). reccmp's own
+    "exact" compares the two listings' texts, and capstone's text hides some prefixes (`f0 f3 31 c0`
+    prints as `xor eax, eax`, `f3 f2 a5` as `a5`'s movsd), so `tools/progress.py` counts a
+    reccmp-exact function as exact only where `relocsafe.same_bytes` finds every paired line's bytes
+    the original's outside its displacement and immediate fields (the relocated ones), the same
+    instruction size and field layout, up to the first jump-table line (`start + n`: data); otherwise
+    it is partial unless dfequiv proves it. All 6298 exact functions pass (none changed). Since unit
+    rs7 (after the audit aud14b) the compare skips a jump or data table's lines and goes on with the
+    code after it, and checks reccmp's placeholders: reccmp names an address it has no name for
+    `<OFFSETn>`, numbered by first use on each side, so two unnamed addresses print alike; each
+    placeholder must stand for one address per side, the two the same value, or in .text the same
+    offset from the functions' starts (a line of each listing), or in .rdata a memory operand with
+    the same bytes at both addresses; anywhere else it is not known, and the function is partial.
+    "Up to relocations" means reccmp's text substitution: neither image has a .reloc section, and an
+    address counts as relocated where reccmp's text shows a name (the annotations' and the PDB's, so
+    the names rest on the annotations) or a placeholder. All 6298 still pass (three `or reg, imm`
+    constants reccmp took for .text addresses, the same value on both sides).
+  - **Offset-identical means the original's bytes too** (unit rs8, 2026-12-31, unit rs7's open point
+    5). `tools/offsetmatch.py`'s find (the header statics and R1-R8, which `tools/progress.py`
+    counts) read the bytes of the lines whose texts differ only, and its aligned rules texts only,
+    so a prefix capstone hides passed where the texts matched. It counts a function only where every
+    pair of lines it compares (by index on the aligned route, else by the diff's equal and
+    equal-length replaced blocks) is the same instruction up to relocations: the same bytes outside
+    the displacement and immediate fields, with the placeholder rule above over the whole listing,
+    where the texts are equal, and the same prefixes where they differ (listing_bytes_why;
+    `OFFSETMATCH_NO_BYTES=1`: off). All 104 functions it found pass.
+  - **Code is not written while it runs** (the maintainer's decision 168, 2026-12-31). Every check
+    reads the image's bytes, so a function that patched its own code (a `ret 4` rewritten into
+    `ret 8`) would make them wrong: accepted as an assumption, backed by a check. `tools/progress.py`
+    refuses to count, and fails, where any executable section of either image is writable
+    (IMAGE_SCN_MEM_WRITE); a write to code then faults, which the no-fault assumption rules out.
+    Both images' .text is read and execute only; the one VirtualProtect caller in each is the C
+    runtime's `__resetstkoflw`, which protects stack guard pages.
+  - **A listing is well formed** (unit rs9, 2026-12-31, after the audit aud16b). Comparing each
+    line's bytes is sound only where control enters every instruction at its start: a jne into a
+    relocated immediate ran `c2 40 00` (ret 0x40) in the original and `c2 50 00` in ours, and a ja
+    onto a jump table ran its entries, with texts reccmp finds equal. One check of a listing
+    (`relocsafe.listing_why`), run on both whole listings by `same_bytes` (the exact count), by
+    offsetmatch's byte check and by `relocsafe.check` (`RELOCSAFE_NO_LISTING_CHECK=1`: off there):
+    every line decodes, from read-only code, to a kind offsetmatch's one dispatch models; no line's
+    bytes overlap another's or a table entry's; every direct branch target inside the function and
+    every jump table entry's target is a line's start; and no line falls into a table or into bytes
+    no line shows before the listing's end, but alignment padding no flow of the listing enters
+    (MSVC's `nop`, `mov edi, edi` or `lea ecx, [ecx]` before a table, which check() takes for code
+    no control reaches too). It costs nothing.
+  - **Code only from read-only executable sections** (unit rs9, decision 168's backing). Neither
+    image is marked NX_COMPAT, so under Windows' default DEP .data could run, and code there could be
+    written. Every walk and decoder of `tools/relocsafe.py` and `tools/offsetmatch.py`, and so
+    progress.py's uses of them, reads an instruction only from a section that is executable and not
+    writable (`offsetmatch.in_code`); elsewhere it is not known (relocsafe: unknown flow, which
+    every walk refuses or takes for the worst). Both images' code is their .text; it costs nothing.
   A function it rejects counts only when `tools/dfequiv.py` proves it the same code, and is partial
   otherwise. `tools/relocsafe.py 0xADDR` names the dependence or the register (the original's address
   and what conflicts); `progress.py --list F` writes all of them to `F.relocsafe`. When one is a real
@@ -7581,6 +7634,2616 @@ New tools:
     taken. An upper bound, measured with a rule stronger than that assumption (no pointer not derived from
     esp aliases a frame slot) over the 247 partial functions not counted: 5 would count, these two,
     `BoxGeom::SqrDistance`, `BoxGeom::Clone` and `ClipQuadToBoxFace`.
+  **Round 9** (unit esc1, 2026-12-29: "C, built". Round 8, unit chk2's, is above; its
+  case C found that `tools/progress.py` already gives every partial function to dfequiv and that the
+  store/load exchanges it fails on are aliases of a frame slot with a pointer loaded after the frame's
+  address went to a callee. Chris chose an analysis from the callees' code over the assumption that a
+  callee keeps no pointer into its caller's frame; what it adds counts only after a second,
+  independent worker has audited it; the argument in full is in tools/dfequiv.py's docstring,
+  "Callees that keep no copy of the frame's address"):
+  - **C. Callees that keep no copy of the frame's address.** dfequiv's pre-escape rule took the
+    creation of a frame address as its escape: every pointer loaded after `NuVecInvMtxRotate(&v, &d, m)`
+    could point into the frame. Now each side is analysed on its own code: which frame bytes may hold
+    a frame-derived value (data flow through every operation; a value read through a frame-derived
+    address, and a store through one, count too), and at each call what reaches the
+    callee (registers, its argument bytes, the x87 and xmm registers, the flags). A callee that gets
+    nothing tainted needs no analysis; one that does is summarised from its own code, through its
+    callees: what it returns in eax, ecx, edx or on the x87 stack, the argument bytes it leaves
+    tainted, and the stores of a tainted value it makes into an argument's object at a known offset
+    (the caller adds those bytes to the ones it tracks, or escapes when the object is not in its
+    frame). Anything else is "may keep" and the frame escapes there, as before: a store to a global or
+    through another pointer, a call through a pointer or an import, a jump table or code the decoding
+    does not reach, a branch on a tainted value, recursion, fs:, a callee-saved register left tainted.
+    A copy in the callee's own frame dies with it, but the cells below esp may then hold one (so may an
+    argument pushed and popped): every lowering of esp makes them tainted until written, and while they
+    may hold one, even a callee given nothing is analysed (and a call through a pointer escapes). A
+    callee's analysis also checks that each ret is at its entry esp, that its depths agree on every
+    edge, and takes its own arguments as reachable through pointers. Aligned frames keep their
+    assumption on ebp for a callee that does not read it. As first built the rule had two assumptions
+    it did not state, found by unit aud3's audit (tools/dfequiv_nocap_test.py): a callee given only
+    ebp that the analysis could not follow, or that stored ebp, counted as keeping nothing; and
+    "argx" took the caller's locals above the outgoing arguments as out of reach of a pointer into the
+    frame (object extents). Both are gone (aud3's X0_control loses its proof, rightly: its callee reads
+    a local through `&L2` while the local beside it holds `&L2`, and nothing in the code but the
+    extents keeps that read off it); with the other holes
+    it found fixed (a load or store through a frame-derived address, esp lowered other than by
+    `sub`, a callee's ret, depths and own arguments, an argument cell overwritten after its push) no new assumption remains. Off: `--no-nocap` (or
+    `DFEQUIV_NO_NOCAP=1`); tests: `--selftest-nocap N`. Count (progress.py on 44047adf's build, the rule
+    off and on): 6538 -> 6539 of 6808, BoxGeom::SqrDistance gained, nothing lost. Cost: dfequiv over the 247 uncounted
+    partials takes 146 s instead of 120 s, about 26 s on a progress.py run of 9 to 10 minutes.
+    Of chk2's five, `BoxGeom::SqrDistance` is proven: `NuVecInvMtxRotate` (0x5703a0, ours 0x5a1000)
+    reads its two frame arguments and writes the result; `VuVec::operator*(float)` (0x405690, ours
+    0x41bc50) returns the result's address in eax and copies its own uninitialised w into it (a
+    possibly tainted store into the caller's frame, tracked). So `[ebp + 0xc]`, the caller's output
+    pointer, still holds what the caller passed, which by the object model points into no cell of this
+    frame, and `fstp dword ptr [eax]` commutes with `mov ecx, dword ptr [esp + 0x18]`, the load of a
+    local, the one exchange between the two builds. The other four stay unproven, each for a reason in
+    its code. `Action_FollowSpline` (an aligned frame) hands its frame pointer to every callee in ebp;
+    `AIParamToFloatEx` (0x4d28d0) calls `NuRDPFVar` (0x56ce50), which calls `get_tok` (0x56ca30), whose
+    switch goes through a two-level table (a byte index, then the targets) that dfequiv's decoding does
+    not follow: get_tok may then read every register, ebp included, so the ebp assumption does not
+    apply (the pre-escape rule leaked there too), and it gets NuRDPFVar's own frame address (the parse
+    context) besides, which the analysis takes as frame-derived like the caller's. `CreatureManager::ProcessLocatorLOS` hands `&ray, &hit` to
+    `DynoScene::RayCast` (0x598ef0), which hands them on to `OldRayCast` (0x597410); its frame holds
+    addresses of its own locals, so what `OldRayCast` reads through those pointers may be one of them as
+    far as the code shows (the objects' extents are not in it), and it branches on what it reads.
+    `ClipQuadToBoxFace` calls nothing, but stores vertices through pointers kept in its frame that may
+    point into its own vertex buffer, where the cells holding pointers are, by the same lack of
+    extents. `BoxGeom::Clone` registers an SEH frame (`mov fs:[0], esp`), which any callee can reach.
+  - **Part 2: control dependence (`--implicit`, off; unit esc1b, after Chris's decision of 2026-12-29:
+    "measure the sound fix first, fix after"; on by default since round 11, `--no-implicit` turns it off).** aud3's last counterexample, `B_branch_rebuild`, is on
+    main too: no callee, the function rebuilds its frame address in eax bit by bit from branches on it,
+    so eax is made of constants only and both rules take it for no frame address. Neither follows
+    control dependence in the function being proved (a callee's analysis already refuses a branch on a
+    frame-derived value). The fix, behind `--implicit` (or `DFEQUIV_IMPLICIT=1`), in both rules: a branch
+    whose condition (a jcc's flags, a table jump's cell) is not clean, or for the 2026-12-15 rule not
+    pre-escape once a frame address may exist, has a region, the blocks reachable from its successors
+    before its immediate post-dominator; a block of a region leaves every register, flag, x87 and xmm
+    value it changes not clean, and under the callee-capture rule any store in it taints its cell or
+    escapes (a constant stored under the branch carries the bit) and any call escapes. The regions grow
+    by iteration until they stop. inc/dec keep only CF and a shift by a count that may be 0 keeps the
+    older flags, so the condition takes them along. Tests (`tools/dfequiv_nocap_test.py --implicit`):
+    `B_branch_rebuild` and four more (a constant stored under the branch, a callee called under it,
+    flags a shift by 0 left, CF across `dec`) are UNPROVEN with either rule; three controls still prove
+    (a loop on a counter that is not frame-derived, which reloads the pointer; a loop on such a counter
+    filling a local array, `[esp + 4 * ecx]`; the pointer loaded where the branches rejoin); `--mutants`
+    takes each check out in turn (8/8 caught). Without the switch the five
+    are XFAIL. Count (`progress.py --no-write --list`, the same build of 1fac2358's sources): the rule
+    off 6538 of 6808 (main's list), the rule on 6539 (with aud3's fixes the same list as before them,
+    BoxGeom::SqrDistance the one gain), the rule on with `--implicit` 6536, the rule off with it 6536
+    too (the same list: main's less FindFinalBossPositions and PCStencilBuild). dfequiv's verdicts on
+    all 809 non-exact entries agree: the switch off, every one as before aud3's fixes; on, three proofs
+    lost, all three counted only through dfequiv:
+    - `BoxGeom::SqrDistance` (0x59f4d0, the rule's one gain; other: a float compare). `fcomp dword ptr [esp + 0x2c]` at
+      0x59f539 reads a local that NuVecInvMtxRotate wrote through the pointer it was given, which the
+      load rule counts as possibly frame-derived (aud3 A), so `jne 0x59f5a4` at 0x59f545 is a branch
+      on a frame-derived value; `VuVec::operator*(float)` is called under it (and under two more such
+      branches), an escape, and `[ebp + 0xc]` loaded after it is no longer clean.
+    - `LevelManager::FindFinalBossPositions` (0x4778c0; a value chosen by a branch, not on a pointer
+      compare). Its first callee (0x4a24a0, given `&local`) may keep a copy (an escape, with or
+      without the switch); `je 0x477909` at 0x4778ec tests its result, so it chooses eax = 1 or 0,
+      `je 0x477a5e` at 0x477913 tests that, and the loop under it steps esi (`this + 0xa28`), which is
+      then not clean: its loads (`fld [esi - 4]`) can't be kept apart from the stores to locals.
+    - `PCStencilBuild` (0x557dd0; a loop counter, over a global array). After an escape (its callee
+      0x557cf0 may keep a copy) every loaded value may be a frame address: `jl 0x557e2a` at 0x558077,
+      the loop's back edge, compares the counter `[esp + 0x2c] + 1` with the global count
+      `[0x3492e60]`, both loaded, so the whole loop is a region and esi (`0x35b48a7 + 0x68 k`) is not
+      clean in it.
+    None is a loop over a local array: a loop that stores through a pointer into the frame kept across
+    its blocks escapes already (the store rule; the 2026-12-15 rule escaped at the lea), and one that
+    indexes `[esp + 4 * i]` on a counter that is not frame-derived is no region. Two of the three lose
+    their proof after an escape that is there without the switch: from it on every loaded value may be
+    a frame address, so a branch on one is a branch on a frame-derived value. Cost: dfequiv over the
+    809 entries 379 s -> 432 s (two runs side by side on a busy machine); progress.py 735 s -> 660 s
+    (noise). The switch stays off: turning it on is Chris's call.
+  **Round 10** (unit jt2, 2026-12-29: jump tables in the callees dfequiv analyses; on top of round 9, the
+  argument in full in tools/dfequiv.py's docstring, "Jump tables in callees"):
+  - **Before.** Every analysis of a callee (its live-ins, its `ret N`, its nocap summary, stack_pop's walk for
+    an aligned frame) decoded it without its tables, so a callee with a switch was not analysed: all its
+    registers observed, its pop unknown, "may keep" a copy, and stack_pop *assumed* the rets behind its
+    table pop as the ones it saw. Measured over the 246 uncounted partials of round 9's list: 85 call a
+    callee whose analysis stops at an indirect jump, 150 callees counting each side's on its own; the
+    proof below decodes the tables of 105 of them. The other 45 are not tables a guard bounds: `memmove`
+    (0x5b7780, ours 0x5b9300; reached from 45 and 43 of the 85, `and edx, 3 ; jmp [edx*4 + T]`) and its
+    copy, `_output` (a jump out of its extent), tail jumps through a pointer (`NuLstFree`'s
+    `jmp [0x6174d0]`, `CutSceneManager::FadeIn`'s `jmp [edx + 0x2c]`), import thunks, an index reloaded
+    from memory after its guard (`PC_INPUT_RUNTIME::TranslateBindings`), a guard further back than
+    find_table looks (`HSVtoRGB`).
+  - **The rule.** A callee is decoded with find_table's guess (the one the two functions under proof get),
+    then each table is proved on the callee's own code by the checks the paired proof has made since
+    2026-12-04 (jt_prove, now shared): the jump reads `4*i + T` (two-level: through `B[i]`), i the entry
+    value of a register of the jump's block, whose one predecessor ends in `ja` on `cmp x, K` (32 bits, K
+    constant) with the register holding x, the block its fall-through, and K + 1 the decoded bound; T and
+    B in .text/.rdata, every target inside the decoded region. One side: a callee's analyses are facts
+    about its own executions, made in its own image (the original's callee is never paired with ours). A
+    table not proved leaves the callee unanalysed, as before. All the analyses that walk a callee use the
+    decoded targets or none does: the live-ins and the exact argument extent (their fixpoints over the
+    table edges), callee_pop (the `ret N` of every ret block of the decoding, where om.callee_pop stops at
+    the jump), stack_pop (the decoding's rets instead of the assumption), nocap (a table jump on a
+    frame-derived index refused like a branch on one). entry_fate (the /GS cookie idiom) still stops at an
+    indirect jump, which is its conservative answer. No new assumption. Off: `--no-callee-jt` (or
+    `DFEQUIV_NO_CALLEE_JT=1`); tests: `--selftest-calleejt N` (a one-level and a two-level table proved;
+    the negatives unanalysed, each decoded once the check it names is left out: no guard on one path, the
+    guard on another register or value, `test` instead of `cmp`, a 16-bit guard, `jb` the wrong way, the
+    index reloaded from memory, a writable table, a target outside the callee, the byte table read
+    through another index, the guard two blocks back; caller pairs whose proof needs the code behind a
+    callee's table; N real callees and their mutants).
+  - **The stack** (built in at the integrator's request: the checks the nocap analysis makes since
+    aud3's audit of round 9, and more, for every analysis of a callee decoded through tables): such a
+    callee is analysed only if an exact walk of esp over its decoding (ebp followed for `mov ebp, esp`,
+    `mov esp, ebp`, `leave`) finds every write of esp modelled, the depths agreeing at every join,
+    each block's entry depth the one Func.depths gives (which the live-in analysis starts each block
+    from), esp equal to the entry esp at every ret and tail jump (what the `ret N` read for its pop
+    means), and every call whose pop is guessed on a path to a ret. It refuses 25 of the 105:
+    9 aligned frames (`and esp`) and 16 whose depths differ at a join. In the two looked at, a call's
+    pop is not known and Func.depths' guess of 0 is wrong: `NuRndrQueueDrawList` (0x550de0) calls a
+    method through `call dword ptr [ecx + 0x30]` that pops its arguments (the depths are 40 and 64 at
+    the join before its ret), 0x483b80 calls 0x483570, whose `ret N` no walk reads. So 80 of the 150
+    callees are analysed now. The same guess of 0 sits in the analyses of a callee without a table: the
+    nocap analysis now checks the depths and the rets (round 9, after aud3), args_exact had its own
+    check, but observable_inputs (the live-ins) starts every block from Func.depths unchecked. Measured
+    (the checks applied to every callee, not kept): about 400 callees fail them, and of the 446
+    counted functions that are not exact, dfequiv's verdict changes for two only: `BoxGeom::SqrDistance`
+    is lost (its callee `VuVec::operator*(float)` is an aligned frame, which the walk does not model and
+    the nocap analysis handles itself) and 0x41d570, counted already, is gained (the two sides' callee
+    windows differ; the fallback's are the same). So no counted proof rests on those depths today.
+  - **Count** (progress.py, the rule off and on, on round 9's code with aud3's fixes merged, the stack
+    checks in): 6539 of 6808 both ways, the lists identical (the relocsafe and fragment lists too): no
+    function gained, none lost; the same before the fixes and the stack checks, and after esc1's
+    IMPLICIT switch (off by default then; on since round 11) was merged. The measurement
+    predicted it: decoding the 150 callees' tables by the guess alone, unproved, changes no verdict of
+    the 246 and moves the first reason of two (`FPSPlayer::ProcessAbilityTrigger`, whose own table is
+    not guarded by one predecessor, and `ShaderCompilerDictionary::EmitAttribute`, whose effects differ
+    on a table of its own); both stay unproven for reasons in their own code.
+  - **Action_FollowSpline** (0x443900) is still unproven, at the same exchange (block 18). get_tok
+    (0x56ca30, ours 0x599270), whose two-level table stopped round 9's analysis, is analysed now, and
+    what blocks it next is the nocap rule, not a table: get_tok gets NuRDPFVar's frame address (the
+    parse context) in esi, and its first branch tests the byte at `[[esi + 8] + [esi + 0xc]]`, a value
+    read through a frame-derived address, which the rule now takes as frame-derived (after aud3); and
+    `Creature::GetFootPos` (0x4058d0, ours 0x425ec0) copies its result through its output pointer,
+    which it reloads from its argument slot after its call to `NuVecMtxTransform` (handed addresses of
+    its locals), so the rule takes the pointer as frame-derived, and a store through one escapes.
+  - **relocsafe** (unchanged here, chk2's change being under audit) has the same gap: its callee_live_in
+    and callee_must_write take every register as read, and none as written, at a callee's indirect jump.
+    Measured (relocsafe unchanged, its walks fed the proved tables' targets from outside): none of the 33
+    functions it rejects changes verdict or first reason, though the walks' answers do change for
+    callees with tables (0x550de0's live-ins go from every register to ebx, esi, edi and ebp). So the
+    gap blocks nothing today.
+  **Round 11** (unit dfs1, 2026-12-29: what rounds 9 and 10 left open in tools/dfequiv.py, on top of both,
+  worker/jt2 and worker/esc1 merged; each change is its own commit with tests that fail without it, and its
+  argument in full is in dfequiv.py's docstring, under the name given):
+  - **Count** (`progress.py --no-write --list` after each change, on one build; main has 6539 of 6808). The
+    merge: 6540, main's list plus `BoxGeom::SqrDistance` (0x59f4d0), round 9's gain (IMPLICIT off then).
+    1, IMPLICIT on: 6537, less `LevelManager::FindFinalBossPositions` (0x4778c0), `PCStencilBuild`
+    (0x557dd0) and SqrDistance, esc1b's three (round 9, Part 2, gives each one's branch). 2, the stack
+    checks on every callee: 6537, the lists identical (the relocsafe and fragment lists too), and so with
+    `--no-callee-stack`. 3, the flags after a shift by 0: identical. 4, SSE ordering: identical. The
+    entry-loop fix (below): identical. 5, ARGREADS: 6538, SqrDistance gained, nothing else moved. With the
+    proposal order of 4 corrected (below): 6538, identical. 6, the flags (unit flg1, below): 6538, identical
+    (the relocsafe and fragment lists too). 7, aud4b's audit and unit fx2's fixes (below): 6538 after each,
+    identical. 8, unit fx3's follow-ups (below): 6531 after a guessed pop's loop in the function proved
+    (seven lost), the lists unchanged by the two checks left off, 6528 after a callee's pop shown from its
+    code (three more). Against main (6539): FindFinalBossPositions
+    and PCStencilBuild lost (IMPLICIT), SqrDistance gained (round 9's rule, kept under IMPLICIT by
+    ARGREADS); the relocsafe list differs on those three lines only, the fragment list not at all; and
+    fx3's ten.
+  - **1. IMPLICIT on** (Chris's decision after round 9; "Control dependence"). Control dependence is
+    followed by default; `--no-implicit` or `DFEQUIV_NO_IMPLICIT=1` turn it off for audit comparisons
+    (`--implicit` is gone). tools/dfequiv_nocap_test.py expects it on, and fails when dfequiv has it off;
+    `--no-implicit` there expects the five control-dependence cases to fail, as on esc1's code.
+  - **2. Stack depths of every callee** ("Stack depths of every callee"). Round 10's jt_stack_check now runs
+    on every callee callee_func decodes, tables or not; a callee that fails it is unanalysed. Two things
+    were added to the walk. Aligned frames are modelled (`and esp, -2^n` gives an aligned base; below it
+    depths are exact; a join or a ret compares base and depth), so `VuVec::operator*(float)`, the aligned
+    callee on which round 10's measurement lost SqrDistance, passes: 351 of the original's 543 aligned
+    functions decode as callees. And a pop guessed 0 that a restore from ebp (`mov esp, ebp`, `leave`,
+    `lea esp, [ebp+k]`) hides is refused: the restore sets esp from ebp, so jt2's reach check (a guess on
+    a path to a ret) never saw the guess, though every depth between the call and the restore is off by
+    the real pop (55 of the aligned functions as callees; callees with tables too). `--selftest-calleestack`:
+    16 synthetic callees (each negative decoded once its check is left out), caller pairs (one PROVEN with
+    `--no-callee-stack`, wrongly: its callee stores esi on the arm Func.depths does not take), the
+    original's aligned functions by verdict.
+  - **3. The flags after a shift by a count that may be 0** (esc1b's finding; "Flags after a shift"). x86
+    leaves the flags of a shift by 0 as they were; the flags model took them as the shift's. A shift whose
+    count may be 0 (cl, or an immediate 0) now has the older flags as a third operand of its flags node,
+    in the equivalence model and so in NOCAP's data flow (setcc, adc after such a shift; Exec.flkeep,
+    IMPLICIT's special case for branches, is gone), and the flags liveness takes such a shift (and rol,
+    ror, rcl, rcr, shld, shrd, which Exec does not model) as keeping the flags live. Three cases in
+    dfequiv_nocap_test.py, each PROVEN before: `cmp eax, K; shl ebx, cl; je` with K differing
+    (F_shift0_flags), the same across a block boundary (F_shift0_flags_block: the liveness), `setne`
+    after `test edx, bit; shl esi, cl` rebuilding the frame address (B_setcc_shift0); `--mutants` takes
+    each part out. No count moved, as esc1b's scan predicted.
+  - **4. SSE ordering** ("SSE ordering"; the SSE exceptions are not assumed masked, as Chris decided for
+    relocsafe). dfequiv modelled SSE arithmetic as pure lane values, so within a block it accepted SSE
+    instructions exchanged with each other or moved past a store, a call or a load; with an exception
+    unmasked, the trap would then come at another point. Every modelled SSE instruction that may raise a
+    SIMD floating-point exception now adds an effect, ordered against every other effect, and every later
+    load of the block holds it in its version. Which may raise is read from each instruction's "SIMD
+    Floating-Point Exceptions" in Intel's SDM: add, sub, mul, div, sqrt, min, max (ps and ss), the cmpXX
+    compares, comiss, ucomiss, cvtsi2ss, cvtss2si, cvttss2si; rcp and rsqrt, the moves, shufps,
+    unpcklps/unpckhps, movhlps/movlhps and the bit operations raise none and stay free. `--selftest-sse`:
+    six ordering cases (addss and mulss exchanged; addss past a store and past a load; sqrtss, cmpltps,
+    cvttss2si past a store), UNPROVEN, each PROVEN with the markers taken out; four controls PROVEN. No
+    count moved (chk2's measurement with markers on stores and calls had found none; the loads are in
+    here). `--exact-aligned` lost one exact function, `LegoPickupScreen::Process` (0x48a2d0): the markers'
+    kids hold loads whose versions name every earlier store, and cmp_effects, trying the markers in its
+    first pass, learned a wrong slot pair from their positional compare. It now proposes from the markers
+    last, and not in the first pass (only which pair is proposed changes): 294 of 315 again.
+  - **An entry block that a loop enters** (found here; a hole of the callee-capture rule since round 9).
+    nc_argptr took the entry block's in(0, r), and its load of `[esp+4+k]`, as the argument's value; when
+    a loop enters block 0 again they are the values of a later pass. A callee looping from its first
+    instruction and stepping its pointer (`LP: mov [ecx], ecx; add ecx, 4; sub edx, 1; jne LP`) stored
+    into cells its caller never tainted: given &L - 4 it stores &L into L, and the caller took L as clean
+    (dfequiv_nocap_test.py's I_entry_loop: PROVEN before, though the two sides differ concretely). The
+    entry values are now taken only when no edge enters block 0 (Exec.entry_once; for a tail-called
+    target's writes and the test of ebp as the frame pointer handed down too). No count moved.
+  - **5. A callee's reads through its arguments** (ARGREADS, on; `--no-argreads` or `DFEQUIV_NO_ARGREADS=1`
+    turn it off; "A callee's reads through its arguments"). It wins SqrDistance back under IMPLICIT, by
+    an analysis, no new assumption. In a callee's analysis a value loaded through a frame-derived address
+    that is no cell of its own frame was never clean (aud3 A); so NuVecInvMtxRotate's results, computed
+    from SqrDistance's locals, which it reads through its second argument, were not, and SqrDistance's
+    branch at 0x59f545 on the local they went into (`fcomp [esp+0x2c]`) was one on a frame-derived value,
+    with VuVec::operator* called under it. A load at an argument's entry value plus a constant reads one
+    cell of the caller's frame; while nothing can have stored a frame-derived value there since the call,
+    it holds one exactly when the caller's tc says that cell does. So the callee's analysis takes such a
+    load as clean and records it, while it has stored nothing frame-derived into an argument's object and
+    its own argument area is tainted only as its caller gave; the caller checks each read at the call (a
+    plain cell of its frame at or above esp, outside tc; or, in a callee, a read through its own argument,
+    passed up to its caller); a tail jump passes them on when the target's arguments are unchanged; and
+    when a read fails the callee is analysed again without them. dfequiv_nocap_test.py: six
+    counterexamples, one per check (the cell read holds &L; the pointer is below the caller's esp, where
+    the callee pushed &L; a read after a write into another argument's object; a pointer to the callee's
+    own argument cell, which it set to &L; a read after a write by a nested callee and by a tail-called
+    one), each PROVEN once its check is taken out (`--mutants`: 18 of 18 caught); controls through a
+    nested call and a tail jump, and X0_control (given up with argx in round 9), PROVEN with ARGREADS
+    only. `--selftest-nocap`'s "K0: pointer = the call's ecx" (K0 returns L's value) is PROVEN with it.
+  - **Found, not fixed.** (a) (Fixed in 6 below.) `sub esp, imm` in a frame that is not aligned leaves the
+    flags model's flags as they were (Exec.i_sub sets them in an aligned frame only): `cmp eax, 0x1234;
+    sub esp, 8; je` against `sub esp, 8; cmp eax, 0x1234; je` is PROVEN, though the first branches on the
+    sub's ZF. Of the original's 1815 `sub esp, imm`, one has its flags read before they are written: the
+    CPUID check at 0x5840e0 (`pushfd`), which is not counted through dfequiv. Setting the flags there
+    makes them frame-derived for NOCAP, so every callee called right after a `sub esp` would be analysed
+    (the rule hands it the flags) unless the rule first asks whether the callee reads its incoming flags:
+    not measured. (b) In the function being proved, a block after a call whose pop is guessed still starts
+    from Func.depths (the existing assumption of the index pairing; the hidden-guess refusal is for
+    callees only).
+  - **6. The flags after `sub esp`, and the flags a call or a division left** (unit flg1, on top of the
+    above; "Flags after sub esp"). Found, not fixed (a) above is fixed: `sub esp, imm` sets fl(sub, esp,
+    imm) in every frame, as `add esp, imm` and the aligned frame's `and esp` already did (of the other
+    instructions Exec accepts that write esp, the moves, lea, xchg, push and pop write no flags, and the
+    arithmetic ones, through alu, inc/dec, neg, the shifts and imul, already set them from esp's value).
+    Those flags are frame-derived, and NOCAP's call rule handed them to every callee called before another
+    instruction wrote the flags (368 direct calls and 31 through a pointer in the original), so with the
+    fix alone such a callee is analysed, and is an escape where the analysis cannot follow it. The rule
+    now hands the flags only to a callee that may read them, which flags_read decides from the callee's
+    own code: a walk of the entry flags not yet defined along every path of its decoding (callee_func and
+    its stack checks, so a ret is a return), with what each instruction reads and defines taken from the
+    SDM (a flag the SDM leaves undefined counts as possibly kept; an instruction in no table reads them
+    all; a nested call or a tail jump is asked the same). Of the 368 direct calls, 287 have a callee that
+    reads none; the other 81 callees are not decoded or fail the stack checks, and are still given the
+    flags, as are the 31 calls through a pointer. The sweep fixed three neighbours. A callee's tail jump
+    gave its target the flags as clean. NOCAP took the flags a call or a division left as clean at the
+    next call, tail jump and block exit, though the callee may leave the flags it was given (one that
+    reads none of them) or make them from a frame-derived input (Exec.flt now says when they may be
+    frame-derived). And inc/dec (which keep CF) and a shift by cl (which keeps every flag when cl is 0)
+    after a call or a division took the block's entry flags as their older flags, in the equivalence model
+    and in NOCAP alike, so `cmp eax, K; call f; inc ecx; jb` was PROVEN the same for two K though f (`ret
+    4`) leaves the cmp's CF: their older flags are now a leaf no read may see (a jcc, setcc, adc or sbb
+    that reads one of its flags, or flags a successor reads at a block exit, is UNPROVEN; `call f; dec
+    ecx; jne` still proves), and the branch rule of a callee's analysis follows branch_cond, as IMPLICIT's
+    does. Listed, not changed (decisions for the maintainer): the equivalence model compares no flags at a
+    call, a tail jump or a ret (an implicit assumption: no callee reads the flags it is given, no caller
+    those a callee leaves; relocsafe states it); the flags an instruction leaves undefined (imul's SF, ZF
+    and PF, a shift's OF past a count of 1, AF after a logical operation) are a function of its operands
+    in the flags nodes, where the SDM allows any value (flags_read takes the strict reading); an integer
+    division's fault (#DE) is no effect, so a division whose results are dead may be missing on one side.
+    **Count**: 6538 of 6808 on the final code, the list identical to dfs1's head (the relocsafe and
+    fragment lists too); the same with the fix alone (Exec.i_sub, NOCAP handing `sub esp`'s flags to every
+    callee), and with flags_read off (every callee taken as reading them): the naive fix would have cost
+    nothing either, and flags_read buys no counted function today, only fewer escapes.
+    dfequiv_nocap_test.py: ten cases, each PROVEN on dfs1's code but C_flags_callee and the two controls
+    (F_sub_esp_flags, F_call_inc_cf, F_call_inc_cf_block, F_div_dec_cf, F_call_shift0, the control
+    F0_call_dec_zf_control; C_flags_callee, C_flags_passthrough, C_flags_tail, and the control
+    C0_flags_unread_control, UNPROVEN with the fix alone); 57/57 (`--no-implicit` 52/57, `--no-argreads`
+    54/57, the same expected failures), `--mutants` 29/29. Every selftest `--help` lists, against dfs1's
+    head, all exit 0, outputs identical but `--selftest-dforder`'s node and probe counters (20088 -> 20041
+    nodes, 241230 -> 199232 learnable() calls; with the fix of `sub esp` alone 20096 nodes and the same
+    calls; the verdicts the same: 0 PROVEN, the table injective, 0 disagreed). `tools/gate.py --same-exe
+    --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39); tools/linkcheck.py
+    and `tools/scan64.py --check` pass.
+  - **Checks** (dfs1's code; after aud4a and nc2, see below). dfequiv_nocap_test.py 47/47 (`--no-implicit`
+    42/47 with the five control-dependence cases expected to fail; `--no-argreads` 44/47, X0_control and the
+    two R0 controls), `--mutants` 18/18.
+    Every selftest `--help` lists, on the final code against the merged base (71a6c8e2, IMPLICIT on), all
+    exit 0, outputs identical but where these changes say: `--selftest-sse` (the ten new cases),
+    `--selftest-nocap 0` and `6` (SqrDistance's eight mutants PROVEN with the rule on again, as before
+    IMPLICIT), `--exact 200` and `--exact-aligned` (more effects, the SSE markers; the same verdicts),
+    `--selftest-calleestack` (new), `--selftest-dforder` (its probe counters, as in every run);
+    `--selftest-lincross` identical too (its "FAILED: 3", three synthetic cases, is the base's). `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and
+    .data the same, the 64-bit count 39 as the baseline); tools/linkcheck.py and `tools/scan64.py --check`
+    pass.
+  - **aud4a's audit, and the fixes** (units aud4a and nc2, 2026-12-29; in dfequiv.py's docstring under
+    "Callees that keep no copy of the frame's address", its bullet "The callee's own view of the frame", and
+    "A callee's reads through its arguments"). aud4a audited the frame-address rules of rounds 9 and 11
+    (NOCAP, IMPLICIT, entry_once, ARGREADS) on 8faada0e and found them unsound: two holes, seven synthetic
+    counterexamples (each PROVEN with the rule on, UNPROVEN off, the two sides differing concretely), no
+    verdict on this exe resting on them, as they need a caller passing the address of its outgoing argument
+    cells or a callee reading its caller's locals through esp. (W) A callee's store of a frame-derived value
+    through an argument's pointer was recorded only in its summary's writes, which the caller maps onto the
+    cell the pointer reaches; where that pointer reaches the callee's own view of the frame, [esp0 + 4, ...)
+    (its argument cells, the caller's locals), the callee read the cell back through esp as clean
+    (W_ptr_own_arg, W_ptr_own_arg_ret, W_ptr_caller_local, W_ptr_nested; R_nested_own_view, ARGREADS's form:
+    a nested callee's read of the cell passed nc_read_cell). (PA) Exec.version used Func.pre_args in a
+    callee's analysis, which bypassed aud3's I fix in the blocks before an instruction taking an argument's
+    address (I_own_arg_pre_args, I_own_arg_pre_args_nested). nc2 fixed both, each in its own commit: no
+    pre_args in a callee's analysis; and `deep`, which was computed and part of the summaries' key but never
+    consulted, is now the taint of the callee's view, an offset: after a write into an argument's object
+    every cell from its first argument cell up is deep (not clean, and refused by ARGREADS's check), handed
+    to a nested callee (analysed even when given nothing else) and to a tail-called target, and the caller
+    refuses a write below its esp, which would land in the callee's own frame. nc2 found eight more ways to
+    the same end, each PROVEN on 8faada0e: the pointer below the caller's esp (W_ptr_below_esp), a nested
+    callee given nothing tainted (W_nested_unanalysed) and a tail-called target (W_tail_target) reading the
+    cell, a rep movs from it with its count known and not (W_rep_source, W_rep_source_count), an indexed
+    load (W_indexed_load), the overwrite of PA made by a rep stos (I_own_arg_pre_args_rep), and the one case
+    for which the old flag was set: an aligned frame's tainted entry region, which a callee reads through
+    esp at an offset the alignment decides (D_aligned_entry_region). The docstring points of the audit:
+    NOCAP's "the caller tracks it" held for the caller, not the callee (W); ARGREADS's fallback is not
+    --no-argreads's summary (F0_fallback_nested_control, sound); IMPLICIT does not ask whether an arm
+    terminates (aud4a's H_hang_arm), no new hole, as the object model already takes a constant never to be a
+    frame address (H0_const_ptr). aud4a's hand checks of the three functions this round moved: ARGREADS's
+    argument holds for SqrDistance; FindFinalBossPositions and PCStencilBuild are the same code, lost to
+    IMPLICIT and to an escape (main's count is right; aud4a names a refinement for each). **Count:** 6538
+    before and after the two fixes, the counted, relocsafe and fragment lists identical (progress.py, 467 s
+    on the base and 456 s on the final code). **Checks:** dfequiv_nocap_test.py 82/82 (aud4a's 24 cases,
+    nc2's eleven: eight counterexamples and three controls; `--no-implicit` 73/82, the nine
+    control-dependence cases expected to fail; `--no-argreads` 77/82, the five that need ARGREADS),
+    `--mutants` 29/29 (nc2's eight: each check of W, and PA's, taken out lets its case be PROVEN; the meet's
+    least offset is pinned by none, as a write is recognised in the entry block only). Every selftest
+    `--help` lists (the eighteen runs of dfs1's checks above), on the final code against nc2's base (24a7a22f):
+    all exit 0, outputs identical (`--selftest-lincross`'s "FAILED: 3" is the base's). `tools/gate.py
+    --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39 as the
+    baseline); tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **aud4a's re-check, and nc2's second round** (units aud4a and nc2, 2026-12-29; dfequiv.py's docstring, the
+    sub-bullet "Aligned frames" of "The callee's own view of the frame", and "A callee's own esp"). aud4a's
+    re-check of the W and PA fixes found them sound in plain frames and four counterexamples in aligned frames,
+    each PROVEN before nc2's fixes too: an entry-esp cell below the pre-alignment esp lies in the aligned region
+    or its padding, at a place the alignment decides, and the aligned clauses took every such cell to lie above
+    A. nc2 fixed them in two commits. (AW) A callee's write at esp0 + o while esp = A + e is taken only when
+    o + d >= max(0, e) (A_write_below_esp_aligned, A_write_below_esp_aligned_callee). (AS2) Where esp's frame
+    base changes, tc's bytes get every name they may have on the new base: at `and esp` those below the old esp
+    (A_stale_below_align and, ARGREADS's form, A_stale_below_align_read), at `mov esp, ebp` the aligned
+    region's and the padding's below the pre-alignment esp; `and esp`'s padding is the alignment's width, not
+    16 bytes. nc2's neighbours, each PROVEN on bdc1d4a7: a negative offset from an entry-region pointer
+    (A_write_below_esp_aligned_offset), a stale push read back after the restore (A_stale_after_restore), `and
+    esp, -64`'s 60 bytes of padding (A_padding_wide). A first version renamed the padding into the entry region
+    at the restore too, which tainted an aligned callee's saved ebp and lost BoxGeom::SqrDistance
+    (A0_restore_padding_control pins the fix). aud4a's shared assumption N_given_nothing_esp_ret (a callee given
+    nothing returns `lea eax, [esp+0x14]`, its caller's &L: PROVEN under every rule) is checked by a new switch,
+    OWN_ESP (--own-esp), off by default: own_esp_check reads the callee's code, and its callees', for an address
+    built from its own esp above its argument cells, esp or its frame pointer read as a value or handed on, and
+    calls or jumps through a pointer,
+    and a callee that may is an escape for NOCAP's nc_call and for Func.find_escape. With it on, a cell a callee
+    reads through esp is still taken for its argument (N_read_as_argument, an expected failure). **Count:**
+    6538 on the base (bdc1d4a7) and on the final code, the counted, relocsafe and fragment lists identical
+    (both as fx2's); with OWN_ESP on 6532, six lost to callees the check cannot read (two calls through a
+    pointer, two callees calling through one, two chains into code Func cannot decode; the docstring names them),
+    none to a callee that builds such an address, so it stays off for the maintainer to decide. **Checks:**
+    dfequiv_nocap_test.py 112/119 (seven expected failures: the six OWN_ESP cases and N_read_as_argument),
+    `--own-esp` 118/119, `--no-argreads` 107/119, `--no-implicit` 103/119, `--mutants` 51/51 (nc2's eleven
+    new ones: AW's two, AS2's five, OWN_ESP's four, run with it on); each new counterexample is PROVEN
+    without its fix (on bdc1d4a7, or with OWN_ESP off). dfequiv_audit_test.py 36/38 as on the base, with
+    OWN_ESP on too. Every selftest `--help` lists (the eighteen runs above), on the final code against the base
+    (bdc1d4a7): all exit 0, outputs identical (`--selftest-lincross`'s "FAILED: 3" is the base's). `tools/gate.py
+    --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39 as the
+    baseline); tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **aud4b's audit, and the fixes** (units aud4b and fx2, 2026-12-29; in dfequiv.py's docstring under "Proof
+    discipline and assumptions", "Stack depths of every callee", "Flags after sub esp", "Flags at a call,
+    a tail jump and a ret", "A division's fault" and "The direction flag"). aud4b audited dfs1's changes to the
+    stack and flags model (the stack checks on every callee, the flags after a shift by 0, SSE ordering) and
+    found them unsound: tools/dfequiv_audit_test.py, synthetic pairs run on a concrete interpreter (a
+    counterexample must differ there and be UNPROVEN, a control agree and be PROVEN), ten counterexamples
+    PROVEN on dfs1's code and on main's. (G) In the function proved a pop guessed 0 (a call through a pointer,
+    a callee whose `ret N` is not found) is caught by the check at the ret only while esp carries it, and
+    `mov esp, ebp`, `lea esp, [ebp + k]` or `xchg esp, ebp` set esp from a register computed before the call
+    (five cases). (S) A callee's guess counted as checked when some path from the call reached a ret, though
+    the execution may take another (S_reach_untaken_path). (F) inc/dec and a shift by 0 after a call or a
+    division took the block's entry flags as their older flags (three cases, closed by flg1's flu leaf before
+    the merge), and a callee may read the flags it is given (F_callee_reads_entry_cf). Also four checks of
+    jt_stack_check that no selftest case needed (the K_* cases, which pass), and the SSE markers of maxss,
+    minss, comiss and ucomiss pinned by no case. fx2 merged worker/flg1 and worker/aud4b and closed them,
+    each in its own commit with its cases taken off XFAIL, each failing without its fix (`--mutants` takes
+    each fix out). (G) After a guessed pop, Exec.guess_esp_check lets esp be written in the block only as
+    itself plus a constant, or from an ebp copied from esp after the call; the neighbours `mov esp, ebx` and
+    `add esp, ecx` (with ebx or ecx computed before the call) were PROVEN too and are refused. (S) The blocks
+    reachable from a callee's guessed call must hold no cycle (guess_may_loop), so every execution from the
+    call reaches a ret or a tail jump, where the depth is checked; this reads "a callee returns behind its
+    call" as every call returning. In the function proved the same hole is open (S_proved_untaken_path, an
+    expected failure): the same rule there costs seven counted functions (FrontEnd::ProcessZones
+    0x432cb0, AIScriptFindRefScripts 0x4d2200, GenDebIndexImprovedRadial 0x4e4230, GenDebIndexRadialStar
+    0x4e45a0, DebrisProcessGeneration 0x4eb150, APIMenuDrawMemCardSlots 0x523790, CompoundGeom::Clone
+    0x5abb30), a decision for the maintainer. (F) Open, a decision for the maintainer: comparing the flags
+    at every call and tail jump whose callee may read them (and refusing undefined ones there) costs 23
+    counted functions (Creature::DefaultAttack, CutSceneManager::LoadLevelData,
+    ButtonWall::ProcessLinkUpWindow, CShopRoom::ProcessLinkUpWindow, Action_MoveToLocator,
+    GUI_DrawGoldModeBar, GUI_DrawVorticesCount, GUI_DrawMaskBounce, LevelManager::CollideWithContextCamera,
+    PickupManager::PickBlock, FPSPlayer::Terrain, FaceInfo::Process, GUIIcon::Draw, PlayMusic,
+    charbaseEvalInst, GenDebIndexImprovedRadial, GenDebIndexRadialStar, GenDebIndexBounceXZ,
+    DebrisProcessGeneration, RefreshUI, ConvexMesh::Render and the two ConvexMesh constructors), and the
+    flags at every ret 28 more (VuMtxMul, MulMtx, the MtxMul and VuMtxMul variants, BoxGeom::SqrDistance,
+    the GetManifold* functions among them); the docstring gives four options. The undefined flags (aud4b's
+    list): imul's SF, ZF, AF and PF, a shift's OF past a count of 1 and AF, shl's and shr's CF at or past the
+    width and AF after a logical operation were functions of the operands in the flags nodes; a read of one
+    is now refused, at a block's exit by the flags the successor reads (U_* cases). #DE: a division is an
+    ordered effect (the SSE marker) unless the model shows it cannot fault (a constant divisor, edx 0 below it
+    or cdq's); DE_* cases. DF: Exec models no write of DF and only rep movs/stos, compared against rep nodes
+    only, so DF is the same on both sides and no string instruction meets other code; NOCAP's rep rule relies
+    on the ABI's DF (an existing assumption); nothing changed. SSE: --selftest-sse gains maxss, minss, comiss
+    and ucomiss moved past a store, each PROVEN with its mnemonic taken out of SSE_RAISES. Step 3: Func.depths
+    did not follow `lea esp, [esp + k]`, `lea esp, [ebp + k]`, `mov esp, ebp` or `leave`, and fdepth compares
+    it at block entries only, while find_escape reads it at every lea: after `lea esp, [esp + 0x20]` an lea of
+    arg0 was a local's, and a callee writing through it was not ordered against a load of arg0 (D_lea_esp_depth,
+    D_lea_esp_ebp_depth, PROVEN before). It now follows them (ebp's depth too) and makes the depth unknown after
+    any other write of esp; two selftest callees where `mov esp, ebp` ends a block are decoded now, rightly.
+    **Count** (progress.py, one build): the merges 6538, identical to nc2's and flg1's (the counted,
+    relocsafe and fragment lists); after G, S, the undefined flags, #DE and Func.depths, each in turn, 6538,
+    the three lists identical. **Checks:** dfequiv_audit_test.py 36/38 (the expected failures
+    S_proved_untaken_path and F_callee_reads_entry_cf, the two open holes), `--mutants` 12/12;
+    dfequiv_nocap_test.py 92/92 (`--no-argreads` 87/92, `--no-implicit` 83/92, the expected failures as
+    on the merged base), `--mutants` 40/40. Every selftest `--help` lists, on the final code against the
+    merged base (066346ea): all exit 0, outputs identical but where these changes say: `--exact 200`,
+    `--exact-aligned` and `--selftest-aligned 3` (the division markers: more effects, the same verdicts),
+    `--selftest-sse 3` (the four new cases), `--selftest-calleestack` and `--selftest-calleejt 4` (the
+    callee where `mov esp, ebp` ends a block is decoded now; of calleejt's real callees 0x4cb720 is no
+    longer decoded, a loop after a guessed call, so 0x4112e0 is the fourth); `--selftest-lincross`'s
+    "FAILED: 3" is the base's. `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data
+    the same, the 64-bit count 39 as the baseline); tools/linkcheck.py and
+    `tools/scan64.py --check` pass.
+  - **Unit fx3's follow-ups** (2026-12-29; the maintainer's decisions on fx2's three open items, and aud4b's
+    re-check of fx2's fixes; in dfequiv.py's docstring under "Proof discipline and assumptions", "A pop read
+    from a callee", "A call that may not return" and "Flags at a call, a tail jump and a ret"; worker/aud4b's
+    new cases merged). **1. A guessed pop in the function proved** (fx2's S_proved_untaken_path): the callees'
+    rule (no cycle reachable from a guessed call, guess_may_loop) on both sides in Prover.run, the loss
+    accepted: 6531, the seven fx2 named lost (0x432cb0, 0x4d2200, 0x4e4230, 0x4e45a0, 0x4eb150, 0x523790,
+    0x5abb30), nothing else moved; a later unit is to win them back by a guessed pop as a symbol. **2. "A call
+    returns behind itself", read narrowly** (if a call returns, it returns there; it may not): may_end
+    refuses, after a guessed pop, anything on the way to the check that may end the execution (a call whose
+    callee callee_returns does not show to return from its code: decoded, no cycle, its own calls the same to
+    RET_DEPTH 6; a trap; a division; an SSE instruction that may raise), in the function proved and in every
+    callee's analysis. Counterexamples first: S_proved_noreturn (a guessed call, a store through the misplaced
+    cell, a call that never returns) and its tail, nested, pointer and division neighbours, S_reach_noreturn
+    (a callee's; aud4b's S_nested_callee_loops is the same pair). Cost: 6529, two lost, charbaseEvalInst (a
+    `call eax` after a guessed `call 0x553070`) and GenDebIndexBounceXZ (0x533720 after a guessed `call eax`:
+    Ghidra's extent ends before its last ret, and it has a loop), so the check is off (`--guess-returns`,
+    `DFEQUIV_GUESS_RETURNS=1`), for the maintainer. **3. Flags at a call, a tail jump and a ret**: the finer
+    model ((a) the flags after a call its result, cfl, a kept flag the older one; (b) the flags given compared
+    as far as the original's callee may read them, undefined ones refused; (c) `xor r, r` and `sub r, r` one
+    node; the liveness of calls and tail jumps), behind `--flags-call` and `--flags-ret`, off: FLAGS_CALL 6507
+    (24 lost, every one on AF: undefined after test, or, shr or a call, where a callee through a pointer or
+    not decoded may read every flag), FLAGS_CALL+FLAGS_RET 6505 (also GUI_DrawMaskBounce, the kept masks of a
+    callee only ours decodes, and WavReader::SeekTime, a division's flags at the ret); of fx2's 20 and 27 more
+    (outside item 1) 5 and all 27 are kept, 9 are lost that fx2's measurement, taken before its own fix of the
+    undefined flags at a block's exit, kept. The functions are listed in the docstring. **4. A pop read from a
+    callee** (aud4b's G_chkstk_known_pop, on main too): `ret N` is a callee's pop only when its own code shows
+    it (pop_shown: its decoding passes jt_stack_check, the same `ret N` at every ret, its tail-jump targets
+    shown), behind callee_pop and stack_pop; otherwise the pop is guessed (plain frames) or unknown (aligned
+    ones). Neighbours, PROVEN before: G_pop_more_than_ret (a callee popping its arguments before a plain
+    `ret`, which stack_pop, the reading aud4b's simulated fix trusted, accepts), G_tail_to_chkstk,
+    G_aligned_pop_more, and K_nested_chkstk_frame (a callee's depths after a nested __chkstk-like call). On by
+    default (`--no-pop-shown` for comparisons): 6528, three lost (SetOverrides: printf calls __SEH_prolog,
+    whose `sub esp, eax` leaves their pops guessed, and a loop follows; CutSceneController::Process: sprintf,
+    whose `leave` follows a guessed call, and a join after a call through a pointer in CutSceneManager::Play's
+    callees; CutSceneManager::LoadLevelData: an import's pop, `call [__imp_EnterCriticalSection]` on one path
+    of NuThreadCriticalSectionBegin, down its callees), after a last decoding bound up to the next known
+    function start won back five (GUIMaker::DrawBox, whose `je` reaches its epilogue at the end of Ghidra's
+    extent); aud4b's simulated fix cost nothing but was not sound. Found, not fixed: a callee writing a
+    callee-saved register (G_callee_sets_ebp, XFAIL: the stated assumption "callee-saved registers survive a
+    call"; __SEH_prolog sets ebp). **Count** (progress.py, one build; the base 6538, identical to fx2's):
+    after 1 6531; after 2 (off) and 3 (off), measured with 4 off (`--no-pop-shown`), the lists identical to
+    1's; after 4 6528, the relocsafe and fragment lists identical. **Checks:** dfequiv_audit_test.py 89/92
+    (the expected failures F_callee_reads_entry_cf and S_nested_callee_loops, each passing with its switch on,
+    and G_callee_sets_ebp), `--mutants` 47/47; dfequiv_nocap_test.py 92/92 (`--no-argreads` 87/92,
+    `--no-implicit` 83/92, as on the base), `--mutants` 40/40. Every selftest `--help` lists, on the final
+    code against the base (016c0ea0; each difference put to its item by a run with `--no-pop-shown`): all exit
+    0, outputs identical but where these changes say: `--exact 200` 183 to 172 proven (two by 1, a loop after
+    a guessed pop; nine by 4, pops no longer shown), `--exact-aligned` 294 to 292 (4: three lost, an unknown
+    pop live around a loop; GetManifoldConvex gained, the two sides' unknown pops one symbol, where the pops
+    read gave our side a cell 0x10 lower), `--selftest-aligned 3` (the base's one unexpected PROVEN, a swap in
+    0x4791d0, UNPROVEN now: 4), `--selftest-calleestack` (276 callees decoded, the base 351: 4),
+    `--selftest-calleejt 4` (0x4112e0 no longer proved, 0x54df30 the fourth: 4), `--selftest-fs 3` and
+    `--selftest-preesc 3` (other hosts picked: 4), `--selftest-dforder` (0x564c50 skipped, not PROVEN now: 1);
+    `--selftest-lincross` identical (its "FAILED: 3" is the base's). `tools/gate.py --same-exe --syntax64`:
+    GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39 as the baseline); tools/linkcheck.py
+    and `tools/scan64.py --check` pass.
+  **Round 12** (unit wb1, 2026-12-29, on worker/nc2: the maintainer decided to win back, soundly and with no new
+  assumption, the two functions IMPLICIT stopped counting, which unit aud4a had checked by hand to be the same code;
+  each rule is its own commit with a switch, tests that fail without it, and its argument in full in dfequiv.py's
+  docstring, under the name given):
+  - **`LevelManager::FindFinalBossPositions` (0x4778c0): won back.** aud4a's first way, an IMPLICIT that taints
+    only where a branch's outcomes merge, is not enough: with the outer region dropped the function stays
+    UNPROVEN, because the second loop's exit (0x477a5c) tests a counter reloaded from the frame after the escape
+    (a loop whose exit is frame-derived). So the escape had to go. Three callees given &local "kept" it: 0x4a24a0
+    reloads its third argument after a call and stores through it in later blocks, 0x570740 loads through its
+    second argument in its fourth block, 0x4a2070 tests its first against 0 and loads through it after the
+    branch. Two analyses, both needed (with either off the function is UNPROVEN):
+    - **ARGVALS** ("Argument values in a callee"; `--no-argvals`): a callee's argument values are followed across
+      its blocks (a MUST fact per register) and through reloads of its own argument cells while no store may have
+      written them. Every store into an argument's object (any value) goes into the summary, and the caller checks
+      where it lands: above its esp, not over an argument cell the callee reloaded after such a store, through a
+      pointer it knows (else "may keep"). A nested callee's writes of its own argument area come from its code (a
+      new summary part), so the rule does not use the assumption that calls leave the incoming-argument cells alone.
+      ARGREADS's reads may be in any block, with no frame-derived write into an argument's object on any path
+      before them.
+    - **NONNULL** ("Null tests of an argument"; `--no-nonnull`): `je`/`jne` on `test p, p` or `cmp p, 0`, p an
+      argument's entry value, is no branch on a frame-derived value when the caller gives a plain frame address
+      (the object model: a frame address is never 0, aud4a's H0_const_ptr); the caller checks it, a nested callee
+      passes it up.
+  - **A hole found and fixed (nc2's aligned rule).** `nc_write_target_ok` took a callee's write into any cell of
+    an aligned frame's entry region while esp is in the aligned one, also below the esp the `and` started from,
+    where the entry region and the aligned region overlap at an offset the alignment decides: an aligned frame
+    that hands a callee `ebp - 0x24` and reads its local `[esp+8]` back took the callee's store of &L there as
+    unseen (D_aligned_below_entry, PROVEN on worker/nc2, the two sides differing at one entry esp of four). Now
+    such a target must lie at or above that esp, as the frame's own accesses must. Unit aud4a's re-check found the
+    same hole on its own (A_write_below_esp_aligned and A_write_below_esp_aligned_callee, a target below the
+    callee's esp), which this bound closes too, and unit nc2's second round (AW) fixed it with a bound that implies
+    this one (also at or above esp): after the merge of worker/nc2 (faea3084) nc2's is the code, and
+    D_aligned_below_entry is one more case for it.
+  - **`PCStencilBuild` (0x557dd0): not won back in this unit.** Its chain of callees needs more than the frame
+    shape: (1) the _ftol-like 0x5b4d0c / 0x5b8a40, `push ebp; mov ebp, esp; sub esp, 0x20; and esp, -16; ...;
+    leave` (drafted, not committed: the shape is the MSVC one with the `sub` moved before the `and`, exactly, when
+    the amount is a multiple of the alignment, plus `leave`); (2) 0x556230 / 0x585160 push the arguments of
+    0x5715b0 / 0x5a18a0 before a branch, so their values are not known at the call (outgoing argument cells
+    followed across blocks); (3) then 0x556230 / 0x585160 branch on a frame-derived value; (4) 0x557310 "falls off
+    the end" in the decoder; (5) 0x557900 / 0x586830 align a local buffer by hand (`lea ebx, [esp+0x23]; and ebx,
+    -16`) and store through it: a frame address at an offset known to within 16 bytes. None of them needs an
+    assumption so far; each is a rule of its own with its tests.
+  - **Count** (`progress.py --no-write --list`, on one build): the base, worker/nc2, 6538 of 6808 (the list
+    identical to nc2's final one); ARGVALS and NONNULL: 6539, `FindFinalBossPositions` gained and nothing
+    else moved (the relocsafe and fragment lists otherwise identical); the aligned-frame fix: 6539, the three
+    lists identical. Against main (6539): `PCStencilBuild` lost (IMPLICIT), `BoxGeom::SqrDistance` gained
+    (round 11's ARGREADS). After the merge of worker/nc2 at bdc1d4a7 (fx2's fixes): that base 6538, its lists
+    identical to the old base's; the merge 6539, its three lists identical to those before the merge (the same
+    one function gained). After the merge of worker/nc2 at faea3084 (nc2's second round, AW and AS2): that base
+    6538, its three lists identical to bdc1d4a7's; the merge 6539, `FindFinalBossPositions` gained and the three
+    lists otherwise identical.
+  - **Checks:** on the base worker/nc2 at 09c0a4d0: dfequiv_nocap_test.py 106/106 (24 new cases: 5 controls that
+    prove with the rule only, 19 counterexamples, each refused and PROVEN with its check taken out);
+    `--no-argreads` 101/106 and `--no-implicit` 97/106 (the expected failures as before); `--no-argvals` 102/106
+    and `--no-nonnull` 104/106 (the rules' own controls expected to fail); `--mutants` 50/50 (21 new: every check
+    of ARGVALS and NONNULL, the meet's least `deep`, which no case pinned while a write was recognised in the entry
+    block only, and the aligned bound; nc2's PA and dfs1's entry-loop mutants now run with ARGVALS off, which
+    replaces the rules they pin in nc_argptr). The selftests `--help` lists (the eighteen runs, as units dfs1 and
+    nc2 ran them) against that base: all exit 0, the outputs identical but for `--selftest-dforder`'s node and
+    probe counters (the same 90 mutants, none PROVEN); `--selftest-lincross`'s "FAILED: 3" is the base's. After the
+    merge of faea3084: the harness 134/135 (the one expected failure N_given_nothing_esp_ret, aud4a's open
+    assumption), `--no-argreads` 129/135, `--no-implicit` 125/135, `--no-argvals` 130/135, `--no-nonnull` 132/135,
+    `--mutants` 69/69 (worker/nc2 at faea3084 alone: 110/111); the selftests against worker/nc2 at faea3084: all
+    exit 0, the eighteen outputs identical. `tools/gate.py --same-exe --syntax64`: GATE PASS before and after the
+    merges (exact 6298, .text and .data the same, the 64-bit count 39); tools/linkcheck.py and `tools/scan64.py
+    --check` pass.
+  - **Integration (unit int1, 2026-12-29: worker/fx3 with worker/nc2, worker/wb1 and unit aud5b's tests merged, the
+    maintainer's decisions on the stack and flags model applied, the holes the audits found with the switches on
+    closed).** The merges took both sides' rules whole (fx3's S, pop_shown, GUESS_RETURNS and the flags model; nc2's
+    AW, AS2 and OWN_ESP; wb1's ARGVALS and NONNULL; aud5b's cases); their conflicts were in the option lists, the
+    docstring, the expected-failure sets and these notes only. By the maintainer's decisions: pop_shown stays on;
+    GUESS_RETURNS (on as decided; asked again at its cost on this base, seven), FLAGS_CALL and FLAGS_RET (every
+    flag but AF, with the stated assumption that no callee reads an AF it is given, and the scan of both images
+    behind it: dfequiv.py's "AF across a call") and OWN_ESP on by default, each with a `--no-` switch for
+    comparisons. GUI_DrawMaskBounce is kept: the original's GUIMaker::DrawBox shows its kept flags from its own
+    code once decoded up to the next known function start, as pop_shown decodes. Unit aud5b's three holes, each
+    PROVEN or shown to return with the switches on, are closed: may_end's rest of a block in its own order (a
+    view's chain), a division's flags as a node of what made them (a callee's analysis observes the dividend), and
+    ins_may_end as an allow-list (SSE2's double forms, `aam 0`, privileged instructions). Unit fx3's
+    G_callee_sets_ebp ("Callee-saved registers and ecx after a call"): CALLEE_SAVED takes the four callee-saved
+    registers as surviving a direct call only where tools/relocsafe.py's frame walk shows it, a register a callee
+    may change being a call result with the caller's values it may come from; it costs 16 counted functions, all to
+    the walk's precision (_ftol2's aligned frame in fourteen of the chains), so it is off. Its ecx part (a callee
+    that leaves ecx as it got it: PROVEN with ecx 1 and 2, as a callee's ret observed no ecx) is CALL_ECX, on, at
+    no cost.
+  - **Count** (`progress.py --no-write --list`, on one build): worker/fx3 6528; the merges 6529
+    (`FindFinalBossPositions` gained, wb1's; the relocsafe and fragment lists otherwise identical). With the
+    decisions applied: 6517, twelve lost: `charbaseEvalInst` and `GenDebIndexBounceXZ` (GUESS_RETURNS, as
+    measured before pop_shown); `MainRender3d`, `PlayMusic`, `RadarMap::BGLoadMapSegment` (GUESS_RETURNS after a
+    pop pop_shown does not show); `RefreshUI`, `rtlDynamicAlloc`, `GUI_DrawGoldModeBar` (OWN_ESP, as measured);
+    `CutSceneManager::LoadCharacters` and `FileLoadSingleEffectType` (OWN_ESP, as measured, and GUESS_RETURNS:
+    either alone loses them); `WavReader::SeekTime` (FLAGS_RET, as measured); `Action_MoveToLocator` (FLAGS_CALL: a
+    division's undefined flags given to sprintf, which is not decoded; unit fx3 saw AF there first). The relocsafe
+    list differs only in SeekTime (counted through dfequiv before), the fragments are identical. CALLEE_SAVED on:
+    6501 (16 lost, listed in dfequiv.py); CALL_ECX: 6517, the three lists identical. The three fixes of unit
+    aud5b's holes: 6517, the three lists identical. GUESS_RETURNS is on, the maintainer's decision, while they are
+    asked again at its cost here (seven).
+  - **Checks:** dfequiv_nocap_test.py 145/147 (expected to fail: N_read_as_argument, on relocsafe's assumption, and
+    N_callee_leaves_ebp, closed only with CALLEE_SAVED), `--no-argreads` 140/147, `--no-implicit` 136/147,
+    `--no-argvals` 141/147, `--no-nonnull` 143/147, `--no-own-esp` 137/147, `--callee-saved` 146/147, `--mutants`
+    74/74; dfequiv_audit_test.py 122/128 (expected to fail: G_callee_sets_ebp and the five CS cases CALLEE_SAVED
+    closes), `--callee-saved` 128/128, `--no-flags-call --no-guess-returns` 120/128, `--no-call-ecx` 121/128,
+    `--mutants` 67/67. The selftests `--help` lists against the merges' base (1b51dfa0): all exit 0, none with an
+    unexpected result the base lacks (`--selftest-lincross`'s "FAILED: 3" and `--selftest-preesc 3`'s one are the
+    base's); ten outputs identical; eight differ (`--selftest 4`, `-calleejt 4`, `-calleestack`, `-cookie 3`,
+    `-dforder`, `-preesc 3`, `--exact 200`, `--exact-aligned`), each identical to the base's when run from the
+    final code with the four switches the decisions turned on off (GUESS_RETURNS, FLAGS_CALL and FLAGS_RET,
+    OWN_ESP, CALL_ECX): their samples prove fewer pairs with them on. The exact positive controls: `--exact 200`
+    172 to 127 proven (GUESS_RETURNS alone 142, a loop after a call whose pop is guessed; the flags alone 157,
+    undefined flags at a ret, which unit fx2's rule takes as no function of the operands, after an `imul` say),
+    `--exact-aligned` 292 to 285; reccmp counts those functions exact, so the count does not move.
+    `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39);
+    tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **Unit fx4 (2026-12-29: unit aud5a's and aud5b's audits closed, on worker/int1 with worker/aud5a's cases
+    merged).** Unit aud5a audited unit wb1's ARGVALS and NONNULL, unit nc2's AW, AS2 and OWN_ESP, and NOCAP's older
+    parts, on worker/wb1 with worker/nc2 merged: unsound, nine counterexamples PROVEN whose two sides differ
+    concretely, one of them with `--no-argvals` only (tools/dfequiv_nocap_test.py, AUD5A_OPEN, AUD5A_ARGVALS,
+    AUD5A_NO_ARGVALS), and four checks no case pinned (now cases). Unit aud5b, auditing unit fx3's flags model, raised one more point: FLAGS_CALL takes a callee's flags
+    as its result, though a callee that tools/relocsafe.py alone counts was never compared for its flags at a ret.
+    Each fix is its own commit, each case failing without it (and passing with it):
+    F1 (ARGVALS; V_call_above_entry, V_nested_local_above_entry): a call a callee makes with esp above its entry
+    esp pushes its return address onto the callee's argument cells and puts the nested callee's frame there, in
+    no summary part; refused (Exec.nc_call), and ARGVALS's "Why it is sound" names it. F2 (NOCAP;
+    C_own_ret_overwrite, C_nested_ret_overwrite, and C_indexed_ret_overwrite, an indexed store): a callee's store
+    that may write its return address cell, and a nested callee's store over it through an argument's pointer,
+    are refused (Exec.nc_ret_hit); the stores through an argument's pointer (cw) are recorded and checked with
+    --no-argvals too (C_ret_redirect_store). F3 (NOCAP; C_ret_redirect_rep): a rep string through an argument's
+    pointer records its cw entry (of unknown length, or through another frame-derived pointer: refused), and one
+    that may run over the return address cell is refused. NOCAP's docstring no longer says that every store
+    through an argument's pointer is checked by the caller, nor that a ret at the entry esp is a return: that
+    needs the return address cell unwritten, checked now for the callees NOCAP analyses, OWN_ESP's for the ones
+    given nothing, and tools/relocsafe.py's assumption for the rest. F4 (OWN_ESP; N_ret_gadget, and
+    N_aligned_ret_write, a write after `and esp`): own_esp_check refuses a write of the return address cell and a
+    push or a call with esp above the entry esp; a write at an offset not known from the entry esp passes only
+    where a lower bound on the depth (oe_min_depth: `and esp` lowers esp) shows it below the cell, which keeps the
+    CRT's `fst [esp+0x18]` after `and esp` that cost aud5a's stricter version five (switch OE_RET). F5 (OWN_ESP;
+    N_own_local_plus_const, N_own_arg_plus_const, and N_spill_plus_const, N_nested_given_plus_const,
+    N_branch_rebuild_own, N_nested_own_plus_const, N_nested_store_arg, N_stale_below_esp): the lea check bounded
+    where an address starts, not where it goes; a value flow (_oe_flow, oe_summary) follows every address a callee
+    makes from its esp, and every one its callers hand down (in registers, argument cells and the dead cells below
+    esp), through registers and frame cells to where it leaves the function: returned, stored outside the frame,
+    given to a callee (checked with it given), written through, branched on (switch OE_FLOW). Its first
+    measurement lost two functions to a bug (the dead cells' entry unpacked wrongly: an internal error), fixed with
+    a case that reaches it.
+    Aud5b's point, two ways, as ordered, the free one taken: tools/relocsafe.py now takes a ret as reading the
+    flags (FLAGS_AT_RET; relocsafe_test.py's FL_ret_writers_swapped), so the flags at every ret of a function it
+    counts are the same computation on both sides; and dfequiv's FLAGS_LEFT (F_left_flags_read,
+    F_left_flags_branch, F_left_flags_block in tools/dfequiv_audit_test.py, which gained per-side callee code)
+    refuses a read of the flags a callee left unless reccmp finds the callee exact or dfequiv proves it on its own
+    (check(): FLAGS_PROVEN), a ret handing them on. Also: the caches _POPSHOWN, _RETURNS, _FLMASK and _FLKEPT
+    (unit int1's find), and _STACKPOP, _RETDEPS, _FLREAD, _ANALYSED and _NOCAP at some sites, were not cleared where
+    a new image is built; clear_image_caches clears them all.
+    Measured (progress.py --no-write --list; build/scratch's p_*.txt): the merge 6517, int1's three lists; F1, F2
+    and F3 6517, identical; F4 6518, gaining GUI_DrawGoldModeBar 0x458490 (one of the six OWN_ESP cost): F4 refuses
+    our GUIMaker::DrawBox 0x53bd90 (`mov [esp+eax+0x18], ecx`, an indexed write no bound places), so its call is an
+    escape, as the original's DrawBox, not decoded, already was, and both sides then take the pre-escape rule,
+    which proves it; F5 with its follow-ups 6518, identical to F4 (its first measurement 6516: the bug above lost
+    ToyResidentManager::RenderCharInst and RowMoveWander); relocsafe's rule 6518, identical; FLAGS_LEFT 6515 when
+    it took exact callees only (ConvexMesh::Render and ConvexMesh's two constructors, whose callee
+    ConvexMesh::Initialise relocsafe counts), 6517 with the callees proved on their own (ConvexMesh::Render: the
+    flags a call through a pointer leaves, given to the next one, are never shown), so it is off. The final
+    commit: 6518, the merge's lists and GUI_DrawGoldModeBar, the relocsafe and fragment lists identical.
+    The maintainer's decisions of the day, written into dfequiv.py and [decisions.md](decisions.md): GUESS_RETURNS
+    stays on at seven; the AF assumption restated (no code reads AF across a call, either way); GUESS_RETURNS'
+    reliance on memory accesses not faulting between a guessed pop and its ret written under the no-fault
+    assumption; CALLEE_SAVED off until relocsafe's frame walk is sharpened.
+  - **Checks (unit fx4):** dfequiv_nocap_test.py 180/181 (expected to fail: N_read_as_argument, relocsafe's
+    assumption), `--no-implicit` 171/181, `--no-argreads` 175/181, `--no-argvals` 175/181, `--no-nonnull` 178/181,
+    `--no-own-esp` 158/181, `--no-oe-ret` 178/181, `--no-oe-flow` 171/181, `--callee-saved` 179/181, `--mutants`
+    85/85; dfequiv_audit_test.py 127/133 (G_callee_sets_ebp and the five CS cases), `--callee-saved` 133/133,
+    `--no-call-ecx` 126/133, `--no-flags-call --no-guess-returns` 125/133, `--mutants` 69/69; relocsafe_test.py
+    161/161. The selftests `--help` lists, against the merge (24c48961): fifteen outputs identical, each exiting 0;
+    `--selftest-lincross` ran past the lanes' limit (3000 s; the base's took 1784 s): clear_image_caches clears nine
+    more caches at every new image, the main images' entries with them, so the selftests that build many images
+    recompute every callee's analyses (`--selftest-aligned 3` 569 to 1012 s); run again with a longer limit its
+    output is identical to the base's (FAILED: 3, the base's), in about 50 minutes, and about 30 with the old lists
+    (keeping the long-lived images' entries would win the time back); two different: `--selftest-dforder` (its
+    node and probe-step counts, 13269 to 13303 and 1718 to 1760, the value flow's extra analyses; the same
+    verdicts) and `--selftest-preesc 3` (one (d) pair incomplete, not unsound: host 0x553620, "call result before
+    the escape" with the rule on, refused by OE_FLOW and PROVEN without it).
+    `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same,
+    the 64-bit count 39; .rdata differs only in the debug record's PDB path, the baseline having been built in
+    the workspace's seed directory); tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **Callee-saved registers: the walk made more precise (unit cs1, 2026-12-29, on worker/int1; the maintainer's
+    decision: sharpen tools/relocsafe.py's frame walk where it stops CALLEE_SAVED, re-measure, and turn
+    CALLEE_SAVED on if it then costs nothing).** For each of the 16, the callee that stopped the check was found
+    (one whose FrameInfo.preserved lacks a register its caller keeps a value in, followed down to the walk that does
+    not show it), and the walk sharpened, soundly and with no new assumption, each rule its own commit with
+    relocsafe_test.py cases that fail without it (relocsafe.py's "Round 9"): M, movsx is no string instruction
+    (decode()'s pattern matched it, so its operand was no frame access and a store moved past a movsx of its slot
+    was safe: a hole in the counting check itself, found on the way, closed at no cost); S, the walk decodes SSE
+    code (six callees gave up at it; the main check keeps it a barrier, by the maintainer's decision); F, an
+    aligned frame that allocates before its `and esp` (_ftol2: `push ebp; mov ebp, esp; sub esp, 0x20; and esp,
+    -16`), an access at or above the aligned origin placed in the entry frame, and an `and esp` with any
+    power-of-two mask (`and esp, -8`); R, a string instruction's access through its own register; C, a
+    caller-cleans direct callee whose arguments its walk cannot bound reads only what the `add esp, n` right after
+    the call removes (the written assumption's own rule, which the walk took for indirect calls only); O, an
+    indexed or string access, or an indexed lea, below the aligned origin reaches no argument (C's object model:
+    every object at or above the origin is the entry frame's). In dfequiv, POP_INFERRED ("A pop read from a
+    callee"): a function whose stack check fails only by one call whose pop is guessed shows its pop through the
+    depth at its rets after the call (ret0's own argument: a callee returns behind its call), for pop_shown alone.
+  - **Count** (`progress.py --no-write --list`, on one build): the base (worker/int1) 6517, CALLEE_SAVED on 6501.
+    M, S, F, R, C: 6520, gaining GUI_DrawGoldCanChris, FPSPlayer::ResetToCheckpoint and AIPathNodeUpdatePos through
+    relocsafe (each checked by hand with llvm-objdump: the registers renamed consistently, saves and restores in
+    the same order, the callees that hold them now walked: _ftol2, GUIMaker::DrawBox, FPSPlayer::ResetToMtx);
+    CALLEE_SAVED on 6514, ten of the 16 won back. `and esp, -8` and O: 6520, the lists identical; on 6515
+    (RigidMass::ApplyContactImpulse). POP_INFERRED: 6521, gaining PlayMusic (checked by hand: globals at
+    one offset, stores to disjoint globals reordered, an old value read into cx or ax before it is
+    overwritten); on 6516, PlayMusic too. So with every rule: 6521, CALLEE_SAVED on 6516 (5 lost).
+  - **What CALLEE_SAVED still costs, 5, and why** (so it stays off; dfequiv.py, "Callee-saved registers"):
+    ToyResidentManager::RenderCharInst (0x553070's two `call ecx` in an aligned frame: their pops are unknown, and
+    the walk's backward inference cannot see past `mov esp, ebp`; one has an esp-relative load between the call and
+    its `add esp`), Action_SpinAround (a recursive cycle, 0x56ce00, 0x56cdb0, 0x56cd30, which the walk takes as
+    keeping nothing; a fixpoint over it would not win it: its optimistic first step, tried, still loses esi, as
+    0x56ca30's indexed byte store into a local buffer bounds no argument in a plain frame, where a struct argument
+    indexed with a negative constant bias has its displacement below the return address too),
+    LevelManager::CollideWithContextCamera (Geom::OverlapsAABB
+    0x597290 and 0x597410: a method `call [eax + 0x10]`, its pop unknown in an aligned frame), FPSPlayer::Terrain
+    (0x4a63f0's `call eax; add esp, 0x1c` in an aligned frame; 0x5a1070, whose `add esp, 8` comes two instructions
+    after its call) and WaterArc::Process (__SEH_prolog4 and __SEH_epilog4 under 0x4b34f0, which the walk does not
+    model; 0x4e5cd0, whose `add esp, 0xc` comes one instruction after `call [ebp + 0x180]`). The candidates, each a
+    new assumption or more modelling, for the maintainer: a call through a pointer followed by `add esp, n` pops
+    nothing; the cleanup read past instructions that do not touch esp (a wider reading of the written rule's
+    "right after"); a fixpoint over recursive cycles; a model of __SEH_prolog4 and __SEH_epilog4. None of them
+    alone wins any of the five.
+  - **The two CRT functions.** NuSoundSetStereoStreamVolume (0x572a30, ours 0x5a3f30; PlayMusic's callee under
+    GUESS_RETURNS) was not decoded: its call to SoundQueue::SetVolume (0x573f00, ours 0x5a3660) made its depths
+    differ at a join, as that callee's pop was not shown: its COM call `push edx; push eax; call [ecx + 0x3c]`
+    (stdcall, 8 bytes) was guessed 0, so esp at its `ret 4` was 8 below its entry esp. POP_INFERRED shows 4, and
+    0x572a30 decodes (pop 0), and with it PlayMusic. sprintf (0x5b4c0e, ours 0x5b8491) is not decodable soundly: its
+    `leave` follows the call to _output (0x5b85fe, ours 0x5bbc7d), whose pop is not shown. _output's table jump is
+    guarded by `push 7; sar eax, 4; pop ecx; cmp eax, ecx` (find_table wants a constant compare; a patch that
+    reads the pushed constant, and the biased frame `lea ebp, [esp - 0x1e0]` .. `add ebp, 0x1e0; leave`, got it
+    past both), but three calls through the C runtime's float-formatting pointers in .data (`call [0x6390f0]`,
+    set at run time) have pops its own `leave` hides from the check at the ret (jt_stack_check's hidden rule), and
+    its helpers fail too (0x5c0b50 through __SEH_prolog4, 0x5b6964). So Action_MoveToLocator (FLAGS_CALL) and
+    RadarMap::BGLoadMapSegment (GUESS_RETURNS) stay lost; decoding sprintf would need the first candidate above.
+  - **Checks:** relocsafe_test.py 176/176 (one case showing an assumption, as before; 17 new: each positive
+    case fails on the commit before its rule, each mutant rejected); dfequiv_audit_test.py 127/133 (the six
+    expected failures as before; P_inferred_* new), `--callee-saved` 133/133, `--no-flags-call --no-guess-returns`
+    125/133, `--no-call-ecx` 126/133, `--mutants` 68/68 (POP_INFERRED's stack check new); dfequiv_nocap_test.py
+    145/147, `--no-argreads` 140/147, `--no-implicit` 136/147, `--no-argvals` 141/147, `--no-nonnull` 143/147,
+    `--no-own-esp` 137/147, `--callee-saved` 146/147, `--mutants` 74/74, all as on the base. The selftests
+    `--help` lists against the base's tools: all exit 0, none with an unexpected result the base lacks
+    (`--selftest-lincross`'s "FAILED: 3" and `--selftest-preesc 3`'s one are the base's); thirteen outputs
+    identical; five differ, each by callees POP_INFERRED now decodes: `--exact 200` 127 to 128 proven
+    (Creature::CreatePhysicsShadow, its callee 0x599740's pop now shown), `--exact-aligned` 285 of 315 both (one
+    reason changed), `--selftest-calleestack` (the original's aligned functions as callees: 270 to 273 decoded),
+    `--selftest-cookie 3` (one sampled function's entry block now shown to hold no pointer to the arguments, so
+    its moved read is PROVEN, as the rule allows) and `--selftest-dforder` (the probe's node count).
+    `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39);
+    tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **Unit mg1 (2026-12-30): fx4 and cs1 merged, CALLEE_SAVED on, the cache fix made cheaper.** The merge keeps both
+    sides' code and cases: relocsafe.py has fx4's FLAGS_AT_RET beside cs1's round 9, dfequiv.py both sides' switches
+    (OE_RET, OE_FLOW, FLAGS_LEFT; POP_INFERRED), the harnesses both sides' cases. Measured with `progress.py
+    --no-write --list` (counts, relocsafe list and fragments, one build): the merge counts 6522, fx4's 6518 with
+    cs1's four (GUI_DrawGoldCanChris, FPSPlayer::ResetToCheckpoint and AIPathNodeUpdatePos through relocsafe,
+    PlayMusic through dfequiv), which is also cs1's 6521 with fx4's GUI_DrawGoldModeBar; the relocsafe list is
+    cs1's, the fragments are unchanged.
+  - **CALLEE_SAVED on** (the maintainer's decision of 2026-12-30, [decisions.md](decisions.md)): 6517, the five
+    accepted (ToyResidentManager::RenderCharInst, Action_SpinAround, LevelManager::CollideWithContextCamera,
+    FPSPlayer::Terrain, WaterArc::Process) and no other lost, the relocsafe and fragment lists unchanged (cs1's 6516
+    with it on, and GUI_DrawGoldModeBar). `--no-callee-saved` or `DFEQUIV_NO_CALLEE_SAVED=1` turn it off for
+    comparisons, both harnesses take `--no-callee-saved` (their CS cases then expected failures), and
+    `--callee-saved` stays for older command lines. dfequiv.py's "Assumptions kept" now takes the callee-saved
+    registers as surviving a call only where the check cannot read the callee: a call through a pointer (an import's
+    among them; relocsafe's convention). A direct callee keeps one only where its code shows it. The positive
+    controls show the precision it costs on functions reccmp already counts as exact: `--exact 200` 128 to 123
+    proven (AmbSfxMgr::Process, SceneManager::SphereCast, SceneManager::RayCast, Creature::UpdateConstraction,
+    Creature::FootstepPoiCB), `--exact-aligned` 285 to 206 of 315. Most of the latter fail with "ebp is the frame
+    pointer on one path only": in an aligned frame, ebp after a call to a callee whose walk does not show it
+    restored is the call's result. Among those callees are charbaseRenderInst, AIParamToFloatEx (its callee 0x56ce50
+    is in Action_SpinAround's recursive cycle), RandomInt (through rand and the C runtime's _getptd),
+    DynoScene::RayCast, GUIMaker::FindWindow and RigidBody::SetTransform. With it on, the sampling selftests pick
+    other functions (`--selftest 4`, `-aligned 3`, `-new 3`, `-fs 3`; with it off each output is fx4's, and
+    `--exact-aligned`'s is cs1's). Found on the way: relocsafe's finfo, which saved_kept reads, depends on the order
+    functions are walked in, through its placeholder for a function in a recursive cycle. Walking every function in
+    ascending against descending order gives a different set for five functions of the original
+    (ShaderCompilerParser::LoadSourceLines, ::Parse and ::ProcessDirective, the `basic_string(char const *)`
+    constructor, atol) and two of ours (0x591690, 0x5ccdd7). So with CALLEE_SAVED on, a verdict on their callers may
+    depend on what the process checked before ("Verdicts independent of the check order"). Their callers (two
+    levels, fourteen functions) get the same verdicts after either order, all unproven, two with another reason. The
+    fixpoint over recursive cycles, one of the follow-ups the decision names, removes it.
+  - **The cache fix made cheaper.** fx4's clear_image_caches emptied every cache keyed by id(image) at each new
+    image, the two exes' entries too, so the selftests that build many images recomputed every callee's analyses at
+    each one. `pin_image` now holds Ctx's two images for the rest of the process: no other object can take their
+    ids, and their bytes never change. clear_image_caches keeps their entries while the switches and the node table
+    in force are those of the previous clear, and no `check()` ran under others since (`_mode_sig`). The selftests
+    compare rules on and off, and `--selftest-dforder` proves on a second node table; its first run showed the need,
+    as its node count moved; `jt_clear` resets the record too. Every other entry goes, as before, now in every id
+    order's caches, and so do relocsafe's finfo entries but the pinned images': they held every image walked, each
+    mutant's too, for the rest of the process. progress.py makes no new image, so its counts cannot move: 6517, the
+    three lists unchanged. The selftests `--help` lists, against the same code with the full clear: seventeen
+    outputs identical; `--selftest-lincross` with the full clear did not finish (the machine's out-of-memory guard
+    stopped it after 3623 s), with pinning it took 2354 s, its output fx4's but for one baseline (below). Times,
+    with CALLEE_SAVED off so that the outputs are fx4's: `--selftest-aligned 3` took 708 s against 1212 s with the
+    full clear, the two run side by side on a loaded machine (fx4 measured 569 s before its fix and 1012 s after
+    it). With it on, saved_kept walks the callees of each mutant's image afresh, which pinning cannot save (24.8 of
+    61.6 s over 50 mutants of `--selftest-lincross`'s kind). Found on the way too: the two harnesses cleared four or
+    six of the caches before each case, not all, so a case's image, which may take a dead case's id, could meet that
+    case's entries for the same callee address. They call clear_image_caches now, with every verdict unchanged.
+  - **Checks (unit mg1):** relocsafe_test.py 178/178 (one case showing an assumption, as before);
+    dfequiv_audit_test.py 138/138, `--no-callee-saved` 132/138 (the six expected failures), `--no-call-ecx` 137/138,
+    `--no-flags-call --no-guess-returns` 136/138, `--mutants` 70/70; dfequiv_nocap_test.py 179/181 (two expected
+    failures), `--no-implicit` 170, `--no-argreads` 174, `--no-argvals` 174, `--no-nonnull` 177, `--no-own-esp` 158,
+    `--no-oe-ret` 178, `--no-oe-flow` 171, `--no-callee-saved` 180, `--mutants` 85/85. The selftests against fx4's
+    outputs: eight identical (`-nocap 0`, `-nocap 6`, `-calleejt 4`, `-splice 3`, `-commuted`, `-bisim 3`, `-preesc
+    3`, `-sse 3`); `-calleestack`, `-cookie 3` and `--exact 200`'s CreatePhysicsShadow are cs1's (POP_INFERRED);
+    `-dforder` has the same verdicts and other node counts; `-lincross` loses one baseline to CALLEE_SAVED:
+    LevelManager::RenderShootable (0x4788b0, exact) proves with it off, not on, as the original's callee
+    NuGCutRigidCalcMtx (0x55f020) is not shown keeping esi (its callee NuAnimCurve2CalcValEx shows nothing kept) and
+    ours is. So it says "FAILED: 4" (fx4's three synthetic cases and this one) and runs 2417 mutants, not 2478, none
+    PROVEN. The rest as above. `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the
+    same, the 64-bit count 39); tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **Unit fx5 (2026-12-30): unit aud6a's audit closed, its premise checked.** Unit aud6a audited unit fx4's F1-F5
+    (worker/aud6a, e3fd5712): unsound, twelve counterexamples PROVEN whose two sides differ concretely (AUD6A_OPEN in
+    tools/dfequiv_nocap_test.py), and the premise fx4 states, the function proved using the address of its callee's dead
+    frame (AUD6A_ASSUMED). The maintainer decided to keep iterating on these rules until an audit comes back clean
+    ([decisions.md](decisions.md)). Each fix closes its hole's family: the neighbours found are cases too, each PROVEN
+    on worker/aud6a (FX5_FIXED), each with a control. Group 1 (F2 and F4, "its ret is a return"): OE_CHAIN
+    (C/N_nested_arg_area_ret; neighbours two levels down, through a tail jump, a NOCAP callee given nothing, after an
+    aligned base): the return address cells of a callee and of its callers go down to every nested callee and
+    tail-called target whatever it is given, and a write through esp or the frame's ebp onto one is refused; OE_GUESS
+    (N/C_guessed_pop_ret): a callee whose ret is checked as a return may make no call whose pop its callee's code does
+    not show; one table of the writers' extents (N_fnsave_ret, N_maskmov_ret; N_fxsave_ret): fnsave 108 bytes, fxsave
+    512, xsave not known, maskmovq's and maskmovdqu's implicit [edi] (capstone's other write sizes were probed and are
+    right); only fs: and gs: are the TIB's (N_ss_prefix_ret, N_ss_esp_store: an ss: operand was skipped as one); enter's
+    esp write, which capstone does not list, unmodelled (N_enter_ret). relocsafe's decode() was checked for the same
+    instructions: barriers, or its own implicit-operand handling. Group 2 (_oe_flow, F5, no switch): every register
+    written in any way loses its known constant (N_known_count_subreg); pop and leave read as a load does (N_pop_stale);
+    the fs:/gs: cells are followed, given to callees and checked at the ret (N_seh_reload; N_seh_nested); implicit
+    operands (oe_regs, OE_IMPLICIT) and every flag an instruction may write (oe_flags_may) (N_mul_flags; N_div_edx,
+    N_sahf_flags, N_cmpxchg_flags, N_scasd_flags, N_shcl_flags, N_xlat_frame); a write of a part keeps the rest
+    (N_lahf_partial, N_cwd_partial, N_mul8_edx, N_lods_partial); the count left and the pointers after a rep compare
+    (N_scan_count); the difference rule only of two registers holding an address on every path (N_may_address_diff,
+    whose control aud6a had made the same shape); every register back from a callee (N_callee_ebx: a nested callee's
+    ebx). Group 3: a bit string, bt/bts/btr/btc with a register offset, is at an offset not known (N_bts_ret, F4); the
+    direction flag is followed, and a string instruction on an address, a call, a ret or a tail jump while it is not
+    known clear is refused (N_std_ret, N_std_call: a callee's stosd steps down onto its return address); while the
+    fs:/gs: cells hold an address, a load there of a cell not stored is refused (N_teb_alias: fs:[0x18], the TIB's own
+    linear address, reaches the SEH record by a flat load). The NOCAP versions of the group 2 neighbours were refused
+    already (Exec follows the instructions as nodes). The premise: DEAD_FRAME (oe_dead_left, own_esp_dead) follows an
+    address of its own frame or arguments that a callee given nothing returns or leaves in its argument cells into the
+    function proved (not clean in nc_call, an escape point for Func.find_escape): N_dead_frame_plus_const,
+    N_dead_frame_arg_plus_const and nc2's N_read_as_argument refused, nine controls unproven (DEAD_FRAME_COST: the
+    function proved stores such an address in a global; as incompleteness only). Measured free, so on
+    (`--no-dead-frame`, `DFEQUIV_NO_DEAD_FRAME=1`). Measured with `progress.py --no-write --list`: the base 6518 (fx4's
+    lists); group 1 (7d9d4306) and group 2 (53f5c0fb) 6518, the lists, .relocsafe and .fragments identical; worker/mg1
+    merged (9be8d9df) 6517, mg1's lists exactly (the difference from group 2 is mg1's: CALLEE_SAVED's five lost, cs1's
+    four gained); DEAD_FRAME on, on that build, 6517, identical; group 3 with DEAD_FRAME on (2f1d4025), and the cycle
+    rule's fix (8af5329b, below), 6517, identical: no fix and no switch of this unit costs or gains a counted function.
+    Not closed, as before: the existing ARGREADS premise (a callee reads its caller's frame only in its arguments), and
+    DF clear at the entry and after a call to code the check cannot read (the ABI). No concrete case for cmp's
+    difference rule (one compare gives one bit; sub's is the rule).
+  - **Checks (unit fx5):** dfequiv_nocap_test.py 262/272 (ten expected failures, all controls: DEAD_FRAME_COST's nine
+    and CALLEE_SAVED's N0_aligned_write_control; no counterexample is expected to fail any more), `--no-implicit` 253,
+    `--no-argreads` 257, `--no-argvals` 257, `--no-nonnull` 260, `--no-own-esp` 208, `--no-oe-ret` 256, `--no-oe-flow`
+    233, `--no-oe-guess` 260, `--no-oe-chain` 254, `--no-callee-saved` 263, `--no-dead-frame` 268, `--mutants` 101/101
+    (each run exits 0; `--no-oe-ret`'s N_aligned_ret_write and `--no-own-esp`'s N0_aligned_write_control show XPASS, as
+    on worker/mg1: CALLEE_SAVED's bookkeeping); dfequiv_audit_test.py 138/138, `--mutants` 70/70; relocsafe_test.py
+    178/178 (one case showing an assumption). The selftests against mg1's outputs (worker/mg1 is this branch's base for
+    them): fifteen identical; `-nocap 0` and `-nocap 6` said "1 unexpected" at first, the guard K24 (a recursion)
+    answered by the depth cap rather than the cycle rule, as OE_CHAIN's return address cells grow with each level of a
+    recursion and nocap_callee's memo key never repeated: a summary being computed is now found without them
+    (_NC_ACTIVE), and both are identical again (8af5329b, 6517, the lists identical); `-lincross` identical too
+    ("FAILED: 4", fx4's three synthetic cases and mg1's RenderShootable; 2417 mutants, none PROVEN). `tools/gate.py
+    --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39); tools/linkcheck.py
+    and `tools/scan64.py --check` pass.
+  - **Unit rs1 (2026-12-30): unit aud6b's audit of round 9, its holes closed** (the maintainer's decision of
+    2026-12-30, 156, [decisions.md](decisions.md)). Unit aud6b audited cs1's round 9 of `tools/relocsafe.py`,
+    POP_INFERRED, int1's CALLEE_SAVED (as on) and fx4's FLAGS_AT_RET, adding tests only (its expected failures
+    marked the holes). Each fix is its own commit, its cases fail without it, and its argument is in relocsafe.py's
+    "Round 10" under the name given. Measured with `progress.py --no-write --list` against the merge of aud6b's tests
+    (6517, mg1's three lists):
+    - **H1: a frame address the walk stops following escapes.** frame_walk followed a plain copy of a frame address
+      (`mov eax, esp`) but escaped nothing where it lost one, so a store through it afterwards was seen nowhere
+      (AUD6_merge_lost_frame_ptr at a join, through CALLEE_SAVED dfequiv's CS_aud6_merge_lost_ptr). Closing it found
+      five more places: a call that may leave the address in a register, a part of it written, a value computed
+      from it by an instruction whose text does not name it, `loop`, and esp copied where the walk had lost it
+      (CS_rs1_*). Each now escapes the address. Cost: none (6517, the three lists unchanged). A store through the lost
+      address into a saved register's slot rests on C's object model for frames, as the saved-slot exemption already
+      did (AUD6_merge_lost_frame_ptr_saved and CS_aud6_merge_lost_ptr, reported as ASSUMES).
+    - **EB: an escaped frame address reaches the whole frame** (found while closing H1). An escape let a pointer
+      reach only the slots at or above the address, which holds for a pointer to an object's first byte. A pointer
+      into the middle of an object may be indexed back, which is legal C (RS1_escape_below: `int a[2]` allocated by
+      `push eax; push ecx`, a store through &a[1] at [-1] into the slot `pop ecx` reads back, taken to keep ecx).
+      Every escape now reaches the whole frame but the saved callee-saved registers' slots. The arguments are
+      reached, as before, only through an argument's address. Cost: none (6516 with every commit, the three lists
+      unchanged; `progress.py` took 557 s against the base's 638 s). `RELOCSAFE_ESCAPE_ABOVE=1` gives the rule
+      before.
+    - **H2: the direction flag at a call.** A `cld` could move past a call, or a `std` before one
+      (AUD6_cld_past_call, AUD6_std_before_call). The written assumption that no callee reads the flags at its entry
+      is false for DF, so DF is now a resource of its own, read by every call and by the string instructions. Cost:
+      none (6517, the three lists unchanged).
+    - **FR: a swapped compare's flags at a ret** (found on the way). flags_dead_after_jcc, which lets a verified
+      `cmp a, b; jl` for `cmp b, a; jg` stand, took a ret for a rewrite of the flags. So FLAGS_AT_RET did not hold
+      there (RS1_swapped_cmp_to_ret). With FLAGS_AT_RET a ret now reads them there too. Cost: one,
+      MenuUpdateCardWarning (0x524ea0: `cmp ecx, [eax + 0x3c]; je` against `cmp [eax + 0x3c], ecx`, the
+      fall-through a ret; dfequiv does not prove it either, as the flags read at the ret differ), so 6516. That is
+      for the maintainer: FLAGS_AT_RET's cost was taken as none.
+    - **FL: flags across a call, aligned with dfequiv** (aud6b's point 3). relocsafe took a call to write EFLAGS
+      whole, and no callee to read the flags it is given, for every flag, while dfequiv's FLAGS_CALL assumes that
+      for AF only. So FLAGS_AT_RET did not hold through `call G; ret` with G keeping the flags
+      (AUD6_ret_flags_through_call). Now callee_flags reads both from the callee's code, with dfequiv's table. Cost:
+      none on top of FR (6516, the three lists FR's: both rules only reject more, and MenuUpdateCardWarning is
+      rejected with `RELOCSAFE_NO_FLAGS_CALL=1` too), so FLAGS_CALL is on.
+    - **NEVER_ENDS** (dfequiv.py). `mov` and `set*` were allowed by mnemonic, so a segment load, a cr or dr move and
+      setssbsy were shown to return (R_aud6_*). Now `mov` with a segment destination or a cr/dr operand is refused,
+      and `set*` is allowed for the setcc suffixes only. No count effect.
+    - **CY: callee facts the same in any order** (mg1's point 1). Before, walking every report function in ascending
+      against descending order from empty caches (asking finfo, callee_live_in, callee_must_write and callee_flags of
+      each) gave other facts for 13 of the original's functions and 14 of ours. Among them are mg1's five and two
+      preserved sets. The others are callee_live_in's and callee_must_write's, through their own placeholders and
+      their cut at three levels (NuConfigReadToken, NuPSFileRead, fread, `_Xran`, `_Xlen`, `__convertcp`, ...),
+      which relocsafe's call_effects reads. Now scc finds each function's cycle of the call graph, and finfo and
+      callee_flags walk a member with every call into its own cycle taken as unknown. finfo has no depth cut, and the
+      other two are memoised by depth. After: no function differs in either exe, and no walk met a placeholder (60
+      functions on a cycle in each exe; RS1_cycle_order is the case). The memo by depth made relocsafe slower
+      (`relocsafe.py --all` 461 s against 299 s on a loaded machine), as the walks disassembled every instruction
+      each time; they now share image_insn's decoding and cache capstone's facts (insn_fact): 223 s, the output
+      identical. Cost: none (6516, the three lists FL's). `RELOCSAFE_ORDER_DEPENDENT=1` gives the rule before.
+      A cut at the cycle in place of the depth cut instead (memo by function) took 317 s and lost
+      BossRoomStuff::LoadTempStuff (0x431cd0: a callee's liveness through its cycle less precise), so it was not
+      taken.
+    - **Docs** (decision 156). The saved-slot cases and rule O rest on C's object model for frames; for O, no code
+      reaches an argument from the aligned region by indexing across the unknown gap. POP_INFERRED and ret0 rest on
+      the written "a function returns through its own return address, with esp at its entry value": aud6b's
+      X_ret_copy, `push dword ptr [esp]; call ecx; ret` with a cdecl callee, is excluded by it.
+  - **Checks (unit rs1):** relocsafe_test.py 202/202 (two cases showing an assumption; each new positive case fails
+    on the commit before its rule, or with its switch off: `RELOCSAFE_NO_FLAGS_CALL=1` three expected failures,
+    `RELOCSAFE_ORDER_DEPENDENT=1` and `RELOCSAFE_ESCAPE_ABOVE=1` one each); dfequiv_audit_test.py 149/149 (one case
+    showing an assumption), `--no-callee-saved` 142/150 (eight expected failures), `--mutants` 70/70;
+    dfequiv_nocap_test.py 179/181 (two expected failures), `--mutants` 85/85. The selftests `--help` lists against
+    mg1's outputs: all exit 0, sixteen identical; `--exact-aligned` differs in one line,
+    ShaderCompilerParser::ProcessDirective (one of the five whose facts depended on the order), still UNPROVEN, its
+    callee-saved registers now call results of its callees in its cycle; `--selftest-lincross` (1952 s) is
+    identical to mg1's ("FAILED: 4", as there). `tools/gate.py --same-exe
+    --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39); tools/linkcheck.py and
+    `tools/scan64.py --check` pass.
+  - **Unit aud7a (2026-12-30): unit fx5's round audited.** Unit aud7a audited fx5's NOCAP and OWN_ESP fixes
+    (worker/aud7a, f8737498), adding cases only: ten counterexamples PROVEN whose two sides differ concretely
+    (AUD7A_OPEN in tools/dfequiv_nocap_test.py: fxrstor's and the x87 data pointer's launders, a partial store, a cell
+    a caller allocated and left, sp's low bits, the TIB's address loaded before the SEH record, two of a callee's dead
+    frame, the /GS cookie read back), two boundaries (AUD7A_ASSUMED: the TIB reached through another address than
+    fs:[0x18], the stack's base from fs:[4]), seven pins of checks the harness had missed (AUD7A_PINS), and points:
+    the kernel in a callee, "a frame address is never 0" for in-frame offsets only, the difference rule after `and
+    esp`, checks without a case (OE_CHAIN's two stores one at a time, tib_store's displacement, popfd's dead drop).
+  - **Unit fx6 (2026-12-30): aud7a's holes closed, its boundaries checked** (the maintainer's decision of 2026-12-30
+    to iterate until an audit is clean; rs1's round merged first, 6516). Each fix closes its family: the neighbours
+    are cases too, each PROVEN on worker/aud7a or a pin failing with its check taken out (FX6_FIXED; the commits of
+    group 1 fail one by one without their fix). Group 1: the true extent of a read (OE_READ_SIZE; N_frstor_launder); a
+    store of fewer than 4 bytes keeps the rest of its cell (N_stosb_partial); the hole, a caller's allocated and
+    unwritten cells above its callee's entry esp, given down and read by loads, joins and string reads (N_hole_join,
+    N_hole_string_move, N_hole_scan); every part of esp an address part in F4, a 16-bit push or pop refused (N_push16:
+    `push word` taken as 4 bytes, a hole in the function proved itself); the x87 data pointer followed, its store
+    refused while it may hold an address (N_fdp_from_caller, N_fdp_after_call, N_fdp_after_clear); the kernel, the
+    traps and the I/O and privileged instructions refused in a callee (N_kernel_esp). Group 2: DEAD_STALE, an address
+    a callee given nothing leaves in its dead frame taints the cells below its caller's esp and makes the call an
+    escape point (N_cookie_dead too); COOKIE_FLOW, the /GS prologue's xor a function of esp; OE_TIBP, the TIB's linear
+    address followed as a value through flat loads and stores, calls, joins and a callee's results (N_teb_from_callee,
+    N_teb_given_down, N_teb_store, N_teb_join), fx5's refusal of a read of a TIB cell not stored gone with it;
+    OE_FRAME0, "never 0" for an address inside a frame only, in _oe_flow and NONNULL (an aligned base's from esp at
+    the call up, as LevelManager::FindFinalBossPositions needs; N_never0_out_of_frame, N_never0_cmp_out_of_frame,
+    N_nonnull_out_of_frame, N_nonnull_aligned_out_of_frame), `test r, r`'s clause, dead before, live. Checked and
+    left: the difference rule after `and esp` (no OE_ADD made from esp at an unknown depth reaches it: F4, the stack
+    prover; N_diff_aligned refused). Removed: popfd's dead DF drop. Decision 157 (the ABI's DF clear at every call and
+    ret, accepted) is written into dfequiv.py's lists; ARGREADS's premise is relocsafe's written assumption.
+    TIB_STRICT (AUD7A_ASSUMED's sound check: N_teb_const_seh and N_teb_stack_base pass with it) is on, measured free
+    (`--no-tib-strict` or DFEQUIV_NO_TIB_STRICT=1 turn it off; the others have `--no-dead-stale`, `--no-cookie-flow`
+    and `--no-frame0`, in dfequiv.py and the harness). New pins: N_seh_left_proved (fx5's check of the fs: cells at a
+    callee's ret), N_teb_store_half and N_teb_store_mixed; N_xlat_frame's callee clears its cell, as DEAD_STALE
+    refused it too. Measured with `progress.py --no-write --list`: 6516 of 6808 after the merge (rs1's own number),
+    after group 1 and on the final build, with TIB_STRICT on and off, the lists, .relocsafe and .fragments identical,
+    nothing lost or gained (a first cut of OE_FRAME0 lost LevelManager::FindFinalBossPositions; NONNULL's in-frame
+    test takes the aligned base since, and it is counted again).
+  - **Checks (unit fx6):** tools/dfequiv_nocap_test.py 330/351, 21 expected failures, exit 0 in the default and every
+    `--no-*` mode (17 runs), `--mutants` 101/101; unit aud7a's text mutants and unit fx6's (each check taken out
+    alone, run with `python3 -B` and no `__pycache__`, so no stale .pyc): all caught but rd()'s model of a part of esp
+    (not reached: F4 refuses such a use first), OE_FRAME0's upper bound on an aligned base (an offset past it is 0
+    only on a stack above 2 GB) and, as unit aud7a found, _NC_ACTIVE (a refusal only) and oe_regs' mul/div (capstone
+    lists them); the TIB checks TIB_STRICT refuses before are caught with `--no-tib-strict`.
+    tools/dfequiv_audit_test.py 149/149 (`--mutants` 70/70), tools/relocsafe_test.py 202/202. The selftests
+    `dfequiv.py --help` lists: all exit 0 and identical to rs1's outputs; `--selftest-lincross` (2189 s) identical to
+    rs1's ("FAILED: 4", as there). `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the
+    same, the 64-bit count 39); tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **Unit rs2 (2026-12-30): unit aud8b's audit of round 10, its holes closed.** Unit aud8b audited rs1's round 10
+    and the flags rules before it, adding tests only (A8B_* in relocsafe_test.py, CS_a8b_* in dfequiv_audit_test.py,
+    expected failures marking the holes). Each fix is its own commit; each case and its family (RS2_*, CS_rs2_*)
+    passes, and fails on the commit before its fix (or with its switch); the argument is in relocsafe.py's "Round
+    10's audit" under the name given. Measured with `progress.py --no-write --list` on aud8b's tree (6516, rs1's
+    three lists) and after each fix:
+    - **EBM: one escape rule.** EB made the instruction walk's escape reach the whole frame, but _frame_merge kept
+      its own escape at the offset, so a pointer from a join indexed back went unseen (A8B_merge_escape_below). Every
+      place now escapes through _escaped. Cost: none (6516, the three lists unchanged).
+    - **XE: registers read without the walk following them.** The walk took `xchg eax, esp` for a copy, so the old
+      esp in eax escaped nowhere (A8B_xchg_esp, A8B_xchg_esp_nested; dfequiv's CS_a8b_xchg_esp_nested through
+      CALLEE_SAVED, closed with it on). An xchg naming esp is no copy now. The family: a frame address in a register
+      an instruction reads without naming it (cdq, xlatb, sahf, cmpxchg's accumulator, a rep prefix's or jecxz's
+      ecx, cpuid, cmpxchg8b's four, its memory operand's base among them) escapes, and so does one left in a register
+      at a ret at or above the entry esp, a pointer into the caller's frame (`mov eax, esp; ret`). xadd, cmpxchg with
+      esp, bswap and xchg with memory were already caught (pinned by RS2_xe_*). The direct-store rule is unchanged
+      (decision 156, read narrowly). Cost: none (6516, the three lists unchanged; neither exe has a cmpxchg8b).
+    - **SUB16: a part of a framed register.** `mov dx, sp` was a copy of nothing (A8B_sub16_sp). A register is now
+      framed by any of its names, and reading a part of one (a mov, a lea, a store of it) escapes the whole frame.
+      Cost: none (6516, the three lists unchanged). SUB16 and XE now catch rs1's cases for H1's partial write,
+      derived write and `loop` first, so those rules got pins of their own (CS_rs2_partial_write_lahf,
+      CS_rs2_derived_write_mul_mem, CS_rs2_string_lods).
+    - **FB: one definition of a flags read and kill.** flags_dead_after_jcc counted no barrier as a read (`lock adc`
+      after a verified compare swap reads the other compare's CF: A8B_flags_lock_adc), and `into`, which reads OF
+      and hands its handler every flag, counted for nothing (A8B_flags_into); flags_dead_after, FLAGS_AT_RET's
+      checks, callee_flags and flags_read_after_call each had a table of their own. Now insn_status is the one
+      definition, flag by flag: dfequiv's ins_flags, a call's callee_flags, a ret's FLAGS_AT_RET, and every flag
+      for a trap (into, int3, hlt, ud2), an unknown flow or a table entry. flags_dead_from is the one walk, in which a
+      partial writer kills only what it defines and a jump's target is followed (RS2_fb_* and RS2_fl_callee_int3: a
+      daa reordered, a lock adc after a call, an int3 in a callee, an into's trap, a flags-dead sequence ending in a
+      jcc). Cost: none (6516, the three lists unchanged).
+    - **FA: strict flags** (`FLAGS_STRICT`; `RELOCSAFE_FLAGS_LAX=1` gives the rule before). status_written took a
+      flag the manuals leave undefined for written ("compiled code never reads one"), an assumption the maintainer
+      never accepted, so `lahf` or `pushfd` after a test, and, or or xor read an AF that differs between the sides
+      after a verified swap or two flag writers exchanged (A8B_flags_af_*). Now an instruction defines only what
+      ins_flags says (AF and each other undefined flag apart: the shifts' OF and AF, mul's and imul's SF, ZF, AF and
+      PF, bsf's and bsr's), and where a check lets the sides compute a flag otherwise it must be dead: the flags a
+      commutative operation leaves undefined after its operands exchanged (verify_pattern's mov-op swap, line_sem's
+      commutative pair), and AF after x87_block_same's `test ah, M` (RS2_fa_*: safe before). Cost: none (6516, the
+      three lists unchanged), so FLAGS_STRICT is on.
+    - **Test hygiene.** The cases FLAGS_AT_RET decides are expected failures with `RELOCSAFE_NO_FLAGS_RET=1`
+      (FL_ret_writers_swapped, AUD6_ret_flags_through_call, RS1_swapped_cmp_to_ret failed there, unmarked). Mutant
+      runs delete `__pycache__` and run `python3 -B` (a same-size mutant written within a second ran a stale .pyc).
+    - **Mutants.** 46 of rounds 10 and 12 (aud8b's ported to the new code, and new ones for each fix), each run on
+      relocsafe_test.py and dfequiv_audit_test.py: all caught but four, each harmless: rs1's `loop` rule, which
+      the implicit-read rule now precedes (it adds only "every argument" for a local's address counted down); two
+      stricter probes (a base read taken for a value, leave's ebp); and a part read escaping at its offset instead of
+      the whole frame, which differs only in the arguments reached. aud8b's own 30 on the new code: the ones whose
+      code rs2 replaced are ported; the rest as aud8b found them (8, 9, 12, 13, 20, 21, 25 and 27 uncaught, harmless).
+  - **Checks (unit rs2):** relocsafe_test.py 254/254 (two cases showing an assumption; each new positive case fails
+    on the commit before its rule, or with its switch: `RELOCSAFE_FLAGS_LAX=1` eight expected failures,
+    `RELOCSAFE_NO_FLAGS_RET=1` six, `RELOCSAFE_NO_FLAGS_CALL=1` seven, `RELOCSAFE_ESCAPE_ABOVE=1` and
+    `RELOCSAFE_ORDER_DEPENDENT=1` two each); dfequiv_audit_test.py 151/151 (one case showing an assumption;
+    CS_a8b_xchg_esp_nested passes), `--no-callee-saved` 143/152 (nine expected failures), `--mutants` 70/70;
+    dfequiv_nocap_test.py 179/181 (two expected failures), `--mutants` 85/85. The selftests `--help` lists against
+    rs1's outputs: all exit 0, every output identical, `--selftest-lincross` (1951 s) too ("FAILED: 4", as there).
+    No table of tools/dfequiv.py was edited (relocsafe.py imports its ins_flags and FL_UNDEF). `tools/gate.py
+    --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39);
+    tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **Unit aud9b (2026-12-30): unit rs2's fixes audited.** Unit aud9b audited rs2's fixes and the loop rule, adding
+    tests only: six expected failures in relocsafe_test.py (AUD9B_bcd_daa_reorder, AUD9B_bcd_daa_renamed,
+    AUD9B_bcd_aam_walk, AUD9B_bcd_aam_live_in: capstone gives daa, das, aaa, aas, aam and aad no register, so
+    decode() had them touch none; AUD9B_bound_kept: bound's register taken for written; AUD9B_zero_xor_af: a paired
+    zero idiom's AF), a pin for rs1's loop rule (AUD9B_loop_pop_pin: its pop is needed, its escape redundant), a
+    probe of the aam hole through dfequiv's CALLEE_SAVED (by hand), and a list of members never tested (arpl, lar,
+    lsl, lzcnt, adox, rdpmc, the segment loads, insb and outsb, popcnt's phantom pop, `[si]`), the x87 swap's
+    condition codes and XE's ret rule as resting on unenforced assumptions.
+  - **Unit rs3 (2026-12-31): aud9b's holes closed, the family by construction.** Each fix is its own commit, each case
+    fails on the commit before it; relocsafe.py's docstring, "Unit rs2's fixes' audit", has the argument. IT:
+    decode() accepts only an instruction on one table (TABLE_ROWS), written from the SDM for every instruction either
+    image uses (a linear sweep of both .text sections, and every instruction the checks and the frame walks decode:
+    about a million), with each operand's access, the implicit registers by part, the implicit memory, flags, DF,
+    x87 resources, flow and the prefixes it accepts; any other instruction, form or prefix is a barrier of unknown
+    flow. Every disagreement with capstone's lists the sweep found is a test (U_table_capstone), the off-table
+    instructions another (U_table_off), and the table's flags agree with dfequiv's ins_flags over the opcode maps
+    (U_table_flags); aud9b's untested members are cases (RS3_arpl_kept, RS3_lar_kept, RS3_lsl_kept, RS3_lzcnt_kept,
+    RS3_adox_reads, RS3_rdpmc_writes, RS3_lfs_segment, RS3_si_alias), and its dfequiv probe is
+    dfequiv_audit_test.py's CS_rs3_aam_walk (an Emu step for aam). Off the table in the images is only data
+    between functions. The table's frame walk first lost five counted functions (6511): leave's ebp write forgot
+    the ebp the walk had restored (fixed: RS3_leave_keeps_ebp_control). ZI: a paired zero idiom needs AF dead after
+    it (FLAGS_STRICT). XS: the x87 operand swap needs C0, C2 and C3 dead after it. DL (DEAD_LEFT): an address of a
+    callee's dead frame (below esp after its ret: its own frame, its return address, the arguments a `ret N` pops)
+    in a register at its ret is checked, not assumed (RS3_dead_left_passed, RS3_dead_left_callee_reads,
+    RS3_dead_left_join, RS3_dead_left_ret_push, RS3_dead_left_wild): 29 of 14361 frame walks now fail on a read of
+    one (in a first form, which took a call's every register for read, it cost four counted functions; one that
+    took only addresses below the callee's entry esp for dead let RS3_dead_left_ret_push through). One a callee
+    stores in memory, its argument cell too, still rests on C's object model (RS3_dead_left_arg_cell, ASSUMES). It
+    costs dfequiv's `--exact-aligned` 11 of its 206 proofs (none counted): each calls `__security_check_cookie`,
+    whose failure path calls `__SEH_prolog`, which returns with esp lowered and eax at a record in its caller's live
+    frame; with esp after that ret unknown the rule takes it for dead. With every fix: 6516 of 6808, the counted,
+    relocsafe and fragment lists identical to 2028f003's, no function gained. Kept as aud9b found it: rs1's loop
+    rule (its pop needed, its escape redundant).
+  - **Checks (unit rs3):** relocsafe_test.py 296/296 (3 cases showing an assumption), no FAIL or XPASS with any
+    switch (RELOCSAFE_FLAGS_LAX 11 expected failures, RELOCSAFE_NO_FLAGS_RET 6, RELOCSAFE_NO_FLAGS_CALL 7,
+    RELOCSAFE_ESCAPE_ABOVE 2, RELOCSAFE_ORDER_DEPENDENT 2, RELOCSAFE_NO_DEAD_LEFT 5);
+    dfequiv_audit_test.py 153/153, `--no-callee-saved` 144/154 (10 expected failures), `--mutants` 70/70;
+    dfequiv_nocap_test.py 330/351 (21 expected failures, its output as at 2028f003), `--mutants` 101/101. Mutants: unit
+    aud9b's 29 and unit rs2's 46 (run before the threshold fix) caught as before, except those whose rule the table
+    makes redundant (into and the traps off the table, the BCD instructions' registers on it, a lea into a part off
+    it); unit rs3's 20 caught but three (one side's AF; leave's ebp never written; argument cells never marked,
+    which only a function that popped its return address could need). The selftests `dfequiv.py --help` lists print what they printed after
+    unit rs2, except `--exact-aligned` and `--selftest-dforder`'s collision count (DEAD_LEFT, above);
+    `--selftest-lincross` was stopped after 30 minutes when the disk ran low, unfinished. `tools/gate.py --same-exe
+    --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39); linkcheck and
+    `scan64.py --check` pass.
+  - **Unit aud11b (2026-12-31): unit rs3's fixes audited.** Unit aud11b audited rs3's table and DEAD_LEFT, adding
+    tests only: eight expected failures in relocsafe_test.py, each with a control. The function checked's own escape
+    analysis (Side._frame_escapes) still read the text: pushal stores esp unnamed (AUD11B_pushal_escape), `mov ax, sp`
+    names a part of it (AUD11B_sp_part_escape). DEAD_LEFT's threshold at a wild exit missed the callee's return
+    address slot (AUD11B_dead_left_wild_ret_slot); a direct callee whose own walk fails left no mark
+    (AUD11B_dead_left_failed_walk), nor one whose walk fails on DEAD_LEFT's own read of its callee's mark
+    (AUD11B_dead_left_two_levels); a frame address the walk drops on a derived write marked nothing
+    (AUD11B_dead_left_derived). x87_block_same kept C0, C2 and C3 through fld and fstp, which the SDM leaves
+    undefined (AUD11B_x87_undef_cc), and X87.step did not model fsin's C2 (AUD11B_x87_fsin_c2). Pins:
+    AUD11B_xe_ret_rule_pin (unit rs2's ret rule) and AUD11B_dead_left_arg_push (DEAD_LEFT's argument cells).
+  - **Unit rs4 (2026-12-31): aud11b's holes closed, each with its family.** relocsafe.py's docstring, "Unit rs3's
+    fixes' audit", has the argument; each case fails on the commit before its fix.
+    - **TE: the text readers on the table.** Side._frame_escapes reads decode()'s operands now (each explicit
+      operand's register or address registers and its access, the implicit registers, and whether an implicit esp is
+      read as a value, as pushal's is), so a part of a frame register read, pushal, and an instruction off the table
+      (RS4_enter_escape) escape. Every other reader of capstone's operands or of operand text that decides what an
+      instruction reads or writes moved to the table too (a call's operand registers, a destination register, an
+      x87 load's address registers, a restoring pop); what stays on the text matches one exact form (frame_walk's
+      esp arithmetic, a cleanup `add esp, n`, a ret's count, a derived `lea`, the two sides' text pairing), and a
+      form it does not match takes the conservative path. Cost: none (6516, the three lists unchanged).
+    - **DF: DEAD_LEFT's family.** The wild threshold is the caller's esp after the call (FrameInfo.dead_wild, by the
+      callee's pop or the caller's inferred esp; where neither is known, a last strict pass takes the address for
+      dead: AUD11B_dead_left_wild_ret_slot, RS4_dead_left_pending_strict). A use of a mark fails the walk only where
+      it may reach memory (an access through it at any offset, a store or push of it, esp loaded from it, a barrier,
+      a callee that may read it); a value read does not, so a callee that tests its callee's mark passes it on
+      (AUD11B_dead_left_two_levels, RS4_dead_left_stored). A frame address the walk drops through arithmetic or at a
+      join is FD, a frame address of unknown offset, and a callee's mark carried through arithmetic stays one; a ret
+      marks both (AUD11B_dead_left_derived, RS4_dead_left_join_fd). A side whose own walk fails is rejected for a
+      callee's mark only where the register may be read before a whole write after the call (mark_used_after:
+      RS4_dead_left_failed_side_used; RS4_dead_left_failed_side_unused safe, rejected before). Three parts cost
+      counted functions and are off, for the maintainer: a callee whose own walk fails, taken to leave a mark in
+      every register it may write where its code reads esp as a value (`RELOCSAFE_DEAD_FAILED=1`; F3's precise form:
+      AUD11B_dead_left_failed_walk is an expected failure without it): 58 counted functions (6458), all through a
+      cascade: each failed callee met fails on DEAD_LEFT's own read of a mark, its scan takes every register it
+      writes for marked, its restored esi, edi, ebx and ebp too (a failed walk shows none kept), and its caller's
+      next use of one fails that caller's walk in turn; a mark or frame address in a register a callee neither
+      preserves nor must write, kept after the call (`RELOCSAFE_DEAD_KEPT=1`, RS4_dead_left_call_fd): 21 counted
+      functions (6495): callee_must_write knows only what a callee writes whole after its last pop, so a mark stays
+      in ecx or edx across most calls, and a later callee whose live-in holds the register fails the walk, whose
+      callers then lose its kept registers (MapRoomStuff::Initialise through sprintf, whose _output fails so); an
+      indirect callee's eax, ecx and edx and a cycle member's registers (`RELOCSAFE_DEAD_UNREAD=1`,
+      RS4_dead_unread_indirect, ASSUMES without it): 23 counted functions (6493): after an indirect call ecx and edx
+      are marked, and a later direct callee whose live-in holds one (callee_live_in counts a push that saves it, and
+      an indirect call inside, for reads) fails the walk; all three on, 84 (6432). An address a callee stores in
+      memory, its argument cells by a `mov` too, rests on C's object model (decision 156): ASSUMES
+      (RS3_dead_left_arg_cell). The docstring's claim "a direct callee outside a cycle" is corrected to what holds.
+    - **XC: the x87 condition codes, strictly.** Each x87 row of the table has its effect on C0..C3 from the SDM:
+      a compare's (fcom and the rest, ftst, fxam: from the operands compared), kept (fcomi and fucomi write EFLAGS),
+      or else a function of the instruction, its operands and the word before (X87.step), which covers both what the
+      SDM leaves undefined (fld, fmul, fstp and most others) and what it defines from the operands (fsin's C2,
+      fprem's quotient bits). fnstsw, fnstcw, fldcw and fnop leave them undefined too,
+      so they write the status word (RS4_x87_fnstcw_undef). AUD11B_x87_undef_cc and AUD11B_x87_fsin_c2 pass,
+      T_fnstsw_cc is rejected now, and MSVC's `fcomp; fld; fnstsw ax; test ah, 1` (55 in each image) is the same
+      computation on both sides (RS4_x87_msvc_idiom, safe). It first cost MeshGeom::RayCast (6515): an x87 block
+      ending in the function's last ret looked for a reader past the end; a block ending in a ret or a call needs
+      none, as the condition codes do not live past either (RS4_x87_block_ret). Cost: none.
+    - **Tooling.** rmut9.py's mutants 2 and 13 got anchors that match; every mutant runner counts a run with no
+      output as BROKEN, not as a mutant no test catches.
+    With every fix on (the three DF parts above off): 6516 of 6808, the counted and fragment lists identical
+    to the base's (c34b15e0), the relocsafe list too but for one reason: GetManifoldTerrainBox, rejected on both, now by
+    DEAD_LEFT first. No function gained.
+  - **Checks (unit rs4):** relocsafe_test.py 323/325 (two expected failures, the cases of the two DF parts that are
+    off: AUD11B_dead_left_failed_walk, RS4_dead_left_call_fd; four cases showing an assumption), no FAIL or XPASS
+    with any switch (RELOCSAFE_FLAGS_LAX 13 expected failures, RELOCSAFE_NO_FLAGS_RET 8, RELOCSAFE_NO_FLAGS_CALL 9,
+    RELOCSAFE_ESCAPE_ABOVE 4, RELOCSAFE_ORDER_DEPENDENT 4, RELOCSAFE_NO_DEAD_LEFT 18, RELOCSAFE_DEAD_FAILED 1,
+    RELOCSAFE_DEAD_KEPT 1, RELOCSAFE_DEAD_UNREAD 2 of 326); each new case fails on the code before its fix.
+    dfequiv_audit_test.py 153/153, `--no-callee-saved` 144/154, `--mutants` 70/70; dfequiv_nocap_test.py 330/351,
+    `--mutants` 101/101: each output as unit rs3's. Mutants: unit rs4's 22 caught but one, equivalent (pushal's
+    implicit ebp: it reads esp as a value too); unit rs3's 20 caught but two, as rs3 found (one side's AF; leave's
+    ebp), its five DL mutants ported to the new code; rmut9's 29 caught but seven, its 2 and 13 now caught (their
+    anchors fixed); aud11b's 6 caught but two, as aud11b found; unit rs2's 46 as before, but two of the XE ret rule
+    ("only above 0", "at or above +4"), equivalent while DEAD_LEFT is on (an address of the return address's slot
+    left at a ret is dead after it, so dead_left takes it). The selftests `dfequiv.py --help` lists but lincross
+    print what they printed after unit rs3, except `--exact-aligned`: 194 of its 315, 195 before
+    (LevelManager::ProcessPuzzles: in ours, LevelManager::PuzzleSegmentWaitingToStart's walk fails now, as an FD
+    mark a callee leaves in edx goes to a callee whose live-in holds edx, so dfequiv's CALLEE_SAVED takes nothing
+    kept from it; an exact function). `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data
+    the same, the 64-bit count 39); linkcheck and `scan64.py --check` pass.
+  - **Unit rs5 (2026-12-31): DEAD_LEFT's three parts on (decision 161).** The maintainer decided to pay their cost:
+    DEAD_FAILED, DEAD_KEPT and DEAD_UNREAD are on by default, each with a switch that turns it off for comparisons
+    (`RELOCSAFE_NO_DEAD_FAILED=1`, `RELOCSAFE_NO_DEAD_KEPT=1`, `RELOCSAFE_NO_DEAD_UNREAD=1`; the old switches that
+    turned them on change nothing now). Their cases pass by default (AUD11B_dead_left_failed_walk,
+    RS4_dead_left_call_fd, RS4_dead_unread_indirect, which showed an assumption before and is an expected failure
+    under its off switch now) and are expected failures only under their switch. 6432 of 6808: the counted,
+    relocsafe and fragment lists identical to rs4's measurement with the three on (84 functions fewer than 6516).
+    Precise rules won back, each sound with no new assumption and its own switch (relocsafe.py "Unit rs5's precise
+    rules"):
+    - **LF: a failed callee's marks by a lenient walk** (`RELOCSAFE_NO_LENIENT_FAILED=1` for rs4's scan alone). Where
+      a callee's walk failed on a use of a mark, it is walked again past a load through a mark (what it loads taken
+      for a mark), any other use ending the walk with no answer unless it lies on a path that reaches no ret, which
+      then ends there; the registers that may hold a mark or a dead-frame address at a ret are its answer, so a
+      restored esi, edi, ebx or ebp is no mark. __security_check_cookie's failure path never returns (`call
+      [ExitProcess]; int3`), so the cookie check leaves nothing (rs4's scan: every register, after every /GS
+      function's call of it). 6435 (+3): EdTerrShadow, SplineEditor::SmoothKnot and KdTerrain::SphereCast, each
+      checked by hand (the same code but for commutative x87 operands or an address's base and index exchanged).
+    - **PK: what a callee overwrites, from its own walk** (`RELOCSAFE_NO_PRECISE_KEPT=1` for callee_must_write).
+      DEAD_KEPT took a register out of what a callee must write at any pop, so a cleanup `pop ecx` after a call kept a
+      caller's mark in ecx; now a pop takes it out only where the callee's walk shows it a restore. 6435 (+0): no
+      function's verdict or reason changes (each it frees fails for another reason first).
+    - **CD: a callee's result derived from a frame address it was given** (decision 163; `RELOCSAFE_NO_CALLEE_DERIVED=1`
+      for comparisons). The walk dropped every register a callee does not preserve, so a callee handing back the frame
+      address it was given (`return out;`) left an unmarked dead-frame address at its caller's ret
+      (RS5_dead_left_callee_result; through memory, RS5_dead_left_callee_loaded). Now after a call given a frame
+      address (in a register its callee may read, in its stack arguments, or any escaped before) every register the
+      callee does not preserve holds FD. Its precise form, CL (`RELOCSAFE_NO_DERIVED_LENIENT=1`): a failed callee
+      keeps the registers its lenient walk shows preserved (__security_check_cookie, given ecx at every /GS exit,
+      preserves all on its returning path). 6432 (-3): EdTerrShadow, SplineEditor::SmoothKnot and
+      KdTerrain::SphereCast, LF's three, through 0x59b8e0 (a cross product returns its out vector, on 0x59b8e0's
+      frame, in eax; a later normalize after the escape) and 0x59c900, which stores ax while eax's upper half holds
+      the mark; CL wins none of them.
+    - **LV: a mark's check at a call by mark_live_in** (rule C; `RELOCSAFE_NO_PRECISE_LIVE=1` for callee_live_in),
+      with decision 164's assumption that an import reads no register (`RELOCSAFE_NO_IMPORT_ASSUME=1` off). The check
+      took callee_live_in, which reads every register past three levels and at a call back into a function it is
+      computing; mark_live_in has no depth cut, solves a cycle of the call graph as a least fixpoint, and takes an
+      import call (or a thunk's jump through the import table) for reading nothing. It is a subset of callee_live_in
+      for every counted function (smaller for 251, edx for 176). 6432 (+0): only one rejected function's first reason
+      changes; the functions DEAD_UNREAD costs still meet a callee that reads the register for another reason (a
+      virtual call inside it, which reads ecx and edx by the convention; a failed walk's push of a saved register).
+    - **PM: a mark per register part** (`RELOCSAFE_NO_PART_MARKS=1` for a mark per register). A register holding a
+      callee's mark was marked whole, so after `mov ax, word ptr [esp + 0x14]` the mark left in eax's upper half made
+      `mov word ptr [esi + 0x1c], ax` a store of a mark, which failed 0x59c900's walk (CD's loss above). Now a partial
+      write of a value that holds no mark clears the parts it writes, and a store or a push reads a mark only where it
+      reads a marked part; every other use (a value read of a marked part, an address, a callee's read, a ret) takes
+      the whole register as before, and a join keeps the whole mark where the other path holds a frame address. 6433
+      (+1): EdTerrShadow, checked by hand again (the same code but for one fmul's operands exchanged). SmoothKnot and
+      SphereCast stay out: EdTerrShadow's call of NewShadow (0x521d70) is given its frame (ebp), and NewShadow
+      preserves no register in the walk (below it 0x521b50 aligns its frame, `and esp, -0x10` and a 0x1914-byte
+      __alloca_probe, and the walk proves none of its registers restored), so ebx and esi, which EdTerrShadow does not
+      save, come back FD, which SnapTerrainHeight (0x529a30) meets; SphereCast meets 0x59bb90's store of al with eax a
+      frame address of unknown offset from a callee given its frame. An experiment, LP, that gave a failed callee
+      everywhere in the walk the registers its lenient walk shows preserved (__security_check_cookie's, so each /GS
+      function's restores count) changed nothing: 6433, no reason changed.
+  - **Unit aud13b's audit of units rs4's and rs5's changes (2026-12-31): unsound.** Nine counterexamples, committed
+    as expected failures (AUD13B_*), each a pair the check called safe whose two sides differ when run (the audit's
+    emulator) or, for the two prefix cases, by the SDM: F1, a frame address loaded back from memory, which the walk
+    took for unknown, from a global (AUD13B_dead_left_self_loaded) or from its own pushed slot
+    (AUD13B_dead_left_slot_reload); F2, an address of its caller's frame a callee makes from its own esp (`lea eax,
+    [esp + 4]; ret`), which CD's "given" missed (AUD13B_dead_left_esp_given; through LF's lenient walk too,
+    AUD13B_dead_left_esp_given_lenient, so failed_dead_regs's "each an over-approximation" did not hold); F3, a dead
+    frame's contents read through a mark: a save push of ecx counted as a read of nothing while the caller of the
+    callee that left the mark loads the saved value through it (AUD13B_dead_content_renamed); F4, a mark copied into
+    xmm0 and back (AUD13B_dead_left_sse_mark); F5, a failed callee that pushes an address of a dead frame into its
+    argument cell, refused only for a walked one (AUD13B_dead_left_failed_arg_cell); F6, prefixes capstone's text
+    hides (`f3 f2 a5` and `f0 f2 a5` print as `a5`'s movsd) in a pair whose paired texts are all equal, which
+    check_texts never compared (AUD13B_hidden_rep_moved, AUD13B_hidden_lock_moved). It also found that reccmp's
+    exact compares text only (no counted function affected: a sweep of 760754 instructions found no prefix the
+    table refuses), and two notes (LENIENT_LOADS's push never reached; framed_reg, a text reader TE's list did not
+    name).
+  - **Unit rs6 (2026-12-31): aud13b's holes closed, their families by construction** (relocsafe.py "Unit rs4's and
+    rs5's fixes' audit"). Every part is on by default with a switch that turns it off; the nine cases pass, and are
+    expected failures only under their part's switch; each new rule has a pin that fails without it.
+    - **TD: one taint domain.** Every place a value lives is a cell of the frame walk: each general register's parts,
+      each tracked stack slot, one summary cell for all other memory (a frame address of unknown offset once one
+      escaped), the xmm registers (written whole or in part) and the x87 stack by position; what an instruction
+      writes takes the join of what it reads, by the table's read and write sets. A load takes the taint of what it
+      may read (F1: `RELOCSAFE_NO_TAINT_LOADS=1`), a copy through xmm (F4: `RELOCSAFE_NO_TAINT_SSE=1`) or the x87
+      stack (`RELOCSAFE_NO_TAINT_X87=1`) carries it, and a value that may hold a mark stored anywhere fails the walk.
+      A direct callee's reads and writes of the cells come from its code (callee_cell_reads, callee_cell_writes;
+      `RELOCSAFE_NO_CELL_READS=1`: every cell); a callee whose code is not known follows the calling convention for
+      the cells as for its general registers (CELL_CONVENTION, `RELOCSAFE_NO_CELL_CONVENTION=1`): it reads no xmm
+      or x87 register and leaves the x87 stack empty but for st0. The flags and the x87 status word are cells too,
+      off by default (`RELOCSAFE_TAINT_FLAGS=1`), for the maintainer's decision: they hold a comparison's outcome, as
+      a branch does, and the walk follows no value rebuilt from branches; on, `add esp, 4` marks the flags, every
+      ret leaves them, and a later reader of the flags (an indirect call, adc, sbb, setcc) fails: 21 counted
+      functions (22 lost, one won; 12 on a value rebuilt from the flags stored or used as an address, 5 on a callee
+      whose walk fails so and may leave one in its argument cells, 5 proven by dfequiv that lose a callee's facts).
+    - **F2: an address of its caller's frame made from its own esp** (`RELOCSAFE_NO_ESP_GIVEN=1`): a register
+      holding an sp value at or above the entry esp at a ret is the caller's own sp value after the call (or FD
+      where its offset is not one at every exit); the lenient walk's answer and rs4's scan count it.
+    - **F3: a dead frame's contents** (`RELOCSAFE_NO_MARK_READ_LIVE=1`): a function that may read through a mark
+      reads eax, ecx and edx at its entry; a side that may leave a mark its callers can read through counts its and
+      its callees' save pushes of eax, ecx and edx as reads (callee-saved registers keep the saved-slot exemption).
+    - **F5: a failed callee's argument cells** (`RELOCSAFE_NO_FAILED_CELLS=1`): refused as a walked one's are, by its
+      lenient walk where that succeeds, else where rs4's scan says it may leave a mark at all (its code not known
+      included). The lenient walk now goes on past a call that may leave one in its argument cells (taking what it
+      loads from those cells for a mark) and past a store or push of a mark (taking every later load from memory
+      but a tracked slot for a mark), until these walk-wide flags settle, so the question no longer climbs the call
+      graph from sprintf's helpers.
+    - **F6** (`RELOCSAFE_NO_HIDDEN_PREFIX=1`): each paired line's prefix bytes and table row are compared even where
+      the texts are equal; and the exact count's byte check above (unit rs6's bullet in the counting rules). No cost:
+      6433, the lists unchanged; all 6298 exact functions have the original's bytes.
+    - **Count: 6418 of 6808** (6433 before; 15 lost, none won; the relocsafe list's first reasons change for 90
+      functions rejected on both). Each part's switch alone, against 6418: x87's taint wins 6 back
+      (FPSPlayer::ProcessContextMovement, GenDebIndexSpheroid, KdTerrain::EllipseCast and BionicleCast,
+      CompoundGeom::GetInertiaTensor, MeshGeom::RayCast: a float an indirect callee, or a callee given a frame
+      address, may leave in st0, stored or passed on); F5's argument cells 5 (DownloadManager::DownloadManager,
+      GUIMaker::DrawText, eduicbRenderSel, eduicbRenderTexturePick, EdRenderControlText: callees whose own walks fail
+      where a mark reaches memory, the CRT's printf family below NuQFntPrintEx and SmartTextEx, and whose lenient
+      walks give up on a store through a mark, so rs4's scan answers); x87 and F5 together 11 (EllipseCast and
+      BionicleCast need either); x87 and loads together 10, the other four of the 15: EdTerrShadow,
+      instNuGCutCamSysUpdate, and ButtonWall::ProcessLinkUpWindow and CShopRoom::ProcessLinkUpWindow, proven by
+      dfequiv before, which lose CALLEE_SAVED's facts of their callee 0x4c92a0, whose walk fails with either on
+      (`mov ax, word ptr [ebx + 2]` after an escape loads a possible frame address into the half of eax that holds
+      no mark, which marks it whole by PM's rule; and a float result joined with the marks a callee given a frame
+      address leaves in the x87 positions). Loads alone, SSE, F2 and F3: none. CELL_READS (a direct callee's cells
+      from its code) wins 6 (Nidhiki_Summon, Sidorak_Hide, TerrainCharacter::SetRadius, SphereGeom::SphereCast,
+      CompoundGeom::UpdateMinMax, and one dfequiv proves), CELL_CONVENTION 4 (GUIWindow::OnActivate and
+      OnDeactivate, CompoundGeom::UpdateMinMax and GetMinMax: a virtual call after another, which left a mark in
+      every cell, reads none of them by the convention). Directions for more: a frame address of unknown offset kept
+      per register part (PM's whole mark above), and the x87 positions after a direct callee by its net depth and
+      its writes by position.
+    - **Checks (unit rs6):** relocsafe_test.py 395/396 (one expected failure, RS6_td_flags_carry, the flags being
+      off; four cases showing an assumption), no FAIL or XPASS under any of its 28 switches; each new case fails on
+      the code without its fix. dfequiv_audit_test.py 153/153, `--no-callee-saved` 144/154, `--mutants` 70/70;
+      dfequiv_nocap_test.py 330/351, `--mutants` 101/101: each output as unit rs5's. Mutants: unit rs6's 32, all
+      caught. The older runners' (rs5's 22, rs4's 22, rs3's 20, rmut9's 29, aud11b's 6, rs2's 46, aud13b's 17)
+      verdicts are as before but where rs6's code moved an anchor (ported: each caught as before, or not caught as
+      before) or TD makes the mutant equivalent: a load through a mark TD's loads mark too, a store of a mark TD's
+      store rule refuses too (each caught with TD's loads, SSE and x87 off), and three that TD's store rule (a value
+      derived from a frame address stored in memory is an escape, pushed one its slot's) covers with no switch to
+      turn it off (rs1's H1, `push esp` while esp is lost; cmpxchg8b's implicit reads, rs2's and rmut9's). The
+      selftests `dfequiv.py --help` lists but lincross print what they printed after unit rs5, except
+      `--exact-aligned`, 150 of its 315 (158 before: eight exact functions whose callees' walks fail now, so
+      CALLEE_SAVED takes nothing kept from them, "ebp is the frame pointer on one path only":
+      LevelManager::CollideWithContextMovement and CalcLevelProgress, KdTerrain::SphereCast, GetManifoldEllipseMesh,
+      GetManifoldSphereMesh, ConvexMesh::EllipseCast, MeshGeom::SphereCast and EllipseCast), and
+      `--selftest-preesc`, whose sample of exact functions dfequiv proves changes with them (its one unexpected
+      result the same as before). `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data
+      the same, the 64-bit count 39); linkcheck and `scan64.py --check` pass.
+  - **Unit rs7 (2026-12-31): aud14b's holes closed; decisions 166 and 167** (relocsafe.py "Unit rs6's fixes' audit").
+    The audit aud14b found three holes at the edges of TD's cells and two in the exact count's byte check; unit rs7
+    closed them, their family by construction, and carried out the maintainer's decisions 166 (the flags as cells, on)
+    and 167 (CELL_CONVENTION accepted). Every rule has a switch that turns it off and a pin that fails without it.
+    - **IC: cells by instruction, from one place.** What an instruction reads and writes among the cells, implicit
+      ones included, comes from insn_cells (its table row: the x87 code, the access codes, the flags masks), which
+      the walk, every scan (callee_cell_reads, callee_cell_writes, callee_dead_regs, mark_used_after) and the
+      convention take alike. The x87-state rows (fnsave, frstor, fnstenv, fldenv, fninit) read and write the x87
+      state as a block now, in the scans as in the walk, which models them instead of refusing them
+      (AUD14B_cells_fnsave_read); a register the stack no longer holds keeps its contents (stfree: a pop, ffree),
+      which fnsave stores and frstor and fldenv load back.
+    - **FP: the x87 data pointer is a cell** (fdp): every x87 memory operand leaves its address there, fnstenv and
+      fnsave store it, frstor and fldenv load it, fninit clears it (AUD14B_dead_left_fdp); a frame address there
+      escapes at a call that may read it, and rs4's scan takes where a function both leaves one there and may store
+      it. FIP, FCS and FOP hold code addresses and the opcode, the same on both sides up to relocations.
+    - **CC: the convention's caller half** (`RELOCSAFE_NO_CONVENTION_CALLER=1`): an indirect call empties st1..st7
+      only where no position holds a mark at the call (AUD14B_cells_convention_below). Free.
+    - **FD: the flags cells cleared where an instruction defines them** (`RELOCSAFE_NO_FLAGS_DEFINED=1`): the status
+      flags are two cells, flags (CF, PF, ZF, SF, OF) and af; an instruction that defines every flag of a cell (the
+      SDM's, as _insn_status gives it: a flag left undefined is not defined) writes it from what it reads alone (before,
+      every write joined the old taint, and the cell never cleared once marked). af is read by no callee (the stated
+      AF assumption of 2026-12-29, which the flags cell already used).
+    - **EF: the flags and the status word expose at a ret** (`RELOCSAFE_NO_EXPOSE_FLAGS=1`): unit rs6's F3 took a
+      mark there for one no caller reads through (a value rebuilt from their bits not followed, the assumption
+      decision 166 gave up); now they expose as any cell. A frame's own `add esp, n` leaves the flags FD at its ret,
+      so a renaming of eax, ecx or edx there is refused more often. Free: the same 6415, the counted list identical.
+      EF only adds reads, so it can only refuse more: relocsafe_test.py runs a case expected refused, and seven
+      controls of older rules EF would refuse, with it off for their own run (with it on, the earlier units' mutants
+      of the rules those cases show went uncaught); its pins are the controls' copies.
+    - **ZI** (`RELOCSAFE_NO_ZERO_CLEARS=1`): a zero idiom (`xor r, r`, `sub r, r`) clears a mark or a frame address.
+      It wins no counted function; it gives dfequiv one more callee's facts (AlternateFlashGuiWindows: `call [edx +
+      0x28]; xor eax, eax; test ecx, ecx; sete al; mov [esi], eax` stores 0 or 1, checked by hand), which proves one
+      more exact function in `--exact-aligned`.
+    - **CW: the control words and DF** are cells only with `RELOCSAFE_TAINT_CONTROL=1` (off; the Assumptions: every
+      fldcw, fldenv and frstor in both images loads a saved word or the runtime's constant; ldmxcsr and fxrstor are on
+      no row; DF is written by cld and std, constants, and popfd, a barrier the walk refuses).
+    - **EB: the byte check** (the counting rules' "Exact means the original's bytes"): code after a table, and
+      reccmp's placeholders checked to be one place. All 6298 exact functions pass.
+    - **KN: bytes against capstone's names** (after unit fx11's finding in dfequiv): relocsafe's table takes a row by
+      capstone's name, and capstone names a far call through memory (`ff /3`) `call` with a 4-byte operand, the near
+      form's: refused now (transfer_why). offsetmatch's R4-R6 walks (Aligned, callee_pop), which tools/progress.py
+      counts through offsetmatch.find, read capstone's names: offsetmatch.kind_why refuses a transfer whose bytes and
+      name disagree (`bnd jmp`, `repz ret`, the 16-bit and far forms). Free: find gives the same 104 functions.
+    - **Pins** for aud14b's two unpinned gaps (a frame address as an index, a string instruction through a frame
+      address): neither was accepted.
+    - **Count: 6415 of 6808** (6418 before: 3 lost, none won; the counted list a subset of the base's). The fixes
+      alone (IC, FP, CC, EB, KN, ZI, the pins: 6418, the counted list identical to the base's; the relocsafe list's first
+      reasons change for 22 functions rejected on both) cost nothing. Decision 166's flags cells cost 3 with FD:
+      Sidorak_Hide (`call ProcessTimer` reads the x87 status word, whose sticky exception bits a callee may have
+      marked: an x87 operation on a value that may be a mark marks them, and nothing clears them but fnclex and
+      fninit), CompoundGeom::UpdateMinMax (its second virtual call reads the flags, which the first may leave marked:
+      DEAD_UNREAD, FL_CALL) and BoxGeom::UpdateMinMax, proven by dfequiv before, which loses CALLEE_SAVED's facts of
+      Collider::SetMinMax (its walk fails on the status word at `call 0x5afd10`). Without FD
+      (`RELOCSAFE_NO_FLAGS_DEFINED=1`) the cost is 21, the list exactly unit rs6's flags-on list (6397): FD wins 18
+      back (19, less instNuGCutCamSysUpdate, which dfequiv proves only without it: not counted in the base either).
+      CW on (`RELOCSAFE_TAINT_CONTROL=1`) costs 3 more (6412: SphereGeom::SphereCast, CompoundGeom::GetMinMax,
+      TerrainCharacter::SetRadius): each follows an indirect call that may leave a mark in the control word
+      (DEAD_UNREAD), which every later x87 instruction reads; an assumption that such a callee leaves no mark in the
+      control words would make it free, which is not decision 167's. Directions for more: the status word split into its condition codes (written whole by a compare)
+      and its sticky bits, read by fnstsw only through the bits a `test ah, imm` keeps (bit-level taint), which would
+      win Sidorak_Hide and BoxGeom::UpdateMinMax back; CompoundGeom::UpdateMinMax only with an assumption that an
+      indirect callee reads no status flag (decision 167 covers the xmm and x87 registers only).
+    - **Checks.** relocsafe_test.py: 461/462, 1 XFAIL (RS6_cells_convention: its indirect callee's flags, read with
+      the flags cells on), 4 ASSUMES; no FAIL and no XPASS under any of the 35 switches. dfequiv_audit_test.py
+      (153/153; `--no-callee-saved` 144/154; `--mutants` 70/70) and dfequiv_nocap_test.py (330/351; `--mutants`
+      101/101) as unit rs6's. Every earlier mutant runner (rs5's, aud13b's, rs6's, aud14b's) catches what it caught;
+      the mutants whose anchors unit rs7's code moved were ported to the new code and are caught; aud14b's two
+      unpinned mutants are pinned (the index; the string instruction is equivalent with its pin); unit rs7's own
+      mutants are all caught. dfequiv's selftests as unit rs6's, except `--exact-aligned`: 148 of 315 exact functions
+      proven (150 before; with `RELOCSAFE_NO_TAINT_FLAGS=1` 151): ZI's callee facts win one, the flags cells' lose
+      three (callee walks that fail on the status word or the flags); exact functions count anyway. The gate
+      (`--same-exe --syntax64`) passes, exact 6298; linkcheck and `scan64.py --check` pass.
+  - **Unit rs8 (2026-12-31): decisions 168-171; offsetmatch's lines byte-checked; the audit aud15a's family**
+    (relocsafe.py "Unit rs7's decisions and the audit aud15a's family"). Every rule has a switch and a pin that fails
+    without it.
+    - **Decision 168, code not written while it runs:** `tools/progress.py` fails where an executable section of
+      either image is writable (above). **169:** an indirect callee reads no status flag at its entry; it wins
+      CompoundGeom::UpdateMinMax back (the swapped loads and adds of ecx and edx leave other flags before a direct
+      call, which passes them through on one path, and a virtual call after it; checked by hand), and it was
+      RS6_cells_convention's expected failure. **170:** the control words are cells (TAINT_CONTROL, on) and an
+      indirect callee leaves no mark in them: free (unit rs7's 6412 was without the convention); rs7's assumption
+      that they hold no frame address is gone. **171:** decision 167's x87 state is all of it.
+    - **Offsetmatch's byte check** (unit rs7's open point 5; the counting rules' "Offset-identical means the
+      original's bytes too"): all 104 functions pass.
+    - **The audit aud15a's family.** A far return, xbegin, a system call, int n and into have no row of relocsafe's
+      table: unknown flow, which every walk refuses (frame_walk and the lenient walk not ok; the scans every register
+      and cell; CallGraph.body none), now each by a case. Holes closed: check() of the function itself took a line of
+      unknown flow for one with no successor and no label, so a line moved across xbegin's fallback label passed
+      (UNKNOWN_ANY); jump_table's cap (4096 entries) and code_calls' (40000 instructions) answered from a cut walk;
+      the call graph's sites missed loop, jecxz, xbegin and the absolute far forms (ODD_SITES). offsetmatch's walks
+      read capstone's names each by itself, so xbegin and the system calls fell through: they take each kind from
+      om_kind now (refusing every transfer group's instruction it does not model); callee_pop answered from a walk
+      its cap cut; R6's depth took `push dword ptr [esp]; ret 4` (which pops nothing) for a pop of 4: it reads a
+      callee's pop only where no ret of it runs at a known depth other than 0 (callee_pop_balanced; past a call
+      through a pointer the depth is not known and `ret N` is taken under relocsafe's assumption for that case).
+      Measured on the way: requiring a known depth at every ret lost Action_PlayCutscene (R6), so it is not
+      required; 27 functions of the two images still differ from callee_pop's reading (_chkstk, the SEH and EH
+      prologs and epilogs, other CRT code, three aligned frames that save ebp again); the count does not change.
+    - **aud14b's mutant #14**, which unit rs7 took for equivalent, is not: a string load through a frame address
+      gives FD anyway (the instruction reads its pointer as a value), but loses a slot's DEAD; pinned
+      (RS8_string_mark_lenient: a lenient walk's lodsd loading a mark its callee pushed into its argument cell, then a
+      store through it).
+    - **Count: 6416 of 6808** (6415 before; 0x5ab2a0 won by decision 169, none lost; the relocsafe list the same
+      but for it). Not done: the status word's bits (C0..C3 apart from the sticky bits), which would win
+      Sidorak_Hide and BoxGeom::UpdateMinMax back: both fail where a callee reads the status word by `fcomp; fnstsw
+      ax; test ah, imm` after a callee left a mark in it; a sound rule needs the sticky bits apart from C0..C3 in
+      every cell scan and the walk, and `al` dead after the fnstsw, more than this round's budget. dfequiv proves
+      instNuGCutCamSysUpdate 0x5608a0 only without FD because FD makes its callees' facts unequal: the original's
+      0x55e0c0 walks with no register preserved at one of its exits (0x55e295), ours' 0x559860 with ebp, ebx, esi and
+      edi preserved at all three, so after the call the original's ebp is the callee's result and ours' the value
+      before it; without FD both callees' walks fail (a mark in an argument cell), and both sides are taken alike.
+    - **Checks.** relocsafe_test.py: 498/498, no XFAIL (RS6_cells_convention's is gone), 4 ASSUMES; no FAIL and
+      no XPASS under any of the 38 switches, nor with `OFFSETMATCH_NO_BYTES=1`. dfequiv_audit_test.py (153/153;
+      `--no-callee-saved` 144/154; `--mutants` 70/70) and dfequiv_nocap_test.py (330/351; `--mutants` 101/101), and
+      dfequiv's selftests but lincross, all as unit rs7's, line for line. Every earlier mutant runner catches what it
+      caught, but where unit rs8's code moved an anchor (unit rs4's mutant 21, the audit aud14b's 12 and 17, unit
+      rs7's two KN mutants of offsetmatch) or turned a switch on (unit rs7's two TD-off mutants, now run with the
+      control cells off too): those are ported to the new code and caught; aud14b's #14 is caught now. Unit rs8's own
+      33 mutants are all caught. The gate (`--same-exe --syntax64`) passes, exact 6298; linkcheck and `scan64.py
+      --check` pass.
+  - **Unit rs9 (2026-12-31): the audit aud16b's families and aud16a's SEH case, each by one mechanism**
+    (relocsafe.py "The audit aud16b's families and aud16a's SEH case"; offsetmatch.py "Unit rs9"). The audit aud16b
+    found seven kinds in relocsafe.py and offsetmatch.py after units rs7 and rs8 (nine expected failures); the
+    integrator added aud16a's SEH case (a callee that registers a handler at fs:[0], faults, and is resumed at code no
+    walk follows). Each rule has a switch and a pin that fails without it; all nine expected failures pass.
+    - **LW, one check of a listing** (above, "A listing is well formed"), for same_bytes, offsetmatch's byte check
+      and check(): AUD16B_exact_jump_mid and AUD16B_exact_table_run. Measured on the way: without its padding
+      exemption it refused 108 exact functions (54 counted after dfequiv), each alignment padding (`nop`, `mov edi,
+      edi`, `lea ecx, [ecx]`) before a jump table that the check read as falling into it.
+    - **SX, code only from read-only executable sections** (above): every walk and decoder of both tools.
+    - **XJ, x87 effects that depend on a value:** every x87 row against the SDM; fptan and fsincos push only where
+      |st0| < 2^63 (else C2 is set and the stack kept), so their effect is the join, not known; the other rows'
+      alternatives already join to their effects (AUD16B_x87_fptan_range).
+    - **BC, every cell in every comparison of two orders:** dependence's pairs take every cell insn_cells names (the
+      data pointer and the freed registers were missing; on the original's code decode's names already cover the
+      rest), and x87_block_same compares, besides the stores, the stack and fnstsw, each other cell at each line or
+      call that reads it and at the block's end where it is read later: by the lines that wrote it, and the freed
+      registers by the values the pops free (X87's run; the same pops may free other values). A call reads its
+      callee's cells; a ret reads every cell but the freed registers (AUD16B_x87_fdp_order). Kept off for the
+      maintainer: a ret reading the freed registers (`RELOCSAFE_RET_STFREE=1`) costs DynoTri::RayCast 0x5a1fd0,
+      whose exchanged loads leave other values in the registers its fstp frees; does a caller read what a function
+      leaves in the registers it freed (fnsave)?
+    - **ES, esp from the bytes and the own-return-address assumption's scope** (the integrator's ruling,
+      [decisions.md](decisions.md)): offsetmatch's _esp_step reads every part of esp and ebp and the size prefixes
+      and refuses what it does not model (AUD16B_om_leave16, AUD16B_om_sp16); callee_pop_balanced walks sets of
+      depths, so a ret is checked against every path's (AUD16B_pushed_ret_join and its _pop pin); frame_walk keeps
+      the depths it lost past a call through a pointer and takes `ret N` there only where all are 0, and a direct
+      callee with no pop gives none (AUD16B_sp16). Kept as before, for the maintainer: offsetmatch's caller of a
+      callee whose walk meets a path it cannot follow (a switch table, a trap, its cap, a call into its own cycle)
+      takes its depth as not known; `OFFSETMATCH_CALLEE_LOST=1` makes it lost, which costs Action_PlayCutscene
+      0x440220 (R6: its callees' chain ends in get_tok(1)'s switch 0x56ca30, `jmp dword ptr [edx*4 + 0x56ccb4]`). A
+      tail call through a pointer (`jmp dword ptr [eax + 0x28]`, CutSceneManager::FadeOut's) is a call through a
+      pointer, the assumption's case (`OFFSETMATCH_TAIL_LOST=1`: not).
+    - **SE, a store to fs:[0] refused** in every walk of both tools (any fs: write whose bytes may cover offset 0):
+      relocsafe's decode gives it unknown flow, offsetmatch's callee_pop_balanced no pop. dfequiv's check of a C++ EH
+      registration (a verified stub, no try blocks) is not mirrored: relocsafe's walk does not follow the values
+      pushed. It costs nothing counted: relocsafe now refuses CapsuleGeom::Clone 0x5aa7f0, which dfequiv proves.
+    - **Count: 6417 of 6808** (6416 before; none lost, the counted list a superset of the base's). Won:
+      instNuGCutCamSysUpdate 0x5608a0, by dfequiv, the case unit rs8 described: with the scope, both copies of
+      NuAnimCurve2CalcValEx (0x5473e0, ours 0x564030) give no pop past their recursive calls, so both copies of
+      their caller NuGCutLocatorCalcMtx (0x55e0c0, ours 0x559860) give no pop and no register preserved, and the
+      call's ebp is the callee's result on both sides alike (before, ours' kept all four and the original's none at
+      one exit); checked by hand: the call sites are the same instructions. relocsafe now refuses CapsuleGeom::Clone
+      0x5aa7f0 (SE), which dfequiv proves. With `OFFSETMATCH_CALLEE_LOST=1` 6416 (Action_PlayCutscene lost); with
+      `RELOCSAFE_RET_STFREE=1` 6416 (DynoTri::RayCast lost; relocsafe then refuses eight more, which dfequiv proves).
+    - **Checks.** `tools/relocsafe_test.py` 563 of 563, and with each `RELOCSAFE_*` and `OFFSETMATCH_*` switch no
+      failure and no unexpected pass (50 runs); dfequiv_audit_test and dfequiv_nocap_test (by default,
+      `--no-callee-saved`, `--mutants`) and every selftest dfequiv.py lists but lincross the same as unit rs8's, line
+      for line, but `--exact-aligned`: the same 148 of 315 proven, four unproven functions giving another reason (their
+      callee NuGCutLocatorCalcMtx's facts under the scope); every mutant runner of the earlier rounds catches what it
+      caught, and unit rs9's 36 mutants are caught (four of them unit rs8's whose lines the rewrite of
+      callee_pop_balanced and om_kind replaced; the cases whose rule ESP_SCOPE or the listing check would hide run
+      with it off, so a mutant of the older rule still fails them); `tools/gate.py --same-exe --syntax64` passes.
+  - **Unit rs10 (2026-12-31): the maintainer's decisions 173 and 174 on unit rs9's questions** (offsetmatch.py "Unit
+    rs10"; relocsafe.py "The maintainer's decisions 173 and 174"). Decision 173: a readable callee that
+    callee_pop_balanced's walk cannot follow (a switch table, a trap, its cap, a call into its own cycle) gives its
+    callers no pop (`OFFSETMATCH_CALLEE_LOST` on, `OFFSETMATCH_NO_CALLEE_LOST=1` as before): 6417 to 6416,
+    Action_PlayCutscene 0x440220 lost (R6). To win it back the walk follows a switch's dispatch where its guard
+    dominates it, as jt_single proves a callee's: `cmp R, K` whose flags reach a `ja` falling through towards the
+    dispatch, R unchanged between (only loads, pushes, pops and x87 moves that write no part of R pass: MSVC schedules
+    them there, 0x5514d0, 0x5473e0), or the two-level form's byte table; the tables read from sections not written,
+    every entry in the function's own code (from its entry to the table) in read-only code, and walked
+    (`OFFSETMATCH_NO_TABLES=1`: off). It follows get_tok's table (0x56ca30, ten entries) and the others on
+    Action_PlayCutscene's callees' paths, but wins nothing counted: the same callees reach
+    `__security_check_cookie` 0x5b4c97, whose failure path ends in a trap (int3 after its call to exit the process),
+    and the expression parser 0x56ce00 -> 0x56cdb0 -> 0x56cd30 is a cycle of calls, both no-pop cases of the
+    decision (6416). RS10_jt_* (a bounded table followed, the two-level and scheduled forms, a table in .rdata;
+    refused: a guard that does not dominate, a register or the flags changed between, a signed or taken-edge guard,
+    another index, an entry below the function or past its table or outside code, a written table or byte table, a
+    bound past the table, a byte past it, differing rets) and RS10_callee_lost_trap pin it. relocsafe's frame_walk
+    needs no change: it follows a dispatch by jump_table (the Assumptions' P) and already gives no pop past a direct
+    callee whose walk fails. Decision 174: at a ret, the caller reads no x87 register the function freed (only st0
+    if it returns a float), the return side of decision 167's convention; `RELOCSAFE_RET_STFREE` stays off. The
+    integrator's reading of rs9's other point: a tail jump through a pointer at the entry depth is code the check
+    cannot read, inside the assumption's scope. Open, for the maintainer (measured with a scratch patch, not
+    committed): a trap as the end of its path alone changes nothing; with a call into the walk's own cycle taken as
+    the assumption's case too (an upper bound of a proof by induction over the cycle) Action_PlayCutscene is back and
+    nothing else changes (6417). **Count: 6416 of 6808** (6417 before: Action_PlayCutscene; nothing else changed, the
+    relocsafe and fragment lists the same). **Checks:** relocsafe_test.py 589 of 589, and no failure and no
+    unexpected pass under any `RELOCSAFE_*` or `OFFSETMATCH_*` switch (52 runs); dfequiv_audit_test and
+    dfequiv_nocap_test (by default, `--no-callee-saved`, `--mutants`) and every selftest but lincross the same as unit
+    rs9's, line for line; every earlier mutant runner gives unit rs9's verdicts, and unit rs10's 25 mutants are caught
+    but two equivalent ones (a segment write, which om_kind refuses as privileged first; the entries' section, which
+    decode_detail checks again); `tools/gate.py --same-exe --syntax64` passes, exact 6298; linkcheck and `scan64.py
+    --check` pass.
+  - **The audit aud17b, and unit rs11's fixes (2027-01-01)** (relocsafe.py "The audit aud17b's holes"; offsetmatch.py
+    "Unit rs11"). The audit aud17b read relocsafe.py and offsetmatch.py after units rs9 and rs10 and found seven holes,
+    each an expected failure in relocsafe_test.py: a listing whose last jcc or fall leaves past its end
+    (AUD17B_end_jcc_loop, AUD17B_exact_fall_past_end), padding a computed jump may land on (AUD17B_pad_computed_jump), a
+    tail jump through the function's own return address read as a tail call (AUD17B_om_tail_ret_slot), ebp's depth kept
+    across a callee that moves ebp (AUD17B_om_bp_callee, AUD17B_om_bp_lost_callee), and a reorder that changes the x87
+    instruction pointer a callee's fnstenv stores (AUD17B_fip_order); and, taken under the assumption, a callee through
+    a pointer whose caller pushes its return address again after the call (AUD17B_opaque_pushed_ret). Unit rs11 closed
+    each family by one mechanism, the integrator's rulings: A, one rule for where control may go from a line (fall_to,
+    Side.fall_idx, successors()), a fall past the last byte only onto a trap both sides hold; B, no padding exemption
+    where a jump follows no table; C, a tail jump through a pointer only through an absolute `[X]`; D, ebp's depth
+    forgotten past a direct callee whose frame walk does not show ebp preserved; E, a callee through a pointer pops no
+    more than its caller pushed (intervals in frame_walk's mark and offsetmatch's depths; MSVC's `push esi; call [p];
+    pop esi; ret N` keeps its pop); F, the x87 instruction pointer, segment and opcode a cell (fip), compared by place
+    where read (fip_why); and aud17b's minor points (a registration through fs:[0x18], a table's bytes only from a
+    section not written and outside the import table, no range for an image with no section list). On unit rs10's point,
+    resting on decisions 160 and 175: a trap ends its path in callee_pop_balanced, and a call cycle's pops are proved by
+    induction (_cycle_root). Every switch: `RELOCSAFE_NO_ESP_BOUND`, `OFFSETMATCH_NO_ESP_BOUND`,
+    `RELOCSAFE_NO_FIP_CHECK`, `OFFSETMATCH_NO_TRAP_END`, `OFFSETMATCH_NO_CYCLE_INDUCTION`; `RELOCSAFE_RET_FIP=1` (a ret
+    reads fip) is off, the maintainer's decision pending: a caller that reads them after a ret is taken not to exist
+    (Assumptions); with the switch on, 17 counted functions are lost (6399; Creature::EvalAnimRoot, Rahkshi_, Lerahk_
+    and Vorahk_AttackOpponent, GUI_DrawMaskBar, GUI_DrawGoldCanChris, xCutscene, LevelManager::ProcessFaceOn3D,
+    RadarManager::AddBlip, TerrainCharacter::SetRadius, GUIWindow::OnActivate and OnDeactivate, SphereGeom::SphereCast,
+    DynoTri::RayCast, GetManifoldEllipseEllipse, CompoundGeom::UpdateMinMax and the HingeJoint constructor), each a ret
+    a callee's x87 code reaches, whose place the check does not compare. Measured after A to D, after E and the trap and
+    cycle, after F and at the end: **6416 of 6808** each time, the counted and fragment lists the same as before, the
+    relocsafe list differing only by fip in the cells a rejection names and the SEH barrier's new wording; so none was
+    left behind a switch, and no function was gained to check by hand. Action_PlayCutscene 0x440220 is not won back:
+    with the trap and the cycle proved, its callees' walks meet C's, D's and E's refusals (the virtual tail calls `jmp
+    dword ptr [edx + 0x2c]` at 0x41e81d and 0x41e884; `__security_check_cookie` 0x5b4c97, whose frame walk fails on its
+    SEH failure path, before `leave` in /GS functions with an ebp frame, 0x5b85fe among them; a loop of virtual calls in
+    0x572cd0 whose intervals grow past DEPTHS); with the three undone in a scratch probe it pops 0 on both sides.
+    **Checks:** relocsafe_test.py 653 of 653, and no failure and no unexpected pass under any `RELOCSAFE_*` or
+    `OFFSETMATCH_*` switch (53 runs; aud17b's pins now follow their switches, and with `RELOCSAFE_RET_FIP=1` the ten
+    cases whose rets that reading refuses are expected failures); dfequiv_audit_test and dfequiv_nocap_test (by default,
+    `--no-callee-saved`, `--mutants`) and every selftest but lincross the same as unit rs10's, line for line; every
+    earlier mutant runner gives unit rs10's verdicts but where unit rs11's rewrites moved a mutant's anchor (19 mutants
+    of rmut_rs9, rmut_rs10, rmut_rs7 and rmut_aud17b, rmut_rs9's #11 and #33 the same, which a new runner makes again on
+    the new code, 18: all caught) or a newer rule refused a case first (rmut_rs4's #2, rmut_rs8's #20, rmut_rs9's #29,
+    rmut_rs10's #0: their cases now run with it off or take a form it does not refuse, and each is caught); unit rs11's
+    24 mutants are caught; `tools/gate.py --same-exe --syntax64` passes, exact 6298; linkcheck and `scan64.py --check`
+    pass.
+  - **Decision 180, and unit rs12's place comparison (2027-01-01)** (relocsafe.py "Unit rs12"; decisions.md). The
+    maintainer decided that a ret reads the x87 instruction pointer, segment and opcode (a caller's fnstenv after the
+    call stores them): `RELOCSAFE_RET_FIP` on (`RELOCSAFE_NO_RET_FIP=1` for comparisons), rs11's assumption gone; it
+    cost 17 (**6399**, rs11's list). Unit rs12 wins back what it soundly can by comparing the writer's place: fip_why
+    takes a callee's x87 writer by callee_fip_places, the places that may reach the callee's rets (a writer's
+    function, as reccmp pairs it by name, fn_pair and attach_functions; its offset there, inside the function's
+    extent; its FOP bits), through nested callees (a path with no writer in a callee leaves what reached its call);
+    not known for a call through a pointer, a cycle, an import, unknown flow, frstor or fldenv, or an unpaired
+    function. The two sides agree only where both sets are equal and hold one place; a callee whose every path to a
+    ret writes none keeps fip (`__security_check_cookie`, whose x87 code lies on its failure path, which ends in a
+    trap). rs11's rule had a hole: a jump that leaves the function read no fip, so a tail callee's read at its entry,
+    or a caller's after its ret, passed (RS12_fip_tail_reads, RS12_fip_tail_other); an exit jump now reads what its
+    tail callee reads and, with RET_FIP, what its callee leaves (one place on both sides, or the value at the jump
+    where it writes none), and one through a pointer refuses. Measured: the base 6416 (rs11's lists, line for line),
+    the flip 6399 (the counted list the same as rs11's with `RELOCSAFE_RET_FIP=1`), the place comparison **6403 of
+    6808**: Creature::EvalAnimRoot 0x409880 (NuVecLerp's one fstp, 0x41 bytes in on both sides), xCutscene 0x46db70
+    (`__security_check_cookie`, `cmp; jne; ret`, its failure path `call [import]; int3`), DynoTri::RayCast 0x5a1fd0
+    (VuVec::operator+'s fstp 0x34 bytes in, then a 16-byte copy with no x87 code) and GetManifoldEllipseEllipse
+    0x5a4a60 (its own fstp 0x160 bytes in, VuVec::operator-'s one place), each checked by hand with llvm-objdump; the
+    fragment list the same, the exit-jump rule costing nothing. Still lost (13): a join in a callee (`_ftol2`'s three
+    exits, 0x29, 0x47 and 0x6f bytes in, the same code on both sides: Rahkshi_, Lerahk_ and Vorahk_AttackOpponent;
+    HingeJoint::ConnectBodies's two: the HingeJoint constructor), a path with no writer as well (GUIMaker::DrawBox:
+    GUI_DrawMaskBar, GUI_DrawGoldCanChris; NuSpecialSetDrawMtx: LevelManager::ProcessFaceOn3D;
+    RadarManager::AddBlipInternal: RadarManager::AddBlip), or a call through a pointer (TerrainCharacter::SetRadius
+    through RigidBody::UpdateTransforms, GUIWindow::OnActivate and OnDeactivate through GUIWindow::OnEvent,
+    SphereGeom::SphereCast, CompoundGeom::UpdateMinMax). For the maintainer's decision, `RELOCSAFE_FIP_PATHS=1` (off):
+    a paired callee takes the same path on both sides, so its places are compared as a set and a path with no writer
+    leaves what reached the call; on, **6410** (+7: Rahkshi_, Lerahk_ and Vorahk_AttackOpponent through `_ftol2`, byte
+    for byte the same on both sides but not counted, a library function; the HingeJoint constructor, GUI_DrawMaskBar,
+    GUI_DrawGoldCanChris and RadarManager::AddBlip through exact callees), the fragment list the same
+    (LevelManager::ProcessFaceOn3D stays lost: its pairings fail on a moved branch, and the one that sinks its fld
+    meets a place not known). Action_PlayCutscene's three blockers (C', D', E') are left: the one function needs all
+    three, and the widening (E') must keep the intervals of pushes apart from those of calls through a pointer, or a
+    loop that pushes would pass. **Checks:** relocsafe_test.py 690 of 690, and no failure and no unexpected pass under
+    any `RELOCSAFE_*` or `OFFSETMATCH_*` switch (54 runs; the cases of other rules whose rets a callee's x87 code,
+    reordered x87 lines or a line of unknown effect reach, or whose jump leaves to code not known, run with RET_FIP
+    off, so their own rules stay pinned); dfequiv_audit_test and dfequiv_nocap_test (by default, `--no-callee-saved`,
+    `--mutants`) and every selftest but lincross the same as unit rs11's, line for line; every earlier mutant runner
+    gives unit rs11's verdicts, but rmut_port's #1 now caught (RS5_lenient_noret_args, a new pin); the 30 mutants of
+    the earlier runners whose anchors had moved, ported to the current code (31, one split in two): 28 caught, and
+    three not: rmut_rs2's #3 (the loop's escape, redundant, as the test file says), rmut_aud13b's #7 (a partial
+    write's rule inside a callee, which F5's lenient walk masks by default) and rmut_rs5's #9 (no form found puts a
+    frame address in an argument slot without escaping it first); unit rs12's 22 mutants (py/rmut_rs12.py: the place
+    comparison, the exit jumps, the ret's read, FIP_PATHS) 20 caught, the two left equivalent (a callee's jump to an
+    import, which the walk's end of a path through a pointer refuses too; an original exit jump paired with no line,
+    which a one-to-one pairing never leaves); `tools/gate.py --same-exe --syntax64` passes, exact 6298; linkcheck and
+    `scan64.py --check` pass.
+  - **The audit aud18b, and unit rs13's fixes (2027-01-01)** (relocsafe.py "The audit aud18b's holes"; offsetmatch.py
+    "Unit rs13"; decisions.md). The audit aud18b read relocsafe.py and offsetmatch.py after units rs11 and rs12 and
+    found four holes, each an expected failure in relocsafe_test.py: a call cycle's answer resting on a hypothesis its
+    owner's walk never checked, so that it depended on which function was asked first (AUD18B_om_cycle_unconfirmed); a
+    walk in progress leaving an opaque mark a caller took for code not read, and the root's stale mark never cleared
+    (AUD18B_om_cycle_opaque); a trap that read no fip, though its handler is handed it (AUD18B_fip_trap,
+    AUD18B_fip_callee_trap; under the assumption, a register renaming across a trap, AUD18B_trap_reg_rename); and a tail
+    jump through a writable static that holds a copy of the return address (AUD18B_om_tail_global_ret_slot). Unit rs13
+    closed each by construction, on the integrator's rulings. The cycles: a whole strongly connected component of the
+    call graph at once (Tarjan's algorithm over each function's direct callees, _cpb_callees, whose walk goes on past
+    every call); one hypothesis per member, every member walked under them; the answers kept only where every member
+    confirms its own, else every member none; nothing recorded before the component's answers (RS13_om_cycle_orders
+    asks every order of three cycles; RS13_om_rounds_spent and RS13_om_rounds_one_refuted pin the failure's cleanup,
+    RS13_om_self_cycle a function that calls itself). The trap: its row in insn_cells reads every cell (every register
+    and flag, the x87 state with fip and the registers it freed, xmm, the control words: decision 172's view of the
+    handler), and fip_why, block_cells_why, callee_cell_reads and check_texts's liveness take it from there
+    (RS13_trap_cells, RS13_trap_callee_cells, RS13_trap_stfree, RS13_trap_reg_swap; AUD18B_trap_reg_rename now a passing
+    refusal). `jmp dword ptr [X]`: a tail call only where X..X+4 lies in a section not written (RS13_om_tail_data;
+    _tail_pointer's segment test dropped as the prefix test implies it, which RS13_om_tail_gs pins alone). aud18b's
+    notes: rs12's FIP_PATHS text rewritten after decision 184 (the set comparison, stricter than the decision needs,
+    kept, and what it adds said); `_callee_keeps_ebp` reads `preserved` alone (empty where the walk failed);
+    block_cells_why's fip read at a ret kept and said so (it never decides with FIP_CHECK on, and is the one check with
+    `RELOCSAFE_NO_FIP_CHECK=1`); rs12's mutant #21 pinned by a direct call of fip_why (RS13_fip_exit_unpaired), #9
+    equivalent (image_succ gives a jump to an import no successor). Measured on the base, after the cycles, after the
+    trap, after all four and on the final code: **6410 of 6808** each time, the counted, fragment and relocsafe lists
+    the same as the base's line for line (the trap's read changes no rejection's wording); no function gained, none left
+    behind a switch. **Checks:** relocsafe_test.py 727 of 727, and no failure and no unexpected pass under any
+    `RELOCSAFE_*` or `OFFSETMATCH_*` switch (55 runs); dfequiv_audit_test and dfequiv_nocap_test (by default,
+    `--no-callee-saved`, `--mutants`) and every selftest but lincross the same as unit rs12's, line for line; every
+    earlier mutant runner gives the base's verdicts (rmut_rs4's #2, rmut_rs11's #15, rmut_rs12's #0 and #17 to #20 and
+    aud18b's #8 to #13 already caught there, against unit rs12's runs), but rmut_rs12's #21, now caught, and the 18
+    mutants whose code unit rs13 rewrote (aud18b's #0, #1, #2, #4, #5, #6, rmut_rs11's #4, #5, #6, #17, #18, rmut_rs9's
+    #14, rmut_rs10's #22, #23, #24, rmut_port11's #3 and #4, rmut_port12's #28): 15 ported to the new code
+    (py/rmut_port13.py), 14 caught and one equivalent (a member whose rets differ taking the largest: its walk gives no
+    pop, so the confirmation refuses), the other three on code removed (the cycle's root, the segment test, `fi.ok`);
+    unit rs13's 19 mutants (py/rmut_rs13.py) 16 caught, three equivalent (a call outside the shape answered from the
+    cache: the walks under hypotheses reach the calls the shape walk reached; the opaque mark's discard: each function
+    is answered once; rs12's #9); `tools/gate.py --same-exe --syntax64` passes, exact 6298; linkcheck and `scan64.py
+    --check` pass.
+  - **The audit aud19b, and unit rs14's fixes (2027-01-01)** (relocsafe.py "Unit rs14"; offsetmatch.py
+    callee_pop_balanced's scope notes; decisions.md). The audit aud19b read relocsafe.py and offsetmatch.py after unit
+    rs13 and found, each an expected failure in relocsafe_test.py: a readable callee that writes its own return
+    address's slot (`add dword ptr [esp], 3; ret`, directly or through a copy of esp), which both pop walks gave a pop
+    and which a pair that only moved lines around its call passed (AUD19B_*_ret_slot_write, _copy, _ret_slot_skip*); a
+    call through the return address's value taken for a call of a function inside E's bound (AUD19B_*_call_ret_slot*);
+    a callee's trap that read no register (AUD19B_*_trap_reg_rename); and the written assumption that the x87
+    condition codes do not live across a call or ret (AUD19B_trap_fsw, _ret_fsw, _callee_fsw). Unit rs14 closed each
+    by construction, on the integrator's rulings. A and B: both walks track the return address as a value in its slot,
+    through esp and every copy (frame_walk's RA and RAD, its RA_SLOT mark where esp is lost past a call through a
+    pointer; offsetmatch's _ra_step and _ra_join); a ret where the slot may hold another value, a transfer through the
+    value, or a store of it a walk does not follow makes the return not known (no pop); ret_known asks every member of
+    a call cycle, and offsetmatch's walk where the frame walk fails, read a switch table past its end (0x5473e0's
+    first table, the audit's false positive, now bounded by its guard) or has a ret where it lost esp in code it reads
+    (a direct callee whose pop it does not have: `call H; ret` with H `pushfd; popfd; ret 4` returns through its
+    caller's argument; RS14_rs_ret_esp_lost, RS14_rs_ret_esp_ambiguous; unit rs14 found this hole in its own first
+    rule, with the mark RA_BELOW, which the call that set it dropped, removed; this rule is `RELOCSAFE_RET_ESP=1`, off
+    for its cost, below); check_texts refuses a pair that calls a callee whose return is not known, before its early
+    return (RS14_ret_*, RS14_om_*, RS14_rs_*; the write back `pop ecx; ...; push ecx; ret` and a read that only copies
+    the value stay allowed). C: callee_live_in and _live_graph take every register at a trap (is_trap the one source;
+    RS14_live_trap). The status word: a trap and a ret read it (RET_FSW), a direct callee reads it where its code does
+    and passes it through where its code does not write it (X87's call_sw), after a callee the check cannot read it is
+    that callee's result; x87_block_same's end check asks whether it is read after the block (RS14_callee_fsw_*,
+    RS14_block_end_compare). The notes: the walks' caches keyed by the image object (not id(image)); E's text and
+    rs13's note on a walk's rets corrected. Measured (progress.py --no-write --list) on the base, after C and the
+    status word, and on the final code (both switches below off): **6410 of 6808** each time, the counted and fragment
+    lists the same as the base's. relocsafe refuses 14 more (163), each counted by dfequiv (49): aud19b's ten, whose
+    ret reads the status word the two orders leave (Creature::UpdateHitTargets, VuVecDotXZNormFirst, VuVecSplinePoint,
+    VuMtxRotateX, DebrisTransformPoint, NuMtxAlignY, NuVecCross, NuPlnLine3, RigidMass::SetTransform,
+    RigidMass::GetTransform), three through the same read in the fld pattern's check (GUI_GetNewAchievementAlpha,
+    GUI_GetNewCanisterAlpha, GUI_GetNewGoldCanisterAlpha) and NuLineLineIntersect through a direct callee that reads
+    it. dfequiv compares no x87 status word at a ret (its ret: the registers, the x87 stack, the flags, esp), so these
+    count on its proof without it (for the maintainer). A and B cost nothing but two rules, each behind a switch, off.
+    The rule for a direct callee that neither walk follows (finfo fails, offsetmatch's walk gives no pop),
+    `RELOCSAFE_RET_UNREAD=1`: on, it costs xCutscene 0x46db70 (6409) and moves CutSceneManager::AddCutsceneInfo to
+    dfequiv, both through __security_check_cookie, whose failure path tail-jumps into a function that calls
+    __SEH_prolog; off, such a callee is taken to return through its own return address, as code the check cannot read
+    is, unless offsetmatch's walk finds its return address written, moved or transferred through. The rule for a ret
+    at an esp lost in code read (`RELOCSAFE_RET_ESP=1`) costs the same function by the same path: _exit's stub
+    0x5b57e4 rets at an esp lost past doexit 0x5b5710, which calls __SEH_prolog, so neither walk has its pop; the mark
+    ESP_UNREAD (a ret past callees neither walk follows taken as before, RET_UNREAD's case: RS14_rs_ret_esp_unread, an
+    ASSUMES case) does not cover it, doexit's own walk succeeding; off, such a ret is taken home where the slot holds
+    the return address, rs14's first rule (measured: 6409 on, 6410 off). **Checks:** relocsafe_test.py 793 of 799 (the
+    six expected failures are the switches' holes: RELOCSAFE_RET_UNREAD's, RS14_ret_unknown_trap and _jmp_ptr, and
+    RELOCSAFE_RET_ESP's, RS14_rs_ret_esp_lost, _ambiguous, _unread_and and the control _om, which pass with them on),
+    and no failure and no unexpected pass under any `RELOCSAFE_*` or `OFFSETMATCH_*` switch (60 runs); each new case
+    fails on the code without its fix, its controls holding; dfequiv_audit_test and dfequiv_nocap_test (by default,
+    `--no-callee-saved`, `--mutants`) and every selftest but lincross the same as unit rs13's, line for line; every
+    earlier mutant runner gives unit rs13's verdicts but for mutants the new rules mask or whose code they rewrote:
+    rmut_rs11's #7 and #9 and rmut_aud17b's #16 (E's bound, whose cases the return address's tracking now refuses too:
+    past a call through a pointer `push dword ptr [esp]` may write the slot) and rmut9's #26 (FA: the ret's read of
+    the status word refuses RS2_fa_x87_test_ah_pushfd too), caught again by pins that run those cases without the new
+    rules (RS14_pin_*, RS2_fa_x87_test_ah_pushfd with RET_FSW off); rmut_rs3's #11, rmut_rs10's #2, rmut_rs5's #20 and
+    rmut_port13's #9 ported to the new code and caught; rmut_rs4's #20 on code the ruling removed (a ret ending the
+    condition codes). Unit rs14's own 47 mutants (py/rmut_rs14.py, RELOCSAFE_RET_ESP=1 for its own): 41 caught, 6 not,
+    each explained: equivalent, a trap that reads every register taken for a ret by callee_overwrites, a callee's
+    status word always passed through (its result keeps its input), a jump through the return address allowed (such a
+    jump has no successor: the walk fails), returns_home ignoring _RA_WHY (a why gives no pop) and RET_ESP's wild
+    exits taken home (a wild write is itself a lost esp); and RET_ESP's fallback taken over ra_bad, which
+    offsetmatch's walk refuses too by default (caught with OFFSETMATCH_ESP_ASSUMED=1, RS14_rs_caller_home);
+    `tools/gate.py --same-exe --syntax64` passes, exact 6298; linkcheck and `scan64.py --check` pass.
+  - **The audit aud20b, and unit rs15's fixes (2027-01-01)** (relocsafe.py "Unit rs15"; offsetmatch.py "Unit rs15";
+    decisions.md). The audit aud20b read relocsafe.py and offsetmatch.py after unit rs14 and decision 188 and found 8
+    kinds of hole, 25 expected failures in relocsafe_test.py (AUD20B_*, each with a control): a string instruction
+    through a register holding a copy of esp, over the return address's slot (S); offsetmatch's stores that capstone
+    marks as reads (cmpxchg, cmpxchg8b, the rotates to memory, setcc, the SSE stores) and its segment-prefixed stores
+    (W); a copy of a part of a register taken for the whole's (P); ebx, esi, edi and ebp taken as kept across any direct
+    callee (K); offsetmatch's verdict replacing the frame walk's own finding (T); the return address rebuilt through the
+    flags and called (F); x87_block_same's and block_cells_why's end checks reading the line after a jump that ends the
+    block, not its target (X, since unit rs4); and es: and cs: overrides taken for frame objects only (E). Most came
+    from the two walks each having its own partial idea of what an instruction reads and writes, so unit rs15 closed
+    them by construction, on the integrator's rulings: one table (decode()'s rows, the SDM's reading) that both walks
+    read for every instruction (offsetmatch.table_insn: its `_ra_step`, and its pop walk's row-less refusal and esp and
+    ebp steps; an instruction with no row refuses in both walks), and one placing function, relocsafe.place(), for every
+    memory access of both (base, index, displacement, size; es:, ds:, ss:, cs: flat, gs: refused, fs: the TIB as
+    decision 162 has it; a register holding a copy of esp or a frame address; a string instruction through its own
+    register, a repeated one from its start up, ecx elements where the walk knows the count, DF clear by decision 157
+    where no std or popfd of the walked code may set it; a part of a register no copy of the whole). T: offsetmatch's
+    verdict settles only what the frame walk could not judge (an exit where it lost esp; a node past a table's end that
+    offsetmatch's guarded walk never reaches), never what it found (ra_bad, an exit not home). F: the return address is
+    followed through the flags, taint cells since decision 166 (both walks: RA_FLAGS; `_ra_step`'s docstring corrected).
+    K: offsetmatch keeps a direct callee's callee-saved registers only where that callee's own walk shows them
+    preserved; a call through a pointer and an import keep the convention. X: dead_after starts at the successors of its
+    line (successors(), the one answer to "what may run next"). The audit's notes: `_acc_ra`, the saved-slot exemption
+    and `_ra_step` now say what the code does. Unit rs15's own findings on the way: checking the table against the SDM
+    for every instruction either image's code contains (a scan of both images: 505948 and 504551 instructions, 373
+    forms, all on a row but the SEH registration `mov fs:[0], eax`, refused by design) found leave's load of [ebp]
+    missing from its row (`push dword ptr [esp]; mov ebp, esp; leave; call ebp` was home in both walks, the base too:
+    RS15_leave_ra); K's question to the frame walk reentered offsetmatch's pop walk on the same image, whose nested
+    Tarjan answered a component's members alone (guards: a question from inside a component's walk gets no answer, and K
+    asks only a callee already answered: RS15_om_reentry); `mov esp, ebp` crashed the rewritten `_ra_step` on the first
+    measure (fixed). The switch matrix (ruling 6): RS14_rs_ret_esp_unread_and and RS5_live_import_thunk now expect
+    decision 188's defaults, with the other cases whose verdicts depend on a switch. Measured (progress.py --no-write
+    --list) on the base and after each structural step (S/E/X, the table and the placing in offsetmatch, T, the row-less
+    refusal and the guards, leave's row, the pop walk's esp and ebp steps from the row): **6409 of 6808** each time, the
+    counted, fragment and relocsafe lists identical to the base's (relocsafe does not prove 165; dfequiv counts 50 of
+    them). **Checks:** relocsafe_test.py 998 of 998 (146 new RS15_* cases, 99 of them one per row kind of the table,
+    _RS15_ROWS; the 25 AUD20B cases off the expected failures, each failing on the code without its fix), and no failure
+    and no unexpected pass under any `RELOCSAFE_*` or `OFFSETMATCH_*` switch (64 runs); dfequiv_audit_test and
+    dfequiv_nocap_test (by default, `--no-callee-saved`, `--mutants`) and every selftest but lincross the same as unit
+    rs14's, line for line; every earlier mutant runner (26) gives unit rs14's verdicts but for mutants on code unit rs15
+    rewrote (rmut_aud14b's #14, the same as rmut_rs8's #27, rmut_rs2's #33, rmut_rs9's #9: ported and caught) and those
+    the table's refusals now mask (rmut_port11's #7 and #8, rmut_rs9's #10, rmut_rs13's #10: caught by pins that run
+    their cases with the refusals off, RS15_pin_*_rows_off), and rmut_rs13's #3 caught (unit rs14's run: no output);
+    aud20b's runner (33 mutants): 22 caught, 3 equivalent (#15, RA_SLOT over a push with esp lost: reached only with the
+    mark at or below the entry, or past a callee that leaves the ret not home; #21 and #24, the status word's: no x87
+    line crosses a call, and a ret reads it first), 8 on code the table and place() replaced, ported and caught;
+    rmut_rs14 (47): 26 caught, 10 as unit rs14 and the audit explained them, 11 ported and caught; unit rs15's own 56
+    (rmut_rs15.py: the new code and the ports): 49 caught, 4 equivalent (ECX_COUNT past a call: the call rule drops it;
+    gs: flat: decode's catch-all refuses it; a part's copy in offsetmatch: a key no rule reads; the row's part write of
+    esp: capstone names it too), 3 with no case found (pushfd's slot value, K asking a member of the walk's own cycle,
+    the `mov esp, ebp` crash); `tools/gate.py --same-exe --syntax64` passes, exact 6298; linkcheck and `scan64.py
+    --check` pass.
+  - **Unit aud9a (2026-12-30): unit fx6's round audited.** Unit aud9a audited fx6's NOCAP and OWN_ESP fixes
+    (worker/aud9a, f7804cc4), adding cases only: sixteen counterexamples PROVEN whose two sides differ concretely
+    (AUD9A_OPEN in tools/dfequiv_nocap_test.py), one more with TIB_STRICT off (AUD9A_NO_STRICT) and a pin of
+    OE_FRAME0's upper bound on an aligned base. Most were an instruction whose effects the value flow modelled in
+    part: lfs and lgs making fs: flat, a 0x67 prefix on stosd, maskmovdqu and fxsave writing fewer bytes than taken,
+    xlatb's implicit read of the TIB. The rest were the flow's own bookkeeping: offsets not taken mod 2^32, OE_UP and
+    OE_TIBP decaying a level up, the fs: cells after a partial store or one with a base register, the cells below esp
+    kept across a call, a nested callee's store into its argument cell, the /GS epilogue's rule (not monotone), the
+    string branch's and load_at's reads. Its points: OE_KERNEL accepted many privileged instructions (unit fx6's
+    text said they were refused), and a fault in a callee hands the SEH handlers its esp, as `int 0x2e` does.
+  - **Unit fx7 (2026-12-31): aud9a's holes closed, a callee's instructions on one table.** The orders made the
+    round's main fix structural. OE_TABLE: in a callee the value flow reads (OWN_ESP's F4 and _oe_flow, NOCAP's
+    callee analysis) every instruction must be on OE_FORMS, one explicit table of mnemonics and operand forms whose
+    every effect the flow models (each register and memory operand read and written, explicit and implicit, at its
+    true size), with its prefix rules. Any other instruction, form or prefix is refused, so an effect the flow does
+    not model is a refusal, not a hole. The table holds the 441 forms the counted functions' callees use. The flow's
+    own checks stay, pinned with the table off: OE_KERNEL holds what aud9a found accepted, every segment load and
+    every control or debug register is refused, F4 refuses 0x67 and 0x66 on a stack operation, call, ret or jump,
+    xlatb's load is followed, and the partial writers are weak stores. FAULT_ESP: a callee whose division (#DE) or
+    SSE arithmetic may fault is refused (SSE exceptions are not assumed masked; the privileged faults are the
+    table's). COOKIE_EXACT, aud9a's option b: the /GS epilogue gives the secret back only where its register must
+    hold exactly the prologue's value, so the rule no longer rests on what the check function does on a mismatch.
+    The rest of AUD9A_OPEN: offsets mod 2^32; OE_UP and OE_TIBP keep their kind a level up; the fs: cells on the
+    TIB's 4-byte fields; a call makes the cells below the caller's esp stale and applies its callee's writes to its
+    argument cells (oe_summary's fifth); the string branch's and load_at's reads from the TIB and from esp at an
+    offset not known. Three more holes on the merge, found on the way: N_may_join_store (a store through a pointer
+    that holds a frame address on one path only; a value set has no "no address" element, so the join dropped the
+    clean path: such a store now stores no address and writes weakly), N_arg_byte_tail (the argument writes of a
+    callee reached by a tail jump) and N_unknown_offset_byte (a clean store at a depth not known onto a cell holding
+    an address). Measured with `progress.py --no-write --list`: 6516 of 6808 after the merge, after the table and the
+    first fixes (2021e995) and with every fix (98119fe2), the lists, .relocsafe and .fragments identical to rs2's:
+    every fix free, so all are on (`--no-oe-table`, `--no-fault-esp`, `--no-cookie-exact`, or DFEQUIV_NO_OE_TABLE,
+    DFEQUIV_NO_FAULT_ESP, DFEQUIV_NO_COOKIE_EXACT, turn them off for comparisons), and no new assumption about
+    faults was asked for (decisions.md). Unit aud10a's audit showed that FAULT_ESP's argument did rest on one more,
+    no #DB and no #AC, which the maintainer accepted (decision 160), and that it missed one fault, the #GP of an SSE
+    operand that must be aligned (unit fx8, below). The argument is in dfequiv.py's "A callee's own esp", unit fx7.
+  - **Checks (unit fx7):** tools/dfequiv_nocap_test.py 356/410, 54 expected failures (the controls the table
+    costs, OE_TABLE_COST, and FAULT_ESP's, among them), exit 0 in the default and every `--no-*` mode and
+    combination run (22 runs), `--mutants` 100/100; its refusal pins (FX7_REFUSE: 16-bit transfers, privileged
+    instructions, a division that may fault, which no concrete pair can show) pass with the table and without. Text
+    mutants, each check taken out alone, run with `python3 -B` and no `__pycache__`, in the default mode and again
+    with `--no-oe-table` where the table refuses first: unit fx7's own 29 all caught but three, each with a reason
+    (the kill of COOKIE_EXACT's mark at a call's result registers, which cookie_xors makes unreachable; the table's
+    prefix rules, which F4's 0x66 check shadows and the refusal pins catch with it out; NOCAP's explicit refusal of
+    oe_kernel's instructions, which Exec refuses itself); unit fx6's 63 (its texts re-pointed at the code as it
+    stands) all but rd()'s model of a part of esp (unreached, as fx6 found) and _oe_flow's oe_kernel check (F4's
+    refuses first); unit aud7a's 22 all but _NC_ACTIVE and oe_regs' mul/div (as unit aud7a found) and the nested
+    store into a caller's frame, which the argument writes (argw) now carry up so the caller refuses at its ret.
+    tools/dfequiv_audit_test.py 151/151 (`--mutants` 70/70, `--no-callee-saved` 143/152), tools/relocsafe_test.py
+    254/254. The selftests `dfequiv.py --help` lists against rs2's outputs: all exit 0, sixteen identical;
+    `--selftest-cookie 3` differs in its third group (exact functions with synthetic argument reads at the entry):
+    one moved read is now under "a pointer to the arguments may exist" (UNPROVEN, as expected there) where it was
+    under "no pointer" (PROVEN), as FAULT_ESP refuses a callee of its function; with `DFEQUIV_NO_FAULT_ESP=1` the
+    output is rs2's. `--selftest-lincross` was stopped unfinished, /home/dev having fallen under the units' 5 GB
+    floor (filled by other projects). `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same, the
+    64-bit count 39); tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **Unit aud10a (2026-12-31): unit fx7's round audited.** Unit aud10a audited fx7's table and fixes
+    (worker/aud10a), adding cases only: four counterexamples PROVEN whose two sides differ concretely (AUD10A_OPEN in
+    tools/dfequiv_nocap_test.py), from two root causes, and three refusal pins (AUD10A_REFUSE). The TIB's self pointer
+    across a call (N_tib_self_stale, N_tib_self_stale_store, N_tib_self_given): a load of fs:[0x18] is the TIB's
+    address on every path while the function has not stored there, but a callee's clean store there did not come
+    back to its caller, nor a caller's clean store down to its callee. A frame pointer across a direct call
+    (N_ebp_callee_ret): Func.depths kept ebp's depth across every call, so F4's check of a write over the return
+    address through ebp took the depth a callee that moved ebp had broken, and the flow, which knew, left that cell
+    to F4; a variant with `leave` or `mov esp, ebp` after such a callee was named, not built. AUD10A_REFUSE: movaps,
+    andps and the rest of the legacy SSE forms with a 16-byte memory operand raise #GP when it is not aligned, which
+    FAULT_ESP did not take. Its points on the arguments: the table is not applied to the function proved (Exec and
+    preesc_guard read it) and saved_kept reads callees through relocsafe's walk; the x87 masks concern callers only;
+    callee_wrote's branch for an argument write at an offset not known (its argw_none mutant) looked unreachable;
+    "no handler is entered at a point other than a call" needs no #DB and no #AC (decision 160).
+  - **Unit fx8 (2026-12-31): aud10a's holes closed as families.** CALL_EBP: ebp's depth survives a direct call only
+    where saved_kept shows the callee keeps ebp, in Func.depths and in jt_stack_check (a pop is no longer shown through
+    such a restore); the value flow checks its own return address cell too, and refuses esp restored from ebp (`leave`,
+    `mov esp, ebp`, `lea esp, [ebp+k]`) where its model of ebp is not the frame pointer at the depth the stack depths
+    take (aud10a's variant, built as N_ebp_callee_leave and N_ebp_callee_mov_esp: refused on the base by saved_kept's
+    check of a callee that sets ebp, holes with CALLEE_SAVED off, now closed there too). The other places that keep a
+    register across a call were checked: oe_min_depth and F4 take ebp's depth from Func.depths, Exec's registers are
+    CALLEE_SAVED's, the flow takes all from the callee's summary. TIB_GIVEN: a caller hands its callee every fs: cell it
+    knows, clean ones too; a callee's summary gives back every fs: cell its exits may leave (oe_summary's sixth
+    element), taken at the call or tail jump; a tail jump's exit is checked as a ret's; a callee of the function proved,
+    whose caller follows no fs: cell, may leave no store at fs:[0x18] or at a displacement not known. New cases:
+    N_tib_clean_given and N_tib_clean_tail (a clean fs:[0] a callee or its tail-called target leaves holding the stack's
+    base), N_tib_self_stale_tail, N_tib_tail_leaves, N_tib_self_sibling (a callee of the function proved leaves
+    fs:[0x18] for the next one). The other state the flow keeps outside the frame across a call (registers, constants,
+    must and cookie marks, cells below and above esp, flags, DF, x87 and xmm) was checked for the same gap; none.
+    FAULT_ALIGN: a legacy SSE instruction with a 16-byte memory operand but the unaligned moves, fxsave, fxrstor and
+    xsave's kin may fault (oe_align_fault), so FAULT_ESP refuses such a callee; END_ALIGN: such an instruction may end
+    the execution (ins_may_end; NEVER_ENDS had listed the moves under the no-fault assumption). Decision 160 is written
+    into dfequiv's assumptions and FAULT_ESP's argument; aud10a's corrections to the arguments are in its docstring,
+    with callee_wrote's None branch shown unreachable with OE_RET and the stack checks on. Measured with `progress.py
+    --no-write --list`: 6516 of 6808 on the base (aud10a's 081836ee), after CALL_EBP and the flow's checks (1b244c92),
+    with every fix (771fb036) and after the pins and a precision fix in tib_left (4afa17cd: an OE_UP that comes back
+    from a callee's summary is what the field held), the lists, .relocsafe and .fragments identical to the base's and to
+    unit fx7's: every fix free, so all are on and no decision was needed. Switches for comparisons: `--no-call-ebp`,
+    `--no-tib-given`, `--no-fault-align`, `--no-end-align` (DFEQUIV_NO_CALL_EBP, DFEQUIV_NO_TIB_GIVEN,
+    DFEQUIV_NO_FAULT_ALIGN, DFEQUIV_NO_END_ALIGN).
+  - **Checks (unit fx8):** tools/dfequiv_nocap_test.py 407/465, 58 expected failures, exit 0 in the default and every
+    `--no-*` mode and combination run (35 runs, unit fx8's four switches and their pairs among them; the expected XPASS
+    of unit fx7's runs only), `--mutants` 101/101 (one added: ebp's depth kept across every call); its refusal pins pass
+    with the table and without, P_saved_kept_ebp among them (saved_kept, which CALL_EBP reads, shows nine ways of
+    writing ebp, a 16-bit, conditional or exchanging one among them, and keeps a restored one). Text mutants, each check
+    taken out alone, run with `python3 -B` and no `__pycache__` in the mode where it is the only guard: unit fx8's own
+    19 all caught (two only after pins were added for them: N_tib_absent_join, the summary's join of a field one exit
+    did not store, and N_tib_clean_tail_own, the clean cells handed to a tail-called target, the only guard with
+    DEAD_FRAME off); unit fx7's 29 all but the three unit fx7 named (cookie_kill_reg, table_prefix, nc_kernel), its
+    tib_base caught with `--no-tib-given` (TIB_GIVEN's refusal of a callee that stores at a displacement not known
+    refuses N_tib_unknown_self first); unit fx6's 63 (re-pointed where unit fx8 changed the lines: the flow's return
+    address check, the fs: cells' exit check and hand-down) all but sp_parts and kernel, as unit fx7 found, three of
+    them caught only with `--no-oe-table --no-tib-given`; unit aud7a's 22 all but nc_active, mul_edx and nested_store,
+    as unit fx7 found; unit aud10a's 10 all but argw_none (unreachable: dfequiv.py's docstring), tib_must_cond caught
+    with `--no-tib-given`, tail_exits re-pointed (the exits carry the fs: cells now). tools/dfequiv_audit_test.py
+    151/151 (`--mutants` 70/70, `--no-callee-saved` 143/152), tools/relocsafe_test.py 254/254. The selftests `dfequiv.py
+    --help` lists against unit fx7's outputs: all exit 0, fifteen identical; `--selftest-calleestack` decodes 248
+    callees where it decoded 273 (the 25: `mov esp, ebp` after a call to a callee saved_kept does not show keeping ebp,
+    CALL_EBP) and `--exact-aligned` names one more callee's pop not shown in CreatureManager::Process's UNPROVEN, both
+    with `DFEQUIV_NO_CALL_EBP=1` identical to unit fx7's. `--selftest-lincross` (2256 s, alone) identical to unit rs2's
+    ("FAILED: 4", as there). `tools/gate.py --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same, the
+    64-bit count 39); tools/linkcheck.py and `tools/scan64.py --check` pass.
+  - **Unit aud12a (2026-12-31): unit fx8's round audited.** Unit aud12a audited CALL_EBP, TIB_GIVEN, FAULT_ALIGN and
+    END_ALIGN (worker/aud12a, off e05203fd), adding cases only: eight counterexamples PROVEN whose two sides differ
+    concretely (AUD12A_OPEN in tools/dfequiv_nocap_test.py) from two root causes, three boundaries for the maintainer
+    (AUD12A_ASSUMED) and two pins (AUD12A_EBP). The TIB's self pointer changed by a flat store (N_tib_self_flat,
+    N_tib_self_flat_reg, N_tib_self_flat_callee, N_tib_self_flat_load, N_tib_self_flat_sibling): the flow's must at
+    fs:[0x18] holds while no fs: store reached the field, but the field is ordinary memory, which a store through a
+    clean pointer reaches in the function proved, the callee or a sibling; TIB_GIVEN follows fs: stores only. An
+    address of the callers' frames left at fs:[0] (N_tib_up_left, N_tib_rec_left, N_tib_overlap_left): tib_left takes
+    any OE_UP there for the record the callee found ("OE_UP at fs:[0] at its ret is the record it found restored"), a
+    kind, not the value, so a callee may leave fs:[4] or fs:[0] minus a constant, the function proved's &L, which
+    NOCAP's Exec reads back as clean. AUD12A_ASSUMED: the stack's base read through a flat pointer not made from fs:
+    (N_teb_flat_base, N_teb_flat_base_load in a callee, where flat_tib gives only the cells the flow stored;
+    A_teb_flat_base_self in the function proved, on the base too); the first root's five reach the TIB the same way.
+    Checked and refused: CALL_EBP through a tail jump and a nested call (pinned), saved_kept on a writer or a wrong
+    restore on one path, cycles and an indirect jump (not kept), an own esp in a global read back, an address carried
+    through st0 or xmm0, a flat store over a callee's own record at fs:[0], an fs: store overlapping fs:[0x18], the
+    cookie global, DF, gs:; FAULT_ALIGN against the SDM for every SSE form on the table (with the table on, nothing
+    else on it faults but div, idiv and the SSE arithmetic, which oe_may_fault takes, and the x87 forms, masked).
+    Its points on the arguments: Func.depths stops following ebp once esp's depth is not known (after `and esp`), so
+    ebp's depth goes stale past a write or a call CALL_EBP drops (jt_stack_check refuses every restore from it, so no
+    path using it returns); saved_kept takes every exit at any depth, which rests on "a function returns through its
+    own return address" (the stack prover refuses such a callee where the flow reads it); oe_unmap_at's branch for a
+    call at a depth not known is unreachable with the stack checks on, as argw's None (its mutants missed); "no x87 or
+    xmm register holds an address" is the flow's refusal of fld and movss of a cell holding one, FDP apart; off the
+    table oe_may_fault misses cvtps2pi with a memory source and ldmxcsr's #GP. Mutants: unit fx8's 19 caught; unit
+    fx7's tib_at_mixed is missed with `--no-oe-table --no-tib-strict` (unit fx8's run caught it through a control,
+    before 4afa17cd's tib_left precision fix): no case pins it.
+  - **Unit fx9 (2026-12-31): aud12a's holes closed as families.** TIB_EXACT (the second root, fs: operands only): the
+    value each 4-byte TIB field held at a function's entry is an element of its own (oe_fs), and only that element
+    passes tib_left where a callee did not store, so a callee may leave a field only as it found it, not another
+    address of the same kind. It closes N_tib_up_left, N_tib_rec_left and N_tib_overlap_left and the rest of the family
+    unit fx9 found, each PROVEN on the base with its sides differing: N_tib_base_left (the stack's base left at fs:[0]),
+    N_tib_base_left_tibp (the same through the TIB's address) and, with TIB_GIVEN off, N_tib_unknown_up_left (a store at
+    a displacement not known). The other places where a kind stood for one value were checked (unit fx8's rule for an
+    OE_UP a callee's summary brings back, fs:[0x18]'s value, must, the difference rule, COOKIE_EXACT's marks): no other.
+    TIB_SELF (the first root, the orders' cheap fix): a load of fs:[0x18] is no longer a must, so a store through the
+    address read there is weak, as a flat store the flow cannot place may have changed the self pointer. It closes the
+    five N_tib_self_flat* and refuses unit aud10a's and unit fx8's stale self pointer cases with TIB_GIVEN off too. Off
+    the table, the neighbours: a weak store through the TIB's address or at an fs: operand was a strong one
+    (N_tib_maskmov_keeps, pin P_tib_weak_seg), an fs: or gs: segment on an implicit operand was taken as flat
+    (N_tib_lods_fs, N_tib_maskmov_fs: refused now, as xlatb's is), and oe_may_fault missed the SSE faults with no xmm
+    register operand (cvtps2pi and its kin, ldmxcsr, fxrstor's MXCSR) and ymm operands (OE_FAULT_NOXMM, pin
+    P_may_fault). The maintainer's decision 162 (code reaches the TIB only through fs: operands and the self pointer
+    read from fs:[0x18]) is in dfequiv's assumptions; the harness reports AUD12A_ASSUMED and N_teb_const_seh (with
+    `--no-tib-self` the five flat stores too) as ASSUMES. TIB_STRICT's flat_tib is not needed under it and is kept: with
+    it taken out the count is the same (6516, the lists identical). aud12a's points: tib_at's mix is pinned
+    (P_tib_mixed_read); oe_unmap_at's branch for a depth not known is unreachable (such a call is refused while anything
+    holds an address, so the callee's fs: cells come back with OE_UP's and the TIB's tags only) and pinned directly
+    (P_unmap_at_unknown); FAULT_ALIGN's fxsave got a pin (P_fxsave_align), its fxrstor case being refused by
+    OE_FAULT_NOXMM first; unit fx8's "no x87 or xmm register holds an address" now says what the flow does (it refuses
+    any instruction it does not follow, fld and movss among them, that reads a register or a cell holding an address;
+    FDP is followed on its own). Measured with `progress.py --no-write --list`: 6516 of 6808 on the base (aud12a's
+    c94c48a8) and with every fix (the code of 8b9eb4f8), the lists, .relocsafe and .fragments identical: every fix
+    free, so all are on (`--no-tib-exact`, `--no-tib-self`, DFEQUIV_NO_TIB_EXACT, DFEQUIV_NO_TIB_SELF for comparisons).
+    Their cost in the harness: TIB_EXACT_COST (two controls whose callee leaves a field holding another field's value
+    or a byte stored over it) and TIB_SELF_COST (ten controls whose callee stores a clean value at fs:[0] through the
+    TIB's address, a weak store now).
+  - **Checks (unit fx9):** tools/dfequiv_nocap_test.py 430/503, 73 expected failures, 3 ASSUMES (decision 162's),
+    exit 0 in the default and every `--no-*` mode and combination run (42 runs, unit fx9's two switches and their pairs
+    among them; the expected XPASS of unit fx7's runs only), `--mutants` 101/101; on the base 419/488. Text mutants,
+    each check taken out alone, run with `python3 -B` and no `__pycache__` in the mode where it is the only guard: unit
+    fx9's 18 all caught (P_tib_weak_seg added for the weak flag at an fs: operand, the one first missed); unit fx8's 19
+    all caught, give_clean_call and give_clean_tail with `--no-tib-exact` too, apply_tail and top_self with
+    `--no-tib-self` (TIB_EXACT and TIB_SELF refuse their cases first), align_any through P_fxsave_align (fxrstor's case
+    is OE_FAULT_NOXMM's now); unit aud12a's: tib_left_up caught with `--no-tib-exact` (its rule is TIB_EXACT's off),
+    unmap_at_none and unmap_at_any caught (P_unmap_at_unknown), flow_edep_none caught with `--no-callee-saved` as there;
+    unit fx7's 29 all but cookie_kill_reg and table_prefix, as before (tib_base caught in the default mode now, tib_must
+    with `--no-tib-self`, re-pointed); unit fx6's 63 all but sp_parts and kernel, as unit fx8 found (tibp_store
+    re-pointed; tib_ret_absent with `--no-tib-exact`; the `--no-tib-strict` ones with `--no-oe-table --no-tib-given`,
+    tib_ret_absent_ns with `--no-tib-exact` and tibp_store_mixed_ns with `--no-tib-self` too); unit aud7a's 22 all but
+    nc_active, mul_edx and nested_store, as before (its tib_given, unit fx6's text, as unit fx6's); unit aud10a's 10 all
+    but argw_none (unreachable) and tib_must_cond, as unit aud12a found (fault_* re-pointed at OE_FAULT_NOXMM's lines;
+    tib_must_cond_ng caught with `--no-tib-self --no-tib-given`). tools/dfequiv_audit_test.py 151/151 (`--mutants`
+    70/70, `--no-callee-saved` 143/152), tools/relocsafe_test.py 254/254, as unit fx8's. The selftests `dfequiv.py
+    --help` lists but `--selftest-lincross`: all 17 exit 0, their outputs identical to unit fx8's. `tools/gate.py
+    --same-exe --syntax64`: GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39); tools/linkcheck.py
+    and `tools/scan64.py --check` pass.
+  - **Unit aud13a (2026-12-31): unit fx9's round audited.** Unit aud13a audited TIB_EXACT, d6350165's normalisations,
+    the TIB's cells reached unseen, OE_FAULT_NOXMM and TIB_SELF (worker/aud13a, off 76aa1cc2), adding cases only: three
+    counterexamples PROVEN whose two sides differ concretely, from one root (AUD13A_OPEN in
+    tools/dfequiv_nocap_test.py), four open refusal pins from a second (AUD13A_REFUSE) and a pin (AUD13A_PINS). A rep
+    string read through an address of the callers' frames: _oe_flow's seen() gives the kinds of the callee's own cells,
+    the stale, the hole, the fs: cells through the TIB's address and the pointer's elements at OE_ANY, but no OE_UP,
+    which load_at gives a load through such an address (TIB_STRICT's "its callers' cells"). Since TIB_EXACT a load of
+    fs:[0] is oe_fs(0), at no OE_ANY, so `rep movsd` from the caller's SEH record copies the next record's address as
+    clean, and a callee leaves it minus a constant, the function proved's &L, at fs:[0] (N_tib_up_rep, a CASE_MEM record
+    chain in the Emu); through an index the element is at OE_ADD, which d6350165's oe_kind keeps (N_tib_up_add_rep:
+    refused with fe7c32b8's oe_kind, so that normalisation told a case apart, though the root is seen()); returned in
+    eax, with no fs: store, the copy is PROVEN only with TIB_EXACT (N_tib_up_rep_ret: refused with `--no-tib-exact`,
+    fe7c32b8's own); oe_fs's docstring ("an OE_UP element at OE_ADD reads and is checked as at OE_ANY") does not hold
+    for seen(). All three read a cell of the callers' frames through the SEH chain, as TIB_STRICT models it; the same
+    read with a mov is refused (N_tib_up_load, the pin: no case pinned load_at's OE_UP, its load_up mutant was missed).
+    A LOCK prefix before a REP prefix is not in capstone's prefix list (it keeps the last prefix of each group), so
+    oe_form's prefixes, OE_FORMS's check and oe_may_fault see `lock rep movsd` as `rep movsd`, and `f0 f3` before addss,
+    fld, jmp, call or lea as the bare instruction: the CPU raises #UD (R_lock_rep_movsd, R_lock_rep_stosb,
+    R_lock_rep_mov, R_lock_repne_xor; dfequiv's whole proof reads such an instruction as capstone does). Checked and
+    found sound: each TIB field the table reads, through a callee, a tail jump, a store in part, a weak one, one at a
+    displacement not known and one through the self pointer (an exact element is the entry value, which a later change
+    of the field does not touch; a store at a displacement not known makes every field's read a kind); d6350165's other
+    two (diff_ok takes must registers, which hold no OE_UP or TIB element; the join with oe_tib_absent(None)); weak and
+    strong stores (several targets, a pointer not in must, a rep with a count not known, TIB_SELF's); the fault list on
+    the table against the SDM; known constants across calls and writes. Its points on the arguments: a stale value read
+    whole is exact only while DEAD_STALE refuses every callee whose dead frame may hold a value (stale is never
+    cleared): with `--no-dead-stale` a stale copy of fs:[0] that a callee overwrites in part reads back whole (two such
+    pairs PROVEN, not added); off the table oe_may_fault misses AVX-512's vcvtss2usi, vcvttss2usi, vcvtsd2usi and
+    vcvttsd2usi with a memory source, and fldcw, fldenv and frstor may unmask x87 exceptions (the docstring's "fldcw is
+    off the table" holds with the table on only); a callee reading a cell of its callers' frames through its own esp
+    above its arguments is PROVEN (the stack-arguments assumption, under which the SEH-chain read could be read too).
+    Mutants, each check taken out alone, run with `python3 -B` and no `__pycache__` in the modes unit fx9 used: unit
+    fx9's 17 all caught (mutate9.py holds 17; round 12's note says 18); unit fx8's and aud12a's, unit fx7's 29, unit
+    fx6's 63, unit aud7a's 22 and unit aud10a's 10 with the same results as unit fx9's runs; unit aud13a's five:
+    kind_fs_keep (oe_kind keeping a field's element) caught by P_tib_mixed_read, load_up (load_at's OE_UP) by
+    N_tib_up_load only, and absent_w, left_any_tag and tib_at_none_exact missed, each equivalent (wr() and the ALU rule
+    make a narrow read a kind anyway, no oe_fs element has a tag below OE_UP_TAG, tib_at's loop marks a None cell mixed
+    itself). The harness in its 42 modes: all exit 0, the default 435/515 with 80 expected failures and 3 ASSUMES,
+    `--mutants` 101/101, XPASS only unit fx7's three.
+  - **Unit fx10 (2026-12-31): aud13a's holes closed as families.** One reader of cells: _oe_flow's seen() is now
+    load_at's read of the bytes a string instruction reads (a rep's count times its unit, every byte upwards for a count
+    not known) plus flat_tib, so a rep read through an address of the callers' frames gives OE_UP as a load does; it
+    closes N_tib_up_rep, N_tib_up_add_rep and N_tib_up_rep_ret (AUD13A_CLOSED). A pop at a depth not known is load_at's
+    read at an offset not known too (it missed the hole); leave, the other loads, store's partial cells, the join and
+    the hand-down already shared load_at or its primitives (oe_gap, oe_absent); N_hole_rep_count pins a rep's count
+    (refused before too, PROVEN if the read takes one unit's bytes). oe_fs's docstring now says what holds, and that a
+    read of the callers' frames through the SEH chain is outside "a callee reads and writes only its own stack
+    arguments", as one through the callee's own esp above its arguments is, while TIB_STRICT's rule checks it free.
+    Prefixes from the bytes: capstone keeps one prefix of each group and drops one it takes for no part of the
+    instruction, so Func (the main proof and every callee analysis) refuses an instruction with a legacy prefix whose
+    removal leaves the decoding the same, two prefixes of a group, or a LOCK on an instruction that does not take it
+    (dfequiv's prefix_hidden), and OE_FORMS's check, op16, oe_tib_prefix, xlatb's and F4's 16-bit checks read the bytes
+    (raw_prefixes). The main proof had proved `lock rep xor eax, eax; ret` the same as `xor eax, eax; ret` (the CPU
+    raises #UD) and a REP on xor or mov (reserved) the same as none; and, with the prefix shown but read by no handler,
+    `67 mov eax, [bx + si]` the same as `mov eax, [ebx + esi]` and `fs: rep movsd` the same as `rep movsd`: Exec refuses
+    0x67 and any prefix but the rep on a rep string instruction now. Refused too, at no cost, though they change nothing
+    on the CPUs or the SDM calls them unpredictable: two segment prefixes, `66 66`, `66 90` (P_prefix_main: each pair
+    PROVEN on the base, UNPROVEN now). aud13a's four LOCK pins pass (refused). Off the table, oe_may_fault takes every
+    VEX-, EVEX- or XOP-encoded instruction (AVX-512's vcvt(t)ss2usi and vcvt(t)sd2usi with a memory source among them)
+    and fldcw, fldenv and frstor, which may unmask an x87 exception (OE_UNMASK; P_may_fault_vex). STALE_ANY: stale and
+    the hole are sets of values with no place, so the bytes no cell covers read at an offset not known (oe_absent,
+    oe_span); aud13a's two pairs (N_stale_mix_left, a stale copy of fs:[0] a callee overwrites in part, left at fs:[0];
+    N_stale_mix_esp, an own address so, stored through) and a third (N_stale_mix_join, the copy read at a join,
+    oe_absent's) are refused with `--no-dead-stale` now, where they were PROVEN, and the dependence on DEAD_STALE is
+    gone. Measured with `progress.py --no-write --list`: 6516 of 6808 on the base (a73ba7a0) and with every fix, the
+    lists, .relocsafe and .fragments identical: every fix free, so all are on (`--no-stale-any` for dfequiv.py and the
+    harness, DFEQUIV_NO_STALE_ANY, for comparisons). Their cost in the harness: the pairs' controls (FX10_STALE_COST,
+    refused by DEAD_STALE as well), with `--no-dead-frame` N0_stale_below_control and N0_pop_stale_control (each reads
+    back a value kept below its esp across a call, which MSVC's code does not), and off the table N0_frstor_control
+    (frstor may unmask); with `--no-oe-table --no-oe-flow` N_frstor_launder and N_tib_maskmov_fs are refused now (by
+    OE_UNMASK, and by prefix_hidden: the fs: on maskmovdqu is not in capstone's decoding). The last reader of capstone's
+    prefix list, F4's 16-bit checks in _own_esp_check, reads the bytes too (no change: with Func refusing every hidden
+    or repeated prefix the two agree). Pins of the new code: N_hole_rep_count (a rep's count), N_stale_mix_join
+    (oe_absent's STALE_ANY), N_push16_imm (op16: capstone decodes N_push16's `66 6a 01` as `push 1`, so prefix_hidden
+    refuses it first), P_prefix_hidden's reasons and entry_fate. Checks: the harness in its 45 modes (aud13a's 42,
+    `--no-stale-any` and two with it), all exit 0, the default 452/528 with 76 expected failures and 3 ASSUMES,
+    `--mutants` 101/101, XPASS only unit fx7's three; each commit's state in the modes its switches touch, and the code
+    before each fix against its cases (each fails there). Mutants, `python3 -B` and no `__pycache__`: unit fx10's 27
+    (each check taken out alone, or a reader put back on capstone's list) 19 caught; not caught, each argued: a reader
+    put back on capstone's list (op16, xlatb's, with the table off), as Func refuses every prefix the list would miss
+    first; the LOCK rule (capstone 5.0.7 decodes no LOCK it refuses: 22 forms tried); flat_tib in a string read
+    (decision 162's assumption and TIB_SELF; kept, free); the 0x67 check on a string instruction with the table off
+    (F4's refuses it first; unit fx7's addr16_f4 is the converse, caught with `--no-oe-flow`); a pop at a depth not
+    known (no callee the depth walk accepts reaches one); stale_span_def (DEAD_STALE refuses first; with
+    `--no-dead-stale` caught). The earlier units' runners, re-anchored where fx10 rewrote a line (unit fx6's
+    hole_absent, op16, pop_load; string_hole and string_stale on oe_span, as seen() is load_at's; unit fx7's movs_seen;
+    unit fx9's fault_noxmm; unit aud10a's fault_idiv, fault_idiv_nt and fault_aam_nt), give unit aud13a's results but
+    for five: table_prefix caught now (P_prefix_table), and four now refused first by another check, each caught with
+    that one off: addr16_f4 (above), maskmov_prefix and fault_ymm (prefix_hidden, oe_vex: equivalent), read_size with
+    the table off (OE_UNMASK refuses frstor; caught with `--no-fault-esp`). The selftests dfequiv.py lists but lincross,
+    the same as unit fx9's outputs; dfequiv_audit_test (151/151, `--mutants` 70/70, `--no-callee-saved` 143/152) and
+    relocsafe_test (254/254) as unit fx9's; `gate.py --same-exe --syntax64` GATE PASS (exact 6298), linkcheck and
+    `scan64.py --check` pass.
+  - **Unit aud14a (2026-12-31): unit fx10's round audited.** Unit aud14a audited unit fx10's one reader of cells, the
+    prefixes from the bytes, oe_may_fault's VEX, EVEX, XOP and OE_UNMASK, STALE_ANY and F4's 16-bit checks
+    (worker/aud14a, off a5d7e37c), adding cases only: seven counterexamples of the main proof PROVEN whose two sides
+    differ concretely, from two roots (AUD14A_OPEN in tools/dfequiv_nocap_test.py), one of OWN_ESP's flow with the table
+    off (AUD14A_TABLE_OFF) and a pin (AUD14A_PINS). Both roots are of unit fx10's family, an instruction read as
+    capstone names it where its bytes say more. An operand-size prefix on a near transfer makes it 16-bit (the SDM,
+    CALL, JMP, Jcc: EIP = tempEIP AND 0xFFFF, and a call pushes IP, 2 bytes): capstone gives `66 e8 rel16` the rel16
+    target untruncated, removing the 0x66 changes the size, so prefix_hidden passes it, and i_call, the prover's branch
+    targets, Func.find_table and jt_prove read no 0x66; `66 e8`, `66 e9`, `66 0f 84` and `jmp word ptr [eax*4 + T]` (the
+    table's dwords taken for the targets) are proved the same as their 32-bit forms, where the CPU runs into the null
+    page (M_call16, M_jmp16, M_jcc16, M_jtab16; dfequiv's "0x66 on a near branch or ret" holds for the rel8 forms and
+    ret only; a callee's is refused by OE_FORMS, form `i`, and with the table off by F4). A prefix that renames a
+    branch, `bnd jmp` (f2 eb), `bnd je` (f2 74), `notrack jmp` (3e eb), plain branches on a CPU without MPX and CET, is
+    no branch to Func's decoding (m.startswith("j")), om.callee_pop's walk and stack_pop_read's, so pop_shown and
+    callee_pop take a callee's fall-through `ret 4` where the CPU reaches `ret 8` (G_bnd_jmp_pop, G_bnd_jcc_pop,
+    G_notrack_jmp_pop; jt_stack_check refuses `bnd ret`, `repz ret`, `bnd call` and `notrack call` as esp writes, not a
+    renamed jump), and with `--no-oe-table` OWN_ESP's flow takes K26's `bnd jmp` for "anything else" (F4 has no check of
+    it) and the callee returns its caller's &L unseen (N_bnd_jmp_flow). A sketch tried in a scratch copy only
+    (prefix_hidden refusing a mnemonic whose first word is bnd or notrack, a rep word on a non-string instruction, and
+    0x66 on a call, jmp, jcc, ret, loop or jecxz) refuses all seven and changes no other case; its count cost is not
+    measured. Unit fx10's three open points: a pop at a depth not known is reached (an aligned callee with a frame
+    pointer, `and esp, -16; lea esp, [ebp+8]; pop eax`, passes the depth walk, N_hole_pop_unknown), but its pop_dnone
+    mutant (the hole left out) is equivalent for another reason: the hole given at every call and tail jump is made from
+    stale (stale | hole_v) and stale only grows; pop_dnone_empty (that pop reading nothing) is caught by the pin only.
+    The flow's 0x67 check on a string instruction is dead code while F4's stands: _oe_flow's only caller runs it after
+    F4's loop, whose 0x67 check runs on every instruction first (str67 equivalent; F4's addr16_f4 is caught only with
+    OE_FLOW off, where the flow's copy is gone). flat_tib in seen() rests on decision 162, as unit fx10 says. Its other
+    points: entry_fate's walk reads `bnd ret` and `bnd jmp` as no ret and no jump (OWN_ESP's table refuses such a
+    callee; prefix_hidden's fix would cover it); the callee analyses outside OE_FORMS follow a 16-bit branch's
+    untruncated target (both sides fault there alike); relocsafe's LOCK barrier reads capstone's ins.prefix, which is
+    empty for `f0 f3 0f c1 00` (capstone decodes the atomic `lock xrelease xadd` as a plain xadd: prefix_hidden refuses
+    it, two of a group; relocsafe sees no LOCK); reccmp 0.1.7 compares capstone's mnemonic and op_str with names in
+    place of addresses, so a hidden prefix, or `66 e8` to a named function, is invisible to it and a reccmp-exact
+    function is counted with no byte check (no `_emit` in the tree). Checked and found sound: Exec's handler set (16-bit
+    mul, div and imul refused, cbw, cwd, pushf and pushaw unhandled), segment prefixes but fs: refused in the function
+    proved, `cd 03` refused, shift counts masked or not folded, every reader of cells in _oe_flow through load_at or its
+    primitives, the LOCK rule (capstone 5.0.7 decodes none of 17 non-lockable LOCK forms tried). The Emu now runs a
+    16-bit direct transfer, faults on a fetch from the null page, takes a bnd or notrack branch as a plain one, and runs
+    ja, jbe and a jmp through a register or memory. Checks: the harness in its 45 modes, all exit 0, the default 462/545
+    with 83 expected failures and 3 ASSUMES, `--mutants` 101/101, XPASS only unit fx7's three; the new cases alone in 44
+    modes, all exit 0. Mutants, `python3 -B` and no `__pycache__`: unit fx10's 27 give its 19, the same eight missed;
+    unit aud14a's pop_dnone_empty caught by N_hole_pop_unknown only (missed on unit fx10's harness); the earlier units'
+    runners give unit fx10's results (unit fx9's 15/17, unit aud10a's 9/12, unit aud12a's 18/24, unit aud13a's 3/6, unit
+    fx7's 27/29, unit aud7a's 12/22, unit fx6's 45/63) but for unit fx6's op16, caught now by N_push16_imm (unit fx10's
+    run of it came before that pin); unit fx7's F4 runner 27/29 (cookie_kill_reg unreachable, as unit fx7 found;
+    addr16_f4 above).
+    Unit fx11 (2026-12-31) closed both roots and their family, an instruction read as capstone names it where its bytes
+    say more, by construction. One classifier, ikind, reads from the opcode bytes after the legacy prefixes
+    (raw_prefixes) whether an instruction is a ret, a far transfer, a call, a jump, a jcc, jecxz, a loop, a string
+    instruction, I/O or a stack operation, and every place that decided one of these from capstone's mnemonic text asks
+    it: Func's decoding (its far-transfer check too), find_table's `ja`, build_blocks, Func.depths, frame_hi, liveness,
+    find_escape, cookie_xors, Exec.step, the callee analyses (jt_stack_check, guessed_calls, ins_may_end and END_TRAPS'
+    far transfers, never_ends, pop_inferred, callee_pop_read, stack_pop_decoded, stack_pop_read, entry_fate, args_exact,
+    observable_inputs, guess_esp_check, the EH-stub scan), OWN_ESP's (oe_kernel, oe_form_why, oe_min_depth, _oe_flow,
+    F4, whose 16-bit check now takes every transfer and stack operation by kind), the flags walks (ins_flags,
+    flags_live_in, flags_live_mask, flags_walk, flags_kept) and the counting rules' shapes (shape_norm, pair_shapes,
+    layout_shapes); only the selftests' generators still read names, to choose what to mutate. prefix_hidden refuses
+    (kind_why) an instruction whose bytes and name disagree: a prefix capstone reads into the name (`bnd jmp`, `bnd je`,
+    `notrack jmp`, `repz ret`, `bnd call`, `rep insb`), a far call named `call` (ff /3), a jcc, loop or string
+    instruction named other than its opcode and prefixes make it; and every transfer with 0x66 or 0x67, and an indirect
+    call or jump through a memory operand not of 4 bytes. So the tables still read by name (OE_FORMS, NEVER_ENDS,
+    END_TRAPS, Exec's handlers) see only names of their bytes' kind. offsetmatch's callee_pop walk, which read `bnd jmp`
+    as no branch, is replaced in dfequiv by callee_pop_walk, the same walk with the kinds from the bytes, decoding
+    through decode_checked (prefix_hidden's answer with each instruction; offsetmatch's own use of its walk is
+    unchanged), and stack_pop_read decodes through it too. All seven AUD14A_OPEN cases and N_bnd_jmp_flow are refused in
+    every mode (AUD14A_CLOSED, AUD14A_CLOSED_TABLE_OFF; each fails on the code before its commit), with four pins
+    (fx11_pins: the kinds and prefix_hidden's answer on 61 encodings, the closed cases' reasons, the walks and
+    entry_fate on renamed branches, kind_why's rules each alone). aud14a's other points: the docstring's "0x66 on a near
+    branch or ret" now says the rel8 forms and ret; unit fx10's "no harness shape reaches a pop at a depth not known" is
+    corrected; the flow's 0x67 check is kept as a backup and marked dead while F4's stands; a reccmp-exact function
+    rests on unit rs6's byte check in progress.py, as the docstring now says. Measured (progress.py --no-write --list):
+    6516 of 6808 on the base (aud14a's d45e8c8d) and with the fix, the lists, .relocsafe and .fragments identical: free,
+    so on with no switch. Checks: the harness in its 45 modes, all exit 0, the default 473/549 with 76 expected failures
+    and 3 ASSUMES, every mode seven expected failures fewer than unit aud14a's (eight with `--no-oe-table`), the XPASS
+    the same, `--mutants` 101/101; dfequiv_audit_test.py 151/151 and `--mutants` 70/70, relocsafe_test.py 254/254; the
+    17 selftests `--help` lists but lincross, each output as unit fx10's. Mutants, `python3 -B` and no `__pycache__`:
+    unit fx11's 24 give 21, the three missed equivalent (oe_form_why's own kind_why, with the table on and off, a
+    backup: Func refuses first; Func's branch test put back on names, equivalent while kind_why refuses a name its bytes
+    do not bear out); unit fx10's and the earlier units' runners give unit aud14a's results but for unit fx7's f4_op16
+    (F4's 16-bit check left out, with `--no-oe-table`), equivalent now: R_call16, which caught it, is refused when its
+    callee is decoded, before F4 (unit fx7's runner and its F4 copy 26/29).
+  - **Unit aud15a (2026-12-31): unit fx11's round audited.** Unit aud15a audited unit fx11's kinds from the bytes
+    (ikind, kind_why in prefix_hidden, callee_pop_walk, decode_checked; worker/aud15a, off b8ece2cf), adding cases only:
+    two counterexamples of the main proof PROVEN whose two sides differ concretely, of one root (AUD15A_OPEN in
+    tools/dfequiv_nocap_test.py), one of OWN_ESP's flow with the table off (AUD15A_TABLE_OFF), an open pin of the walks
+    (P_far_walks), five passing pins (AUD15A_PINS) and one case of an assumption not stated (AUD15A_ASSUMED). The root:
+    a callee's transfer that no walk follows, though ikind names the first by its bytes. Func's decoding ends a path at
+    a near ret or a branch (BRANCH_KINDS) only and refuses a far call or jump, so a far return, `retf` (cb, ca; ikind
+    'retf') or `iretd` ('iret'), is a 'fall' block into the bytes behind it, and capstone lists no write of esp for it,
+    so jt_stack_check takes it for no stack operation; callee_pop_walk and stack_pop_read stop at a near ret only too.
+    On the CPU a far return to the same privilege level pops EIP and CS, 8 bytes (iretd 12): K27R stores its code
+    segment's selector in its argument cell and runs `retf` over a `ret 8` that pop_shown and callee_pop_walk read, a
+    pop of 4 for its caller, so its caller's [esp] after the call (the original) and [ebp-8] (ours) are one cell in the
+    model and two on the CPU (G_retf_pop). `xbegin rel32` (c7 f8), RTM's branch to its fallback when the transaction
+    aborts, is of no kind (ikind 'other'; capstone groups it a relative jump, relocsafe takes it for a jcc), so Func's
+    decoding and the walks go on behind it and read a callee's `xbegin L; ret 4; L: ret 8` as a pop of 4 (G_xbegin_pop):
+    on a CPU with RTM a transaction that does not commit aborts and runs on at the fallback, at once where the microcode
+    forces every transaction to abort (Intel's TSX_CTRL RTM_DISABLE), and without RTM xbegin is #UD; with
+    `--no-oe-table` OWN_ESP's flow takes it for "anything else" too (N_xbegin_flow; OE_FORMS refuses it, and OE_KERNEL a
+    far return, with the table on). Both pre-date unit fx11 (Func and offsetmatch's walk tested `m == "ret"` and
+    `m.startswith(("j", "loop"))`): unit fx11's argument shows that every name is its bytes' kind, not that each walk
+    handles each kind; the far returns are named and fall through, and xbegin is no kind. A fix would end a path at (or
+    refuse) every far kind in Func's decoding, callee_pop_walk, stack_pop_read and entry_fate, and make xbegin a kind
+    refused there (or a branch to its fallback); P_far_walks checks every walk on the three callees and entry_fate
+    behind a retf and an xbegin. Points: entry_fate takes edx for written behind a retf or an xbegin, where the CPU
+    keeps it (the /GS cookie's liveness; no pair: NOCAP taints the cookie's value first); the pop walks take every
+    END_TRAPS instruction for one that falls through, which a system call need not (Linux's compat `sysenter` returns to
+    the vDSO's landing pad, which pops three registers and returns), and no stated assumption covers a callee's system
+    call; callee_pop_walk's and stack_pop_read's caps (400 and 30000 instructions) answer from a walk cut short with
+    nothing left to do (`je LONG; ret 4; LONG: 500 nops; ret 8` gives 4), and lcall and ljmp fall through there:
+    POP_SHOWN covers all three (pop_shown's Func decodes both paths and refuses a far call or jump), so they are open
+    only with `--no-pop-shown`; a callee's `mov ecx, cs` reaches Exec.rd_reg's KeyError from call_inputs (an internal
+    error, not Unproven); the far-jump refusal in Func is a backup by default (CALLEE_SAVED's relocsafe walk refuses a
+    callee with ljmp) and the only guard with `--no-callee-saved` (G_ljmp_pop). An assumption no docstring states, an
+    expected failure until the maintainer accepts it or has it checked (AUD15A_ASSUMED, G_selfmod_pop): no code is
+    written while it runs. A callee that patches its own `ret 4` to `ret 8` before it runs it is read from the image's
+    bytes as a pop of 4; in both images .text is not writable, so the write faults there, and src/ calls no
+    VirtualProtect, but "memory accesses don't fault", read as written, lets the write be done. Checked and found sound:
+    ikind against capstone 5.0.7 over every one-byte, 0f, 0f 38 and 0f 3a opcode with each /r form, register and memory,
+    alone and under each legacy prefix (1657 decodings flagged): every accepted instruction's name is its bytes' kind,
+    and no other accepted one is a transfer or stack operation but xbegin and the traps; VEX, EVEX and XOP hold none;
+    c4, c5, 62 and 8f /0 decode as les, lds, bound and pop where the CPU does; no length of a decoding that does not
+    fault differs from the CPU's but SSE4a's extrq and insertq (capstone's is AMD's; Intel raises #UD) and ud0 and ud1
+    (always #UD); one prefix of each group leaves no accepted form near 16 bytes; 0x40-0x4f are inc and dec in 32-bit
+    code; the flags walks take retf and xbegin for unknown (every flag read), so flags_read refuses a callee with one;
+    the walk's cache is cleared with the others and depends on no switch nor id order; a 16-bit pushf, popf, pusha or
+    popa is refused (jt_stack_check: esp in capstone's writes; Exec has no handler), `66 c9` hidden.
+  - **Unit fx12 (2026-12-31): unit aud15a's root closed by construction.** The kinds were right, but a walk that
+    tested for some kinds took any other for an instruction of no kind (unit fx11's argument showed that every name is
+    its bytes' kind, as its paragraph now says, not that every walk handles every kind). tools/dfequiv.py lists every
+    kind ikind gives (IKINDS; xbegin, c7 f8, and 'trap' are kinds now, and ikind raises on a kind not listed), and every
+    walk that decides by kind has a dispatch (kind_table: 37 of them, Func's decoding, build_blocks, the pop walks,
+    entry_fate, args_exact, jt_stack_check, Func.depths, liveness, the flags walks, Exec.step, guess_esp_check, the
+    EH-stub scan, OWN_ESP's flow and F4, the counting rules' shapes, ...) naming each kind once with no default, an
+    action its body takes or REFUSE; a table that leaves a kind out fails at import, so a new kind is a decision in
+    every walk, and a kind a walk refuses never reaches its body. What this shows: each walk names how it takes each
+    kind; that a body does what its table names is read, not checked. The kinds no walk follows, FAR_FLOW (a far
+    transfer, xbegin and a trap: int3, int n, into, int1, hlt, ud0-2, syscall, sysenter, sysexit, sysret, bound), are
+    refused by Func's decoding (G_retf_pop, G_xbegin_pop, N_xbegin_flow refused in every mode: AUD15A_CLOSED,
+    AUD15A_CLOSED_TABLE_OFF) and by the walks outside it themselves (callee_pop_walk and stack_pop_read give no pop,
+    entry_fate "read": P_far_walks closed). aud15a's other points: the two pop walks are one (pop_walk), which follows
+    esp's depth as jt_stack_check does, each path on its own, and wants it 0 at every ret with no pop guessed on it, so
+    `push dword ptr [esp]; ret 4` is refused in the walks themselves, not only by POP_SHOWN (after a guess the depth
+    is the guessed pops' sum under decision 156's assumption, pop_inferred's argument: 0 or more; a first version
+    wanting 0 there lost PlayMusic through 0x573f00's `call [ecx + 0x3c]; ret 4`); a walk cut short refuses
+    (POP_WALK_CAP, 30000 visits for both; `je LONG; ret 4; LONG: 500 nops; ret 8` was read as 4), and stack_pop_read
+    refuses an
+    indirect jump it stepped over unless the decoding with its tables proved answers; a system call is a trap, refused
+    (no assumption covered it as falling through); Exec refuses a register it has no value of (`mov ecx, cs` in a
+    callee gave a KeyError out of call_inputs). The maintainer's decision 168 (no code is written while it runs,
+    backed by tools/progress.py's check that .text is not writable in either image) is written into dfequiv.py's
+    "Proof discipline and assumptions", and G_selfmod_pop is reported ASSUMES. Pins (fx12_pins, each failing on the
+    code before its commit): P_kind_dispatch (the tables, an opcode sweep of ikind, an AST check that every function
+    reading a kind asks a table, each FAR_FLOW kind refused), P_walk_cut, P_walk_depth, P_walk_trap, P_rd_seg.
+    Measured (`progress.py --no-write --list`): 6516 of 6808 before and after, the lists identical (relocsafe's and the
+    fragments' too), so every fix is on with no switch and no decision was asked for.
+  - **Unit aud16a (2026-12-31): the audit of unit fx12's round** found two roots and one point. Handlers: a handler
+    the code installs at fs:[0] may resume it where no walk read (G_de_seh_pop: a callee's own handler resumes it at a
+    `ret 8` its pop walk read as 4; G_de_seh_self: the function proved's handler, behind its ret, after its own #DE;
+    G_seh_call_resume: the same after a callee's #DE, `__try { f(); } __except (1)`; P_seh_walks: every walk outside
+    Func's decoding passed over the registration), and a handler outside the code read is handed a CONTEXT the two
+    sides need not agree on (G_de_ctx_dead: ebx, dead in the function proved, 7 on one side and 8 on the other at a
+    division by 0; N_de_handler_esp: NOCAP's pair, the handler keeps the frame's address). Code outside a read-only
+    executable section: G_data_selfmod_pop puts G_selfmod_pop's callee in .data (neither image is NX_COMPAT, so a
+    writable section executes, beyond decision 168's backing check). The point: Func.depths and oe_min_depth took a
+    16-bit push for 4 bytes.
+  - **Unit fx13 (2026-12-31): aud16a's roots closed.** SEH_HANDLER (the integrator's ruling, no new assumption): one
+    predicate, seh_why, asked by Func's decoding and, through seh_gate, by every walk that reads a callee on its own
+    (pop_walk, entry_fate, saved_kept) and at every direct call (Exec.i_call, pop_walk_esp, jt_stack_check), refuses a
+    store to fs:[0] that is not the registration of a verified C++ EH stub with no try blocks (`mov eax, FuncInfo; jmp
+    ___CxxFrameHandler` by name, a VC7.1 FuncInfo with no try blocks or IP map, it and its unwind map not writable) or a
+    restore (SEH_RESTORE: the chain's value or a registered record's next read back, and no write of a registered
+    record), following the TIB's and the chain's addresses through arithmetic, joins, memory and calls, and esp after a
+    call whose pop is not shown from the end (decision 156, as POP_INFERRED: the restore after a virtual call in the
+    ConvexMesh constructors); a store over any byte of fs:[0], to the self pointer fs:[0x18] or with esp computed from
+    the TIB's address is refused. FAULT_CTX (decision 172): at every point that may fault the CONTEXT (the eight
+    registers, the flags, the x87 and xmm state) is part of the point's marker, the point reads every register and flag
+    in the liveness (a division its block shows cannot fault excepted, fault_point), and the frame escapes there
+    (find_escape, NOCAP); an aligned SSE access not shown aligned is such a marker, so no store moves past it
+    (`--selftest-new`'s three sse controls that move a store past `movaps xmm0, [ecx+0x20]` are refused with it, proved
+    without). CODE_RO: every walk and decoder refuses code outside a section that is executable and not writable, .bss
+    included (relocsafe.py and offsetmatch.py: unit rs9). Func.depths and oe_min_depth refuse a 16-bit push or pop.
+    aud16a's six cases are refused (each an expected failure with its switch off: `--no-seh-handler`, `--no-fault-ctx`,
+    `--no-code-ro`), P_seh_walks closed; new pins P_seh_rules (seh_why's rules, one callee each), P_seh_stub (a
+    registration of a stub accepted, a record whose next is not the chain, a handler not `___CxxFrameHandler`'s, a
+    FuncInfo with try blocks refused), P_seh_gates, P_ctx_points, P_code_ro, P_push16_depths, P_seh_real (the two exes:
+    the five C++ EH functions accepted on both sides, CpuDetectFeatures and a FuncInfo with try blocks refused); the
+    earlier units' TIB controls, whose callees set fs:[0] to esp or a register, are refused by SEH_HANDLER in every mode
+    (SEH_TIB_CONTROLS). Measured (`progress.py --no-write --list`, 6516 of 6808 before): SEH_HANDLER, SEH_RESTORE,
+    CODE_RO and the 16-bit refusal free (CpuDetectFeatures, `_except_handler3`, refused as it was by pushfd;
+    ButtonWall::InitTargetHolder, DynoScene::DynoScene, SphereGeom::Clone and the two ConvexMesh constructors, the only
+    functions dfequiv proves that register a frame, still proved; a first version without esp from the end lost the two
+    ConvexMesh ones), so on with no switch but the comparisons'. FAULT_CTX costs two, on by default as decision 172
+    says, the choice the maintainer's (decisions.md): CreatureManager::ProcessNodeLOS (0x419ed0: AF undefined after
+    `test ah, 5` at the `movaps xmm0, [eax]` at 0x41a063, an alignment #GP, and the SSE arithmetic after it) and
+    NuTexAnimEnvProc (0x54ed70: at the `idiv` in block 54 the divisor is in ebx on one side and ebp on the other, so the
+    CONTEXT differs); with it off 6516, the lists identical. Outside the count (the selftests against unit fx12's
+    outputs, the same with the three switches off): `--exact 200` proves 122 of 197 exact functions (131 before),
+    `--exact-aligned` 189 of 302 (196). SEH_HANDLER's 13: eleven reach, directly or through callees, the C runtime's own
+    SEH frames, `_except_handler3` registered through `__SEH_prolog` (report_failure among them, behind
+    `__security_check_cookie`'s failure path, which jumps back before its entry: seh_gate, the decoding from the entry
+    does not reach it), so a callee's pop is not shown (and so `--selftest-cookie`'s one non-exact /GS function proved,
+    CutSceneManager::AddCutsceneInfo, which reccmp counts as effective); two are SEH_RESTORE's
+    (SpecialObjectManager::Initialise and GjkConvex::TimeOfImpact align their frame with `and esp, -16`, restore the
+    chain after a call whose pop is not shown, and leave by `mov esp, ebp`, so esp is shown neither way). FAULT_CTX's
+    three (Creature::HitTargetDamage, FaceResidentManager::DrawLaser, Condition_PlayerToShootable): a flag undefined at
+    a point that may fault. The synthetic controls of `--selftest-fs` that store a constant at fs:[0] are refused by
+    SEH_HANDLER by construction, and those of `--selftest-sse` and `--selftest-new` that exchange two aligned loads or
+    move a store past one by FAULT_CTX (each such load may #GP). Open, for the maintainer: the check makes what a
+    handler outside the code read sees the same, not what it does when it resumes the code with a CONTEXT it changed
+    (G_de_resume_ctx, PROVEN, differs: FX13_OPEN).
+  - **Unit aud17a's audit of fx13's round (2026-12-31) and unit fx14's fixes (2027-01-01).** aud17a found fifteen holes
+    in four families (tools/dfequiv_nocap_test.py's AUD17A_OPEN): SEH (nine: the chain's value in a global, handed to a
+    callee, a TIB address two calls deep, from code outside the code read, through x87 memory; a registered record
+    written by a callee or through a register exchange, freed and overwritten by a call's return address; a callee's
+    callee leaving a registration installed), capstone's access read as effects (two: fistp's memory operand shown as
+    read, xlatb's reads missing), what a fault point reads (two: a callee changing the divisor between the constant and
+    the division; a callee's fault handing its caller's flags) and the x87 status (two: a callee's fnstsw reading the
+    caller's dead compare; a handler reading FloatSave.StatusWord). The integrator's rulings (docs/decisions.md):
+    "outside the code read" is code the check cannot read (a call or a tail jump through a pointer, an import), so a
+    direct callee's callee is a hole; FPSTAT built, on by default if it costs, each loss listed. fx14's fixes, each case
+    an expected failure with its switch off: EFFECTS (one function, ins_eff, gives every walk an instruction's effects
+    from dfequiv's own tables; an instruction with no row is refused; seventeen readers of capstone's access migrated,
+    P_fx14_access pins that no other reads it); the SEH value class followed everywhere (seh_why takes only the chain's
+    load and store as fs: forms, so no TIB address is ever read; the chain's value followed into memory, calls, frame
+    cells and derived values, what fs:[0] holds, a freed record, a call's return-address push, seh_rtib at every level);
+    FAULT_CTX's scan ends at any write, a call's included; FPSTAT (Exec's x87 status history, carried across edges,
+    compared at a call whose callee may read it, at a fault's marker, in fnstsw's result and at the ret). Three holes
+    close only behind switches that are off by default: G_tib_indirect (SEH_OUTSIDE), G_seh_callee_callee (SEH_DEEP),
+    G_de_flags_callee (FAULT_DEEP). Found on the way: fault_point's block map (fx13's div_safe scan) was cached on the
+    Func and read by the product graph's views (copies of it with other blocks): a stale block, an IndexError, or
+    another block's instructions scanned; keyed by the blocks now. Measured (`progress.py --no-write --list`, 6514 of
+    6808 before): EFFECTS, the SEH class, FAULT_CTX's scan: 6517, free, three gained by the liveness fix (Func.liveness
+    took `xor al, al` for a write of the whole eax, so the register's upper bytes were dead symbols that differed at the
+    ret: 0x58e9f0, 0x5a63f0, 0x5aa370); with FPSTAT 6473: forty-four lost, twelve by its calls, edges and fault points
+    (6505 with `--no-fpstat-ret`) and thirty-two by its ret half, listed below; SEH_DEEP three more (0x54a230, 0x54a400,
+    0x58e9f0: each reaches the C runtime's 0x5b8f6c, whose SEH check refuses it), FAULT_DEEP four (0x458a70, 0x4c3540,
+    0x54a230, 0x54a400: the flags a callee that may fault reads, AF included, undefined at the call), SEH_OUTSIDE
+    fifteen (6458: what a call through a pointer returns handed to a callee, in the function or in a callee, whose
+    refusal may leave a pop guessed, 0x4238e0, 0x498de0, 0x4c3540, 0x524b00, 0x524d90, 0x532290, 0x54a230, 0x54a400,
+    0x58e9f0, 0x59b620; a callee's tail jump through a pointer, 0x5473e0's, 0x547840, 0x548010, 0x55e0c0, 0x55f020,
+    0x55fa00). The five C++ EH frames (0x432390, 0x599620, 0x59f180, 0x5acec0, 0x5acf70) stay proved. FPSTAT's losses,
+    by point: the two sides' x87 histories differ at the ret, or at an edge into a block that reaches one (the ret half:
+    their instructions in another order, or one side's extra ones): 0x405430, 0x4141a0, 0x41d750, 0x423b20, 0x42f750,
+    0x452620, 0x47f420, 0x489e00, 0x4aff70, 0x4cc5b0, 0x52d6f0, 0x5335c0, 0x53fd30, 0x554610, 0x56e640, 0x56e700,
+    0x56e860, 0x56ebb0, 0x56ed30, 0x56ef70, 0x56f280, 0x59f260, 0x5a0c00, 0x5a0d70, 0x5aa190, 0x5aae60, 0x5aafe0,
+    0x5ab540, 0x5abd80, 0x5ac5a0, 0x5ad2d0, 0x5ad6c0; they differ at an edge into a block where a callee that may read
+    the status is called or a point may fault: 0x407840, 0x40d0c0, 0x4365c0, 0x4778c0, 0x557900, 0x59fe50, 0x5a4460,
+    0x5b0360; eax holds fnstsw's whole status word at an edge into a block that reads eax: 0x5a1610, 0x5a63f0; a frame
+    store whose cell the proof pairs otherwise once the histories are unified (proved without FPSTAT): 0x402c50,
+    0x5399b0. Outside the count the selftests' differences from fx13's round come from these changes (and the samples
+    they change). `--exact 200` proves 131 of 200 (fx13's round 123), `--exact-aligned` 200 of 315 (199): fx13's
+    seh_rtib answered every register for a callee its SEH check refused, so the /GS cookie check (0x5b4c97, whose tail
+    jump to `__report_gsfailure` reaches `__SEH_prolog`) was refused at every call; fx14's answers the registers
+    seh_why's walk found, so only SEH_DEEP refuses it (with `--seh-deep`, 116 of 200), and `--exact-aligned` loses
+    0x4a51e0 to FPSTAT's fnstsw rule. `--selftest-preesc` has fewer hosts (seventeen of its twenty-three functions are
+    FPSTAT's losses), and `--selftest-fs` refuses some of its synthetic controls that store the chain's value through a
+    register (the value class followed into memory).
+  - **The maintainer's decisions 176 to 179 and unit fx15's canonical x87 status (2027-01-01).** The decisions
+    (docs/decisions.md): FPSTAT on in full with no assumption about the x87 status, then a canonical status model to win
+    back what it soundly can (176); SEH_DEEP on (177); "code outside the code read returns no address of the TIB or of
+    the SEH chain" accepted, SEH_OUTSIDE off and G_tib_indirect reported ASSUMES (178); FAULT_DEEP on (179). Measured
+    (`progress.py --no-write --list`): fx14's final code 6473 (its list); with the decisions 6459, fourteen lost, more
+    than fx14's three and four, measured on an earlier state: SEH_DEEP alone refuses six (0x521d90, 0x521e70, 0x522cf0
+    through 0x4c5340 or 0x4c45b0; 0x54a230, 0x54a400 through 0x567b60; 0x58e9f0 through the /GS check 0x5b4c97; each
+    reaches `__SEH_prolog`, 0x5b8f6c), FAULT_DEEP alone thirteen (all of them but 0x58e9f0: the flags undefined where a
+    callee that may fault is called, or handed to it), five both. The model (dfequiv's "The x87 status"): the x87 state
+    as the values of its fields over a base (the caller's, a block's entry symbol, what a call left), one node, equal
+    whatever the order of the instructions: C0, C2, C3 a compare's result or, where an instruction leaves them undefined
+    (the SDM), a function of the instruction and the whole state before it; C1, FOP (ModR/M included) and FIP the last
+    instruction's; FDP its memory operand's address; the sticky exception flags a set of atoms, what each instruction
+    may raise on its operands' values (x87 exceptions masked, as the runtime sets the control word); TOP; the popped
+    registers' contents. With it 6460: one won back, 0x5b0360 (two products swapped before a faddp; the compare after
+    them sets C0..C3 again, so the two states agree; checked by hand), none lost. Two holes of fx14's history found and
+    closed (dfequiv's FPSTAT_MASK, FPSTAT_FOP): mask_calls masked the status handed to a callee with the flags the
+    callee does not read, so it was compared only through the ret (every X_fs_* case proved with `--no-fpstat-ret
+    --no-fpstat-mask`); FOP was the mnemonic (X_fs_fop: `fstp dword [eax]` against `fstp dword [eax + 0]`, proved by
+    fx14's code). The 43 still lost: 34 where an instruction leaves C0, C2, C3 undefined after two states that differ
+    (their instructions in another order; won back, 6494, with the assumption "no code reads an x87 condition code (C0,
+    C2, C3) an instruction left undefined", FPSTAT_UNDEF, `--fpstat-undef`, off, the maintainer's decision: 0x402c50,
+    0x405430, 0x41d750, 0x423b20, 0x42f750, 0x452620, 0x47f420, 0x489e00, 0x4cc5b0, 0x52d6f0, 0x5335c0, 0x5399b0,
+    0x53fd30, 0x554610, 0x557900, 0x56e640, 0x56e700, 0x56ebb0, 0x56ed30, 0x56ef70, 0x56f280, 0x59f260, 0x59fe50,
+    0x5a0c00, 0x5a1610, 0x5a4460, 0x5aa190, 0x5aae60, 0x5aafe0, 0x5ab540, 0x5abd80, 0x5ac5a0, 0x5ad2d0, 0x5ad6c0); nine
+    not by it: 0x407840, 0x40d0c0 (SEH_DEEP refuses them too), 0x4365c0 (FAULT_DEEP too), 0x4141a0, 0x4778c0 (the last
+    instruction's operand and FDP differ: loads or a vector's stores in another order), 0x4aff70, 0x56e860, 0x5a0d70 (a
+    popped register's contents differ at the ret or an edge, what fnsave stores), 0x5a63f0 (fnstsw's whole status word
+    read beyond the compare's bits). In the harness the Emu computes the x87 status as the SDM has it (Emu.x87):
+    FX15_CASES, a pair per field (C0..C3, the sticky flags, TOP, the tag word, a popped register's value, FOP, FDP, a
+    call), each refused where two orders leave different states and proved where they leave the same (fx14's history
+    refused every such control). fx14's two XPASS controls with `--no-seh-restore` were sets: both refused by
+    SEH_RESTORE's half only (FX14_SEH_RESTORE_COST). Outside the count, against fx14's outputs: `--exact 200` proves
+    113 of 200 (131: fifteen refused by SEH_DEEP, three by FAULT_DEEP), `--exact-aligned` 167 of 315 (200: 21 and 12),
+    none by the model; the other selftests as fx14's, their CHECK lines (for review) the same kinds on the hosts the
+    samples move to. Text mutants of the model, each alone (fx15's mutate15, in the mode it acts in): each field's
+    caught but where another check holds the same fact (the compare's operand order is also in the popped slots'
+    values, a call's effect in its phantom st0's slot, TOP in the x87 stack's depth, a push's overflow in the popped
+    slots; the callee's and the handler's status, FPSTAT_MASK's and ctxfp's, behind the ret half, caught with
+    `--no-fpstat-ret`). The earlier runners (fx14's, aud17a's, fx13's and its `ext_*` ones, fx14's open point) miss
+    what they missed on fx14's code, rerun there, but one more: fx13's tibcall_ok, which SEH_DEEP (decision 177) masks
+    now (caught with `--no-seh-deep`).
+  - **The maintainer's decisions 181 to 183, FIP by its place and the scope-table check (unit fx16, 2027-01-01).**
+    Decision 181 accepted FPSTAT_UNDEF's assumption (on; `--no-fpstat-undef`): 6460 -> 6494, fx15's 34 exactly.
+    Decisions 182 and 183 keep FAULT_DEEP and SEH_DEEP on at their real costs (13 and 6). The integrator's ruling on
+    FIP (dfequiv's FPSTAT_FIP, on, `--no-fpstat-fip`: the last x87 instruction's offset in the function proved, the
+    paired callee's after a call; fnstsw's word holds none) costs twenty, 6494 -> 6474: four at the ret (0x532290,
+    0x56e640, 0x59f180, 0x5ab540: the last x87 store at another offset, 0x5ab540's `fstp dword [eax + 0x18]` at
+    +0x89 and +0x95, checked by hand), eleven at an edge whose block reaches a call (0x414990, 0x48eb40, 0x4cace0,
+    0x4da4d0, 0x4de010, 0x547840, 0x548010, 0x55e0c0, 0x55f020, 0x55fa00, 0x5b1170: 0x547840's `fstp` after a call
+    before or after the `add esp, 0xc` on the two sides), and five the same way in the strategy that proved them
+    without it (0x402c50, 0x538740, 0x59f4d0, 0x5a5130, 0x5a5820); an edge liveness of FIP (dead after an x87
+    instruction with a memory operand) won none back (every such edge reaches a call first, whose state after is a
+    function of the FIP before), not kept. FDP's .rdata rule is the existing relocation rule (the integrator). The
+    scope-table check (dfequiv's SEH_SCOPE, on, decision 183; `--no-seh-scope`): `_except_handler3`'s frames
+    accepted where the table, the try levels, the filters (no EXCEPTION_CONTINUE_EXECUTION) and the handlers (walked
+    as the frame's code, to its own rets) show the frame resumes only itself, the CRT's routines pinned by hashes of
+    their bytes; it accepts 1 of the original's 54 frames (the SSE2 test, which calls nothing; ours: 1 of 77) and
+    wins none of the six back, 6474: every frame they reach (__mtinitlocknum through __lock,
+    __security_error_handler, the heap's) calls a function that makes another frame, whose pop and saved registers
+    no walk shows. With SEH_SCOPE_ABI (off, the maintainer's decision: such callees keep ebx, esi, edi, ebp and pop
+    their `ret N`; ExitProcess does not return) it accepts 40 of 54 (57 of 77) and wins back 0x58e9f0, 6475;
+    0x521d90, 0x521e70, 0x522cf0, 0x54a230 and 0x54a400 stay refused by FAULT_DEEP (decision 182). Checked by hand
+    (llvm-objdump): doexit 0x5b5710 (its `ret` without the epilog follows __crtExitProcess, which ends in
+    ExitProcess), _calloc 0x5c0d0e (`and [ebp - 4], edi` with edi 0), 0x5b8e20 (an alloca's saved esp), the SSE2
+    test 0x5ba0e9. In the harness P_seh_scope: the SSE2 test frame accepted, its mutants on the real exe (a handler
+    resuming at a `ret 4`, a filter returning -1, the table in .data, the epilog nopped, __SEH_prolog changed)
+    refused. Checks: the harness in every mode (547/653, 106 XFAIL, 7 ASSUMES by default) differs from fx15's only
+    in the new cases (FX16_CASES each an expected failure where its switch is off; P_seh_scope an expected failure
+    with `--no-seh-scope`); fx16's text mutants (mutate16: FIP not set, not by its offset, in fnstsw's word; the
+    filter's sign, the rets' pop, the table's section, the epilog, the pins' hash, Func's pass) all caught; the
+    earlier runners (fx15's mutate15, fx14's, aud17a's, fx13's and its older and `ext_*` ones) catch what they
+    caught on fx15's code, but for mutate15's fs_stale_off, which FIP now masks (X_fs_stale's sides end at other
+    offsets; caught with `--no-fpstat-fip`), and fs_undef_fdp, caught now with decision 181 on. The pins were
+    checked against capstone's field offsets: __ValidateEH3RN's were one byte early (fixed; the IAT slots it calls
+    are pinned by their imports' names, as RtlUnwind's thunk's). The audits and relocsafe_test as fx15's. Outside
+    the count, against fx15's outputs: `--exact 200` 113 of 200, the same; `--exact-aligned` 166 of 315 (167):
+    VFX_RotateMtxToFaceOn 0x4cf6a0 is refused with FPSTAT_UNDEF on (decision 181; proved with `--no-fpstat-undef`
+    and by fx15's code: a stack store's cell, not the x87 status, in its refusal; not traced); `--selftest-nocap` 0
+    and 6 lose 0x59f4d0's mutants (0x59f4d0 is one of FIP's twenty); `--selftest-preesc 3`'s samples move with
+    decision 181's wins and it reports one CHECK for review: (c2) on 0x56ed30 (one of the 34), proved after an entry
+    escape with every register laundered, the rule on and off; `--selftest-calleestack` names SEH_SCOPE's refusal;
+    the others as fx15's.
+  - **Unit aud18a's audit of fx14 to fx16, unit fx17's fixes and the maintainer's decisions 184 and 185
+    (2027-01-01).** Unit aud18a (on fx16's code) found five counterexamples, each proved with every switch on and
+    different when run: `fnstsw word ptr [esp]` taken for `fnstsw ax` (Y_fnstsw_mem); `fld st(0)` of a register that
+    may be empty written back over it, "unchanged" while the CPU's tag word has it valid (Y_fs_empty_copy); a callee's
+    #DE handing the caller's handler an x87 status not compared at the call (Y_fs_callee_fault) and a callee's `fnstsw
+    ax` taken for the compare idiom across a call (Y_fs_idiom_call); the SEH chain's value copied bit by bit through a
+    test and a branch (Y_chain_ctrl); ten ways past SEH_SCOPE (the P_aud18a_scope_* pins); C1 after fnstsw for the
+    maintainer. Unit fx17 closed each family by construction: X87_FORMS, one table of every x87 and MMX instruction's
+    effects operand form by operand form, Exec running only a form it marks as its own (fnstsw's m2 form the store it
+    is; fnstcw, fnstenv, fnsave, fxsave, fisttp, fbstp, the 80-bit forms, an fs: operand, the control instructions but
+    fnstsw and every MMX instruction refused); fs_val, a read of a register that may be empty written elsewhere as a
+    node of it; fp_read_why, the one source of "where may the x87 state be read" for the function proved and any
+    callee (the table's readers, the fault points, the traps, and the kernel's entries: `cli`, `in`, `mov eax, cr0`,
+    `mov ds, ax`, whose #GP at CPL 3 hands a handler FloatSave, a hole fx17 found, with the same gap for the flags in
+    FAULT_DEEP's walk: fault points now, FAULT_KERNEL); the compare idiom's scan ending at a call; the chain's value
+    allowed only where moved whole (into a register, a frame cell or fs:[0]), any other use refused. The rulings: C1
+    (and C0, C2, C3) after fnstsw an undefined result's symbol of the instruction and the state before it (FPSTAT_CTL,
+    on); SEH_SCOPE off (`--seh-scope`). Decision 184 is what FPSTAT_CALL already did; decision 185 (FPSTAT_FIP_PAIR,
+    on; `--no-fpstat-fip-pair` for FIP by the offset): FIP is the product graph's block, the instruction's opcode
+    bits, operands and results and memory operand, and its order among the block's instructions with that key. Counts
+    (`progress.py --no-write --list`): fx16's code 6474; with every hole fix (FPSTAT_CTL and FPSTAT_FIP_PAIR off)
+    6474, the same list; with FPSTAT_CTL 6474, the same list; with decision 185 6494, the twenty FIP cost won back,
+    fx16's list exactly (0x402c50, 0x414990, 0x48eb40, 0x4cace0, 0x4da4d0, 0x4de010, 0x532290, 0x538740, 0x547840,
+    0x548010, 0x55e0c0, 0x55f020, 0x55fa00, 0x56e640, 0x59f180, 0x59f4d0, 0x5a5130, 0x5a5820, 0x5ab540, 0x5b1170),
+    none still lost. Checked by hand (llvm-objdump): 0x5ab540's last x87 instruction `fstp dword ptr [eax + 0x18]` at
+    +0x89 and +0x95, the block's one fstp of that value to that cell; 0x547840's `fstp` of the callee's result right
+    after the call on one side, after the `add esp, 0xc` on the other (`[esp + 0x38]` and `[esp + 0x2c]`, the same
+    cell). FPSTAT_PUSH, the other half of Y_fs_empty_copy's family (a push onto a register the caller may have left
+    valid overflows and loads the indefinite: fx17's X_fs_push_full), is off: with it on, 6476, eighteen lost and none
+    won (0x405430, 0x423b20, 0x42f750, 0x452620, 0x458490, 0x458b20, 0x47f420, 0x489e00, 0x5399b0, 0x53fd30, 0x56f280,
+    0x59f4d0, 0x59fe50, 0x5a1610, 0x5abd80, 0x5ac5a0, 0x5ad2d0, 0x5b0360; 0x53d6c0, not counted, runs over 300 s with
+    it): the two sides push the same values in another order, with commuted operands or onto another depth (the MtxMul
+    family's products summed in another order, NuMtxInvRSS's `fld [eax + 0x28]; fmul [eax + 0x10]` against `fld [eax +
+    0x10]; fmul [eax + 0x28]`, GUI_DrawGoldModeBar's `fld st(0)` against a reload; their x87 sequences compared with
+    llvm-objdump), so a value lands in another register on each side, and 0x59f4d0's blocks 10 and 18 have each side's
+    own base (fshx); each refusal is right with the overflow in the model (where the caller left that register valid,
+    the value one side keeps the other overwrites with the indefinite, and a NaN operand of the larger significand is
+    not replaced alike), so X_fs_push_full is open for the maintainer ([decisions.md](decisions.md), Open). The
+    harness: 559 of 675, 116 expected failures, 12 ASSUMES (aud18a's five refused, AUD18A_OPEN empty; the SEH_SCOPE
+    pins run with `--seh-scope` only); every mode (73 runs, each exit 0; an XPASS only where aud18a's sweep has it,
+    but X_fs_push_full's with `--no-fpstat-undef`, whose symbols of each instruction refuse it) and `--mutants` 101 of
+    101; relocsafe_test and dfequiv_audit_test (with `--mutants` and `--no-callee-saved`) as fx16's. Mutants (`python3
+    -B`, `__pycache__` deleted): fx17's own 32, 24 caught (fs_fop_mnem2 with `--no-fpstat-fip-pair`: decision 185's
+    key holds the opcode bits), each of the eight missed masked by another check (fnstsw m2's store by FPSTAT_CTL's
+    C1, which holds the instruction; the paired FIP's key by flast, which holds it too; its block by the status
+    unified at the edge; a callee's trap by its decode, which refuses int3; the chain's source forms by seh_why's load
+    kinds, its destinations by fx14's store check, the chain's value in a global) or without a case (fs_val in fxch:
+    no case swaps a register that may be empty, the Emu's fxch raises no #IS; C1's symbol by the mnemonic after a
+    control instruction: no case has two of one mnemonic, all else the same, and the symbol takes the opcode bits
+    whatever FPSTAT_FOP since); aud18a's 27: of the fifteen on the x87 state nine caught, fs_idiom_mask missed
+    (equivalent, aud18a's reading), five on code fp_read_why replaced; its twelve on SEH_SCOPE with `--seh-scope` nine
+    caught, the three aud18a reported missed; fx16's ten all caught in their modes (the seven on SEH_SCOPE with
+    `--seh-scope`, scope_gate_off too, which fx16 reported missed; fip_fsw_in and fip_abs with `--no-fpstat-fip-pair`;
+    fip_off on its new line, fx17's fip_off2); fx15's seventeen eleven caught (fs_stale_off, fs_mask_off and
+    fs_ctx_off now), the five fx15 reported missed, fs_fop_mnem on its new lines (above); fx14's, fx14b's, fx14d's and
+    fx13's as fx16's but the two on code fp_read_why replaced (fp_cmp_last_any caught on its new line;
+    fp_reads_save_off, fx17's fp_read_rd caught) and fx14's seh_tmem_chain and fx13's tmem_off, whose G_chain_global
+    the chain rule refuses first (the chain's value stored in a global, a use other than moved), and fx14b's
+    seh_cache_kept caught now; aud17a's as fx16's. Outside the count, against fx16's outputs: `--exact 200` 113 and
+    `--exact-aligned` 166, the same; `--selftest-nocap` 0 and 6 have 0x59f4d0's mutants back (fx15's outputs exactly);
+    `--selftest-preesc 3`'s samples move back with the twenty ((b) 307 -> 326 proved, (c1) 9 -> 10, (c2) 15 -> 16) and
+    the same CHECK on 0x56ed30; `--selftest-calleestack` as fx15's (SEH_SCOPE off); `--selftest-dforder` has more
+    nodes (41866), the table injective, none of its 30 mutants proved; the others the same. The gate (`--same-exe
+    --syntax64`) passes (exact 6298, the sections the same, syntax64 39 of 39); linkcheck and `scan64.py --check`
+    pass.
+  - **Unit aud19a's audit of fx17, unit fx18's fixes and the maintainer's decisions 186 and 187 (2027-01-01).** Unit
+    aud19a (on fx17's code) found two roots, each with counterexamples proved with every switch on and different when
+    run: seh_why's stack cells kept a value at its exact key only, so the chain's value or a registered record's address
+    reloaded through a copy of esp (Z_chain_alias), as two unaligned halves (Z_chain_split, Z_rec_split,
+    Z_rec_split_call) or moved by `pop dword ptr [m]` (Z_chain_popmem, Z_rec_popmem) lost its class; and fx17's
+    move-only rule asked the chain's own class, so the chain's value a callee returns (of the TIB's class in the caller)
+    was copied bit by bit past it (Z_chain_ret); Z_chain_arg (the caller hands F its live record's address) for the
+    maintainer, and a callee's cpuid or rdtsc, which fault by the system's setting, not a fault point
+    (P_aud19a_fault_cpuid). Unit fx18 closed both roots by construction. Root 1: one memory model for the frame cells
+    (seh_why's put and load): every store (a mov, a push, a pop to memory, a string instruction's run, an x87 or SSE
+    store, a callee's) updates every cell it may touch, the bytes at a known position set and every overlap weakened to
+    the stricter class, one at a position the walk can't place weakening every cell and the class a cell not seen
+    written may hold (@ucls); a load that overlaps a cell otherwise, or goes through a pointer the walk can't place (a
+    frame-derived copy of esp included), takes the class of every cell it may read; the x87, MMX and SSE registers are
+    one place (@vec); a callee writes its argument cells (OWN_ESP's offsets, or all of them), every cell where it is
+    handed the frame, and below esp, with the classes it may read and return (seh_rtib's "arg" and "vec" now too). Root
+    2: chain_read asks one class, that of every value that may hold the chain's (the chain's or the TIB's: fs:[0]'s
+    load, a load through the TIB's address, a callee's return, code outside the code read's with SEH_OUTSIDE, a value
+    rebuilt under root 1), in a register, a memory operand's load or @vec. Decision 187 (Z_chain_arg and aud18a's note,
+    a write to the caller's record through esp above the arguments, Z_rec_caller_esp: ASSUMES, D187_CASES) is read so:
+    the record fs:[0] holds is no cell a callee reads or writes, what a callee reads of the chain's class is a frame
+    address, and below esp a callee leaves the chain's value only while a record of the frame may be registered; without
+    that reading root 1 cost 0x4238e0 (its callee's callee 0x497b50 read, through an ebp the walk can't place, the
+    exception frame its own callee 0x494b20 had left below esp, as the chain's value). Decision 186 (FPSTAT_PUSH on,
+    FPSTAT_ENTRY): fp_tags walks each side's code over the eight registers' tags from an entry where only the registers
+    the code reads before it writes them are valid, fp_ret summarising a callee's tags relative to the state it is
+    handed (its callees and tail callees to eight deep), and a push onto a register empty on every path loads its value;
+    X_fs_push_full ASSUMES (D186_CASES), an overflow of the function's own or a callee's refused (X_fs_slot_wrap,
+    X_fs_arg_full, X_fs_callee_full, X_fs_handed_full, X_fs_tail_full, X_fs_unb_read). The ruling: cpuid and rdtsc in
+    FAULT_KERNEL's list (FAULT_CPUID, on; `--no-fault-cpuid`). fx17's open points: the Emu's fxch raises #IS (masked) on
+    an empty register, so fs_val in fxch has a case (X0_fs_fxch_control, proved only with it; X_fs_fxch_empty); an
+    expected-failure pin counts in the harness's total. Counts (`progress.py --no-write --list`): fx17's code (aud19a's
+    base) 6494; the roots with decision 187 6494, the same list (6493 with the first cell model, 0x4238e0, above); with
+    decision 186 as well 6494, the same list; with the ruling too 6494, the base's list exactly (the list file byte for
+    byte): all eighteen of fx17's FPSTAT_PUSH list back (without fp_ret's callee summaries six stay lost, 0x458b20,
+    0x5399b0, 0x53fd30, 0x59f4d0, 0x5ac5a0 and 0x5ad2d0, each pushing after a call); the ruling free. SEH_CALLEE_FRAME
+    (off; `--seh-callee-frame`: a callee OWN_ESP's walk refuses or does not follow may write any cell of the frame, not
+    only its argument cells and the cells its code reaches through its esp or ebp) costs four (6490: 0x4238e0, a cell
+    such a callee may write read back as the chain's value and used as an address; 0x599620, 0x5acec0 and 0x5acf70,
+    DynoScene's and ConvexMesh's constructors, a frame address such a callee may leave handed to a callee while the
+    constructor's record is registered), so it is off, for the maintainer ([decisions.md](decisions.md), Open). Checked
+    by hand (llvm-objdump): MtxMul (0x423b20) keeps at most two registers valid and calls only after its last x87
+    instruction, so each push from its empty entry loads its value whatever order the two sides sum in; 0x5ad2d0's call
+    to 0x59b2d0 (`lea eax, [ecx + 0x20]; ret`) and 0x458b20's to 0x49aa30 (no x87 instruction, its callee summarised
+    too) leave the tags as handed, so the `fld` after each call pushes onto an empty register. The harness: 599 of 733
+    by default (134 expected failures, 15 ASSUMES); 62 of its 79 modes run on the final sets, each exits 0
+    (--no-fpstat-push and --no-fpstat-entry, run alone, too); the rest not run on them (--mutants, --no-fault-cpuid,
+    --seh-callee-frame among them); its sweep of the modes found two gaps in fx18's own sets, fixed: three of its cases
+    refused by the main proof too (FX18_MAIN: Z_chain_pop_unknown, Z_rec_pop_unknown, Z_chain_vec; they do not isolate
+    seh_why) and FX18_CASES2's must-refuse cases open with FPSTAT or FPSTAT_PUSH off. fx17's XPASS: X_fs_push_full with
+    --no-fpstat-undef is refused there by the fld1's undefined C0, C2 and C3 (each instruction's own symbol), so not
+    ASSUMES in that mode; FX17_CHAIN_CLOSES are refused with OE_FLOW off whatever FAULT_CTX (fx17 had them closed only
+    with both off); X_fip_fault_pair with FAULT_CTX off is refused by FPSTAT_PUSH only without decision 186's entry
+    state. fx18's own 30 mutants of the new code: 22 caught by default, 24 in the modes that isolate them (put_ucls_off
+    with --no-seh-deep, bcls_chain_off with --no-seh-restore); missed, put_overlap_off (load's overlap rule takes the
+    class of every cell a load overlaps), put_framex_off (@ucls: a cell not seen written, the return address at the ret
+    too), callee_arg_off and d187_none (the chain's value or a frame address handed to a callee is refused at the call
+    whatever SEH_DEEP and SEH_RESTORE), pop_framex_none and chain_read_vec (their cases FX18_MAIN's). The older runners:
+    as unit aud19a's counts but: fx17's fs_push_off caught now (FPSTAT_PUSH on), its fs_push_stale, chain_read_mem and
+    chain_src_addr anchored on lines the new code changed (re-anchored copies not run), chain_dst_any missed (the pin's
+    store of the chain's value to a global is refused at the ret instead: after it every load may hold the chain's
+    value, the return address's too); aud18a's fs_idiom_mask caught now; fx14's seh_frcall_off and seh_freed_all_off
+    masked by SEH_RESTORE (seh_frcall_off's G_seh_rec_callee proved with the mutant and --no-seh-restore: caught there),
+    seh_deep_both_off by root 1 (G_seh_callee_callee refused without SEH_DEEP), seh_tmem_chain and tail_tib_ok on
+    changed lines; fx16's, fx15's and fx15's old runners, and aud18a's SEH_SCOPE batch, the same; fx14's old ones,
+    aud17a's, fx13's and aud19a's pin mutants not run. relocsafe_test 254 of 254 (2 ASSUMES), dfequiv_audit_test 151 of
+    151 (1 ASSUMES), its --mutants 70 of 70 caught, --no-callee-saved 143 of 152 (9 XFAIL), fx17's. The selftests (but
+    lincross) run: as fx17's outputs but `--selftest-dforder`'s nodes (44562, 30 mutants, none proved, the table
+    injective: FPSTAT_PUSH's nodes) and `--selftest-calleestack`'s reasons for the original's aligned functions whose
+    SEH check refuses them (238 decoded, as before; root 2's `used other than moved` in place of some older reasons);
+    `--selftest-cookie 3`, `--selftest-sse 3`, `--selftest-fs 3`, `--exact 200` and `--exact-aligned` not run. The gate
+    was not run (no file it builds changed); linkcheck and `scan64.py --check` pass.
+  - **Unit fx19's carrying out of the maintainer's decision 189 and the integrator's ruling on its points
+    (2027-01-02).** dfequiv's SEH_CALLEE_FRAME goes on by default (`--no-seh-callee-frame` for the comparisons only),
+    and decision 187 is read as written: unit fx18's wider reading (the record fs:[0] holds neither read nor written by
+    a callee; what a callee reads of the chain's class taken as a frame address; what a callee leaves below esp taken as
+    px when no record of the frame is registered) goes. seh_why refuses a call where the callee may read or write a
+    registered record's cell, among its argument cells, through a frame address it is handed or, a callee the walk
+    refuses or does not follow, one it may build, or through fs:[0] where its own check does not follow it (reccall), or
+    may read the chain's or the TIB's value through a frame address it is handed (chainframe); what a callee reads it
+    may leave at its class; what it leaves below esp through fs:[0] is the chain's value whatever the frame's records.
+    The integrator ruled that 187's last clause covers the code proved only, not a callee the walk refuses (a narrowing,
+    free: such a call is refused while a record may be registered; unit fx19 had first kept the clause for a callee, as
+    ASSUMES, and measured the narrowing free). The new cases showed a hole in seh_why's early exit: a callee whose walk
+    leaves the chain's value below its entry esp, returning none, left a caller with no fs: prefix unchecked; seh_rtib
+    names that now ("below"), and the caller's walk runs as for a callee returning the value. The count: 6490 of 6808,
+    the four of unit fx18's measurement and nothing else, with the ruling too (and without "below", and with 187's
+    clause kept for a callee: the same list): 0x4238e0 (DebugSupport::Process: the chain's value a callee's callee
+    leaves below esp, read back and used as an address at 0x423aa3), 0x599620 (DynoScene::DynoScene: the chain's value a
+    callee the walk refuses may write into the frame, used as an address at 0x5996e9), 0x5acec0 and 0x5acf70 (the
+    ConvexMesh constructors: the same value in a register at the calls at 0x5acf47 and 0x5acff7). Function by function
+    with `--no-seh-callee-frame`, 0x599620 is accepted and the other three stay refused (the ConvexMesh ones by reccall
+    at `call dword ptr [edx + 0xc]`: a virtual call's 64 argument bytes hold the registered record). Outside the count,
+    accepted while SEH_SCOPE is off (the ruling): with `--seh-scope` the SSE2 frame 0x5ba0e9 is refused by "below"
+    (__SEH_prolog leaves fs:[0]'s value below its entry esp, in cells the call does not place), for the unit that
+    rebuilds SEH_SCOPE with __SEH_prolog's frame. The harness: Z_cframe_write and Z_cframe_leave (SEH_CALLEE_FRAME's two
+    halves), Z_rec_callee_read, Z_rec_callee_arg, Z_chain_below, Z_chain_below_handed (each PROVEN on fx18's code and on
+    the first half's), Z_rec_callee_global (PROVEN there with `--no-seh-restore`) and Z_rec_callee_above (PROVEN before
+    the ruling), refused now, their controls the cost; P_seh_real's constructors refused. 607 of 749 by default (142
+    expected failures, 15 ASSUMES); all 81 modes exit 0 on the final code (`--mutants` 101 of 101 caught), the same
+    verdicts as before the ruling but Z_rec_callee_above's. Against unit fx18's sweep: 60 modes the same but fx19's
+    cases; the 17 modes it ran empty or not at all, run on fx18's code for the comparison, the same but `--no-fpstat-ret
+    --no-fpstat-undef` (failing on fx18's code: decision 186's X_fs_push_full ASSUMES again there, FPSTAT_RET comparing
+    at the ret, and X0_fs_fxch_control proved; the sets follow FPSTAT_RET now) and `--seh-scope` (the SSE2 frame above;
+    `--seh-scope-abi` too: P_seh_scope and aud18a's control expected failures, each of aud18a's holes refused with the
+    frame); `--seh-outside`'s P_walk_depth, a failure in fx18's sweep too (its controls that call through a pointer
+    refused by seh_why since fx18's root 1), an expected failure there; the two `--no-seh-callee-frame` modes have no
+    counterpart (fx18's default), and fx18's code with `--seh-callee-frame` gives the final code's default verdicts.
+    fx19's own 21 mutants of the new code: 9 caught (reccall_off, reccall_args_off, fxl_d187, both_d187, bcls_fx18,
+    below_off, below_cells_off, unb_rec_excl, the code before the ruling, and unb_off), the same with `--no-seh-deep`,
+    and unb_rec_off too with `--no-seh-restore`; missed, readable_rec_out, reccall_wr_off and ccls_d187 (equivalent: a
+    registered record's cell among those the callee reads or a followed callee writes, or the chain's value in its
+    argument cells, is refused at the call already), reccall_framey_off and chainframe_off (masked: a callee handed a
+    frame address while a record is registered may read its next, so every frame cell may hold the chain's value and F's
+    ret refuses), unb_rec_off (masked by SEH_RESTORE: the record's handler cell the callee may write is refused at the
+    restore) and unb_rec_all (masked by @ucls), unb_leaves_off (masked by the ruling's refusal in Z_cframe_leave),
+    reccall_viafs_off (no case: every form tried is refused first by the callee's own check or the main proof),
+    below_tail_off (a tail case tried, refused with the mutant too), wr_rec_excl (equivalent: a cell a followed callee
+    writes is among its argument cells, refused already) and rtib_default_fx18 (the default for a callee under its own
+    walk: no case reaches it). The older runners, fx18's unrun batches (mutextra.sh's items, fx14's, fx16's old ones,
+    aud17a's, fx13's, aud19a's pin mutants) on the final code: as aud19a's counts but fx14's seh_frcall_off and
+    seh_freed_all_off, masked since fx18 by SEH_RESTORE and now, with `--no-seh-restore`, by the callee that may read
+    the record's next through a handed frame address (G_seh_rec_callee refused at the ret; fx18's code with the mutant
+    proves it); fx13's back_sign, whose catch on fx18's code is P_seh_real's ConvexMesh constructors (refused by
+    decision 189 anyway); fx13's chain_store_ok, framex_ok and reg_next_any and aud19a's chain_push_esp and
+    chain_dst_any, missed on fx18's code too (root 1's model refuses their cases elsewhere); fx14's seh_tmem_chain
+    missed, as on aud19a's code; anchors fx18's code moved (fx13's tmem_off, aud17a's regd_any_writer, fx16's old
+    seh_cache_kept; the others BAD as on aud19a's runs), and the re-anchored copies run: fx17's fs_push_stale,
+    chain_read_mem and chain_src_addr caught, fx14's tail_tib_ok caught (P_seh_rules) on fx18's code and on the final
+    one. The selftests, on the code before the ruling (on the final code `--exact 200`, `--exact-aligned` and ten more,
+    the same outputs; `--selftest-calleejt 4`, `--selftest-calleestack`, `--selftest-cookie 3`, `--selftest-sse 3` and
+    `--selftest-fs 3` not rerun there, stopped when the disk ran low): as fx17's and fx18's outputs but
+    `--selftest-dforder`'s node and probe counts (they vary from run to run: fx18's code gives 44022 nodes here, 44562
+    in fx18's run; the table injective, no mutant proved, no trace), `--selftest-calleestack`'s reasons for the aligned
+    functions the SEH check refuses (238 decoded, as before), `--selftest-fs 3`'s funclet mutants (one more of each
+    kind, every one UNPROVEN: the functions drawn from those that use fs: and prove), `--exact 200` 108 of 200 (fx17's
+    113: five x87 functions, FPSTAT_PUSH's entry state, unit fx18's, the same on fx18's code) and `--exact-aligned` 165
+    of 315 (fx17's 166: 0x498d50 FPSPlayer::ResetToMtx, whose callee 0x497b50 calls 0x494b20, a function with its own
+    C++ EH record refused by each half of decision 189 alone, so both callees' registers may hold the chain's value,
+    seh_rtib's default). The gate passes (`--same-exe --syntax64`, exact 6298 unchanged); relocsafe_test,
+    dfequiv_audit_test (and its `--mutants`, `--no-callee-saved`), linkcheck and `scan64.py --check` pass.
   **The hook DLL hooks only what is counted** (Chris's decision, 2026-12-23, "Align with the rule";
   unit h01). Every `progress.py` run writes `build/counted.json`, the counted functions stamped with
   the report it counted (its sha256 without reccmp's per-run timestamp); `tools/hook.py` hooks a
