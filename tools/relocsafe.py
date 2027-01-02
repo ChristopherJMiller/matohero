@@ -1421,6 +1421,57 @@ own partial idea of what an instruction reads and writes; now both read one tabl
       after, flags_dead_from and _reach; before, the line after pos, so x87_block_same's and block_cells_why's end
       checks at a block ending in a jump read code reached only from elsewhere and never the target
       (AUD20B_x87_block_jmp_fsw; pre-existing since unit rs4).
+Unit rs16 (2027-01-02), after the audit aud21b, by construction per the integrator's rulings (each with a switch that
+turns it off for comparisons; docs/matching.md, round 12; docs/decisions.md):
+  I.  An index of scale 1 with no base is a base: Acc normalises `[reg*1 + d]` when decode() makes it, so place() and
+      every other reader of an access see `[reg + d]`, a frame address plus a constant, "at" (before, "objects", an
+      element of a frame array, the saved-slot exemption: AUD21B_rs_index_only, AUD21B_index_only_ret_slot). Every
+      other indexed form is as the ruling of 2026-12-29 has it. RELOCSAFE_NO_INDEX_BASE=1: as before.
+  PM. pop m32's row carries sp+4: its memory operand's address through esp is computed after the increment (the SDM),
+      and decode() places it from esp before the instruction as every access is, so `pop dword ptr [esp]` writes the
+      slot above, for every reader (offsetmatch's walk through place(), its R6; before, the slot the pop read:
+      AUD21B_om_pop_mem, AUD21B_pop_mem_ret_slot). The frame walk refuses a pop to memory, as before.
+      RELOCSAFE_NO_POP_SP_AFTER=1: as before.
+  FA. AF is followed on its own (option (b)): RA_AF, AF's mark (offsetmatch's "af"; its reads and writes by
+      _insn_status's flags, the rule RA_FLAGS follows for the five), which an instruction reading AF reads (lahf,
+      pushfd: _af_reads), one writing the flags from a value of the return address sets (AF defined or left undefined:
+      _af_writes), and only one defining AF from no such value clears; test, and, or,
+      xor and the shifts leave AF undefined (FLAGS_STRICT) and keep the mark (AUD21B_ra_flags_af: `add dl, 8; test
+      esi, esi; lahf`). RA_FLAGS is CF, PF, ZF, SF and OF's, as before. A callee handed the mark is handed it (decision
+      151 speaks of a read across a call, not inside the callee), and may leave it. RS15_pin_flags_handed_control's
+      `xor eax, eax` became `sub eax, eax` (every flag defined): the control, not the rule. RELOCSAFE_NO_RA_AF=1: one
+      mark for the six flags, as before.
+  XD. FDP and FSW are cells like the others for the mark (_ra_x87_cells, both walks' one rule: an instruction that may
+      leave a value of the return address in an x87 or xmm cell makes its return not known): an x87 memory operand's
+      address in FDP, which fnstenv stores (AUD21B_ra_fdp), a compare's outcome in FSW, which fnstsw reads
+      (AUD21B_ra_fsw); FIP and FOP (the instruction's own address and opcode) as before. RELOCSAFE_NO_RA_FDP_FSW=1: as
+      before.
+  AL. offsetmatch's walk places an access through esp at a LOST depth "any" (_ra_base's UNPLACED), a push there too
+      (not home, every pushed slot dropped), as this file's frame walk places one where it lost esp (clobber anywhere,
+      RA_SLOT dropped: RS16_rs_lost_store), and a copy of esp made there is one of a depth not known; a join of more
+      than DEPTHS depths is LOST, likewise (RS16_om_join_depths, RS16_om_join_push). Before, such an access was not
+      judged, and `mov esp, ebp` took the path home (AUD21B_om_aligned_store, AUD21B_aligned_store_failed_walk). A
+      depth not known (None) arises only with the bound switched off and is not judged, as before.
+      OFFSETMATCH_NO_LOST_ANY=1: as before.
+  AD. (The same case, by construction) offsetmatch's `and esp, imm` no longer loses esp: each depth D becomes the
+      interval (D, D + ~imm), tagged so that no assumption takes it for the entry esp (offsetmatch._aligned, _at_entry;
+      LOST past a call through a pointer), and an aligned frame's accesses, through esp or a copy of it, are placed
+      where its esp may be. With AL alone the CRT's _ftol2 (0x5b4d0c: `and esp, -16`, then stores below its frame's
+      top, `leave; ret`) had no pop, and GUI_GetLegoCount 0x45e680 and NuRndrSphereMtx 0x5436f0 lost their R6 with it;
+      with AD its stores stay below its return address and AL costs nothing. OFFSETMATCH_NO_ALIGNED=1: LOST, as before.
+  JT, DT. One reading of a switch table for both walks: offsetmatch.table_guards (the guard `cmp R, K; ja`, or its byte
+      table's `movzx`, on every path into the dispatch; each entry the guard lets through read from a section not
+      written and not the import table, rs11's table_ok, in the function's own code); jump_table answers from it,
+      image_succ takes a function's entry for it, so frame_walk, every image walk and df_may_set (over the walk's own
+      successors, rs11's) follow exactly the entries offsetmatch's walk follows, and a dispatch with no guard is not
+      known (refused). Before, the dwords within 64 KB of the dispatch (AUD21B_rs_table_far_case: a case farther away
+      missed; AUD21B_om_df_far_case: its std not seen by df_may_set). CallGraph.body reads a table's dwords in order
+      (table_dwords: in the function's own code, capped at JT_CAP, refused past it: RS8_jump_table_cap's intent) and
+      bounds them by table_bound, round 7's proof, as before; FrameInfo.tables (a walk reading a table past its end)
+      holds only with the switch off. RELOCSAFE_NO_GUARDED_TABLES=1: this file's walks read the 64 KB, as before.
+  The gaps (aud21b's notes): offsetmatch's seh_store and R6 (slot_bijection) read the instruction's row, not
+      capstone's access marks (OFFSETMATCH_NO_ACCESS_ROWS=1: as before), and tools/insn_table_check.py (rs15's scan as
+      a command) lists every instruction form both images contain and fails on any with no row.
 Assumptions: C's object model (no code reaches a frame through a pointer it did not get from that
 frame's own address: no dangling pointer into a dead or unallocated stack, rules c and d; since unit rs3's DL
 checked, not assumed, for an address of its dead frame that a direct callee outside a cycle of the call graph, whose
@@ -1529,7 +1580,8 @@ register as an argument, as a Win32 import is stdcall or cdecl (decision 164, 20
 check of a mark at a call (mark_live_in, import_branch; RELOCSAFE_NO_IMPORT_ASSUME=1 turns it off), never for a
 virtual call or any other call through a pointer (thiscall passes ecx); code the runtime enters (F2)
 reads no register before writing it but ebp and esp, which the runtime sets from the frame the
-same on both sides, so taking every register in place there is safe; a switch's dispatch reaches
+same on both sides, so taking every register in place there is safe; (unit rs16: the walks follow a dispatch by its
+guard alone, jump_table, so what follows is CallGraph.body's) a switch's dispatch reaches
 only its table's entries, and (P, Chris's decision, 2026-12-27, after the second audit of round 7)
 its bounds check lets through no more indices than its table has: table_bound proves an upper
 bound on the indices a run reaches a dispatch with, and CallGraph.body takes that bound for the
@@ -1856,7 +1908,12 @@ CALL_REGS = ("eax", "ebx", "ecx", "edx", "esi", "edi", "ebp")
 #          fptan set C2 when out of range, fprem and fprem1 set all four): a function of the instruction, its
 #          operands and the status word before it, X87.step's reading; each but keep writes the status word),
 #          msize=N (its memory operand's true size, where capstone's is not: fnsave's 108 bytes), spval (it reads esp
-#          as a value, not only as the stack pointer: pushal stores it; unit rs4, after the audit aud11b).
+#          as a value, not only as the stack pointer: pushal stores it; unit rs4, after the audit aud11b), sp+4 (unit
+#          rs16, after the audit aud21b's PM: its memory operand's address is computed with esp already incremented by
+#          4, the SDM's POP: "If the ESP register is used as a base register for addressing a destination operand in
+#          memory, the POP instruction computes the effective address of the operand after it increments the ESP
+#          register"; decode() gives the access through esp its place from esp before the instruction, as every
+#          other access's, so `pop dword ptr [esp]` writes [esp + 4, esp + 8): AUD21B_om_pop_mem).
 # Not on the table, so barriers with unknown flow (each a test: U_table_off): arpl, lar, lsl, lds, les, lss, lfs, lgs,
 # in, out, ins, outs, int, into, iretd, retf, lcall, ljmp, enter, cli, sti, sldt, salc, rdpmc, popcnt, lzcnt, tzcnt,
 # adox, adcx, movbe, pause, `rep ret`, xsave and fxsave and their kin, ldmxcsr, MMX and AVX code, the SSE instructions
@@ -1917,7 +1974,7 @@ TABLE_ROWS = [
     ("cld std", "-", "", None, None, "", "dfw"),
     # the stack
     ("push", "r32 m32 i", "r", "esp/esp", "push", "", "seg"),
-    ("pop", "r32 m32", "w", "esp/esp", "pop", "", "seg"),
+    ("pop", "r32 m32", "w", "esp/esp", "pop", "", "seg sp+4"),
     ("pushfd", "-", "", "esp/esp", "push", "r", "dfr"),
     ("popfd", "-", "", "esp/esp", "pop", "w", "dfw barrier"),
     ("pushal", "-", "", "eax ecx edx ebx esp ebp esi edi/esp", "push", "", "barrier spval"),
@@ -2164,6 +2221,14 @@ def table_row(cs):
     return None, f"{m} {','.join(str(k) for k in kinds)}: no form", pfx, locked
 
 
+# (unit rs16, after the audit aud21b's PM) pop m32's address through esp from esp after the increment (the row's sp+4,
+# decode()); RELOCSAFE_NO_POP_SP_AFTER=1: from esp before it, as before, for comparisons
+POP_SP_AFTER = not os.environ.get("RELOCSAFE_NO_POP_SP_AFTER")
+# (unit rs16, after the audit aud21b's I) an index of scale 1 with no base is a base (Acc); RELOCSAFE_NO_INDEX_BASE=1:
+# an index still, placed "objects" as before, for comparisons
+INDEX_BASE = not os.environ.get("RELOCSAFE_NO_INDEX_BASE")
+
+
 class Acc:
     """One memory access. kind: 'frame' (esp, or the frame ebp), 'static' (no register),
     'const' (static, in a read-only section of the image), 'ptr' (through a register), 'str'
@@ -2172,10 +2237,17 @@ class Acc:
     index points into). (Unit rs15, after the audit aud20b's E: the integrator's ruling) an es:, ds:, ss: or cs:
     override is a flat access at its offset, as every implicit one is (a string instruction's es:, esp's and ebp's
     ss:): 'static' or 'ptr' by its registers; gs: is refused (decode: unknown flow). rep: (unit rs15, S) a string
-    instruction's access with a repeat prefix: ecx elements from [base + lo, base + hi) on, upward (place())."""
+    instruction's access with a repeat prefix: ecx elements from [base + lo, base + hi) on, upward (place()).
+    (Unit rs16, after the audit aud21b's I: the integrator's ruling) An address is normalised to its base and index
+    when it is made: an index of scale 1 with no base is a base (`[ecx*1 + d]`, a SIB byte with no base, is `[ecx +
+    d]`, the same address, as capstone prints it), so place() and every other reader of an access see one form; before,
+    such an access through a frame address was placed "objects", an element of a frame array (AUD21B_rs_index_only).
+    Every other indexed form stays indexed (the ruling of 2026-12-29: frame objects only)."""
     __slots__ = ("kind", "write", "base", "index", "scale", "lo", "hi", "rep")
 
     def __init__(self, kind, write, base=None, index=None, scale=1, lo=0, hi=0, rep=False):
+        if index and not base and scale == 1 and INDEX_BASE:
+            base, index = index, None
         self.kind, self.write, self.base, self.index, self.scale, self.lo, self.hi, self.rep = \
             kind, write, base, index, scale, lo, hi, rep
 
@@ -2191,6 +2263,43 @@ class Acc:
 # status flags (RA_FLAGS; offsetmatch's _ra_step its "flags"); RELOCSAFE_NO_RA_FLAGS=1: not followed, as before (F's
 # hole), for comparisons
 RA_FLAGS_ON = not os.environ.get("RELOCSAFE_NO_RA_FLAGS")
+# (unit rs16, after the audit aud21b's XD: the integrator's ruling) the x87 data pointer and status word are cells like
+# the others for the return address's mark (_ra_x87_cells: both walks; an instruction that writes either from a value
+# of it makes its return not known, as one loading it into an x87 or xmm register does); the instruction pointer and
+# opcode (FIP, FOP: its own address, no value) as before. RELOCSAFE_NO_RA_FDP_FSW=1: FDP and FSW left out, as before
+RA_FDP_FSW = not os.environ.get("RELOCSAFE_NO_RA_FDP_FSW")
+# (unit rs16, after the audit aud21b's FA: the integrator's ruling, option (b)) AF is followed on its own (RA_AF; in
+# offsetmatch's _ra_step its "af"): a mark that an instruction leaving AF undefined (test, and, or, xor, the shifts:
+# the SDM, FLAGS_STRICT) does not clear, so a value built from AF after one (`add dl, 8; test esi, esi; lahf`) still
+# carries the return address's mark (AUD21B_ra_flags_af); only one that defines AF from no value of it clears it.
+# Decision 151 speaks of a read across a call, not inside the callee: a callee handed the mark is handed it. Before,
+# one mark for all six flags, cleared where the five were defined. RELOCSAFE_NO_RA_AF=1: as before, for comparisons
+RA_AF_ON = RA_FLAGS_ON and not os.environ.get("RELOCSAFE_NO_RA_AF")
+
+
+def _af_reads(ins):
+    """(unit rs16, FA) May ins read AF: a flags reader (decode()'s flags) whose flags _insn_status gives with AF among
+    them, or none at all (as insn_cells takes one: lahf, pushfd, aaa, daa; one with no flags known, every flag), the
+    rule RA_FLAGS's reads follow for the five?"""
+    return "flags" in ins.r and (ins.flm is None or not ins.flm[0] or bool(ins.flm[0] & FL_AF))
+
+
+def _af_writes(ins):
+    """(unit rs16, FA) (writes, defines): may ins write AF (a flags writer, to a defined value or not: a value from its
+    operands may reach it), and does it define AF (_insn_status: add, sub, cmp, neg, inc, dec and their kin; not test,
+    and, or, xor or the shifts, which leave it undefined, FLAGS_STRICT), the rule RA_FLAGS's clearing follows for the
+    five?"""
+    w = "flags" in ins.w
+    return w, w and ins.flm is not None and bool(ins.flm[1] & FL_AF)
+
+
+def _ra_x87_cells(ins):
+    """(unit rs16) The x87 and xmm cells ins writes that may then hold a value of the return address it reads, for
+    both walks' "its return address in an x87 or xmm register": every cell insn_cells says it writes but the status
+    flags (RA_FLAGS, RA_AF: followed) and the FIP (the instruction's own address); FDP (a memory operand's address:
+    `fcom dword ptr [eax + 3]` with eax the return address, which fnstenv stores: AUD21B_ra_fdp) and FSW (a compare's
+    outcome: `ficom` of its slot, fnstsw: AUD21B_ra_fsw) among them since unit rs16."""
+    return insn_cells(ins).w - set(FLAG_CELLS) - ({"fip"} if RA_FDP_FSW else {"fip", "fdp", "fsw"})
 # (unit rs15, after the audit aud20b: the integrator's ruling) the one placing of a memory access for both walks (this
 # file's frame walk: access(), _acc_ra, _mem_taint; offsetmatch's: _ra_operand). RELOCSAFE_NO_STR_PLACE=1: a string
 # instruction's access through a frame address is one of frame objects only, as before (S's hole), for comparisons
@@ -2444,6 +2553,8 @@ def decode(addr, text, read, sse=False):
         seg = cs.reg_name(mm.segment) if mm.segment else None
         base, index = (GPR[r_] if r_ else None for r_ in (base, index))
         lo = mm.disp & 0xFFFFFFFF if not base and not index else mm.disp
+        if "sp+4" in row.opts and "esp" in (base, index) and POP_SP_AFTER:
+            lo += 4  # ((unit rs16, PM) pop m32: its address from esp after the increment, the row's sp+4)
         hi = lo + (row.msize or op.size)
         if seg == "gs" or seg == "fs" and row.mem == "str" or seg not in (None, "es", "cs", "ds", "ss", "fs"):
             # (unit rs15, after the audit aud20b's E: the integrator's ruling) gs: (no flat place: refused), and a
@@ -3912,7 +4023,7 @@ def callee_fip_places(read, addr):
     if key in _fip_places:
         return _fip_places[key]
     _fip_places[key] = frozenset((FIP_UNKNOWN,))  # (recursion: a call back into the cycle, below)
-    fn, cyc, succ = fn_pair(read, addr), scc(read, addr), image_succ(read)
+    fn, cyc, succ = fn_pair(read, addr), scc(read, addr), image_succ(read, addr)
     states, work, exits, steps = {addr: frozenset((FIP_IN,))}, [addr], set(), 0
     while work:
         a = work.pop()
@@ -4641,7 +4752,7 @@ def reads_marks(read, addr):
     fi = finfo(read, addr)
     res = bool(fi.dead_read)
     if not fi.ok and not res:
-        cyc, succ = scc(read, addr), image_succ(read)
+        cyc, succ = scc(read, addr), image_succ(read, addr)
         seen, work = {addr}, [addr]
         while work and not res:
             a = work.pop()
@@ -5015,6 +5126,10 @@ ECX_COUNT = "ecx:count"
 # that reads them reads it (`shl eax, 1; adc ebx, ebx` rebuilds it bit by bit through CF), one that defines all five of
 # CF, PF, ZF, SF and OF from no such value clears it, a callee keeps it (it may keep the flags) and is handed it
 RA_FLAGS = "ra:flags"
+# (unit rs16, after the audit aud21b's FA: the integrator's ruling, option (b)) AF's own mark: RA_FLAGS is CF, PF, ZF,
+# SF and OF's, RA_AF AF's (_af_reads, _af_writes), which an instruction leaving AF undefined (test, and, or, xor, the
+# shifts) does not clear
+RA_AF = "ra:af"
 RA_SLOT = "ra:slot"  # (unit rs14, A) frame_walk's mark in a state's registers where esp is not known: the slot holds RA
 # (unit rs14, RET_ESP) the mark where esp is not known only past direct callees neither walk follows (code the check
 # cannot follow, the assumption's case with RELOCSAFE_NO_RET_UNREAD=1), since it was last known
@@ -5289,7 +5404,7 @@ def callee_cell_reads(read, addr):
     _cell_net[key] = None
     every = CELLS - set(FLAG_CELLS)  # (unit rs7: and the rest of the x87 state, the control cells; the flags:
     # callee_flags)
-    cyc, succ = scc(read, addr), image_succ(read)
+    cyc, succ = scc(read, addr), image_succ(read, addr)
     states, work, out, rets = {addr: (frozenset(), 0)}, [addr], set(), set()
     steps = 0
     while work and out != every:
@@ -5612,9 +5727,11 @@ def frame_walk(entry, insn_at, succ_of, read, depth=0, lenient=False):
     fi.ret_home = fi.ret_why is None or not RA_HOME
     # (unit rs14) a walk that followed a switch table reads it past its end (jump_table: extra entries, at other
     # depths; the audit aud19b's note on 0x5473e0): finfo asks offsetmatch's walk, which follows a table under its
-    # guard alone, before it takes the return for not known
-    fi.tables = any(ins is not None and ins.flow == "jmp" and not ins.targets and _TABLE_JMP.match(ins.text)
-                    for ins in map(insn_at, states))
+    # guard alone, before it takes the return for not known. (Unit rs16) Since jump_table reads a table under its guard
+    # (GUARDED_TABLES), as offsetmatch's walk does, no walk reads one past its end: only with
+    # RELOCSAFE_NO_GUARDED_TABLES=1
+    fi.tables = not GUARDED_TABLES and any(ins is not None and ins.flow == "jmp" and not ins.targets
+                                           and _TABLE_JMP.match(ins.text) for ins in map(insn_at, states))
     fi.ret_n_walk = fi.ret_n
     if not fi.ret_home:
         fi.ret_n = None
@@ -6061,12 +6178,17 @@ def _ra_step(ins, n, st, out, ctx):
         src = set()
     if RA_FLAGS_ON and "flags" in ins.r and _ra(regs0.get(RA_FLAGS)) and (ins.flm is None or ins.flm[0]):
         src.add(RA_FLAGS)  # ((unit rs15, F) a flag read: a value from the return address the flags may hold)
+    if RA_AF_ON and _ra(regs0.get(RA_AF)) and _af_reads(ins):
+        src.add(RA_AF)  # ((unit rs16, FA) an AF read: lahf, pushfd)
     mem = [acc for acc in ins.mem if _acc_ra(acc, d0, regs0, slots0, _df_clear(ctx, acc))]
     if not src and not mem:
+        drop = set()
         if RA_FLAGS in out[1] and "flags" in ins.w and ins.flm is not None and ins.flm[1] & FL_FIVE == FL_FIVE:
-            regs = dict(out[1])
-            del regs[RA_FLAGS]  # ((unit rs15, F) all five defined from no value of it)
-            return (out[0], regs) + tuple(out[2:])
+            drop.add(RA_FLAGS)  # ((unit rs15, F) all five defined from no value of it)
+        if RA_AF in out[1] and _af_writes(ins)[1]:
+            drop.add(RA_AF)  # ((unit rs16, FA) AF defined from no value of it; left undefined, it keeps the mark)
+        if drop:
+            return (out[0], {k: v for k, v in out[1].items() if k not in drop}) + tuple(out[2:])
         return out
     t, m = ins.text, ins.mnemonic
     if ins.flow in ("jmp", "jcc") and not ins.targets:
@@ -6085,7 +6207,7 @@ def _ra_step(ins, n, st, out, ctx):
         if _dead(regs.get(f)) or _framed(regs.get(f)):
             ctx["ra_bad"] = f"`{t}`: its return address joined with a frame address or a mark"
         regs[f] = exact if exact is not None and m == "mov" else RAD
-    if m == "pushfd" and d is not None and RA_FLAGS in src:
+    if m == "pushfd" and d is not None and (RA_FLAGS in src or RA_AF in src):
         slots[d] = (RAD, slots[d][1] if d in slots else frozenset((n,)))  # ((unit rs15, F) the flags pushed)
     elif m == "push" and d is not None and mem:  # (a push of memory: the walk keeps no value for it)
         if d in slots:
@@ -6094,10 +6216,12 @@ def _ra_step(ins, n, st, out, ctx):
             slots[d] = (exact or RAD, frozenset((n,)))
     elif any(acc.write and acc.kind != "fresh" for acc in ins.mem) and not copy:
         ctx["ra_bad"] = f"`{t}`: its return address stored where the walk does not follow it"
-    if insn_cells(ins).w - set(FLAG_CELLS) - {"af", "fip", "fdp", "fsw"}:
+    if _ra_x87_cells(ins):
         ctx["ra_bad"] = f"`{t}`: its return address in an x87 or xmm register"
     if RA_FLAGS_ON and "flags" in ins.w:
         regs[RA_FLAGS] = RAD  # ((unit rs15, F) the flags it writes from a value of it: taint cells, decision 166)
+    if RA_AF_ON and _af_writes(ins)[0]:
+        regs[RA_AF] = RAD  # ((unit rs16, FA) and AF, defined or left undefined from it)
     return (d, regs, slots, esc)
 
 
@@ -6186,7 +6310,7 @@ def callee_cell_writes(read, addr):
     if key in _cell_scan:
         return _cell_scan[key]
     _cell_scan[key] = CELLS  # (recursion: a call back into the cycle, below)
-    cyc, succ = scc(read, addr), image_succ(read)
+    cyc, succ = scc(read, addr), image_succ(read, addr)
     seen, work, out = {addr}, [addr], set()
     while work:
         a = work.pop()
@@ -6781,7 +6905,8 @@ def _frame_insn(ins, n, st, ctx, read, esp_after, depth):
         ra_handed = RA_HOME and (any(_ra(regs.get(f)) for f in reads) or d is not None and any(
             _ra(v) for off, (v, _) in slots.items()
             if off >= d and (off < 0 if params is None or not region_ok(d + params - 1) else off < d + params))
-            or RA_FLAGS_ON and _ra(regs.get(RA_FLAGS)))  # ((unit rs15, F) the flags, which a callee may read)
+            or RA_FLAGS_ON and _ra(regs.get(RA_FLAGS))  # ((unit rs15, F) the flags, which a callee may read)
+            or RA_AF_ON and _ra(regs.get(RA_AF)))  # ((unit rs16, FA) and AF: decision 151 is a read across a call)
         for f in reads:
             if _sp(regs.get(f)):
                 escape(regs[f][1])
@@ -6904,6 +7029,8 @@ def _frame_insn(ins, n, st, ctx, read, esp_after, depth):
                 regs[f] = RAD
             if RA_FLAGS_ON:
                 regs[RA_FLAGS] = RAD  # ((unit rs15, F) and in the flags it leaves)
+            if RA_AF_ON:
+                regs[RA_AF] = RAD  # ((unit rs16, FA) AF too)
         if d is None or pop is None:
             for _, src in slots.values():
                 used.update(src)
@@ -7167,32 +7294,67 @@ def insn_fact(read, a, ins, f):
 _TABLE_JMP = re.compile(r"^jmp dword ptr \[(e[a-d]x|e[sd]i|ebp)\*4 \+ (0x[0-9a-f]+)\]$")  # (jump_table's form)
 
 
-def jump_table(read, a, text):
-    """The targets of `jmp dword ptr [reg*4 + TABLE]` at a: the dwords from TABLE on while each
-    is an address within 64 KB of the jump (every entry of a table is a label of its function,
-    so this stops only past its end: extra entries only add paths, which is all a frame walk
-    needs; CallGraph.body, which also takes a table's bytes for no code, bounds them by the code
-    before the jump, table_bound). None for any other jump. (Unit rs11, after the audit aud17b: and None where a dword
-    it reads may not be read as a table's, table_ok: in a writable section, or the import table, the loader's, or in
-    none; before, any bytes the image held.)"""
+JT_CAP = 4096  # (unit rs8) the most dwords table_dwords reads (a table its cap cuts is not known: RS8_jump_table_cap)
+# (unit rs16, after the audit aud21b's JT and DT: the integrator's ruling) the walks follow a dispatch's entries under
+# its guard (jump_table: offsetmatch.table_guards); RELOCSAFE_NO_GUARDED_TABLES=1: relocsafe's walks read the dwords
+# within 64 KB of the dispatch, as before (the JT and DT holes), for comparisons
+GUARDED_TABLES = not os.environ.get("RELOCSAFE_NO_GUARDED_TABLES")
+
+
+def jump_table(read, a, text, entry=None):
+    """(unit rs16, after the audit aud21b's JT: the integrator's ruling) The targets of the switch dispatch `jmp dword
+    ptr [reg*4 + TABLE]` at a in the function at entry: the entries its guard lets through, as offsetmatch's walk
+    follows them (offsetmatch.table_guards, the one reading of a table for both walks: the guard `cmp R, K; ja`, or its
+    byte table's `movzx`, on every path into the dispatch; each entry read from a section not written and not the
+    import table, rs11's table_ok, and in the function's own code, at or above entry and below TABLE). None for any
+    other jump, and where the guard is not known on every path (or a read is refused, or the read carries no section
+    list): not known, a path the walk cannot follow, which refuses. Before, the dwords from TABLE on while each was an
+    address within 64 KB of the jump, the first one past taken for the table's end ("every entry of a table is a label
+    of its function"), so a case farther away was no path of the frame walk (AUD21B_rs_table_far_case), which answers
+    for the function alone, and none of df_may_set's (AUD21B_om_df_far_case). A table with no guard is not read
+    (CallGraph.body's table_dwords reads one, under its own bound)."""
+    if not GUARDED_TABLES:
+        out = table_dwords(read, None, text, a)
+        return out
+    if entry is None or not _TABLE_JMP.match(text):
+        return None
+    img = _om_image(read)
+    if img is None:
+        return None
+    import offsetmatch
+    return offsetmatch.table_targets(img, entry, a)
+
+
+def table_dwords(read, f, text, near=None):
+    """(unit rs16; before, jump_table's own reading) The dwords of the table of the dispatch `jmp dword ptr [reg*4 +
+    TABLE]` of the function f, in order, for CallGraph.body, which bounds them by the code before the dispatch
+    (table_bound, round 7; the bound must lie within them): from TABLE on while each may be read as a table's (table_ok:
+    else None, unit rs11) and is an address in f's own code (at or above f and below TABLE, in a read-only executable
+    section: code_ok), at most JT_CAP of them (None past it: RS8_jump_table_cap, a table its cap cuts is not known).
+    Before (jump_table), while each lay within 64 KB of the dispatch: an upper limit for the bound only, which a table
+    past it refused, as past this one. near (RELOCSAFE_NO_GUARDED_TABLES=1's jump_table, for comparisons): while each
+    lies within 64 KB of near, as before unit rs16."""
     import struct
-    mm = re.match(r"^jmp dword ptr \[(e[a-d]x|e[sd]i|ebp)\*4 \+ (0x[0-9a-f]+)\]$", text)
+    mm = _TABLE_JMP.match(text)
     if not mm:
         return None
     table, out = int(mm.group(2), 16), []
     while True:
-        if len(out) >= 4096:
-            return None  # (unit rs8, after the audit aud15a: a table its cap cut is not known; before, it answered)
-        if not table_ok(read, table + 4 * len(out), table + 4 * len(out) + 4):
-            return None  # (unit rs11: what the program reads there may be other than the image's bytes)
+        if len(out) >= JT_CAP:
+            return None
+        lo = table + 4 * len(out)
+        if not table_ok(read, lo, lo + 4):
+            return None
         try:
-            raw = read(table + 4 * len(out), 4)
+            raw = read(lo, 4)
         except (KeyError, IndexError, ValueError):
             break
         if len(raw) < 4:
             break
         t = struct.unpack("<I", raw)[0]
-        if not a - 0x10000 <= t < a + 0x10000:
+        inside = near - 0x10000 <= t < near + 0x10000 if near is not None else \
+            f <= t < table and code_ok(read, t, t + 1)
+        if not inside:
             break
         out.append(t)
     return out or None
@@ -7300,14 +7462,18 @@ def table_bound(read, f, a, text, n, preds, readonly=None):
     return best if 0 < best <= n else None
 
 
-def image_succ(read):
+def image_succ(read, entry=None):
+    """The successors of an instruction of the image read reads, for a walk of the function at entry (frame_walk, the
+    scans, code_calls, df_may_set's): succ(a, ins) -> a list, or None where not known. (Unit rs16, after the audit
+    aud21b's JT) A switch dispatch's are its entries under its guard (jump_table, offsetmatch.table_guards: the one
+    reading both walks follow), None where its guard is not known on every path from entry."""
     def succ(a, ins):
         size = image_insn(read, a)[1]
         if ins.flow == "ret":  # (a ret, or a trap: is_trap, no successor)
             return []
         if ins.flow in ("jmp", "jcc"):
             if not ins.targets:
-                return jump_table(read, a, ins.text) if ins.flow == "jmp" else None
+                return jump_table(read, a, ins.text, entry) if ins.flow == "jmp" else None
             return [ins.targets[0]] + ([a + size] if ins.flow == "jcc" else [])
         if ins.flow in ("unknown", "data"):
             return None
@@ -7330,7 +7496,7 @@ def code_calls(read, addr):
     register), so no cycle through code past it is needed."""
     key = (read, addr)
     if key not in _calls_of:
-        succ, seen, work, out = image_succ(read), {addr}, [addr], set()
+        succ, seen, work, out = image_succ(read, addr), {addr}, [addr], set()
         while work:
             if len(seen) >= 40000:
                 _calls_cut.add(key)
@@ -7418,7 +7584,7 @@ def finfo(read, addr, depth=0):
     try:
         # (unit rs8) a function whose call walk its cap cut (code_calls): its cycle is not known; refused
         fi = FrameInfo() if key in _calls_cut else \
-            frame_walk(addr, lambda a: image_insn(read, a)[0], image_succ(read), read, depth)
+            frame_walk(addr, lambda a: image_insn(read, a)[0], image_succ(read, addr), read, depth)
     finally:
         _cut.pop()
     import offsetmatch
@@ -7565,7 +7731,7 @@ def callee_dead_regs(read, addr, imports_end=False):
         return _dead_scan[key]
     every = ALLREGS | _cells_on()  # (unit rs6, TD: the cells too)
     _dead_scan[key] = every  # (never met: a callee off addr's cycle cannot reach it)
-    cyc, succ = scc(read, addr), image_succ(read)
+    cyc, succ = scc(read, addr), image_succ(read, addr)
     seen, work, writes, takes, res = {addr}, [addr], set(), False, None
     fdp_made = fdp_read = False  # (unit rs7: an x87 operand's frame address in the data pointer; a reader of it)
     while work:
@@ -7652,7 +7818,7 @@ def lenient_dead_regs(read, addr):
     if finfo(read, addr).dead_read:
         _cut.append(scc(read, addr) if ORDER_FREE else frozenset())
         try:
-            fi = frame_walk(addr, lambda a: image_insn(read, a)[0], image_succ(read), read, 0, lenient=True)
+            fi = frame_walk(addr, lambda a: image_insn(read, a)[0], image_succ(read, addr), read, 0, lenient=True)
         finally:
             _cut.pop()
         if fi.ok and not any(isinstance(f, tuple) for f in fi.dead_left):
@@ -8574,7 +8740,7 @@ class CallGraph:
         hi = self.starts[i] if i < len(self.starts) else f + 0x100000
         calls, _ = call_sites(self.img)
         values = code_values(self.img)
-        succ = image_succ(self.read)
+        succ = image_succ(self.read, f)
         split = set()
         # Sites strictly inside an instruction (or a jump table) of this decoding: bytes that only
         # read as a call (`mov dword ptr [ebp - 0x18], 0` is C7 45 E8 00 00 00 00, its last five
@@ -8608,12 +8774,16 @@ class CallGraph:
                 if a in starts or not f <= a < hi:
                     continue
                 ins, size = image_insn(self.read, a)
-                nx = succ(a, ins) if ins is not None else None
+                mm = re.match(r"^jmp dword ptr \[\w+\*4 \+ (0x[0-9a-f]+)\]$", ins.text) \
+                    if ins is not None and not ins.targets else None
+                # ((unit rs16) a dispatch's dwords in order, table_dwords, which table_bound bounds below: the body's
+                # own reading under round 7's proof; the walks follow a table's entries by its guard, jump_table)
+                nx = table_dwords(self.read, f, ins.text) if mm and ins.flow == "jmp" and _TABLE_JMP.match(ins.text) \
+                    else succ(a, ins) if ins is not None else None
                 if nx is None:
                     ok = False
                     break
                 starts[a] = size
-                mm = re.match(r"^jmp dword ptr \[\w+\*4 \+ (0x[0-9a-f]+)\]$", ins.text) if not ins.targets else None
                 if mm and ins.flow == "jmp":
                     dispatch[a] = (int(mm.group(1), 16), len(nx))
                     nx = nx[:bound.get(a, (0, 0))[1]]

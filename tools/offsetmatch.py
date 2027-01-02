@@ -155,7 +155,8 @@ Unit rs15 (2027-01-01, after the audit aud20b: the integrator's rulings; relocsa
     a segment override es:, ds:, ss: or cs: flat, gs: refused (E); a string instruction's access through its own
     register, a repeated one by ecx's constant where the walk knows it (_COUNT), else from its start up, DF clear
     where no std or popfd of the function may set it (S).
-  * F: the status flags are followed as a register is ("flags" in _ra_step's registers; RELOCSAFE_NO_RA_FLAGS=1: not).
+  * F: the status flags are followed as a register is ("flags" in _ra_step's registers; RELOCSAFE_NO_RA_FLAGS=1: not;
+    unit rs16, FA: AF on its own, "af").
   * K: across a direct callee ebx, esi, edi and ebp keep their values only where the callee's frame walk shows them
     preserved (relocsafe's finfo); a call through a pointer and an import by the convention
     (OFFSETMATCH_NO_CALLEE_KEPT=1: every callee by the convention, as before).
@@ -165,6 +166,36 @@ Unit rs15 (2027-01-01, after the audit aud20b: the integrator's rulings; relocsa
     component's walk (_CPB_ACTIVE) gets no answer (None), Tarjan skips such a member, and K asks only a callee already
     answered (_CPB_CACHE); before, a nested walk answered a component's members alone and overwrote the component's
     answers (RS15_om_reentry).
+Unit rs16 (2027-01-02, after the audit aud21b: the integrator's rulings; relocsafe.py "Unit rs16"), by construction:
+  * I: relocsafe's Acc normalises `[reg*1 + d]` (an index of scale 1, no base) to a base, so place() puts it at that
+    register's offset, not among frame objects (RELOCSAFE_NO_INDEX_BASE=1: as before).
+  * PM: pop m32's address through esp is the row's (sp+4: from esp after the increment, the SDM), so `pop dword ptr
+    [esp]` stores at the entry esp's slot here and in R6 (RELOCSAFE_NO_POP_SP_AFTER=1: as before).
+  * FA: AF has its own mark ("af" in _ra_step's registers, relocsafe's RA_AF), which an instruction leaving AF
+    undefined (test, and, or, xor, the shifts) does not clear; lahf and pushfd read it (RELOCSAFE_NO_RA_AF=1: not).
+  * XD: FDP and FSW are cells like the others for the mark (relocsafe._ra_x87_cells, the one rule of both walks): an
+    x87 instruction whose memory operand's address or compare a value of the return address reaches makes its return
+    not known (RELOCSAFE_NO_RA_FDP_FSW=1: as before).
+  * AL: an access through esp at a LOST depth (an esp write _esp_step does not model, a join of more than DEPTHS
+    depths, an aligned frame past a call through a pointer) is placed "any" (_ra_base's UNPLACED), not skipped, and a
+    push there may write anywhere (not home, every pushed slot dropped); a copy of esp made there (`mov r32, esp`,
+    `lea r32, [esp + k]`) is one of a depth not known (UNPLACED; before, no copy: a store through it not judged); a
+    WAIT path and a depth not known (None, only with the bound switched off) are not judged, as before
+    (OFFSETMATCH_NO_LOST_ANY=1: as before).
+  * AD: `and esp, imm` no longer loses esp: each depth D becomes the interval (D, D + ~imm) tagged "and" (_aligned),
+    which no assumption takes for the entry esp (_at_entry false: a ret there is lost, as before) and a call through a
+    pointer makes LOST; an access through the aligned esp, or through a copy of it (`mov r32, esp`, `lea r32, [esp +
+    k]`: the interval moved, _shift), is placed over the interval (_ra_base), so the CRT's _ftol2, whose stores sit
+    below its aligned frame's top, keeps its pop (with AL alone it had none, and two counted functions through R6 with
+    it). A push at an interval's depths, the bound's or AD's, drops every pushed slot it may overlap.
+    R6's own depth walk refuses an interval (as it refused LOST). OFFSETMATCH_NO_ALIGNED=1: LOST, as before.
+  * JT, DT: a switch's entries are table_guards' (the guard on every path into the dispatch, the entries under it, each
+    in the function's own code), the one reading relocsafe's walks (jump_table, image_succ) and df_may_set follow too;
+    callee_pop_balanced's walk no longer tracks the guard itself (RELOCSAFE_NO_GUARDED_TABLES=1: relocsafe's walks
+    read a table's dwords within 64 KB of its dispatch, as before).
+  * The gaps: seh_store and R6's esp operands (_esp_operand) read the instruction's row, not capstone's access marks
+    (which give cmpxchg's store to fs:[0] as a read: RS16_om_seh_cmpxchg); with no row, any fs: operand refuses
+    (OFFSETMATCH_NO_ACCESS_ROWS=1: as before).
 """
 
 import bisect
@@ -987,6 +1018,13 @@ LOST = "lost"  # (unit rs9) callee_pop_balanced's depth where the walk lost esp 
 # (the hypotheses, _cpb_component); such a walk's answer is never taken
 WAIT = "wait"
 DEPTHS = 8  # (unit rs9) the most known depths a node's state holds before it is LOST (a loop that pushes)
+# (unit rs16, after the audit aud21b's AL) AD: `and esp, imm` gives each depth D the interval (D, D + ~imm), tagged
+# "and" (_aligned: no assumption takes it for the entry esp, _at_entry; a call through a pointer makes it LOST), so an
+# access through an aligned frame's esp is placed where esp may be (_ra_base: the interval's offsets) and _ftol2's
+# stores below its frame's top stay below the return address; ALIGN_CAP the widest such interval.
+# OFFSETMATCH_NO_ALIGNED=1: LOST, as before, for comparisons
+OM_ALIGNED = not os.environ.get("OFFSETMATCH_NO_ALIGNED")
+ALIGN_CAP = 0x1000
 OM_ESP_ASSUMED = bool(os.environ.get("OFFSETMATCH_ESP_ASSUMED"))  # (unit rs9) =1: any depth not known taken, as before
 # (unit rs9) =1: a jump through a pointer (a tail call through one) loses esp as any unmodelled transfer does (no pop
 # for its function or a direct caller); off: it is a call through a pointer and its ret, the assumption's case
@@ -1019,6 +1057,10 @@ INDUCTION_ROUNDS = 4  # (unit rs11; unit rs13) the most walks of a component und
 # (unit rs9, after the audit aud16a: the integrator's ruling) a store to fs:[0] makes callee_pop_balanced's walk lost
 # (seh_store); OFFSETMATCH_NO_SEH_REFUSED=1: read past it, as before
 OM_SEH_REFUSED = not os.environ.get("OFFSETMATCH_NO_SEH_REFUSED")
+# (unit rs16, after the audit aud21b's note: rs15's structural rule) seh_store and R6 (slot_bijection) read the
+# instruction's row of the one table (relocsafe.seh_store; _esp_operand); OFFSETMATCH_NO_ACCESS_ROWS=1: capstone's
+# access marks, as before, for comparisons
+OM_ACCESS_ROWS = not os.environ.get("OFFSETMATCH_NO_ACCESS_ROWS")
 
 
 # (unit rs11, after the audit aud17b's E: the integrator's ruling, aud17b's option (b)) a callee through a pointer pops
@@ -1092,7 +1134,8 @@ def _ra_base(d, bp, cps):
         if r == "ebp" and bp is not None:
             return frozenset((-bp,))
         if r in cps:
-            return relocsafe.UNPLACED if cps[r] is None else frozenset((-cps[r],))
+            c = cps[r]
+            return relocsafe.UNPLACED if c is None else frozenset(((-c[1], -c[0]) if isinstance(c, tuple) else -c,))
         return None
     return base_of
 
@@ -1131,7 +1174,8 @@ def _ra_step(ins, kind, d, bp, ra, d_after, image=None, ri=None, df_clear=None):
     """(unit rs14, after the audit aud19b: the integrator's rulings A and B; unit rs15, after the audit aud20b: the
     integrator's rulings, one table and one placing for both walks) (ra after ins, why its return is not known or
     None): ra = (home, regs, slots, copies): home, its slot holds the return address (at [entry esp, +4)); regs,
-    {register or "flags": "ra" | "rad"} the 32-bit registers (and the status flags, taint cells since decision 166: F)
+    {register, "flags" or "af": "ra" | "rad"} the 32-bit registers (and the status flags, taint cells since decision
+    166: F; unit rs16, FA: CF, PF, ZF, SF and OF as "flags", AF on its own as "af")
     holding it or a value derived from it; slots, {depth: value} the pushed slots below the entry esp holding it ("ra",
     "rad") or a copy of esp (("sp", depth)); copies, {register: depth} the registers holding the entry esp less depth
     (`mov r32, esp`, `lea r32, [esp + k]`, `mov r32, ebp`, an add or sub of a constant, a pop of a pushed copy; a part
@@ -1155,7 +1199,15 @@ def _ra_step(ins, kind, d, bp, ra, d_after, image=None, ri=None, df_clear=None):
     m, text = ri.mnemonic, ri.text or f"{ins.mnemonic} {ins.op_str}"
     why = None
     base_of = _ra_base(d, bp, cps)
-    skip_esp = isinstance(d, str) or None in d  # (a path LOST or WAIT, or a depth not known: not judged, as before)
+    # ((unit rs16, after the audit aud21b's AL: the integrator's ruling) an access through esp at a LOST depth (past
+    # `and esp, imm`, an esp write _esp_step does not model, a join of more than DEPTHS depths) is placed "any"
+    # (_ra_base's UNPLACED), as relocsafe's frame walk places one where it lost esp: a LOST path may reach its ret again
+    # (`mov esp, ebp` restores the depth), so `and esp, -16; mov [esp + k], v; mov esp, ebp; ret` is not taken home
+    # unseen (AUD21B_om_aligned_store); before, not judged. Not judged, as before: a WAIT path (the component's walk
+    # before a hypothesis, whose answer is never taken) and a depth not known (None: past a call through a pointer with
+    # the bound off, OFFSETMATCH_NO_ESP_BOUND=1 or OFFSETMATCH_ESP_ASSUMED=1, the assumption's comparisons; never by
+    # default). OFFSETMATCH_NO_LOST_ANY=1: LOST not judged either, as before, for comparisons)
+    skip_esp = d is WAIT or not isinstance(d, str) and None in d if OM_LOST_ANY else isinstance(d, str) or None in d
     count = cps.get(_COUNT)
 
     def placed(acc):
@@ -1171,6 +1223,8 @@ def _ra_step(ins, kind, d, bp, ra, d_after, image=None, ri=None, df_clear=None):
     seen = {regs[f] for f in fams_r if f in regs and not rs.zero_idiom(ri, f)}
     if "flags" in ri.r and "flags" in regs and not transfer and rs.RA_FLAGS_ON:
         seen.add(regs["flags"])
+    if "af" in regs and not transfer and rs.RA_AF_ON and rs._af_reads(ri):
+        seen.add(regs["af"])  # ((unit rs16, FA) AF's own mark: lahf, pushfd)
     exact = None  # (the value a 4-byte read of one slot gives exactly: `mov r32, [esp]`, `push dword ptr [esp]`, pop)
     mem = [(acc, placed(acc)) for acc in ri.mem if acc.kind not in ("fresh", "callee")]
     for acc, pl in mem:
@@ -1226,16 +1280,23 @@ def _ra_step(ins, kind, d, bp, ra, d_after, image=None, ri=None, df_clear=None):
                 elif xo[0][0] == "reg" and seen:
                     val = "rad"  # (a part: `push ax` is no row, but a value from it is never the whole)
             elif m == "pushfd" and rs.RA_FLAGS_ON:
-                val = regs.get("flags")  # (F: the flags' taint in its slot)
+                val = regs.get("flags") or regs.get("af")  # (F: the flags' taint in its slot; unit rs16, FA: AF's)
             for e in d:
                 if -8 < e < 0:  # (its 4 bytes [-e - 4, -e) over the slot's)
                     home = bool(val == "ra" and e == -4 and len(d) == 1 and not ri.call)
                 slots.pop(e + 4, None)
                 if val is not None and not ri.call:
                     slots[e + 4] = val
-        elif not isinstance(d, str) and None not in d and any(
-                (e[1] if isinstance(e, tuple) else e) > -8 and (e[0] if isinstance(e, tuple) else e) < 0 for e in d):
-            home = False
+        elif not isinstance(d, str) and None not in d:
+            # (an interval of depths: past a call through a pointer, the bound's; unit rs16, an aligned frame's, AD)
+            if any((e[1] if isinstance(e, tuple) else e) > -8 and (e[0] if isinstance(e, tuple) else e) < 0 for e in d):
+                home = False
+            for k in [k for k in slots if any((e[0] if isinstance(e, tuple) else e) < k
+                                              < (e[1] if isinstance(e, tuple) else e) + 8 for e in d)]:
+                del slots[k]  # ((unit rs16) every slot its 4 bytes may overlap, at any depth of the interval)
+        elif d is LOST and OM_LOST_ANY:
+            home = False  # ((unit rs16, AL) at a LOST depth: anywhere, as an explicit access through esp is placed)
+            slots.clear()
     wpw = {f for f, _ in ri.pw} - {"esp"}
     old_r, old_c = dict(ra[1]), dict(ra[3])
     if ri.call:
@@ -1261,6 +1322,8 @@ def _ra_step(ins, kind, d, bp, ra, d_after, image=None, ri=None, df_clear=None):
                 regs[f] = "rad"
         if "flags" in old_r:
             regs["flags"] = "rad"
+        if handed and rs.RA_AF_ON:
+            regs["af"] = "rad"  # ((unit rs16, FA) AF it may leave from what it is handed; else AF's mark as it was)
         slots = {k: ("rad" if isinstance(v, str) else v) for k, v in slots.items()}
     else:
         for f in wpw:
@@ -1270,11 +1333,13 @@ def _ra_step(ins, kind, d, bp, ra, d_after, image=None, ri=None, df_clear=None):
             cps.pop(_COUNT, None)
         whole = lambda k: len(xo) > k and xo[k][0] == "reg" and xo[k][1] in rs.GPRS
         dst = xo[0][1] if whole(0) and xo[0][1] != "esp" else None  # (esp's own writes: _esp_step's)
-        one = isinstance(d, frozenset) and len(d) == 1 and isinstance(next(iter(d)), int)
+        one = isinstance(d, frozenset) and len(d) == 1 and (isinstance(next(iter(d)), int)
+                                                            or OM_ALIGNED and _aligned(next(iter(d))))
+        # ((unit rs16, AD) a copy of esp at an aligned frame's one interval keeps the interval: _shift)
         if m == "mov" and dst is not None and whole(1):
             s_ = xo[1][1]
-            if s_ == "esp" and not isinstance(d, str):
-                cps[dst] = next(iter(d)) if one else None
+            if s_ == "esp" and (not isinstance(d, str) or d is LOST and OM_LOST_ANY):
+                cps[dst] = next(iter(d)) if one else None  # ((unit rs16, AL) at a LOST depth: a depth not known)
             elif s_ == "ebp" and bp is not None:
                 cps[dst] = bp
             elif s_ in old_c:
@@ -1295,14 +1360,14 @@ def _ra_step(ins, kind, d, bp, ra, d_after, image=None, ri=None, df_clear=None):
             disp = ins.operands[1].mem.disp if len(ins.operands) == 2 else 0
             if b == "esp" and one or b == "ebp" and bp is not None or b in old_c:
                 base = next(iter(d)) if b == "esp" else bp if b == "ebp" else old_c[b]
-                cps[dst] = None if base is None else base - disp
-            elif b == "esp" and not isinstance(d, str):
-                cps[dst] = None  # (a copy of esp at a depth not known: it may reach the slot)
+                cps[dst] = _shift(base, -disp)
+            elif b == "esp" and (not isinstance(d, str) or d is LOST and OM_LOST_ANY):
+                cps[dst] = None  # (a copy of esp at a depth not known: it may reach the slot; rs16, AL: LOST's too)
             elif b in old_r:
                 regs[dst] = "rad"
         elif m in ("add", "sub") and dst is not None and dst in old_c and len(xo) == 2 and xo[1][0] == "imm":
             imm = ins.operands[1].imm
-            cps[dst] = None if old_c[dst] is None else old_c[dst] - imm if m == "add" else old_c[dst] + imm
+            cps[dst] = _shift(old_c[dst], -imm if m == "add" else imm)
         elif m == "pop" and dst is not None and isinstance(exact, tuple):
             cps[dst] = exact[1]
         elif exact in ("ra", "rad") and m in ("mov", "pop") and dst is not None and wpw == {dst}:
@@ -1318,7 +1383,14 @@ def _ra_step(ins, kind, d, bp, ra, d_after, image=None, ri=None, df_clear=None):
                 regs.pop("flags", None)
             if seen:
                 regs["flags"] = "rad"
-    if seen and not ri.call and rs.insn_cells(ri).w - set(rs.FLAG_CELLS) - {"af", "fip", "fdp", "fsw"}:
+        # ((unit rs16, FA: the integrator's ruling, option (b)) AF on its own, relocsafe's RA_AF: an instruction leaving
+        # it undefined (test, and, or, xor, the shifts) does not clear its mark; one defining it from no value does)
+        af_w, af_def = rs._af_writes(ri) if rs.RA_AF_ON else (False, False)
+        if af_def:
+            regs.pop("af", None)
+        if af_w and seen:
+            regs["af"] = "rad"
+    if seen and not ri.call and rs._ra_x87_cells(ri):  # ((unit rs16, XD) FDP and FSW among them: the one rule)
         why = why or f"`{text}`: its return address in an x87 or xmm register"
     # (esp above the slot, at a depth the walk knows: the slot is dead below it; an interval past a call through a
     # pointer is the bound's, which takes the depth a ret runs at for the entry one, as _at_entry does)
@@ -1340,6 +1412,14 @@ def returns_home(image, target):
         return True
     pop = callee_pop_balanced(image, target)
     return (pop is not None or (image, target) in _POP_OPAQUE) and not _RA_WHY.get((image, target))
+
+
+def _shift(c, k):
+    """(unit rs16, AD) A copy's depth c (_ra_step's copies: an int, an aligned frame's interval, None not known) moved
+    by k bytes."""
+    if c is None:
+        return None
+    return (c[0] + k, c[1] + k) + c[2:] if isinstance(c, tuple) else c + k
 
 
 def _ra_join(a, b):
@@ -1375,8 +1455,16 @@ def _iv(lo, hi):
 def _at_entry(e):
     """(unit rs11) May a path at depth e (an int, an interval (lo, hi), None past a call through a pointer with the
     bound off) be at the entry esp, by the own-return-address assumption inside the bound: 0, an interval holding 0, or
-    None (OFFSETMATCH_NO_ESP_BOUND=1's depth not known)?"""
-    return e is None or e == 0 if not isinstance(e, tuple) else e[0] <= 0 <= e[1]
+    None (OFFSETMATCH_NO_ESP_BOUND=1's depth not known)? (Unit rs16, AD) An aligned frame's interval (lo, hi, "and")
+    never: no assumption places it (a ret there is lost, as at a LOST depth before)."""
+    if isinstance(e, tuple):
+        return len(e) == 2 and e[0] <= 0 <= e[1]
+    return e is None or e == 0
+
+
+def _aligned(e):
+    """(unit rs16, AD) Is the depth e an aligned frame's interval (lo, hi, "and"), _esp_step's for `and esp, imm`?"""
+    return isinstance(e, tuple) and len(e) == 3
 
 
 def _opaque_depths(d):
@@ -1388,6 +1476,8 @@ def _opaque_depths(d):
     (lo, hi) (min(lo, 0), hi); with the bound off (or OFFSETMATCH_ESP_ASSUMED=1), None, the depth not known, as before."""
     if isinstance(d, str):  # (LOST, WAIT)
         return d
+    if any(map(_aligned, d)):
+        return LOST  # ((unit rs16, AD) an aligned frame's depths past such a call: lost, as before AD)
     if not OM_ESP_BOUND or OM_ESP_ASSUMED or None in d:
         return frozenset((None,))
     return frozenset(_iv(min(e[0], 0), e[1]) if isinstance(e, tuple) else _iv(min(e, 0), e) for e in d)
@@ -1396,8 +1486,8 @@ def _opaque_depths(d):
 def _depths(d, k):
     """(unit rs9) The depths d (callee_pop_balanced's: a frozenset of ints, None for one not known past a call through
     a pointer, or LOST; unit rs11: and intervals (lo, hi) past one, OM_ESP_BOUND) moved by k bytes."""
-    return d if isinstance(d, str) else frozenset(None if e is None else (e[0] + k, e[1] + k) if isinstance(e, tuple)
-                                         else e + k for e in d)
+    return d if isinstance(d, str) else frozenset(None if e is None else (e[0] + k, e[1] + k) + e[2:]
+                                                  if isinstance(e, tuple) else e + k for e in d)
 
 
 def _depths_join(a, b):
@@ -1478,7 +1568,17 @@ def _esp_step(ins, d, bp, ri=None):
             return "refuse" if bp is None else (frozenset((bp - ops[1].mem.disp,)), bp)
         return _depths(d, -ops[1].mem.disp), bp
     if m == "and" and reg(0) == x.X86_REG_ESP and len(ops) == 2 and ops[1].type == OP_IMM:
-        return (frozenset((None,)) if OM_ESP_ASSUMED else LOST), bp  # (an aligned frame: lost, ebp restores it)
+        if OM_ESP_ASSUMED:
+            return frozenset((None,)), bp
+        # ((unit rs16, AD) an aligned frame: esp & imm is esp less at most the bits ~imm keeps, so each depth D gives
+        # the interval (D, D + low), "and"'s; past ALIGN_CAP, a bound interval's or a depth not known, LOST as before;
+        # ebp restores it. OFFSETMATCH_NO_ALIGNED=1: LOST, as before)
+        low = ~ops[1].imm & 0xffffffff
+        if not OM_ALIGNED or not isinstance(d, frozenset) or low >= ALIGN_CAP or \
+                not all(isinstance(e, int) or _aligned(e) for e in d):
+            return LOST, bp
+        return (d if not low else frozenset((e, e + low, "and") if isinstance(e, int) else (e[0], e[1] + low, "and")
+                                            for e in d)), bp
     return "refuse"
 
 
@@ -1717,18 +1817,17 @@ def _cpb_walk(image, target, at_call):
     # with OM_CALLEE_LOST (the default, decision 173) is lost and else, as before, opaque. Lost wins over opaque on any
     # path.
     lost_seen = opaque = unfollowed = False
-    # (unit rs10, decision 173) A node's state is (depths, bp, cmp, guard): cmp the compare whose flags reach it (from a
-    # `cmp R, K` through instructions that keep them and R, _jt_keeps), guard the values a register has on every path
-    # into it (from where the guard's `ja` falls through, or a byte table's `movzx` read under it, through the same);
-    # a join keeps either only where both paths have the same one (so one guard dominates the dispatch), else None. A
-    # switch's dispatch is followed through its guard alone (_jt_targets); without one (or with OFFSETMATCH_NO_TABLES=1)
-    # it is a path the walk cannot follow.
-    # (unit rs14, after the audit aud19b: the integrator's rulings A and B) ra, the state's fifth part, tracks the
+    # (unit rs10, decision 173) A switch's dispatch is followed through its guard alone; without one (or with
+    # OFFSETMATCH_NO_TABLES=1) it is a path the walk cannot follow. (Unit rs16, after the audit aud21b's JT and DT) Its
+    # entries are table_guards', the one reading of a table relocsafe's walks and df_may_set follow too; before, this
+    # walk tracked the compare and the guard in its own states (the same rule), now table_guards' walk alone: a state is
+    # (d, bp, ra), a node's edges its successors.
+    # (unit rs14, after the audit aud19b: the integrator's rulings A and B) ra, the state's third part, tracks the
     # function's own return address (_ra_step): a ret where its slot may hold another value, a transfer through it, or
     # a store of it the walk does not follow is lost (no pop; LOST for a direct caller: its return not known), as a
     # direct callee whose return is not known (at_call's LOST) is
     rets, tables, trapped, called = set(), False, False, set()
-    state, work, steps = {target: (frozenset((0,)), None, None, None, RA0)}, [target], 0
+    state, work, steps = {target: (frozenset((0,)), None, RA0)}, [target], 0
     ra_why = None
     dfc = []
 
@@ -1736,12 +1835,12 @@ def _cpb_walk(image, target, at_call):
         if not dfc:
             import relocsafe
             dfc.append(not relocsafe.df_may_set(target, lambda a: relocsafe.image_insn(rs_read(image), a)[0],
-                                                relocsafe.image_succ(rs_read(image))))
+                                                relocsafe.image_succ(rs_read(image), target)))
         return dfc[0]
     while work:
         va = work.pop()
         steps += 1
-        d, bp, cmp, guard, ra = state[va]
+        d, bp, ra = state[va]
         ins = decode_detail(image, va) if steps <= 4 * POP_CAP else None
         kind = om_kind(ins)[0] if ins is not None else None
         if kind == "trap" and OM_TRAP_END:
@@ -1750,7 +1849,7 @@ def _cpb_walk(image, target, at_call):
         if kind is None or kind == "trap":
             unfollowed = True
             continue
-        if OM_SEH_REFUSED and seh_store(ins):
+        if OM_SEH_REFUSED and seh_store(ins, image):
             lost_seen = True  # (a store to fs:[0], unit rs11: or a load of the TIB's own address; refused)
         ri = table_insn(image, va) if OM_TABLE_ROWS else None
         if OM_TABLE_ROWS and (ri is None or ri.flow == "unknown"):
@@ -1762,7 +1861,6 @@ def _cpb_walk(image, target, at_call):
             unfollowed = True
             continue
         fall = va + ins.size
-        out_cmp = out_guard = None
         if kind == "ret":
             if d is not WAIT and (d is LOST or not all(map(_at_entry, d))):
                 lost_seen = True  # (unit rs11: past a call of a member with no hypothesis yet, WAIT, not checked)
@@ -1774,10 +1872,11 @@ def _cpb_walk(image, target, at_call):
         d0 = d
         if kind in ("jump", "jcc"):
             if not ins.operands or ins.operands[0].type != OP_IMM:
-                ts = _jt_targets(image, target, ins, guard) if OM_TABLES and kind == "jump" else None
+                # ((unit rs16, JT) the one reading of a table, table_guards, as relocsafe's walks follow it)
+                ts = table_targets(image, target, va) if OM_TABLES and kind == "jump" else None
                 if ts is not None:
                     tables = True  # (a switch's dispatch under its guard: every entry walked, at this node's depth)
-                    edges = [(t, None) for t in ts]
+                    edges = list(ts)
                 # A jump through a pointer at an absolute address of a section not written (an import thunk's `jmp
                 # dword ptr [X]`; not a switch table's `jmp dword ptr [r*4 + T]`, nor a jump through a register or
                 # through a register's pointer) at the entry depth: a tail call through a pointer, the code it runs not
@@ -1792,13 +1891,11 @@ def _cpb_walk(image, target, at_call):
                     unfollowed = True
                     continue
             elif kind == "jump":
-                edges = [(ins.operands[0].imm, None)]
+                edges = [ins.operands[0].imm]
             else:
-                # (the guard: a `ja` that the flags of `cmp R, K` reach gives its fall-through R in [0, K], unsigned)
-                g = _jt_guard(ins, cmp)
-                edges = [(ins.operands[0].imm, None), (fall, g)]
+                edges = [ins.operands[0].imm, fall]
         elif kind == "call":
-            edges = [(fall, None)]
+            edges = [fall]
             if ins.operands and ins.operands[0].type == OP_IMM:  # (direct: its code read)
                 callee = ins.operands[0].imm
                 # (unit rs11, after the audit aud17b's D) ebp's depth outlives a direct call only where the callee's
@@ -1828,24 +1925,20 @@ def _cpb_walk(image, target, at_call):
                 lost_seen = True  # (an esp write _esp_step does not model: a 16-bit or partial one, any other)
                 st = (LOST, None)  # (unit rs13: the walk goes on, so every callee on its paths is met)
             d, bp = st
-            out_cmp = _jt_cmp(ins) or (cmp if cmp is not None and _jt_keeps(ins, cmp[0]) else None)
-            out_guard = _jt_byte_index(image, ins, guard) or (guard if guard is not None and _jt_keeps(ins, guard[0])
-                                                              else None)
-            edges = [(fall, out_guard)]
+            edges = [fall]
         if OM_RA_HOME:
             ra, why = _ra_step(ins, kind, d0, state[va][1], ra, d, image, ri, df_clear)
             if why:
                 lost_seen = True
                 ra_why = ra_why or f"{va:#x}: {why}"
-        for t, g in edges:
-            new = (d, bp, out_cmp, g, ra)
+        for t in edges:
+            new = (d, bp, ra)
             if t not in state:
                 state[t] = new
                 work.append(t)
             elif state[t] != new:
                 old = state[t]
-                j = (_depths_join(old[0], d), old[1] if old[1] == bp else None, old[2] if old[2] == out_cmp else None,
-                     old[3] if old[3] == g else None, _ra_join(old[4], ra))
+                j = (_depths_join(old[0], d), old[1] if old[1] == bp else None, _ra_join(old[2], ra))
                 if j != old:
                     state[t] = j
                     work.append(t)
@@ -1868,6 +1961,12 @@ def _cpb_walk(image, target, at_call):
 # walked past by capstone's view, as before (the return address's tracking, _ra_step, reads the rows either way, and
 # takes one with none for a return not known), for comparisons
 OM_TABLE_ROWS = not os.environ.get("OFFSETMATCH_NO_TABLE_ROWS")
+# (unit rs16, after the audit aud21b's AL) _ra_step places an access through esp at a LOST depth, a push's too, as
+# "any". With LOST alone (no AD) it cost two counted functions, GUI_GetLegoCount 0x45e680 and NuRndrSphereMtx
+# 0x5436f0, whose R6 needs the pop of the CRT's _ftol2 (0x5b4d0c: `push ebp; mov ebp, esp; sub esp, 0x20; and esp,
+# -16`, its stores through esp below its aligned frame's top, `leave; ret`); AD places those below the return
+# address, and AL costs none. OFFSETMATCH_NO_LOST_ANY=1: not judged, as before, for comparisons
+OM_LOST_ANY = not os.environ.get("OFFSETMATCH_NO_LOST_ANY")
 # (unit rs10, decision 173) callee_pop_balanced follows a switch's dispatch through its guard; OFFSETMATCH_NO_TABLES=1:
 # not (a path it cannot follow, as before), for comparisons
 OM_TABLES = not os.environ.get("OFFSETMATCH_NO_TABLES")
@@ -2013,11 +2112,99 @@ def _jt_targets(image, target, ins, guard):
     return sorted(out)
 
 
-def seh_store(ins):
+TG_CAP = 200000  # (unit rs16) table_guards' visits (each node's state changes at most four times); past it, none known
+_TG_CACHE = {}
+
+
+def table_guards(image, target):
+    """(unit rs16, after the audit aud21b's JT and DT: the integrator's ruling) {dispatch: its entries, or None} for
+    each switch dispatch the code from target reaches: the one reading of a table every walk follows
+    (callee_pop_balanced's, and through relocsafe.jump_table relocsafe's frame walk and every image walk, image_succ,
+    and relocsafe.df_may_set over those successors), so no case a guard lets through is followed by one walk and missed
+    by another. A forward walk from target over each instruction's successors (a fall, a jump's target, both ways of a
+    jcc, a call's return; a ret, a trap, a transfer through a pointer, an undecoded instruction or one om_kind refuses
+    ends a path; a dispatch's the entries found), tracking at each node the compare whose flags reach it and the guard
+    on every path into it (_jt_cmp, _jt_keeps, _jt_guard, _jt_byte_index: rs10's; a join keeps either only where both
+    paths have the same one, so the guard dominates the dispatch). A dispatch's entries: those its guard lets through
+    (_jt_targets: each read from a section not written and not the import table, rs11's table_ok; each in the function's
+    own code, at or above target and below the table, in a read-only executable section), else None (no guard on every
+    path into it, or one such read refused: not known, a path no walk follows). Past TG_CAP visits: every dispatch None.
+    Before, relocsafe's jump_table read dwords while each was within 64 KB of the dispatch, so a case farther away was
+    no path of the frame walk (AUD21B_rs_table_far_case) nor of df_may_set's (AUD21B_om_df_far_case), which
+    offsetmatch's walk followed by its guard; a walk of callee_pop_balanced's own tracked the guard along its own paths
+    (the same rule)."""
+    key = (image, target)
+    if key in _TG_CACHE:
+        return _TG_CACHE[key]
+    state, work, out, steps = {target: (None, None)}, [target], {}, 0
+    while work:
+        steps += 1
+        if steps > TG_CAP:
+            out = _NoTables()
+            break
+        va = work.pop()
+        cmp, guard = state[va]
+        ins = decode_detail(image, va)
+        kind = om_kind(ins)[0] if ins is not None else None
+        if kind in (None, "trap", "ret"):
+            continue
+        fall = va + ins.size
+        imm = bool(ins.operands) and ins.operands[0].type == OP_IMM
+        if kind in ("jump", "jcc") and not imm:
+            ts = _jt_targets(image, target, ins, guard) if kind == "jump" else None
+            out[va] = ts
+            edges = [(t, None, None) for t in ts or ()]
+        elif kind == "jump":
+            edges = [(ins.operands[0].imm, None, None)]
+        elif kind == "jcc":
+            edges = [(ins.operands[0].imm, None, None), (fall, None, _jt_guard(ins, cmp))]
+        elif kind == "call":
+            edges = [(fall, None, None)]
+        else:
+            edges = [(fall, _jt_cmp(ins) or (cmp if cmp is not None and _jt_keeps(ins, cmp[0]) else None),
+                      _jt_byte_index(image, ins, guard) or (guard if guard is not None and _jt_keeps(ins, guard[0])
+                                                            else None))]
+        for t, c, g in edges:
+            if t not in state:
+                state[t] = (c, g)
+                work.append(t)
+            elif state[t] != (c, g):
+                old = state[t]
+                j = (old[0] if old[0] == c else None, old[1] if old[1] == g else None)
+                if j != old:
+                    state[t] = j
+                    work.append(t)
+    _TG_CACHE[key] = out
+    return out
+
+
+class _NoTables(dict):
+    """(unit rs16) table_guards' answer past its cap: no dispatch's entries known."""
+    def get(self, k, default=None):
+        return None
+
+
+def table_targets(image, target, va):
+    """(unit rs16) The entries of the dispatch at va in the function at target, under its guard (table_guards), or
+    None (not known)."""
+    return table_guards(image, target).get(va)
+
+
+def seh_store(ins, image=None):
     """(unit rs9, after the audit aud16a's G_de_seh_pop: the integrator's ruling) Does ins (capstone, with detail)
     store to fs:[0] (any fs: write whose bytes may cover it: one through a register too), registering an SEH handler
-    a fault runs, which may resume the function at code no walk follows? relocsafe.seh_store's rule."""
+    a fault runs, which may resume the function at code no walk follows? relocsafe.seh_store's rule. (Unit rs16, after
+    the audit aud21b's note: rs15's structural rule) Read from the instruction's row of the one table (table_insn: its
+    accesses, each read and written as the SDM says, at its place) where it has one, by relocsafe.seh_store itself;
+    with none (no row, or none read: image None), any fs: memory operand refuses, whatever capstone's access marks say
+    (errs strict). Before, capstone's access marks (which give cmpxchg's and the SSE stores' writes as reads: W)."""
     import capstone.x86 as x
+    import relocsafe
+    ri = table_insn(image, ins.address) if image is not None else None
+    if ri is not None and ri.flow != "unknown" and OM_ACCESS_ROWS:
+        return relocsafe.seh_store(ri)
+    if OM_ACCESS_ROWS:
+        return any(op.type == OP_MEM and op.mem.segment == x.X86_REG_FS for op in ins.operands)
     from relocsafe import TIB_NOSELF
     # (unit rs11, after the audit aud17b) or a load of a value that may be the TIB's own linear address (fs:[0x18],
     # any field relocsafe.TIB_NOSELF does not list, one through a register), a store through which may reach fs:[0]
@@ -2103,7 +2290,7 @@ class Aligned:
             else:
                 st = _esp_step(ins, frozenset((depth,)), None,
                                table_insn(self.image, ins.address) if OM_TABLE_ROWS and self.image is not None else None)
-                if st == "refuse" or st[0] is LOST or len(st[0]) != 1:
+                if st == "refuse" or st[0] is LOST or len(st[0]) != 1 or isinstance(next(iter(st[0])), tuple):
                     return None, f"{ins.address:#x}: {m} changes esp"
                 depth = next(iter(st[0]))
             nxt = self.successors(i) or []
@@ -2285,6 +2472,33 @@ def aligned_rules(entry, orig_img, ours_img, trace=None, known=()):
     return why
 
 
+def _esp_operand(X, i):
+    """(unit rs16, after the audit aud21b's note on R6: rs15's structural rule) (offset, size, kind) of the one
+    explicit memory operand through esp of X's instruction i, by its row of the one table (table_insn): its offset from
+    esp before the instruction (the displacement; pop m32's from esp after the increment, the row's sp+4), its size
+    (the row's: fnsave's 108 bytes), its kind by the row's access code (r, w; rw and k, a read-modify-write or a
+    conditional write, rw; lea's address alone, lea: 4 bytes), or None (no row, no such operand or more than one, or
+    one with an index). Before, capstone's access marks (which give x87 stores as reads: R6 patched fst's kin by name,
+    and cmpxchg's, the rotates' and the SSE stores' writes as reads) and its operand size."""
+    ri = table_insn(X.image, X.addrs[i])
+    if ri is None or ri.flow in ("unknown", "data"):
+        return None
+    ms = [code for kind, what, code in ri.xops if kind == "mem" and what and what[0] == "esp"]
+    if len(ms) != 1 or any(kind == "mem" and what and what[1] for kind, what, _ in ri.xops):
+        return None
+    code = ms[0]
+    if code == "a":
+        ins = X.insns[i]
+        disp = next((op.mem.disp for op in ins.operands if op.type == OP_MEM), None)
+        return None if disp is None or ins.mnemonic != "lea" else (disp, 4, "lea")
+    kind = {"r": "r", "w": "w", "rw": "rw", "k": "rw"}.get(code)
+    accs = [a for a in ri.mem if a.base == "esp" and a.index is None and a.kind not in ("fresh", "callee", "str")
+            and a.write == (kind == "w")]
+    if kind is None or not accs:
+        return None
+    return accs[0].lo, accs[0].hi - accs[0].lo, kind
+
+
 def slot_bijection(O, R, say):
     """R6 (see aligned_rules): the explanation, or None."""
     import capstone
@@ -2312,25 +2526,34 @@ def slot_bijection(O, R, say):
         if do[i] != dr[i]:
             say(f"{O.addrs[i]:#x}: esp depth {do[i]} against {dr[i]}")
             return None
-        mo = [op for op in O.insns[i].operands if op.type == OP_MEM and op.mem.base == esp]
-        mr = [op for op in R.insns[i].operands if op.type == OP_MEM and op.mem.base == esp]
-        if len(mo) != 1 or len(mr) != 1 or mo[0].mem.index or mr[0].mem.index or mo[0].size != mr[0].size \
-                or mo[0].access != mr[0].access:
-            say(f"{O.addrs[i]:#x}: unusual esp operand")
-            return None
-        lea = O.insns[i].mnemonic == "lea"
-        size = 4 if lea else mo[0].size
-        if not size or not (lea or mo[0].access & 3):
-            say(f"{O.addrs[i]:#x}: slot of unknown size or access")
-            return None
-        ao, ar = mo[0].mem.disp - do[i], mr[0].mem.disp - dr[i]
+        if OM_ACCESS_ROWS:
+            # ((unit rs16) the one table's row: each operand's access by the SDM, its bytes at their place)
+            po, pr = _esp_operand(O, i), _esp_operand(R, i)
+            if po is None or pr is None or po[1:] != pr[1:]:
+                say(f"{O.addrs[i]:#x}: unusual esp operand")
+                return None
+            (ao, size, kind), ar = po, pr[0]
+            ao, ar = ao - do[i], ar - dr[i]
+        else:
+            mo = [op for op in O.insns[i].operands if op.type == OP_MEM and op.mem.base == esp]
+            mr = [op for op in R.insns[i].operands if op.type == OP_MEM and op.mem.base == esp]
+            if len(mo) != 1 or len(mr) != 1 or mo[0].mem.index or mr[0].mem.index or mo[0].size != mr[0].size \
+                    or mo[0].access != mr[0].access:
+                say(f"{O.addrs[i]:#x}: unusual esp operand")
+                return None
+            lea = O.insns[i].mnemonic == "lea"
+            size = 4 if lea else mo[0].size
+            if not size or not (lea or mo[0].access & 3):
+                say(f"{O.addrs[i]:#x}: slot of unknown size or access")
+                return None
+            ao, ar = mo[0].mem.disp - do[i], mr[0].mem.disp - dr[i]
+            access = mo[0].access & 3
+            if O.insns[i].mnemonic.startswith(("fst", "fist", "fnst", "fbstp", "fnsave", "fsave")):
+                access = 2  # capstone reports x87 stores as reads
+            kind = "lea" if lea else {1: "r", 2: "w", 3: "rw"}[access]
         if any(-1 < b < 4 for x in (ao, ar) for b in range(x, x + size)):
             say(f"{O.addrs[i]:#x}: access reaches the return address ({ao:+d} / {ar:+d})")
             return None
-        access = mo[0].access & 3
-        if O.insns[i].mnemonic.startswith(("fst", "fist", "fnst", "fbstp", "fnsave", "fsave")):
-            access = 2  # capstone reports x87 stores as reads
-        kind = "lea" if lea else {1: "r", 2: "w", 3: "rw"}[access]
         acc.append((i, [ao + k for k in range(size)], [ar + k for k in range(size)], kind))
     # Argument-area bytes: an access to one before it is written on any path is the incoming
     # value (it must be the same byte on both sides); once written on every path it is scratch

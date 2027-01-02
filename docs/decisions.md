@@ -598,6 +598,34 @@ A decision changes only by a new decision: add the new one here with its date, a
   counts were not converging while each walk kept its own facts. *Status:* in force (`RELOCSAFE_NO_STR_PLACE=1`,
   `RELOCSAFE_NO_OM_UNJUDGED=1`, `RELOCSAFE_NO_RA_FLAGS=1`, `OFFSETMATCH_NO_TABLE_ROWS=1`, `OFFSETMATCH_NO_CALLEE_KEPT=1`
   as before, for comparisons); relocsafe.py and offsetmatch.py "Unit rs15"; [matching.md](matching.md) (round 12).
+- **2027-01-02: the audit aud21b's holes closed; one reading of a switch table; AF on its own; an aligned frame's esp an
+  interval** (unit rs16, the integrator's rulings, outcomes, not decisions of the maintainer's). The audit aud21b
+  (relocsafe.py and offsetmatch.py after unit rs15) found 7 kinds of hole, 13 expected failures in relocsafe_test.py.
+  The integrator's rulings, now in force, each by construction: I, an index of scale 1 with no base is a base (`[ecx*1 +
+  d]` is `[ecx + d]`, the access normalised where decode() makes it), every other indexed form through a frame address
+  as the ruling of 2026-12-29 has it; PM, `pop dword ptr [esp]` writes at the esp after the increment (the SDM), through
+  pop m32's row of the one table and place(); FA, option (b): AF is followed on its own, a mark that an instruction
+  leaving AF undefined (test, and, or, xor, the shifts) does not clear (decision 151 speaks of a read across a call, not
+  inside a callee); XD, FDP and FSW are cells like the others for the return address's mark (FIP, FOP and the x87
+  registers as before); JT and DT, no 64 KB cut: every walk, df_may_set's too, follows a switch's dispatch by the
+  entries its guard lets through (one table reader, offsetmatch.table_guards, rs11's table_ok), a dispatch with no guard
+  refused, CallGraph.body's table read capped as RS8_jump_table_cap has it; AL, an access through esp at a LOST depth (a
+  push's, and one through a copy of esp made there, too) is placed anywhere, a join of more than eight depths likewise.
+  Their gaps: offsetmatch's seh_store and R6 (slot_bijection) read the table's rows, not capstone's access marks; the
+  table check is a command, tools/insn_table_check.py. AL alone cost two counted functions (the CRT's _ftol2 aligns its
+  frame with `and esp, -16`, so its pop became none, and GUI_GetLegoCount 0x45e680 and NuRndrSphereMtx 0x5436f0 rest on
+  it through R6): unit rs16 modelled the aligned frame instead of leaving AL off (AD: `and esp, imm` makes each depth D
+  the interval (D, D + ~imm), which no assumption takes for the entry esp; a copy of that esp keeps it), so _ftol2's
+  stores stay below its return address. The integrator kept AD (the instruction's own arithmetic, no assumption; past
+  ALIGN_CAP, 0x1000, or a call through a pointer the interval is LOST, placed anywhere, which errs strict) and read I as
+  unit rs16 did (another indexed form through a frame address reaches frame objects only, the 2026-12-29 ruling).
+  The outcome: **6409 of 6808**, the counted and fragment lists the base's, the
+  relocsafe list the same but for one rejection's first reason: no fix costs a counted function, so no switch is left
+  off for the maintainer. *Why:* the standing rule (the check must be sound). *Status:* in force
+  (`RELOCSAFE_NO_INDEX_BASE=1`, `RELOCSAFE_NO_POP_SP_AFTER=1`, `RELOCSAFE_NO_RA_AF=1`, `RELOCSAFE_NO_RA_FDP_FSW=1`,
+  `RELOCSAFE_NO_GUARDED_TABLES=1`, `OFFSETMATCH_NO_LOST_ANY=1`, `OFFSETMATCH_NO_ALIGNED=1`,
+  `OFFSETMATCH_NO_ACCESS_ROWS=1`: as before, for comparisons); relocsafe.py and offsetmatch.py "Unit rs16";
+  [matching.md](matching.md) (round 12).
 - **2026-12-31: the flags are cells of the taint domain, "Pay 21"** (decision 166). Unit rs6 had left the status flags
   and the x87 status word out of DEAD_LEFT's taint domain for the maintainer's decision (`RELOCSAFE_TAINT_FLAGS=1`: 21
   counted functions; a value rebuilt from them was not followed, as one rebuilt from branches is not). The maintainer

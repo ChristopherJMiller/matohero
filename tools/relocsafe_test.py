@@ -5177,11 +5177,14 @@ def rs8_flow_cases():
         ('RS8_pushed_ret', lambda: _image_walk({0x401000: "ff3424c20400"})[0].ret_n is None
          and _image_walk({0x401000: "c20400"})[0].ret_n == 4, True,
          '`push dword ptr [esp]; ret 4` (pops nothing): no pop; `ret 4`: 4'),
-        ('RS8_jump_table_cap', lambda: rs.jump_table(_rd(lambda a, n: (0x401000).to_bytes(4, "little")), 0x401000,
-                                                     "jmp dword ptr [eax*4 + 0x402000]") is None
-         and rs.jump_table(_rd(lambda a, n: ((0x401000).to_bytes(4, "little") if a < 0x402008 else bytes(4))), 0x401000,
-                           "jmp dword ptr [eax*4 + 0x402000]") == [0x401000, 0x401000], True,
-         'jump_table: a table its cap (4096) cuts is not known; a table of two entries: both'),
+        ('RS8_jump_table_cap', lambda: rs.table_dwords(_rd(lambda a, n: (0x401000).to_bytes(4, "little")), 0x401000,
+                                                       "jmp dword ptr [eax*4 + 0x402000]") is None
+         and rs.table_dwords(_rd(lambda a, n: ((0x401000).to_bytes(4, "little") if a < 0x402008 else bytes(4))),
+                             0x401000, "jmp dword ptr [eax*4 + 0x402000]") == [0x401000, 0x401000]
+         and rs.jump_table(_rd(lambda a, n: (0x401000).to_bytes(4, "little")), 0x401000,
+                           "jmp dword ptr [eax*4 + 0x402000]", 0x401000) is None, True,
+         'table_dwords (jump_table\'s reading before unit rs16, CallGraph.body\'s now): a table its cap (4096) cuts is '
+         'not known; a table of two entries: both; jump_table of a table with no guard: not known'),
         ('RS8_code_calls_cap', calls_cap, True,
          '39998 nops, a call of itself, ret: the call walk\'s cap cuts it: finfo refuses (its cycle not known)'),
         # (aud14b's mutant #14, which unit rs7 took for equivalent: a string load through a frame address takes no
@@ -5783,7 +5786,8 @@ def rs9_esp_cases():
         ('RS9_fw_direct_lost', lambda: walk({0x401000: calls_h, 0x401100: h}) is None, fw,
          'the same: finfo ret_n None'),
         ('RS9_om_aligned_restored', lambda: pop({0x401000: '55' + '8bec' + '83e4f8' + '50' + '8be5' + '5d' + 'c20400'})
-         == 4, True, 'an aligned frame restored by `mov esp, ebp`: 4'),
+         == 4, om.OM_ALIGNED or not om.OM_LOST_ANY or om.OM_ESP_ASSUMED,  # ((unit rs16) AL alone: its push at LOST)
+         'an aligned frame restored by `mov esp, ebp`: 4'),
         ('RS9_om_aligned_ret', lambda: pop({0x401000: '55' + '8bec' + '83e4f8' + 'c20400'}) is None, omn,
          '`and esp, -8; ret 4`: None'),
         ('RS9_om_loop_push', lambda: pop({0x401000: '50' + '49' + '75fc' + 'c20400'}) is None, True,
@@ -6625,7 +6629,7 @@ def rs11_section_cases():
         mem = {at + 4 * k + i: b for k, w in enumerate(words[at]) for i, b in enumerate(w.to_bytes(4, 'little'))}
         read = _rd(lambda a, n: bytes(mem.get(a + i, 0xcc) for i in range(n)))
         read.iat = iat
-        return rs.jump_table(read, 0x401000, f'jmp dword ptr [eax*4 + {at:#x}]')
+        return rs.table_dwords(read, 0x401000, f'jmp dword ptr [eax*4 + {at:#x}]')  # ((unit rs16) the same reader)
 
     def om_iat():
         img = _OmImg({0x401100: '83f801' + '770b' + 'ff2485' + le(0x402000) + 'c3' + 'c3' + 'cccc' + 'c3',
@@ -8278,9 +8282,10 @@ def rs15_cases():
          'F `mov eax, [esp]; add eax, 0; mov eax, 0; call G; mov [0x403000], eax; ret`, G `mov eax, 0; adc eax, eax; '
          'ret` (the flags hand G the return address, which it leaves in eax): finfo(F) not home (rmut_rs15 #17)'),
         ('RS15_pin_flags_handed_control',
-         lambda: all(g_home('8b0424' + '83c000' + '31c0' + 'e8f3000000' + 'a300304000' + 'c3',
+         lambda: all(g_home('8b0424' + '83c000' + '29c0' + 'e8f3000000' + 'a300304000' + 'c3',
                             {0x401200: 'b800000000' + '11c0' + 'c3', **data})), True,
-         'the same with `xor eax, eax` for the mov (all five flags defined from no value of it): home in both'),
+         'the same with `sub eax, eax` for the mov (every flag defined from no value of it): home in both (unit rs16, '
+         'FA: before, `xor eax, eax`, which leaves AF undefined, so AF\'s own mark now hands G the return address)'),
         ('RS15_pin_om_no_row_pop', lambda: _with_om(OM_RA_HOME=False)(
             lambda: om.callee_pop_balanced(_OmImg({0x401100: 'f30fb8c1' + 'c3'}), 0x401100) is None),
          om.OM_TABLE_ROWS, 'RS15_om_no_row with OFFSETMATCH_NO_RA_HOME=1: the pop walk refuses the row-less '
@@ -8329,11 +8334,11 @@ def rs15_cases():
         ('RS15_om_reentry', reentry, True,
          'a cycle whose walk asks relocsafe\'s finfo (K: ebx a copy of esp): every member none in every order, with '
          'OFFSETMATCH_ESP_ASSUMED=1 too (before, F 4 there: a nested walk answered K and F alone)'),
-        ('RS15_T_table_join', lambda: not table_home(join), rs.RA_HOME and rs.OM_UNJUDGED,
+        ('RS15_T_table_join', lambda: not table_home(join), rs.RA_HOME and (rs.OM_UNJUDGED or rs.GUARDED_TABLES),
          'G `cmp eax, 1; ja D; jmp [eax*4 + T]; ret; (a join of its return address with a frame address); ret; D: ret`: '
          'finfo(G).ret_home false (T: offsetmatch\'s verdict never overrules the walk\'s finding)'),
         ('RS15_T_table_unreached', lambda: g_home(h2 + 'd10424' + 'c3', {0x402000: t2})[0],
-         om.OM_RA_HOME and om.OM_TABLES,
+         om.OM_RA_HOME and om.OM_TABLES or rs.GUARDED_TABLES,  # ((unit rs16) the frame walk reads no third entry)
          'the same table read past its guard (a third entry, whose code rotates the slot): finfo(G).ret_home true'),
         ('RS15_str_rep_count', lambda: all(g_home(rep(cnt4))), True,
          'G `push esi; push edi; sub esp, 0x10; mov edi, esp; mov ecx, 4; xor eax, eax; rep stosd; ...; ret`: home'),
@@ -8538,7 +8543,8 @@ for _n, _gc in (('AUD21B_index_only_ret_slot', [(0, '89e1'), (2, '83040d00000000
     CALLEE_CODE[_n] = _g(_gc)
     RET_LIVE[_n] = {'eax', 'ecx'}
     EXPECT[_n] = (False, None)
-XFAIL.add('AUD21B_index_only_ret_slot')
+if not _rs.INDEX_BASE:  # (unit rs16, I: Acc normalises `[ecx*1 + d]` to a base; RELOCSAFE_NO_INDEX_BASE=1: as before)
+    XFAIL.add('AUD21B_index_only_ret_slot')
 # PM (offsetmatch's _ra_step, from decode()'s row): `pop dword ptr [esp]`'s store is placed at esp before the pop (the
 # row's explicit operand, placed through the depth before the instruction); the SDM computes a pop's memory address
 # after esp is incremented, so it writes [entry esp] here, the return address's slot. relocsafe's frame walk refuses
@@ -8553,7 +8559,8 @@ for _n, _mid in (('AUD21B_pop_mem_ret_slot', [(5, '8f0424'), (8, 'c3')]),
                             + [(base + 0x800 + o, h) for o, h in _mid] for base in (0x401000, 0x501000))
     RET_LIVE[_n] = {'eax', 'ecx'}
     EXPECT[_n] = (False, None)
-XFAIL.add('AUD21B_pop_mem_ret_slot')
+if not _rs.POP_SP_AFTER:  # (unit rs16, PM: the row's sp+4; RELOCSAFE_NO_POP_SP_AFTER=1: as before)
+    XFAIL.add('AUD21B_pop_mem_ret_slot')
 
 
 # FA (both walks' RA_FLAGS, F): the mark is cleared by an instruction that defines CF, PF, ZF, SF and OF from no value
@@ -8586,7 +8593,10 @@ for _n, _mid in (('AUD21B_ra_flags_af', ['85f6']), ('AUD21B_ra_flags_af_control'
     CALLEE_CODE[_n] = _g(_a21_af(_mid))
     RET_LIVE[_n] = {'eax', 'ecx'}
     EXPECT[_n] = (False, None)
-XFAIL.add('AUD21B_ra_flags_af')
+if not _rs.RA_AF_ON or not _rs.FLAGS_STRICT:  # (unit rs16, FA: AF's own mark; RELOCSAFE_NO_RA_AF=1: as before;
+    XFAIL.add('AUD21B_ra_flags_af')          # RELOCSAFE_FLAGS_LAX=1: test defines AF, the assumption back)
+if not _rs.RA_FLAGS_ON:  # (unit rs16: the control rests on RA_FLAGS, F; RELOCSAFE_NO_RA_FLAGS=1: its hole back)
+    XFAIL.add('AUD21B_ra_flags_af_control')
 
 # XD (both walks): the return address's value in the x87 data pointer or status word, which the tracking of the return
 # address does not follow: `_ra_step` (relocsafe) and offsetmatch's take an instruction that reads it into an x87 or
@@ -8617,7 +8627,20 @@ for _n, _gc in (('AUD21B_ra_fdp', _A21_FDP), ('AUD21B_ra_fsw', _A21_FSW), ('AUD2
     CALLEE_CODE[_n] = _g(_gc)
     RET_LIVE[_n] = {'eax', 'ecx'}
     EXPECT[_n] = (False, None)
-XFAIL |= {'AUD21B_ra_fdp', 'AUD21B_ra_fsw'}
+if not _rs.RA_FDP_FSW:  # (unit rs16, XD: FDP and FSW cells of the mark; RELOCSAFE_NO_RA_FDP_FSW=1: as before)
+    XFAIL |= {'AUD21B_ra_fdp', 'AUD21B_ra_fsw'}
+if not _rs.RA_FLAGS_ON:  # (unit rs16: the control, a search through EFLAGS, rests on RA_FLAGS, F)
+    XFAIL.add('AUD21B_ra_fsw_control')
+
+
+# (unit rs16) the switches aud21b's pairs rest on (the matrix of switches): each a hole its switch opens again
+import offsetmatch as _om  # noqa: E402
+if not _rs.RA_HOME:
+    XFAIL.update(('AUD21B_index_only_ret_slot', 'AUD21B_index_only_ret_slot_control', 'AUD21B_pop_mem_ret_slot',
+                  'AUD21B_pop_mem_ret_slot_control', 'AUD21B_ra_flags_af', 'AUD21B_ra_flags_af_control',
+                  'AUD21B_ra_fdp', 'AUD21B_ra_fsw', 'AUD21B_ra_fsw_control'))
+if not _om.OM_RA_HOME:
+    XFAIL.add('AUD21B_pop_mem_ret_slot')  # (relocsafe's walk refuses pop m32: ret_known asks offsetmatch)
 
 
 def aud21b_cases():
@@ -8732,18 +8755,254 @@ def aud21b_cases():
         ('AUD21B_aligned_store_failed_walk_control', lambda: not al_pair('8b09'),
          'the same with `mov ecx, [ecx]` (relocsafe\'s walk succeeds: not home): rejected'),
     ]
-    XFAIL.update(('AUD21B_rs_index_only', 'AUD21B_om_index_only', 'AUD21B_om_pop_mem', 'AUD21B_rs_table_far_case',
-                  'AUD21B_ret_slot_skip_far_case', 'AUD21B_om_df_far_case', 'AUD21B_om_aligned_store',
-                  'AUD21B_aligned_store_failed_walk'))
+    if not rs.INDEX_BASE:
+        XFAIL.update(('AUD21B_rs_index_only', 'AUD21B_om_index_only'))
+    if not rs.POP_SP_AFTER:
+        XFAIL.add('AUD21B_om_pop_mem')
+    if not (om.OM_LOST_ANY or om.OM_ALIGNED) or om.OM_ESP_ASSUMED:  # (AD or AL; OFFSETMATCH_ESP_ASSUMED=1: None)
+        XFAIL.update(('AUD21B_om_aligned_store', 'AUD21B_aligned_store_failed_walk'))
+    if not rs.GUARDED_TABLES:  # (unit rs16, JT and DT: the guard's entries; RELOCSAFE_NO_GUARDED_TABLES=1: as before)
+        XFAIL.update(('AUD21B_rs_table_far_case', 'AUD21B_ret_slot_skip_far_case', 'AUD21B_om_df_far_case'))
+    # (unit rs16) the switches the walk-level cases rest on (the matrix): offsetmatch's tracking of the return address,
+    # relocsafe's, and place()'s string accesses (the DT cases' rep stosd)
+    if not om.OM_RA_HOME:
+        XFAIL.update(('AUD21B_om_index_only', 'AUD21B_om_pop_mem', 'AUD21B_om_df_far_case',
+                      'AUD21B_om_df_far_case_control', 'AUD21B_om_aligned_store', 'AUD21B_om_aligned_store_ebp_control',
+                      'AUD21B_aligned_store_failed_walk'))
+    if not rs.RA_HOME:
+        XFAIL.update(('AUD21B_rs_index_only', 'AUD21B_rs_index_base_control', 'AUD21B_rs_table_far_case',
+                      'AUD21B_rs_table_far_case_control', 'AUD21B_ret_slot_skip_far_case',
+                      'AUD21B_ret_slot_skip_far_case_control', 'AUD21B_rs_aligned_store',
+                      'AUD21B_aligned_store_failed_walk', 'AUD21B_aligned_store_failed_walk_control'))
+    if not rs.STR_PLACE:
+        XFAIL.update(('AUD21B_om_df_far_case', 'AUD21B_om_df_far_case_control'))
+
     return cases
 
 
-def decode_cases():  # noqa: F811 (the audit aud21b's cases appended)
+def rs16_cases():
+    """(unit rs16, after the audit aud21b: the integrator's rulings) The walk-level pins of rs16's fixes in the walk the
+    audit's pair cases do not show, and of the two gaps.
+    RS16_ra_af_lahf: G `mov eax, [esp]; add eax, 0; xor eax, eax; lahf; mov [0x403000], eax; ret` (the add's AF holds a
+    bit of the return address; xor leaves AF undefined, so its mark stays; lahf reads it into ah, stored where neither
+    walk follows it): home in neither walk (FA; before, in both); RS16_ra_af_lahf_control, `sub eax, eax` (every flag
+    defined): home in both. RS16_ra_af_pushfd, the same through pushfd; RS16_ra_af_handed, a callee `lahf; ret` handed
+    the mark (a read inside the callee, not across the call: decision 151); each with its `sub eax, eax` control.
+    RS16_index_scale2 (I): `[ecx*2]` stays indexed (frame objects only): home in both walks.
+    RS16_om_ra_fdp, RS16_om_ra_fsw: aud21b's XD Gs (AUD21B_ra_fdp's, AUD21B_ra_fsw's): home in neither walk (before, in
+    both).
+    RS16_om_join_depths (AL: "a join of more than eight depths likewise"): G `push ebp; mov ebp, esp; L: sub esp, 4;
+    dec ecx; jne L; mov dword ptr [esp], 0; mov esp, ebp; pop ebp; ret` (the loop's depths past DEPTHS: LOST; the store
+    is placed "any"): offsetmatch.returns_home(G) false (before, true); RS16_om_join_depths_control, the store through
+    ebp (`mov dword ptr [ebp - 4], 0`): true. RS16_om_join_push, the loop `L: push eax; dec ecx; jne L` and no store
+    (a push at a LOST depth is an access through esp too, placed "any"): false; RS16_om_join_push_control, two pushes
+    and no loop: true. RS16_om_aligned_push (AD): G `push ebp; mov
+    ebp, esp; and esp, -16; push 0x401008; push 0x401008; mov esp, ebp; pop ebp; ret` (an aligned frame's pushes, below
+    its esp at every depth the interval holds): home; RS16_om_aligned_reach, `and esp, -16; mov dword ptr [esp + 8],
+    0x401008` in the same G (esp up to 15 bytes below ebp: the store may reach the slot): not home.
+    RS16_om_aligned_copy,
+    `lea eax, [esp + 8]; mov dword ptr [eax], 0x401008` in it (a copy of the aligned esp keeps its interval: the store
+    may reach the slot): not home (before, at a LOST depth no copy: home); RS16_om_aligned_copy_control, `lea eax, [esp
+    - 8]`: home. RS16_om_lost_copy (AL): G `push ebp; mov ebp, esp; call H; lea eax, [esp
+    + 8]; mov dword ptr [eax], 0x401008; mov esp, ebp; pop ebp; ret` with H `and esp, -16; ret` (no pop: LOST past the
+    call; the copy is one of a depth not known): not home; RS16_om_lost_copy_control, the store through ebp: home.
+    RS16_rs_lost_store ("the same wherever relocsafe's walk loses esp"): G `push 0; call [0x403000]; mov dword ptr
+    [esp], 0x401008; ret` (past the call esp in [entry - 4, entry]: the store may reach the slot): home in neither walk
+    (so before too); RS16_rs_lost_store_control, the store at [esp - 4] (below esp at every depth): home in both.
+    RS16_esp_operand_rows (R6, the gap): offsetmatch._esp_operand reads the row: fstp's store a write (capstone: a read,
+    which R6 patched by name), pop m32's from esp after the increment (PM: before, R6 took [esp + 4] for pop's [esp +
+    4] before it), cmpxchg's a read and write, fnsave's 108 bytes, lea's address, add's read and write.
+    RS16_om_seh_cmpxchg (seh_store, the gap): `cmpxchg dword ptr fs:[0], ecx` stores to fs:[0] (a conditional write,
+    the row's k): seh_store true (capstone's marks give a read: false before); the control `mov eax, dword ptr fs:[0]`
+    (a load of a field TIB_NOSELF lists): false; with no row to read (no image), any fs: operand: true.
+    Pins for the unit's own mutants its first cases left untested (build/scratch's rmut_rs16): RS16_ra_af_handed_five,
+    F `mov eax, [esp]; call G; xor eax, eax; lahf; mov [0x403000], eax; ret`, G `mov ecx, eax; ret` (G is handed the
+    return address and may leave it in AF, which the xor leaves undefined): home in neither walk, its control with `sub
+    eax, eax` in both; RS16_ra_flags_handed_inc, the flags handed past `inc ecx` (AF defined from no value, CF still
+    marked): neither, its control with `sub ecx, ecx` both; RS16_om_join_bp, two ebps joined before `mov esp, ebp; ret`:
+    not home, its control one ebp: home; RS16_om_table_join_guard and RS16_om_table_join_cmp, a path with no guard (no
+    compare) into a dispatch (a ja) another path guards: not home, their controls with a ret there: home; AD's:
+    RS16_om_aligned_call (a call through a pointer at an aligned depth: LOST), RS16_om_bound_aligned (the bound's
+    interval, then `and esp`: LOST), RS16_om_aligned_sub (the tag kept past sub and add: esp not known at the ret),
+    RS16_om_aligned_twice (a second `and` adds its low bits), RS16_om_aligned_cap (`and esp, 0`: past ALIGN_CAP, LOST;
+    an interval that wide would wrap onto the slot) with its control, and RS16_om_lost_mov_copy (`mov eax, esp` at a
+    LOST depth: a copy not known): not home."""
+    import offsetmatch as om
+    import relocsafe as rs
+
+    def g_home(h, extra=None):
+        img = _OmImg({0x401100: h, **(extra or {})})
+        return rs.finfo(img.read, 0x401100).ret_home, om.returns_home(img, 0x401100)
+
+    def eo(h):
+        img = _OmImg({0x401000: h + 'c3'})
+        return om._esp_operand(om.Aligned(img, [(0x401000, 'x'), (0x401000 + len(h) // 2, 'ret')]), 0)
+
+    def seh(h, with_image=True):
+        img = _OmImg({0x401000: h + 'c3'})
+        return om.seh_store(om.decode_detail(img, 0x401000), img if with_image else None)
+    af = lambda zero: '8b0424' + '83c000' + zero + '9f' + 'a300304000' + 'c3'
+    af_p = lambda zero: '8b0424' + '83c000' + zero + '9c' + '59' + '890d00304000' + 'c3'
+    af_h = lambda zero: '8b0424' + '83c000' + zero + 'e8f3000000' + 'a300304000' + 'c3'
+    join = lambda store, body='83ec04': ('55' + '89e5' + body + '49' + ('75fa' if body == '83ec04' else '75fc') + store
+                                         + '89ec' + '5d' + 'c3')
+    aligned = lambda mid: '55' + '89e5' + '83e4f0' + mid + '89ec' + '5d' + 'c3'
+    af_f = lambda zero: '8b0424' + 'e8f8000000' + zero + '9f' + 'a300304000' + 'c3'
+    le = lambda v: v.to_bytes(4, 'little').hex()
+    t26 = lambda d: ('83f801' + '7709' + 'ff2485' + le(0x402000) + 'c3' + 'c3' + d + 'd10424' + 'c3',
+                     {0x402000: le(0x40110c) + le(0x40110d) + le(0x401110)})
+    t27 = lambda b: ('85c9' + '740e' + '83f801' + '770f' + 'ff2485' + le(0x402000) + 'c3' + 'c3' + b + 'd10424' + 'c3'
+                     + 'c3', {0x402000: le(0x401110) + le(0x401111) + le(0x401114)})
+    both = rs.RA_HOME and om.OM_RA_HOME
+    cases = [
+        ('RS16_ra_af_lahf', lambda: g_home(af('31c0')) == (False, False), both and rs.RA_AF_ON and rs.FLAGS_STRICT,
+         'G `mov eax, [esp]; add eax, 0; xor eax, eax; lahf; mov [0x403000], eax; ret`: home in neither walk'),
+        ('RS16_ra_af_lahf_control', lambda: g_home(af('29c0')) == (True, True), True,
+         'the same with `sub eax, eax` (every flag defined from no value of it): home in both'),
+        ('RS16_ra_af_pushfd', lambda: g_home(af_p('31c0')) == (False, False), both and rs.RA_AF_ON and rs.FLAGS_STRICT,
+         'G `mov eax, [esp]; add eax, 0; xor eax, eax; pushfd; pop ecx; mov [0x403000], ecx; ret` (pushfd reads AF): '
+         'home in neither walk'),
+        ('RS16_ra_af_pushfd_control', lambda: g_home(af_p('29c0')) == (True, True), om.OM_RA_HOME and rs.RET_ESP,
+         'the same with `sub eax, eax`: home in both (the frame walk loses esp at pushfd: finfo asks offsetmatch\'s '
+         'walk, RET_ESP)'),
+        ('RS16_ra_af_handed', lambda: g_home(af_h('31c0'), {0x401200: '9f' + 'c3'}) == (False, False),
+         both and rs.RA_AF_ON and rs.FLAGS_STRICT,
+         'F `mov eax, [esp]; add eax, 0; xor eax, eax; call G; mov [0x403000], eax; ret`, G `lahf; ret` (G is handed '
+         'AF\'s mark, which it leaves in ah): home in neither walk'),
+        ('RS16_ra_af_handed_control', lambda: g_home(af_h('29c0'), {0x401200: '9f' + 'c3'}) == (True, True), True,
+         'the same with `sub eax, eax`: home in both'),
+        ('RS16_index_scale2', lambda: g_home('89e1' + '83044d0000000003' + 'c3') == (True, True), True,
+         'G `mov ecx, esp; add dword ptr [ecx*2], 3; ret` (an index of scale 2, no base: indexed, frame objects only, '
+         'the ruling of 2026-12-29): home in both walks (I normalises scale 1 alone)'),
+        ('RS16_om_ra_fdp', lambda: g_home(''.join(h for _, h in _A21_FDP)) == (False, False),
+         both and rs.RA_FDP_FSW, 'AUD21B_ra_fdp\'s G (the return address in FDP, fnstenv): home in neither walk'),
+        ('RS16_om_ra_fsw', lambda: g_home(''.join(h for _, h in _A21_FSW)) == (False, False),
+         both and rs.RA_FDP_FSW, 'AUD21B_ra_fsw\'s G (its bits through ficom into FSW, fnstsw): home in neither walk'),
+        ('RS16_om_join_depths', lambda: not g_home(join('c7042400000000'))[1],
+         om.OM_RA_HOME and om.OM_LOST_ANY and not om.OM_ESP_ASSUMED,
+         'G `push ebp; mov ebp, esp; L: sub esp, 4; dec ecx; jne L; mov dword ptr [esp], 0; mov esp, ebp; pop ebp; '
+         'ret`: offsetmatch.returns_home(G) false (the store at a LOST depth placed "any")'),
+        ('RS16_om_join_depths_control', lambda: g_home(join('c745fc00000000'))[1], True,
+         'the same with the store through ebp (`mov dword ptr [ebp - 4], 0`): offsetmatch.returns_home(G) true'),
+        ('RS16_om_join_push', lambda: not g_home(join('', '50'))[1],
+         om.OM_RA_HOME and om.OM_LOST_ANY and not om.OM_ESP_ASSUMED,
+         'G `push ebp; mov ebp, esp; L: push eax; dec ecx; jne L; mov esp, ebp; pop ebp; ret`: '
+         'offsetmatch.returns_home(G) false (the pushes at a LOST depth placed "any")'),
+        ('RS16_om_join_push_control', lambda: g_home('55' + '89e5' + '50' + '50' + '89ec' + '5d' + 'c3')[1], True,
+         'the same with two pushes and no loop: offsetmatch.returns_home(G) true'),
+        ('RS16_om_aligned_push', lambda: g_home(aligned('6808104000' * 2))[1],
+         om.OM_ALIGNED or not (om.OM_LOST_ANY and om.OM_RA_HOME) or om.OM_ESP_ASSUMED,  # (AL alone: pushes at LOST)
+         'G `push ebp; mov ebp, esp; and esp, -16; push 0x401008; push 0x401008; mov esp, ebp; pop ebp; ret`: '
+         'offsetmatch.returns_home(G) true (AD: the pushes below the aligned esp)'),
+        ('RS16_om_aligned_copy', lambda: not g_home(aligned('8d442408' + 'c70008104000'))[1],
+         om.OM_RA_HOME and (om.OM_ALIGNED or om.OM_LOST_ANY or om.OM_ESP_ASSUMED),
+         'the same with `lea eax, [esp + 8]; mov dword ptr [eax], 0x401008`: offsetmatch.returns_home(G) false'),
+        ('RS16_om_aligned_copy_control', lambda: g_home(aligned('8d4424f8' + 'c70008104000'))[1],
+         not om.OM_RA_HOME or not om.OM_ESP_ASSUMED and (om.OM_ALIGNED or not om.OM_LOST_ANY),
+         'the same with `lea eax, [esp - 8]`: offsetmatch.returns_home(G) true'),
+        ('RS16_om_lost_copy', lambda: not g_home('55' + '89e5' + 'e8f8000000' + '8d442408' + 'c70008104000' + '89ec'
+                                                 + '5d' + 'c3', {0x401200: '83e4f0' + 'c3'})[1],
+         om.OM_RA_HOME and (om.OM_LOST_ANY or not om.OM_CALLEE_LOST) and not om.OM_ESP_ASSUMED,
+         'G `push ebp; mov ebp, esp; call H; lea eax, [esp + 8]; mov dword ptr [eax], 0x401008; mov esp, ebp; pop ebp; '
+         'ret`, H `and esp, -16; ret`: offsetmatch.returns_home(G) false (a copy made at a LOST depth)'),
+        ('RS16_om_lost_copy_control', lambda: g_home('55' + '89e5' + 'e8f8000000' + 'c745fc08104000' + '89ec' + '5d'
+                                                     + 'c3', {0x401200: '83e4f0' + 'c3'})[1], True,
+         'the same with `mov dword ptr [ebp - 4], 0x401008` for the copy and its store: true'),
+        ('RS16_om_aligned_reach', lambda: not g_home(aligned('c744240808104000'))[1],
+         om.OM_RA_HOME and (om.OM_ALIGNED or om.OM_LOST_ANY) and not om.OM_ESP_ASSUMED,
+         'the same with `mov dword ptr [esp + 8], 0x401008` for the pushes (esp up to 15 bytes below ebp): '
+         'offsetmatch.returns_home(G) false'),
+        ('RS16_rs_lost_store', lambda: g_home('6a00' + 'ff1500304000' + 'c7042408104000' + 'c3') == (False, False),
+         both and om.OM_ESP_BOUND and not om.OM_ESP_ASSUMED,  # (with the bound off, the assumption's None: not judged)
+         'G `push 0; call [0x403000]; mov dword ptr [esp], 0x401008; ret`: home in neither walk'),
+        ('RS16_rs_lost_store_control', lambda: g_home('6a00' + 'ff1500304000' + 'c74424fc08104000' + 'c3')
+         == (True, True), True, 'the same with the store at [esp - 4]: home in both'),
+        ('RS16_esp_operand_rows', lambda: [eo(h) for h in ('d95c2408', '8f442404', '0fb14c2404', 'dd3424', '8d442410',
+                                                            '8344240401')]
+         == [(8, 4, 'w'), (8, 4, 'w'), (4, 4, 'rw'), (0, 108, 'w'), (16, 4, 'lea'), (4, 4, 'rw')], rs.POP_SP_AFTER,
+         'offsetmatch._esp_operand (R6) by the row: fstp [esp + 8] w, pop [esp + 4] at 8, cmpxchg [esp + 4], ecx rw, '
+         'fnsave [esp] 108 bytes, lea [esp + 0x10], add [esp + 4], 1 rw'),
+        ('RS16_om_seh_cmpxchg', lambda: seh('640fb10d00000000') and not seh('64a100000000')
+         and seh('64a100000000', False), om.OM_ACCESS_ROWS,
+         'seh_store by the row: `cmpxchg dword ptr fs:[0], ecx` true, `mov eax, dword ptr fs:[0]` false; no row: true'),
+        # (unit rs16's own mutants: pins for what its first cases left untested)
+        ('RS16_ra_af_handed_five', lambda: g_home(af_f('31c0'), {0x401200: '89c1' + 'c3'}) == (False, False),
+         both and rs.RA_AF_ON and rs.FLAGS_STRICT,
+         'F `mov eax, [esp]; call G; xor eax, eax; lahf; mov [0x403000], eax; ret`, G `mov ecx, eax; ret` (handed the '
+         'return address: it may leave it in AF, which the xor leaves undefined): home in neither walk'),
+        ('RS16_ra_af_handed_five_control', lambda: g_home(af_f('29c0'), {0x401200: '89c1' + 'c3'}) == (True, True),
+         True, 'the same with `sub eax, eax`: home in both'),
+        ('RS16_ra_flags_handed_inc', lambda: g_home('8b0424' + '83c000' + 'b800000000' + '41' + 'e8ef000000'
+                                                    + 'a300304000' + 'c3', {0x401200: '9f' + 'c3'}) == (False, False),
+         both and rs.RA_FLAGS_ON,
+         'F `mov eax, [esp]; add eax, 0; mov eax, 0; inc ecx; call G; mov [0x403000], eax; ret`, G `lahf; ret` '
+         '(the inc defines AF from no value of it, CF keeps the mark: G is handed the flags): home in neither walk'),
+        ('RS16_ra_flags_handed_inc_control', lambda: g_home('8b0424' + '83c000' + 'b800000000' + '29c9' + 'e8ee000000'
+                                                            + 'a300304000' + 'c3', {0x401200: '9f' + 'c3'})
+         == (True, True), True, 'the same with `sub ecx, ecx` (every flag defined): home in both'),
+        ('RS16_om_join_bp', lambda: not g_home('85c9' + '7404' + '89e5' + 'eb04' + '8d6c24f8' + '89ec' + 'c3')[1],
+         om.OM_RA_HOME,
+         'G `test ecx, ecx; je B; mov ebp, esp; jmp J; B: lea ebp, [esp - 8]; J: mov esp, ebp; ret`: '
+         'offsetmatch.returns_home(G) false (the join of two ebps: not known)'),
+        ('RS16_om_join_bp_control', lambda: g_home('85c9' + '7404' + '89e5' + 'eb04' + '89e5' + '9090' + '89ec'
+                                                   + 'c3')[1], True,
+         'the same with `mov ebp, esp; nop; nop` at B: true'),
+        ('RS16_om_table_join_guard', lambda: not g_home(*t26('ebf5'))[1],
+         om.OM_RA_HOME and om.OM_CALLEE_LOST,  # (a dispatch not known: with CALLEE_LOST off the assumption's case)
+         'G `cmp eax, 1; ja D; L: jmp [eax*4 + T]; ret; ret; D: jmp L; rol dword ptr [esp], 1; ret` (T: both rets and '
+         'the rol): offsetmatch.returns_home(G) false (D reaches L with no guard: the dispatch not known)'),
+        ('RS16_om_table_join_guard_control', lambda: g_home(*t26('c390'))[1], om.OM_TABLES,  # (no table: LOST)
+         'the same with `ret` at D: true (the guard dominates L)'),
+        ('RS16_om_table_join_cmp', lambda: not g_home(*t27('ebf3'))[1], om.OM_RA_HOME and om.OM_CALLEE_LOST,
+         'G `test ecx, ecx; je B; cmp eax, 1; J: ja D; jmp [eax*4 + T]; ret; ret; B: jmp J; rol dword ptr [esp], 1; '
+         'ret; D: ret`: offsetmatch.returns_home(G) false (B reaches the ja with no compare)'),
+        ('RS16_om_table_join_cmp_control', lambda: g_home(*t27('c390'))[1], om.OM_TABLES,
+         'the same with `ret` at B: true'),
+        ('RS16_om_aligned_call', lambda: not g_home(aligned('ff1500304000' + 'c784240001000008104000'))[1],
+         om.OM_RA_HOME and om.OM_LOST_ANY and not om.OM_ESP_ASSUMED,
+         'G `push ebp; mov ebp, esp; and esp, -16; call [0x403000]; mov dword ptr [esp + 0x100], 0x401008; mov esp, '
+         'ebp; pop ebp; ret`: offsetmatch.returns_home(G) false (AD: a call through a pointer at an aligned depth: '
+         'LOST, not the bound\'s interval)'),
+        ('RS16_om_bound_aligned', lambda: not g_home('55' + '89e5' + 'ff1500304000' + '83e4f0'
+                                                     + 'c784240001000008104000' + '89ec' + '5d' + 'c3')[1],
+         om.OM_RA_HOME and om.OM_LOST_ANY and not om.OM_ESP_ASSUMED,  # (LOST either way: AL's "any")
+         'the same with the call before the `and` (the bound\'s interval, then aligned): false (LOST)'),
+        ('RS16_om_aligned_sub', lambda: not g_home('83e4f0' + '83ec04' + '83c404' + 'c3')[1],
+         om.OM_RA_HOME and not om.OM_ESP_ASSUMED,  # (the assumption: `and esp` a depth not known, not judged)
+         'G `and esp, -16; sub esp, 4; add esp, 4; ret`: offsetmatch.returns_home(G) false (the interval keeps its '
+         'tag: esp is not known at the ret)'),
+        ('RS16_om_aligned_twice', lambda: not g_home(aligned('81e400ffffff' + 'c784240001000008104000'))[1],
+         om.OM_RA_HOME and (om.OM_ALIGNED or om.OM_LOST_ANY) and not om.OM_ESP_ASSUMED,
+         'G `push ebp; mov ebp, esp; and esp, -16; and esp, -256; mov dword ptr [esp + 0x100], 0x401008; mov esp, ebp; '
+         'pop ebp; ret`: offsetmatch.returns_home(G) false (the second `and` adds its low bits)'),
+        ('RS16_om_aligned_cap', lambda: not g_home('55' + '89e5' + '83e400' + 'c74424f008104000' + '89ec' + '5d'
+                                                   + 'c3')[1],
+         om.OM_RA_HOME and om.OM_LOST_ANY and not om.OM_ESP_ASSUMED,
+         'G `push ebp; mov ebp, esp; and esp, 0; mov dword ptr [esp - 0x10], 0x401008; mov esp, ebp; pop ebp; ret`: '
+         'offsetmatch.returns_home(G) false (a mask past ALIGN_CAP: LOST; an interval of 2^32 bytes would wrap onto '
+         'the slot, which its bounds do not show)'),
+        ('RS16_om_aligned_cap_control', lambda: g_home(aligned('c74424f008104000'))[1],
+         not om.OM_RA_HOME or om.OM_ESP_ASSUMED or om.OM_ALIGNED or not om.OM_LOST_ANY,  # (AL alone: LOST, "any")
+         'the same with `and esp, -16`: true (the store below esp at every depth)'),
+        ('RS16_om_lost_mov_copy', lambda: not g_home('55' + '89e5' + 'e8f8000000' + '89e0' + 'c7400808104000' + '89ec'
+                                                     + '5d' + 'c3', {0x401200: '83e4f0' + 'c3'})[1],
+         om.OM_RA_HOME and (om.OM_LOST_ANY or not om.OM_CALLEE_LOST) and not om.OM_ESP_ASSUMED,
+         'RS16_om_lost_copy\'s G with `mov eax, esp; mov dword ptr [eax + 8], 0x401008`: false'),
+    ]
+    out = []
+    for name, test, ok, what in cases:
+        if not ok:
+            XFAIL.add(name)  # (a pin of a fix its switch turns off)
+        out.append((name, test, what))
+    return out
+
+
+def decode_cases():  # noqa: F811 (the audit aud21b's cases and unit rs16's pins appended)
     return _aud16b_decode_cases() + rs9_cases() + rs9_esp_cases() + rs9_seh_cases() + rs10_table_cases() \
         + aud17b_cases() + aud17b_pins() + rs11_esp_cases() + rs11_cycle_cases() + rs11_section_cases() \
         + aud18b_cases() + rs13_cycle_cases() + rs13_trap_cases() + rs13_tail_cases() + rs13_fip_pins() \
         + _rs14_aud19b_cases() + rs14_live_cases() + rs14_ra_cases() + _rs14_xfail() + rs14_pins() + aud20b_cases() \
-        + rs15_cases() + rs15_row_cases() + aud21b_cases()
+        + rs15_cases() + rs15_row_cases() + aud21b_cases() + rs16_cases()
 
 
 def main():

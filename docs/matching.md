@@ -10244,6 +10244,68 @@ New tools:
     C++ EH record refused by each half of decision 189 alone, so both callees' registers may hold the chain's value,
     seh_rtib's default). The gate passes (`--same-exe --syntax64`, exact 6298 unchanged); relocsafe_test,
     dfequiv_audit_test (and its `--mutants`, `--no-callee-saved`), linkcheck and `scan64.py --check` pass.
+
+  - **The audit aud21b, and unit rs16's fixes (2027-01-02)** (relocsafe.py "Unit rs16"; offsetmatch.py "Unit rs16";
+    decisions.md). The audit aud21b read relocsafe.py and offsetmatch.py after unit rs15 and found 7 kinds of hole, 13
+    expected failures in relocsafe_test.py (AUD21B_*, each with a control): an index of scale 1 with no base through a
+    frame address taken for a frame object's element (I: `[ecx*1 + d]`); `pop dword ptr [esp]` placed at the esp before
+    the increment in offsetmatch's walk (PM); a switch's cases read only within 64 KB of the dispatch by relocsafe's
+    jump_table, so a farther case was no path of the frame walk (JT) nor of df_may_set (DT), which offsetmatch's guarded
+    walk followed; the return address's mark on the status flags cleared where the five are defined though AF is left
+    undefined and lahf reads it (FA); FDP and FSW left out of the x87 cells the mark is followed through (XD: an x87
+    operand's address stored by fnstenv, a compare's outcome read by fnstsw); and an access through esp past `and esp,
+    imm`, at a LOST depth, not judged, though `mov esp, ebp` takes the path home (AL). Unit rs16 closed them on the
+    integrator's rulings, each by construction and with a switch that turns it off for comparisons: I, Acc normalises an
+    index of scale 1 with no base to a base where decode() makes the access (RELOCSAFE_NO_INDEX_BASE=1); PM, pop m32's
+    row carries the SDM's "after the increment" (RELOCSAFE_NO_POP_SP_AFTER=1); FA, AF its own mark (RA_AF; offsetmatch's
+    "af"), read and written by _insn_status's flags as RA_FLAGS is, cleared only by an instruction that defines AF
+    (RELOCSAFE_NO_RA_AF=1; RS15_pin_flags_handed_control's `xor eax, eax` became `sub eax, eax`, the control, not the
+    rule); XD, _ra_x87_cells, the one rule of both walks, leaves out FIP alone (RELOCSAFE_NO_RA_FDP_FSW=1); JT and DT,
+    one reading of a table: offsetmatch.table_guards walks a function once, tracking the guard on every path into each
+    dispatch, and relocsafe.jump_table, image_succ (every image walk, frame_walk, df_may_set) and callee_pop_balanced
+    take its entries, a dispatch with no guard refused, CallGraph.body's dwords (table_dwords) capped at JT_CAP, refused
+    past it, RS8_jump_table_cap's intent (RELOCSAFE_NO_GUARDED_TABLES=1); AL, _ra_step places an access through esp at a
+    LOST depth anywhere, a push there and a copy of esp made there too (before, no copy: a store through it was not
+    judged either) (OFFSETMATCH_NO_LOST_ANY=1). AL alone lost two counted functions, GUI_GetLegoCount 0x45e680 and
+    NuRndrSphereMtx 0x5436f0: R6 needs the pop of the CRT's _ftol2 (0x5b4d0c, `push ebp; mov ebp, esp; sub esp, 0x20;
+    and esp, -16`, stores through esp, `leave; ret`), which became none. So unit rs16 modelled the aligned frame (AD):
+    `and esp, imm` makes each depth D the interval (D, D + ~imm), tagged so that no assumption takes it for the entry
+    esp (_at_entry; LOST past a call through a pointer), a copy of that esp keeps the interval, and _ftol2's stores are
+    placed below its return address (OFFSETMATCH_NO_ALIGNED=1: LOST, as before); a push at an interval's depths now
+    drops every slot it may overlap. On the way, R6's own depth walk, made to refuse an interval, refused a depth not
+    known too and lost 0x510600 on one measure (fixed: only an interval refuses). The gaps: offsetmatch's seh_store and
+    R6 (_esp_operand) read the table's rows, not capstone's access marks (OFFSETMATCH_NO_ACCESS_ROWS=1), and unit rs15's
+    scan is a command, `tools/insn_table_check.py`: it walks every function of the report in both images as the walks
+    read code and sorts each instruction by its form (on a row, refused by design, no row; exit 1 on a form with no
+    row): 505782 and 504385 instructions (the guarded reading of the tables reads fewer than the 64 KB one: unit rs15's
+    scan, 505948 and 504551), 373 forms, all on a row but the SEH registration, refused by design. Measured (progress.py
+    --no-write --list) on the base, after the six rulings (6407: AL's two), with AL behind a switch (6409), after AD
+    (6408: 0x510600, R6's depth walk's refusal, fixed) and on the final code with AL on and off: **6409 of 6808**, the
+    counted and fragment lists the base's; the relocsafe list differs in one line, the first reason for 0x5608a0
+    instNuGCutCamSysUpdate (another DEAD_LEFT, through the guarded tables; still rejected, dfequiv counts it).
+    **Checks:** relocsafe_test.py 1063 of 1063 (40 new RS16_* cases; the 13 AUD21B cases off the expected failures, each
+    failing on the code without its fix: its switch, or for the aligned store both AL's and AD's), and no failure and no
+    unexpected pass under any `RELOCSAFE_*` or `OFFSETMATCH_*` switch (73 runs; the expectations of three older cases
+    set on the way: RS9_om_aligned_restored's with AL but no AD, RS16_om_lost_copy's, RS16_ra_af_pushfd_control's);
+    dfequiv_audit_test and dfequiv_nocap_test (by default, `--no-callee-saved`, `--mutants`) the same as unit rs15's
+    line for line, and every selftest but lincross too, but `--exact-aligned`, the positive control, which proves 153 of
+    315 (unit rs15: 148): CUT_ResetCharacters 0x41d9f0, CUT_EvalCharacter 0x41db20, shakeBig 0x41e270, shakeSmall
+    0x41e320 and deathShockWave 0x41e3d0, exact functions, proven now that the walks read a switch by its guard (with
+    RELOCSAFE_NO_GUARDED_TABLES=1 shakeBig is unproven, as before). The mutant runners (every earlier unit's, unit
+    rs15's and the unit's own): each earlier runner's verdicts are unit rs15's but for 17 mutants whose anchors the unit
+    rewrote, each ported to its own runner (caught there, but two: rs10's guard kept on a jcc's taken edge, sound, as a
+    jcc writes no register, and rs15's pushfd of the flags, untested before too), rs15's three of T (not reached by
+    default: the table half of finfo's fallback runs only with RELOCSAFE_NO_GUARDED_TABLES=1, where all three are
+    caught), port11's two of seh_store's capstone path (behind OFFSETMATCH_NO_ACCESS_ROWS=1 now: ported to the row path,
+    caught) and two untested before, now caught; the unit's own 72: 57 caught, 17 new cases pinning the ones its first
+    cases missed, and 15 not caught, each equivalent or stricter (relocsafe's pushfd, where the frame walk loses esp and
+    offsetmatch's walk answers; AF's read mask, which every flag reader the code holds has; FDP or FSW alone, never the
+    only x87 cell an instruction reading the mark writes, but for a store through it, which is refused first; a copy's
+    tag, which nothing reads; a slot a push at an interval may overlap, where the walk keeps none) but two: R6's depth
+    walk at an aligned depth (it refuses one; a pair through find would pin it) and a push at a LOST depth that kept the
+    slots (no case found that reads one back). `tools/insn_table_check.py` exits 0; `tools/gate.py --same-exe
+    --syntax64` says GATE PASS (exact 6298, .text and .data the same, the 64-bit count 39, the baseline's); linkcheck
+    and `scan64.py --check` pass.
   **The hook DLL hooks only what is counted** (Chris's decision, 2026-12-23, "Align with the rule";
   unit h01). Every `progress.py` run writes `build/counted.json`, the counted functions stamped with
   the report it counted (its sha256 without reccmp's per-run timestamp); `tools/hook.py` hooks a
